@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { Check, Plus, Trash2, X } from "lucide-react";
 import {
   Badge,
   Button,
@@ -584,8 +584,8 @@ const MultiValueInput: React.FC<{
               key={literalKey(option)}
               type="button"
               size="sm"
-              variant={selected ? "secondary" : "outline"}
-              className="h-7 px-2 font-mono text-xs"
+              variant={selected ? "primary" : "outline"}
+              className="h-7 gap-1 px-2 font-mono text-xs"
               aria-pressed={selected}
               disabled={disabled}
               onClick={() =>
@@ -596,6 +596,7 @@ const MultiValueInput: React.FC<{
                 )
               }
             >
+              {selected && <Check className="h-3 w-3" aria-hidden />}
               {literalLabel(option)}
             </Button>
           );
