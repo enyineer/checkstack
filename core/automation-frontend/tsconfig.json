@@ -44,6 +44,9 @@
       "path": "../template-engine"
     },
     {
+      "path": "../test-utils-frontend"
+    },
+    {
       "path": "../ui"
     }
   ]

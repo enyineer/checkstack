@@ -9,6 +9,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   analyzeExpression,
+  createFieldCompletionProvider,
   createTemplateCompletionProvider,
   type CompletionField,
   type CompletionFilter,
@@ -427,5 +428,50 @@ describe("plain dotted paths still round-trip", () => {
     expect(result!.heading).toContain("trigger.payload.severity");
     const inserts = result!.items.map((i) => i.insertText);
     expect(inserts).toEqual(['"low"', '"high"']);
+  });
+});
+
+describe("createFieldCompletionProvider", () => {
+  const provider = createFieldCompletionProvider({
+    fields: [
+      plainField("trigger.payload.severity", "string", ["low", "high"]),
+      plainField("trigger.payload.title", "string"),
+      {
+        path: "trigger.payload.labels.team-a",
+        templateRef: 'trigger.payload.labels["team-a"]',
+        type: "string",
+      },
+    ],
+  });
+
+  it("opens immediately on an empty value with every field", () => {
+    const result = provider({ value: "", cursor: 0 });
+    expect(result?.items.map((i) => i.label)).toEqual([
+      "trigger.payload.severity",
+      "trigger.payload.title",
+      'trigger.payload.labels["team-a"]',
+    ]);
+  });
+
+  it("filters by a bare path fragment and replaces the whole value", () => {
+    const result = provider({ value: "sev", cursor: 3 });
+    expect(result?.replaceStart).toBe(0);
+    expect(result?.replaceEnd).toBe(3);
+    expect(result?.items).toHaveLength(1);
+    // Bare templateRef - never `{{ }}`.
+    expect(result?.items[0]!.insertText).toBe("trigger.payload.severity");
+  });
+
+  it("matches the dotted path form of bracketed refs", () => {
+    const result = provider({ value: "labels.team-a", cursor: 13 });
+    expect(result?.items[0]!.insertText).toBe(
+      'trigger.payload.labels["team-a"]',
+    );
+  });
+
+  it("closes once the value is exactly a field", () => {
+    expect(
+      provider({ value: "trigger.payload.title", cursor: 21 }),
+    ).toBeNull();
   });
 });

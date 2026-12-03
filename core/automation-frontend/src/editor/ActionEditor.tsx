@@ -417,7 +417,6 @@ const ActionBody: React.FC<{
         <WaitForTriggerActionBody
           value={value as WaitForTriggerInput}
           onChange={(next) => onChange(next)}
-          completionProvider={templateCompletion}
           disabled={disabled}
         />
       );

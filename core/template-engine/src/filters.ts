@@ -46,6 +46,7 @@ export function createDefaultFilterRegistry(): FilterRegistry {
   registry.register("hours", filterHours);
   registry.register("duration_since", filterDurationSince);
   registry.register("older_than", filterOlderThan);
+  registry.register("contains", filterContains);
   return registry;
 }
 
@@ -128,6 +129,28 @@ function filterReplace(value: unknown, search: unknown, replacement: unknown): u
   if (typeof search !== "string") return value;
   const repl = typeof replacement === "string" ? replacement : "";
   return value.split(search).join(repl);
+}
+
+/**
+ * `{{ title | contains("db") }}` -> boolean. Substring match for a string,
+ * membership (loose `==` semantics) for an array of primitives. Anything
+ * else (null, undefined, numbers, objects) is `false` - never throws, so a
+ * missing payload field simply fails the match.
+ */
+function filterContains(value: unknown, needle: unknown): unknown {
+  if (needle === null || needle === undefined) return false;
+  if (typeof value === "string") return value.includes(String(needle));
+  if (Array.isArray(value)) {
+    return value.some(
+      (item) =>
+        item === needle ||
+        (item !== null &&
+          item !== undefined &&
+          typeof item !== "object" &&
+          String(item) === String(needle)),
+    );
+  }
+  return false;
 }
 
 function filterNot(value: unknown): unknown {
