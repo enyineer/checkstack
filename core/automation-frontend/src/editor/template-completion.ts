@@ -670,3 +670,41 @@ function filterResult(args: {
     })),
   };
 }
+
+/**
+ * Field-only completion for an input whose WHOLE value is a single field
+ * reference (the filter builder's "field" picker). Opens immediately - on
+ * focus with an empty value it lists every in-scope field - filters by the
+ * typed text (matched against both `templateRef` and dotted `path`), and a
+ * pick replaces the entire value with the bare `templateRef` (never `{{ }}`).
+ */
+export function createFieldCompletionProvider(args: {
+  fields: CompletionField[];
+}): TemplateCompletionProvider {
+  const { fields } = args;
+  return ({ value }): TemplateCompletionResult | null => {
+    const q = value.trim().toLowerCase();
+    const matches = fields.filter(
+      (f) =>
+        q === "" ||
+        f.templateRef.toLowerCase().includes(q) ||
+        f.path.toLowerCase().includes(q),
+    );
+    // Hide the popup once the value IS a field exactly (nothing left to pick).
+    if (matches.length === 0) return null;
+    if (matches.length === 1 && matches[0]!.templateRef === value.trim()) {
+      return null;
+    }
+    return {
+      heading: "Fields",
+      replaceStart: 0,
+      replaceEnd: value.length,
+      items: matches.map((f) => ({
+        label: f.templateRef,
+        detail: f.type,
+        description: f.description,
+        insertText: f.templateRef,
+      })),
+    };
+  };
+}

@@ -25,7 +25,7 @@ A trigger is the entry point. The kinds you will use most:
 
 Triggers can be refined so they fire only when you mean it:
 
-- A **filter** narrows a trigger to specific cases (only critical severity, only one group).
+- A **filter** narrows a trigger to specific cases (only critical severity, only one group). The editor builds it from conditions: pick a field from the event's payload, an operator (equals, is one of, contains, is set, ...) and a value. An **Expression** tab is there for anything more advanced. See [the condition builder](/checkstack/developer-guide/backend/automations/primitives/#the-condition-builder).
 - A **dwell** ("for") fires only if the condition holds for a duration, so a one-off blip is ignored.
 - A **rate gate** ("window") fires only after N occurrences in M minutes, per system.
 

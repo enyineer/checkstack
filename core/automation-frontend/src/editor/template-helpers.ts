@@ -29,6 +29,7 @@ export const TEMPLATE_FILTERS: readonly CompletionFilter[] = [
   { name: "hours", description: "A number of hours, as milliseconds (e.g. 2 | hours)." },
   { name: "duration_since", description: "Milliseconds elapsed since an ISO timestamp." },
   { name: "older_than", signature: "thresholdMs", description: "True when an ISO timestamp is at least N ms in the past (e.g. ts | older_than(30 | minutes)).", hasArgs: true },
+  { name: "contains", signature: "needle", description: "True when a string contains the substring, or an array contains the value.", hasArgs: true },
 ];
 
 /**

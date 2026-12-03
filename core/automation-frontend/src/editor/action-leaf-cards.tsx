@@ -32,6 +32,7 @@ import type {
 import { useAutomationRegistry } from "./registry-context";
 import { ItemPicker } from "./ItemPicker";
 import { ConditionEditor } from "./ConditionEditor";
+import { TriggerFilterField } from "./TriggerFilterField";
 import { useActionOptionResolvers } from "./useActionOptionResolvers";
 import { automationScriptTestRenderer } from "./ScriptTestRenderer";
 import {
@@ -352,9 +353,8 @@ export const DelayActionBody: React.FC<{
 export const WaitForTriggerActionBody: React.FC<{
   value: WaitForTriggerInput;
   onChange: (next: WaitForTriggerInput) => void;
-  completionProvider: TemplateCompletionProvider;
   disabled?: boolean;
-}> = ({ value, onChange, completionProvider, disabled }) => {
+}> = ({ value, onChange, disabled }) => {
   const { triggers } = useAutomationRegistry();
   const pickerItems = React.useMemo(
     () =>
@@ -384,26 +384,22 @@ export const WaitForTriggerActionBody: React.FC<{
           disabled={disabled}
         />
       </div>
+      {/* The filter is evaluated against the INCOMING event only (the
+          waiting run's vars/artifacts are not in scope), so its field list
+          comes from the awaited event's payload. */}
+      <TriggerFilterField
+        id="wait-for-trigger-filter"
+        event={value.wait_for_trigger.event}
+        value={value.wait_for_trigger.filter}
+        onChange={(next) =>
+          onChange({
+            ...value,
+            wait_for_trigger: { ...value.wait_for_trigger, filter: next },
+          })
+        }
+        disabled={disabled}
+      />
       <div className="grid gap-2 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label className="text-xs">Filter (expression)</Label>
-          <TemplateValueInput
-            value={value.wait_for_trigger.filter ?? ""}
-            onChange={(next) =>
-              onChange({
-                ...value,
-                wait_for_trigger: {
-                  ...value.wait_for_trigger,
-                  filter: next || undefined,
-                },
-              })
-            }
-            placeholder="trigger.payload.id == var.targetId"
-            mode="expression"
-            completionProvider={completionProvider}
-            disabled={disabled}
-          />
-        </div>
         <div className="space-y-1">
           <Label className="text-xs">Timeout (seconds)</Label>
           <Input

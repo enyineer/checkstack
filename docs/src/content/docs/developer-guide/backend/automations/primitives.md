@@ -231,6 +231,32 @@ triggers:
     filter: "trigger.payload.systemId == 'payments-api'"
 ```
 
+A trigger filter sees only the trigger's own payload (`trigger.payload.*`): no run, variables, or artifacts exist yet when it is evaluated. A `wait_for_trigger` filter is likewise evaluated against the incoming event alone.
+
+#### The condition builder
+
+The visual editor edits a filter as a list of conditions (field, operator, value) joined by **all** (`&&`) or **any** (`||`). The field picker opens on focus with the event's payload fields, so you never type `{{ }}`; value inputs follow the field's schema (a dropdown for enums and booleans, a number input for numbers). The builder stores a plain bare expression, so the YAML / GitOps shape is unchanged:
+
+| Builder operator | Stored expression |
+|------------------|-------------------|
+| equals / does not equal | `field == value` / `field != value` |
+| is less than / at most / greater than / at least | `field < value`, `<=`, `>`, `>=` |
+| is one of | `field == a \|\| field == b` (parenthesized under **all**) |
+| is none of | `field != a && field != b` (parenthesized under **any**) |
+| contains / does not contain | `(field \| contains(value))` / `!(field \| contains(value))` |
+| is set / is not set | `field` / `!field` (truthiness) |
+
+```yaml
+triggers:
+  - event: incident.incident.created
+    # Built with: severity "is one of" critical, major AND title "does not contain" test
+    filter: '(trigger.payload.severity == "critical" || trigger.payload.severity == "major") && !(trigger.payload.title | contains("test"))'
+```
+
+A filter the builder cannot represent (nested groups, comparing two fields, other filters, ternaries) opens in the **Expression** tab and is kept verbatim; switch back to **Conditions** at any time once the expression fits the builder again. The Expression tab autocompletes bare paths as you type, also without `{{ }}`.
+
+The `contains` filter returns `true` when a string contains the substring, or an array contains the value (loose `==` semantics). It never throws: a missing field or any other type yields `false`. Because a pipe binds looser than `&&` / `||`, wrap it in parentheses when combining it with other conditions.
+
 > [!NOTE]
 > Health lifecycle events use the underscore trigger ids `healthcheck.system_degraded` / `healthcheck.system_healthy` / `healthcheck.system_health_changed` (the qualified `${pluginId}.${triggerId}`). These are now driven by the reactive `health` entity's change deriver rather than a hook; the event ids are unchanged from an operator's point of view. See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).
 
