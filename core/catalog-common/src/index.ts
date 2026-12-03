@@ -19,5 +19,13 @@ export {
   type CatalogAccessCaller,
   type CatalogAccessAuth,
 } from "./caller-access";
+export {
+  decideEnvironmentFieldsScope,
+  resolveVisibleEnvironmentFieldIds,
+  redactEnvironmentFields,
+  scopeEnvironmentFieldsForCaller,
+  type EnvironmentFieldsScope,
+  type EnvironmentFieldsAuth,
+} from "./environment-fields-access";
 export { isSafeLinkUrl, linkUrlSchema, safeLinkHref } from "./link-url";
 export * from "./automation-options-resolvers";

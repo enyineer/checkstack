@@ -81,6 +81,13 @@ export const EnvironmentSchema = z.object({
   description: z.string().nullable(),
   systemIds: z.array(z.string()), // Required field from the service layer
   metadata: z.record(z.string(), z.unknown()).nullable(),
+  /**
+   * Set when the caller may NOT read this environment's key/value fields
+   * (`metadata` is then `null`). Fields are readable by callers who could
+   * attach a system to the environment (they manage any system) or who may
+   * edit it; see `decideEnvironmentFieldsScope`.
+   */
+  fieldsHidden: z.boolean().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

@@ -327,3 +327,61 @@ describe("catalog group & environment writes are team-scoped, reads stay public"
     });
   }
 });
+
+/**
+ * Drift guard for the environment-fields read rule. Environments stay a public
+ * browse facet (`global: true`), but their key/value FIELDS are handler-scoped
+ * to callers who could attach a system to them (`decideEnvironmentFieldsScope`,
+ * behaviorally pinned in environment-fields-access.test.ts). The verdict keys
+ * on "manages any system" precisely BECAUSE attaching is gated on the parent
+ * system alone; if attach ever gains an environment-scoped gate, the first test
+ * fails and the fields rule must change with it.
+ */
+describe("environment fields follow the attach rule", () => {
+  function accessNoteFor(procName: keyof typeof catalogContract): string {
+    const proc = catalogContract[procName] as unknown as Record<string, unknown>;
+    const orpc = proc["~orpc"] as {
+      meta?: { accessNote?: { summary?: string } };
+    };
+    return orpc.meta?.accessNote?.summary ?? "";
+  }
+
+  test("attach is gated on the parent system only (no environment-scoped gate)", () => {
+    const scope = metaFor("setSystemEnvironments").instanceAccess;
+    expect(scope?.parentScope?.resourceType).toBe("catalog.system");
+    expect(scope?.parentScope?.action).toBe("manage");
+    expect(scope?.idParam).toBeUndefined();
+    expect(scope?.listKey).toBeUndefined();
+    expect(scope?.recordKey).toBeUndefined();
+  });
+
+  for (const procName of [
+    "listEnvironments",
+    "getEnvironment",
+    "getSystemEnvironments",
+  ] as const) {
+    test(`${procName} documents the handler-enforced fields rule`, () => {
+      expect(accessNoteFor(procName)).toContain("manage any system");
+      expect(accessNoteFor(procName)).toContain("fieldsHidden");
+    });
+  }
+
+  test("the environment output can carry redacted fields", () => {
+    const proc = catalogContract.getEnvironment as unknown as Record<
+      string,
+      unknown
+    >;
+    const orpc = proc["~orpc"] as { outputSchema?: ZodType };
+    const parsed = orpc.outputSchema?.safeParse({
+      id: "e1",
+      name: "prod",
+      description: null,
+      systemIds: [],
+      metadata: null,
+      fieldsHidden: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    expect(parsed?.success).toBe(true);
+  });
+});

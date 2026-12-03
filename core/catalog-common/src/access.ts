@@ -21,7 +21,10 @@ export const catalogResourceTypes = {
  * (create/update/delete) are team-scoped, and a caller who may create systems
  * may also create groups/environments (see the create procs'
  * `alsoAcceptCreatorOf` sibling gate). Their READS stay public - groups and
- * environments are shared browse facets everyone can see. Views remain global.
+ * environments are shared browse facets everyone can see - except an
+ * environment's key/value fields, which only callers who could attach a system
+ * to it (or edit it) receive (see `decideEnvironmentFieldsScope`). Views remain
+ * global.
  */
 export const catalogAccess = {
   /**
