@@ -7,7 +7,7 @@
  * @module @checkstack/backend-api/oauth-handler
  */
 
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -57,7 +57,11 @@ const OAuthStatePayloadSchema = z.object({
 });
 
 function stateMac({ secret, body }: { secret: string; body: string }): Buffer {
-  const key = createHmac("sha256", secret).update(OAUTH_STATE_KEY_LABEL).digest();
+  // Derive a purpose-bound subkey from the deployment secret with HKDF so the
+  // raw secret is never used directly as the MAC key.
+  const key = Buffer.from(
+    hkdfSync("sha256", secret, Buffer.alloc(0), OAUTH_STATE_KEY_LABEL, 32),
+  );
   return createHmac("sha256", key).update(body).digest();
 }
 

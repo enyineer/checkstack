@@ -18,7 +18,6 @@ import {
 } from "@checkstack/auth-common";
 import { qualifyAccessRuleId, isAccessRuleSatisfied } from "@checkstack/common";
 import { hashPassword } from "better-auth/crypto";
-import { createLocalAccountIssuer } from "better-auth/db";
 import * as schema from "./schema";
 import { RelationTupleStore } from "./relation-tuple-store";
 
@@ -77,6 +76,17 @@ import {
   ANONYMOUS_ROLE_ID,
   APPLICATIONS_ROLE_ID,
 } from "./role-ids";
+
+/**
+ * Value for the legacy, now-nullable `account.issuer` column (Better Auth
+ * 1.7.0-1.7.2 format). Better Auth 1.7.3+ no longer reads it; we still fill it
+ * for the accounts we write ourselves so a pod on the previous release (during
+ * a rolling deploy) still finds them.
+ */
+function legacyLocalAccountIssuer(providerId: string): string {
+  return `local:${providerId}`;
+}
+
 
 /**
  * Creates the auth router using contract-based implementation.
@@ -1032,7 +1042,7 @@ export const createAuthRouter = (
         // Create credential account
         await tx.insert(schema.account).values({
           id: accountEntryId,
-          issuer: createLocalAccountIssuer("credential"),
+          issuer: legacyLocalAccountIssuer("credential"),
           accountId: userId,
           providerId: "credential",
           userId,
@@ -1251,7 +1261,7 @@ export const createAuthRouter = (
         linkExistingAccountsByEmail,
       } = input;
 
-      const issuer = createLocalAccountIssuer(providerId);
+      const issuer = legacyLocalAccountIssuer(providerId);
 
       // 1. Is this external identity already bound to a user?
       const [accountRow] = await internalDb
@@ -1588,7 +1598,7 @@ export const createAuthRouter = (
         // Create credential account
         await tx.insert(schema.account).values({
           id: accountEntryId,
-          issuer: createLocalAccountIssuer("credential"),
+          issuer: legacyLocalAccountIssuer("credential"),
           accountId: userId,
           providerId: "credential",
           userId,

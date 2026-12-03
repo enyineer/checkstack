@@ -71,6 +71,8 @@
     "@orpc/contract": "^1.15.7"
   },
   "overrides": {
+    "cross-spawn": "^7.1.0",
+    "glob": "^14.0.6",
     "drizzle-orm": "^0.45.0",
     "drizzle-kit": ">=0.31.0 <1.0.0",
     "esbuild": "^0.28.1",
@@ -79,8 +81,8 @@
     "yaml": "^2.9.0",
     "react": "19.2.7",
     "react-dom": "19.2.7",
-    "ws": "^8.21.0",
-    "minimatch": "^10.2.5",
+    "ws": "^8.23.0",
+    "minimatch": "^11.0.8",
     "postcss-selector-parser": "^7.1.4",
     "@astrojs/markdown-remark": "^7.2.0",
     "adm-zip": "^0.6.1",
@@ -92,9 +94,11 @@
     "@orpc/standard-server": "1.15.0",
     "@orpc/standard-server-fetch": "1.15.0",
     "@orpc/standard-server-peer": "1.15.0",
-    "@better-auth/oauth-provider": "1.7.1"
+    "@better-auth/oauth-provider": "1.7.29"
   },
   "resolutions": {
+    "cross-spawn": "^7.1.0",
+    "glob": "^14.0.6",
     "drizzle-orm": "^0.45.0",
     "drizzle-kit": ">=0.31.0 <1.0.0",
     "esbuild": "^0.28.1",
@@ -103,8 +107,8 @@
     "yaml": "^2.9.0",
     "react": "19.2.7",
     "react-dom": "19.2.7",
-    "ws": "^8.21.0",
-    "minimatch": "^10.2.5",
+    "ws": "^8.23.0",
+    "minimatch": "^11.0.8",
     "postcss-selector-parser": "^7.1.4",
     "@astrojs/markdown-remark": "^7.2.0",
     "adm-zip": "^0.6.1",
@@ -116,6 +120,6 @@
     "@orpc/standard-server": "1.15.0",
     "@orpc/standard-server-fetch": "1.15.0",
     "@orpc/standard-server-peer": "1.15.0",
-    "@better-auth/oauth-provider": "1.7.1"
+    "@better-auth/oauth-provider": "1.7.29"
   }
 }

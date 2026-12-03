@@ -68,7 +68,6 @@ import {
 } from "./better-auth-rate-limit-store";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { resolveRoute, extractErrorMessage} from "@checkstack/common";
-import { createHash } from "node:crypto";
 import {
   CLIENT_IP_HEADER,
   resolveClientIp,
@@ -465,8 +464,10 @@ export default createBackendPlugin({
           };
         };
         type AuthSettings = Awaited<ReturnType<typeof loadAuthSettings>>;
+        // In-memory change detection only: compare the serialized settings
+        // directly (never persisted or logged, so no hashing is needed).
         const fingerprintOf = (settings: AuthSettings): string =>
-          createHash("sha256").update(JSON.stringify(settings)).digest("hex");
+          JSON.stringify(settings);
 
         /** Live registration flag (never a value closed over at build time). */
         const isRegistrationAllowedLive = async (): Promise<boolean> => {
