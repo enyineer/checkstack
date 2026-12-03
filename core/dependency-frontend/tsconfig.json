@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../automation-common"
+    },
+    {
       "path": "../catalog-common"
     },
     {

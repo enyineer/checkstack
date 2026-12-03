@@ -6,14 +6,23 @@
  *   trigger.id, trigger.event, trigger.payload.*
  *   trigger.actor.{type,id,name}                 (who/what caused the event)
  *   variables.*                                  (from `variables` blocks)
- *   artifacts.<actionId>.<localArtifactName>.*  (set when an action produces)
+ *   artifacts.<actionId>.<localArtifactName>.*  (set when an action produces;
+ *                                                at run start pre-seeded with
+ *                                                what each action produced for
+ *                                                the same context key in an
+ *                                                EARLIER run - see
+ *                                                `seedContextArtifacts`)
  *   repeat.item, repeat.index                    (only inside a repeat)
  *   now (helper, ISO string of dispatch start)
  *
  * Keep this shape stable — the editor's intellisense reads it.
  */
-import { SYSTEM_ACTOR, type Actor } from "@checkstack/common";
-import type { DispatchContext } from "./types";
+import {
+  SYSTEM_ACTOR,
+  extractErrorMessage,
+  type Actor,
+} from "@checkstack/common";
+import type { DispatchContext, DispatchDeps } from "./types";
 
 /**
  * Build the initial scope at run start. Subsequent blocks (variables,
@@ -46,6 +55,79 @@ export function buildInitialScope(args: {
     artifacts: {},
     now: args.startedAt.toISOString(),
   };
+}
+
+/**
+ * Local artifact name for a stored (qualified) artifact type: the registered
+ * type's own id (e.g. `incident.incident` -> `incident`), falling back to the
+ * segment after the last `.` for a type no longer registered.
+ */
+function localArtifactName(
+  deps: Pick<DispatchDeps, "registries">,
+  qualifiedType: string,
+): string {
+  const registered = deps.registries.artifactTypes.getArtifactType(qualifiedType);
+  if (registered) return registered.id;
+  const dot = qualifiedType.lastIndexOf(".");
+  return dot === -1 ? qualifiedType : qualifiedType.slice(dot + 1);
+}
+
+/**
+ * Seed `scope.artifacts` with what each action of this automation produced
+ * for the SAME context key in an earlier run (the newest open artifact per
+ * action id), using the exact shape a producing action writes in-run:
+ * `artifacts.<actionId>.<localName>`.
+ *
+ * This is what makes lifecycle automations easy: the run fired when a Jira
+ * issue is closed can reference `artifacts.open_incident.incident.incidentId`
+ * - the incident the run for that issue's creation opened - in any template
+ * or condition, without searching for it. An action that runs again in this
+ * run simply overwrites its seeded entry (in-run results always win).
+ *
+ * Only for runs with a context key: without one there is no entity to
+ * correlate on, and "the last run's artifacts" would leak between unrelated
+ * firings. Fail-open: a lookup error leaves `artifacts` empty, exactly the
+ * pre-seeding behaviour.
+ */
+export async function seedContextArtifacts({
+  scope,
+  deps,
+  automationId,
+  contextKey,
+}: {
+  scope: Record<string, unknown>;
+  deps: Pick<DispatchDeps, "artifactStore" | "registries" | "logger">;
+  automationId: string;
+  contextKey: string | null;
+}): Promise<void> {
+  if (!contextKey) return;
+  try {
+    const latest = await deps.artifactStore.findLatestPerAction({
+      automationId,
+      contextKey,
+    });
+    if (latest.length === 0) return;
+    const seeded: Record<string, unknown> = {
+      ...(scope.artifacts as Record<string, unknown> | undefined),
+    };
+    for (const artifact of latest) {
+      if (!artifact.actionId) continue;
+      const existing = seeded[artifact.actionId];
+      const forAction =
+        existing !== null && typeof existing === "object" && !Array.isArray(existing)
+          ? (existing as Record<string, unknown>)
+          : {};
+      seeded[artifact.actionId] = {
+        ...forAction,
+        [localArtifactName(deps, artifact.artifactType)]: artifact.data,
+      };
+    }
+    scope.artifacts = seeded;
+  } catch (error) {
+    deps.logger.warn(
+      `Failed to load earlier-run artifacts for context ${contextKey}; continuing without them: ${extractErrorMessage(error)}`,
+    );
+  }
 }
 
 /**

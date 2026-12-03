@@ -1,8 +1,19 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import { integrationProviderExtensionPoint } from "@checkstack/integration-backend";
+import {
+  createBackendPlugin,
+  coreServices,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
+import {
+  connectionStoreRef,
+  integrationProviderExtensionPoint,
+} from "@checkstack/integration-backend";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
+  automationTemplateExtensionPoint,
+  automationTriggerConfigsRef,
+  automationTriggerExtensionPoint,
+  entityExtensionPoint,
 } from "@checkstack/automation-backend";
 import { pluginMetadata, jiraAccessRules } from "@checkstack/integration-jira-common";
 import { createJiraProvider } from "./provider";
@@ -11,6 +22,11 @@ import {
   jiraIssueArtifactType,
   jiraIssueSearchArtifactType,
 } from "./automations";
+import * as schema from "./schema";
+import { createJiraIssueTriggers } from "./lifecycle/triggers";
+import { createIssueLifecycleStore } from "./lifecycle/store";
+import { setupIssueLifecyclePolling } from "./lifecycle/setup";
+import { mirrorJiraIssuesAsIncidents } from "./lifecycle/template";
 
 export const jiraPlugin = createBackendPlugin({
   metadata: pluginMetadata,
@@ -33,9 +49,63 @@ export const jiraPlugin = createBackendPlugin({
       pluginMetadata,
     );
 
+    // Issue-lifecycle triggers (created / updated / started matching /
+    // stopped matching / status changed). All back onto one hook the poller
+    // emits; registered here so the editor catalog sees them early.
+    const automationTriggers = env.getExtensionPoint(
+      automationTriggerExtensionPoint,
+    );
+    for (const trigger of createJiraIssueTriggers()) {
+      automationTriggers.registerTrigger(trigger, pluginMetadata);
+    }
+
+    // Ready-made "Mirror Jira issues as incidents" automation in the editor's
+    // template gallery (skipped at boot when the incident plugin is absent).
+    env
+      .getExtensionPoint(automationTemplateExtensionPoint)
+      .registerTemplate(mirrorJiraIssuesAsIncidents, pluginMetadata);
+
+    // The poller's tables are a diff baseline / cursor for an EXTERNAL
+    // system (Jira is the source of truth), not reactive Checkstack state.
+    const entityPoint = env.getExtensionPoint(entityExtensionPoint);
+    entityPoint.declareNonReactiveState({
+      table: "jira_issue_snapshots",
+      reason: "externally-owned",
+      note: "Last observed state of watched Jira issues; the diff baseline for the issue-lifecycle triggers. Jira owns the real state.",
+    });
+    entityPoint.declareNonReactiveState({
+      table: "jira_poll_cursors",
+      reason: "bookkeeping",
+      note: "Per-watch poll cursor of the Jira issue-lifecycle poller.",
+    });
+
     env.registerInit({
+      schema,
       deps: {
         logger: coreServices.logger,
+        queueManager: coreServices.queueManager,
+        advisoryLock: coreServices.advisoryLock,
+      },
+      afterPluginsReady: async ({
+        logger,
+        database,
+        queueManager,
+        advisoryLock,
+        emitHook,
+      }) => {
+        // Started here (not in init) because the poller emits through
+        // `emitHook`, which only exists once all plugins are ready.
+        await setupIssueLifecyclePolling({
+          queueManager,
+          advisoryLock,
+          emitHook,
+          logger,
+          store: createIssueLifecycleStore(
+            database as SafeDatabase<typeof schema>,
+          ),
+          getTriggerConfigs: () => env.getService(automationTriggerConfigsRef),
+          getConnectionStore: () => env.getService(connectionStoreRef),
+        });
       },
       init: async ({ logger }) => {
         logger.debug("🔌 Registering Jira Integration Provider...");

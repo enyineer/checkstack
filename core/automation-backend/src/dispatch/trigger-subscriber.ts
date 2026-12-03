@@ -30,7 +30,7 @@ import { evaluate, parseCondition } from "@checkstack/template-engine";
 import { dispatchTrigger, resumeRun } from "./engine";
 import { evaluateCondition } from "./condition";
 import { renderString } from "./render";
-import { buildInitialScope } from "./scope";
+import { buildInitialScope, seedContextArtifacts } from "./scope";
 import { enrichScopeWithState } from "./state-scope";
 import { armDwell, type StartRunFromDwell } from "./dwell";
 import type {
@@ -153,6 +153,33 @@ export async function setupTriggerSubscriptions(
       }
     },
   };
+}
+
+/**
+ * Apply the trigger's optional `projectPayload` for THIS automation's config.
+ * Returns undefined (skip the firing) when the projection throws - a broken
+ * projection must not start a run on a half-built payload.
+ */
+function projectTriggerPayload({
+  input,
+  registered,
+}: {
+  input: MaybeStartRunArgs;
+  registered: ReturnType<DispatchDeps["registries"]["triggers"]["getTrigger"]>;
+}): MaybeStartRunArgs | undefined {
+  if (!registered?.projectPayload) return input;
+  try {
+    const projected = registered.projectPayload(
+      input.triggerPayload,
+      input.trigger.config,
+    );
+    return { ...input, triggerPayload: projected as Record<string, unknown> };
+  } catch (error) {
+    input.deps.logger.warn(
+      `Trigger payload projection threw; skipping firing: ${extractErrorMessage(error)}`,
+    );
+    return;
+  }
 }
 
 export interface HandleTriggerFiringArgs {
@@ -357,27 +384,33 @@ interface MaybeStartRunArgs {
   eventId: string;
 }
 
-async function maybeStartRun(args: MaybeStartRunArgs): Promise<void> {
+async function maybeStartRun(input: MaybeStartRunArgs): Promise<void> {
   // Structured config gate (e.g. numeric_state's above/below threshold).
   // Runs before the operator's template filter. A registered trigger that
   // declares `evaluateConfig` decides per-automation whether this payload
   // fires, using the trigger's typed `config`.
-  const registered = args.deps.registries.triggers.getTrigger(args.eventId);
+  const registered = input.deps.registries.triggers.getTrigger(input.eventId);
   if (registered?.evaluateConfig) {
     let pass: boolean;
     try {
       pass = registered.evaluateConfig(
-        args.triggerPayload,
-        args.trigger.config,
+        input.triggerPayload,
+        input.trigger.config,
       );
     } catch (error) {
-      args.deps.logger.warn(
+      input.deps.logger.warn(
         `Trigger config gate threw; skipping firing: ${extractErrorMessage(error)}`,
       );
       return;
     }
     if (!pass) return;
   }
+
+  // Per-automation payload projection: everything downstream (filter,
+  // window, dwell, conditions, the run's `trigger.payload`) sees the
+  // projected payload.
+  const args = projectTriggerPayload({ input, registered });
+  if (!args) return;
 
   // Trigger-level filter gates BOTH the immediate run and arming a dwell.
   // (Conditions, by contrast, gate the run itself and are evaluated at
@@ -494,6 +527,14 @@ export const startRunRespectingMode: StartRunFromDwell = async (args) => {
       payload: args.triggerPayload,
       actor: args.actor,
       startedAt: new Date(),
+    });
+    // Conditions may gate on what an earlier run produced for this context
+    // (e.g. "only if this issue already has an incident").
+    await seedContextArtifacts({
+      scope: gateScope,
+      deps: args.deps,
+      automationId: args.automation.id,
+      contextKey: args.contextKey,
     });
     await enrichScopeWithState({
       scope: gateScope,

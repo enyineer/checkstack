@@ -1,4 +1,5 @@
 import React from "react";
+import { describeIssue } from "./issue-text";
 import type { ActionPath, ActionPathStep } from "@checkstack/automation-common";
 
 export interface DefinitionIssue {
@@ -105,8 +106,12 @@ function resolveActionOwner(
   return { owner, tail: path.slice(i) };
 }
 
-function formatIssue(tail: Array<string | number>, message: string): string {
-  return tail.length > 0 ? `${tail.join(".")}: ${message}` : message;
+function formatIssue(
+  tail: Array<string | number>,
+  message: string,
+  path: Array<string | number> = tail,
+): string {
+  return describeIssue({ tail, path, message });
 }
 
 export interface PartitionedIssues {
@@ -138,20 +143,20 @@ export function partitionIssues(issues: DefinitionIssue[]): PartitionedIssues {
 
   for (const issue of issues) {
     if (issue.path[0] === "triggers" && typeof issue.path[1] === "number") {
-      pushTo(triggers, issue.path[1], formatIssue(issue.path.slice(2), issue.message));
+      pushTo(triggers, issue.path[1], formatIssue(issue.path.slice(2), issue.message, issue.path));
       continue;
     }
     if (issue.path[0] === "conditions" && typeof issue.path[1] === "number") {
       pushTo(
         conditions,
         issue.path[1],
-        formatIssue(issue.path.slice(2), issue.message),
+        formatIssue(issue.path.slice(2), issue.message, issue.path),
       );
       continue;
     }
     const owner = resolveActionOwner(issue.path);
     if (owner) {
-      pushTo(actions, defPathKey(owner.owner), formatIssue(owner.tail, issue.message));
+      pushTo(actions, defPathKey(owner.owner), formatIssue(owner.tail, issue.message, issue.path));
     } else {
       other.push(formatIssue(issue.path, issue.message));
     }

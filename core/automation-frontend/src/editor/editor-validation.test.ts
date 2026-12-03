@@ -42,7 +42,7 @@ describe("partitionIssues", () => {
       { path: ["actions", 0, "config", "level"], message: "Invalid enum" },
     ]);
     // Key is the space-joined defPath of the owning action.
-    expect(actions.get(defPathKey(["actions", 0]))).toEqual(["config.level: Invalid enum"]);
+    expect(actions.get(defPathKey(["actions", 0]))).toEqual(["Level: Invalid enum"]);
   });
 
   it("attaches a nested action's config to the nested card, not the parent", () => {
@@ -53,7 +53,7 @@ describe("partitionIssues", () => {
       },
     ]);
     expect(actions.get(defPathKey(["actions", 0, "choose", 1, "sequence", 2]))).toEqual([
-      "config.x: bad",
+      "X: bad",
     ]);
     expect(actions.has(defPathKey(["actions", 0]))).toBe(false);
   });
@@ -62,7 +62,7 @@ describe("partitionIssues", () => {
     const { actions } = partitionIssues([
       { path: ["actions", 0, "choose", 0, "when"], message: "required" },
     ]);
-    expect(actions.get(defPathKey(["actions", 0]))).toEqual(["choose.0.when: required"]);
+    expect(actions.get(defPathKey(["actions", 0]))).toEqual(["Branch 1 condition is required."]);
   });
 
   it("routes trigger + condition issues to their own buckets", () => {
@@ -73,7 +73,7 @@ describe("partitionIssues", () => {
       },
       { path: ["conditions", 0], message: "bad template" },
     ]);
-    expect(triggers.get(1)).toEqual(["config.intervalSeconds: too small"]);
+    expect(triggers.get(1)).toEqual(["Interval seconds: too small"]);
     expect(conditions.get(0)).toEqual(["bad template"]);
   });
 
@@ -82,7 +82,7 @@ describe("partitionIssues", () => {
       { path: ["name"], message: "Required" },
       { path: ["max_runs"], message: "Too big" },
     ]);
-    expect(other).toEqual(["name: Required", "max_runs: Too big"]);
+    expect(other).toEqual(["Name is required.", "Max runs: Too big"]);
   });
 
   it("groups multiple issues on the same action", () => {
@@ -90,6 +90,6 @@ describe("partitionIssues", () => {
       { path: ["actions", 0, "config", "a"], message: "x" },
       { path: ["actions", 0, "config", "b"], message: "y" },
     ]);
-    expect(actions.get(defPathKey(["actions", 0]))).toEqual(["config.a: x", "config.b: y"]);
+    expect(actions.get(defPathKey(["actions", 0]))).toEqual(["A: x", "B: y"]);
   });
 });

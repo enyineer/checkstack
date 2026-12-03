@@ -51,7 +51,7 @@ The integration plugins shipped with Checkstack at the time of writing:
 
 | Integration plugin | What it contributes |
 |------------------|--------------|
-| `integration-jira-backend` | A Jira connection plus actions to create, transition, comment on, and search issues. Create produces a `jira.issue` artifact later steps can read. |
+| `integration-jira-backend` | A Jira connection plus actions to create, transition, comment on, and search issues. Create produces a `jira.issue` artifact later steps can read. It also contributes issue-lifecycle **triggers** (issue created / updated / started or stopped matching a component and label filter / status changed) - see [React to Jira issues](/checkstack/user-guide/guides/react-to-jira-issues/). |
 | `integration-teams-backend` | A Microsoft Teams connection plus an action to post a message to a channel. |
 | `integration-webex-backend` | A Webex connection plus an action to post a message to a space. |
 | `integration-webhook-backend` | A generic HTTP action that POSTs a JSON (or form-encoded) payload to a URL you configure inline. The most flexible option. |

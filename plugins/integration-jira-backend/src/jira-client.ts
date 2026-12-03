@@ -17,6 +17,22 @@ import { extractErrorMessage } from "@checkstack/common";
 const JIRA_REQUEST_TIMEOUT_MS = 10_000;
 
 /**
+ * Issue fields requested by the issue-lifecycle poller. Kept minimal: exactly
+ * what the snapshot diff and the trigger payload need.
+ */
+export const ISSUE_SYNC_FIELDS = [
+  "summary",
+  "status",
+  "labels",
+  "components",
+  "issuetype",
+  "priority",
+  "assignee",
+  "created",
+  "updated",
+] as const;
+
+/**
  * Connection config for generic connection management.
  * Mirrors the structure from provider.ts.
  */
@@ -283,6 +299,19 @@ export function createJiraClient(options: JiraClientOptions) {
         name: p.name,
         avatarUrls: p.avatarUrls,
       }));
+    },
+
+    /**
+     * Get the components defined on a project (same endpoint on Cloud v3
+     * and Data Center v2).
+     */
+    async getComponents(
+      projectKey: string,
+    ): Promise<Array<{ id: string; name: string }>> {
+      const result = await request<Array<{ id: string; name: string }>>(
+        `/project/${encodeURIComponent(projectKey)}/components`,
+      );
+      return result.map((c) => ({ id: c.id, name: c.name }));
     },
 
     /**
@@ -558,6 +587,103 @@ export function createJiraClient(options: JiraClientOptions) {
         issues,
         firstIssueKey: issues[0]?.key,
       };
+    },
+
+    /**
+     * One page of a lifecycle-sync search: returns the raw issue objects
+     * (with the fields the issue-lifecycle diff needs) plus the cursor for
+     * the next page. Cloud's `/search/jql` paginates with `nextPageToken`;
+     * Data Center's legacy `/search` paginates with `startAt` / `total`. The
+     * returned `next` is opaque to the caller - pass it back verbatim.
+     */
+    async searchIssuesPage(args: {
+      jql: string;
+      next?: string;
+      pageSize?: number;
+    }): Promise<{ issues: unknown[]; next?: string }> {
+      const pageSize = Math.min(Math.max(args.pageSize ?? 100, 1), 100);
+      const fields = [...ISSUE_SYNC_FIELDS];
+
+      interface PageResponse {
+        issues?: unknown[];
+        nextPageToken?: string;
+        isLast?: boolean;
+        startAt?: number;
+        total?: number;
+      }
+
+      if (authMode === "datacenter") {
+        const startAt = args.next ? Number.parseInt(args.next, 10) || 0 : 0;
+        const result = await request<PageResponse>("/search", {
+          method: "POST",
+          body: JSON.stringify({
+            jql: args.jql,
+            startAt,
+            maxResults: pageSize,
+            fields,
+          }),
+        });
+        const issues = result.issues ?? [];
+        const nextStart = startAt + issues.length;
+        const hasMore =
+          issues.length > 0 &&
+          (result.total === undefined ? issues.length === pageSize : nextStart < result.total);
+        return { issues, next: hasMore ? String(nextStart) : undefined };
+      }
+
+      const result = await request<PageResponse>("/search/jql", {
+        method: "POST",
+        body: JSON.stringify({
+          jql: args.jql,
+          maxResults: pageSize,
+          fields,
+          ...(args.next ? { nextPageToken: args.next } : {}),
+        }),
+      });
+      const issues = result.issues ?? [];
+      const next =
+        result.isLast === false || (result.isLast === undefined && result.nextPageToken)
+          ? result.nextPageToken
+          : undefined;
+      return { issues, next };
+    },
+
+    /**
+     * Fetch issues by their numeric ids (at most 100 per call), with the
+     * lifecycle sync fields. Issues that no longer exist - or that the
+     * connection's account can no longer see - are simply absent from the
+     * result; the caller derives "missing" by comparing ids.
+     *
+     * Cloud: `POST /issue/bulkfetch` (missing ids are reported as
+     * `issueErrors`, not as a failure). Data Center has no bulk fetch, so it
+     * uses `/search` with `id in (...)` and `validateQuery: "warn"`, which
+     * turns "issue does not exist" into a warning instead of a 400.
+     */
+    async getIssuesByIds(ids: ReadonlyArray<string>): Promise<{ issues: unknown[] }> {
+      // Ids come from our own snapshot table, but they are interpolated
+      // into JQL below - accept numeric ids only.
+      const numeric = ids.filter((id) => /^\d+$/.test(id)).slice(0, 100);
+      if (numeric.length === 0) return { issues: [] };
+      const fields = [...ISSUE_SYNC_FIELDS];
+
+      if (authMode === "datacenter") {
+        const result = await request<{ issues?: unknown[] }>("/search", {
+          method: "POST",
+          body: JSON.stringify({
+            jql: `id in (${numeric.join(",")})`,
+            maxResults: numeric.length,
+            fields,
+            validateQuery: "warn",
+          }),
+        });
+        return { issues: result.issues ?? [] };
+      }
+
+      const result = await request<{ issues?: unknown[] }>("/issue/bulkfetch", {
+        method: "POST",
+        body: JSON.stringify({ issueIdsOrKeys: numeric, fields }),
+      });
+      return { issues: result.issues ?? [] };
     },
 
     /**

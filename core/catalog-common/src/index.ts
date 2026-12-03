@@ -20,3 +20,4 @@ export {
   type CatalogAccessAuth,
 } from "./caller-access";
 export { isSafeLinkUrl, linkUrlSchema, safeLinkHref } from "./link-url";
+export * from "./automation-options-resolvers";

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { JsonSchema, JsonSchemaProperty } from "./types";
-import { isValueEmpty, isFieldHiddenByCondition } from "./utils";
+import { fieldLabel, isValueEmpty, isFieldHiddenByCondition } from "./utils";
 
 /**
  * A map from a field path to a human-readable validation message. The path
@@ -135,6 +135,9 @@ export function deriveClientFieldErrors({
     // Hidden fields are auto-populated; the user cannot act on them.
     if (propSchema["x-hidden"]) continue;
 
+    // A field with a default is filled in by the schema when left empty.
+    if (propSchema.default !== undefined) continue;
+
     const hiddenWhen = propSchema["x-hidden-when"];
     if (hiddenWhen && isFieldHiddenByCondition(hiddenWhen, value)) continue;
 
@@ -144,7 +147,7 @@ export function deriveClientFieldErrors({
     // not missing-required.
     if (propSchema["x-secret"] === true && keepExisting.has(key)) continue;
 
-    errors[key] = `${labelForKey(key)} is required.`;
+    errors[key] = `${fieldLabel({ key, propSchema })} is required.`;
   }
 
   return errors;
@@ -200,11 +203,4 @@ export function listSecretFieldKeys(schema: JsonSchema): string[] {
     .map(([key]) => key);
 }
 
-/**
- * Derive the human-readable label DynamicForm renders for a field key
- * (capitalized first letter), kept in sync with the label logic in
- * `DynamicForm.tsx` so inline messages read naturally.
- */
-function labelForKey(key: string): string {
-  return key.charAt(0).toUpperCase() + key.slice(1);
-}
+

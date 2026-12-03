@@ -1,4 +1,5 @@
 import * as React from "react";
+import { isEscapeOwnedByOpenCombobox } from "./escape-guard";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
@@ -57,7 +58,7 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   SheetContentProps
->(({ className, children, size, ...props }, ref) => {
+>(({ className, children, size, onEscapeKeyDown, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   // Expose the content element so popovers/comboboxes rendered inside the
   // sheet portal INTO it — otherwise the modal scroll-lock blocks their
@@ -88,6 +89,14 @@ const SheetContent = React.forwardRef<
           className,
         )}
         {...props}
+        onEscapeKeyDown={(event) => {
+          // An open suggestion list inside the sheet owns this Escape.
+          if (isEscapeOwnedByOpenCombobox(event.target)) {
+            event.preventDefault();
+            return;
+          }
+          onEscapeKeyDown?.(event);
+        }}
       >
         <PortalContainerContext.Provider value={content}>
           {children}

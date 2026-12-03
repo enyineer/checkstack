@@ -150,6 +150,15 @@ export interface TriggerDefinition<
    */
   contextKeyLabel?: string;
 
+  /**
+   * Fully-qualified integration provider id (e.g. `integration-jira.jira`)
+   * whose connection store + option resolvers back this trigger's config
+   * dropdowns (`x-options-resolver` fields such as a connection or project
+   * picker). Mirrors {@link ActionDefinition.connectionProviderId}. Omit for
+   * triggers without connection-scoped config.
+   */
+  connectionProviderId?: string;
+
   /** Hook-backed flavour. */
   hook?: Hook<TPayload>;
   /** Setup-backed flavour. */
@@ -167,6 +176,18 @@ export interface TriggerDefinition<
    * hand-written filter expression. Pure + synchronous — no I/O.
    */
   evaluateConfig?: (payload: TPayload, config: TConfig) => boolean;
+
+  /**
+   * Optional per-automation payload projection for hook-backed triggers.
+   * Runs right after `evaluateConfig` passed, with the same payload + this
+   * automation's trigger `config`, and its result becomes the run's
+   * `trigger.payload`. Use it when part of the payload depends on the
+   * automation's own config - e.g. a lifecycle trigger that reports whether
+   * the change made the issue start or stop matching THIS automation's
+   * filter. The result must still satisfy `payloadSchema` (declare the added
+   * fields there so the editor offers them). Pure + synchronous - no I/O.
+   */
+  projectPayload?: (payload: TPayload, config: TConfig) => TPayload;
 }
 
 export interface RegisteredTrigger<TPayload = unknown, TConfig = unknown>

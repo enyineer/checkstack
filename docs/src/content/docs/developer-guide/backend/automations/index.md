@@ -9,7 +9,7 @@ The automation platform lets operators wire triggers to ordered actions with ful
 
 - **Trigger** - an entry point. Either hook-backed (subscribes to a plugin hook) or setup-backed (manages its own schedule, e.g. cron). Declares a `contextKey` extractor that scopes artifact lookups and waits to a domain entity (a system, an incident).
 - **Action** - a unit of work. Renders its templated `config`, runs, and optionally `produces` a typed artifact and/or `consumes` upstream ones.
-- **Artifact** - a typed payload an action produced (e.g. a Jira issue, an incident), persisted so later actions in the run - or the run that resumes after a wait - can act on it.
+- **Artifact** - a typed payload an action produced (e.g. a Jira issue, an incident), persisted so later actions in the run - or the run that resumes after a wait, or a later run for the same context key - can act on it. See [artifacts from earlier runs](/checkstack/developer-guide/backend/automations/primitives/#artifacts-from-earlier-runs-same-context).
 - **Condition** - a pre-run gate or mid-run guard. A template string, an `and` / `or` / `not` combinator, or a structured `numeric_state` / `time` / `state` variant.
 - **Control flow** - `choose`, `parallel`, `repeat`, `sequence`, `delay`, `wait_for_trigger`, `wait_until`, `variables`, `stop`.
 

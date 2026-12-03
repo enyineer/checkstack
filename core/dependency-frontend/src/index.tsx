@@ -1,3 +1,5 @@
+import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
+import { buildDependencyAutomationResolvers } from "./automation-options-resolvers";
 import {
   createFrontendPlugin,
   createSlotExtension,
@@ -41,6 +43,11 @@ export default createFrontendPlugin({
   ],
   apis: [],
   extensions: [
+    createSlotExtension(AutomationOptionsResolverSlot, {
+      id: "dependency.automation-options-resolvers",
+      component: () => null,
+      metadata: { buildResolvers: buildDependencyAutomationResolvers },
+    }),
     createSlotExtension(SystemStateBadgesSlot, {
       id: "dependency.system-state-badge",
       component: DependencyBadge,

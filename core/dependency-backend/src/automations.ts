@@ -19,7 +19,8 @@
  * they do when the mutation comes in via RPC.
  */
 import { z } from "zod";
-import { Versioned, type Hook } from "@checkstack/backend-api";
+import { configString, Versioned, type Hook } from "@checkstack/backend-api";
+import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
 import type {
   ActionDefinition,
   TriggerDefinition,
@@ -27,6 +28,7 @@ import type {
 import { makeEntityDrivenTriggerSetup } from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
 import {
+  DEPENDENCY_OPTIONS_RESOLVER,
   DerivedStateSchema,
   ImpactTypeSchema,
 } from "@checkstack/dependency-common";
@@ -155,11 +157,27 @@ const impactTypeSchema = ImpactTypeSchema.describe(
 );
 
 const dependencyCreateConfigSchema = z.object({
-  sourceSystemId: z.string().min(1).describe("Source (upstream) system id"),
-  targetSystemId: z.string().min(1).describe("Target (downstream) system id"),
+  sourceSystemId: configString({
+    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
+    "x-searchable": true,
+  })
+    .min(1)
+    .describe("The upstream system the target depends on")
+    .meta({ title: "Source system" }),
+  targetSystemId: configString({
+    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
+    "x-searchable": true,
+  })
+    .min(1)
+    .describe("The downstream system that depends on the source")
+    .meta({ title: "Target system" }),
   impactType: impactTypeSchema,
-  transitive: z.boolean().optional().default(false),
-  label: z.string().optional(),
+  transitive: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("Also propagate impact through the source's own dependencies"),
+  label: z.string().optional().describe("Optional label shown on the dependency map"),
 });
 
 export type DependencyCreateConfig = z.infer<
@@ -167,7 +185,13 @@ export type DependencyCreateConfig = z.infer<
 >;
 
 const dependencyRemoveConfigSchema = z.object({
-  dependencyId: z.string().min(1).describe("Id of the dependency to remove"),
+  dependencyId: configString({
+    "x-options-resolver": DEPENDENCY_OPTIONS_RESOLVER,
+    "x-searchable": true,
+  })
+    .min(1)
+    .describe("The dependency to remove")
+    .meta({ title: "Dependency" }),
 });
 
 export type DependencyRemoveConfig = z.infer<

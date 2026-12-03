@@ -14,6 +14,7 @@ import type { ActionRegistry } from "./action-registry";
 import type { ArtifactTypeRegistry } from "./artifact-type-registry";
 import type { TriggerRegistry } from "./trigger-registry";
 import type { ArtifactStore } from "./artifact-store";
+import type { AutomationTriggerConfigReader } from "./trigger-config-reader";
 
 /**
  * Extension point for registering automation triggers — entry points that
@@ -138,6 +139,18 @@ export interface AutomationRegistries {
 export const automationRegistriesRef = createServiceRef<AutomationRegistries>(
   "automation.registries",
 );
+
+/**
+ * Read-only access to the trigger declarations of ENABLED automations,
+ * filtered by trigger event id. Lets a plugin-owned polling trigger derive
+ * what it must watch (e.g. which Jira projects) from the automations that
+ * actually reference it. Reads the shared `automations` table on every call,
+ * so it is consistent across pods.
+ */
+export const automationTriggerConfigsRef =
+  createServiceRef<AutomationTriggerConfigReader>(
+    "automation.triggerConfigs",
+  );
 
 /**
  * Service ref for the artifact store. Cross-plugin code (e.g. an action

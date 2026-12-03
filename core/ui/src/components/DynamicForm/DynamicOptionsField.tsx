@@ -42,6 +42,8 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   optionsResolvers,
   resolversDependencyKey,
   onChange,
+  hideHeader,
+  onOptionsLoaded,
 }) => {
   // Resolver options always carry STRING values, but a number/integer field
   // stores a NUMBER. Bridge both directions here: `valueString` is what option
@@ -83,6 +85,8 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   // every unrelated keystroke (which made the picker flash + re-fetch).
   const optionsResolversRef = React.useRef(optionsResolvers);
   optionsResolversRef.current = optionsResolvers;
+  const onOptionsLoadedRef = React.useRef(onOptionsLoaded);
+  onOptionsLoadedRef.current = onOptionsLoaded;
 
   // Build dependency values string for useEffect dependency tracking
   // Only includes the specific fields this resolver depends on
@@ -94,8 +98,10 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   React.useEffect(() => {
     const resolver = optionsResolversRef.current[resolverName];
     if (!resolver) {
-      setError(`Resolver "${resolverName}" not found`);
+      const message = `Resolver "${resolverName}" not found`;
+      setError(message);
       setLoading(false);
+      onOptionsLoadedRef.current?.({ options: [], error: message });
       return;
     }
 
@@ -110,12 +116,15 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
         if (!cancelled) {
           setOptions(result);
           setLoading(false);
+          onOptionsLoadedRef.current?.({ options: result });
         }
       })
       .catch((error_) => {
         if (!cancelled) {
-          setError(extractErrorMessage(error_, "Failed to load options"));
+          const message = extractErrorMessage(error_, "Failed to load options");
+          setError(message);
           setLoading(false);
+          onOptionsLoadedRef.current?.({ options: [], error: message });
         }
       });
 
@@ -145,6 +154,16 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   }, [options, valueString]);
 
   const cleanDesc = getCleanDescription(description);
+  const header = hideHeader ? undefined : (
+    <div>
+      <Label htmlFor={id}>
+        {label} {isRequired && "*"}
+      </Label>
+      {cleanDesc && (
+        <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
+      )}
+    </div>
+  );
 
   // Catalog style: a trigger button + a browsable modal of cards showing each
   // option's label AND description, so the operator can tell options apart by
@@ -154,14 +173,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
     const selected = options.find((opt) => opt.value === valueString);
     return (
       <div className="space-y-2">
-        <div>
-          <Label htmlFor={id}>
-            {label} {isRequired && "*"}
-          </Label>
-          {cleanDesc && (
-            <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
-          )}
-        </div>
+        {header}
         {loading ? (
           <div className="flex items-center gap-2 h-10 px-3 border rounded-md bg-muted/50">
             <Spinner size="sm" className="text-muted-foreground" />
@@ -250,14 +262,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   if (searchable && !loading && !error && options.length > 0) {
     return (
       <div className="space-y-2">
-        <div>
-          <Label htmlFor={id}>
-            {label} {isRequired && "*"}
-          </Label>
-          {cleanDesc && (
-            <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
-          )}
-        </div>
+        {header}
         <div className="relative">
           <button
             type="button"
@@ -277,6 +282,15 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                   placeholder="Search..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      setOpen(false);
+                      setSearchQuery("");
+                    }
+                  }}
+                  role="combobox"
+                  aria-expanded={open}
                   className="h-8"
                   autoFocus
                 />
@@ -334,14 +348,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   // Regular dropdown
   return (
     <div className="space-y-2">
-      <div>
-        <Label htmlFor={id}>
-          {label} {isRequired && "*"}
-        </Label>
-        {cleanDesc && (
-          <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
-        )}
-      </div>
+      {header}
       <div className="relative">
         {loading ? (
           <div className="flex items-center gap-2 h-10 px-3 border rounded-md bg-muted/50">

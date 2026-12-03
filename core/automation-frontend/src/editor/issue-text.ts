@@ -1,0 +1,54 @@
+import { humanizeKey } from "@checkstack/ui";
+
+/**
+ * Turn a raw definition-validation issue (zod paths + messages such as
+ * `triggers: Too small: expected array to have >=1 items`) into a sentence an
+ * operator can act on: name the field in words and say what to do.
+ *
+ * `tail` is the path BELOW the card the issue is shown on (empty for an issue
+ * about the card itself); `path` is the full definition path (used only to
+ * recognise top-level issues like "no triggers").
+ */
+export function describeIssue({
+  tail,
+  path,
+  message,
+}: {
+  tail: ReadonlyArray<string | number>;
+  path: ReadonlyArray<string | number>;
+  message: string;
+}): string {
+  if (path.length === 1 && path[0] === "triggers" && /too small/i.test(message)) {
+    return "Add at least one trigger.";
+  }
+  const field = fieldName(tail);
+  if (
+    /^required$/i.test(message.trim()) ||
+    /expected string to have >=\s*1 character/i.test(message) ||
+    /received undefined/i.test(message)
+  ) {
+    return field ? `${field} is required.` : "A required value is missing.";
+  }
+  if (/expected array to have >=\s*1 item/i.test(message)) {
+    return field ? `${field}: add at least one.` : "Add at least one item.";
+  }
+  if (/^Invalid option: expected one of /i.test(message)) {
+    const choices = message.replace(/^Invalid option: expected one of /i, "").replaceAll("|", ", ");
+    return field ? `${field}: choose one of ${choices}.` : `Choose one of ${choices}.`;
+  }
+  return field ? `${field}: ${message}` : message;
+}
+
+/** The human name of the innermost NAMED field in a path (indices skipped). */
+function fieldName(tail: ReadonlyArray<string | number>): string | undefined {
+  // A choose branch's condition: `choose.<n>.when` -> "Branch <n+1> condition".
+  const last = tail.length - 1;
+  if (tail[last] === "when" && typeof tail[last - 1] === "number" && tail[last - 2] === "choose") {
+    return `Branch ${(tail[last - 1] as number) + 1} condition`;
+  }
+  for (let i = tail.length - 1; i >= 0; i--) {
+    const segment = tail[i];
+    if (typeof segment === "string" && segment !== "config") return humanizeKey(segment);
+  }
+  return undefined;
+}

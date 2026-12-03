@@ -343,6 +343,9 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
   ]);
 
   const handleKeyUp = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    // Escape just closed the list in keydown; its keyup must not reopen it
+    // (by then `showPopup` is already false, so the guard below can't catch it).
+    if (event.key === "Escape") return;
     if (showPopup && POPUP_NAV_KEYS.has(event.key)) return;
     handleCaretMove();
   };
@@ -480,6 +483,9 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
         autoFocus={autoFocus}
         invalid={Boolean(syntaxError)}
         aria-describedby={syntaxError || showHint ? captionId : undefined}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={showPopup && items.length > 0}
         className="font-mono text-sm"
       />
       {showPopup && items.length > 0 && (
@@ -531,6 +537,17 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
               </button>
             ))}
           </div>
+          {/* The highlighted item's description (e.g. where an artifact
+              comes from, or what a payload field means) - visible without
+              hovering, pinned below the list while it scrolls. */}
+          {items[selectedIndex]?.description && (
+            <p
+              data-testid="template-completion-description"
+              className="sticky bottom-0 border-t border-border bg-popover px-3 py-1.5 text-[11px] leading-snug text-muted-foreground whitespace-normal"
+            >
+              {items[selectedIndex]?.description}
+            </p>
+          )}
         </div>
       )}
       {syntaxError ? (

@@ -1,4 +1,6 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
+import { buildCatalogAutomationResolvers } from "./automation-options-resolvers";
+import { createFrontendPlugin, createSlotExtension } from "@checkstack/frontend-api";
 import {
   catalogRoutes,
   pluginMetadata,
@@ -59,7 +61,13 @@ export const catalogPlugin = createFrontendPlugin({
         })),
     },
   ],
-  extensions: [],
+  extensions: [
+    createSlotExtension(AutomationOptionsResolverSlot, {
+      id: "catalog.automation-options-resolvers",
+      component: () => null,
+      metadata: { buildResolvers: buildCatalogAutomationResolvers },
+    }),
+  ],
 });
 
 export * from "./api";

@@ -32,6 +32,7 @@ import { useAutomationRegistry, useVariableScope } from "./registry-context";
 import { AddTriggerDialog } from "./AddTriggerDialog";
 import { ItemSheet } from "./ItemSheet";
 import { useTriggerIssues } from "./editor-validation";
+import { useActionOptionResolvers } from "./useActionOptionResolvers";
 import {
   collectTriggerIds,
   defaultTriggerId,
@@ -147,6 +148,12 @@ const TriggerCard: React.FC<{
 }) => {
   const { triggers } = useAutomationRegistry();
   const selected = triggers.find((t) => t.qualifiedId === value.event);
+  // Connection-backed triggers (e.g. Jira issue lifecycle) declare a
+  // `connectionProviderId` so their connection / project pickers resolve
+  // through the same bridge the action editor uses.
+  const optionsResolvers = useActionOptionResolvers(
+    selected?.connectionProviderId,
+  );
   const issues = useTriggerIssues(index);
   const [sheetOpen, setSheetOpen] = React.useState(false);
 
@@ -217,6 +224,7 @@ const TriggerCard: React.FC<{
             <Label className="text-xs">Trigger configuration</Label>
             <DynamicForm
               schema={selected.configSchema}
+              optionsResolvers={optionsResolvers}
               value={value.config ?? {}}
               onChange={(next) => onChange({ ...value, config: next })}
             />

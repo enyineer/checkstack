@@ -1,3 +1,5 @@
+import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
+import { buildHealthCheckAutomationResolvers } from "./automation-options-resolvers";
 import {
   createFrontendPlugin,
   createSlotExtension,
@@ -164,6 +166,11 @@ export default createFrontendPlugin({
   // No APIs needed - components use usePluginClient() directly
   apis: [],
   extensions: [
+    createSlotExtension(AutomationOptionsResolverSlot, {
+      id: "healthcheck.automation-options-resolvers",
+      component: () => null,
+      metadata: { buildResolvers: buildHealthCheckAutomationResolvers },
+    }),
     createSlotExtension(SystemStateBadgesSlot, {
       id: "healthcheck.system-health-badge",
       component: SystemHealthBadge,

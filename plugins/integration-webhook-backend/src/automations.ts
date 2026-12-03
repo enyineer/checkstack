@@ -39,19 +39,44 @@ export const webhookSendConfigSchema = z.object({
     .describe("HTTP method"),
   contentType: z
     .enum(["application/json", "application/x-www-form-urlencoded"])
-    .default("application/json"),
+    .default("application/json")
+    .describe("Content-Type of the request body"),
   authType: z
     .enum(["none", "bearer", "basic", "header"])
     .default("none")
     .describe("Authentication method"),
-  bearerToken: configString({ "x-secret": true })
+  bearerToken: configString({
+    "x-secret": true,
+    "x-hidden-when": { authType: ["", "none", "basic", "header"] },
+  })
     .optional()
     .describe("Bearer token"),
-  basicUsername: configString({}).optional(),
-  basicPassword: configString({ "x-secret": true }).optional(),
-  authHeaderName: configString({}).optional(),
-  authHeaderValue: configString({ "x-secret": true }).optional(),
-  customHeaders: z.array(webhookHeaderSchema).optional(),
+  basicUsername: configString({
+    "x-hidden-when": { authType: ["", "none", "bearer", "header"] },
+  })
+    .optional()
+    .describe("Username for HTTP Basic auth (leave empty for none)"),
+  basicPassword: configString({
+    "x-secret": true,
+    "x-hidden-when": { authType: ["", "none", "bearer", "header"] },
+  })
+    .optional()
+    .describe("Password for HTTP Basic auth"),
+  authHeaderName: configString({
+    "x-hidden-when": { authType: ["", "none", "bearer", "basic"] },
+  })
+    .optional()
+    .describe("Name of an auth header to send, e.g. Authorization or X-API-Key"),
+  authHeaderValue: configString({
+    "x-secret": true,
+    "x-hidden-when": { authType: ["", "none", "bearer", "basic"] },
+  })
+    .optional()
+    .describe("Value of that auth header, e.g. Bearer <token>"),
+  customHeaders: z
+    .array(webhookHeaderSchema)
+    .optional()
+    .describe("Extra HTTP headers to send"),
   body: configString({
     "x-editor-types": ["raw", "json", "yaml", "xml", "formdata"],
   })

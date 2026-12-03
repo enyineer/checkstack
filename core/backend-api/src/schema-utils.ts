@@ -2,6 +2,50 @@ import { z } from "zod";
 import { getConfigMeta } from "./zod-config";
 
 /**
+ * Copy a field's config-registry metadata (`x-secret`, `x-options-resolver`,
+ * ...) onto its JSON-schema node. Applied to object properties AND to
+ * primitive array items, so `z.array(configString({ "x-options-resolver": ... }))`
+ * renders each item as a picker.
+ */
+function applyConfigMeta(
+  zodField: z.ZodTypeAny,
+  jsonField: Record<string, unknown>,
+): void {
+  const meta = getConfigMeta(zodField);
+  if (meta) {
+    if (meta["x-secret"]) jsonField["x-secret"] = true;
+    if (meta["x-color"]) jsonField["x-color"] = true;
+    if (meta["x-hidden"]) jsonField["x-hidden"] = true;
+    if (meta["x-editor-types"]) {
+      jsonField["x-editor-types"] = meta["x-editor-types"];
+    }
+    if (meta["x-script-testable"]) {
+      jsonField["x-script-testable"] = true;
+    }
+    if (meta["x-secret-env"]) {
+      jsonField["x-secret-env"] = true;
+    }
+    if (meta["x-templatable"]) {
+      jsonField["x-templatable"] = true;
+    }
+    if (meta["x-destination"]) {
+      jsonField["x-destination"] = true;
+    }
+    if (meta["x-hidden-when"]) {
+      jsonField["x-hidden-when"] = meta["x-hidden-when"];
+    }
+    if (meta["x-options-resolver"]) {
+      jsonField["x-options-resolver"] = meta["x-options-resolver"];
+      if (meta["x-depends-on"])
+        jsonField["x-depends-on"] = meta["x-depends-on"];
+      if (meta["x-searchable"]) jsonField["x-searchable"] = true;
+      if (meta["x-options-style"])
+        jsonField["x-options-style"] = meta["x-options-style"];
+    }
+  }
+}
+
+/**
  * Adds x-secret, x-color, x-options-resolver, x-depends-on, x-searchable, and x-hidden
  * metadata to JSON Schema based on registry metadata.
  * This is used internally by toJsonSchema.
@@ -16,6 +60,7 @@ function addSchemaMetadata(
     const itemsSchema = (zodSchema as z.ZodArray<z.ZodTypeAny>).element;
     const jsonItems = jsonSchema.items as Record<string, unknown> | undefined;
     if (jsonItems) {
+      applyConfigMeta(itemsSchema, jsonItems);
       addSchemaMetadata(itemsSchema, jsonItems);
     }
     return;
@@ -58,39 +103,7 @@ function addSchemaMetadata(
 
     if (!jsonField) continue;
 
-    // Get metadata from registry
-    const meta = getConfigMeta(zodField);
-    if (meta) {
-      if (meta["x-secret"]) jsonField["x-secret"] = true;
-      if (meta["x-color"]) jsonField["x-color"] = true;
-      if (meta["x-hidden"]) jsonField["x-hidden"] = true;
-      if (meta["x-editor-types"]) {
-        jsonField["x-editor-types"] = meta["x-editor-types"];
-      }
-      if (meta["x-script-testable"]) {
-        jsonField["x-script-testable"] = true;
-      }
-      if (meta["x-secret-env"]) {
-        jsonField["x-secret-env"] = true;
-      }
-      if (meta["x-templatable"]) {
-        jsonField["x-templatable"] = true;
-      }
-      if (meta["x-destination"]) {
-        jsonField["x-destination"] = true;
-      }
-      if (meta["x-hidden-when"]) {
-        jsonField["x-hidden-when"] = meta["x-hidden-when"];
-      }
-      if (meta["x-options-resolver"]) {
-        jsonField["x-options-resolver"] = meta["x-options-resolver"];
-        if (meta["x-depends-on"])
-          jsonField["x-depends-on"] = meta["x-depends-on"];
-        if (meta["x-searchable"]) jsonField["x-searchable"] = true;
-        if (meta["x-options-style"])
-          jsonField["x-options-style"] = meta["x-options-style"];
-      }
-    }
+    applyConfigMeta(zodField, jsonField);
 
     // Recurse into nested objects and arrays
     addSchemaMetadata(zodField, jsonField);

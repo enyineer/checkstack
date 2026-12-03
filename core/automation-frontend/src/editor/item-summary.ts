@@ -23,6 +23,7 @@ import type {
   WaitForTriggerInput,
   WaitUntilInput,
 } from "@checkstack/automation-common";
+import { appendTemplateSegment } from "@checkstack/automation-common";
 import { actionKindOf } from "./action-helpers";
 import { kindOf } from "./condition-kind";
 
@@ -47,6 +48,9 @@ function localName(qualified: string): string {
  */
 export function summarizeTrigger(trigger: Trigger): string | undefined {
   const parts: string[] = [];
+  // The id is what `choose` branches test (`trigger.id == 'opened'`), so show
+  // it up front - otherwise that string has no visible anchor in the editor.
+  if (trigger.id) parts.push(`id: ${trigger.id}`);
   if (trigger.event) parts.push(trigger.event);
   if (trigger.filter) parts.push(`if ${trigger.filter}`);
   if (trigger.for) parts.push("with dwell");
@@ -207,4 +211,24 @@ export function summarizeCondition(condition: ConditionInput): string {
       return clip(`${s.entity || "system"} is ${s.status}`);
     }
   }
+}
+
+/**
+ * Collapsed-card summary for a PRODUCING step: append where its output is
+ * referenced (`→ artifacts.open_incident`), so the `artifacts.<id>` an
+ * operator types elsewhere is visibly tied to this card. Non-producers and
+ * steps without an id keep their summary unchanged.
+ */
+export function withArtifactReference({
+  summary,
+  id,
+  produces,
+}: {
+  summary: string | undefined;
+  id: string | undefined;
+  produces: string | undefined;
+}): string | undefined {
+  if (!produces || !id) return summary;
+  const ref = `→ ${appendTemplateSegment({ base: "artifacts", segment: id })}`;
+  return summary ? `${summary} ${ref}` : ref;
 }

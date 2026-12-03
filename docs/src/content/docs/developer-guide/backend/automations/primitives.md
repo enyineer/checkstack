@@ -37,6 +37,38 @@ Every action also accepts these shared fields:
 > [!TIP]
 > In the visual builder, `id`, `description`, and `continue_on_error` live under each action's "Advanced" disclosure so the action's own configuration stays the focus. `enabled` is the toggle on the action card header.
 
+### Artifacts from earlier runs (same context)
+
+When a run has a context key (the entity its trigger is about: a system, an incident, a Jira issue), `artifacts.<id>.<name>` is pre-filled at run start with the newest artifact action `<id>` produced **for the same context key in an earlier run** of the same automation. An action that runs again in the current run overwrites its entry, so in-run results always win. Runs without a context key start with no artifacts.
+
+This lets one automation handle an entity's whole lifecycle. The run for "the issue was closed" references the incident that the run for "the issue was created" opened, without searching for it:
+
+```yaml
+triggers:
+  - { id: jira, event: integration-jira.issue_lifecycle, config: { connectionId: jira, projectKey: OPS } }
+actions:
+  - choose:
+      - when: "trigger.payload.lifecycle == 'opened'"
+        sequence:
+          - id: open_incident
+            action: incident.create
+            config: { title: "{{ trigger.payload.issueKey }}", severity: major, systemIds: [payments] }
+      - when: "trigger.payload.lifecycle == 'closed' && artifacts.open_incident.incident.incidentId"
+        sequence:
+          - id: resolve
+            action: incident.resolve
+            config: { incidentId: "{{ artifacts.open_incident.incident.incidentId }}" }
+```
+
+Guard a reference with truthiness (`&& artifacts.<id>...`), not `!= null`: a missing artifact evaluates to `undefined`, and `undefined != null` is `true`.
+
+The editor makes these references discoverable:
+
+- A producing step's card shows its reference (`create → artifacts.open_incident`), and a trigger's card shows its `id`.
+- The autocomplete and the **fx** picker list every producing step of the automation, not only the upstream ones. Each artifact row names its source, for example *From step "Create Incident" in an earlier run for the same issue*. The inline autocomplete shows that note for the highlighted row below the list.
+
+Name producing steps after what they create (`open_incident`, `file_ticket`), so references read as plain language.
+
 ## Control-flow actions
 
 ### action

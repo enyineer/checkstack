@@ -1,4 +1,6 @@
 import React from "react";
+import { describeRunSubject, describeStepPath } from "./run-labels";
+import { useRunNames } from "./use-run-names";
 import { Link, useParams } from "react-router";
 import {
   CheckCircle2,
@@ -111,6 +113,7 @@ const RunDetailContent: React.FC = () => {
     runId: string;
   }>();
   const client = usePluginClient(AutomationApi);
+  const names = useRunNames();
   const accessApi = useApi(accessApiRef);
   const { allowed, loading: accessLoading } = accessApi.useAccess(
     automationAccess.read,
@@ -162,7 +165,15 @@ const RunDetailContent: React.FC = () => {
       title={query.data ? `Run ${query.data.run.id.slice(0, 8)}` : "Run"}
       subtitle={
         query.data
-          ? `Triggered by ${query.data.run.triggerEventId || "manual run"}`
+          ? describeRunHeadline({
+              triggerName: query.data.run.triggerEventId
+                ? names.triggerName(query.data.run.triggerEventId)
+                : undefined,
+              subject: describeRunSubject({
+                payload: query.data.run.triggerPayload,
+                contextKey: query.data.run.contextKey,
+              }),
+            })
           : undefined
       }
       icon={History}
@@ -229,7 +240,9 @@ const RunDetailContent: React.FC = () => {
                   No steps recorded.
                 </p>
               ) : (
-                query.data.steps.map((step) => <StepRow key={step.id} step={step} />)
+                query.data.steps.map((step) => (
+                  <StepRow key={step.id} step={step} actionName={names.actionName} />
+                ))
               )}
             </CardContent>
           </Card>
@@ -330,6 +343,7 @@ const RunHeader: React.FC<{
 };
 
 const StepRow: React.FC<{
+  actionName: (actionId: string) => string;
   step: {
     id: string;
     actionPath: string;
@@ -341,7 +355,7 @@ const StepRow: React.FC<{
     errorMessage?: string;
     resultPayload?: Record<string, unknown>;
   };
-}> = ({ step }) => {
+}> = ({ step, actionName }) => {
   const Icon = STEP_STATUS_ICON[step.status];
   const colorClass = STEP_STATUS_COLOR[step.status];
   const accentClass = STEP_STATUS_ACCENT[step.status];
@@ -357,12 +371,14 @@ const StepRow: React.FC<{
         <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", colorClass)} />
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <code className="truncate font-mono text-xs">
-              {step.actionPath}
-            </code>
-            <Badge variant="outline" className="text-[10px]">
-              {step.providerActionId ?? step.actionKind}
-            </Badge>
+            <span className="truncate text-xs font-medium" title={step.actionPath}>
+              {step.providerActionId
+                ? actionName(step.providerActionId)
+                : step.actionKind.replaceAll("_", " ")}
+            </span>
+            <span className="text-[10px] text-muted-foreground">
+              {describeStepPath(step.actionPath)}
+            </span>
             {step.actionId && (
               <Badge variant="secondary" className="text-[10px]">
                 id: {step.actionId}
@@ -396,3 +412,15 @@ const StepRow: React.FC<{
 };
 
 export const RunDetailPage = wrapInSuspense(RunDetailContent);
+
+/** "Triggered by Jira Issue Lifecycle · OPS-1 · closed" (or "Manual run"). */
+function describeRunHeadline({
+  triggerName,
+  subject,
+}: {
+  triggerName: string | undefined;
+  subject: string | undefined;
+}): string {
+  const head = triggerName ? `Triggered by ${triggerName}` : "Manual run";
+  return subject ? `${head} · ${subject}` : head;
+}

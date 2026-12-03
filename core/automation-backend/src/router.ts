@@ -7,7 +7,7 @@
  * `meta.access`.
  */
 import { implement, ORPCError } from "@orpc/server";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { SafeDatabase, Logger, RpcClient } from "@checkstack/backend-api";
 import {
   autoAuthMiddleware,
@@ -26,6 +26,8 @@ import {
   type AutomationArtifact,
   type AutomationRun,
   type AutomationRunStep,
+  type RunStatus,
+  RunStatusSchema,
   type TriggerInfo,
 } from "@checkstack/automation-common";
 import {
@@ -233,8 +235,15 @@ export function createAutomationRouter(deps: RouterDeps) {
         status,
         group,
       });
+      const lastRuns = await loadLastRuns({
+        db,
+        automationIds: result.items.map((item) => item.id),
+      });
       return {
-        items: result.items,
+        items: result.items.map((item) => ({
+          ...item,
+          lastRun: lastRuns.get(item.id),
+        })),
         total: result.total,
         limit,
         offset,
@@ -608,6 +617,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           payloadSchema: t.payloadJsonSchema,
           configSchema: t.configJsonSchema,
           contextKeyLabel: t.contextKeyLabel,
+          connectionProviderId: t.connectionProviderId,
         }));
       return { items };
     }),
@@ -778,3 +788,46 @@ export function createAutomationRouter(deps: RouterDeps) {
 }
 
 export type AutomationRouter = ReturnType<typeof createAutomationRouter>;
+
+/**
+ * The most recent run of each given automation, in ONE query (DISTINCT ON over
+ * the `(automation_id, started_at)` index) - never one query per row.
+ */
+async function loadLastRuns({
+  db,
+  automationIds,
+}: {
+  db: SafeDatabase<typeof schema>;
+  automationIds: ReadonlyArray<string>;
+}): Promise<
+  Map<string, { status: RunStatus; startedAt: Date; errorMessage?: string }>
+> {
+  const result = new Map<
+    string,
+    { status: RunStatus; startedAt: Date; errorMessage?: string }
+  >();
+  if (automationIds.length === 0) return result;
+  const rows = await db
+    .selectDistinctOn([schema.automationRuns.automationId], {
+      automationId: schema.automationRuns.automationId,
+      status: schema.automationRuns.status,
+      startedAt: schema.automationRuns.startedAt,
+      errorMessage: schema.automationRuns.errorMessage,
+    })
+    .from(schema.automationRuns)
+    .where(inArray(schema.automationRuns.automationId, [...automationIds]))
+    .orderBy(
+      schema.automationRuns.automationId,
+      desc(schema.automationRuns.startedAt),
+    );
+  for (const row of rows) {
+    const status = RunStatusSchema.safeParse(row.status);
+    if (!status.success) continue;
+    result.set(row.automationId, {
+      status: status.data,
+      startedAt: row.startedAt,
+      errorMessage: row.errorMessage ?? undefined,
+    });
+  }
+  return result;
+}

@@ -51,6 +51,94 @@ triggers.registerTrigger(
 );
 ```
 
+### Per-automation payload (`projectPayload`)
+
+A hook-backed trigger can also declare `projectPayload(payload, config)`. It runs after `evaluateConfig` passed, with the same payload and this automation's config, and its result becomes the run's `trigger.payload`. Use it when part of the payload depends on the automation's own config. For example, the Jira lifecycle trigger reports whether a change made the issue start or stop matching THIS automation's filter. Declare the added fields in `payloadSchema` so the editor offers them. Like `evaluateConfig` it must be pure and synchronous; a throw skips the firing.
+
+```ts
+triggers.registerTrigger(
+  {
+    id: "issue_lifecycle",
+    displayName: "Jira Issue Lifecycle",
+    payloadSchema: issueLifecyclePayloadSchema, // adds `lifecycle`
+    config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
+    hook: issueChangedHook,
+    contextKey: (p) => p.contextKey,
+    evaluateConfig: (p, config) => issueLifecyclePhase(p, config) !== undefined,
+    projectPayload: (p, config) => ({ ...p, lifecycle: issueLifecyclePhase(p, config) }),
+  },
+  pluginMetadata,
+);
+```
+
+### Entity pickers in config (`AutomationOptionsResolverSlot`)
+
+When an action or trigger config field holds the id of something a plugin owns (a system, an incident, a user), give it `"x-options-resolver": "<owner>.<things>"` and let the OWNING plugin's frontend contribute the resolver through `AutomationOptionsResolverSlot` (from `@checkstack/automation-common`). The automation editor never imports a domain plugin; it merges every contribution by name. The resolver calls the owning plugin's own list endpoint as the signed-in user, so the picker only offers what that user may read.
+
+```ts
+// catalog-frontend/src/index.tsx
+createSlotExtension(AutomationOptionsResolverSlot, {
+  id: "catalog.automation-options-resolvers",
+  component: () => null,
+  metadata: {
+    buildResolvers: ({ rpcApi }) => ({
+      [CATALOG_SYSTEM_OPTIONS_RESOLVER]: async () => {
+        const { systems } = await rpcApi.forPlugin(CatalogApi).getSystems({});
+        return systems.map((s) => ({ value: s.id, label: s.name }));
+      },
+    }),
+  },
+}),
+```
+
+Export the resolver name from the owner's `*-common` package so backend schemas in any plugin can reference it. In the editor, these fields offer **pick or template**, so a value from the run (`{{ trigger.payload.systemId }}`) still works.
+
+### Friendly config labels (`title`)
+
+Config forms label a field with its JSON-schema `title` when present, else with a humanized property key (`connectionId` becomes "Connection ID"). Set it with zod's `.meta({ title })` next to `.describe()`:
+
+```ts
+connectionId: configString({ "x-options-resolver": "connectionOptions" })
+  .describe("The Jira connection to watch through")
+  .meta({ title: "Jira connection" }),
+```
+
+### Connection-backed trigger config (`connectionProviderId`)
+
+A trigger whose config picks a connection and cascading provider options (a project, a component) sets `connectionProviderId` to the fully-qualified integration provider id, exactly like an action does. The automation editor then resolves the config's `x-options-resolver` fields through that provider's connection store and option resolvers.
+
+```ts
+triggers.registerTrigger(
+  {
+    id: "issue_created",
+    displayName: "Jira Issue Created",
+    payloadSchema: issueChangedPayloadSchema,
+    config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
+    hook: issueChangedHook,
+    contextKey: (p) => p.contextKey,
+    connectionProviderId: "integration-jira.jira",
+    evaluateConfig: isIssueCreated,
+  },
+  pluginMetadata,
+);
+```
+
+### Knowing what to watch (`automationTriggerConfigsRef`)
+
+A trigger that polls an external system should only poll what enabled automations actually reference. The `automationTriggerConfigsRef` service lists the trigger declarations of enabled automations for a set of event ids. It reads the shared `automations` table on every call, so it reflects a create, edit or disable immediately and answers the same on every pod. `config` is the raw stored value; parse it with your own schema.
+
+```ts
+import { automationTriggerConfigsRef } from "@checkstack/automation-backend";
+
+const reader = await env.getService(automationTriggerConfigsRef);
+const configs = await reader.listEnabledTriggerConfigs({
+  eventIds: ["integration-jira.issue_created", "integration-jira.issue_matched"],
+});
+// => [{ automationId, triggerId?, event, config }, ...]
+```
+
+The Jira issue-lifecycle triggers combine both: a cluster-wide recurring queue job derives its watch set from this reader, diffs the polled issues against a snapshot table, and emits one hook that five `evaluateConfig`-gated triggers share. See [`plugins/integration-jira-backend/src/lifecycle`](https://github.com/enyineer/checkstack/tree/main/plugins/integration-jira-backend/src/lifecycle).
+
 ## Registering an action
 
 An action declares a versioned config schema and an `execute`. It may `produces` one artifact type and `consumes` several. `config` arrives already template-rendered; `consumedArtifacts` is the resolved upstream artifacts keyed by their local id.

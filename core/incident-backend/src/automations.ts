@@ -11,7 +11,8 @@
  * and to match `wait_for_trigger` waits against the same incident.
  */
 import { z } from "zod";
-import { Versioned, type EventBus } from "@checkstack/backend-api";
+import { configString, Versioned, type EventBus } from "@checkstack/backend-api";
+import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
 import type {
   ActionDefinition,
   ArtifactTypeDefinition,
@@ -23,6 +24,7 @@ import {
   IncidentSeverityEnum,
   IncidentStatusEnum,
   type IncidentLifecycleAction,
+  INCIDENT_OPTIONS_RESOLVER,
 } from "@checkstack/incident-common";
 
 import type { IncidentService } from "./service";
@@ -163,12 +165,28 @@ export const incidentArtifactType: ArtifactTypeDefinition<
 // ─── Action configs ────────────────────────────────────────────────────
 
 const incidentCreateConfigSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().optional(),
-  severity: IncidentSeverityEnum,
-  systemIds: z.array(z.string()).min(1),
-  initialMessage: z.string().optional(),
-  suppressNotifications: z.boolean().optional().default(false),
+  title: z.string().min(1).describe("Incident title shown on the status page and in notifications"),
+  description: z.string().optional().describe("Longer explanation of what is affected"),
+  severity: IncidentSeverityEnum.describe("How severe the incident is"),
+  systemIds: z
+    .array(
+      configString({
+        "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
+        "x-searchable": true,
+      }).describe("An affected system"),
+    )
+    .min(1)
+    .describe("The systems this incident affects")
+    .meta({ title: "Affected systems" }),
+  initialMessage: z
+    .string()
+    .optional()
+    .describe("First entry of the incident's update timeline"),
+  suppressNotifications: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("Silence health-change notifications for the affected systems while the incident is open"),
   /**
    * When true, reuse an existing OPEN incident on the first target
    * system instead of opening a duplicate (the old auto-incident
@@ -177,40 +195,52 @@ const incidentCreateConfigSchema = z.object({
    * resolve/update actions still work. Default false — existing and
    * custom automations always create.
    */
-  dedupe_open_for_system: z.boolean().optional().default(false),
+  dedupe_open_for_system: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("Reuse the system's already-open incident instead of opening a duplicate")
+    .meta({ title: "Reuse open incident" }),
 });
+
+/** The incident a close/update action targets (optional: see below). */
+const targetIncidentId = configString({
+  "x-options-resolver": INCIDENT_OPTIONS_RESOLVER,
+  "x-searchable": true,
+})
+  .optional()
+  .describe(
+    "The incident to act on. Leave empty to use the incident an earlier step of this automation opened for the same context.",
+  )
+  .meta({ title: "Incident" });
 
 // `incidentId` is optional on the close/update actions: when omitted the
 // action falls back to the upstream `incident` artifact in run scope
 // (config takes priority, else artifact). Mirrors Jira's resolveIssueKey.
 const incidentResolveConfigSchema = z.object({
-  incidentId: z
-    .string()
-    .optional()
-    .describe("Defaults to the upstream incident artifact in the run."),
-  message: z.string().optional(),
+  incidentId: targetIncidentId,
+  message: z.string().optional().describe("Closing note added to the incident timeline"),
 });
 
 const incidentAddUpdateConfigSchema = z.object({
-  incidentId: z
-    .string()
-    .optional()
-    .describe("Defaults to the upstream incident artifact in the run."),
-  message: z.string().min(1),
-  statusChange: IncidentStatusEnum.optional(),
+  incidentId: targetIncidentId,
+  message: z.string().min(1).describe("The update to post on the incident timeline"),
+  statusChange: IncidentStatusEnum.optional().describe(
+    "Optionally move the incident to this status with the update",
+  ),
 });
 
 const incidentUpdateStatusConfigSchema = z.object({
-  incidentId: z
-    .string()
-    .optional()
-    .describe("Defaults to the upstream incident artifact in the run."),
-  status: IncidentStatusEnum,
+  incidentId: targetIncidentId,
+  status: IncidentStatusEnum.describe("The status to move the incident to"),
   /**
    * Optional accompanying message. Defaults to a generic transition note
    * so the audit trail is never empty.
    */
-  message: z.string().optional(),
+  message: z
+    .string()
+    .optional()
+    .describe("Note added with the status change (a generic note is used if empty)"),
 });
 
 // ─── Action artifact shapes ────────────────────────────────────────────

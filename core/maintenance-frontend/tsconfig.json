@@ -8,6 +8,9 @@
       "path": "../auth-frontend"
     },
     {
+      "path": "../automation-common"
+    },
+    {
       "path": "../catalog-common"
     },
     {
