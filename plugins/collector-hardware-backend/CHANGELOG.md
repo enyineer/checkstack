@@ -1,5 +1,24 @@
 # @checkstack/collector-hardware-backend
 
+## 0.1.72
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/healthcheck-common@1.20.0
+  - @checkstack/common@0.24.1
+  - @checkstack/healthcheck-ssh-common@0.1.32
+
 ## 0.1.71
 
 ### Patch Changes

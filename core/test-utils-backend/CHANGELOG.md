@@ -1,5 +1,23 @@
 # @checkstack/test-utils-backend
 
+## 0.1.67
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/common@0.24.1
+  - @checkstack/queue-api@0.4.2
+  - @checkstack/signal-common@0.3.3
+
 ## 0.1.66
 
 ### Patch Changes

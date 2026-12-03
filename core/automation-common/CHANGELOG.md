@@ -1,5 +1,68 @@
 # @checkstack/automation-common
 
+## 0.11.0
+
+### Minor Changes
+
+- adeafe0: Remove friction from the automation editor.
+
+  - **Pickers instead of typed ids.** Every automation config field that holds a system, incident, maintenance, user, health-check configuration or dependency id (24 fields across incident, maintenance, health-check, dependency, catalog, notification and the built-in notify action) now renders as a searchable picker. Owning frontends contribute the resolvers through the new `AutomationOptionsResolverSlot` (`@checkstack/automation-common`), and each `*-common` exports its resolver name (e.g. `CATALOG_SYSTEM_OPTIONS_RESOLVER`). The automation editor imports no domain plugin.
+  - **Pick or template.** In templating forms, resolver fields have a **Use a template** switch for values such as `{{ trigger.payload.systemId }}`. Templates, ids not among the options, and lists that fail to load (no permission) open in template mode, so the stored value is always visible (`PickOrTemplateField` in `@checkstack/ui`).
+  - **Readable forms.** Fields without a `title` get a humanized label (`connectionId` becomes "Connection ID"), core action fields gained titles and descriptions, defaulted fields no longer show a required `*`, and the webhook action shows only the auth fields for the chosen method. `toJsonSchema` now carries config metadata onto primitive array items.
+  - **Escape** in an autocomplete closes only the suggestion list. Before, it closed the surrounding sheet or dialog, and Escape's key-up reopened the list. Template inputs expose `role="combobox"` / `aria-expanded`.
+  - **Save blockers in plain words**, e.g. "Add at least one trigger." or "Trigger 1: Project key: Replace the template placeholder REPLACE_PROJECT with a real value." Unfilled template placeholders now block Save and badge their card.
+  - **Readable runs.** Runs are labelled with the trigger's name and their subject ("Jira Issue Lifecycle · OPS-42 · closed"), and steps with their action name and position ("Resolve Incident · Step 1 › branch 3 › step 1").
+  - **Last run on the list.** `listAutomations` items carry `lastRun` (status, start, error), loaded in one `DISTINCT ON` query. The Automations list shows it, so failing automations stand out, and triggers show their display names.
+  - **Run now** opens a dialog: choose the trigger and edit the event payload, pre-filled from that trigger's most recent run or a skeleton from its payload schema. Before, it always ran with an empty payload.
+
+- adeafe0: Reference what an earlier run produced for the same entity.
+
+  When a run has a context key (the entity its trigger is about: a system, an incident, a Jira issue), `artifacts.<actionId>.<name>` is now pre-filled at run start, and in the pre-run conditions gate, with the newest artifact that action produced for the same context key in an earlier run of the automation. In-run results still overwrite it. A lifecycle automation can therefore resolve, in the "issue closed" run, the incident its "issue created" run opened: `{{ artifacts.incident.incident.incidentId }}`, with no search and no hand-copied ids. Runs without a context key are unchanged.
+
+  The automation editor's variable scope now also lists producers that are not upstream of the cursor (another `choose` branch), marked "From an earlier run for the same <context>". New `ArtifactStore.findLatestPerAction` (one `DISTINCT ON` query per run start, served by the existing context lookup index). `automationTemplateExtensionPoint` is now exported from `@checkstack/automation-backend` so plugins can contribute templates as documented.
+
+  State and scale: the seeded values are read from the shared `automation_artifacts` table at run start, so every pod sees the same earlier-run artifacts.
+
+  Editor support for referencing artifacts:
+
+  - Every artifact row in the autocomplete and the **fx** picker, down to the leaf fields, names its source step: _From step "Create Incident" in this run_, or _... in an earlier run for the same issue_.
+  - The inline autocomplete (`TemplateValueInput`) now shows the highlighted item's description below the list, instead of only in a hover tooltip.
+  - A producing step's card shows its reference (`create → artifacts.open_incident`), and trigger cards show their `id`.
+  - `DynamicForm` labels a field with its JSON-schema `title` (zod `.meta({ title })`) when present. `JsonSchemaPropertyCore` gained `title`.
+
+  New trigger hook `projectPayload(payload, config)`: hook-backed triggers can shape the run's `trigger.payload` per automation after `evaluateConfig` passed. A throw skips the firing.
+
+- adeafe0: Add Jira issue-lifecycle automation triggers.
+
+  `integration-jira-backend` now watches Jira projects referenced by enabled automations. `issue_lifecycle` is one trigger for an issue's whole lifecycle: you configure the filter once, and the run gets `trigger.payload.lifecycle` (`opened` / `updated` / `closed`). It also fires six fine-grained triggers: `issue_created`, `issue_matched` (an issue starts matching the filter, e.g. a label was added), `issue_updated` (a change on an issue that matched before and still matches), `issue_unmatched` (it stops matching: a label was removed, it was closed with "exclude Done", it moved to another project, or it was deleted), `issue_status_changed` and `issue_deleted`. Started matching / updated / stopped matching never fire for the same change. Each trigger filters by connection, project and optional components and labels ("Stichwörter"). Its context key is per issue, so one automation can open an incident when an issue starts matching and resolve that same incident when the issue stops matching.
+
+  Changes are detected by a cluster-wide recurring poll (every 60s) that uses timezone-safe relative JQL and diffs against a new `jira_issue_snapshots` table (with a per-watch `jira_poll_cursors` cursor). It needs no Jira-side webhook and works when Jira cannot reach Checkstack. The first watch of a project baselines existing issues silently. Deletions are detected by a sweep that re-fetches known issues by id every 10 minutes (Cloud `issue/bulkfetch`, Data Center `/search` with `validateQuery: warn`); a moved issue is diffed by the same sweep. A ready-made "Mirror Jira issues as incidents" automation template (one `issue_lifecycle` trigger, step `open_incident`) opens, updates and resolves one incident per matching issue. Trigger config fields have friendly titles ("Jira connection", "Project", "Components", "Labels", ...). A new component picker resolver (`componentOptions`) and a paged sync search were added to the Jira client.
+
+  State and scale: the cursor and snapshots live in the plugin's own Postgres tables (identical on every pod). The poll runs as one recurring queue job, with a per-watch advisory lock against overlapping ticks. The watch set is read from the shared `automations` table on every tick.
+
+  Platform additions (non-breaking):
+
+  - `automationTriggerConfigsRef` (automation-backend): a read-only service listing the trigger declarations of enabled automations by event id. Lets a polling trigger derive what to watch.
+  - Triggers can declare `connectionProviderId` (like actions). It is exposed on `TriggerInfo`, and the automation editor now resolves `x-options-resolver` dropdowns in trigger config forms through the provider's connection bridge.
+
+### Patch Changes
+
+- b946952: Harden secret use and related write paths. Existing configurations, automations and assignments keep saving and running unchanged; only newly added references and newly attached configurations are checked.
+
+  - `secrets-common`: new access rule `secrets.secret.use.manage` ("Reference secrets in configurations you author"), NOT granted by default, plus the pure `authorizeSecretReferences` write-time decision. Adding a `${{ secrets.NAME }}` reference (or a bare name in a `secretEnv` mapping) that the stored version did not already contain now requires the global manage rule of the resource being saved or `secrets.secret.use.manage`; otherwise the save fails with `FORBIDDEN` naming the secret. Wildcard admins and trusted services (GitOps apply) are unaffected. To let a team-scoped manager add secret references, grant their role `secrets.secret.use.manage`. `maskSecretsDeep` no longer flattens non-plain objects (such as `Date`) while masking.
+  - `healthcheck-backend`: enforces the rule on `createConfiguration`, `updateConfiguration` and `createAndAssign`. `associateSystem` now also requires read access to the attached configuration (global configuration read/manage or a team grant on it) when it attaches a configuration not yet assigned to that system; updating an existing assignment is unchanged. `getHistory` / `getRunStats` omit runs of team-private systems and configurations the caller cannot read (public data unchanged). Strategy and collector config secrets inflated for a run are now masked out of stored run results and error messages, like `secretEnv` values.
+  - `automation-backend`: enforces the rule on `createAutomation` / `updateAutomation`. `updateAutomation` now re-checks bind authority for the automation's existing `runAs` service account when the definition changes (name / group / status edits and unchanged definitions are not affected), so a caller who could not bind that account can no longer rewrite what it runs.
+  - `secrets-backend`: `getBackendConfig` returns the Vault connection metadata (address, mounts, role, namespace) only to `secrets.secret.manage` holders, wildcard admins and services.
+  - `healthcheck-common` / `automation-common`: `accessNote`s document the handler-enforced rules.
+
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [f99ca21]
+  - @checkstack/common@0.24.1
+  - @checkstack/template-engine@0.5.0
+  - @checkstack/frontend-api@0.19.1
+  - @checkstack/signal-common@0.3.3
+
 ## 0.10.3
 
 ### Patch Changes

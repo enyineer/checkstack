@@ -1,5 +1,23 @@
 # @checkstack/cache-redis-backend
 
+## 0.1.10
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/common@0.24.1
+  - @checkstack/cache-api@0.3.22
+  - @checkstack/cache-redis-common@0.1.3
+
 ## 0.1.9
 
 ### Patch Changes

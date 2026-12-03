@@ -1,5 +1,12 @@
 # @checkstack/tips-common
 
+## 0.3.14
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+
 ## 0.3.13
 
 ### Patch Changes

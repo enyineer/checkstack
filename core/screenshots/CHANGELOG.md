@@ -1,5 +1,31 @@
 # @checkstack/screenshots
 
+## 0.0.17
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [e05cf0f]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [f99ca21]
+  - @checkstack/slo-backend@0.12.13
+  - @checkstack/healthcheck-backend@1.23.6
+  - @checkstack/notification-backend@1.8.13
+  - @checkstack/anomaly-backend@1.5.13
+  - @checkstack/ai-backend@0.11.11
+  - @checkstack/common@0.24.1
+  - @checkstack/sdk@0.142.1
+
 ## 0.0.16
 
 ### Patch Changes

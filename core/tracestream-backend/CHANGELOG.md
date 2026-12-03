@@ -1,5 +1,42 @@
 # @checkstack/tracestream-backend
 
+## 0.1.8
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [e05cf0f]
+- Updated dependencies [e05cf0f]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [f99ca21]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/auth-common@0.18.0
+  - @checkstack/catalog-common@2.9.0
+  - @checkstack/healthcheck-common@1.20.0
+  - @checkstack/ai-backend@0.11.11
+  - @checkstack/common@0.24.1
+  - @checkstack/satellite-backend@0.10.6
+  - @checkstack/telemetry-backend@0.2.6
+  - @checkstack/cache-api@0.3.22
+  - @checkstack/cache-utils@0.3.3
+  - @checkstack/ingest-utils@0.2.2
+  - @checkstack/queue-api@0.4.2
+  - @checkstack/signal-common@0.3.3
+  - @checkstack/telemetry-common@0.2.2
+  - @checkstack/tracestream-common@0.1.4
+
 ## 0.1.7
 
 ### Patch Changes

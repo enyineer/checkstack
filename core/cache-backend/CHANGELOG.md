@@ -1,5 +1,23 @@
 # @checkstack/cache-backend
 
+## 0.4.33
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/common@0.24.1
+  - @checkstack/cache-api@0.3.22
+  - @checkstack/cache-common@0.5.14
+
 ## 0.4.32
 
 ### Patch Changes

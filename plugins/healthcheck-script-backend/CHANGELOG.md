@@ -1,5 +1,25 @@
 # @checkstack/healthcheck-script-backend
 
+## 0.10.8
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/healthcheck-common@1.20.0
+  - @checkstack/common@0.24.1
+  - @checkstack/secrets-common@0.4.0
+  - @checkstack/script-packages-backend@0.4.12
+
 ## 0.10.7
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @checkstack/k8s-events-common
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+  - @checkstack/telemetry-common@0.2.2
+
 ## 0.1.3
 
 ### Patch Changes

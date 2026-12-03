@@ -1,5 +1,13 @@
 # @checkstack/status-page-common
 
+## 0.7.2
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+  - @checkstack/frontend-api@0.19.1
+
 ## 0.7.1
 
 ### Patch Changes

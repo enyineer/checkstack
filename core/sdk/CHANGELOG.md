@@ -1,5 +1,43 @@
 # @checkstack/sdk
 
+## 0.142.1
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [e05cf0f]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/auth-common@0.18.0
+  - @checkstack/catalog-common@2.9.0
+  - @checkstack/automation-common@0.11.0
+  - @checkstack/incident-common@1.12.0
+  - @checkstack/maintenance-common@1.12.0
+  - @checkstack/healthcheck-common@1.20.0
+  - @checkstack/dependency-common@1.8.0
+  - @checkstack/slo-common@0.9.9
+  - @checkstack/common@0.24.1
+  - @checkstack/notification-common@1.9.1
+  - @checkstack/satellite-common@0.12.3
+  - @checkstack/secrets-common@0.4.0
+  - @checkstack/anomaly-common@1.8.7
+  - @checkstack/announcement-common@0.7.4
+  - @checkstack/cache-common@0.5.14
+  - @checkstack/command-common@0.4.1
+  - @checkstack/gitops-common@0.7.6
+  - @checkstack/integration-common@0.9.12
+  - @checkstack/pluginmanager-common@0.3.1
+  - @checkstack/queue-common@0.6.15
+  - @checkstack/script-packages-common@0.4.4
+  - @checkstack/theme-common@0.2.14
+  - @checkstack/tips-common@0.3.14
+
 ## 0.140.1
 
 ### Patch Changes

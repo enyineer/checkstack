@@ -1,5 +1,23 @@
 # @checkstack/healthcheck-tls-backend
 
+## 0.4.11
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/healthcheck-common@1.20.0
+  - @checkstack/common@0.24.1
+
 ## 0.4.10
 
 ### Patch Changes

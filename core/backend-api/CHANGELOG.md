@@ -1,5 +1,97 @@
 # @checkstack/backend-api
 
+## 0.36.0
+
+### Minor Changes
+
+- b946952: Hide team-private objects from anonymous visitors on every read path. No configuration changes are needed.
+
+  Before, an anonymous caller was decided by the `anonymous` role's global rule alone, so a team-private system, health check, SLO, or group was visible to logged-out visitors whenever that role held the read rule. Anonymous callers hold no team grants, so they now see an object only when the role holds the rule AND the object is not private. Public (non-private) objects stay visible exactly as before, and public status pages are unaffected.
+
+  - `backend-api`: new `AuthService.filterPublicObjectIds({ objectType, objectIds })` returns the ids without the privacy marker (order preserved, fails closed). The RPC middleware applies it to every anonymous `idParam`, `listKey`, `recordKey`, and `parentScope` check. Custom `AuthService` implementations (test fakes) must add the method.
+  - `auth-common`: new service-only `listPrivateObjectIds({ objectType })` procedure and the `privateObjectIdsCacheKey` shared cache key.
+  - `auth-backend`: serves `listPrivateObjectIds` cache-first on the shared platform cache and invalidates the per-type entry on `setObjectPublic`, a private `setOwner`, and `deleteObjectRelations`.
+  - `backend`: the auth client reads the per-type private-id set from the shared cache and falls back to the S2S call on a miss.
+  - `catalog-common` (`filterCatalogIdsForCaller`), `command-backend` (command palette search), `slo-backend` (cross-system SLO lists), and `healthcheck-backend` (`getHistory` / `getRunStats`): their anonymous fallbacks now hide private objects too.
+
+  State and scale: the source of truth is the shared `relation_tuple` table; the per-type private-id set is cached only on the shared platform cache (60s TTL safety net) and invalidated cluster-wide on every privacy write, so every pod returns the same answer.
+
+- b946952: Harden the SSH, PostgreSQL, MySQL, and Container health-check transports. Every new option is optional and defaults to the previous behavior, so stored check configs keep working unchanged.
+
+  - **SSH**: new optional `hostKeyFingerprint` (`SHA256:...` as printed by `ssh-keygen -lf`, or an MD5 hex fingerprint). When set, a server presenting a different host key fails the run with a clear host-key verification error (a transport failure). Command stdout/stderr are now buffered up to 1 MiB each; larger output is truncated with a `[output truncated ...]` marker while the exit code is kept. The SSH connection is destroyed when the handshake fails or the run times out.
+  - **PostgreSQL**: new optional `sslRejectUnauthorized` (default `false`, the previous behavior) and `sslCa` (PEM). Queries are bounded by a server-side `statement_timeout` and a client `query_timeout` equal to the check timeout, and the connection is closed when the run times out or the connect fails.
+  - **MySQL**: new optional `ssl` (default off), `sslRejectUnauthorized` (default `false`), and `sslCa`. Queries carry a per-query timeout equal to the check timeout, and the connection is closed when the run times out.
+  - **Container**: runtime API responses are capped at 5 MiB before JSON parsing (a larger response is a transport failure). New opt-in operator env var `CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST` (comma-separated absolute socket paths) restricts which unix sockets checks may use; unset keeps the previous behavior.
+  - **Execution engine**: the hard-timeout timer is now cleared as soon as a run settles, the run aborts an `AbortSignal` on timeout, and a client whose build completes after the timeout is closed instead of leaked.
+  - **backend-api**: `HealthCheckStrategy.createClient` accepts an optional second argument `{ signal?: AbortSignal }` (`HealthCheckClientOptions`), and `CollectorStrategy.execute` receives an optional `signal`. Both are optional, so existing strategies and collectors compile and behave unchanged.
+
+### Patch Changes
+
+- adeafe0: Remove friction from the automation editor.
+
+  - **Pickers instead of typed ids.** Every automation config field that holds a system, incident, maintenance, user, health-check configuration or dependency id (24 fields across incident, maintenance, health-check, dependency, catalog, notification and the built-in notify action) now renders as a searchable picker. Owning frontends contribute the resolvers through the new `AutomationOptionsResolverSlot` (`@checkstack/automation-common`), and each `*-common` exports its resolver name (e.g. `CATALOG_SYSTEM_OPTIONS_RESOLVER`). The automation editor imports no domain plugin.
+  - **Pick or template.** In templating forms, resolver fields have a **Use a template** switch for values such as `{{ trigger.payload.systemId }}`. Templates, ids not among the options, and lists that fail to load (no permission) open in template mode, so the stored value is always visible (`PickOrTemplateField` in `@checkstack/ui`).
+  - **Readable forms.** Fields without a `title` get a humanized label (`connectionId` becomes "Connection ID"), core action fields gained titles and descriptions, defaulted fields no longer show a required `*`, and the webhook action shows only the auth fields for the chosen method. `toJsonSchema` now carries config metadata onto primitive array items.
+  - **Escape** in an autocomplete closes only the suggestion list. Before, it closed the surrounding sheet or dialog, and Escape's key-up reopened the list. Template inputs expose `role="combobox"` / `aria-expanded`.
+  - **Save blockers in plain words**, e.g. "Add at least one trigger." or "Trigger 1: Project key: Replace the template placeholder REPLACE_PROJECT with a real value." Unfilled template placeholders now block Save and badge their card.
+  - **Readable runs.** Runs are labelled with the trigger's name and their subject ("Jira Issue Lifecycle · OPS-42 · closed"), and steps with their action name and position ("Resolve Incident · Step 1 › branch 3 › step 1").
+  - **Last run on the list.** `listAutomations` items carry `lastRun` (status, start, error), loaded in one `DISTINCT ON` query. The Automations list shows it, so failing automations stand out, and triggers show their display names.
+  - **Run now** opens a dialog: choose the trigger and edit the event payload, pre-filled from that trigger's most recent run or a skeleton from its payload schema. Before, it always ran with an empty payload.
+
+- b946952: Remediate fixable dependency vulnerabilities and two CodeQL findings.
+
+  - Bump `better-auth` and `@better-auth/*` to the 1.7.x line containing the fix for GHSA-r4xp-prcw-77qf, plus `react-router`, `hono`, `fast-xml-parser`, `tar` (v8), `happy-dom` (v21) and `minimatch` (v11). New or raised security overrides: `cross-spawn`, `glob`, `ws`, `minimatch`.
+  - Better Auth 1.7.3+ reverted the 1.7.0-1.7.2 account `issuer` schema. `auth-backend` migration `0013` follows the upstream upgrade guide: it drops the `(issuer, account_id)` unique index, makes `issuer` nullable (kept for rolling-deploy safety), and adds a `(provider_id, account_id)` unique index. No user action is needed; the migration runs automatically on startup.
+  - The plugin tarball reader moved to the tar 8 `entries()` API, which also caps the decompression ratio of uploaded tarballs.
+  - The OAuth `state` signing key is now derived from the deployment secret with HKDF. OAuth connect flows that are in flight during the upgrade (10 minute window) must be restarted.
+  - Auth settings change detection compares the serialized settings directly instead of hashing them.
+
+- b946952: Re-enter stored secrets when a health check's destination changes.
+
+  Config fields that define where a probe connects or sends credentials can now carry `x-destination` metadata (`isDestinationSchema` in `@checkstack/backend-api`). The HTTP (`proxyUrl`, request collector `url`), Jenkins (`baseUrl`), MySQL, PostgreSQL, Redis, SNMP, RCON, and SSH (`host`, `port`) strategies mark theirs.
+
+  `updateConfiguration` now rejects, with `FORBIDDEN` and a "Re-enter <secret> when changing <destination>" message, an edit that changes a destination field while keeping a stored secret (blank = keep existing, or an unchanged secret reference), unless the caller holds the global `healthcheck.healthcheck.manage` rule, holds `secrets.secret.use.manage`, or is a service. Previously a team-scoped manager could point a check at a new host and the platform would send the stored credential there. Re-entering or clearing the secret passes, and edits that change no destination are unaffected. The rule is documented on the procedure's `accessNote`.
+
+- b946952: Close the DNS-rebinding window in `createGuardedFetch`. No configuration changes are needed.
+
+  - `backend-api`: `createGuardedFetch` now sends each request through a pinned `node:http`/`node:https` transport by default. The host is resolved once, every returned address is validated against the deny list (including IPv6 spellings of a denied IPv4 address), and the connection is made to exactly that validated address, so a short-TTL name can no longer pass the check and then connect to `169.254.169.254` or loopback. The hostname is kept for the `Host` header, TLS SNI and certificate verification, and the returned `Response` behaves like `fetch` (all headers incl. multiple `set-cookie`, streaming body, gzip/deflate/br/zstd decoding, abort via `signal`, redirects re-validated per hop). When an `HTTP_PROXY`/`HTTPS_PROXY` environment proxy applies to the target (and `NO_PROXY` does not exempt it), the request keeps going through `fetch` so proxied deployments keep working. New helper `resolveAndValidateAddresses` returns every validated address for a host.
+  - `satellite`: the Prometheus pull executor uses the pinned transport in production (previously it always passed the global `fetch`).
+  - `integration-webhook-backend`: the "Send Webhook" automation action uses the pinned transport in production (previously it always passed the global `fetch`).
+
+  HTTP health checks intentionally stay on native `fetch` (HTTP/2 and timing), so a narrow DNS-rebind window remains for health checks only.
+
+- b946952: Security hardening across notifications, OAuth, AI, satellites, telemetry webhooks and templates. No configuration changes are needed.
+
+  - `backend-api` / `notification-backend`: the OAuth `state` is now HMAC-signed (keyed from `BETTER_AUTH_SECRET`, falling back to `ENCRYPTION_MASTER_KEY`), carries a nonce and a 10 minute expiry, and is bound to the strategy. The callback rejects forged, tampered, expired or legacy unsigned states, and rejects a callback whose signed-in session belongs to a different user. `returnUrl` must be a same-site relative path, otherwise the default settings page is used. New exports: `signOAuthState`, `verifyOAuthState`, `sanitizeOAuthReturnUrl`. A linking flow that was in progress during the upgrade has to be started once more.
+  - `notification-backend` / `notification-common` / `catalog-backend`: notification groups tied to a resource are now only listed (`getGroups`, `listNotificationResources`), subscribable (`subscribe`, otherwise `NOT_FOUND`) and delivered (`notifyForSubscription` fan-out) for users who can read that resource. Read access is contributed by the owning plugin through the new `notificationResourceAccessExtensionPoint`; catalog contributes it for systems and groups (global read rule plus team grants, including private systems). Subscribers who lost access stop receiving notifications; users who can read keep working with no action. Groups with no owning resource and targets without a resolver are unchanged.
+  - `ai-backend`: the unattended agent wraps the automation run context in a delimited `<untrusted_data>` block and its baseline prompt says block content is data, never instructions (new optional `untrustedContext` runner input). Saving a `system` memory with `alwaysInject` now requires manage on the system, unattended runs can no longer set `alwaysInject`, and always-injected memories are rendered as attributed, quoted data. Existing memories keep working.
+  - `satellite-backend` / `satellite-common`: a malformed `clientId` is answered with `auth_failed` instead of crashing the handler (new `SatelliteClientIdSchema`), message handling errors never escape the socket callback, each socket gets one token verification, and an unauthenticated socket is closed after 30 seconds.
+  - `backend`: a throwing plugin WebSocket handler can no longer cause an unhandled rejection. In production, startup logs a prominent warning (it does not refuse to start) when `ENCRYPTION_MASTER_KEY` is a single repeated character or `BETTER_AUTH_SECRET` is the `.env.example` placeholder or shorter than 32 characters.
+  - `telemetry-backend`: webhook deliveries are verified before they count against the per-source rate limit, so unauthenticated requests can no longer exhaust a source's budget; failed verifications are bounded separately per source and client IP.
+  - `template-engine`: member access to `__proto__`, `constructor` and `prototype` resolves to `undefined`.
+
+- b946952: Harden outbound-request SSRF guards. No configuration changes are needed; legitimate targets (including internal RFC1918 hosts) keep working.
+
+  - `backend-api`: the shared egress guard (`ipInCidr` / `findBlockingCidr`, used by `resolveAndValidateHost`, `createGuardedFetch` and notification egress) now recognizes IPv6 addresses that embed an IPv4 address (IPv4-mapped `::ffff:a9fe:a9fe`, IPv4-compatible, NAT64 `64:ff9b::/96` and `64:ff9b:1::/48`, 6to4, Teredo) and also checks the embedded IPv4 against the IPv4 deny ranges, so a blocked IPv4 target can no longer be reached through its IPv6 spelling. `createGuardedFetch` now rewrites the method on redirect exactly like native `fetch` (only POST becomes GET on 301/302; HEAD stays HEAD on 303).
+  - `ai-backend`: `ai.probeUrl` now matches private ranges through the shared guard (fixing the hex-normalized `[::ffff:169.254.169.254]` bypass) and issues the request through `createGuardedFetch` (redirects still not followed).
+  - `healthcheck-http-backend`: redirects are still followed (up to 20 hops), but now manually, re-validating every hop against the same egress denylist; `Authorization`/`Cookie` are dropped on a cross-origin hop. Behind a configured proxy, behavior is unchanged.
+  - `satellite`: the Prometheus pull executor follows redirects through `createGuardedFetch`, re-validating every hop and dropping the bearer token on a cross-origin hop.
+  - `integration-webhook-backend`: the "Send Webhook" automation action now applies the same default egress policy as the HTTP health check (cloud-metadata, link-local, IPv6 ULA blocked; RFC1918 and loopback still allowed) and re-validates every redirect hop.
+  - `healthcheck-ping-backend`: a host starting with `-` is rejected (after templating) instead of being passed to `ping`, where it would be parsed as an option.
+
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [f99ca21]
+  - @checkstack/healthcheck-common@1.20.0
+  - @checkstack/common@0.24.1
+  - @checkstack/template-engine@0.5.0
+  - @checkstack/cache-api@0.3.22
+  - @checkstack/queue-api@0.4.2
+  - @checkstack/signal-common@0.3.3
+
 ## 0.35.4
 
 ### Patch Changes

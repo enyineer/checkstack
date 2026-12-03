@@ -1,5 +1,13 @@
 # @checkstack/script-packages-common
 
+## 0.4.4
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+  - @checkstack/signal-common@0.3.3
+
 ## 0.4.3
 
 ### Patch Changes

@@ -1,5 +1,23 @@
 # @checkstack/script-packages-store-postgres
 
+## 0.2.39
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/common@0.24.1
+  - @checkstack/script-packages-backend@0.4.12
+  - @checkstack/script-packages-common@0.4.4
+
 ## 0.2.38
 
 ### Patch Changes

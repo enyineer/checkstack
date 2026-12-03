@@ -1,5 +1,12 @@
 # @checkstack/api-docs-common
 
+## 0.1.30
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+
 ## 0.1.29
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @checkstack/announcement-common
 
+## 0.7.4
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+  - @checkstack/signal-common@0.3.3
+
 ## 0.7.3
 
 ### Patch Changes

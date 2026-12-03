@@ -1,5 +1,24 @@
 # @checkstack/auth-github-backend
 
+## 0.0.76
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/auth-backend@0.15.0
+  - @checkstack/common@0.24.1
+
 ## 0.0.75
 
 ### Patch Changes

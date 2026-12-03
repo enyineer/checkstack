@@ -1,5 +1,23 @@
 # @checkstack/notification-pushover-backend
 
+## 0.1.78
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/notification-backend@1.8.13
+  - @checkstack/common@0.24.1
+
 ## 0.1.77
 
 ### Patch Changes

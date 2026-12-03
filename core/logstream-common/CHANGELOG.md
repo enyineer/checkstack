@@ -1,5 +1,16 @@
 # @checkstack/logstream-common
 
+## 0.4.4
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+  - @checkstack/frontend-api@0.19.1
+  - @checkstack/otlp-wire@0.1.1
+  - @checkstack/signal-common@0.3.3
+  - @checkstack/telemetry-common@0.2.2
+
 ## 0.4.3
 
 ### Patch Changes

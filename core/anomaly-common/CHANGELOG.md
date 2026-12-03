@@ -1,5 +1,23 @@
 # @checkstack/anomaly-common
 
+## 1.8.7
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [e05cf0f]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/catalog-common@2.9.0
+  - @checkstack/healthcheck-common@1.20.0
+  - @checkstack/common@0.24.1
+  - @checkstack/notification-common@1.9.1
+  - @checkstack/signal-common@0.3.3
+
 ## 1.8.6
 
 ### Patch Changes

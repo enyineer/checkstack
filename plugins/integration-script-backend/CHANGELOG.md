@@ -1,5 +1,30 @@
 # @checkstack/integration-script-backend
 
+## 0.6.43
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/automation-backend@0.12.0
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/automation-common@0.11.0
+  - @checkstack/common@0.24.1
+  - @checkstack/secrets-common@0.4.0
+  - @checkstack/secrets-backend@0.3.15
+  - @checkstack/script-packages-backend@0.4.12
+  - @checkstack/script-packages-common@0.4.4
+
 ## 0.6.42
 
 ### Patch Changes
