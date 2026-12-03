@@ -24,16 +24,22 @@
  * RPC-driven mutations.
  */
 import { z } from "zod";
-import { Versioned, type Hook } from "@checkstack/backend-api";
+import { configString, Versioned, type Hook } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { InferClient } from "@checkstack/common";
-import type { CatalogApi } from "@checkstack/catalog-common";
+import {
+  CATALOG_SYSTEM_OPTIONS_RESOLVER,
+  type CatalogApi,
+} from "@checkstack/catalog-common";
 import type {
   ActionDefinition,
   TriggerDefinition,
 } from "@checkstack/automation-backend";
 import { makeEntityDrivenTriggerSetup } from "@checkstack/automation-backend";
-import { HealthCheckStatusSchema } from "@checkstack/healthcheck-common";
+import {
+  HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER,
+  HealthCheckStatusSchema,
+} from "@checkstack/healthcheck-common";
 
 import { healthCheckHooks } from "./hooks";
 import {
@@ -199,17 +205,32 @@ export const healthCheckTriggers: TriggerDefinition<unknown, unknown>[] = [
 
 // ─── Action configs ────────────────────────────────────────────────────
 
-const runNowConfigSchema = z.object({
-  systemId: z.string().min(1).describe("Target system id"),
-  configurationId: z
-    .string()
+const systemField = (description: string) =>
+  configString({
+    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
+    "x-searchable": true,
+  })
     .min(1)
-    .describe("Target health-check configuration id"),
+    .describe(description)
+    .meta({ title: "System" });
+
+const configurationField = (description: string) =>
+  configString({
+    "x-options-resolver": HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER,
+    "x-searchable": true,
+  })
+    .min(1)
+    .describe(description)
+    .meta({ title: "Health check" });
+
+const runNowConfigSchema = z.object({
+  systemId: systemField("The system to check"),
+  configurationId: configurationField("The health check to run now"),
 });
 
 const assignmentToggleConfigSchema = z.object({
-  systemId: z.string().min(1),
-  configurationId: z.string().min(1),
+  systemId: systemField("The system the health check is assigned to"),
+  configurationId: configurationField("The assigned health check to switch"),
 });
 
 // ─── Artifact ──────────────────────────────────────────────────────────

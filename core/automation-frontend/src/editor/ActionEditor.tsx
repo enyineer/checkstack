@@ -34,7 +34,7 @@ import {
   collectActionIds,
   defaultActionId,
 } from "./action-helpers";
-import { summarizeAction } from "./item-summary";
+import { summarizeAction, withArtifactReference } from "./item-summary";
 import { ItemSheet } from "./ItemSheet";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
 import { useActionIssues } from "./editor-validation";
@@ -131,10 +131,18 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
 
   // Collapsed-row summary derived from the config; falls back to the
   // operator's description/id note when there's no derivable summary.
-  const summary =
-    summarizeAction(value) ??
-    value.description ??
-    (value.id ? `id: ${value.id}` : undefined);
+  const producedBy =
+    "action" in value && typeof value.action === "string"
+      ? actions.find((a) => a.qualifiedId === value.action)?.produces
+      : undefined;
+  const summary = withArtifactReference({
+    summary:
+      summarizeAction(value) ??
+      value.description ??
+      (value.id && !producedBy ? `id: ${value.id}` : undefined),
+    id: value.id,
+    produces: producedBy,
+  });
 
   const enabledValue = value.enabled !== false;
   const issues = useActionIssues(path);

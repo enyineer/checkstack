@@ -4,6 +4,8 @@ import { EmptyState, FormError } from "../../index";
 
 import type { DynamicFormProps } from "./types";
 import {
+  fieldLabel,
+  isFieldRequired,
   extractDefaults,
   isFieldHiddenByCondition,
   findSecretEnvSibling,
@@ -116,8 +118,8 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
           return true;
         })
         .map(([key, propSchema]) => {
-          const isRequired = schema.required?.includes(key);
-          const label = key.charAt(0).toUpperCase() + key.slice(1);
+          const isRequired = isFieldRequired({ key, required: schema.required, propSchema });
+          const label = fieldLabel({ key, propSchema });
 
           // EDIT mode: a secret field whose value is stored server-side reads
           // back blank. Flag it so the input shows a "keep existing" hint, and

@@ -1,4 +1,6 @@
 import React from "react";
+import { describeRunSubject } from "./run-labels";
+import { useRunNames } from "./use-run-names";
 import { Link, useParams, useNavigate } from "react-router";
 import { History, ChevronLeft, ArrowUpRight } from "lucide-react";
 import {
@@ -61,6 +63,7 @@ const RunsPageContent: React.FC = () => {
   const { automationId } = useParams<{ automationId: string }>();
   const navigate = useNavigate();
   const client = usePluginClient(AutomationApi);
+  const names = useRunNames();
   const accessApi = useApi(accessApiRef);
   const { allowed, loading: accessLoading } = accessApi.useAccess(
     automationAccess.read,
@@ -110,12 +113,8 @@ const RunsPageContent: React.FC = () => {
     {
       id: "trigger",
       header: "Trigger",
-      sortValue: (run) => run.triggerEventId || "manual",
-      cell: (run) => (
-        <code className="font-mono text-xs">
-          {run.triggerEventId || "manual"}
-        </code>
-      ),
+      sortValue: (run) => describeRunSubject({ payload: run.triggerPayload, contextKey: run.contextKey }) ?? run.triggerEventId,
+      cell: (run) => <RunTriggerCell run={run} triggerName={names.triggerName} />,
     },
     {
       id: "started",
@@ -268,12 +267,7 @@ const RunsPageContent: React.FC = () => {
                     )}
                   </div>
                   <div className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                      <span>Trigger:</span>
-                      <code className="font-mono">
-                        {run.triggerEventId || "manual"}
-                      </code>
-                    </div>
+                    <RunTriggerCell run={run} triggerName={names.triggerName} />
                     <div>
                       Started{" "}
                       {formatDistanceToNow(new Date(run.startedAt), {
@@ -295,3 +289,28 @@ const RunsPageContent: React.FC = () => {
 };
 
 export const RunsPage = wrapInSuspense(RunsPageContent);
+
+/**
+ * What a run was about, readably: the trigger's display name, and the
+ * subject derived from its payload ("OPS-1 · closed", a system or incident).
+ */
+const RunTriggerCell: React.FC<{
+  run: {
+    triggerEventId: string;
+    triggerPayload: Record<string, unknown>;
+    contextKey: string | null;
+  };
+  triggerName: (eventId: string) => string;
+}> = ({ run, triggerName }) => {
+  const subject = describeRunSubject({ payload: run.triggerPayload, contextKey: run.contextKey });
+  return (
+    <div className="flex min-w-0 flex-col">
+      <span className="truncate text-xs">
+        {run.triggerEventId ? triggerName(run.triggerEventId) : "Manual run"}
+      </span>
+      {subject && (
+        <span className="truncate text-xs text-muted-foreground">{subject}</span>
+      )}
+    </div>
+  );
+};

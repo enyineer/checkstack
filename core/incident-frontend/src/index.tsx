@@ -1,3 +1,5 @@
+import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
+import { buildIncidentAutomationResolvers } from "./automation-options-resolvers";
 import {
   createFrontendPlugin,
   createSlotExtension,
@@ -87,6 +89,11 @@ export default createFrontendPlugin({
   // No APIs needed - components use usePluginClient() directly
   apis: [],
   extensions: [
+    createSlotExtension(AutomationOptionsResolverSlot, {
+      id: "incident.automation-options-resolvers",
+      component: () => null,
+      metadata: { buildResolvers: buildIncidentAutomationResolvers },
+    }),
     // Mounted on the app-level navbar slot, NOT a per-row slot: this is a
     // headless singleton that issues one query, and a per-row slot would mount
     // (and query) once per visible system.

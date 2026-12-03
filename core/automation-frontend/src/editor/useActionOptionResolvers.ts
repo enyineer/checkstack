@@ -1,5 +1,15 @@
 import React from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  rpcApiRef,
+  useApi,
+  usePluginClient,
+  useSlotExtensions,
+  type RpcApi,
+} from "@checkstack/frontend-api";
+import {
+  AutomationOptionsResolverSlot,
+  type AutomationOptionsResolverMetadata,
+} from "@checkstack/automation-common";
 import { AiApi } from "@checkstack/ai-common";
 import type { OptionsResolver } from "@checkstack/ui";
 import { useConnectionOptionResolvers } from "./useConnectionOptionResolvers";
@@ -26,6 +36,7 @@ export function useActionOptionResolvers(
 ): Record<string, OptionsResolver> {
   const connectionResolvers = useConnectionOptionResolvers(connectionProviderId);
   const aiClient = usePluginClient(AiApi);
+  const contributed = useContributedOptionResolvers();
 
   return React.useMemo(() => {
     const skillResolver: OptionsResolver = async () => {
@@ -43,9 +54,45 @@ export function useActionOptionResolvers(
         get: (_target, prop) => {
           if (prop === AI_SKILL_RESOLVER_NAME) return skillResolver;
           if (typeof prop !== "string") return;
-          return connectionResolvers[prop];
+          // Domain pickers (systems, incidents, users, ...) contributed by
+          // their owning plugins win over the connection bridge, which
+          // otherwise answers for ANY name once a provider is set.
+          return contributed[prop] ?? connectionResolvers[prop];
         },
       },
     );
-  }, [connectionResolvers, aiClient]);
+  }, [connectionResolvers, aiClient, contributed]);
+}
+
+/**
+ * The `x-options-resolver`-name -> resolver map contributed by domain
+ * plugins through {@link AutomationOptionsResolverSlot} (e.g.
+ * `catalog.systems`). Later contributions do not override earlier ones for
+ * the same name, so a name has exactly one owner.
+ */
+export function useContributedOptionResolvers(): Record<string, OptionsResolver> {
+  const extensions = useSlotExtensions(AutomationOptionsResolverSlot);
+  const rpcApi = useApi(rpcApiRef);
+  return React.useMemo(
+    () => mergeContributedResolvers({ extensions, rpcApi }),
+    [extensions, rpcApi],
+  );
+}
+
+export function mergeContributedResolvers({
+  extensions,
+  rpcApi,
+}: {
+  extensions: ReadonlyArray<{ metadata?: AutomationOptionsResolverMetadata }>;
+  rpcApi: RpcApi;
+}): Record<string, OptionsResolver> {
+  const merged: Record<string, OptionsResolver> = {};
+  for (const extension of extensions) {
+    const build = extension.metadata?.buildResolvers;
+    if (!build) continue;
+    for (const [name, resolver] of Object.entries(build({ rpcApi }))) {
+      if (!(name in merged)) merged[name] = resolver;
+    }
+  }
+  return merged;
 }

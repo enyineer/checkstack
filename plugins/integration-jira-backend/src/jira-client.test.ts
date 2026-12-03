@@ -248,6 +248,89 @@ describe("createJiraClient", () => {
     });
   });
 
+  describe("searchIssuesPage (issue-lifecycle sync paging)", () => {
+    it("pages Cloud /search/jql via nextPageToken and requests the sync fields", async () => {
+      fetchFixture = setupFetchMock({
+        issues: [{ id: "1", key: "OPS-1" }],
+        nextPageToken: "tok-2",
+        isLast: false,
+      });
+      const client = createJiraClient({
+        authMode: "cloud",
+        baseUrl: "https://mycompany.atlassian.net",
+        email: "user@example.com",
+        apiToken: "token",
+        logger: testLogger,
+      });
+
+      const page = await client.searchIssuesPage({ jql: "project = OPS", next: "tok-1" });
+
+      expect(fetchFixture.calls[0].url).toBe(
+        "https://mycompany.atlassian.net/rest/api/3/search/jql",
+      );
+      const body = JSON.parse(String(fetchFixture.calls[0].init.body));
+      expect(body.nextPageToken).toBe("tok-1");
+      expect(body.fields).toContain("labels");
+      expect(body.fields).toContain("components");
+      expect(page.next).toBe("tok-2");
+    });
+
+    it("stops Cloud paging on the last page", async () => {
+      fetchFixture = setupFetchMock({ issues: [], isLast: true, nextPageToken: "ignored" });
+      const client = createJiraClient({
+        authMode: "cloud",
+        baseUrl: "https://mycompany.atlassian.net",
+        email: "user@example.com",
+        apiToken: "token",
+        logger: testLogger,
+      });
+      expect((await client.searchIssuesPage({ jql: "x" })).next).toBeUndefined();
+    });
+
+    it("pages Data Center /search via startAt / total", async () => {
+      fetchFixture = setupFetchMock({
+        total: 3,
+        startAt: 0,
+        issues: [{ id: "1", key: "OPS-1" }, { id: "2", key: "OPS-2" }],
+      });
+      const client = createJiraClient({
+        authMode: "datacenter",
+        baseUrl: "https://jira.mycompany.com",
+        apiToken: "pat-token",
+        logger: testLogger,
+      });
+
+      const page = await client.searchIssuesPage({ jql: "project = OPS", pageSize: 2 });
+
+      expect(fetchFixture.calls[0].url).toBe("https://jira.mycompany.com/rest/api/2/search");
+      expect(JSON.parse(String(fetchFixture.calls[0].init.body)).startAt).toBe(0);
+      expect(page.next).toBe("2");
+
+      fetchFixture.restore();
+      fetchFixture = setupFetchMock({ total: 3, issues: [{ id: "3", key: "OPS-3" }] });
+      const last = await client.searchIssuesPage({ jql: "project = OPS", pageSize: 2, next: "2" });
+      expect(JSON.parse(String(fetchFixture.calls[0].init.body)).startAt).toBe(2);
+      expect(last.next).toBeUndefined();
+    });
+  });
+
+  describe("getComponents", () => {
+    it("lists a project's components", async () => {
+      fetchFixture = setupFetchMock([{ id: "10", name: "API", self: "x" }]);
+      const client = createJiraClient({
+        authMode: "cloud",
+        baseUrl: "https://mycompany.atlassian.net",
+        email: "user@example.com",
+        apiToken: "token",
+        logger: testLogger,
+      });
+      expect(await client.getComponents("OPS")).toEqual([{ id: "10", name: "API" }]);
+      expect(fetchFixture.calls[0].url).toBe(
+        "https://mycompany.atlassian.net/rest/api/3/project/OPS/components",
+      );
+    });
+  });
+
   describe("createIssue description format", () => {
     it("uses Atlassian Document Format for cloud mode", async () => {
       fetchFixture = setupFetchMock({

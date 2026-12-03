@@ -2,6 +2,9 @@ import { describe, expect, it } from "bun:test";
 
 import type { JsonSchema, JsonSchemaProperty } from "./types";
 import {
+  fieldLabel,
+  humanizeKey,
+  isFieldRequired,
   extractDefaults,
   getCleanDescription,
   isValueEmpty,
@@ -630,5 +633,44 @@ describe("scopeArrayItemFormValues", () => {
     expect(scopeArrayItemFormValues({ formValues, item: ["a"] })).toBe(
       formValues,
     );
+  });
+});
+
+describe("fieldLabel", () => {
+  it("prefers the schema title", () => {
+    expect(fieldLabel({ key: "connectionId", propSchema: { title: "Jira connection" } })).toBe(
+      "Jira connection",
+    );
+  });
+  it("falls back to a humanized key (blank titles ignored)", () => {
+    expect(fieldLabel({ key: "projectKey" })).toBe("Project key");
+    expect(fieldLabel({ key: "projectKey", propSchema: { title: "  " } })).toBe("Project key");
+  });
+});
+
+describe("humanizeKey", () => {
+  it.each([
+    ["connectionId", "Connection ID"],
+    ["systemIds", "System IDs"],
+    ["dedupe_open_for_system", "Dedupe open for system"],
+    ["baseUrl", "Base URL"],
+    ["maxResults", "Max results"],
+    ["statusChange", "Status change"],
+    ["jql", "JQL"],
+    ["HTTPStatusCode", "HTTP status code"],
+    ["name", "Name"],
+  ])("%s -> %s", (key, label) => {
+    expect(humanizeKey(key)).toBe(label);
+  });
+});
+
+describe("isFieldRequired", () => {
+  it("is required when listed and without a default", () => {
+    expect(isFieldRequired({ key: "a", required: ["a"], propSchema: {} })).toBe(true);
+  });
+  it("is not required when it has a default, or is not listed", () => {
+    expect(isFieldRequired({ key: "a", required: ["a"], propSchema: { default: false } })).toBe(false);
+    expect(isFieldRequired({ key: "a", required: [], propSchema: {} })).toBe(false);
+    expect(isFieldRequired({ key: "a", required: undefined, propSchema: {} })).toBe(false);
   });
 });

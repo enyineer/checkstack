@@ -9,3 +9,4 @@ export * from "./signals";
 export * from "./variable-scope";
 export * from "./shell-env";
 export * from "./script-test-schemas";
+export * from "./options-resolver-slot";

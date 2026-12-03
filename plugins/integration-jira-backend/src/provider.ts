@@ -134,6 +134,11 @@ export const JIRA_RESOLVERS = {
   PROJECT_OPTIONS: "projectOptions",
   ISSUE_TYPE_OPTIONS: "issueTypeOptions",
   PRIORITY_OPTIONS: "priorityOptions",
+  /**
+   * Components of the selected project. Drives the optional component
+   * filter of the issue-lifecycle triggers; depends on `projectKey`.
+   */
+  COMPONENT_OPTIONS: "componentOptions",
   FIELD_OPTIONS: "fieldOptions",
   /**
    * Workflow transitions available on a specific issue. Used by the
@@ -260,6 +265,21 @@ If a property is missing, the placeholder will be preserved in the output for de
               value: t.id,
               label: t.name,
             }));
+          }
+
+          case JIRA_RESOLVERS.COMPONENT_OPTIONS: {
+            const projectKey = context?.projectKey as string | undefined;
+            if (!projectKey) {
+              logger.debug(
+                "Jira component options skipped: no projectKey selected yet.",
+              );
+              return [];
+            }
+            const components = await client.getComponents(projectKey);
+            // The component NAME is the value: it is what an issue carries
+            // and what the trigger filter matches on (ids are not shown in
+            // Jira's UI and would make YAML/GitOps definitions unreadable).
+            return components.map((c) => ({ value: c.name, label: c.name }));
           }
 
           case JIRA_RESOLVERS.PRIORITY_OPTIONS: {

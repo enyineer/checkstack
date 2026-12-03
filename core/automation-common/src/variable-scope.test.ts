@@ -494,6 +494,74 @@ describe("resolveVariableScope", () => {
     expect(flat).not.toContain("artifact.make_issue");
   });
 
+  it("offers a sibling-branch producer as an EARLIER-run artifact for the same context", () => {
+    // Lifecycle shape: branch 0 opens (produces `make_issue`), branch 1 runs
+    // in a LATER run for the same entity. The engine seeds
+    // `artifacts.make_issue` from that earlier run, so the editor offers it.
+    const definition = basicDefinition({
+      triggers: [{ event: "incident.created" }, { event: "incident.resolved" }],
+      actions: [
+        {
+          choose: [
+            {
+              when: "trigger.event == 'incident.created'",
+              sequence: [provider("integration-jira.create_issue", "make_issue")],
+            },
+            {
+              when: "trigger.event == 'incident.resolved'",
+              sequence: [provider("automation.notify_user")],
+            },
+          ],
+        },
+      ],
+    });
+    const scope = resolveVariableScope({
+      definition,
+      triggers: [
+        { ...triggerInfo, contextKeyLabel: "incident" },
+        { ...otherTrigger, contextKeyLabel: "incident" },
+      ],
+      actions: [createJiraAction, notifyAction],
+      artifactTypes: [jiraIssueArtifact],
+      path: [
+        { slot: "root", index: 0 },
+        { slot: "choose-when", whenIndex: 1, index: 0 },
+      ],
+    });
+    const flat = flattenScope(scope);
+    const entry = flat.find((e) => e.path === "artifact.make_issue");
+    expect(entry?.templateRef).toBe("artifacts.make_issue");
+    expect(entry?.description).toContain("earlier run for the same incident");
+    expect(flat.map((e) => e.path)).toContain("artifact.make_issue.jira.issue.key");
+    // Every row - down to the leaf field - says which step it comes from.
+    const leaf = flat.find((e) => e.path === "artifact.make_issue.jira.issue.key");
+    expect(leaf?.description).toStartWith(
+      'From step "Create Jira Issue" in an earlier run for the same incident',
+    );
+  });
+
+  it("keeps an upstream producer's in-run description (no earlier-run duplicate)", () => {
+    const definition = basicDefinition({
+      actions: [
+        provider("integration-jira.create_issue", "make_issue"),
+        provider("automation.notify_user"),
+      ],
+    });
+    const flat = flattenScope(
+      resolveVariableScope({
+        definition,
+        triggers: [triggerInfo],
+        actions: [createJiraAction, notifyAction],
+        artifactTypes: [jiraIssueArtifact],
+        path: [{ slot: "root", index: 1 }],
+      }),
+    );
+    const matches = flat.filter((e) => e.path === "artifact.make_issue");
+    expect(matches).toHaveLength(1);
+    expect(matches[0]?.description ?? "").not.toContain("earlier run");
+    expect(matches[0]?.description ?? "").toStartWith('From step "Create Jira Issue" in this run.');
+  });
+
   it("exposes repeat.index inside a count-mode repeat", () => {
     const definition = basicDefinition({
       triggers: [{ event: "incident.created" }],

@@ -327,3 +327,88 @@ export const EDITOR_TYPE_LABELS: Record<EditorType, string> = {
   typescript: "TypeScript",
   shell: "Shell",
 };
+
+/**
+ * The label a form renders for a field: the schema's `title` (zod
+ * `.meta({ title })`) when set, else the property key with its first letter
+ * capitalized. Single source for DynamicForm, nested object fields and the
+ * required-field validation messages, so they always agree.
+ */
+export function fieldLabel({
+  key,
+  propSchema,
+}: {
+  key: string;
+  propSchema?: { title?: string };
+}): string {
+  const title = propSchema?.title?.trim();
+  if (title) return title;
+  return humanizeKey(key);
+}
+
+/**
+ * Whether a form should mark a field as required. JSON Schema (from zod) lists
+ * a field with a `.default()` as required - its OUTPUT always has it - but the
+ * operator never has to fill it in, so showing `*` there is noise.
+ */
+export function isFieldRequired({
+  key,
+  required,
+  propSchema,
+}: {
+  key: string;
+  required: ReadonlyArray<string> | undefined;
+  propSchema: { default?: unknown } | undefined;
+}): boolean {
+  return (required?.includes(key) ?? false) && propSchema?.default === undefined;
+}
+
+/** Words that read as acronyms in a label (`baseUrl` -> "Base URL"). */
+const LABEL_ACRONYMS: Record<string, string> = {
+  id: "ID",
+  ids: "IDs",
+  url: "URL",
+  urls: "URLs",
+  uri: "URI",
+  api: "API",
+  jql: "JQL",
+  http: "HTTP",
+  https: "HTTPS",
+  json: "JSON",
+  ai: "AI",
+  ip: "IP",
+  dns: "DNS",
+  tls: "TLS",
+  ssl: "SSL",
+  sql: "SQL",
+  ssh: "SSH",
+  cpu: "CPU",
+  oid: "OID",
+  snmp: "SNMP",
+};
+
+/**
+ * Turn a property key into a readable sentence-case label:
+ * `connectionId` -> "Connection ID", `dedupe_open_for_system` -> "Dedupe open
+ * for system", `maxResults` -> "Max results". Used whenever a schema field
+ * declares no `title`, so no form shows a raw key.
+ */
+export function humanizeKey(key: string): string {
+  const words = key
+    .replaceAll(/[_-]+/g, " ")
+    // camelCase / PascalCase boundaries, keeping acronym runs together
+    .replaceAll(/([a-z\d])([A-Z])/g, "$1 $2")
+    .replaceAll(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
+  if (words.length === 0) return key;
+  return words
+    .map((word, index) => {
+      const lower = word.toLowerCase();
+      const acronym = LABEL_ACRONYMS[lower];
+      if (acronym) return acronym;
+      return index === 0 ? lower.charAt(0).toUpperCase() + lower.slice(1) : lower;
+    })
+    .join(" ");
+}

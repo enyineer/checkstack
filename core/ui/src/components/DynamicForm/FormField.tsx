@@ -26,6 +26,8 @@ import {
 
 import type { FormFieldProps, JsonSchemaProperty } from "./types";
 import {
+  fieldLabel,
+  isFieldRequired,
   getCleanDescription,
   NONE_SENTINEL,
   findSecretEnvSibling,
@@ -35,6 +37,7 @@ import {
   scopeArrayItemFormValues,
 } from "./utils";
 import { DynamicOptionsField } from "./DynamicOptionsField";
+import { PickOrTemplateField } from "./PickOrTemplateField";
 import { JsonField } from "./JsonField";
 import { MultiTypeEditorField } from "./MultiTypeEditorField";
 import { SecretEnvEditor } from "./SecretEnvEditor";
@@ -86,6 +89,34 @@ export const FormField: React.FC<FormFieldProps> = ({
   // Dynamic options via resolver
   const resolverName = propSchema["x-options-resolver"];
   if (resolverName && optionsResolvers) {
+    // In a templating form (the automation editor) a picked id can also be a
+    // template - offer pick-or-template, under the same rule string fields use
+    // for template autocomplete.
+    const templatable =
+      Boolean(templateCompletionProvider) &&
+      (!templatableFieldsOnly || propSchema["x-templatable"] === true) &&
+      propSchema.type !== "number" &&
+      propSchema.type !== "integer";
+    if (templatable && templateCompletionProvider) {
+      return (
+        <PickOrTemplateField
+          id={id}
+          label={label}
+          description={description}
+          value={value}
+          isRequired={isRequired}
+          resolverName={resolverName}
+          dependsOn={propSchema["x-depends-on"]}
+          searchable={propSchema["x-searchable"] === true}
+          optionsStyle={propSchema["x-options-style"]}
+          formValues={formValues}
+          optionsResolvers={optionsResolvers}
+          resolversDependencyKey={resolversDependencyKey}
+          onChange={onChange}
+          templateCompletionProvider={templateCompletionProvider}
+        />
+      );
+    }
     return (
       <DynamicOptionsField
         id={id}
@@ -498,10 +529,10 @@ export const FormField: React.FC<FormFieldProps> = ({
           <FormField
             key={key}
             id={`${id}.${key}`}
-            label={key.charAt(0).toUpperCase() + key.slice(1)}
+            label={fieldLabel({ key, propSchema: subSchema })}
             propSchema={subSchema}
             value={(value as Record<string, unknown>)?.[key]}
-            isRequired={childrenRequired && (propSchema.required?.includes(key) ?? false)}
+            isRequired={childrenRequired && isFieldRequired({ key, required: propSchema.required, propSchema: subSchema })}
             formValues={formValues}
             optionsResolvers={optionsResolvers}
             resolversDependencyKey={resolversDependencyKey}
@@ -765,13 +796,14 @@ export const FormField: React.FC<FormFieldProps> = ({
               <FormField
                 key={`${id}.${key}`}
                 id={`${id}.${key}`}
-                label={
-                  key.charAt(0).toUpperCase() +
-                  key.slice(1).replaceAll(/([A-Z])/g, " $1")
-                }
+                label={fieldLabel({ key, propSchema: subSchema })}
                 propSchema={subSchema}
                 value={currentValue?.[key]}
-                isRequired={selectedVariant.required?.includes(key)}
+                isRequired={isFieldRequired({
+                  key,
+                  required: selectedVariant.required,
+                  propSchema: subSchema,
+                })}
                 formValues={formValues}
                 optionsResolvers={optionsResolvers}
                 resolversDependencyKey={resolversDependencyKey}

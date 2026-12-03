@@ -168,6 +168,11 @@ export default tseslint.config(
             // reactive entity — the durable source of truth is the log_patterns
             // row; this hook only invalidates a process-local throughput cache.
             "logstream.patterns.changed",
+            // Jira issue-lifecycle observation: the poller's diff of an
+            // EXTERNAL system's issue (Jira is the source of truth, not a
+            // Checkstack domain). The snapshot table is a diff baseline
+            // declared non-reactive bookkeeping, not queryable entity state.
+            "integration-jira.issue.changed",
           ],
           // Migrated-domain former state columns to flag direct writes to.
           // EMPTY at this phase — no domain is migrated yet (plan §16 step 4

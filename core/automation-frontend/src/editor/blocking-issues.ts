@@ -1,4 +1,5 @@
 import type { DefinitionIssue } from "./editor-validation";
+import { describeIssue } from "./issue-text";
 
 /**
  * Where a blocking issue can be "fixed" from. Drives the click affordance in
@@ -62,7 +63,17 @@ export function summarizeBlockingIssues({
  * (top-level) issue shows just its message.
  */
 function formatDefinitionIssue(issue: DefinitionIssue): string {
-  return issue.path.length > 0
-    ? `${issue.path.join(".")}: ${issue.message}`
-    : issue.message;
+  const where = describeLocation(issue.path);
+  const what = describeIssue({ tail: issue.path, path: issue.path, message: issue.message });
+  return where ? `${where}: ${what}` : what;
+}
+
+/** "Trigger 1", "Step 2", "Condition 1" - where in the editor to look. */
+function describeLocation(path: ReadonlyArray<string | number>): string | undefined {
+  const [root, index] = path;
+  if (typeof index !== "number") return undefined;
+  if (root === "triggers") return `Trigger ${index + 1}`;
+  if (root === "conditions") return `Condition ${index + 1}`;
+  if (root === "actions") return `Step ${index + 1}`;
+  return undefined;
 }

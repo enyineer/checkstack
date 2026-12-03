@@ -1,19 +1,62 @@
 ---
 title: Automations
-description: Wire a trigger to an ordered set of actions that run as a bounded service account, so the platform reacts to events instead of only alerting.
+description: How automations work - triggers, the data a run sees, how steps reference each other, and how to build, test, and debug one - with worked examples.
 ---
 
-An automation wires a trigger to an ordered set of actions, so Checkstack does not just tell you something happened, it reacts. "When this system stays degraded for five minutes, open an incident, file a Jira ticket, and post to the on-call Teams channel" is one automation. This page covers the operator's mental model; for building your own triggers and actions see the [Developer Guide](/checkstack/developer-guide/backend/automations/).
+An automation wires a trigger to an ordered set of actions, so Checkstack does not just tell you something happened, it reacts. "When a system stays degraded for ten minutes, open an incident, and resolve it when the system recovers" is one automation. "Mirror every Jira ticket labelled `checkstack` as an incident" is another. This page explains how automations work, using examples throughout. To build one click by click, follow [Build your first automation](/checkstack/user-guide/guides/build-your-first-automation/).
+
+## A first example
+
+This automation opens an incident when a system has been degraded for 10 minutes, and resolves that same incident when the system is healthy again:
+
+```yaml
+name: Incident for sustained degradation
+mode: queued
+concurrency_scope: context_key
+triggers:
+  - id: degraded
+    event: healthcheck.system_degraded
+    for: { minutes: 10 }
+  - id: recovered
+    event: healthcheck.system_healthy
+actions:
+  - choose:
+      - when: "trigger.id == 'degraded'"
+        sequence:
+          - id: open_incident
+            action: incident.create
+            config:
+              title: "{{ trigger.payload.systemName }} is degraded"
+              severity: major
+              systemIds: ["{{ trigger.payload.systemId }}"]
+      - when: "trigger.id == 'recovered' && artifacts.open_incident.incident.incidentId"
+        sequence:
+          - id: resolve_incident
+            action: incident.resolve
+            config:
+              incidentId: "{{ artifacts.open_incident.incident.incidentId }}"
+              message: "{{ trigger.payload.systemName }} recovered."
+```
+
+What happens:
+
+1. The **Payments API** system becomes degraded. The `degraded` trigger matches, and because of `for: { minutes: 10 }` it waits 10 minutes, then checks the system is *still* degraded. A short blip never gets this far.
+2. A **run** starts. The run knows which trigger fired (`trigger.id` is `degraded`) and what the event said (`trigger.payload.systemName` is `Payments API`).
+3. The `choose` step takes the first branch. The step with id `open_incident` creates the incident and **produces an artifact**: the incident it created, readable as `artifacts.open_incident.incident`.
+4. Later the system recovers. The `recovered` trigger starts a **second run** for the same system.
+5. This run takes the second branch. `artifacts.open_incident.incident.incidentId` still points to the incident from the first run, because both runs are about the same system (see [Context](#context-what-a-run-is-about)). The incident is resolved.
+
+The rest of this page explains each of these pieces.
 
 ## The building blocks
 
 Every automation is made of:
 
-- **Trigger(s)**: what starts it.
-- **Conditions** (optional): gates that decide whether it should proceed.
-- **Actions**: the ordered work it performs.
+- **Trigger(s)**: what starts a run.
+- **Conditions** (optional): gates that decide whether the run should proceed.
+- **Actions** (steps): the ordered work a run performs.
 - **A service account** (`runAs`): the identity it runs as (required, see [Who an automation runs as](#who-an-automation-runs-as)).
-- **A mode**: how concurrent runs are handled.
+- **A mode**: how overlapping runs are handled.
 
 ## Triggers
 
@@ -22,14 +65,68 @@ A trigger is the entry point. The kinds you will use most:
 - **Schedules**: a cron pattern (`0 9 * * 1` for Monday 9am) or a fixed interval.
 - **State changes**: an incident was created, updated, or resolved; a system became degraded, healthy, or changed health.
 - **Numeric thresholds**: a metric (latency, p95, a collector value) crossed an above/below bound.
+- **External systems**: for example a Jira issue was created, gained or lost a label, or was closed. See [React to Jira issues](/checkstack/user-guide/guides/react-to-jira-issues/).
 
 Triggers can be refined so they fire only when you mean it:
 
-- A **filter** narrows a trigger to specific cases (only critical severity, only one group). The editor builds it from conditions: pick a field from the event's payload, an operator (equals, is one of, contains, is set, ...) and a value. An **Expression** tab is there for anything more advanced. See [the condition builder](/checkstack/developer-guide/backend/automations/primitives/#the-condition-builder).
-- A **dwell** ("for") fires only if the condition holds for a duration, so a one-off blip is ignored.
+- A **filter** narrows a trigger to specific cases (only critical severity, only one system). The editor builds it from conditions: pick a field from the event's payload, an operator (equals, is one of, contains, is set, ...) and a value. An **Expression** tab is there for anything more advanced. See [the condition builder](/checkstack/developer-guide/backend/automations/primitives/#the-condition-builder).
+- A **dwell** ("for") fires only if the condition still holds after a duration, so a one-off blip is ignored.
 - A **rate gate** ("window") fires only after N occurrences in M minutes, per system.
 
+An automation can have several triggers. Give each a short **ID** (`degraded`, `recovered`) and branch on `trigger.id` to do different work for each, as in the first example. Some triggers also put the phase into the payload, so one trigger covers a whole lifecycle. **Jira Issue Lifecycle**, for example, sets `trigger.payload.lifecycle` to `opened`, `updated` or `closed`.
+
 The exact triggers available depend on which plugins are installed; the editor's trigger picker shows the live list.
+
+## What a run knows
+
+Every run has a small set of data you can use in step configuration and in conditions:
+
+| Name | What it is | Example |
+|------|------------|---------|
+| `trigger.id` | The ID of the trigger that started this run. | `trigger.id == 'recovered'` |
+| `trigger.payload.*` | What the event said. Each trigger documents its fields, and the editor lists them. | `trigger.payload.systemName` |
+| `artifacts.<step id>.<name>.*` | What an earlier step produced: in this run, or for the same context in an earlier run. | `artifacts.open_incident.incident.incidentId` |
+| `variables.*` | Values you define with a **Variables** step. | `variables.owner` |
+| `health.system.*` | Live state of the system the run is about (status, how long, in maintenance). | `health.system.in_maintenance` |
+| `now` | When the run started (ISO time). | `now` |
+
+### Templates vs expressions
+
+Where you use this data decides how you write it:
+
+| Where | Write | Example |
+|-------|-------|---------|
+| A step's configuration (titles, messages, ids) | A **template**: text with `{{ }}` around each value | `{{ trigger.payload.issueKey }}: {{ trigger.payload.summary }}` |
+| Trigger filters, conditions, `choose` branches | A bare **expression**, no `{{ }}` | `trigger.payload.severity == 'critical'` |
+
+A template produces text. An expression produces yes or no. In both, start typing a field name (`issueKey`, `incidentId`, `status`) and the editor suggests matching fields. Below the list it explains the highlighted one, including which step a value comes from. Templates also support filters: `{{ trigger.payload.changes.fields | join(', ') }}`.
+
+> [!IMPORTANT]
+> To check that something exists, use it directly: `trigger.id == 'recovered' && artifacts.open_incident.incident.incidentId`. Do not write `!= null`. A missing value is `undefined`, and `undefined != null` is `true` in automation expressions, so the check would pass even when there is no incident.
+
+## How steps reference each other: artifacts
+
+A step that creates something, such as an incident or a Jira ticket, **produces an artifact**: a typed record of what it created. You read it as `artifacts.<step id>.<artifact name>.<field>`:
+
+- `<step id>` is the step's **Id** (under **Advanced** in the step's panel). Name it after what it creates: `open_incident`, `file_ticket`.
+- `<artifact name>` is the kind of artifact (`incident`, `issue`, `analysis`).
+- `<field>` is one of its fields (`incidentId`, `issueKey`, `issueUrl`).
+
+The editor shows this on the step's card. A producing step reads, for example, **Create Incident · create → artifacts.open_incident**, so you can see what to type elsewhere.
+
+Fields that hold a system, incident, maintenance, user, health check or dependency show a **picker** of the ones you can see. Each picker has a **Use a template** switch for values that come from the run, such as `{{ trigger.payload.systemId }}` or `{{ artifacts.open_incident.incident.incidentId }}`. A field whose stored value is a template, or an ID that no longer exists, opens in template mode, so you always see what is saved.
+
+Some actions also pick up the matching artifact on their own. **Resolve Incident** without an incident id resolves the incident an earlier step created. Writing the reference explicitly is clearer, and it works in any step, for example a notification or a Jira comment that mentions the incident.
+
+## Context: what a run is about
+
+Most triggers are about one thing: a system, an incident, a Jira issue. That thing is the run's **context** (internally, its *context key*). Context matters in three places:
+
+- **Artifacts from earlier runs.** When a run starts, `artifacts.<step id>` already holds what that step produced *for the same context* in an earlier run of the same automation. That is how the "recovered" run in the first example finds the incident the "degraded" run created, and how the Jira template's "closed" run finds the incident for that ticket. Runs about other systems or issues never see it. In the editor these references are marked *From step "Create Incident" in an earlier run for the same issue*.
+- **Concurrency.** With `concurrency_scope: context_key`, the mode applies per system or per issue instead of to the whole automation.
+- **Waiting.** A **Wait for trigger** step waits for the next event about the same context by default.
+
+Schedules and other triggers that are not about one thing have no context. Their runs start with no artifacts.
 
 ## Actions
 
@@ -41,21 +138,24 @@ Actions are the work. Depending on the plugins you have installed, an action can
 - Run a shell or TypeScript script for anything not covered by a built-in action.
 - Run a bounded AI agent (see [The AI analyze action](#the-ai-analyze-action)).
 
-Actions run in order. Each can produce an artifact (a created ticket, a query result) that a later action reads, so you can branch on what an earlier step found.
+Actions run in order. If one fails, the run stops there, unless the step's **On failure** setting (under **Advanced**) is **Continue on error**.
 
 > [!TIP]
 > For a system Checkstack already integrates with, use that integration's action with a real connection rather than hand-rolling an HTTP request from a script. The integration handles auth, retries, and credentials for you.
 
 ## Control flow
 
-Actions are composed with control-flow primitives:
+Steps are composed with blocks (the **Blocks** tab of **Add step**):
 
-- **choose**: branch (if / else if / else); only the first matching branch runs.
-- **parallel**: run several actions at once and wait for all of them.
-- **repeat**: loop over a list, a count, or until a condition holds.
-- **delay**: pause for a fixed time; the run suspends durably and resumes later.
-- **wait for trigger / wait until**: suspend until a matching event arrives or a condition becomes true, then continue.
-- **stop**: end the run early, optionally as an error.
+- **Choose (if / else)**: branch; only the first matching branch runs.
+- **Parallel**: run several steps at once and wait for all of them.
+- **Repeat**: loop over a list, a count, or until a condition holds.
+- **Delay**: pause for a fixed time; the run suspends durably and resumes later.
+- **Wait for trigger / Wait until**: suspend until a matching event arrives or a condition becomes true, then continue.
+- **Condition (guard)**: stop the run here unless a condition holds.
+- **Stop**: end the run early, optionally as an error.
+
+A run that is waiting survives restarts: Checkstack stores where it stopped and resumes it later.
 
 ## Conditions
 
@@ -82,16 +182,49 @@ The `ai_analyze` action runs a bounded AI agent on the automation's context (the
 
 ## Modes
 
-When an automation can fire again while a previous run is still going, the **mode** decides what happens: run one at a time (`single`), allow many at once (`parallel`), queue them (`queued`), or cancel the in-flight run and start fresh (`restart`). The limit can apply to the whole automation or per context (for example, per system).
+When an automation fires again while an earlier run is still going, the **mode** decides what happens:
 
-## Building automations
+- `single`: ignore the new event while a run is in progress.
+- `parallel`: start another run, up to **Max concurrent runs**.
+- `queued`: accept the new run up to **Max concurrent runs** (today it behaves like `parallel`).
+- `restart`: cancel the in-flight run and start fresh.
 
-Open the **Automations** list and create or edit one in the editor, which has a visual builder and a YAML view that round-trip the same definition. The chat [assistant](/checkstack/user-guide/) can also propose an automation for you: it discovers real service accounts, connections, and integration fields before drafting, and validates the result so you review a working automation on a confirm card rather than a plausible-looking guess.
+With `concurrency_scope: context_key` the mode applies per context (per system, per issue) instead of to the whole automation.
+
+## Build, test, and debug
+
+**Start from a template.** **Automations > New automation** opens a gallery of ready-made automations (for example *Mirror Jira issues as incidents* or *Page on-call on sustained degradation*). Picking one opens it in the editor with placeholders to fill in. Nothing is saved until you click **Save**. **Start blank** opens an empty editor.
+
+**Edit visually or as YAML.** The editor has a **Visual** builder and a **YAML** tab that edit the same definition. Problems show as a red badge on the affected card and as **issues blocking** next to **Save**.
+
+**Ask the assistant.** The chat [assistant](/checkstack/user-guide/) can propose an automation for you. It looks up real service accounts, connections, and integration fields before drafting, and validates the result, so you review a working automation on a confirm card.
+
+**Test.**
+
+- **Run now** on a saved automation opens a dialog: choose which trigger to simulate and edit the event payload. It is pre-filled from that trigger's most recent run (a real example), or with the trigger's fields if it has never fired. You can also test by causing the real event, for example a test ticket in Jira.
+- The **Template playground** (linked from the Automations list) evaluates a template or condition against sample JSON, so you can try `{{ }}` templates and filters without running anything.
+
+**Debug.** The **Automations** list shows each automation's **Last run** (status and when), so a failing one stands out. **Runs** on an automation lists its runs, each labelled with its trigger and what it was about (*Jira Issue Lifecycle · OPS-42 · closed*). A run's page shows:
+
+- the trigger payload it started with,
+- every step by name and position (*Resolve Incident · Step 1 › branch 3 › step 1*) with its status, attempts, and error message,
+- the artifacts it produced.
+
+A template's placeholders (`REPLACE_...`) and other problems are listed next to **Save** as plain sentences, for example *Trigger 1: Project key: Replace the template placeholder REPLACE_PROJECT with a real value.*
+
+When a step failed, its error is shown inline. A missing permission names the access rule the service account needs.
 
 Automations can also be declared in Git as an `Automation` entity kind. A Git-managed automation is read-only in the editor. See the [GitOps entity kinds reference](/checkstack/user-guide/reference/gitops-kinds/).
+
+## Worked examples
+
+- [Build your first automation](/checkstack/user-guide/guides/build-your-first-automation/): the first example on this page, click by click.
+- [React to Jira issues](/checkstack/user-guide/guides/react-to-jira-issues/): mirror each Jira ticket as an incident that opens, updates, and resolves with the ticket.
+- [Build auto-incident automations](/checkstack/user-guide/guides/customise-auto-incident/): sustained-unhealthy and flapping recipes.
 
 ## Where to go next
 
 - **Triggers from health.** Read [Health checks](/checkstack/user-guide/concepts/health-checks/) and [SLOs](/checkstack/user-guide/concepts/slo/) for common trigger sources.
 - **Where actions land.** See [Integrations](/checkstack/user-guide/concepts/integrations/) and [Notifications](/checkstack/user-guide/concepts/notifications/).
 - **Run as.** See [API keys and service accounts](/checkstack/user-guide/reference/api-keys/).
+- **Every primitive in detail.** The [primitives reference](/checkstack/developer-guide/backend/automations/primitives/) documents each trigger, step, and condition shape.

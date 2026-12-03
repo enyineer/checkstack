@@ -214,6 +214,51 @@ function getChildList(
   return (action as SequenceInput).sequence;
 }
 
+/**
+ * Prefix `note` to the description of `entry` and every descendant, so the
+ * picker and the inline autocomplete (which shows the highlighted row's
+ * description) say where an artifact field comes from on every row, not just
+ * the top-level node.
+ */
+function withSourceNote({
+  entry,
+  note,
+}: {
+  entry: VariableEntry;
+  note: string;
+}): VariableEntry {
+  return {
+    ...entry,
+    description: entry.description ? `${note} ${entry.description}` : note,
+    children: entry.children?.map((child) => withSourceNote({ entry: child, note })),
+  };
+}
+
+/**
+ * Every action in the tree, depth-first (choose branches + else, parallel,
+ * repeat bodies, sequences). Used to list the producers whose artifacts can be
+ * seeded from an EARLIER run, regardless of where the cursor is.
+ */
+function collectAllActions(list: ActionInput[]): ActionInput[] {
+  const out: ActionInput[] = [];
+  for (const action of list) {
+    out.push(action);
+    if (typeof action !== "object" || action === null) continue;
+    if ("choose" in action) {
+      const choose = action as ChooseInput;
+      for (const branch of choose.choose) out.push(...collectAllActions(branch.sequence));
+      if (choose.else) out.push(...collectAllActions(choose.else));
+    } else if ("parallel" in action) {
+      out.push(...collectAllActions((action as ParallelInput).parallel));
+    } else if ("repeat" in action) {
+      out.push(...collectAllActions((action as RepeatInput).repeat.sequence));
+    } else if ("sequence" in action) {
+      out.push(...collectAllActions((action as SequenceInput).sequence));
+    }
+  }
+  return out;
+}
+
 function isProviderAction(a: ActionInput): a is ProviderAction {
   return typeof a === "object" && a !== null && "action" in a;
 }
@@ -958,8 +1003,16 @@ function accumulatePrefix(args: {
   actions: ActionInfo[];
   artifactTypes: ArtifactTypeInfo[];
   scope: AccumulatedScope;
+  /**
+   * Where a produced artifact comes from, as shown in the picker /
+   * autocomplete for EVERY node of it (incl. leaf fields). Defaults to the
+   * in-run wording; the earlier-run pass overrides it.
+   */
+  describeSource?: (stepName: string) => string;
 }): void {
   const { slice, actions, artifactTypes, scope } = args;
+  const describeSource =
+    args.describeSource ?? ((stepName: string) => `From step "${stepName}" in this run.`);
 
   for (const action of slice) {
     if (isVariablesAction(action)) {
@@ -1026,14 +1079,20 @@ function accumulatePrefix(args: {
           children: fieldEntries.length > 0 ? fieldEntries : undefined,
         };
 
-        scope.artifacts.push({
-          path,
-          templateRef,
-          type: artifactInfo?.displayName ?? produces,
-          description: artifactInfo?.description,
-          jsonSchema: artifactInfo?.schema,
-          children: [localNode],
-        });
+        const source = describeSource(registered?.displayName ?? action.action);
+        scope.artifacts.push(
+          withSourceNote({
+            entry: {
+              path,
+              templateRef,
+              type: artifactInfo?.displayName ?? produces,
+              description: artifactInfo?.description,
+              jsonSchema: artifactInfo?.schema,
+              children: [localNode],
+            },
+            note: source,
+          }),
+        );
       }
     }
   }
@@ -1089,13 +1148,40 @@ export function resolveVariableScope(
     });
   }
 
-  if (accumulated.artifacts.length > 0) {
+  // Producers that are NOT upstream on this path (another `choose` branch,
+  // or later in the list) are still referenceable: the engine seeds
+  // `artifacts.<id>` at run start with what they produced for the same
+  // context (e.g. the same Jira issue) in an EARLIER run.
+  const contextLabel = describeContext({ triggers: effectiveTriggers, registeredTriggers: triggers });
+  const earlier: AccumulatedScope = {
+    vars: [],
+    artifacts: [],
+    repeats: [],
+    narrowedTriggers: undefined,
+  };
+  accumulatePrefix({
+    slice: collectAllActions(definition.actions),
+    actions,
+    artifactTypes,
+    scope: earlier,
+    describeSource: (stepName) =>
+      `From step "${stepName}" in an earlier run for the same ${contextLabel} (empty until that step has run for it).`,
+  });
+  const earlierOnly = earlier.artifacts.filter(
+    (e) => !accumulated.artifacts.some((a) => a.path === e.path),
+  );
+  const artifactEntries = [...accumulated.artifacts, ...earlierOnly];
+
+  if (artifactEntries.length > 0) {
     entries.push({
       path: "artifact",
       templateRef: "artifacts",
       type: "object",
-      description: "Artifacts produced by upstream actions in this run.",
-      children: accumulated.artifacts,
+      description:
+        earlierOnly.length > 0
+          ? `Artifacts produced upstream in this run, or by an earlier run for the same ${contextLabel}.`
+          : "Artifacts produced by upstream actions in this run.",
+      children: artifactEntries,
     });
   }
 
@@ -1110,6 +1196,25 @@ export function resolveVariableScope(
   }
 
   return { entries };
+}
+
+/**
+ * Human name of the entity runs are correlated on (the triggers' context
+ * key label, e.g. "issue" or "system"); "context" when mixed or unknown.
+ */
+function describeContext({
+  triggers,
+  registeredTriggers,
+}: {
+  triggers: Trigger[];
+  registeredTriggers: TriggerInfo[];
+}): string {
+  const labels = new Set(
+    triggers
+      .map((t) => registeredTriggers.find((r) => r.qualifiedId === t.event)?.contextKeyLabel)
+      .filter((l): l is string => typeof l === "string" && l.length > 0),
+  );
+  return labels.size === 1 ? [...labels][0]! : "context";
 }
 
 /**

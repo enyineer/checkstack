@@ -356,6 +356,7 @@
       "version": "0.16.4",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
+        "@checkstack/automation-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -425,6 +426,7 @@
       "version": "0.10.3",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/template-engine": "workspace:*",
         "@orpc/contract": "^1.15.7",
@@ -691,6 +693,7 @@
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
+        "@checkstack/automation-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -885,6 +888,7 @@
       "name": "@checkstack/dependency-frontend",
       "version": "0.9.4",
       "dependencies": {
+        "@checkstack/automation-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboard-frontend": "workspace:*",
@@ -1188,6 +1192,7 @@
       "dependencies": {
         "@checkstack/anomaly-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
+        "@checkstack/automation-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/catalog-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1280,6 +1285,7 @@
       "version": "0.18.3",
       "dependencies": {
         "@checkstack/auth-frontend": "workspace:*",
+        "@checkstack/automation-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboard-frontend": "workspace:*",
@@ -1566,6 +1572,7 @@
       "version": "0.20.2",
       "dependencies": {
         "@checkstack/auth-frontend": "workspace:*",
+        "@checkstack/automation-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboard-frontend": "workspace:*",
@@ -3279,12 +3286,15 @@
       "version": "0.7.25",
       "dependencies": {
         "@checkstack/automation-backend": "workspace:*",
+        "@checkstack/automation-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/integration-backend": "workspace:*",
         "@checkstack/integration-common": "workspace:*",
         "@checkstack/integration-jira-common": "workspace:*",
+        "@checkstack/queue-api": "workspace:*",
         "@orpc/server": "1.15.0",
+        "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -3292,6 +3302,7 @@
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
+        "drizzle-kit": "^0.31.10",
         "typescript": "^5.0.0",
       },
     },

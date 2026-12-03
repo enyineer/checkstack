@@ -17,7 +17,8 @@
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/template-engine": "workspace:*",
     "@orpc/contract": "^1.15.7",
-    "zod": "^4.0.0"
+    "zod": "^4.0.0",
+    "@checkstack/frontend-api": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",

@@ -261,6 +261,8 @@ interface RouterHarness {
 function createMockDbForRouter() {
   const ops = {
     select: mock(() => fluentSelect([])),
+    // `listAutomations` loads each listed automation's latest run.
+    selectDistinctOn: mock(() => fluentSelect([])),
     insert: mock(() => fluentInsertReturning(undefined)),
     update: mock(() => fluentUpdate()),
     delete: mock(() => fluentDelete()),
@@ -375,6 +377,36 @@ describe("Automation Router", () => {
       );
       expect(res.total).toBe(2);
       expect(res.items).toHaveLength(2);
+    });
+
+    it("attaches each automation's most recent run (one batched query)", async () => {
+      const created = await h.automationStore.create({
+        name: "A",
+        status: "enabled",
+        definition: sampleDefinition,
+        runAs: "app-test",
+      });
+      await h.automationStore.create({
+        name: "Never ran",
+        status: "enabled",
+        definition: sampleDefinition,
+        runAs: "app-test",
+      });
+      const startedAt = new Date("2026-12-01T10:00:00.000Z");
+      h.db.selectDistinctOn.mockReturnValueOnce(
+        fluentSelect([
+          { automationId: created.id, status: "failed", startedAt, errorMessage: "boom" },
+        ]) as never,
+      );
+      const res = await call(
+        h.router.listAutomations,
+        { limit: 50, offset: 0 },
+        { context: h.context },
+      );
+      const byName = new Map(res.items.map((item) => [item.name, item]));
+      expect(byName.get("A")?.lastRun).toEqual({ status: "failed", startedAt, errorMessage: "boom" });
+      expect(byName.get("Never ran")?.lastRun).toBeUndefined();
+      expect(h.db.selectDistinctOn).toHaveBeenCalledTimes(1);
     });
 
     it("filters by status", async () => {

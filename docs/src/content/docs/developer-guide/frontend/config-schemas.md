@@ -287,6 +287,34 @@ const schema = z.object({
 **Implementation requirements:**
 The provider must implement `getConnectionOptions()` to handle resolver calls. See [Integration Providers](/checkstack/developer-guide/backend/integrations/providers/#connection-based-providers-with-dynamic-options) for details.
 
+#### Pickers over platform entities (automation configs)
+
+A field that holds the id of a system, incident, maintenance, user, health-check configuration or dependency uses a resolver name owned by that plugin's `*-common` package, instead of a raw id input:
+
+```typescript
+import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
+
+const schema = z.object({
+  systemIds: z
+    .array(
+      configString({
+        "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
+        "x-searchable": true,
+      }).describe("An affected system"),
+    )
+    .min(1)
+    .meta({ title: "Affected systems" }),
+});
+```
+
+Available names: `CATALOG_SYSTEM_OPTIONS_RESOLVER` (`catalog.systems`), `INCIDENT_OPTIONS_RESOLVER`, `MAINTENANCE_OPTIONS_RESOLVER`, `HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER`, `DEPENDENCY_OPTIONS_RESOLVER`, `AUTH_USER_OPTIONS_RESOLVER`. Metadata on a primitive array's item (as above) is carried onto `items` in the JSON schema, so each row renders as a picker.
+
+In a form that templates values (the automation editor), every resolver field renders as **pick or template**: a picker by default, with a **Use a template** switch for `{{ ... }}` values. A template value, an id that is not among the options, or a resolver that fails to load (e.g. no permission) opens in template mode, so the stored value is always visible. See [extending the automation platform](/checkstack/developer-guide/backend/automations/extending/#entity-pickers-in-config-automationoptionsresolverslot) for contributing a resolver.
+
+### Field labels: `title` and the humanized fallback
+
+A form labels a field with its `title` (zod `.meta({ title })`) when set. Otherwise the key is humanized: `connectionId` becomes "Connection ID", `dedupe_open_for_system` becomes "Dedupe open for system", `baseUrl` becomes "Base URL". Set a `title` when the humanized key is not the clearest name (`systemIds` reads better as "Affected systems"). A field with a `.default()` is not marked required, because the operator never has to fill it in.
+
 ### `configString({ "x-hidden": true })` - Auto-populated Fields
 
 Use for fields that are auto-populated and should not be shown in the form:

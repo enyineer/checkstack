@@ -23,6 +23,7 @@ export type {
 } from "./types";
 
 // Utility functions
+export { fieldLabel, humanizeKey } from "./utils";
 export {
   serializeFormData,
   parseFormData,

@@ -1,4 +1,5 @@
 import React from "react";
+import { findTemplatePlaceholders } from "../editor/template-placeholders";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   ChevronLeft,
@@ -18,6 +19,7 @@ import {
   automationAccess,
   automationRoutes,
   type AutomationDefinition,
+  type Trigger,
 } from "@checkstack/automation-common";
 import {
   PageLayout,
@@ -63,6 +65,7 @@ import { partitionIssues } from "../editor/editor-validation";
 import { AutomationGroupCombobox } from "../components/AutomationGroupCombobox";
 import { RunAsServiceAccountPicker } from "../components/RunAsServiceAccountPicker";
 import { SaveBlockersSummary } from "../components/SaveBlockersSummary";
+import { RunNowDialog } from "../components/RunNowDialog";
 import {
   summarizeBlockingIssues,
   type BlockingIssue,
@@ -373,11 +376,17 @@ const AutomationEditContent: React.FC = () => {
   const canManage =
     (isNew ? createMutation.allowed : updateMutation.allowed) && !isLocked;
 
+  // Triggers offered by the open "Run now" dialog (undefined = closed).
+  const [runNowTriggers, setRunNowTriggers] = React.useState<
+    ReadonlyArray<Trigger> | undefined
+  >();
+
   // Compound-gated: the "Run now" control is rendered only under `canManage`
   // (itself the fused update gate), so its enablement is already contract-derived.
   // eslint-disable-next-line checkstack/prefer-gated-mutation -- compound-gated by canManage (fused from updateAutomation)
   const manualRunMutation = client.manualRun.useMutation({
     onSuccess: (data) => {
+      setRunNowTriggers(undefined);
       toast.success(`Manual run queued`);
       if (automationId) {
         navigate(
@@ -462,16 +471,13 @@ const AutomationEditContent: React.FC = () => {
     if (!automationId) return;
     const committed = commitActiveTab();
     if (!committed) return;
-    const firstTrigger = committed.triggers[0];
-    if (!firstTrigger) {
+    if (committed.triggers.length === 0) {
       toast.error("Automation has no triggers - add one before running.");
       return;
     }
-    manualRunMutation.mutate({
-      automationId,
-      triggerId: firstTrigger.id,
-      payload: {},
-    });
+    // Choose the trigger + edit the event payload in a dialog (pre-filled
+    // from the trigger's last run) instead of firing with an empty payload.
+    setRunNowTriggers(committed.triggers);
   };
 
   const tabItems = [
@@ -488,9 +494,15 @@ const AutomationEditContent: React.FC = () => {
 
   // Visual tab: most issues attach to a specific card; anything that
   // can't (top-level fields) is shown as a slim fallback note.
+  // Server validation + client-only checks (unfilled template placeholders,
+  // which are schema-valid strings the server cannot know are placeholders).
+  const allIssues = React.useMemo(
+    () => [...validationErrors, ...findTemplatePlaceholders(definition)],
+    [validationErrors, definition],
+  );
   const unattributedIssues = React.useMemo(
-    () => partitionIssues(validationErrors).other,
-    [validationErrors],
+    () => partitionIssues(allIssues).other,
+    [allIssues],
   );
 
   // The top-level `name` lives outside `definition`, so the definition
@@ -507,7 +519,7 @@ const AutomationEditContent: React.FC = () => {
       : undefined;
   const isSaving = createMutation.isPending || updateMutation.isPending;
   const canSave =
-    !nameError && !runAsError && validationErrors.length === 0 && !isSaving;
+    !nameError && !runAsError && allIssues.length === 0 && !isSaving;
 
   // Explain WHY Save is disabled: a flat, ordered list of blockers shown in a
   // popover next to the button, each linking to the offending field/section.
@@ -516,9 +528,9 @@ const AutomationEditContent: React.FC = () => {
       summarizeBlockingIssues({
         nameError,
         runAsError,
-        definitionIssues: validationErrors,
+        definitionIssues: allIssues,
       }),
-    [nameError, runAsError, validationErrors],
+    [nameError, runAsError, allIssues],
   );
 
   // Resolve a blocker: bring its surface into view and focus the field.
@@ -783,7 +795,7 @@ const AutomationEditContent: React.FC = () => {
                 }}
                 disabled={!canManage}
                 automationId={isNew ? undefined : automationId}
-                structuralIssues={validationErrors}
+                structuralIssues={allIssues}
               />
             </TabPanel>
             <TabPanel id="yaml" activeTab={tab}>
@@ -817,6 +829,20 @@ const AutomationEditContent: React.FC = () => {
         cancelText="Keep editing"
         variant="warning"
       />
+      {automationId && runNowTriggers && (
+        <RunNowDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setRunNowTriggers(undefined);
+          }}
+          automationId={automationId}
+          triggers={runNowTriggers}
+          pending={manualRunMutation.isPending}
+          onRun={({ triggerId, payload }) =>
+            manualRunMutation.mutate({ automationId, triggerId, payload })
+          }
+        />
+      )}
     </PageLayout>
   );
 };

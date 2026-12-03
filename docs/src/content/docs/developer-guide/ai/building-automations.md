@@ -99,6 +99,8 @@ Every action that produces output must have an `id`. Its output is then availabl
 {{ artifacts.fetch-status.script_result.result.status }}
 ```
 
+When the trigger has a context key (a system, an incident, a Jira issue), `artifacts.<id>` also resolves to what action `<id>` produced for the same context in an EARLIER run of the automation. For a lifecycle automation (open on one trigger or phase, update or close on another), reference the opening run's artifact directly, for example `{{ artifacts.open_incident.incident.incidentId }}`, and guard the branch with `&& artifacts.open_incident.incident.incidentId` (truthiness, never `!= null`). For Jira, prefer the single `integration-jira.issue_lifecycle` trigger and branch on `trigger.payload.lifecycle` (`opened` / `updated` / `closed`). See the "Mirror Jira issues as incidents" template.
+
 > [!IMPORTANT]
 > The `<artifactType>` segment is required and easy to drop. An `integration-jira.search_issues` action with id `check-existing` produces an `issue_search` artifact, so its result is `{{ artifacts.check-existing.issue_search.found }}` - NOT `{{ artifacts.check-existing.found }}`. Dropping the type segment resolves to `undefined` at run time, so a gate built on it silently misfires. The exact `<artifactType>` for an action is listed by `automation.getCapabilitySchema`.
 

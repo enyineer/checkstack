@@ -22,6 +22,7 @@ import {
   AutomationRunStepSchema,
   AutomationGroupSchema,
   AutomationSchema,
+  AutomationListItemSchema,
   AutomationStatusSchema,
   CreateAutomationInputSchema,
   ListRunsInputSchema,
@@ -60,7 +61,7 @@ export const automationContract = {
         group: AutomationGroupSchema.optional(),
       }),
     )
-    .output(PaginatedResult(AutomationSchema)),
+    .output(PaginatedResult(AutomationListItemSchema)),
 
   /**
    * Distinct, non-null group values across all automations, sorted

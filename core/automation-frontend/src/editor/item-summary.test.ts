@@ -4,6 +4,7 @@ import type {
   ConditionInput,
 } from "@checkstack/automation-common";
 import {
+  withArtifactReference,
   summarizeAction,
   summarizeCondition,
   summarizeTrigger,
@@ -167,5 +168,30 @@ describe("summarizeCondition", () => {
     const out = summarizeCondition(long);
     expect(out.length).toBeLessThanOrEqual(80);
     expect(out.endsWith("…")).toBe(true);
+  });
+});
+
+describe("withArtifactReference", () => {
+  it("appends the artifacts reference for a producing step with an id", () => {
+    expect(
+      withArtifactReference({ summary: "create", id: "open_incident", produces: "incident.incident" }),
+    ).toBe("create → artifacts.open_incident");
+  });
+  it("uses bracket notation for ids that are not plain identifiers", () => {
+    expect(withArtifactReference({ summary: undefined, id: "open-incident", produces: "x.y" })).toBe(
+      '→ artifacts["open-incident"]',
+    );
+  });
+  it("leaves non-producers and id-less steps alone", () => {
+    expect(withArtifactReference({ summary: "log", id: "a", produces: undefined })).toBe("log");
+    expect(withArtifactReference({ summary: "create", id: undefined, produces: "x.y" })).toBe("create");
+  });
+});
+
+describe("summarizeTrigger id", () => {
+  it("leads with the trigger id that choose branches test", () => {
+    expect(summarizeTrigger({ id: "jira", event: "integration-jira.issue_lifecycle" })).toBe(
+      "id: jira · integration-jira.issue_lifecycle",
+    );
   });
 });

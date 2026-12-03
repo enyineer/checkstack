@@ -20,7 +20,8 @@
  * hook so downstream automations + cache subscribers see the change.
  */
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { configString, Versioned } from "@checkstack/backend-api";
+import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
 import type {
   ActionDefinition,
   TriggerDefinition,
@@ -115,14 +116,23 @@ export const catalogTriggers: TriggerDefinition<unknown>[] = [
 // ─── Action: system.update_metadata ────────────────────────────────────
 
 const systemUpdateMetadataConfigSchema = z.object({
-  systemId: z.string().min(1).describe("Target system id"),
+  systemId: configString({
+    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
+    "x-searchable": true,
+  })
+    .min(1)
+    .describe("The system whose metadata to change")
+    .meta({ title: "System" }),
   /**
    * Strategy for combining `metadata` with the system's existing
    * metadata object:
    *   - `merge` (default): shallow-merge — preserves untouched keys.
    *   - `replace`: overwrite the entire metadata object.
    */
-  strategy: z.enum(["merge", "replace"]).default("merge"),
+  strategy: z
+    .enum(["merge", "replace"])
+    .default("merge")
+    .describe("merge = keep other keys and set these; replace = overwrite all metadata"),
   metadata: z
     .record(z.string(), z.unknown())
     .describe("New metadata key-value pairs"),

@@ -856,6 +856,24 @@ export const AutomationRunSchema = z.object({
 
 export type AutomationRun = z.infer<typeof AutomationRunSchema>;
 
+/**
+ * An automation as listed on the overview page: the automation plus a glance
+ * at its most recent run, so a failing automation stands out without opening
+ * its run history.
+ */
+export const AutomationListItemSchema = AutomationSchema.extend({
+  lastRun: z
+    .object({
+      status: RunStatusSchema,
+      startedAt: z.coerce.date(),
+      errorMessage: z.string().optional(),
+    })
+    .optional()
+    .describe("The most recent run, if the automation has run at all"),
+});
+
+export type AutomationListItem = z.infer<typeof AutomationListItemSchema>;
+
 export const AutomationRunStepSchema = z.object({
   id: z.string(),
   runId: z.string(),
@@ -1012,6 +1030,12 @@ export const TriggerInfoSchema = z.object({
     .optional()
     .describe(
       "Human label for the trigger's built-in context dimension (e.g. 'system'). UI hint only - shown as the default partition in the window editor. Absent ⇒ no built-in context (per automation).",
+    ),
+  connectionProviderId: z
+    .string()
+    .optional()
+    .describe(
+      "Fully-qualified integration provider id whose connection store + option resolvers supply this trigger's config dropdowns",
     ),
 });
 

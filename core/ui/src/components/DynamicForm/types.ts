@@ -353,6 +353,10 @@ export interface DynamicOptionsFieldProps {
   resolversDependencyKey?: string;
   /** Callback when value changes. Omit val to clear the field. */
   onChange: (val?: unknown) => void;
+  /** Skip the label/description header (a wrapper renders it). */
+  hideHeader?: boolean;
+  /** Called after each options fetch with the result (or the error). */
+  onOptionsLoaded?: (result: { options: ResolverOption[]; error?: string }) => void;
 }
 
 /** Props for the JsonField component */

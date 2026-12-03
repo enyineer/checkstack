@@ -6,6 +6,11 @@ export interface JsonSchemaPropertyCore<
   Self = JsonSchemaPropertyCore<unknown>
 > {
   type?: string;
+  /**
+   * Human label for the field (zod `.meta({ title })`). Forms render it
+   * instead of the capitalized property key when present.
+   */
+  title?: string;
   description?: string;
   enum?: string[];
   const?: string | number | boolean;

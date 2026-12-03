@@ -47,6 +47,26 @@ describe("deriveClientFieldErrors", () => {
     expect(errors.baseUrl).toBeUndefined();
   });
 
+  it("never flags an empty field that has a default", () => {
+    const errors = deriveClientFieldErrors({
+      schema: {
+        type: "object",
+        properties: { mode: { type: "string", default: "merge" } },
+        required: ["mode"],
+      },
+      value: {},
+    });
+    expect(errors.mode).toBeUndefined();
+  });
+
+  it("names the field by its humanized label", () => {
+    const errors = deriveClientFieldErrors({
+      schema: { type: "object", properties: { systemId: { type: "string" } }, required: ["systemId"] },
+      value: {},
+    });
+    expect(errors.systemId).toBe("System ID is required.");
+  });
+
   it("never flags optional empty fields", () => {
     const errors = deriveClientFieldErrors({
       schema: connectionSchema,

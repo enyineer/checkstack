@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { automationArtifacts } from "./schema";
 import type { RunSecretRegistry } from "./dispatch/run-secret-registry";
@@ -72,6 +72,20 @@ export interface ArtifactStore {
     /** When true, ignore artifacts that have been closed. Defaults to true. */
     onlyOpen?: boolean;
   }): Promise<Map<string, PersistedArtifact>>;
+  /**
+   * The most recent artifact EACH action (by `actionId`) produced for one
+   * context key across every run of the automation - one row per action id.
+   * Seeds `artifacts.<actionId>` at run start so a later run for the same
+   * entity (e.g. the same Jira issue) can reference what an earlier run
+   * produced (e.g. the incident it opened). Rows without an action id are
+   * never referenceable and are skipped.
+   */
+  findLatestPerAction(input: {
+    automationId: string;
+    contextKey: string;
+    /** When true, ignore artifacts that have been closed. Defaults to true. */
+    onlyOpen?: boolean;
+  }): Promise<PersistedArtifact[]>;
   markClosed(artifactId: string): Promise<void>;
 }
 
@@ -188,6 +202,30 @@ export function createArtifactStore(
         }
       }
       return byType;
+    },
+
+    async findLatestPerAction(input) {
+      const onlyOpen = input.onlyOpen ?? true;
+      const filters = [
+        eq(automationArtifacts.automationId, input.automationId),
+        eq(automationArtifacts.contextKey, input.contextKey),
+        isNotNull(automationArtifacts.actionId),
+      ];
+      if (onlyOpen) {
+        filters.push(isNull(automationArtifacts.closedAt));
+      }
+      // DISTINCT ON keeps the first row per action id; ordering by
+      // `created_at DESC` within each action makes that the newest. Served by
+      // the (automation_id, context_key, artifact_type, created_at) index.
+      const rows = await db
+        .selectDistinctOn([automationArtifacts.actionId])
+        .from(automationArtifacts)
+        .where(and(...filters))
+        .orderBy(
+          automationArtifacts.actionId,
+          desc(automationArtifacts.createdAt),
+        );
+      return rows.map((row) => mapRow(row));
     },
 
     async markClosed(artifactId) {

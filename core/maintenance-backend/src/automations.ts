@@ -23,7 +23,8 @@
  *     even if maintenance was over-scheduled" operation.
  */
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { configString, Versioned } from "@checkstack/backend-api";
+import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
 import type {
   ActionDefinition,
   EntityHandle,
@@ -34,6 +35,7 @@ import { SYSTEM_ACTOR } from "@checkstack/common";
 import {
   MaintenanceStatusEnum,
   type MaintenanceStatus,
+  MAINTENANCE_OPTIONS_RESOLVER,
 } from "@checkstack/maintenance-common";
 
 import type {
@@ -139,48 +141,90 @@ function mutationOpts(args: {
 
 // ─── Action configs ────────────────────────────────────────────────────
 
+/** A system picker (with template fallback) for maintenance targets. */
+const systemIdField = () =>
+  configString({
+    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
+    "x-searchable": true,
+  });
+
+const maintenanceIdField = configString({
+  "x-options-resolver": MAINTENANCE_OPTIONS_RESOLVER,
+  "x-searchable": true,
+})
+  .min(1)
+  .describe("The maintenance to change")
+  .meta({ title: "Maintenance" });
+
 const createConfigSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().optional(),
-  systemIds: z.array(z.string()).min(1),
+  title: z.string().min(1).describe("Maintenance title shown on the status page"),
+  description: z.string().optional().describe("What is being done and what is affected"),
+  systemIds: z
+    .array(systemIdField().describe("A system in maintenance"))
+    .min(1)
+    .describe("The systems under maintenance")
+    .meta({ title: "Systems" }),
   startAt: z
     .string()
     .describe("ISO timestamp when the window starts"),
   endAt: z.string().describe("ISO timestamp when the window ends"),
-  suppressNotifications: z.boolean().optional().default(false),
+  suppressNotifications: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("Silence health-change notifications for these systems during the window"),
 });
 
 const updateConfigSchema = z.object({
-  maintenanceId: z.string().min(1),
-  title: z.string().optional(),
-  description: z.string().optional(),
-  systemIds: z.array(z.string()).optional(),
-  startAt: z.string().optional(),
-  endAt: z.string().optional(),
-  suppressNotifications: z.boolean().optional(),
+  maintenanceId: maintenanceIdField,
+  title: z.string().optional().describe("New title (leave empty to keep)"),
+  description: z.string().optional().describe("New description (leave empty to keep)"),
+  systemIds: z
+    .array(systemIdField().describe("A system in maintenance"))
+    .optional()
+    .describe("Replace the affected systems (leave empty to keep)")
+    .meta({ title: "Systems" }),
+  startAt: z.string().optional().describe("New start, ISO timestamp (leave empty to keep)"),
+  endAt: z.string().optional().describe("New end, ISO timestamp (leave empty to keep)"),
+  suppressNotifications: z
+    .boolean()
+    .optional()
+    .describe("Silence health-change notifications for these systems during the window"),
 });
 
 const addUpdateConfigSchema = z.object({
-  maintenanceId: z.string().min(1),
-  message: z.string().min(1),
-  statusChange: MaintenanceStatusEnum.optional(),
+  maintenanceId: maintenanceIdField,
+  message: z.string().min(1).describe("The update to post on the maintenance timeline"),
+  statusChange: MaintenanceStatusEnum.optional().describe(
+    "Optionally move the maintenance to this status with the update",
+  ),
 });
 
 const setSystemConfigSchema = z.object({
-  systemId: z.string().min(1),
-  title: z.string().optional(),
-  description: z.string().optional(),
+  systemId: systemIdField()
+    .min(1)
+    .describe("The system to put into maintenance")
+    .meta({ title: "System" }),
+  title: z.string().optional().describe("Maintenance title (a generic one is used if empty)"),
+  description: z.string().optional().describe("What is being done"),
   durationMinutes: z
     .number()
     .int()
     .min(1)
     .max(30 * 24 * 60)
     .describe("Window length in minutes (1 min – 30 days)"),
-  suppressNotifications: z.boolean().optional().default(false),
+  suppressNotifications: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("Silence health-change notifications for the system during the window"),
 });
 
 const clearSystemConfigSchema = z.object({
-  systemId: z.string().min(1),
+  systemId: systemIdField()
+    .min(1)
+    .describe("The system whose active maintenance to end")
+    .meta({ title: "System" }),
   message: z
     .string()
     .optional()

@@ -8,6 +8,9 @@
       "path": "../../core/automation-backend"
     },
     {
+      "path": "../../core/automation-common"
+    },
+    {
       "path": "../../core/backend-api"
     },
     {
@@ -18,6 +21,9 @@
     },
     {
       "path": "../../core/integration-common"
+    },
+    {
+      "path": "../../core/queue-api"
     },
     {
       "path": "../../core/test-utils-backend"

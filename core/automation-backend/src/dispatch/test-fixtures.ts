@@ -346,6 +346,25 @@ export function createInMemoryArtifactStore(): {
       }
       return byType;
     },
+    async findLatestPerAction(input) {
+      const onlyOpen = input.onlyOpen ?? true;
+      const byAction = new Map<string, PersistedArtifact>();
+      const rows = artifacts
+        .filter((a) => a.automationId === input.automationId)
+        .filter((a) => a.contextKey === input.contextKey)
+        .filter((a) => a.actionId !== null)
+        .filter((a) => !onlyOpen || a.closedAt === null)
+        // Newest first; ties (same millisecond) resolved by insertion order.
+        .map((a, index) => ({ a, index }))
+        .toSorted(
+          (x, y) =>
+            y.a.createdAt.getTime() - x.a.createdAt.getTime() || y.index - x.index,
+        );
+      for (const { a } of rows) {
+        if (a.actionId && !byAction.has(a.actionId)) byAction.set(a.actionId, a);
+      }
+      return [...byAction.values()];
+    },
     async markClosed(artifactId) {
       const a = artifacts.find((x) => x.id === artifactId);
       if (a) a.closedAt = new Date();

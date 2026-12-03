@@ -87,6 +87,7 @@ import {
   extendVariables,
   resolveConsumedArtifacts,
   withRepeatContext,
+  seedContextArtifacts,
 } from "./scope";
 import {
   enrichScopeWithEntities,
@@ -332,6 +333,16 @@ export async function dispatchTrigger(
     }),
     resuming: false,
   };
+
+  // Make what earlier runs produced for this same context (e.g. the incident
+  // opened when this Jira issue was created) referenceable as
+  // `artifacts.<actionId>.*` from the first step on.
+  await seedContextArtifacts({
+    scope: ctx.scope,
+    deps,
+    automationId: args.automation.id,
+    contextKey: args.contextKey,
+  });
 
   // Pre-resolve live health state into scope before any condition or
   // template evaluation (the engine is sync, so this is the only place

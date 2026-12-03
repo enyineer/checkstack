@@ -1,4 +1,5 @@
 import * as React from "react";
+import { isEscapeOwnedByOpenCombobox } from "./escape-guard";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
@@ -66,7 +67,7 @@ interface DialogContentExtraProps {
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps & DialogContentExtraProps
->(({ className, children, size, hideCloseButton, ...props }, ref) => {
+>(({ className, children, size, hideCloseButton, onEscapeKeyDown, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   // Expose the content element so popovers/comboboxes inside the dialog portal
   // INTO it, otherwise the modal scroll-lock blocks their internal scrolling.
@@ -93,6 +94,14 @@ const DialogContent = React.forwardRef<
             className,
           )}
           {...props}
+          onEscapeKeyDown={(event) => {
+            // An open suggestion list inside the dialog owns this Escape.
+            if (isEscapeOwnedByOpenCombobox(event.target)) {
+              event.preventDefault();
+              return;
+            }
+            onEscapeKeyDown?.(event);
+          }}
         >
           <PortalContainerContext.Provider value={content}>
             {/* `min-h-0 flex-1` lets this wrapper fill the height when a

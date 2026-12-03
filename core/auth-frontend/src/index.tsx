@@ -1,3 +1,5 @@
+import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
+import { buildAuthAutomationResolvers } from "./automation-options-resolvers";
 import {
   ApiRef,
   accessApiRef,
@@ -267,6 +269,11 @@ export const authPlugin = createFrontendPlugin({
     },
   ],
   extensions: [
+    createSlotExtension(AutomationOptionsResolverSlot, {
+      id: "auth.automation-options-resolvers",
+      component: () => null,
+      metadata: { buildResolvers: buildAuthAutomationResolvers },
+    }),
     {
       id: "auth.navbar.action",
       slot: NavbarRightSlot,

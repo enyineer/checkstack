@@ -1,4 +1,6 @@
 import React from "react";
+import { useRunNames } from "./use-run-names";
+import { RunStatusPill } from "./run-status-pill";
 import { Link, useNavigate } from "react-router";
 import { Workflow, Plus, FlaskConical, Trash2, History } from "lucide-react";
 import {
@@ -14,7 +16,7 @@ import {
   automationRoutes,
   automationResourceTypes,
   AutomationStatusSchema,
-  type Automation,
+  type AutomationListItem as Automation,
 } from "@checkstack/automation-common";
 import {
   PageLayout,
@@ -98,6 +100,7 @@ type AutomationsQueryData = {
 
 const AutomationListContent: React.FC = () => {
   const client = usePluginClient(AutomationApi);
+  const names = useRunNames();
   const accessApi = useApi(accessApiRef);
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -311,9 +314,10 @@ const AutomationListContent: React.FC = () => {
             <Badge
               key={`${trigger.event}-${index}`}
               variant="outline"
-              className="font-mono text-[10px] font-normal text-muted-foreground"
+              className="text-[10px] font-normal text-muted-foreground"
+              title={trigger.event}
             >
-              {trigger.event}
+              {names.triggerName(trigger.event)}
             </Badge>
           ))}
           {automation.definition.triggers.length > 3 && (
@@ -326,6 +330,13 @@ const AutomationListContent: React.FC = () => {
           )}
         </div>
       ),
+    },
+    {
+      id: "lastRun",
+      header: "Last run",
+      sortValue: (automation) =>
+        automation.lastRun ? new Date(automation.lastRun.startedAt).getTime() : 0,
+      cell: (automation) => <LastRunCell lastRun={automation.lastRun} />,
     },
     {
       id: "mode",
@@ -438,14 +449,18 @@ const AutomationListContent: React.FC = () => {
           )}
         </div>
       </div>
+      <div className="mt-2 pl-2">
+        <LastRunCell lastRun={automation.lastRun} />
+      </div>
       <div className="mt-2 flex flex-wrap items-center gap-1 pl-2">
         {automation.definition.triggers.slice(0, 3).map((trigger, index) => (
           <Badge
             key={`${trigger.event}-${index}`}
             variant="outline"
-            className="font-mono text-[10px] font-normal text-muted-foreground"
+            className="text-[10px] font-normal text-muted-foreground"
+            title={trigger.event}
           >
-            {trigger.event}
+            {names.triggerName(trigger.event)}
           </Badge>
         ))}
         {automation.definition.triggers.length > 3 && (
@@ -634,3 +649,21 @@ const AutomationListContent: React.FC = () => {
 };
 
 export const AutomationListPage = wrapInSuspense(AutomationListContent);
+
+/**
+ * The automation's most recent run at a glance: status pill + when, with the
+ * error as a tooltip - so a failing automation stands out in the list.
+ */
+const LastRunCell: React.FC<{ lastRun: Automation["lastRun"] }> = ({ lastRun }) => {
+  if (!lastRun) {
+    return <span className="text-xs text-muted-foreground">Never run</span>;
+  }
+  return (
+    <div className="flex items-center gap-2" title={lastRun.errorMessage}>
+      <RunStatusPill status={lastRun.status} />
+      <span className="text-xs text-muted-foreground">
+        {formatDistanceToNow(new Date(lastRun.startedAt), { addSuffix: true })}
+      </span>
+    </div>
+  );
+};

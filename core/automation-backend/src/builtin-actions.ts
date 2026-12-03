@@ -17,7 +17,8 @@
  *     plugin hasn't been added.
  */
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { configString, Versioned } from "@checkstack/backend-api";
+import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
 
@@ -51,7 +52,13 @@ export const logAction: ActionDefinition<LogConfig, undefined> = {
 // ─── notify_user ───────────────────────────────────────────────────────
 
 const notifyUserConfigSchema = z.object({
-  userId: z.string().min(1).describe("Target user to notify"),
+  userId: configString({
+    "x-options-resolver": AUTH_USER_OPTIONS_RESOLVER,
+    "x-searchable": true,
+  })
+    .min(1)
+    .describe("The user to notify")
+    .meta({ title: "User" }),
   title: z.string().min(1).describe("Notification title"),
   body: z.string().min(1).describe("Notification body (supports markdown)"),
   importance: z

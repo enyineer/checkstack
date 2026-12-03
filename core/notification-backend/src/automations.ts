@@ -15,7 +15,8 @@
  * ones.
  */
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { configString, Versioned } from "@checkstack/backend-api";
+import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
 import type {
   ActionDefinition,
   TriggerDefinition,
@@ -78,7 +79,13 @@ export const notificationTriggers: TriggerDefinition<unknown>[] = [
 // ─── Action: notification.send ─────────────────────────────────────────
 
 const notificationSendConfigSchema = z.object({
-  userId: z.string().min(1).describe("Target user to notify"),
+  userId: configString({
+    "x-options-resolver": AUTH_USER_OPTIONS_RESOLVER,
+    "x-searchable": true,
+  })
+    .min(1)
+    .describe("The user to notify")
+    .meta({ title: "User" }),
   title: z.string().min(1).describe("Notification title"),
   body: z.string().min(1).describe("Notification body (supports markdown)"),
   importance: z

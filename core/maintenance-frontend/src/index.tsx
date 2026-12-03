@@ -1,3 +1,5 @@
+import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
+import { buildMaintenanceAutomationResolvers } from "./automation-options-resolvers";
 import {
   createFrontendPlugin,
   createSlotExtension,
@@ -80,6 +82,11 @@ export default createFrontendPlugin({
   // No APIs needed - components use usePluginClient() directly
   apis: [],
   extensions: [
+    createSlotExtension(AutomationOptionsResolverSlot, {
+      id: "maintenance.automation-options-resolvers",
+      component: () => null,
+      metadata: { buildResolvers: buildMaintenanceAutomationResolvers },
+    }),
     // App-level slot, NOT a per-row one: this is a headless singleton issuing a
     // single query, and a per-row slot would mount it once per visible system.
     createSlotExtension(NavbarRightSlot, {

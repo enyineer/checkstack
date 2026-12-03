@@ -85,9 +85,10 @@ test.describe("integrations & connections", () => {
       dialog.getByPlaceholder("e.g., Production Server"),
     ).toBeVisible();
 
-    // The provider's DynamicForm renders its schema field. The label is the
-    // capitalized field key ("BotToken") with a required marker.
-    await expect(dialog.getByLabel(/BotToken/)).toBeVisible();
+    // The provider's DynamicForm renders its schema field. Without a schema
+    // `title`, the label is the humanized field key (`botToken` -> "Bot token")
+    // with a required marker.
+    await expect(dialog.getByLabel(/Bot token/)).toBeVisible();
 
     // Cancel closes the dialog without creating anything.
     await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -125,12 +126,12 @@ test.describe("integrations & connections", () => {
     // Fill the required secret field => the form becomes valid and submit
     // enables. We do NOT submit (that would attempt a real connection); the
     // point is that client-side validation gates the action.
-    await dialog.getByLabel(/BotToken/).fill("test-bot-token");
+    await dialog.getByLabel(/Bot token/).fill("test-bot-token");
     await expect(submit).toBeEnabled();
 
     // Clearing the required field again re-disables submit and surfaces the
     // inline required error (the field has now been touched).
-    await dialog.getByLabel(/BotToken/).fill("");
+    await dialog.getByLabel(/Bot token/).fill("");
     await expect(submit).toBeDisabled();
   });
 

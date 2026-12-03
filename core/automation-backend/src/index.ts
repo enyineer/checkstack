@@ -1,3 +1,4 @@
+import { createTriggerConfigReader } from "./trigger-config-reader";
 import {
   createBackendPlugin,
   coreServices,
@@ -86,6 +87,7 @@ import { assembleDispatchGetService } from "./dispatch/assemble-get-service";
 import {
   automationActionExtensionPoint,
   automationArtifactStoreRef,
+  automationTriggerConfigsRef,
   automationArtifactTypeExtensionPoint,
   automationFilterExtensionPoint,
   automationRegistriesRef,
@@ -390,6 +392,10 @@ export default createBackendPlugin({
         entityRegistry.setStore({ store: entityStore });
 
         env.registerService(automationArtifactStoreRef, artifactStore);
+        env.registerService(
+          automationTriggerConfigsRef,
+          createTriggerConfigReader({ automationStore }),
+        );
         env.registerService(automationRegistriesRef, {
           triggers: triggerRegistry,
           actions: actionRegistry,
@@ -779,6 +785,8 @@ export {
   automationArtifactTypeExtensionPoint,
   automationRegistriesRef,
   automationArtifactStoreRef,
+  automationTriggerConfigsRef,
+  automationTemplateExtensionPoint,
 } from "./extension-points";
 
 // Entity state machine — the typed path to reactive state. The internal
@@ -835,4 +843,8 @@ export type { ActionRegistry } from "./action-registry";
 export type { ArtifactTypeRegistry } from "./artifact-type-registry";
 export type { AutomationRegistries } from "./extension-points";
 export type { AutomationStore } from "./automation-store";
+export type {
+  AutomationTriggerConfigReader,
+  EnabledTriggerConfig,
+} from "./trigger-config-reader";
 export type { LoadedAutomation } from "./dispatch/types";
