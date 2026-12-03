@@ -25,6 +25,10 @@ import {
   createNotificationAudienceRegistry,
   notificationAudienceExtensionPoint,
 } from "./audience";
+import {
+  createNotificationResourceAccessRegistry,
+  notificationResourceAccessExtensionPoint,
+} from "./resource-access";
 import { createNotificationCache } from "./cache";
 import { authHooks } from "@checkstack/auth-backend";
 import { createOAuthCallbackHandler } from "./oauth-callback-handler";
@@ -80,8 +84,13 @@ export {
 } from "@checkstack/notification-common";
 export { postJson } from "./post-json";
 export type { PostJsonOptions, PostJsonResult } from "./post-json";
-export { validateWebhookUrl, WEBHOOK_EGRESS_DENY_CIDRS } from "./egress";
-export type { WebhookUrlValidation } from "./egress";
+export {
+  createWebhookFetch,
+  validateWebhookUrl,
+  WebhookRedirectError,
+  WEBHOOK_EGRESS_DENY_CIDRS,
+} from "./egress";
+export type { WebhookEgressOptions, WebhookUrlValidation } from "./egress";
 
 // External-audience fan-out (status-page email subscribers, ...).
 export { notificationAudienceExtensionPoint } from "./audience";
@@ -90,6 +99,15 @@ export type {
   NotificationAudienceSink,
   NotificationAudienceExtensionPoint,
 } from "./audience";
+
+// Resource read-access for notification groups (contributed by the plugin that
+// owns a notification target type, e.g. catalog for systems/groups).
+export { notificationResourceAccessExtensionPoint } from "./resource-access";
+export type {
+  NotificationReadPrincipal,
+  NotificationResourceAccessResolver,
+  NotificationResourceAccessExtensionPoint,
+} from "./resource-access";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Registry Implementation
@@ -137,6 +155,16 @@ export default createBackendPlugin({
       audienceRegistry.extensionPoint,
     );
 
+    // Resource read-access resolvers: the plugin owning a notification target
+    // type (catalog for systems/groups) contributes who may READ its
+    // resources, so resource-tied groups are only listed to, subscribable by,
+    // and delivered to readers.
+    const resourceAccessRegistry = createNotificationResourceAccessRegistry();
+    env.registerExtensionPoint(
+      notificationResourceAccessExtensionPoint,
+      resourceAccessRegistry.extensionPoint,
+    );
+
     // ─── Automation Platform: triggers + artifact type ─────────────────
     const automationTriggers = env.getExtensionPoint(
       automationTriggerExtensionPoint,
@@ -163,6 +191,7 @@ export default createBackendPlugin({
         config: coreServices.config,
         signalService: coreServices.signalService,
         cacheManager: coreServices.cacheManager,
+        auth: coreServices.auth,
       },
       init: async ({
         logger,
@@ -172,6 +201,7 @@ export default createBackendPlugin({
         config,
         signalService,
         cacheManager,
+        auth,
       }) => {
         logger.debug("🔔 Initializing Notification Backend...");
 
@@ -202,6 +232,8 @@ export default createBackendPlugin({
           cache,
           getDispatchHookSink: () => dispatchHookSinkRef.current,
           getAudienceSinks: () => audienceRegistry.list(),
+          getResourceAccessResolver: (targetTypeId) =>
+            resourceAccessRegistry.get(targetTypeId),
         });
         rpc.registerRouter(router, notificationContract);
 
@@ -212,6 +244,10 @@ export default createBackendPlugin({
           strategyRegistry,
           baseUrl,
           logger,
+          getRequestUserId: async (req) => {
+            const principal = await auth.authenticate(req);
+            return principal && "id" in principal ? principal.id : undefined;
+          },
         });
         rpc.registerHttpHandler(oauthHandler, "/oauth");
 

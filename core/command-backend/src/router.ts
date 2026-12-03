@@ -12,6 +12,7 @@ import {
   type SearchResult,
 } from "@checkstack/command-common";
 import { getSearchProviders } from "./registry";
+import { createFilterAccessibleIds } from "./search-access";
 
 /**
  * Creates the command router using contract-based implementation.
@@ -108,13 +109,18 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
 
     // Get user access rules for filtering
     const userAccessRules = getUserAccessRules(context);
+    const filterAccessibleIds = createFilterAccessibleIds({
+      user: context.user,
+      auth: context.auth,
+    });
 
     // Execute all provider searches in parallel
     const providerResults = await Promise.all(
       providers.map(async (provider) => {
         try {
           const results = await provider.search(query, {
-            userAccessRules: userAccessRules,
+            userAccessRules,
+            filterAccessibleIds,
           });
           return results;
         } catch (error) {
@@ -145,6 +151,10 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
   const getCommands = os.getCommands.handler(async ({ context }) => {
     const providers = getSearchProviders();
     const userAccessRules = getUserAccessRules(context);
+    const filterAccessibleIds = createFilterAccessibleIds({
+      user: context.user,
+      auth: context.auth,
+    });
 
     // Get all results with empty query (commands return all when query is empty)
     const providerResults = await Promise.all(
@@ -152,7 +162,8 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
         try {
           // Empty query = return all items
           const results = await provider.search("", {
-            userAccessRules: userAccessRules,
+            userAccessRules,
+            filterAccessibleIds,
           });
           // Filter to only commands for this endpoint
           return results.filter(

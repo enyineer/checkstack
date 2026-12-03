@@ -98,6 +98,10 @@ true:
 2. They are a member of a team holding a relation that satisfies the action
    (read needs `viewer`/`editor`/`owner`; manage needs `editor`/`owner`).
 
+Anonymous visitors hold no team grants, so they only ever take path 1: a
+private object is never visible to them, even when the `anonymous` role holds
+the global read rule.
+
 The pure decision is `evaluateAccess` in
 [`relation-tuple-store.ts`](https://github.com/enyineer/checkstack/blob/main/core/auth-backend/src/relation-tuple-store.ts).
 Team management lives in

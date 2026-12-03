@@ -123,6 +123,21 @@ describe("PingHealthCheckStrategy", () => {
       connectedClient.close();
     });
 
+    it("never spawns ping for a host starting with '-' (argument injection)", async () => {
+      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const result = await connectedClient.client.exec({
+        host: "-f",
+        count: 3,
+        timeout: 5000,
+      });
+
+      expect(result.error).toContain('must not start with "-"');
+      expect(result.packetLoss).toBe(100);
+      expect(mockSpawn).not.toHaveBeenCalled();
+
+      connectedClient.close();
+    });
+
     it("should use strategy timeout as fallback", async () => {
       const connectedClient = await strategy.createClient({ timeout: 5000 });
 

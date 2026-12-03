@@ -432,9 +432,17 @@ export const autoAuthMiddleware = os.middleware(
       }
 
       // Anonymous callers cannot hold team grants, so a resolved resource id
-      // is reachable only via global access.
+      // is reachable only via global access AND only when the object is not
+      // team-private (the global path is closed for private objects).
       if (!userId || !userType) {
-        if (hasGlobalAccess) continue;
+        const visible =
+          hasGlobalAccess &&
+          (await isAllPublicForAnonymous({
+            auth: context.auth,
+            objectType: rule.qualifiedResourceType,
+            objectIds: [resourceId],
+          }));
+        if (visible) continue;
         throw new ORPCError("FORBIDDEN", {
           message: `Authentication required to access ${rule.resource}:${resourceId}`,
         });
@@ -491,9 +499,17 @@ export const autoAuthMiddleware = os.middleware(
         });
       }
 
-      // Anonymous callers cannot hold team grants — only global parent access.
+      // Anonymous callers cannot hold team grants — only global parent access,
+      // and only to parents that are not team-private.
       if (!userId || !userType) {
-        if (hasGlobalParentAccess) continue;
+        const visible =
+          hasGlobalParentAccess &&
+          (await isAllPublicForAnonymous({
+            auth: context.auth,
+            objectType: ps.resourceType,
+            objectIds: parentIds,
+          }));
+        if (visible) continue;
         throw new ORPCError("FORBIDDEN", {
           message: `Authentication required to access ${ps.resourceType}`,
         });
@@ -799,14 +815,26 @@ export const autoAuthMiddleware = os.middleware(
             anonymousAccessRules.includes("*") ||
             anonymousAccessRules.includes(rule.qualifiedId);
 
-          if (hasGlobalAccess) {
-            // Anonymous user has global access - return all items
-            continue;
-          } else {
+          if (!hasGlobalAccess) {
             // No global access and can't have team grants - return empty
             mutableOutput[outputKey] = [];
             continue;
           }
+          // Global access via the anonymous role - every NON-private item.
+          const publicIds = new Set(
+            await filterPublicIdsForAnonymous({
+              auth: context.auth,
+              objectType: rule.qualifiedResourceType,
+              objectIds: items
+                .map((item) => (item as { id?: string }).id)
+                .filter((id): id is string => typeof id === "string"),
+            }),
+          );
+          mutableOutput[outputKey] = items.filter((item) => {
+            const id = (item as { id?: string }).id;
+            return id !== undefined && publicIds.has(id);
+          });
+          continue;
         }
 
         const resourceIds = items
@@ -901,14 +929,23 @@ export const autoAuthMiddleware = os.middleware(
             anonymousAccessRules.includes("*") ||
             anonymousAccessRules.includes(rule.qualifiedId);
 
-          if (hasGlobalAccess) {
-            // Anonymous user has global access - return all items
-            continue;
-          } else {
+          if (!hasGlobalAccess) {
             // No global access and can't have team grants - return empty record
             mutableOutput[outputKey] = {};
             continue;
           }
+          // Global access via the anonymous role - every NON-private key.
+          mutableOutput[outputKey] = pickRecordKeys({
+            record: recordObj,
+            keep: new Set(
+              await filterPublicIdsForAnonymous({
+                auth: context.auth,
+                objectType: rule.qualifiedResourceType,
+                objectIds: resourceIds,
+              }),
+            ),
+          });
+          continue;
         }
 
         const hasGlobalAccess =
@@ -999,8 +1036,18 @@ export const autoAuthMiddleware = os.middleware(
           const anon = await context.auth.getAnonymousAccessRules();
           const hasGlobalParentAccess =
             anon.includes("*") || anon.includes(parentGlobalRuleId);
-          if (hasGlobalParentAccess) continue;
-          mutableOutput[outputKey] = {};
+          mutableOutput[outputKey] = hasGlobalParentAccess
+            ? pickRecordKeys({
+                record: recordObj,
+                keep: new Set(
+                  await filterPublicIdsForAnonymous({
+                    auth: context.auth,
+                    objectType: ps.resourceType,
+                    objectIds: parentIds,
+                  }),
+                ),
+              })
+            : {};
           continue;
         }
 
@@ -1203,6 +1250,65 @@ async function checkResourceAccessViaS2S({
     // SECURITY: Fail-Closed — deny access when S2S check fails
     return false;
   }
+}
+
+/**
+ * The privacy half of an ANONYMOUS read: narrow ids the anonymous role may read
+ * globally to those that are NOT team-private. Anonymous callers hold no team
+ * grants, so a private object (global path closed) is never visible to them -
+ * the same verdict `listAccessibleObjectIds` gives an authenticated global-rule
+ * holder with no team grant. Fails CLOSED (empty) on an auth-service error.
+ */
+async function filterPublicIdsForAnonymous({
+  auth,
+  objectType,
+  objectIds,
+}: {
+  auth: AuthService;
+  objectType: string;
+  objectIds: string[];
+}): Promise<string[]> {
+  if (objectIds.length === 0) return [];
+  try {
+    return await auth.filterPublicObjectIds({ objectType, objectIds });
+  } catch {
+    // SECURITY: Fail-Closed — hide everything when the privacy lookup fails
+    return [];
+  }
+}
+
+/** Whether EVERY id is visible to an anonymous caller (none is private). */
+async function isAllPublicForAnonymous({
+  auth,
+  objectType,
+  objectIds,
+}: {
+  auth: AuthService;
+  objectType: string;
+  objectIds: string[];
+}): Promise<boolean> {
+  const unique = [...new Set(objectIds)];
+  const visible = await filterPublicIdsForAnonymous({
+    auth,
+    objectType,
+    objectIds: unique,
+  });
+  return visible.length === unique.length;
+}
+
+/** Copy of `record` keeping only the keys in `keep`. */
+function pickRecordKeys({
+  record,
+  keep,
+}: {
+  record: Record<string, unknown>;
+  keep: ReadonlySet<string>;
+}): Record<string, unknown> {
+  const picked: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (keep.has(key)) picked[key] = value;
+  }
+  return picked;
 }
 
 /**

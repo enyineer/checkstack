@@ -53,7 +53,7 @@ A user has access to a resource when at least one of these is true:
 In other words: roles let you cut access "wide" (everyone can read everything), teams let you cut access "narrow" (only the Payments team can manage the Payment API system).
 
 > [!IMPORTANT]
-> Resources you mark **team-only** opt out of the global path entirely. A team-only system requires team membership; even a user with the global `catalog.systems.read` rule cannot see it unless they are on a team with a grant for it. Use this for sensitive systems.
+> Resources you mark **team-only** opt out of the global path entirely. A team-only system requires team membership; even a user with the global `catalog.systems.read` rule cannot see it unless they are on a team with a grant for it. Logged-out visitors never see a team-only resource, even when the `anonymous` role holds its read rule. Use this for sensitive systems.
 
 > [!NOTE]
 > Team-only is enforced on the resource you set it on. A system's sub-records (its health checks, contacts, and links) are gated by the **system's** access, so making the system team-only also hides them. Marking a sub-record team-only on its own does not hide it behind a system that everyone can still read - lock down the parent system instead.

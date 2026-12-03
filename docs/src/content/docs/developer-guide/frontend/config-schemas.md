@@ -188,6 +188,21 @@ const schema = z.object({
 > [!IMPORTANT]
 > Because a templatable field's stored value can contain `{{ }}`, schema validation that inspects the concrete value (e.g. `z.string().url()`, `.min(1)`) cannot run at store time. Store the field as a plain `configString`, then re-validate the **rendered** value where it is consumed: a collector re-validates in `execute()` and returns a `CollectorResult` with a populated `error` (the HTTP collector re-parses its rendered `url` and returns "Rendered URL is invalid"); a strategy re-validates its rendered connection fields (host, database, user, base URL) in `createClient()` and THROWS on an empty / invalid render. Both map to a transport failure, so an empty render never reads as healthy. Optional fields (SNI, DNS nameserver) are marked templatable but left un-guarded, since an empty render is a legitimate "unset".
 
+### `{ "x-destination": true }` - Destination fields
+
+Mark every field that defines where a probe connects or sends credentials (host, URL, base URL, port, proxy URL) in a strategy or collector config schema that also has `x-secret` fields. The marker is pure metadata and combines with any other key, including `x-templatable`:
+
+```typescript
+import { configNumber, configString } from "@checkstack/backend-api";
+
+const schema = z.object({
+  host: configString({ "x-templatable": true, "x-destination": true }),
+  port: configNumber({ "x-destination": true }).int().default(22),
+});
+```
+
+A health-check update that changes a destination field while keeping a stored secret requires the caller to re-enter that secret unless they may use secrets. See [kept secrets and destination changes](/checkstack/developer-guide/backend/secrets/#kept-secrets-and-destination-changes).
+
 ### `configString({ "x-color": true })` - Hex Colors
 
 Use for hex color values (e.g., brand colors, theme colors):

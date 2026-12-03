@@ -11,10 +11,16 @@
  *
  *  1. We resolve the target host to IP(s) and check the CONNECTED IP, not just
  *     the hostname, so a name that resolves to a blocked range is rejected.
- *  2. We resist DNS-rebind by pinning the request to the exact IP we validated:
- *     the URL host is rewritten to the validated IP literal while the original
- *     `Host` header (and TLS SNI for https) is preserved. The connection can no
- *     longer be re-pointed to a different IP between our check and the connect.
+ *  2. IPv6 spellings of an IPv4 address (IPv4-mapped `::ffff:a9fe:a9fe`,
+ *     IPv4-compatible, NAT64 `64:ff9b::/96`, 6to4, Teredo) are canonicalized:
+ *     the embedded IPv4 is ALSO checked against the v4 ranges, so a denied v4
+ *     target cannot be smuggled through its IPv6 form.
+ *
+ * `createGuardedFetch` pins every direct connection to the validated address
+ * set (`resolveAndValidateAddresses` + a custom socket `lookup`), closing the
+ * DNS-rebind window. The HTTP health check deliberately stays on native
+ * `fetch` (HTTP/2 + timing) and keeps a narrow rebind window - see the design
+ * note in `guarded-fetch.ts`. `pinUrlToIp` remains for callers that pin by URL.
  *
  * IP/CIDR matching only (no DNS-name allowlisting) - the same scope as the
  * sandbox's v1 egress filter.
@@ -154,16 +160,93 @@ export function parseCidr(cidr: string): ParsedCidr | null {
   return { network: parsed.value, prefix, version: parsed.version };
 }
 
-/** True when `ip` falls inside `cidr` (same version, masked-prefix match). */
-export function ipInCidr(ip: string, cidr: ParsedCidr): boolean {
-  const parsed = parseIp(ip);
-  if (parsed === null || parsed.version !== cidr.version) return false;
-  const totalBits = cidr.version === 4 ? 32 : 128;
-  const hostBits = BigInt(totalBits - cidr.prefix);
+const U32_MASK = 0xFF_FF_FF_FFn;
+
+/** Extract `width` bits of `value` starting `shift` bits from the right. */
+function bitsAt({
+  value,
+  shift,
+  width,
+}: {
+  value: bigint;
+  shift: number;
+  width: number;
+}): bigint {
+  return (value >> BigInt(shift)) & ((1n << BigInt(width)) - 1n);
+}
+
+/**
+ * The IPv4 addresses an IPv6 address EMBEDS (and that the kernel / a
+ * translator may actually deliver traffic to). Without this, an attacker can
+ * spell a denied IPv4 target as IPv6 (`::ffff:a9fe:a9fe` is 169.254.169.254)
+ * and slip past every v4 deny range, because the v6 form never matches a v4
+ * CIDR. Covered forms:
+ *
+ * - IPv4-mapped           `::ffff:0:0/96`        (low 32 bits)
+ * - IPv4-translated SIIT  `::ffff:0:0:0/96`      (low 32 bits)
+ * - IPv4-compatible       `::/96` (deprecated)   (low 32 bits; `::` / `::1`
+ *   and other tiny values are the v6 unspecified/loopback addresses, not v4)
+ * - NAT64 well-known      `64:ff9b::/96`         (low 32 bits)
+ * - NAT64 local-use       `64:ff9b:1::/48`       (low 32 bits, RFC 6052 /96)
+ * - 6to4                  `2002::/16`            (bits 80..111)
+ * - Teredo                `2001::/32`            (server v4 + obfuscated client)
+ */
+export function embeddedIpv4Values(value: bigint): bigint[] {
+  const low32 = value & U32_MASK;
+  const top96 = value >> 32n;
+  const top16 = bitsAt({ value, shift: 112, width: 16 });
+  const top32 = bitsAt({ value, shift: 96, width: 32 });
+  const top48 = bitsAt({ value, shift: 80, width: 48 });
+
+  // ::ffff:a.b.c.d (mapped)
+  if (top96 === 0xFF_FFn) return [low32];
+  // ::ffff:0:a.b.c.d (SIIT translated)
+  if (top96 === 0xFF_FF_00_00n) return [low32];
+  // ::a.b.c.d (compatible). Values <= 0xffff are `::`, `::1`, ... - genuine
+  // IPv6 special addresses, not an embedded IPv4.
+  if (top96 === 0n) return low32 > 0xFF_FFn ? [low32] : [];
+  // 64:ff9b::a.b.c.d (NAT64 well-known prefix)
+  if (top96 === 0x64_FF_9B_00_00_00_00_00_00_00_00n) return [low32];
+  // 64:ff9b:1::/48 (NAT64 local-use prefix, /96 embedding)
+  if (top48 === 0x64_FF_9B_00_01n) return [low32];
+  // 2002:AABB:CCDD::/48 (6to4)
+  if (top16 === 0x20_02n) return [bitsAt({ value, shift: 80, width: 32 })];
+  // 2001:0000:SSSS:SSSS:flags:port:~CCCC:~CCCC (Teredo)
+  if (top32 === 0x20_01_00_00n) {
+    return [bitsAt({ value, shift: 64, width: 32 }), low32 ^ U32_MASK];
+  }
+  return [];
+}
+
+/** True when a parsed value falls inside `cidr` (same-version masked match). */
+function valueInCidr(value: bigint, cidr: ParsedCidr): boolean {
   // A /0 means "everything"; avoid shifting by the full width.
   if (cidr.prefix === 0) return true;
+  const totalBits = cidr.version === 4 ? 32 : 128;
+  const hostBits = BigInt(totalBits - cidr.prefix);
   const mask = ((1n << BigInt(cidr.prefix)) - 1n) << hostBits;
-  return (parsed.value & mask) === (cidr.network & mask);
+  return (value & mask) === (cidr.network & mask);
+}
+
+/**
+ * True when `ip` falls inside `cidr`. An IPv6 address that EMBEDS an IPv4
+ * address (mapped, compatible, NAT64, 6to4, Teredo - see
+ * {@link embeddedIpv4Values}) matches when EITHER the IPv6 form matches a v6
+ * range OR the embedded IPv4 matches a v4 range, so a denied v4 target cannot
+ * be smuggled through its IPv6 spelling.
+ */
+export function ipInCidr(ip: string, cidr: ParsedCidr): boolean {
+  const parsed = parseIp(ip);
+  if (parsed === null) return false;
+  if (parsed.version === cidr.version) {
+    return valueInCidr(parsed.value, cidr);
+  }
+  if (parsed.version === 6 && cidr.version === 4) {
+    return embeddedIpv4Values(parsed.value).some((v4) =>
+      valueInCidr(v4, cidr),
+    );
+  }
+  return false;
 }
 
 /**
@@ -204,9 +287,19 @@ type LookupFn = (
 
 const systemLookup: LookupFn = (hostname) => lookup(hostname, { all: true });
 
+/** Every address a host resolved to, ALL of them validated against the denylist. */
+export interface ResolvedAddresses {
+  /** The original hostname from the URL (for the Host header / SNI). */
+  host: string;
+  /** Every validated address, in resolver order (never empty). */
+  addresses: Array<{ address: string; family: 4 | 6 }>;
+}
+
 /**
- * Resolve `host` to its IP(s), reject if ANY resolved IP is in `denyCidrs`,
- * and return the first allowed IP to pin the connection to.
+ * Resolve `host` to ALL its IP(s) and reject if ANY resolved IP is in
+ * `denyCidrs`. Returns every validated address so a caller can pin the
+ * connection to exactly this set (see the pinned transport behind
+ * `createGuardedFetch`) instead of letting the HTTP client re-resolve.
  *
  * Rejecting when ANY resolved address is blocked (rather than picking an
  * allowed one) is deliberate: a name that resolves to BOTH a public IP and the
@@ -214,7 +307,7 @@ const systemLookup: LookupFn = (hostname) => lookup(hostname, { all: true });
  *
  * A bare IP literal in the URL is validated directly (no DNS).
  */
-export async function resolveAndValidateHost({
+export async function resolveAndValidateAddresses({
   host,
   denyCidrs = DEFAULT_EGRESS_DENY_CIDRS,
   lookupFn = systemLookup,
@@ -222,7 +315,7 @@ export async function resolveAndValidateHost({
   host: string;
   denyCidrs?: readonly string[];
   lookupFn?: LookupFn;
-}): Promise<ResolvedTarget> {
+}): Promise<ResolvedAddresses> {
   // Strip IPv6 brackets if the URL carried them (`[::1]`).
   const bareHost = host.startsWith("[") && host.endsWith("]")
     ? host.slice(1, -1)
@@ -236,8 +329,7 @@ export async function resolveAndValidateHost({
     }
     return {
       host,
-      ip: bareHost,
-      family: literalFamily === 4 ? 4 : 6,
+      addresses: [{ address: bareHost, family: literalFamily === 4 ? 4 : 6 }],
     };
   }
 
@@ -254,12 +346,36 @@ export async function resolveAndValidateHost({
     }
   }
 
-  const chosen = records[0];
   return {
     host,
-    ip: chosen.address,
-    family: chosen.family === 4 ? 4 : 6,
+    addresses: records.map((record) => ({
+      address: record.address,
+      family: isIP(record.address) === 4 ? 4 : 6,
+    })),
   };
+}
+
+/**
+ * Resolve `host` to its IP(s), reject if ANY resolved IP is in `denyCidrs`,
+ * and return the first allowed IP to pin the connection to. See
+ * {@link resolveAndValidateAddresses} for the full validated set.
+ */
+export async function resolveAndValidateHost({
+  host,
+  denyCidrs = DEFAULT_EGRESS_DENY_CIDRS,
+  lookupFn = systemLookup,
+}: {
+  host: string;
+  denyCidrs?: readonly string[];
+  lookupFn?: LookupFn;
+}): Promise<ResolvedTarget> {
+  const resolved = await resolveAndValidateAddresses({
+    host,
+    denyCidrs,
+    lookupFn,
+  });
+  const chosen = resolved.addresses[0];
+  return { host, ip: chosen.address, family: chosen.family };
 }
 
 /**

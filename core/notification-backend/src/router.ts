@@ -12,7 +12,9 @@ import {
   type NotificationPayload,
   type NotificationSendContext,
   Logger,
+  signOAuthState,
 } from "@checkstack/backend-api";
+import { notificationOAuthStatePurpose } from "./oauth-callback-handler";
 import {
   notificationContract,
   NOTIFICATION_RECEIVED,
@@ -52,6 +54,40 @@ import {
   type StrategyService,
 } from "./strategy-service";
 import { dispatchWithAttempt } from "./delivery-attempts";
+import {
+  filterRecipientsByReadAccess,
+  filterVisibleGroupIds,
+  readPrincipalOf,
+  type GroupResourceIndex,
+  type NotificationReadPrincipal,
+  type NotificationResourceAccessResolver,
+} from "./resource-access";
+
+/** The resource keys (of one target) a single principal may read. */
+async function readableResourceKeysFor({
+  principal,
+  targetTypeId,
+  resolver,
+  resourceKeys,
+}: {
+  principal: NotificationReadPrincipal;
+  targetTypeId: string;
+  resolver: NotificationResourceAccessResolver;
+  resourceKeys: string[];
+}): Promise<Set<string>> {
+  if (resourceKeys.length === 0) return new Set();
+  try {
+    const result = await resolver.filterReadable({
+      targetTypeId,
+      principals: [principal],
+      resourceKeys,
+    });
+    return result.get(principal.userId) ?? new Set();
+  } catch {
+    // Fail closed, like every other access check.
+    return new Set();
+  }
+}
 import { resolveStrategyUserConfig } from "./resolve-user-config";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -164,6 +200,15 @@ export interface NotificationRouterDeps {
    * `notifyForSubscription`, fire-and-forget, alongside the auth-user fan-out.
    */
   getAudienceSinks?: () => import("./audience").NotificationAudienceSink[];
+  /**
+   * Read-access resolver for a notification target type, contributed by the
+   * target's owning plugin (see `notificationResourceAccessExtensionPoint`).
+   * Read lazily so a resolver registered after the router is built applies.
+   * Targets without one keep the previous (unfiltered) behavior.
+   */
+  getResourceAccessResolver?: (
+    targetTypeId: string,
+  ) => NotificationResourceAccessResolver | undefined;
 }
 
 export const createNotificationRouter = ({
@@ -178,7 +223,61 @@ export const createNotificationRouter = ({
     return;
   },
   getAudienceSinks = () => [],
+  getResourceAccessResolver = () => {
+    return;
+  },
 }: NotificationRouterDeps) => {
+  /** Load the spec/target facts that map a group id to its owning resource. */
+  const loadGroupResourceIndex = async (): Promise<GroupResourceIndex> => {
+    const [specs, targets] = await Promise.all([
+      database
+        .select({
+          ownerPlugin: schema.subscriptionSpecs.ownerPlugin,
+          localId: schema.subscriptionSpecs.localId,
+          targetTypeId: schema.subscriptionSpecs.targetTypeId,
+        })
+        .from(schema.subscriptionSpecs),
+      database
+        .select({
+          targetTypeId: schema.notificationTargets.targetTypeId,
+          legacyGroupIdTemplate:
+            schema.notificationTargets.legacyGroupIdTemplate,
+        })
+        .from(schema.notificationTargets),
+    ]);
+    return { specs, targets };
+  };
+
+  const logAccessResolverError = (error: unknown) => {
+    logger.error(
+      `[notification] resource access resolver failed (failing closed): ${extractErrorMessage(error)}`,
+    );
+  };
+
+  /**
+   * The subset of `groupIds` a request caller may see / subscribe to. Trusted
+   * services see everything; users and applications are filtered by the
+   * owning plugin's read-access resolver.
+   */
+  const visibleGroupIdsFor = async ({
+    user,
+    groupIds,
+  }: {
+    user: RpcContext["user"];
+    groupIds: string[];
+  }): Promise<Set<string>> => {
+    const principal = readPrincipalOf(user);
+    if (principal === "service") return new Set(groupIds);
+    if (!principal) return new Set();
+    return filterVisibleGroupIds({
+      principal,
+      groupIds,
+      index: await loadGroupResourceIndex(),
+      getResolver: getResourceAccessResolver,
+      onError: logAccessResolverError,
+    });
+  };
+
   // Create strategy service for config management
   const strategyService: StrategyService = createStrategyService({
     db: database,
@@ -527,9 +626,15 @@ export const createNotificationRouter = ({
     // GROUP & SUBSCRIPTION ENDPOINTS
     // ==========================================================================
 
-    getGroups: os.getGroups.handler(async () => {
-      // userType: "both" - accessible by users and services
-      const groups = await getAllGroups(database);
+    getGroups: os.getGroups.handler(async ({ context }) => {
+      // userType: "authenticated" - services see every group; users and
+      // applications only groups whose owning resource they can read.
+      const allGroups = await getAllGroups(database);
+      const visible = await visibleGroupIdsFor({
+        user: context.user,
+        groupIds: allGroups.map((g) => g.id),
+      });
+      const groups = allGroups.filter((g) => visible.has(g.id));
       return groups.map((g) => ({
         id: g.id,
         name: g.name,
@@ -548,6 +653,17 @@ export const createNotificationRouter = ({
 
     subscribe: os.subscribe.handler(async ({ input, context }) => {
       const userId = (context.user as RealUser).id;
+      // A group tied to a resource the caller cannot read is answered exactly
+      // like a missing group, so subscribing cannot probe for private ones.
+      const visible = await visibleGroupIdsFor({
+        user: context.user,
+        groupIds: [input.groupId],
+      });
+      if (!visible.has(input.groupId)) {
+        throw new ORPCError("NOT_FOUND", {
+          message: `Notification group '${input.groupId}' does not exist. It may not have been created yet.`,
+        });
+      }
       try {
         await subscribeToGroup(database, userId, input.groupId);
       } catch (error) {
@@ -983,13 +1099,28 @@ export const createNotificationRouter = ({
     ),
 
     listNotificationResources: os.listNotificationResources.handler(
-      async ({ input }) => {
-        const rows = await database
+      async ({ input, context }) => {
+        const allRows = await database
           .select()
           .from(schema.notificationResources)
           .where(
             eq(schema.notificationResources.targetTypeId, input.targetTypeId),
           );
+        // Users / applications only see resources the owning plugin says
+        // they can read; services and ungoverned targets are unfiltered.
+        const principal = readPrincipalOf(context.user);
+        const resolver = getResourceAccessResolver(input.targetTypeId);
+        let rows = allRows;
+        if (principal !== "service" && resolver) {
+          if (!principal) return [];
+          const readable = await readableResourceKeysFor({
+            principal,
+            targetTypeId: input.targetTypeId,
+            resolver,
+            resourceKeys: allRows.map((r) => r.resourceKey),
+          });
+          rows = allRows.filter((r) => readable.has(r.resourceKey));
+        }
         return rows.map((r) => ({
           resourceKey: r.resourceKey,
           displayLabel: r.displayLabel,
@@ -1287,14 +1418,24 @@ export const createNotificationRouter = ({
         // contained inside the sinks; awaited here for deterministic ordering.
         await dispatchToAudienceSinks({ spec, input });
 
+        // groupId -> the dispatched resourceKey(s) it delivers for.
+        const resourceKeysByGroupId = new Map<string, Set<string>>();
+        const linkGroup = (groupId: string, rk: string) => {
+          const keys = resourceKeysByGroupId.get(groupId) ?? new Set<string>();
+          keys.add(rk);
+          resourceKeysByGroupId.set(groupId, keys);
+        };
+
         // Primary group ids — one per resourceKey.
-        const primaryGroupIds = input.resourceKeys.map((rk) =>
-          deriveGroupId({
+        const primaryGroupIds = input.resourceKeys.map((rk) => {
+          const groupId = deriveGroupId({
             ownerPlugin: spec.ownerPlugin,
             localId: spec.localId,
             resourceKey: rk,
-          }),
-        );
+          });
+          linkGroup(groupId, rk);
+          return groupId;
+        });
 
         // Inherited group ids: walk parent edges for each resourceKey,
         // map parent targets to same-plugin specs.
@@ -1305,13 +1446,21 @@ export const createNotificationRouter = ({
             spec,
             resourceKey: rk,
           });
-          for (const gid of parts) inheritedGroupIds.add(gid);
+          for (const gid of parts) {
+            inheritedGroupIds.add(gid);
+            linkGroup(gid, rk);
+          }
         }
 
         const allGroupIds = [...primaryGroupIds, ...inheritedGroupIds];
 
-        const subscribers = await database
-          .selectDistinct({ userId: schema.notificationSubscriptions.userId })
+        // (userId, groupId) is the subscriptions PK, so DISTINCT is a no-op
+        // here; kept for parity with the previous distinct-user read.
+        const subscriptions = await database
+          .selectDistinct({
+            userId: schema.notificationSubscriptions.userId,
+            groupId: schema.notificationSubscriptions.groupId,
+          })
           .from(schema.notificationSubscriptions)
           .where(
             inArray(
@@ -1320,10 +1469,30 @@ export const createNotificationRouter = ({
             ),
           );
 
+        // Which dispatched resource(s) each subscriber is reached through
+        // (its direct group, or a parent group it inherits from), so the
+        // read-access filter below asks about exactly those resources.
         const excluded = new Set(input.excludeUserIds);
-        const recipients = subscribers
-          .map((s) => s.userId)
-          .filter((uid) => !excluded.has(uid));
+        const viaResourceKeys = new Map<string, Set<string>>();
+        for (const sub of subscriptions) {
+          if (excluded.has(sub.userId)) continue;
+          const keys = viaResourceKeys.get(sub.userId) ?? new Set<string>();
+          for (const rk of resourceKeysByGroupId.get(sub.groupId) ?? []) {
+            keys.add(rk);
+          }
+          viaResourceKeys.set(sub.userId, keys);
+        }
+
+        // Drop subscribers who can no longer read the resource (e.g. it was
+        // made private, or they subscribed before access was enforced). The
+        // resolver is contributed by the target's owning plugin; ungoverned
+        // targets keep every subscriber.
+        const recipients = await filterRecipientsByReadAccess({
+          targetTypeId: spec.targetTypeId,
+          viaResourceKeys,
+          resolver: getResourceAccessResolver(spec.targetTypeId),
+          onError: logAccessResolverError,
+        });
 
         if (recipients.length === 0) {
           return { notifiedCount: 0 };
@@ -1882,13 +2051,15 @@ export const createNotificationRouter = ({
         const callbackUrl = `${baseUrl}/api/notification/oauth/${strategyId}/callback`;
         const defaultReturnUrl = "/notification/settings";
 
-        // Encode state for CSRF protection
-        const stateData = JSON.stringify({
+        // Signed, expiring state bound to this user + strategy (CSRF and
+        // account-linking protection). The callback verifies the signature,
+        // so a hand-crafted state can never attach tokens to another user.
+        const state = signOAuthState({
           userId,
-          returnUrl: returnUrl ?? defaultReturnUrl,
-          ts: Date.now(),
+          returnUrl,
+          purpose: notificationOAuthStatePurpose(strategyId),
+          defaultReturnUrl,
         });
-        const state = btoa(stateData);
 
         // Call OAuth config functions with strategy config
         const clientId = strategy.oauth.clientId(strategyConfig);

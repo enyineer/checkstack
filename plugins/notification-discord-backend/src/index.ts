@@ -12,7 +12,9 @@ import {
 import {
   notificationStrategyExtensionPoint,
   postJson,
+  createWebhookFetch,
   validateWebhookUrl,
+  type WebhookEgressOptions,
   IMPORTANCE_EMOJI,
   renderSubjectsAsMarkdown,
 } from "@checkstack/notification-backend";
@@ -139,9 +141,16 @@ function buildDiscordEmbed(options: DiscordEmbedOptions): DiscordEmbed {
 
 /**
  * Discord notification strategy using webhooks.
+ *
+ * `egress` is a test seam: production passes nothing (real DNS + the pinned
+ * transport); tests inject a DNS / `fetch` stub so they never touch the network.
  */
-const discordStrategy: NotificationStrategy<DiscordConfig, DiscordUserConfig> =
-  {
+function createDiscordStrategy({
+  egress = {},
+}: {
+  egress?: WebhookEgressOptions;
+} = {}): NotificationStrategy<DiscordConfig, DiscordUserConfig> {
+  return {
     id: "discord",
     displayName: "Discord",
     description: "Send notifications via Discord webhooks",
@@ -178,7 +187,10 @@ const discordStrategy: NotificationStrategy<DiscordConfig, DiscordUserConfig> =
       // SSRF guard: the webhook URL is user-supplied. Reject it up front if it
       // resolves to an internal/reserved address, and refuse redirects below so
       // a receiver cannot 3xx us at an internal host past this pre-flight.
-      const validation = await validateWebhookUrl({ url: userConfig.webhookUrl });
+      const validation = await validateWebhookUrl({
+        url: userConfig.webhookUrl,
+        lookupFn: egress.lookupFn,
+      });
       if (!validation.ok) {
         logger.warn(
           `Blocked Discord delivery to ${userConfig.webhookUrl}: ${validation.error}`,
@@ -199,7 +211,9 @@ const discordStrategy: NotificationStrategy<DiscordConfig, DiscordUserConfig> =
       const result = await postJson({
         url: userConfig.webhookUrl,
         body: { embeds: [embed] },
-        redirect: "error",
+        // Pinned to the validated IP (no DNS-rebind window) and fails closed on
+        // any 3xx, so a receiver cannot redirect us at an internal host.
+        fetchImpl: createWebhookFetch({ logger, ...egress }),
         serviceName: "Discord",
         logger,
       });
@@ -208,6 +222,9 @@ const discordStrategy: NotificationStrategy<DiscordConfig, DiscordUserConfig> =
         : { success: false, error: result.error };
     },
   };
+}
+
+const discordStrategy = createDiscordStrategy();
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
@@ -237,6 +254,7 @@ export {
   discordUserConfigSchema,
   buildDiscordEmbed,
   discordStrategy,
+  createDiscordStrategy,
 };
 /** @internal */
 export type { DiscordConfig, DiscordUserConfig, DiscordEmbedOptions };

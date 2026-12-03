@@ -217,19 +217,19 @@ export function composeSkillSeed({
   };
 }
 
-/** Compose the agent prompt: the author's instruction + the run context. */
-export function buildAgentPrompt(
-  userPrompt: string,
+/**
+ * The run context handed to the agent (trigger + upstream artifacts + vars).
+ * It is passed to the runner as `untrustedContext`, NOT concatenated into the
+ * prompt: trigger payloads carry text written by other users or by monitored
+ * endpoints, so the runner renders it as a delimited data block the model is
+ * told never to take instructions from.
+ */
+export function buildAgentRunContext(
   scope: ActionRunScope | undefined,
-): string {
-  const context = scope
-    ? JSON.stringify(
-        { trigger: scope.trigger, artifacts: scope.artifacts, vars: scope.vars },
-        null,
-        2,
-      )
-    : "{}";
-  return `${userPrompt}\n\n--- Automation context ---\n${context}`;
+): Record<string, unknown> {
+  return scope
+    ? { trigger: scope.trigger, artifacts: scope.artifacts, vars: scope.vars }
+    : {};
 }
 
 // ─── Action ──────────────────────────────────────────────────────────────
@@ -320,7 +320,8 @@ export const aiAnalyzeAction: ActionDefinition<
         connectionId: config.connectionId,
         model: config.model,
         systemPrompt: seed.systemPrompt,
-        prompt: buildAgentPrompt(seed.prompt, scope),
+        prompt: seed.prompt,
+        untrustedContext: buildAgentRunContext(scope),
         outputSchema,
         maxSteps: config.maxSteps,
       });

@@ -240,6 +240,10 @@ export const maintenanceContract = {
     access: [maintenanceAccess.maintenance.manage],
     // OBJECT-scoped: pre-check the maintenance's own grant (G9 fix).
     instanceAccess: { idParam: "id" },
+    accessNote: {
+      summary:
+        "systems newly added via `systemIds` require MANAGE on each added catalog system (the create.parent rule), unless the caller holds the global manage rule; already-attached systems need no extra check.",
+    },
   })
     .route({ method: "PATCH" })
     .input(UpdateMaintenanceInputSchema)

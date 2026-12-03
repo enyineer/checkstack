@@ -115,6 +115,36 @@ describe("PingCollector", () => {
       expect(client.exec).not.toHaveBeenCalled();
     });
 
+    it("rejects a rendered host starting with '-' (argument injection)", async () => {
+      for (const host of ["-f", "-s 65000 8.8.8.8", "  -c999 example.com"]) {
+        const collector = new PingCollector();
+        const client = createMockClient();
+
+        const result = await collector.execute({
+          config: { host, count: 3, timeout: 5000 },
+          client,
+          pluginId: "test",
+        });
+
+        expect(result.error).toContain('must not start with "-"');
+        expect(result.result.packetLoss).toBe(100);
+        expect(client.exec).not.toHaveBeenCalled();
+      }
+    });
+
+    it("still accepts hostnames containing (but not starting with) '-'", async () => {
+      const collector = new PingCollector();
+      const client = createMockClient();
+
+      await collector.execute({
+        config: { host: "my-host.example-corp.com", count: 1, timeout: 3000 },
+        client,
+        pluginId: "test",
+      });
+
+      expect(client.exec).toHaveBeenCalledTimes(1);
+    });
+
     it("should pass correct parameters to client", async () => {
       const collector = new PingCollector();
       const client = createMockClient();

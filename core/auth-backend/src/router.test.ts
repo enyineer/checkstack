@@ -7,6 +7,8 @@ import {
   APPLICATIONS_ROLE_ID,
 } from "./role-ids";
 import { createMockRpcContext } from "@checkstack/backend-api";
+import { qualifyAccessRuleId } from "@checkstack/common";
+import { authAccess, pluginMetadata } from "@checkstack/auth-common";
 import { call } from "@orpc/server";
 import { z } from "zod";
 import * as schema from "./schema";
@@ -303,7 +305,11 @@ describe("Auth Router", () => {
       }),
     }));
 
-    // Mock user not found (empty result)
+    // Mock no existing (provider, accountId) account
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([])),
+    }));
+    // Mock no user with that email
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([])),
     }));
@@ -340,9 +346,9 @@ describe("Auth Router", () => {
   it("upsertExternalUser updates existing user when autoUpdateUser is true", async () => {
     const context = createMockRpcContext({ user: mockServiceUser });
 
-    // Mock existing user found
+    // Mock existing account for this provider (identity already bound)
     mockDb.select.mockImplementationOnce(() => ({
-      from: mock(() => createChain([{ id: "existing-user-id" }])),
+      from: mock(() => createChain([{ userId: "existing-user-id" }])),
     }));
 
     // Mock update chain
@@ -425,7 +431,11 @@ describe("Auth Router", () => {
   it("upsertExternalUser syncs roles when syncRoles provided for new user", async () => {
     const context = createMockRpcContext({ user: mockServiceUser });
 
-    // Mock user not found (empty result)
+    // Mock no existing (provider, accountId) account
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([])),
+    }));
+    // Mock no user with that email
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([])),
     }));
@@ -465,9 +475,9 @@ describe("Auth Router", () => {
   it("upsertExternalUser additively syncs roles for existing user", async () => {
     const context = createMockRpcContext({ user: mockServiceUser });
 
-    // Mock existing user found
+    // Mock existing account for this provider (identity already bound)
     mockDb.select.mockImplementationOnce(() => ({
-      from: mock(() => createChain([{ id: "existing-user-id" }])),
+      from: mock(() => createChain([{ userId: "existing-user-id" }])),
     }));
 
     // Mock update chain
@@ -510,7 +520,11 @@ describe("Auth Router", () => {
   it("upsertExternalUser ignores invalid role IDs silently", async () => {
     const context = createMockRpcContext({ user: mockServiceUser });
 
-    // Mock user not found (empty result)
+    // Mock no existing (provider, accountId) account
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([])),
+    }));
+    // Mock no user with that email
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([])),
     }));
@@ -544,7 +558,11 @@ describe("Auth Router", () => {
   it("upsertExternalUser does not sync roles when syncRoles not provided", async () => {
     const context = createMockRpcContext({ user: mockServiceUser });
 
-    // Mock user not found (empty result)
+    // Mock no existing (provider, accountId) account
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([])),
+    }));
+    // Mock no user with that email
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([])),
     }));
@@ -579,9 +597,9 @@ describe("Auth Router", () => {
   it("upsertExternalUser removes managed roles when user leaves directory groups", async () => {
     const context = createMockRpcContext({ user: mockServiceUser });
 
-    // Mock existing user found
+    // Mock existing account for this provider (identity already bound)
     mockDb.select.mockImplementationOnce(() => ({
-      from: mock(() => createChain([{ id: "existing-user-id" }])),
+      from: mock(() => createChain([{ userId: "existing-user-id" }])),
     }));
 
     // Mock update chain (for autoUpdateUser)
@@ -632,9 +650,9 @@ describe("Auth Router", () => {
   it("upsertExternalUser preserves unmanaged roles during sync", async () => {
     const context = createMockRpcContext({ user: mockServiceUser });
 
-    // Mock existing user found
+    // Mock existing account for this provider (identity already bound)
     mockDb.select.mockImplementationOnce(() => ({
-      from: mock(() => createChain([{ id: "existing-user-id" }])),
+      from: mock(() => createChain([{ userId: "existing-user-id" }])),
     }));
 
     // Mock update chain
@@ -1246,5 +1264,415 @@ describe("Auth Router", () => {
     expect(result.some((s: { id: string }) => s.id === "credential")).toBe(
       true,
     );
+  });
+
+  // ==========================================================================
+  // SECURITY HARDENING
+  // ==========================================================================
+
+  const selectOnce = (rows: unknown[]) =>
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain(rows)),
+    }));
+
+  describe("upsertExternalUser account linking by email", () => {
+    const baseInput = {
+      email: "victim@example.com",
+      name: "Directory User",
+      providerId: "saml",
+      accountId: "attacker-nameid",
+      password: "hashed-password",
+    };
+
+    it("refuses to attach a login to an existing user when linking is disabled", async () => {
+      const context = createMockRpcContext({ user: mockServiceUser });
+      selectOnce([]); // no (provider, accountId) account
+      selectOnce([{ id: "victim-user" }]); // email matches an existing user
+      selectOnce([]); // victim never signed in via this provider
+
+      await expect(
+        call(
+          router.upsertExternalUser,
+          { ...baseInput, linkExistingAccountsByEmail: false },
+          { context },
+        ),
+      ).rejects.toThrow("already exists");
+    });
+
+    it("links (and records the account) when linking is enabled", async () => {
+      const context = createMockRpcContext({ user: mockServiceUser });
+      const inserted: Array<Record<string, unknown>> = [];
+      mockDb.insert = mock(() => ({
+        values: mock((values: Record<string, unknown>) => {
+          inserted.push(values);
+          return { onConflictDoNothing: mock(() => Promise.resolve()) };
+        }),
+      }));
+      selectOnce([]);
+      selectOnce([{ id: "victim-user" }]);
+      selectOnce([]);
+
+      const result = await call(
+        router.upsertExternalUser,
+        { ...baseInput, linkExistingAccountsByEmail: true },
+        { context },
+      );
+
+      expect(result).toEqual({ userId: "victim-user", created: false });
+      expect(
+        inserted.find((v) => v.providerId === "saml"),
+      ).toMatchObject({ userId: "victim-user", accountId: "attacker-nameid" });
+    });
+
+    it("keeps the historical link behavior when the caller omits the setting", async () => {
+      const context = createMockRpcContext({ user: mockServiceUser });
+      mockDb.insert = mock(() => ({
+        values: mock(() => ({
+          onConflictDoNothing: mock(() => Promise.resolve()),
+        })),
+      }));
+      selectOnce([]);
+      selectOnce([{ id: "existing-user" }]);
+      selectOnce([]);
+
+      const result = await call(router.upsertExternalUser, baseInput, {
+        context,
+      });
+      expect(result.userId).toBe("existing-user");
+    });
+
+    it("logs in a user who already has an account for this provider even with linking disabled", async () => {
+      const context = createMockRpcContext({ user: mockServiceUser });
+      selectOnce([]); // e.g. a transient NameID: no exact account match
+      selectOnce([{ id: "returning-user" }]);
+      selectOnce([{ id: "acc-1" }]); // but an account for this provider exists
+
+      const result = await call(
+        router.upsertExternalUser,
+        { ...baseInput, linkExistingAccountsByEmail: false },
+        { context },
+      );
+      expect(result).toEqual({ userId: "returning-user", created: false });
+    });
+
+    it("logs in the owner of an exact (provider, accountId) account with linking disabled", async () => {
+      const context = createMockRpcContext({ user: mockServiceUser });
+      selectOnce([{ userId: "bound-user" }]);
+
+      const result = await call(
+        router.upsertExternalUser,
+        { ...baseInput, linkExistingAccountsByEmail: false },
+        { context },
+      );
+      expect(result).toEqual({ userId: "bound-user", created: false });
+    });
+  });
+
+  describe("updateCurrentUser email verification", () => {
+    it("resets emailVerified when the email changes", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      selectOnce([{ providerId: "credential" }]); // credential account
+      selectOnce([]); // no duplicate email
+      selectOnce([{ email: "old@example.com" }]); // stored address
+      const sets: Array<Record<string, unknown>> = [];
+      mockDb.update = mock(() => ({
+        set: mock((values: Record<string, unknown>) => {
+          sets.push(values);
+          return { where: mock(() => Promise.resolve()) };
+        }),
+      }));
+
+      await call(
+        router.updateCurrentUser,
+        { email: "new@example.com" },
+        { context },
+      );
+      expect(sets[0]).toMatchObject({
+        email: "new@example.com",
+        emailVerified: false,
+      });
+    });
+
+    it("keeps emailVerified when the same email is re-submitted", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      selectOnce([{ providerId: "credential" }]);
+      selectOnce([{ id: "test-user" }]); // the caller's own row
+      selectOnce([{ email: "same@example.com" }]);
+      const sets: Array<Record<string, unknown>> = [];
+      mockDb.update = mock(() => ({
+        set: mock((values: Record<string, unknown>) => {
+          sets.push(values);
+          return { where: mock(() => Promise.resolve()) };
+        }),
+      }));
+
+      await call(
+        router.updateCurrentUser,
+        { email: "same@example.com" },
+        { context },
+      );
+      expect(sets[0].emailVerified).toBeUndefined();
+    });
+  });
+
+  describe("delegation guard (no privilege escalation)", () => {
+    // `createMockRpcContext` runs the procedures as the "test-plugin" plugin,
+    // so the contract's rules are qualified with that id here.
+    const testPlugin = { ...pluginMetadata, pluginId: "test-plugin" };
+    const usersManage = qualifyAccessRuleId(testPlugin, authAccess.users.manage);
+    const rolesCreate = qualifyAccessRuleId(testPlugin, authAccess.roles.create);
+    const rolesUpdate = qualifyAccessRuleId(testPlugin, authAccess.roles.update);
+    const applicationsRule = qualifyAccessRuleId(
+      testPlugin,
+      authAccess.applications,
+    );
+    const delegate = (accessRules: string[]) =>
+      ({
+        type: "user" as const,
+        id: "delegate",
+        accessRules,
+        roles: ["delegates"],
+      }) as any;
+
+    it("updateUserRoles: a delegated user manager cannot assign the admin role", async () => {
+      const context = createMockRpcContext({ user: delegate([usersManage]) });
+      selectOnce([{ roleId: USERS_ROLE_ID }]); // target's current roles
+
+      await expect(
+        call(
+          router.updateUserRoles,
+          { userId: "other-user", roles: [USERS_ROLE_ID, ADMIN_ROLE_ID] },
+          { context },
+        ),
+      ).rejects.toThrow("do not hold");
+    });
+
+    it("updateUserRoles: a delegated user manager cannot assign a role with rules they lack", async () => {
+      const context = createMockRpcContext({ user: delegate([usersManage]) });
+      selectOnce([]); // target's current roles
+      selectOnce([{ accessRuleId: "catalog.system.manage" }]); // role's rules
+
+      await expect(
+        call(
+          router.updateUserRoles,
+          { userId: "other-user", roles: ["ops"] },
+          { context },
+        ),
+      ).rejects.toThrow("catalog.system.manage");
+    });
+
+    it("updateUserRoles: a delegated user manager may assign a role within their own rules", async () => {
+      const context = createMockRpcContext({
+        user: delegate([usersManage, "catalog.system.read"]),
+      });
+      selectOnce([]);
+      selectOnce([{ accessRuleId: "catalog.system.read" }]);
+
+      await call(
+        router.updateUserRoles,
+        { userId: "other-user", roles: ["viewers"] },
+        { context },
+      );
+    });
+
+    it("updateUserRoles: a delegated user manager cannot remove admin from an admin", async () => {
+      const context = createMockRpcContext({ user: delegate([usersManage]) });
+      selectOnce([{ roleId: ADMIN_ROLE_ID }, { roleId: USERS_ROLE_ID }]);
+
+      await expect(
+        call(
+          router.updateUserRoles,
+          { userId: "an-admin", roles: [USERS_ROLE_ID] },
+          { context },
+        ),
+      ).rejects.toThrow("admin role");
+    });
+
+    it("updateUserRoles: a * admin is unaffected", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      await call(
+        router.updateUserRoles,
+        { userId: "other-user", roles: [ADMIN_ROLE_ID] },
+        { context },
+      );
+    });
+
+    it("createRole: a delegated role creator cannot grant rules they lack", async () => {
+      const context = createMockRpcContext({ user: delegate([rolesCreate]) });
+      await expect(
+        call(
+          router.createRole,
+          {
+            name: "Escalated",
+            accessRules: ["auth-backend.users.manage"],
+          },
+          { context },
+        ),
+      ).rejects.toThrow("do not hold");
+    });
+
+    it("createRole: a delegated role creator may grant a subset of their rules", async () => {
+      const context = createMockRpcContext({
+        user: delegate([rolesCreate, "auth-backend.users.read"]),
+      });
+      await call(
+        router.createRole,
+        { name: "Readers", accessRules: ["auth-backend.users.read"] },
+        { context },
+      );
+    });
+
+    it("updateRole: a delegated role editor cannot ADD rules they lack", async () => {
+      const context = createMockRpcContext({ user: delegate([rolesUpdate]) });
+      selectOnce([{ id: "ops", name: "Ops" }]); // role exists
+      selectOnce([]); // role currently has no rules
+
+      await expect(
+        call(
+          router.updateRole,
+          {
+            id: "ops",
+            name: "Ops",
+            accessRules: ["auth-backend.users.manage"],
+          },
+          { context },
+        ),
+      ).rejects.toThrow("do not hold");
+    });
+
+    it("updateRole: a delegated role editor may keep rules already on the role", async () => {
+      const context = createMockRpcContext({ user: delegate([rolesUpdate]) });
+      selectOnce([{ id: "ops", name: "Ops" }]);
+      selectOnce([{ accessRuleId: "auth-backend.users.manage" }]);
+
+      await call(
+        router.updateRole,
+        {
+          id: "ops",
+          name: "Ops renamed",
+          accessRules: ["auth-backend.users.manage"],
+        },
+        { context },
+      );
+    });
+
+    it("regenerateApplicationSecret: a delegated app manager cannot re-key a more powerful app", async () => {
+      const context = createMockRpcContext({
+        user: delegate([applicationsRule]),
+      });
+      selectOnce([{ id: "app-1" }]); // application exists
+      // resolveApplicationPrincipal (runs inside a scoped transaction):
+      selectOnce([{ id: "app-1", name: "Admin app" }]);
+      selectOnce([{ roleId: ADMIN_ROLE_ID }]);
+      selectOnce([]); // teams
+
+      await expect(
+        call(router.regenerateApplicationSecret, "app-1", { context }),
+      ).rejects.toThrow("do not hold");
+    });
+
+    it("updateApplication: a delegated app manager cannot modify a more powerful app", async () => {
+      const context = createMockRpcContext({
+        user: delegate([applicationsRule]),
+      });
+      selectOnce([{ id: "app-1" }]);
+      selectOnce([{ id: "app-1", name: "Admin app" }]);
+      selectOnce([{ roleId: ADMIN_ROLE_ID }]);
+      selectOnce([]);
+
+      await expect(
+        call(
+          router.updateApplication,
+          { id: "app-1", name: "renamed" },
+          { context },
+        ),
+      ).rejects.toThrow("do not hold");
+    });
+  });
+
+  describe("getOwnStrategyConfig", () => {
+    it("reports the strategy's enabled flag", async () => {
+      const context = createMockRpcContext({
+        user: { type: "service", pluginId: "auth-credential" } as any,
+      });
+      mockConfigService.get.mockResolvedValueOnce({ enabled: true }); // config
+      mockConfigService.get.mockResolvedValueOnce({ enabled: false }); // meta
+
+      const result = await call(router.getOwnStrategyConfig, undefined, {
+        context,
+      });
+      expect(result.enabled).toBe(false);
+    });
+  });
+
+  describe("resolveResourceNames scoping", () => {
+    const resolveNames = mock(async (ids: string[]) =>
+      new Map(ids.map((id) => [id, `name-${id}`])),
+    );
+    const scopedRouter = createAuthRouter(
+      mockDb,
+      mockRegistry,
+      async () => {},
+      mockConfigService,
+      mockAccessRuleRegistry,
+      () => undefined,
+      undefined,
+      {
+        get: () =>
+          ({ resolveNames, search: async () => [] }) as any,
+      },
+    );
+
+    it("a global teams.read holder resolves every id", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      const result = await call(
+        scopedRouter.resolveResourceNames,
+        { resourceType: "catalog.system", resourceIds: ["a", "b"] },
+        { context },
+      );
+      expect(result.names).toEqual({ a: "name-a", b: "name-b" });
+    });
+
+    it("a user in no team resolves nothing", async () => {
+      const context = createMockRpcContext({
+        user: { type: "user", id: "u", accessRules: [], roles: [] } as any,
+      });
+      selectOnce([]); // member teams
+      selectOnce([]); // managed teams
+      const result = await call(
+        scopedRouter.resolveResourceNames,
+        { resourceType: "catalog.system", resourceIds: ["a"] },
+        { context },
+      );
+      expect(result.names).toEqual({});
+    });
+
+    it("a team member only resolves ids granted to their team", async () => {
+      const context = createMockRpcContext({
+        user: { type: "user", id: "u", accessRules: [], roles: [] } as any,
+      });
+      selectOnce([{ teamId: "team-1" }]); // member teams
+      selectOnce([]); // managed teams
+      selectOnce([
+        {
+          objectId: "a",
+          relation: "viewer",
+          subjectType: "team",
+          subjectId: "team-1",
+        },
+        {
+          objectId: "b",
+          relation: "viewer",
+          subjectType: "team",
+          subjectId: "team-2",
+        },
+      ]);
+      const result = await call(
+        scopedRouter.resolveResourceNames,
+        { resourceType: "catalog.system", resourceIds: ["a", "b"] },
+        { context },
+      );
+      expect(result.names).toEqual({ a: "name-a" });
+    });
   });
 });

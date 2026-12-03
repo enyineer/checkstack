@@ -28,6 +28,10 @@ import {
   type CatalogGroupState,
   type CatalogSystemState,
 } from "./catalog-entity";
+import {
+  canReadGroup,
+  scopeGroupsForCaller,
+} from "./group-visibility";
 
 /**
  * Creates the catalog router using contract-based implementation.
@@ -184,12 +188,24 @@ export const createCatalogRouter = ({
   };
 
   // Implement each contract method
-  const getEntities = os.getEntities.handler(async () =>
+  const getEntities = os.getEntities.handler(async ({ context }) => {
     // Systems + groups (with memberships) read under ONE scoped transaction
     // instead of getSystems() + getGroups() issuing 3 standalone scoped
     // queries back-to-back. Output shape is unchanged.
-    cache.wrapEntities(async () => entityService.getEntitiesTopology()),
-  );
+    const topology = await cache.wrapEntities(async () =>
+      entityService.getEntitiesTopology(),
+    );
+    // `systems` is narrowed by the listKey post-filter; group memberships
+    // must not disclose the ids of systems the caller cannot read either.
+    return {
+      ...topology,
+      groups: await scopeGroupsForCaller({
+        user: context.user,
+        auth: context.auth,
+        groups: topology.groups,
+      }),
+    };
+  });
 
   const getSystems = os.getSystems.handler(async () =>
     cache.wrapSystems(async () => {
@@ -212,15 +228,21 @@ export const createCatalogRouter = ({
     }),
   );
 
-  const getGroups = os.getGroups.handler(async () =>
-    cache.wrapGroups(async () => {
-      const groups = await entityService.getGroups();
-      return groups;
-    }),
-  );
+  const getGroups = os.getGroups.handler(async ({ context }) => {
+    const groups = await cache.wrapGroups(async () =>
+      entityService.getGroups(),
+    );
+    // Groups stay a shared browse facet, but member ids of systems the
+    // caller cannot read are stripped (after the caller-independent cache).
+    return scopeGroupsForCaller({
+      user: context.user,
+      auth: context.auth,
+      groups,
+    });
+  });
 
   const getSystemGroups = os.getSystemGroups.handler(
-    async ({ input }) => {
+    async ({ input, context }) => {
       // Fetch all groups (cache-warm), then filter to those that contain
       // the system. This is cheaper than a per-system join because
       // `getGroups()` already produces the full populated list and is
@@ -230,7 +252,11 @@ export const createCatalogRouter = ({
       const filtered = groups.filter((group) =>
         group.systemIds?.includes(input.systemId),
       );
-      return filtered;
+      return scopeGroupsForCaller({
+        user: context.user,
+        auth: context.auth,
+        groups: filtered,
+      });
     },
   );
 
@@ -559,20 +585,33 @@ export const createCatalogRouter = ({
     return { success: true };
   });
 
-  const addSystemToGroup = os.addSystemToGroup.handler(async ({ input }) => {
-    await enforceNotGitOpsLocked("System", input.systemId);
-    await entityService.addSystemToGroup(input);
-    await cache.invalidateTopology();
-    // Push refreshed parent edges so notification-backend's dispatcher
-    // walks the new membership when computing inherited subscribers.
-    await refreshSystemParents(input.systemId);
-    await broadcastChanged({
-      entity: "membership",
-      action: "updated",
-      id: input.systemId,
-    });
-    return { success: true };
-  });
+  const addSystemToGroup = os.addSystemToGroup.handler(
+    async ({ input, context }) => {
+      // MANAGE on the system is enforced by the contract; the caller must also
+      // be able to READ the target group (team-private groups stay private).
+      if (
+        !(await canReadGroup({
+          user: context.user,
+          auth: context.auth,
+          groupId: input.groupId,
+        }))
+      ) {
+        throw new ORPCError("NOT_FOUND", { message: "Group not found" });
+      }
+      await enforceNotGitOpsLocked("System", input.systemId);
+      await entityService.addSystemToGroup(input);
+      await cache.invalidateTopology();
+      // Push refreshed parent edges so notification-backend's dispatcher
+      // walks the new membership when computing inherited subscribers.
+      await refreshSystemParents(input.systemId);
+      await broadcastChanged({
+        entity: "membership",
+        action: "updated",
+        id: input.systemId,
+      });
+      return { success: true };
+    },
+  );
 
   const removeSystemFromGroup = os.removeSystemFromGroup.handler(
     async ({ input }) => {

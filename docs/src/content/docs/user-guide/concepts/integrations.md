@@ -76,6 +76,7 @@ There is no dedicated Slack integration provider. For Slack, either use the gene
 - Connection configurations are encrypted at rest using your `ENCRYPTION_MASTER_KEY`. Jira credentials, Teams and Webex tokens, and any inline webhook secret live in the database as ciphertext. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
 - Integration actions run as the automation's `runAs` service account and are gated by the action's required access rules. Being able to author an automation does not by itself grant the ability to act on a connection: the service account still needs the matching access rule. See [Automations](/checkstack/user-guide/concepts/automations/) for how `runAs` bounds what an automation may do.
 - Errors surfaced from an external call are masked before they reach the run log so a credential echoed in a raw error does not leak.
+- The generic webhook action applies the same egress guard as the HTTP health check: it refuses to send to cloud-metadata, link-local, and IPv6 unique-local addresses (including IPv6 spellings of those IPv4 ranges). Internal RFC1918 and loopback receivers stay reachable. Redirects are still followed, but every hop is re-validated against the same guard and the `Authorization` header is dropped when a redirect crosses to a different origin.
 
 ## Where to go next
 

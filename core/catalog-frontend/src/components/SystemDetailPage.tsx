@@ -16,6 +16,7 @@ import {
   catalogSystemTarget,
   catalogAccess,
   catalogResourceTypes,
+  safeLinkHref,
 } from "@checkstack/catalog-common";
 import { NotificationSubscriptionsManager } from "@checkstack/notification-frontend";
 import {
@@ -411,7 +412,7 @@ export const SystemDetailPage: React.FC = () => {
                   >
                     <ExternalLink className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                     <a
-                      href={link.url}
+                      href={safeLinkHref(link.url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-primary hover:underline truncate"

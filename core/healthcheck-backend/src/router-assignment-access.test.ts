@@ -258,3 +258,109 @@ describe("getConfiguration relaxed authorization", () => {
     expect(config).toBeUndefined();
   });
 });
+
+/**
+ * Auth override for the WRITE paths: every middleware instance check passes
+ * and the caller holds a team grant on the configuration iff `configGrant`.
+ */
+function writeAuthOverride({
+  configGrant,
+}: {
+  configGrant: boolean;
+}): Partial<RpcContext> {
+  return {
+    auth: {
+      // The middleware's own instance checks pass (it qualifies types with the
+      // mock context's plugin id); only the handler-side configuration grant
+      // lookup is decided by `configGrant`.
+      check: mock(async ({ objectType }: { objectType: string }) => ({
+        hasAccess: objectType !== "healthcheck.healthcheck" || configGrant,
+      })),
+      authorizeCreate: mock(async () => ({
+        ownerTeamId: null,
+        isPrivate: false,
+      })),
+      listAccessibleObjectIds: mock(
+        async ({ objectIds }: { objectIds: string[] }) => objectIds,
+      ),
+      hasAnyTypeGrant: mock(async () => ({ hasGrant: true })),
+      hasCreateCapability: mock(async () => ({ hasCapability: true })),
+    } as unknown as RpcContext["auth"],
+  };
+}
+
+describe("associateSystem attaches only configurations the caller can read", () => {
+  it("a system manager WITHOUT access to the configuration is FORBIDDEN", async () => {
+    const router = buildRouter();
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...writeAuthOverride({ configGrant: false }),
+    });
+
+    await expect(
+      call(
+        router.associateSystem,
+        {
+          systemId: "sys-new",
+          body: { configurationId: CONFIG_ID, enabled: true },
+        },
+        { context },
+      ),
+    ).rejects.toThrow(/read access to the configuration/i);
+  });
+});
+
+describe("secret references need global manage or secrets.secret.use.manage", () => {
+  it("updateConfiguration rejects a NEWLY added reference from a team-scoped manager", async () => {
+    const router = buildRouter();
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...writeAuthOverride({ configGrant: true }),
+    });
+
+    await expect(
+      call(
+        router.updateConfiguration,
+        {
+          id: CONFIG_ID,
+          body: {
+            config: {
+              url: "https://api.example.com/healthz",
+              authToken: "${{ secrets.PROD_DB_PASSWORD }}",
+            },
+          },
+        },
+        { context },
+      ),
+    ).rejects.toThrow(/PROD_DB_PASSWORD/);
+  });
+
+  it("createConfiguration rejects a secretEnv reference from a team-scoped creator", async () => {
+    const router = buildRouter();
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...writeAuthOverride({ configGrant: true }),
+    });
+
+    await expect(
+      call(
+        router.createConfiguration,
+        {
+          name: "exfil",
+          strategyId: "healthcheck-script.script",
+          config: {},
+          intervalSeconds: 60,
+          collectors: [
+            {
+              id: "c1",
+              collectorId: "healthcheck-script.inline",
+              config: { secretEnv: { T: "PROD_DB_PASSWORD" } },
+              assertions: [],
+            },
+          ],
+        },
+        { context },
+      ),
+    ).rejects.toThrow(/PROD_DB_PASSWORD/);
+  });
+});

@@ -1,3 +1,4 @@
+import path from "node:path";
 import { z } from "@checkstack/backend-api";
 import type {
   ContainerInspectData,
@@ -56,6 +57,98 @@ export function resolveEndpoint(endpoint: string): {
     ? trimmed.slice("unix://".length)
     : trimmed;
   return { baseUrl: "http://localhost", unixSocketPath: socketPath };
+}
+
+/** Env var an operator sets to restrict which unix sockets checks may use. */
+export const CONTAINER_SOCKET_ALLOWLIST_ENV =
+  "CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST";
+
+/**
+ * Read the OPT-IN unix-socket allowlist (comma-separated absolute paths).
+ * Unset / blank => `undefined` = no restriction (the historical behavior).
+ */
+export function readContainerSocketAllowlist({
+  env = process.env,
+}: {
+  env?: Record<string, string | undefined>;
+} = {}): string[] | undefined {
+  const raw = env[CONTAINER_SOCKET_ALLOWLIST_ENV]?.trim();
+  if (!raw) return undefined;
+  const entries = raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0)
+    .map((entry) =>
+      path.posix.normalize(
+        entry.startsWith("unix://") ? entry.slice("unix://".length) : entry,
+      ),
+    );
+  return entries.length > 0 ? entries : undefined;
+}
+
+/**
+ * Throw a config error when an allowlist is configured and the unix socket is
+ * not on it. Only absolute paths can match; the path is normalized first so
+ * `..` segments cannot escape the allowlist.
+ */
+export function assertUnixSocketAllowed({
+  socketPath,
+  allowlist,
+}: {
+  socketPath: string;
+  allowlist: readonly string[] | undefined;
+}): void {
+  if (allowlist === undefined) return;
+  const normalized = path.posix.normalize(socketPath);
+  if (path.posix.isAbsolute(normalized) && allowlist.includes(normalized)) {
+    return;
+  }
+  throw new Error(
+    `Unix socket "${socketPath}" is not permitted: it is not listed in ${CONTAINER_SOCKET_ALLOWLIST_ENV}.`,
+  );
+}
+
+/** Max bytes read from one runtime API response before JSON parsing. */
+export const CONTAINER_MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Read a response body as JSON, refusing bodies larger than `maxBytes` (a
+ * transport failure) so a misbehaving or hostile endpoint cannot make the
+ * probe buffer an unbounded payload.
+ */
+export async function readJsonCapped({
+  response,
+  maxBytes = CONTAINER_MAX_RESPONSE_BYTES,
+}: {
+  response: Response;
+  maxBytes?: number;
+}): Promise<unknown> {
+  const tooLarge = () =>
+    new Error(
+      `Container runtime response exceeded the ${maxBytes}-byte limit`,
+    );
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel().catch(() => {});
+    throw tooLarge();
+  }
+  if (!response.body) {
+    return null;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
 // --- Response parsing schemas (subset of the Engine API we read) ---
@@ -174,18 +267,39 @@ export function createRuntimeApi({
   container,
   timeoutMs,
   fetchImpl = defaultFetch,
+  socketAllowlist = readContainerSocketAllowlist(),
+  maxResponseBytes = CONTAINER_MAX_RESPONSE_BYTES,
+  signal,
 }: {
   endpoint: string;
   container: string;
   timeoutMs: number;
   fetchImpl?: ContainerFetch;
+  /**
+   * Allowed unix-socket paths. Defaults to the operator's
+   * `CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST`; `undefined` = unrestricted.
+   */
+  socketAllowlist?: readonly string[];
+  /** Max bytes read from one response (default 5 MiB). */
+  maxResponseBytes?: number;
+  /** Optional run-level abort signal (executor hard timeout). */
+  signal?: AbortSignal;
 }): RuntimeApi {
   const { baseUrl, unixSocketPath } = resolveEndpoint(endpoint);
+  if (unixSocketPath !== undefined) {
+    assertUnixSocketAllowed({
+      socketPath: unixSocketPath,
+      allowlist: socketAllowlist,
+    });
+  }
   const encoded = encodeURIComponent(container);
+  const readJson = (response: Response) =>
+    readJsonCapped({ response, maxBytes: maxResponseBytes });
 
   const request = async (pathAndQuery: string): Promise<Response> => {
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
     const init: ContainerFetchInit = {
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal,
     };
     if (unixSocketPath !== undefined) {
       init.unix = unixSocketPath;
@@ -213,7 +327,7 @@ export function createRuntimeApi({
           `Container inspect failed with status ${response.status}`,
         );
       }
-      const parsed = inspectResponseSchema.safeParse(await response.json());
+      const parsed = inspectResponseSchema.safeParse(await readJson(response));
       if (!parsed.success) {
         throw new Error("Unexpected container inspect response shape");
       }
@@ -239,7 +353,7 @@ export function createRuntimeApi({
           `Container stats failed with status ${response.status}`,
         );
       }
-      const parsed = statsResponseSchema.safeParse(await response.json());
+      const parsed = statsResponseSchema.safeParse(await readJson(response));
       if (!parsed.success) {
         return {};
       }

@@ -16,7 +16,8 @@ The plugin registers a `NotificationStrategy` with
 `contactResolution: { type: "user-config", field: "url" }`, so the per-user
 `url` field is the delivery contact. On `send()` it validates the URL against
 the platform SSRF guard, builds the JSON payload, optionally signs it, and POSTs
-it with the shared `postJson` helper.
+it with the shared `postJson` helper over the pinned `createWebhookFetch`
+transport.
 
 ## Payload contract
 
@@ -92,14 +93,24 @@ address falls in a denied range - so a public-looking hostname that resolves to
 loopback or the metadata endpoint is caught too. Only `http` and `https` URLs
 are accepted.
 
+**The connection is pinned to the validated address.** Delivery goes through
+`createWebhookFetch` (built on the platform
+[guarded fetch](/checkstack/developer-guide/security/guarded-fetch/)), which
+resolves the host once, validates every returned address against the same
+denylist, and connects the socket to exactly that address. A short-TTL name
+therefore cannot answer a public IP to the pre-flight and loopback or
+`169.254.169.254` to the connection (DNS rebinding). The URL keeps its
+hostname, so the `Host` header, TLS SNI, and certificate verification are
+unchanged.
+
 **Redirects are refused.** The guard validates only the originally-supplied
 host, so a receiver that answers with a `3xx Location:` pointing at an
-internal/metadata host would otherwise bypass it. The request is sent with
-`redirect: "error"`, so any redirect fails the delivery closed rather than being
-followed.
+internal/metadata host would otherwise bypass it. Any `3xx` response fails the
+delivery closed (`Failed to send Webhook notification: unexpected redirect ...`)
+rather than being followed.
 
 > [!NOTE]
-> The request is still issued against the original URL (DNS is re-resolved by
-> `fetch`), leaving a narrow DNS-rebind TOCTOU window. This blocks direct denied
-> literals, statically-denied names, and all redirect-based pivots, which are the
-> common cases.
+> When an `HTTP_PROXY` / `HTTPS_PROXY` environment variable applies to the
+> target, the request goes through native `fetch` and the proxy, which resolves
+> the name itself. The host is still validated before the request, but the
+> pinning described above does not apply on that path.

@@ -74,3 +74,59 @@ describe("getBackendConfig — writable capability flag", () => {
     expect(dto.writable).toBe(false);
   });
 });
+
+/** Vault-like backend exposing connection metadata. */
+function vaultWithMeta(): SecretBackend {
+  return {
+    ...vaultBackend(),
+    getConfigMeta: async () => ({
+      address: "https://vault.internal.example:8200",
+      mount: "kv-prod",
+      authMethod: "approle" as const,
+      role: "checkstack-role-id",
+      authMount: "approle",
+      namespace: "ops",
+      hasCredential: true,
+    }),
+  };
+}
+
+describe("getBackendConfig — connection metadata is manage-only", () => {
+  it("returns the Vault metadata to a secrets manager", async () => {
+    const router = makeRouter("vault", [vaultWithMeta()]);
+    const context = createMockRpcContext({
+      pluginMetadata: { pluginId: "secrets" },
+      user: {
+        type: "user",
+        id: "secrets-admin",
+        accessRules: ["secrets.secret.read", "secrets.secret.manage"],
+      },
+    });
+    const dto = await call(router.getBackendConfig, undefined, { context });
+    expect(dto.vault?.address).toBe("https://vault.internal.example:8200");
+  });
+
+  it("strips the Vault metadata for a read-only caller but keeps the flags", async () => {
+    const router = makeRouter("vault", [vaultWithMeta()]);
+    const context = createMockRpcContext({
+      pluginMetadata: { pluginId: "secrets" },
+      user: {
+        type: "user",
+        id: "reader",
+        accessRules: ["secrets.secret.read"],
+      },
+    });
+    const dto = await call(router.getBackendConfig, undefined, { context });
+    expect(dto.vault).toBeUndefined();
+    expect(dto.activeBackend).toBe("vault");
+    expect(dto.writable).toBe(false);
+    expect(JSON.stringify(dto)).not.toContain("vault.internal.example");
+  });
+
+  it("returns the Vault metadata to wildcard admins", async () => {
+    const router = makeRouter("vault", [vaultWithMeta()]);
+    const context = createMockRpcContext({ user: mockUser });
+    const dto = await call(router.getBackendConfig, undefined, { context });
+    expect(dto.vault?.mount).toBe("kv-prod");
+  });
+});

@@ -1,0 +1,89 @@
+import {
+  filterCatalogIdsForCaller,
+  type CatalogAccessAuth,
+  type CatalogAccessCaller,
+} from "@checkstack/catalog-common";
+
+/**
+ * Handler-enforced dependency-edge authorization that no declarative
+ * `instanceAccess` mode can express. Pinned by `edge-access.test.ts`.
+ *
+ * 1. update / delete are authorized (parentScope) by MANAGE on the
+ *    caller-supplied `systemId`, but act on the edge `id`. The edge MUST belong
+ *    to that system as its SOURCE, or a manager of system A could edit any edge
+ *    by pairing its id with A (IDOR).
+ * 2. create is authorized by MANAGE on the source system; the TARGET must at
+ *    least be READABLE by the caller so an edge cannot be pointed at (and thus
+ *    reveal the health of) a system the caller cannot see.
+ * 3. edge lists only include edges whose endpoints the caller can read, so the
+ *    graph never discloses team-private system ids.
+ */
+
+/** Whether an existing edge may be acted on under the authorized `systemId`. */
+export function edgeBelongsToSystem({
+  edge,
+  systemId,
+}: {
+  edge: { sourceSystemId: string };
+  systemId: string;
+}): boolean {
+  return edge.sourceSystemId === systemId;
+}
+
+/**
+ * Keep edges whose endpoints are all readable. `requireBoth: false` is used
+ * for a per-system list where the anchor system is already authorized by the
+ * contract, so only the OTHER endpoint needs checking.
+ */
+export function filterEdgesToReadable<
+  T extends { sourceSystemId: string; targetSystemId: string },
+>({
+  edges,
+  readable,
+  anchorSystemId,
+}: {
+  edges: T[];
+  readable: ReadonlySet<string>;
+  /** An endpoint already authorized by the procedure's own gate. */
+  anchorSystemId?: string;
+}): T[] {
+  const ok = (id: string) => id === anchorSystemId || readable.has(id);
+  return edges.filter((e) => ok(e.sourceSystemId) && ok(e.targetSystemId));
+}
+
+/** Resolve the caller-readable subset of the edges' endpoint systems. */
+export async function readableEndpointIds({
+  user,
+  auth,
+  edges,
+}: {
+  user: CatalogAccessCaller;
+  auth: CatalogAccessAuth;
+  edges: Array<{ sourceSystemId: string; targetSystemId: string }>;
+}): Promise<Set<string>> {
+  return filterCatalogIdsForCaller({
+    user,
+    auth,
+    kind: "system",
+    ids: edges.flatMap((e) => [e.sourceSystemId, e.targetSystemId]),
+  });
+}
+
+/** Whether the caller may READ the target system of a new edge. */
+export async function canReadTargetSystem({
+  user,
+  auth,
+  targetSystemId,
+}: {
+  user: CatalogAccessCaller;
+  auth: CatalogAccessAuth;
+  targetSystemId: string;
+}): Promise<boolean> {
+  const readable = await filterCatalogIdsForCaller({
+    user,
+    auth,
+    kind: "system",
+    ids: [targetSystemId],
+  });
+  return readable.has(targetSystemId);
+}

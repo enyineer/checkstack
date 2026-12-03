@@ -1,6 +1,9 @@
 import { describe, it, expect, mock } from "bun:test";
 import type { CacheManager, CacheProvider } from "@checkstack/cache-api";
-import { AUTH_CACHE_PLUGIN_ID } from "@checkstack/auth-common";
+import {
+  AUTH_CACHE_PLUGIN_ID,
+  privateObjectIdsCacheKey,
+} from "@checkstack/auth-common";
 import { createAuthCache } from "./auth-cache";
 
 function createMemoryProvider(): CacheProvider {
@@ -227,5 +230,59 @@ describe("AuthCache.invalidateAnonymousAccessRules", () => {
     expect(
       await provider.has(`${AUTH_CACHE_PLUGIN_ID}:anonymous-access-rules`),
     ).toBe(false);
+  });
+});
+
+describe("AuthCache private object ids", () => {
+  it("caches per type under the shared key core/backend reads", async () => {
+    const provider = createMemoryProvider();
+    const { cache } = setup(provider);
+    const loadIds = mock(async () => ["sys-private"]);
+
+    expect(
+      await cache.resolvePrivateObjectIds({
+        objectType: "catalog.system",
+        loadIds,
+      }),
+    ).toEqual(["sys-private"]);
+    expect(
+      await cache.resolvePrivateObjectIds({
+        objectType: "catalog.system",
+        loadIds,
+      }),
+    ).toEqual(["sys-private"]);
+    expect(loadIds).toHaveBeenCalledTimes(1);
+    expect(
+      await provider.get(
+        `${AUTH_CACHE_PLUGIN_ID}:${privateObjectIdsCacheKey("catalog.system")}`,
+      ),
+    ).toEqual(["sys-private"]);
+  });
+
+  it("invalidatePrivateObjectIds forces a reload of that type only", async () => {
+    const { cache } = setup();
+    const loadSystems = mock(async () => ["a"]);
+    const loadGroups = mock(async () => ["g"]);
+    await cache.resolvePrivateObjectIds({
+      objectType: "catalog.system",
+      loadIds: loadSystems,
+    });
+    await cache.resolvePrivateObjectIds({
+      objectType: "catalog.group",
+      loadIds: loadGroups,
+    });
+
+    await cache.invalidatePrivateObjectIds("catalog.system");
+
+    await cache.resolvePrivateObjectIds({
+      objectType: "catalog.system",
+      loadIds: loadSystems,
+    });
+    await cache.resolvePrivateObjectIds({
+      objectType: "catalog.group",
+      loadIds: loadGroups,
+    });
+    expect(loadSystems).toHaveBeenCalledTimes(2);
+    expect(loadGroups).toHaveBeenCalledTimes(1);
   });
 });

@@ -20,6 +20,10 @@ export {
   type CommandDefinition,
   type RegisterSearchProviderOptions,
 } from "./registry";
+export {
+  createFilterAccessibleIds,
+  type FilterAccessibleIds,
+} from "./search-access";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,

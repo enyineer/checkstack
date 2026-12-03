@@ -1,5 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
-import { MysqlHealthCheckStrategy, DbClient } from "./strategy";
+import {
+  MysqlHealthCheckStrategy,
+  DbClient,
+  buildMysqlSslOptions,
+} from "./strategy";
 
 describe("MysqlHealthCheckStrategy", () => {
   // Helper to create mock DB client
@@ -22,6 +26,89 @@ describe("MysqlHealthCheckStrategy", () => {
             end: mock(() => Promise.resolve()),
           }),
     ),
+  });
+
+  describe("buildMysqlSslOptions", () => {
+    it("is off by default (stored configs keep plain connections)", () => {
+      expect(buildMysqlSslOptions({})).toBeUndefined();
+      expect(
+        buildMysqlSslOptions({ ssl: false, sslRejectUnauthorized: true }),
+      ).toBeUndefined();
+    });
+
+    it("defaults to non-verifying TLS when ssl is on, mirroring postgres", () => {
+      expect(buildMysqlSslOptions({ ssl: true })).toEqual({
+        rejectUnauthorized: false,
+      });
+    });
+
+    it("enables verification and a custom CA when configured", () => {
+      expect(
+        buildMysqlSslOptions({
+          ssl: true,
+          sslRejectUnauthorized: true,
+          sslCa: " PEM ",
+        }),
+      ).toEqual({ rejectUnauthorized: true, ca: "PEM" });
+    });
+  });
+
+  describe("connection option mapping", () => {
+    const base = {
+      host: "localhost",
+      port: 3306,
+      database: "test",
+      user: "root",
+      password: "secret",
+      timeout: 1234,
+    };
+
+    it("maps a stored config without the new fields to no SSL + timeouts", async () => {
+      const mockClient = createMockClient();
+      const strategy = new MysqlHealthCheckStrategy(mockClient);
+      const connected = await strategy.createClient(base);
+      const call = (mockClient.connect as ReturnType<typeof mock>).mock
+        .calls[0]?.[0] as Record<string, unknown>;
+      expect(call.ssl).toBeUndefined();
+      expect(call.connectTimeout).toBe(1234);
+      expect(call.queryTimeout).toBe(1234);
+      connected.close();
+    });
+
+    it("passes SSL options through when enabled", async () => {
+      const mockClient = createMockClient();
+      const strategy = new MysqlHealthCheckStrategy(mockClient);
+      const connected = await strategy.createClient({
+        ...base,
+        ssl: true,
+        sslRejectUnauthorized: true,
+      });
+      expect(mockClient.connect).toHaveBeenCalledWith(
+        expect.objectContaining({ ssl: { rejectUnauthorized: true } }),
+      );
+      connected.close();
+    });
+
+    it("closes the connection exactly once when the run is aborted", async () => {
+      const end = mock(() => Promise.resolve());
+      const dbClient: DbClient = {
+        connect: mock(() =>
+          Promise.resolve({
+            query: mock(() => Promise.resolve({ rowCount: 1 })),
+            end,
+          }),
+        ),
+      };
+      const strategy = new MysqlHealthCheckStrategy(dbClient);
+      const controller = new AbortController();
+      const connected = await strategy.createClient(base, {
+        signal: controller.signal,
+      });
+      controller.abort();
+      expect(end).toHaveBeenCalledTimes(1);
+      connected.close();
+      expect(end).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("createClient", () => {

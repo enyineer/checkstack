@@ -3,7 +3,11 @@ import { createHmac } from "node:crypto";
 import { z } from "zod";
 import type { Logger } from "@checkstack/backend-api";
 import { createMockLogger } from "@checkstack/test-utils-backend";
-import { createSourceTokenKit, RateLimiter } from "@checkstack/ingest-utils";
+import {
+  createSourceTokenKit,
+  PreAuthRateLimiter,
+  RateLimiter,
+} from "@checkstack/ingest-utils";
 import {
   createWebhookHandler,
   extractSourceId,
@@ -129,6 +133,7 @@ function makeHandler(
   row: WebhookSourceRow | null,
   opts: {
     rateLimiter?: RateLimiter;
+    failureLimiter?: PreAuthRateLimiter;
     limitPerMinute?: number;
     webhookSecret?: string | undefined;
     maxBodyBytes?: number;
@@ -151,6 +156,9 @@ function makeHandler(
       unverifiableCalls?.push(input);
     },
     rateLimiter: opts.rateLimiter ?? new RateLimiter(),
+    ...(opts.failureLimiter === undefined
+      ? {}
+      : { failureLimiter: opts.failureLimiter }),
     ...(opts.limitPerMinute === undefined
       ? {}
       : { limitPerMinute: opts.limitPerMinute }),
@@ -279,6 +287,42 @@ describe("webhook handler", () => {
     const limited = await handler(post({ authorization: `Bearer ${secret}` }));
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+  });
+
+  it("unauthenticated deliveries never spend the source's delivery budget", async () => {
+    const handler = makeHandler(goodRow, { limitPerMinute: 2 });
+    // A flood of bad secrets from many (spoofed) clients...
+    for (let i = 0; i < 10; i++) {
+      const res = await handler(
+        post({ authorization: "Bearer ckwh_wrong", "x-forwarded-for": `10.0.0.${i}` }),
+      );
+      expect(res.status).toBe(401);
+    }
+    // ...leaves the legitimate sender's full budget intact.
+    expect((await handler(post({ authorization: `Bearer ${secret}` }))).status).toBe(202);
+    expect((await handler(post({ authorization: `Bearer ${secret}` }))).status).toBe(202);
+  });
+
+  it("bounds failed attempts per (source, client) with 429, without blocking other clients", async () => {
+    const handler = makeHandler(goodRow, {
+      failureLimiter: new PreAuthRateLimiter(3),
+    });
+    const attacker = { authorization: "Bearer ckwh_wrong", "x-forwarded-for": "203.0.113.9" };
+    for (let i = 0; i < 3; i++) {
+      expect((await handler(post(attacker))).status).toBe(401);
+    }
+    const blocked = await handler(post(attacker));
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+
+    // A legitimate sender from another address is unaffected.
+    expect(
+      (
+        await handler(
+          post({ authorization: `Bearer ${secret}`, "x-forwarded-for": "198.51.100.1" }),
+        )
+      ).status,
+    ).toBe(202);
   });
 
   it("a rotated secret invalidates the old one", async () => {

@@ -12,19 +12,35 @@
  * `maxRedirects`). Set `maxRedirects: 0` to NOT follow redirects at all - the
  * 3xx response is returned as-is so the caller can inspect it.
  *
- * DESIGN NOTE: this validates the host and then fetches the ORIGINAL URL rather
- * than pinning the connection to the resolved IP. Pinning (rewriting the URL
- * host to the IP literal) breaks TLS SNI / certificate validation for https
- * vendor endpoints, and breaks HTTP/2 origin authority. The trade-off is a
- * narrow DNS-rebind TOCTOU window (a host could resolve to an allowed IP at
- * validation and a denied one at connect); the static-resolution and IP-literal
- * cases - the ones that matter in practice - are still blocked.
+ * DNS-REBIND PINNING: by default every hop is issued through the pinned
+ * transport (`pinned-http-transport.ts`, on `node:http(s)`). The host is
+ * resolved ONCE, EVERY returned address is validated (including the
+ * IPv6-embedded-IPv4 canonicalization), and the socket's `lookup` hands back
+ * only that validated set - the connection is made to exactly the checked IP,
+ * so a short-TTL name cannot answer a public IP to the guard and
+ * `169.254.169.254` / loopback to the socket. The URL keeps its hostname, so
+ * the `Host` header, TLS SNI + certificate verification, and `Response.url`
+ * are unchanged. The response is a real `Response` mirroring `fetch`
+ * (headers incl. multiple set-cookie, streaming body, gzip/deflate/br/zstd
+ * decoding, abort via `signal`).
+ *
+ * Two cases deliberately keep native `fetch` (pre-flight validated, with the
+ * narrow DNS-rebind window that implies):
+ *
+ * - A process egress proxy (`HTTP_PROXY` / `HTTPS_PROXY`, not exempted by
+ *   `NO_PROXY`) applies to the target. Bun's `fetch` honors those variables and
+ *   `node:http` does not; the proxy resolves the name itself and is the egress
+ *   boundary, so bypassing it would break proxied deployments.
+ * - The caller injects `fetchImpl` (tests, and the HTTP health check, which
+ *   stays on native `fetch` for HTTP/2 and its timing model).
  */
 
 import {
-  resolveAndValidateHost,
+  resolveAndValidateAddresses,
   DEFAULT_EGRESS_DENY_CIDRS,
 } from "./ssrf-guard";
+import { pinnedHttpRequest, type PinnedAddress } from "./pinned-http-transport";
+import { proxyEnvAppliesTo, type ProxyEnv } from "./egress-proxy-env";
 import type { Logger } from "./types";
 
 /** Schemes a guarded fetch may request. */
@@ -52,7 +68,8 @@ export function createGuardedFetch({
   denyCidrs = DEFAULT_EGRESS_DENY_CIDRS,
   lookupFn,
   maxRedirects = 5,
-  fetchImpl = fetch,
+  fetchImpl,
+  proxyEnv,
 }: {
   logger: Logger;
   denyCidrs?: readonly string[];
@@ -62,8 +79,48 @@ export function createGuardedFetch({
    * follow" - the first 3xx response is returned as-is.
    */
   maxRedirects?: number;
+  /**
+   * Issue each hop with this `fetch` instead of the pinned transport. The host
+   * is still pre-flight validated per hop, but `fetchImpl` re-resolves DNS, so
+   * the DNS-rebind window is NOT closed. For tests, and for callers that must
+   * stay on native `fetch` (the HTTP health check).
+   */
   fetchImpl?: typeof fetch;
+  /**
+   * Environment consulted for `HTTP(S)_PROXY` / `NO_PROXY` (defaults to
+   * `process.env`, read per request). Injectable for tests.
+   */
+  proxyEnv?: ProxyEnv;
 }): typeof fetch {
+  /**
+   * Issue ONE hop. Pinned to the validated `addresses` unless the caller
+   * injected `fetchImpl` or an env egress proxy applies (see the module note).
+   */
+  const issueHop = ({
+    url,
+    parsed,
+    init,
+    addresses,
+  }: {
+    url: string;
+    parsed: URL;
+    init: RequestInit;
+    addresses: PinnedAddress[];
+  }): Promise<Response> => {
+    if (fetchImpl !== undefined) {
+      return fetchImpl(url, { ...init, redirect: "manual" });
+    }
+    if (
+      proxyEnvAppliesTo({
+        url: parsed,
+        ...(proxyEnv === undefined ? {} : { env: proxyEnv }),
+      })
+    ) {
+      return fetch(url, { ...init, redirect: "manual" });
+    }
+    return pinnedHttpRequest({ url, init, addresses, denyCidrs });
+  };
+
   const guarded = async (
     input: RequestInfo | URL,
     init?: RequestInit,
@@ -85,21 +142,24 @@ export function createGuardedFetch({
           `scheme not allowed: ${parsed.protocol}`,
         );
       }
+      let addresses: PinnedAddress[];
       try {
-        await resolveAndValidateHost({
+        ({ addresses } = await resolveAndValidateAddresses({
           host: parsed.hostname,
           denyCidrs,
           ...(lookupFn === undefined ? {} : { lookupFn }),
-        });
+        }));
       } catch (error) {
         throw new GuardedFetchError(
           `refusing to fetch ${parsed.hostname}: ${String(error)}`,
         );
       }
 
-      const response = await fetchImpl(currentUrl, {
-        ...currentInit,
-        redirect: "manual",
+      const response = await issueHop({
+        url: currentUrl,
+        parsed,
+        init: currentInit,
+        addresses,
       });
 
       if (!isRedirect(response.status)) return response;
@@ -156,10 +216,14 @@ function isRedirect(status: number): boolean {
  * Derive the next hop's `RequestInit` from the redirect status (fetch spec
  * behavior):
  *
- * - 301 / 302 / 303 -> the subsequent request becomes a GET with NO body (and
- *   the body-describing content headers dropped). Naively re-sending the
- *   original `{ ...init }` would replay the POST method and body to the redirect
- *   target, which is wrong.
+ * - 303 -> the subsequent request becomes a GET with NO body (and the
+ *   body-describing content headers dropped), unless the method was already
+ *   GET or HEAD (a HEAD stays a HEAD).
+ * - 301 / 302 -> a POST becomes a bodyless GET (the historical browser
+ *   behavior the fetch spec codifies); every other method (GET, HEAD, PUT,
+ *   PATCH, DELETE, ...) is replayed unchanged, exactly as native `fetch` does.
+ *   Naively re-sending a POST's `{ ...init }` would replay the method and body
+ *   to the redirect target, which is wrong.
  * - 307 / 308 -> method and body are preserved verbatim. A body that can only be
  *   read once (a `ReadableStream`) cannot be replayed on the next hop, so we fail
  *   with a clear {@link GuardedFetchError} instead of letting the underlying
@@ -172,10 +236,14 @@ function nextRequestInit({
   init: RequestInit;
   status: number;
 }): RequestInit {
-  if (status === 301 || status === 302 || status === 303) {
-    return toBodylessGet(init);
+  const method = (init.method ?? "GET").toUpperCase();
+  const toGet =
+    (status === 303 && method !== "GET" && method !== "HEAD") ||
+    ((status === 301 || status === 302) && method === "POST");
+  if (toGet) return toBodylessGet(init);
+  if (init.body !== undefined && init.body !== null) {
+    assertReplayableBody(init.body);
   }
-  assertReplayableBody(init.body);
   return init;
 }
 
@@ -189,14 +257,14 @@ function toBodylessGet(init: RequestInit): RequestInit {
   return { ...rest, method: "GET", headers };
 }
 
-/** Throw a clear error when a 307/308 would need to replay a one-shot body. */
+/** Throw a clear error when a redirect would need to replay a one-shot body. */
 function assertReplayableBody(body: RequestInit["body"]): void {
   if (
     typeof ReadableStream !== "undefined" &&
     body instanceof ReadableStream
   ) {
     throw new GuardedFetchError(
-      "cannot follow a 307/308 redirect: the request body is a stream and " +
+      "cannot follow a redirect that replays the request: the body is a stream and " +
         "cannot be replayed to the redirect target",
     );
   }

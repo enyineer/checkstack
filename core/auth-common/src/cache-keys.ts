@@ -26,3 +26,16 @@ export const AUTH_CACHE_PLUGIN_ID = "auth";
  * role's rules change.
  */
 export const ANONYMOUS_ACCESS_RULES_CACHE_KEY = "anonymous-access-rules";
+
+/**
+ * Key prefix (within {@link AUTH_CACHE_PLUGIN_ID}'s scope) of the per-type set
+ * of TEAM-PRIVATE object ids (objects carrying the privacy marker). Written by
+ * `auth-backend`'s `listPrivateObjectIds` S2S handler on a miss, read by
+ * `core/backend`'s `filterPublicObjectIds` (the anonymous privacy filter), and
+ * invalidated by `auth-backend` whenever an object's privacy marker changes.
+ */
+export const PRIVATE_OBJECT_IDS_CACHE_PREFIX = "private-object-ids:";
+
+/** Cache key of the team-private object ids of one `objectType`. */
+export const privateObjectIdsCacheKey = (objectType: string): string =>
+  `${PRIVATE_OBJECT_IDS_CACHE_PREFIX}${objectType}`;

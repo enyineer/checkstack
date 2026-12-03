@@ -300,7 +300,16 @@ A pull executor that fetches over the network (Prometheus scrape, Kubernetes API
 applies the **same SSRF guard the core uses** before it fetches: it resolves and
 validates the host with `resolveAndValidateHost` against
 `DEFAULT_EGRESS_DENY_CIDRS`, enforces a scheme guard, caps the response size, and
-applies a timeout. Cloud-metadata and link-local addresses are refused; reaching
+applies a timeout. The request itself goes through `createGuardedFetch`, so a
+redirect is followed only after its target host passes the same check, and a
+bearer token is dropped on a cross-origin hop. Each connection is pinned to the
+exact address that passed validation, so a DNS-rebinding name cannot redirect
+the socket to a denied range (behind an `HTTP(S)_PROXY`, the proxy is the
+egress boundary instead; see
+[guarded outbound HTTP](/checkstack/developer-guide/security/guarded-fetch/)).
+Cloud-metadata and link-local
+addresses are refused (including their IPv6 spellings such as
+`::ffff:a9fe:a9fe`); reaching
 internal exporters on the zone's private network is allowed by design, which is
 the whole point of pulling from inside the zone. Moving the pull to the satellite
 does not relax the guard.

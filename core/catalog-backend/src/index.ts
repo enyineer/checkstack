@@ -50,6 +50,9 @@ import { AuthApi } from "@checkstack/auth-common";
 import { authHooks } from "@checkstack/auth-backend";
 import { resolveRoute, type InferClient, extractErrorMessage} from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchCatalogSystems } from "./system-search";
+import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
+import { createCatalogNotificationAccessResolver } from "./notification-access";
 import { EntityService } from "./services/entity-service";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { CHECKSTACK_API_VERSION, entityRefSchema, GitOpsApi } from "@checkstack/gitops-common";
@@ -536,6 +539,15 @@ export default createBackendPlugin({
         // ai-backend. The tools go through the USER-SCOPED client passed at
         // call time, so handler-side authorization is enforced exactly as a
         // direct UI/RPC call.
+        // Who may READ a catalog system / group, for notification groups tied
+        // to them (listing, subscribing, and dispatch fan-out).
+        env
+          .getExtensionPoint(notificationResourceAccessExtensionPoint)
+          .registerResourceAccessResolver(
+            createCatalogNotificationAccessResolver({ authClient }),
+            pluginMetadata,
+          );
+
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildCatalogAiTools()) {
           aiToolExt.registerTool(tool, pluginMetadata);
@@ -588,29 +600,12 @@ export default createBackendPlugin({
             id: "systems",
             name: "Systems",
             priority: 100, // High priority - systems are primary search target
-            search: async (query) => {
-              const systems = await typedDb.select().from(schema.systems);
-              const q = query.toLowerCase();
-
-              return systems
-                .filter(
-                  (s) =>
-                    !q ||
-                    s.name.toLowerCase().includes(q) ||
-                    s.description?.toLowerCase().includes(q),
-                )
-                .map((s) => ({
-                  id: s.id,
-                  type: "entity" as const,
-                  title: s.name,
-                  subtitle: s.description ?? undefined,
-                  category: "Systems",
-                  iconName: "Activity",
-                  route: resolveRoute(catalogRoutes.routes.systemDetail, {
-                    systemId: s.id,
-                  }),
-                }));
-            },
+            search: async (query, { filterAccessibleIds }) =>
+              searchCatalogSystems({
+                systems: await typedDb.select().from(schema.systems),
+                query,
+                filterAccessibleIds,
+              }),
           },
           commands: [
             {

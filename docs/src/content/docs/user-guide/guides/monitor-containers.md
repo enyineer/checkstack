@@ -104,6 +104,17 @@ Then either point the check straight at that socket (`unix:///run/user/<uid>/pod
 - The proxy is read-only (`POST=0`) and whitelists just the container/info endpoints, so a compromise yields read-only inspection, never host control.
 - The proxy port lives on an `internal` network, unreachable from the host or the internet.
 - For Podman, prefer the rootless socket - it has no host-root authority to begin with.
+- Each runtime API response is capped at 5 MiB before it is parsed. A larger response fails the run as a transport failure instead of being buffered.
+
+### Restricting which unix sockets checks may use
+
+By default, anyone who can edit a Container check can point its endpoint at any unix socket path the Checkstack process can open. To lock that down, set `CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST` on the core (and on each satellite that runs container checks) to a comma-separated list of absolute socket paths:
+
+```env
+CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST=/run/user/1000/podman/podman.sock,/run/socket-proxy.sock
+```
+
+With the variable set, a check whose endpoint is a unix socket not on the list fails with a clear error before any request is made. `http(s)://` endpoints, such as a socket-proxy, are not affected. Leaving the variable unset keeps the previous behavior (no restriction). See the [configuration reference](/checkstack/user-guide/reference/configuration/#health-checks).
 
 ## Where to go next
 

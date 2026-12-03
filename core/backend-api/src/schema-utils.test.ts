@@ -41,6 +41,18 @@ describe("toJsonSchema x-* metadata", () => {
     };
     expect(json.properties.secretEnv?.["x-secret-env"]).toBe(true);
   });
+
+  test("propagates x-destination onto a destination field", () => {
+    const schema = z.object({
+      host: configString({ "x-destination": true }),
+      label: configString({}),
+    });
+    const json = toJsonSchema(schema) as {
+      properties: Record<string, Record<string, unknown>>;
+    };
+    expect(json.properties.host?.["x-destination"]).toBe(true);
+    expect("x-destination" in (json.properties.label ?? {})).toBe(false);
+  });
 });
 
 describe("toJsonSchema unrepresentable types", () => {

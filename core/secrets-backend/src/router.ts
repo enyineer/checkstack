@@ -6,11 +6,13 @@ import {
   type RpcContext,
 } from "@checkstack/backend-api";
 import {
+  pluginMetadata,
+  secretsAccess,
   secretsContract,
   type BackendConfigDto,
   type SetBackendConfigInput,
 } from "@checkstack/secrets-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, qualifyAccessRuleId } from "@checkstack/common";
 import type { SecretBackendRegistry } from "./secret-backend-registry";
 import { createSecretAdminService } from "./admin-service";
 import { isBackendWritable } from "./secret-backend";
@@ -19,6 +21,27 @@ const os = implement(secretsContract)
   .$context<RpcContext>()
   .use(correlationMiddleware)
   .use(autoAuthMiddleware);
+
+const QUALIFIED_MANAGE_RULE = qualifyAccessRuleId(
+  pluginMetadata,
+  secretsAccess.secret.manage,
+);
+
+/**
+ * PURE: may the caller see the active backend's CONNECTION metadata (Vault
+ * address, mounts, role, namespace)? `getBackendConfig` is readable by every
+ * `secrets.secret.read` holder (a default rule, for the editor autocomplete),
+ * but the connection details are infrastructure reconnaissance only the
+ * secrets managers need. Wildcard admins and trusted services see them.
+ */
+export function canSeeBackendConnectionMeta(
+  user: RpcContext["user"],
+): boolean {
+  if (!user) return false;
+  if (user.type === "service") return true;
+  const rules = user.accessRules ?? [];
+  return rules.includes("*") || rules.includes(QUALIFIED_MANAGE_RULE);
+}
 
 export interface SecretsRouterDeps {
   backends: SecretBackendRegistry;
@@ -95,7 +118,7 @@ export function createSecretsRouter({
     return { success: true };
   });
 
-  const getBackendConfig = os.getBackendConfig.handler(async () => {
+  const getBackendConfig = os.getBackendConfig.handler(async ({ context }) => {
     const activeBackend = await getActiveBackendId();
     // Surface the active backend's connection metadata (never credentials).
     const active = backends.has(activeBackend)
@@ -108,7 +131,9 @@ export function createSecretsRouter({
       // backends. False when the active backend is unresolved/read-only.
       writable: active ? isBackendWritable({ backend: active }) : false,
     };
-    if (active?.getConfigMeta) {
+    // Connection metadata is manage-only: read-only callers get the active
+    // backend id + capability flags, never the Vault address/mount/role.
+    if (active?.getConfigMeta && canSeeBackendConnectionMeta(context.user)) {
       dto.vault = await active.getConfigMeta();
     }
     return dto;

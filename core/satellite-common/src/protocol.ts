@@ -81,6 +81,22 @@ export type SatelliteAssignment = z.infer<typeof SatelliteAssignmentSchema>;
 // SATELLITE → CORE MESSAGES
 // =============================================================================
 
+/**
+ * Shape of a satellite `clientId` (the satellite row's Postgres uuid, in
+ * canonical 8-4-4-4-12 hex form). The core validates an `authenticate`
+ * message's `clientId` against this BEFORE querying the database: a malformed
+ * id would otherwise make the uuid column cast throw. Deliberately not applied
+ * to {@link AuthenticateMessageSchema} itself, so a malformed id still parses
+ * as an `authenticate` message and is answered with `auth_failed` rather than
+ * being silently dropped as an unparseable frame.
+ */
+export const SatelliteClientIdSchema = z
+  .string()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    "clientId must be a uuid",
+  );
+
 const AuthenticateMessageSchema = z.object({
   type: z.literal("authenticate"),
   clientId: z.string(),

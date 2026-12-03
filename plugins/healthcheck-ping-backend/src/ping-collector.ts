@@ -51,8 +51,17 @@ export type PingConfig = z.infer<typeof pingConfigSchema>;
  * Post-render validator for the rendered `host`. An empty render (e.g. an
  * env-less run resolving `{{ environment.host }}` to "") is a config error that
  * prevents the probe - transport-failure semantics - not a healthy empty ping.
+ *
+ * A host starting with `-` is rejected too: the host is passed to the `ping`
+ * binary as a positional argument, so `-f`, `-s 65000`, ... would be parsed as
+ * an OPTION (argument injection). No valid hostname or IP literal starts with
+ * `-`, so this never rejects a legitimate target.
  */
-const renderedHostSchema = z.string().trim().min(1);
+const renderedHostSchema = z
+  .string()
+  .trim()
+  .min(1, { message: "empty" })
+  .refine((host) => !host.startsWith("-"), { message: "leading-dash" });
 
 // ============================================================================
 // RESULT SCHEMAS
@@ -201,6 +210,14 @@ export class PingCollector implements CollectorStrategy<
     // An empty render is a config error - fail as a transport failure rather
     // than spawning a ping against an empty host.
     const host = renderedHostSchema.safeParse(config.host);
+    if (!host.success && host.error.issues[0]?.message === "leading-dash") {
+      return {
+        result: { packetsSent: 0, packetsReceived: 0, packetLoss: 100 },
+        error:
+          `Invalid host ${JSON.stringify(config.host)}: a host must not start ` +
+          `with "-".`,
+      };
+    }
     if (!host.success) {
       return {
         result: {

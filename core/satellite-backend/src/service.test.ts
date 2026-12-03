@@ -139,7 +139,7 @@ describe("SatelliteService", () => {
       const { service } = createServiceWithMockDb({
         selectResult: [
           {
-            id: "sat-id-1",
+            id: "11111111-1111-4111-8111-111111111111",
             name: "Test Sat",
             region: "us-east-1",
             tags: {},
@@ -152,12 +152,12 @@ describe("SatelliteService", () => {
       });
 
       const result = await service.validateToken({
-        clientId: "sat-id-1",
+        clientId: "11111111-1111-4111-8111-111111111111",
         token: testToken,
       });
 
       expect(result).toBeDefined();
-      expect(result!.id).toBe("sat-id-1");
+      expect(result!.id).toBe("11111111-1111-4111-8111-111111111111");
       expect(result!.name).toBe("Test Sat");
     });
 
@@ -170,7 +170,7 @@ describe("SatelliteService", () => {
       const { service } = createServiceWithMockDb({
         selectResult: [
           {
-            id: "sat-id-2",
+            id: "22222222-2222-4222-8222-222222222222",
             name: "Sat",
             region: "eu",
             tags: {},
@@ -183,7 +183,7 @@ describe("SatelliteService", () => {
       });
 
       const result = await service.validateToken({
-        clientId: "sat-id-2",
+        clientId: "22222222-2222-4222-8222-222222222222",
         token: "csat_wrong-token",
       });
 
@@ -218,7 +218,7 @@ describe("SatelliteService", () => {
         const { service } = createServiceWithMockDb({ selectResult: [] });
 
         const result = await service.validateToken({
-          clientId: "definitely-missing",
+          clientId: "33333333-3333-4333-8333-333333333333",
           token: "csat_any-token",
         });
 
@@ -228,6 +228,28 @@ describe("SatelliteService", () => {
         // And it was called with the supplied token (against the decoy hash).
         expect(verifySpy.mock.calls[0][0]).toBe("csat_any-token");
         expect(typeof verifySpy.mock.calls[0][1]).toBe("string");
+      } finally {
+        Bun.password.verify = original;
+      }
+    });
+  });
+
+  describe("validateToken with a malformed clientId", () => {
+    it("rejects without querying the db (no uuid cast error) and still runs the decoy verify", async () => {
+      const verifySpy = mock((_password: string, _hash: string) =>
+        Promise.resolve(false),
+      );
+      const original = Bun.password.verify;
+      Bun.password.verify = verifySpy as unknown as typeof Bun.password.verify;
+      try {
+        const { service, db } = createServiceWithMockDb({ selectResult: [] });
+        const result = await service.validateToken({
+          clientId: "not-a-uuid'; DROP TABLE satellites; --",
+          token: "csat_any-token",
+        });
+        expect(result).toBeUndefined();
+        expect(db.select).not.toHaveBeenCalled();
+        expect(verifySpy).toHaveBeenCalledTimes(1);
       } finally {
         Bun.password.verify = original;
       }

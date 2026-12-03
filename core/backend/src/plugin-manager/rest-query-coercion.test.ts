@@ -88,6 +88,9 @@ const anonymousAuth: AuthService = {
   async listAccessibleObjectIds({ objectIds }) {
     return objectIds;
   },
+  async filterPublicObjectIds({ objectIds }) {
+    return objectIds;
+  },
   async hasAnyTypeGrant() {
     return { hasGrant: false };
   },

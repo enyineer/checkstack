@@ -1,5 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
-import { PostgresHealthCheckStrategy, DbClient } from "./strategy";
+import {
+  PostgresHealthCheckStrategy,
+  DbClient,
+  buildPostgresSslOptions,
+} from "./strategy";
 
 describe("PostgresHealthCheckStrategy", () => {
   // Helper to create mock DB client
@@ -22,6 +26,107 @@ describe("PostgresHealthCheckStrategy", () => {
             end: mock(() => Promise.resolve()),
           }),
     ),
+  });
+
+  describe("buildPostgresSslOptions", () => {
+    it("returns undefined when SSL is off", () => {
+      expect(
+        buildPostgresSslOptions({ ssl: false, sslRejectUnauthorized: true }),
+      ).toBeUndefined();
+    });
+
+    it("keeps the historical non-verifying SSL when only ssl is set", () => {
+      expect(buildPostgresSslOptions({ ssl: true })).toEqual({
+        rejectUnauthorized: false,
+      });
+    });
+
+    it("enables verification and a custom CA when configured", () => {
+      expect(
+        buildPostgresSslOptions({
+          ssl: true,
+          sslRejectUnauthorized: true,
+          sslCa: "  -----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----  ",
+        }),
+      ).toEqual({
+        rejectUnauthorized: true,
+        ca: "-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----",
+      });
+    });
+
+    it("ignores a blank CA", () => {
+      expect(
+        buildPostgresSslOptions({
+          ssl: true,
+          sslRejectUnauthorized: true,
+          sslCa: "  ",
+        }),
+      ).toEqual({ rejectUnauthorized: true });
+    });
+  });
+
+  describe("connection option mapping", () => {
+    const base = {
+      host: "localhost",
+      port: 5432,
+      database: "test",
+      user: "postgres",
+      password: "secret",
+      timeout: 4321,
+    };
+
+    it("maps a stored config without the new fields to the historical options plus timeouts", async () => {
+      const mockClient = createMockClient();
+      const strategy = new PostgresHealthCheckStrategy(mockClient);
+      const connected = await strategy.createClient({ ...base, ssl: true });
+      expect(mockClient.connect).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ssl: { rejectUnauthorized: false },
+          connectionTimeoutMillis: 4321,
+          statement_timeout: 4321,
+          query_timeout: 4321,
+        }),
+      );
+      connected.close();
+    });
+
+    it("passes verification + CA through when enabled", async () => {
+      const mockClient = createMockClient();
+      const strategy = new PostgresHealthCheckStrategy(mockClient);
+      const connected = await strategy.createClient({
+        ...base,
+        ssl: true,
+        sslRejectUnauthorized: true,
+        sslCa: "PEM",
+      });
+      expect(mockClient.connect).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ssl: { rejectUnauthorized: true, ca: "PEM" },
+        }),
+      );
+      connected.close();
+    });
+
+    it("closes the connection exactly once when the run is aborted", async () => {
+      const end = mock(() => Promise.resolve());
+      const dbClient: DbClient = {
+        connect: mock(() =>
+          Promise.resolve({
+            query: mock(() => Promise.resolve({ rowCount: 1 })),
+            end,
+          }),
+        ),
+      };
+      const strategy = new PostgresHealthCheckStrategy(dbClient);
+      const controller = new AbortController();
+      const connected = await strategy.createClient(base, {
+        signal: controller.signal,
+      });
+      controller.abort();
+      expect(end).toHaveBeenCalledTimes(1);
+      connected.close();
+      expect(end).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("createClient", () => {

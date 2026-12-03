@@ -18,7 +18,7 @@ import {
   IncidentDetailsSlot,
   IncidentVisibilityEnum,
 } from "@checkstack/incident-common";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, safeLinkHref } from "@checkstack/catalog-common";
 import {
   Card,
   CardContent,
@@ -362,7 +362,7 @@ const IncidentDetailPageContent: React.FC = () => {
                     {incident.links.map((link) => (
                       <a
                         key={link.id}
-                        href={link.url}
+                        href={safeLinkHref(link.url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs text-primary hover:bg-muted"

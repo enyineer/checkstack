@@ -8,6 +8,7 @@ import {
   gotifyUserConfigSchema,
   mapImportanceToPriority,
   gotifyStrategy,
+  createGotifyStrategy,
 } from "./index";
 
 function makeLogger(): Logger {
@@ -234,28 +235,68 @@ describe("Gotify Notification Strategy", () => {
     });
 
     it("refuses redirects so a 302 to a blocked host is not followed", async () => {
-      let targetHit = false;
-      const fetchSpy = spyOn(globalThis, "fetch").mockImplementation((async (
-        _url: RequestInfo | URL,
-        init?: RequestInit,
-      ) => {
-        if (init?.redirect === "error") {
-          throw new TypeError("unexpected redirect");
-        }
-        targetHit = true;
-        return new Response(null, { status: 200 });
-      }) as unknown as typeof fetch);
-      try {
-        const result = await gotifyStrategy.send(
-          makeContext("https://93.184.216.34"),
-        );
-        expect(result.success).toBe(false);
-        expect(targetHit).toBe(false);
-        const init = fetchSpy.mock.calls[0]?.[1] as RequestInit | undefined;
-        expect(init?.redirect).toBe("error");
-      } finally {
-        fetchSpy.mockRestore();
-      }
+      const requested: string[] = [];
+      const strategy = createGotifyStrategy({
+        egress: {
+          fetchImpl: (async (url: RequestInfo | URL) => {
+            requested.push(String(url));
+            return new Response(null, {
+              status: 302,
+              headers: { Location: "http://169.254.169.254/latest/meta-data" },
+            });
+          }) as unknown as typeof fetch,
+        },
+      });
+      // A public IP literal passes the pre-flight (no DNS, not in a denied range).
+      const result = await strategy.send(makeContext("https://93.184.216.34"));
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("redirect");
+      // Only the original target was requested; the Location was never followed.
+      expect(requested).toHaveLength(1);
+      expect(requested[0]).toContain("93.184.216.34");
+    });
+
+    it("never delivers when the host rebinds to an internal address after the pre-flight", async () => {
+      let delivered = false;
+      let lookups = 0;
+      const strategy = createGotifyStrategy({
+        egress: {
+          // Public to the pre-flight, cloud metadata to the delivery resolve.
+          lookupFn: async () => {
+            lookups++;
+            const address = lookups === 1 ? "93.184.216.34" : "169.254.169.254";
+            return [{ address, family: 4 }];
+          },
+          fetchImpl: (async () => {
+            delivered = true;
+            return new Response(null, { status: 204 });
+          }) as unknown as typeof fetch,
+        },
+      });
+      const result = await strategy.send(
+        makeContext("https://rebind.example"),
+      );
+      expect(result.success).toBe(false);
+      expect(delivered).toBe(false);
+      expect(lookups).toBe(2);
+    });
+
+    it("delivers a POST through the guarded egress", async () => {
+      let method: string | undefined;
+      const strategy = createGotifyStrategy({
+        egress: {
+          lookupFn: async () => [{ address: "93.184.216.34", family: 4 }],
+          fetchImpl: (async (_url: RequestInfo | URL, init?: RequestInit) => {
+            method = init?.method;
+            return new Response(JSON.stringify({ id: 7 }), { status: 200 });
+          }) as unknown as typeof fetch,
+        },
+      });
+      const result = await strategy.send(
+        makeContext("https://hooks.example.com"),
+      );
+      expect(result.success).toBe(true);
+      expect(method).toBe("POST");
     });
   });
 });

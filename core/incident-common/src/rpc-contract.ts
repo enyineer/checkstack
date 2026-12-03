@@ -215,6 +215,10 @@ export const incidentContract = {
     // Object-scoped: gate on the incident's OWN grant via the `id` input.
     // Overrides the rule's `idParam: "systemId"` (G9 bug — no `systemId` here).
     instanceAccess: { idParam: "id" },
+    accessNote: {
+      summary:
+        "systems newly added via `systemIds` require MANAGE on each added catalog system (the create.parent rule), unless the caller holds the global manage rule; already-attached systems need no extra check.",
+    },
   })
     .route({ method: "PATCH" })
     .input(UpdateIncidentInputSchema)

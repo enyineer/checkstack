@@ -78,6 +78,11 @@ mock.module(coreServicesPath, () => ({
       }: {
         objectIds: string[];
       }) => objectIds,
+      filterPublicObjectIds: async ({
+        objectIds,
+      }: {
+        objectIds: string[];
+      }) => objectIds,
     }));
 
     // Register mock fetch factory

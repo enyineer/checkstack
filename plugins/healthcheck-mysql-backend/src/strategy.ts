@@ -16,8 +16,10 @@ import {
   configString,
   configSecret,
   configNumber,
+  configBoolean,
   type ConnectedClient,
   type TransportTimings,
+  type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
 } from "@checkstack/backend-api";
@@ -47,10 +49,10 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable - see
   // assertNoSecretTemplatableConflict).
-  host: configString({ "x-templatable": true }).describe(
+  host: configString({ "x-templatable": true, "x-destination": true }).describe(
     "MySQL server hostname. Supports templating, e.g. {{ environment.host }}",
   ),
-  port: configNumber({})
+  port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
@@ -63,6 +65,17 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
     "Database user. Supports templating, e.g. {{ environment.user }}",
   ),
   password: configSecret({ id: "password" }).describe("Database password"),
+  ssl: configBoolean({}).default(false).describe("Use SSL/TLS connection"),
+  sslRejectUnauthorized: configBoolean({})
+    .default(false)
+    .describe(
+      "Verify the server's TLS certificate (only applies when SSL is enabled). Off by default; turn it on to reject self-signed / untrusted certificates.",
+    ),
+  sslCa: configString({ "x-editor-types": ["raw"] })
+    .optional()
+    .describe(
+      "Optional PEM-encoded CA certificate(s) used to verify the server certificate when SSL verification is enabled (e.g. a private CA).",
+    ),
 });
 
 export type MysqlConfig = z.infer<typeof mysqlConfigSchema>;
@@ -171,6 +184,34 @@ interface DbQueryResult {
   rowCount: number;
 }
 
+/** TLS options handed to the MySQL driver when SSL is enabled. */
+export interface MysqlSslOptions {
+  rejectUnauthorized: boolean;
+  ca?: string;
+}
+
+/**
+ * Map the SSL config fields to the driver's `ssl` option. SSL off (the
+ * default, i.e. every config stored before this option existed) =>
+ * `undefined`, a plain connection exactly as before.
+ */
+export function buildMysqlSslOptions({
+  ssl,
+  sslRejectUnauthorized,
+  sslCa,
+}: {
+  ssl?: boolean;
+  sslRejectUnauthorized?: boolean;
+  sslCa?: string;
+}): MysqlSslOptions | undefined {
+  if (!ssl) return undefined;
+  const ca = sslCa?.trim();
+  return {
+    rejectUnauthorized: sslRejectUnauthorized ?? false,
+    ...(ca ? { ca } : {}),
+  };
+}
+
 interface DbConnection {
   query(sql: string): Promise<DbQueryResult>;
   end(): Promise<void>;
@@ -184,6 +225,9 @@ export interface DbClient {
     user: string;
     password: string;
     connectTimeout: number;
+    /** Per-query timeout (ms); the query is aborted when it elapses. */
+    queryTimeout?: number;
+    ssl?: MysqlSslOptions;
   }): Promise<DbConnection>;
 }
 
@@ -197,11 +241,15 @@ const defaultDbClient: DbClient = {
       user: config.user,
       password: config.password,
       connectTimeout: config.connectTimeout,
+      ...(config.ssl ? { ssl: config.ssl } : {}),
     });
 
     return {
       async query(sql: string): Promise<DbQueryResult> {
-        const [rows] = await connection.execute(sql);
+        const [rows] =
+          config.queryTimeout === undefined
+            ? await connection.execute(sql)
+            : await connection.execute({ sql, timeout: config.queryTimeout });
         return { rowCount: Array.isArray(rows) ? rows.length : 0 };
       },
       async end() {
@@ -290,6 +338,7 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
 
   async createClient(
     config: MysqlConfigInput,
+    options?: HealthCheckClientOptions,
   ): Promise<ConnectedClient<MysqlTransportClient>> {
     const validatedConfig = this.config.validate(config);
 
@@ -316,6 +365,11 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
       );
     }
 
+    const ssl = buildMysqlSslOptions({
+      ssl: validatedConfig.ssl,
+      sslRejectUnauthorized: validatedConfig.sslRejectUnauthorized,
+      sslCa: validatedConfig.sslCa,
+    });
     const connectStart = performance.now();
     const connection = await this.dbClient.connect({
       host: rendered.data.host,
@@ -324,6 +378,29 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
       user: rendered.data.user,
       password: validatedConfig.password,
       connectTimeout: validatedConfig.timeout,
+      // Bound each query by the check timeout so a slow query cannot outlive
+      // the run.
+      queryTimeout: validatedConfig.timeout,
+      ...(ssl ? { ssl } : {}),
+    });
+
+    // The executor aborts the signal when the run's hard timeout fires: close
+    // the connection so the server session is released immediately.
+    let closed = false;
+    const closeConnection = () => {
+      if (closed) return;
+      closed = true;
+      options?.signal?.removeEventListener("abort", closeConnection);
+      connection.end().catch(() => {
+        // Ignore close errors
+      });
+    };
+    if (options?.signal?.aborted) {
+      closeConnection();
+      throw new Error("MySQL connection aborted (run timed out)");
+    }
+    options?.signal?.addEventListener("abort", closeConnection, {
+      once: true,
     });
     const timings: TransportTimings = {
       connectMs: Math.max(0, Math.round(performance.now() - connectStart)),
@@ -351,11 +428,7 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
     return {
       client,
       timings,
-      close: () => {
-        connection.end().catch(() => {
-          // Ignore close errors
-        });
-      },
+      close: closeConnection,
     };
   }
 }

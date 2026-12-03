@@ -106,6 +106,14 @@ const UpsertExternalUserInputSchema = z.object({
   syncRoles: z.array(z.string()).optional(),
   /** All role IDs that are managed by directory mappings (used to remove roles when user leaves groups) */
   managedRoleIds: z.array(z.string()).optional(),
+  /**
+   * Whether a login whose email matches an EXISTING user that has no account
+   * for this provider may be linked to that user. Strategies expose this as a
+   * per-strategy setting (`linkExistingAccountsByEmail`). Omitted = `true`
+   * (the historical behavior) so third-party strategies keep working; the
+   * built-in LDAP / SAML strategies always pass their configured value.
+   */
+  linkExistingAccountsByEmail: z.boolean().optional(),
 });
 
 const UpsertExternalUserOutputSchema = z.object({
@@ -272,6 +280,12 @@ export const authContract = {
     operationType: "query",
     userType: "user",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
+    accessNote: {
+      summary:
+        "a global `auth.teams.read` holder resolves any id; anyone else only " +
+        "gets names for resources granted to a team they are a member or " +
+        "manager of (other ids are omitted).",
+    },
   })
     .input(
       z.object({
@@ -466,6 +480,8 @@ export const authContract = {
     operationType: "query",
     userType: "service",
     access: [],
+    // Identity lookup for external auth strategies only.
+    serviceScope: ["auth-*"],
   })
     .input(FindUserByEmailInputSchema)
     .output(FindUserByEmailOutputSchema),
@@ -483,6 +499,8 @@ export const authContract = {
     operationType: "mutation",
     userType: "service",
     access: [],
+    // Mints a login session for ANY user id: only auth strategies may call it.
+    serviceScope: ["auth-*"],
   })
     .input(CreateSessionInputSchema)
     .output(z.object({ sessionId: z.string(), setCookies: z.array(z.string()) })),
@@ -491,6 +509,9 @@ export const authContract = {
     operationType: "query",
     userType: "service",
     access: [],
+    // Exactly the plugins that resolve user contact details today (auth
+    // strategies, catalog contacts, incident / maintenance notifications).
+    serviceScope: ["auth-*", "catalog", "incident", "maintenance"],
   })
     .input(z.object({ userId: z.string() }))
     .output(
@@ -1194,6 +1215,19 @@ export const authContract = {
     )
     .output(z.array(z.string())),
 
+  // Every TEAM-PRIVATE object id of one type (objects carrying the privacy
+  // marker). Backs the anonymous privacy filter (`AuthService.
+  // filterPublicObjectIds`): an anonymous caller holds no team grants, so a
+  // private object is never visible to it. Cached per type on the shared
+  // platform cache and invalidated on every privacy change.
+  listPrivateObjectIds: proc({
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(z.object({ objectType: z.string() }))
+    .output(z.array(z.string())),
+
   // Delete every tuple for an object (called when a resource is deleted, to
   // clean up its grants). Replaces deleteResourceGrants.
   deleteObjectRelations: proc({
@@ -1306,7 +1340,62 @@ export const authContract = {
     operationType: "query",
     userType: "service",
     access: [],
-  }).output(z.object({ config: z.record(z.string(), z.unknown()) })),
+  }).output(
+    z.object({
+      config: z.record(z.string(), z.unknown()),
+      /**
+       * Whether the calling strategy is enabled (the admin's Authentication
+       * Settings toggle). A strategy MUST refuse to mint sessions when false.
+       */
+      enabled: z.boolean(),
+    }),
+  ),
+
+  /**
+   * Per-subject login throttle for auth strategies that verify credentials
+   * themselves (e.g. LDAP). Read-only: reports whether the subject (e.g. a
+   * username) is currently locked out by too many recent FAILED attempts. The
+   * counter is shared (Postgres), so the cap holds across every pod.
+   */
+  checkLoginThrottle: proc({
+    operationType: "query",
+    userType: "service",
+    access: [],
+    serviceScope: ["auth-*"],
+  })
+    .input(z.object({ subject: z.string().min(1).max(512) }))
+    .output(z.object({ allowed: z.boolean() })),
+
+  /** Record one FAILED login attempt for a subject (see `checkLoginThrottle`). */
+  recordLoginFailure: proc({
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+    serviceScope: ["auth-*"],
+  })
+    .input(z.object({ subject: z.string().min(1).max(512) }))
+    .output(z.object({ allowed: z.boolean() })),
+
+  /**
+   * Atomically mark a one-time identifier (e.g. a SAML assertion fingerprint)
+   * as consumed until `expiresAt`. Returns `firstUse: false` when the same id
+   * was already consumed and has not expired yet - i.e. a replay. Backed by a
+   * shared Postgres table, so a replay is detected across every pod. Ids are
+   * namespaced per calling plugin.
+   */
+  consumeOneTimeId: proc({
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+    serviceScope: ["auth-*"],
+  })
+    .input(
+      z.object({
+        id: z.string().min(1).max(512),
+        expiresAt: z.coerce.date(),
+      }),
+    )
+    .output(z.object({ firstUse: z.boolean() })),
 };
 
 // Export contract type

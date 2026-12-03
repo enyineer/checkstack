@@ -56,6 +56,18 @@ against the stored bcrypt hash:
 - On failure (or any non-`authenticate` first message) it replies with
   `auth_failed` and closes the socket. The client does **not** reconnect on
   `auth_failed` - wrong credentials are terminal.
+- A `clientId` that is not a uuid is rejected with `auth_failed` without a
+  database lookup (the decoy bcrypt verify still runs, so timing is unchanged).
+- Each socket gets exactly one token verification: frames queued behind a
+  failed attempt are ignored, and extra `authenticate` frames sent while a
+  verification is in flight are dropped.
+- A socket that has not authenticated within 30 seconds
+  (`SATELLITE_AUTH_DEADLINE_MS`) receives `auth_failed`
+  (`Authentication timed out`) and is closed. A real satellite sends
+  `authenticate` as its first frame, so this only affects idle or abusive
+  clients.
+- An error while handling any frame is logged and never escapes the socket
+  callback; before authentication it is answered with `auth_failed`.
 
 ## The assignment dispatch contract
 

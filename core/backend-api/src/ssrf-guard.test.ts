@@ -54,6 +54,78 @@ describe("CIDR matching", () => {
   });
 });
 
+describe("IPv6 addresses embedding a denied IPv4", () => {
+  const v4Deny = ["169.254.0.0/16", "127.0.0.0/8", "10.0.0.0/8"];
+
+  // Each of these spells a denied IPv4 target in an IPv6 form; all of them
+  // used to slip past the v4 deny ranges because a v6 address never matched a
+  // v4 CIDR.
+  const smuggled: Array<[string, string]> = [
+    ["::ffff:169.254.169.254", "169.254.0.0/16"], // mapped, dotted tail
+    ["::ffff:a9fe:a9fe", "169.254.0.0/16"], // mapped, hex (WHATWG-normalized)
+    ["::ffff:7f00:1", "127.0.0.0/8"], // mapped loopback
+    ["0:0:0:0:0:ffff:7f00:1", "127.0.0.0/8"], // mapped, uncompressed
+    ["::ffff:0:a9fe:a9fe", "169.254.0.0/16"], // SIIT translated
+    ["::7f00:1", "127.0.0.0/8"], // IPv4-compatible (deprecated)
+    ["::169.254.169.254", "169.254.0.0/16"], // IPv4-compatible, dotted
+    ["64:ff9b::a9fe:a9fe", "169.254.0.0/16"], // NAT64 well-known prefix
+    ["64:ff9b::169.254.169.254", "169.254.0.0/16"], // NAT64, dotted
+    ["64:ff9b:1::a9fe:a9fe", "169.254.0.0/16"], // NAT64 local-use prefix
+    ["2002:a9fe:a9fe::", "169.254.0.0/16"], // 6to4
+    ["2002:a00:1::1", "10.0.0.0/8"], // 6to4 to RFC1918
+    // Teredo: client 169.254.169.254 obfuscated (xor 0xffffffff) in low 32.
+    ["2001:0:4136:e378:8000:63bf:5601:5601", "169.254.0.0/16"],
+  ];
+
+  for (const [ip, expected] of smuggled) {
+    it(`blocks ${ip} via its embedded IPv4 (${expected})`, () => {
+      expect(findBlockingCidr(ip, v4Deny)).toBe(expected);
+    });
+  }
+
+  it("blocks the hex-mapped metadata IP with the DEFAULT denylist", () => {
+    expect(
+      findBlockingCidr("::ffff:a9fe:a9fe", DEFAULT_EGRESS_DENY_CIDRS),
+    ).toBe("169.254.0.0/16");
+    expect(
+      findBlockingCidr("64:ff9b::a9fe:a9fe", DEFAULT_EGRESS_DENY_CIDRS),
+    ).toBe("169.254.0.0/16");
+  });
+
+  it("still matches the IPv6 form against v6 ranges", () => {
+    expect(findBlockingCidr("::ffff:a9fe:a9fe", ["::ffff:0:0/96"])).toBe(
+      "::ffff:0:0/96",
+    );
+  });
+
+  it("does not over-block: embedded public IPv4 and plain IPv6 stay allowed", () => {
+    expect(findBlockingCidr("::ffff:8.8.8.8", v4Deny)).toBeNull();
+    expect(findBlockingCidr("64:ff9b::808:808", v4Deny)).toBeNull();
+    expect(findBlockingCidr("2002:808:808::1", v4Deny)).toBeNull();
+    expect(findBlockingCidr("2001:4860:4860::8888", v4Deny)).toBeNull();
+    // `::` and `::1` are IPv6 special addresses, not embedded IPv4.
+    expect(findBlockingCidr("::1", ["0.0.0.0/8"])).toBeNull();
+    expect(findBlockingCidr("::", ["0.0.0.0/8"])).toBeNull();
+  });
+
+  it("rejects a hostname that resolves to a hex-mapped metadata IP", async () => {
+    await expect(
+      resolveAndValidateHost({
+        host: "evil.example",
+        lookupFn: async () => [{ address: "::ffff:a9fe:a9fe", family: 6 }],
+      }),
+    ).rejects.toBeInstanceOf(SsrfBlockedError);
+  });
+
+  it("rejects a bracketed mapped-IPv6 literal (WHATWG URL hostname form)", async () => {
+    const { hostname } = new URL("http://[::ffff:169.254.169.254]/");
+    expect(hostname).toBe("[::ffff:a9fe:a9fe]");
+    await expect(
+      resolveAndValidateHost({ host: hostname }),
+    ).rejects.toBeInstanceOf(SsrfBlockedError);
+  });
+});
+
 describe("resolveAndValidateHost", () => {
   it("rejects a bare metadata IP literal", async () => {
     await expect(

@@ -5,10 +5,11 @@
  * Registered as HTTP handlers at `/api/notification/oauth/{strategyId}/callback`.
  */
 
-import type {
-  NotificationStrategyRegistry,
-  ConfigService,
-  Logger,
+import {
+  verifyOAuthState,
+  type NotificationStrategyRegistry,
+  type ConfigService,
+  type Logger,
 } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
@@ -21,6 +22,24 @@ export interface OAuthCallbackDeps {
   strategyRegistry: NotificationStrategyRegistry;
   baseUrl: string;
   logger: Logger;
+  /**
+   * Resolve the id of the principal authenticated on the callback request (the
+   * browser's session cookie rides along on the top-level redirect). When it
+   * resolves to an id, it MUST equal the user the signed state was minted
+   * for. Optional so existing test setups keep working; production wires it.
+   */
+  getRequestUserId?: (req: Request) => Promise<string | undefined>;
+}
+
+/** Default post-link landing page. */
+export const NOTIFICATION_OAUTH_DEFAULT_RETURN_URL = "/notification/settings";
+
+/**
+ * The signed-state `purpose` for a notification strategy's OAuth flow. Binds a
+ * state to ONE strategy so it cannot be replayed against another.
+ */
+export function notificationOAuthStatePurpose(strategyId: string): string {
+  return `notification-oauth:${strategyId}`;
 }
 
 /**
@@ -32,7 +51,14 @@ export interface OAuthCallbackDeps {
 export function createOAuthCallbackHandler(
   deps: OAuthCallbackDeps
 ): (req: Request) => Promise<Response> {
-  const { db, configService, strategyRegistry, baseUrl, logger } = deps;
+  const {
+    db,
+    configService,
+    strategyRegistry,
+    baseUrl,
+    logger,
+    getRequestUserId,
+  } = deps;
 
   const strategyService = createStrategyService({
     db,
@@ -97,23 +123,48 @@ export function createOAuthCallbackHandler(
       );
     }
 
-    // Decode state
-    let stateData: { userId: string; returnUrl: string };
-    try {
-      const decoded = atob(state);
-      stateData = JSON.parse(decoded);
-    } catch {
+    // Verify the signed state: authentic, unexpired, minted for THIS
+    // strategy. The legacy unsigned base64 format is rejected (an in-flight
+    // flow started before the upgrade simply has to be restarted once).
+    const stateData = verifyOAuthState({
+      state,
+      purpose: notificationOAuthStatePurpose(strategyId),
+      defaultReturnUrl: NOTIFICATION_OAUTH_DEFAULT_RETURN_URL,
+    });
+    if (!stateData) {
       return Response.redirect(
-        `${baseUrl}/notification/settings?error=${encodeURIComponent(
-          "Invalid state parameter"
+        `${baseUrl}${NOTIFICATION_OAUTH_DEFAULT_RETURN_URL}?error=${encodeURIComponent(
+          "Invalid or expired state parameter. Please start linking again."
         )}`,
         302
       );
     }
 
-    const { userId, returnUrl } = stateData;
-    const defaultReturnUrl = "/notification/settings";
-    const finalReturnUrl = returnUrl || defaultReturnUrl;
+    // `returnUrl` is already sanitized to a same-site relative path.
+    const { userId, returnUrl: finalReturnUrl } = stateData;
+
+    // When the request carries a session, it must be the user the flow was
+    // started for: otherwise someone is completing a flow in a different
+    // user's browser (account-linking CSRF).
+    if (getRequestUserId) {
+      let sessionUserId: string | undefined;
+      try {
+        sessionUserId = await getRequestUserId(req);
+      } catch {
+        sessionUserId = undefined;
+      }
+      if (sessionUserId !== undefined && sessionUserId !== userId) {
+        logger.warn(
+          `OAuth callback for ${strategyId} rejected: session user does not match the signed state`
+        );
+        return Response.redirect(
+          `${baseUrl}${finalReturnUrl}?error=${encodeURIComponent(
+            "This link was started by a different user. Please start linking again."
+          )}`,
+          302
+        );
+      }
+    }
 
     try {
       // Get strategy config to pass to OAuth functions

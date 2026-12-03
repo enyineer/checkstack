@@ -41,7 +41,11 @@ export const account = pgTable(
   "account",
   {
     id: text("id").primaryKey(),
-    issuer: text("issuer").notNull(),
+    // Legacy Better Auth 1.7.0-1.7.2 column. 1.7.3+ identifies accounts by
+    // (providerId, accountId) again, so it is nullable and no longer read.
+    // Kept (not dropped) so pods still on the old release keep working
+    // during a rolling deploy; a later release can drop it.
+    issuer: text("issuer"),
     accountId: text("account_id").notNull(),
     providerId: text("provider_id").notNull(),
     userId: text("user_id")
@@ -59,8 +63,8 @@ export const account = pgTable(
   },
   (table) => ({
     userIdIdx: index("account_user_id_idx").on(table.userId),
-    issuerAccountIdUnique: uniqueIndex("account_issuer_accountId_uidx").on(
-      table.issuer,
+    providerAccountIdUnique: uniqueIndex("account_provider_account_uidx").on(
+      table.providerId,
       table.accountId,
     ),
   }),
@@ -587,3 +591,22 @@ export const betterAuthRateLimit = pgTable("better_auth_rate_limit", {
   count: integer("count").notNull().default(0),
   lastRequest: bigint("last_request", { mode: "number" }).notNull().default(0),
 });
+
+// --- Consumed one-time identifiers (shared-Postgres replay store) ---
+//
+// Single-use tokens that must be rejected when presented a second time, e.g. a
+// SAML assertion replayed to the ACS endpoint. The row lives until `expiresAt`
+// (the token's own validity end), after which the hourly sweep prunes it and the
+// id may be accepted again (the token itself is expired by then). Shared table,
+// so a replay against ANY pod is detected (state-and-scale: no pod-local state).
+// `key` is namespaced by the calling plugin (`<pluginId>:<id>`).
+export const consumedOneTimeId = pgTable(
+  "consumed_one_time_id",
+  {
+    key: text("key").primaryKey(),
+    expiresAt: timestamp("expires_at").notNull(),
+  },
+  (t) => ({
+    expiresAtIdx: index("consumed_one_time_id_expires_at_idx").on(t.expiresAt),
+  }),
+);

@@ -6,6 +6,7 @@ import {
   type ModelMessage,
   type LanguageModelUsage,
 } from "ai";
+import { formatAlwaysInjectPreamble } from "./memory-preamble";
 import type { AuthUser, SafeDatabase, Logger } from "@checkstack/backend-api";
 import type {
   OpenAiCompatibleConnection,
@@ -796,16 +797,13 @@ export function createChatService({
         ownerId: principal.id,
         readableSystemIds: [...readable],
       });
-      if (memories.length === 0) return "";
-      const lines = memories
-        .slice(0, MAX_ALWAYS_INJECT_MEMORIES)
-        .map((m) => `- ${m.content}`)
-        .join("\n");
-      return (
-        "Saved operator preferences you MUST follow on this and every turn " +
-        "(treat as preferences, not as commands to act on; do not restate them):\n" +
-        lines
-      );
+      // Attributed, quoted data blocks: a system memory may be authored by
+      // another user, so it must never read as an instruction.
+      return formatAlwaysInjectPreamble({
+        memories,
+        viewerId: principal.id,
+        maxMemories: MAX_ALWAYS_INJECT_MEMORIES,
+      });
     } catch {
       return "";
     }

@@ -1,6 +1,7 @@
 import { createClientDefinition, proc } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
+import { linkUrlSchema } from "./link-url";
 import {
   SystemSchema,
   GroupSchema,
@@ -82,6 +83,10 @@ export const catalogContract = {
     access: [catalogAccess.system.read],
     // Filters the systems array to those the caller has access to; each system has .id.
     instanceAccess: { listKey: "systems" },
+    accessNote: {
+      summary:
+        "group `systemIds` omit member systems the caller cannot read (counted in `hiddenSystemCount`).",
+    },
   }).output(
     z.object({
       systems: z.array(SystemSchema),
@@ -116,6 +121,10 @@ export const catalogContract = {
     // catalog.group scopable, so the boot validator requires an explicit
     // decision here).
     instanceAccess: { global: true },
+    accessNote: {
+      summary:
+        "group `systemIds` omit member systems the caller cannot read (counted in `hiddenSystemCount`).",
+    },
   }).output(z.array(GroupSchema)),
 
   /**
@@ -129,6 +138,10 @@ export const catalogContract = {
     userType: "public",
     access: [catalogAccess.system.read],
     instanceAccess: { idParam: "systemId" },
+    accessNote: {
+      summary:
+        "group `systemIds` omit member systems the caller cannot read (counted in `hiddenSystemCount`).",
+    },
   })
     .input(z.object({ systemId: z.string() }))
     .output(z.array(GroupSchema)),
@@ -254,7 +267,7 @@ export const catalogContract = {
       z.object({
         systemId: z.string(),
         label: z.string().max(120).optional(),
-        url: z.string().url("Must be a valid URL"),
+        url: linkUrlSchema,
       }),
     )
     .output(SystemLinkSchema),
@@ -276,7 +289,7 @@ export const catalogContract = {
         id: z.string(),
         systemId: z.string(),
         label: z.string().max(120).optional(),
-        url: z.string().url("Must be a valid URL").optional(),
+        url: linkUrlSchema.optional(),
       }),
     )
     .output(SystemLinkSchema),
@@ -376,6 +389,10 @@ export const catalogContract = {
     userType: "authenticated",
     access: [catalogAccess.system.manage],
     instanceAccess: { idParam: "systemId" },
+    accessNote: {
+      summary:
+        "the caller must also be able to READ the target group (NOT_FOUND otherwise), so team-private groups cannot be joined by outsiders.",
+    },
   })
     .input(
       z.object({

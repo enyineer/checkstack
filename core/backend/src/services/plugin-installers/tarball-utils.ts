@@ -1,4 +1,3 @@
-import { Readable } from "node:stream";
 import {
   installPackageMetadataSchema,
   pluginBundleManifestSchema,
@@ -6,18 +5,12 @@ import {
   type PluginBundleManifest,
 } from "@checkstack/common";
 
-// `tar` 7.x eagerly destructures `O_CREAT` from `fs.constants` at module
-// evaluation time. When Bun's test runner mocks other node modules first
-// (via `mock.module(...)` in test-preload), the fs.constants lookup can
-// race that mock chain and yield `null`, producing
-// "Cannot destructure property 'O_CREAT' from null or undefined value".
-//
-// Importing tar lazily (only when readTarEntries is actually invoked)
-// pushes the destructure past the mock-chain settle point, so the lib
-// loads cleanly. In production this adds one async resolve on first use.
-async function getTarParser(): Promise<typeof import("tar").Parser> {
+// Import tar lazily (only when readTarEntries is actually invoked) so the
+// module loads after Bun's test-preload mock chain has settled; in production
+// this adds one async resolve on first use.
+async function getTarEntries(): Promise<typeof import("tar").entries> {
   const mod = await import("tar");
-  return mod.Parser;
+  return mod.entries;
 }
 
 /**
@@ -44,36 +37,17 @@ export async function readTarEntries(
     );
   }
 
-  const entries: Array<{ path: string; bytes: Uint8Array }> = [];
-  const Parser = await getTarParser();
+  const result: Array<{ path: string; bytes: Uint8Array }> = [];
+  const entries = await getTarEntries();
 
-  await new Promise<void>((resolve, reject) => {
-    const parser = new Parser({
-      strict: false,
-      onReadEntry: (entry) => {
-        if (entry.type !== "File" && entry.type !== "OldFile") {
-          entry.resume();
-          return;
-        }
-        const chunks: Buffer[] = [];
-        entry.on("data", (chunk: Buffer) => chunks.push(chunk));
-        entry.on("end", () => {
-          entries.push({
-            path: entry.path,
-            bytes: new Uint8Array(Buffer.concat(chunks)),
-          });
-        });
-        entry.on("error", reject);
-      },
-    });
+  // `entries()` detects gzip itself and caps the decompression ratio, so a
+  // small compressed bomb cannot expand without bound.
+  for await (const entry of entries(tarball, { strict: false })) {
+    if (entry.type !== "File" && entry.type !== "OldFile") continue;
+    result.push({ path: entry.path, bytes: await entry.bytes() });
+  }
 
-    parser.on("end", resolve);
-    parser.on("error", reject);
-
-    Readable.from(Buffer.from(tarball)).pipe(parser);
-  });
-
-  return entries;
+  return result;
 }
 
 /**

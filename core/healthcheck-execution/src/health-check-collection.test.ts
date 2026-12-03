@@ -1,4 +1,4 @@
-import { describe, expect, test, mock } from "bun:test";
+import { describe, expect, test, mock, spyOn } from "bun:test";
 import { z } from "zod";
 
 import { configString } from "@checkstack/backend-api";
@@ -342,5 +342,134 @@ describe("runHealthCheckCollection", () => {
     expect(outcome.errorMessage).toContain("timeout");
     // The client was built before the hang, so it is reported connected.
     expect(outcome.connected).toBe(true);
+  });
+
+  test("clears the timeout timer once the work settles (no dangling timer)", async () => {
+    const { strategy } = makeStrategy();
+    const { registered } = makeCollector();
+    const clearSpy = spyOn(globalThis, "clearTimeout");
+    try {
+      const outcome = await runHealthCheckCollection<Entry>({
+        strategy,
+        strategyConfig: { url: "https://x" },
+        collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+        runContext,
+        pluginId: "http",
+        logger: silentLogger,
+        timeoutMs: 60_000,
+        hooks: passthroughHooks(registered),
+      });
+      expect(outcome.hasCollectorError).toBe(false);
+      expect(clearSpy).toHaveBeenCalled();
+    } finally {
+      clearSpy.mockRestore();
+    }
+  });
+
+  test("passes an AbortSignal to createClient and the collector, and aborts it on timeout", async () => {
+    let clientSignal: AbortSignal | undefined;
+    let collectorSignal: AbortSignal | undefined;
+    const strategy = {
+      id: "http",
+      config: { schema: z.object({ url: configString({}) }) },
+      createClient: mock(
+        async (_config: unknown, options?: { signal?: AbortSignal }) => {
+          clientSignal = options?.signal;
+          return { client: {}, close: () => {} };
+        },
+      ),
+    } as unknown as HealthCheckStrategy;
+    const { registered } = makeCollector();
+    (
+      registered.collector as unknown as {
+        execute: (p: { signal?: AbortSignal }) => Promise<unknown>;
+      }
+    ).execute = (params) => {
+      collectorSignal = params.signal;
+      return new Promise(() => {}); // hangs until the timeout fires
+    };
+
+    const outcome = await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { url: "https://x" },
+      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      timeoutMs: 20,
+      hooks: passthroughHooks(registered),
+    });
+
+    expect(outcome.aborted).toBe(true);
+    expect(clientSignal).toBeDefined();
+    expect(collectorSignal).toBe(clientSignal);
+    expect(clientSignal?.aborted).toBe(true);
+  });
+
+  test("does not abort the signal on a successful run", async () => {
+    let clientSignal: AbortSignal | undefined;
+    const strategy = {
+      id: "http",
+      config: { schema: z.object({ url: configString({}) }) },
+      createClient: async (
+        _config: unknown,
+        options?: { signal?: AbortSignal },
+      ) => {
+        clientSignal = options?.signal;
+        return { client: {}, close: () => {} };
+      },
+    } as unknown as HealthCheckStrategy;
+    const { registered } = makeCollector();
+
+    await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { url: "https://x" },
+      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      timeoutMs: 60_000,
+      hooks: passthroughHooks(registered),
+    });
+
+    expect(clientSignal?.aborted).toBe(false);
+  });
+
+  test("closes a client whose build completes AFTER the timeout fired", async () => {
+    let closed = 0;
+    let finishBuild: (() => void) | undefined;
+    const strategy = {
+      id: "http",
+      config: { schema: z.object({ url: configString({}) }) },
+      createClient: () =>
+        new Promise((resolve) => {
+          finishBuild = () =>
+            resolve({
+              client: {},
+              close: () => {
+                closed += 1;
+              },
+            });
+        }),
+    } as unknown as HealthCheckStrategy;
+    const { registered } = makeCollector();
+
+    const outcome = await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { url: "https://x" },
+      collectors: [],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      timeoutMs: 20,
+      hooks: passthroughHooks(registered),
+    });
+
+    expect(outcome.aborted).toBe(true);
+    expect(outcome.connected).toBe(false);
+    expect(closed).toBe(0);
+    finishBuild?.();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(closed).toBe(1);
   });
 });

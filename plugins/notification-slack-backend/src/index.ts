@@ -12,7 +12,9 @@ import {
 import {
   notificationStrategyExtensionPoint,
   postJson,
+  createWebhookFetch,
   validateWebhookUrl,
+  type WebhookEgressOptions,
   IMPORTANCE_EMOJI,
   renderSubjectsAsMarkdown,
 } from "@checkstack/notification-backend";
@@ -162,74 +164,90 @@ function buildSlackPayload(options: SlackBlockOptions): SlackPayload {
 
 /**
  * Slack notification strategy using incoming webhooks.
+ *
+ * `egress` is a test seam: production passes nothing (real DNS + the pinned
+ * transport); tests inject a DNS / `fetch` stub so they never touch the network.
  */
-const slackStrategy: NotificationStrategy<SlackConfig, SlackUserConfig> = {
-  id: "slack",
-  displayName: "Slack",
-  description: "Send notifications via Slack incoming webhooks",
-  icon: "Hash",
+function createSlackStrategy({
+  egress = {},
+}: {
+  egress?: WebhookEgressOptions;
+} = {}): NotificationStrategy<SlackConfig, SlackUserConfig> {
+  return {
+    id: "slack",
+    displayName: "Slack",
+    description: "Send notifications via Slack incoming webhooks",
+    icon: "Hash",
 
-  config: new Versioned({
-    version: 1,
-    schema: slackConfigSchemaV1,
-  }),
+    config: new Versioned({
+      version: 1,
+      schema: slackConfigSchemaV1,
+    }),
 
-  // User-config resolution - users enter their webhook URL
-  contactResolution: { type: "user-config", field: "webhookUrl" },
+    // User-config resolution - users enter their webhook URL
+    contactResolution: { type: "user-config", field: "webhookUrl" },
 
-  userConfig: new Versioned({
-    version: 1,
-    schema: slackUserConfigSchema,
-  }),
+    userConfig: new Versioned({
+      version: 1,
+      schema: slackUserConfigSchema,
+    }),
 
-  adminInstructions,
-  userInstructions,
+    adminInstructions,
+    userInstructions,
 
-  async send(
-    context: NotificationSendContext<SlackConfig, SlackUserConfig>,
-  ): Promise<NotificationDeliveryResult> {
-    const { userConfig, notification, logger } = context;
+    async send(
+      context: NotificationSendContext<SlackConfig, SlackUserConfig>,
+    ): Promise<NotificationDeliveryResult> {
+      const { userConfig, notification, logger } = context;
 
-    if (!userConfig?.webhookUrl) {
-      return {
-        success: false,
-        error: "User has not configured their Slack webhook URL",
-      };
-    }
+      if (!userConfig?.webhookUrl) {
+        return {
+          success: false,
+          error: "User has not configured their Slack webhook URL",
+        };
+      }
 
-    // SSRF guard: the webhook URL is user-supplied. Reject it up front if it
-    // resolves to an internal/reserved address, and refuse redirects below so a
-    // receiver cannot 3xx us at an internal host past this pre-flight.
-    const validation = await validateWebhookUrl({ url: userConfig.webhookUrl });
-    if (!validation.ok) {
-      logger.warn(
-        `Blocked Slack delivery to ${userConfig.webhookUrl}: ${validation.error}`,
-      );
-      return { success: false, error: validation.error };
-    }
+      // SSRF guard: the webhook URL is user-supplied. Reject it up front if it
+      // resolves to an internal/reserved address, and refuse redirects below so a
+      // receiver cannot 3xx us at an internal host past this pre-flight.
+      const validation = await validateWebhookUrl({
+        url: userConfig.webhookUrl,
+        lookupFn: egress.lookupFn,
+      });
+      if (!validation.ok) {
+        logger.warn(
+          `Blocked Slack delivery to ${userConfig.webhookUrl}: ${validation.error}`,
+        );
+        return { success: false, error: validation.error };
+      }
 
-    // Build the Slack payload
-    const payload = buildSlackPayload({
-      title: notification.title,
-      body: notification.body,
-      importance: notification.importance,
-      action: notification.action,
-      subjects: notification.subjects,
-    });
+      // Build the Slack payload
+      const payload = buildSlackPayload({
+        title: notification.title,
+        body: notification.body,
+        importance: notification.importance,
+        action: notification.action,
+        subjects: notification.subjects,
+      });
 
-    // Send to Slack webhook
-    const result = await postJson({
-      url: userConfig.webhookUrl,
-      body: payload,
-      redirect: "error",
-      serviceName: "Slack",
-      logger,
-    });
-    return result.ok
-      ? { success: true }
-      : { success: false, error: result.error };
-  },
-};
+      // Send to Slack webhook
+      const result = await postJson({
+        url: userConfig.webhookUrl,
+        body: payload,
+        // Pinned to the validated IP (no DNS-rebind window) and fails closed on
+        // any 3xx, so a receiver cannot redirect us at an internal host.
+        fetchImpl: createWebhookFetch({ logger, ...egress }),
+        serviceName: "Slack",
+        logger,
+      });
+      return result.ok
+        ? { success: true }
+        : { success: false, error: result.error };
+    },
+  };
+}
+
+const slackStrategy = createSlackStrategy();
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
@@ -259,6 +277,7 @@ export {
   slackUserConfigSchema,
   buildSlackPayload,
   slackStrategy,
+  createSlackStrategy,
 };
 /** @internal */
 export type { SlackConfig, SlackUserConfig, SlackBlockOptions, SlackPayload };

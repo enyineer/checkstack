@@ -22,7 +22,11 @@ import {
   MaintenanceDetailsSlot,
   MaintenanceVisibilityEnum,
 } from "@checkstack/maintenance-common";
-import { catalogRoutes, CatalogApi } from "@checkstack/catalog-common";
+import {
+  catalogRoutes,
+  CatalogApi,
+  safeLinkHref,
+} from "@checkstack/catalog-common";
 import {
   Card,
   CardHeader,
@@ -366,7 +370,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                   {maintenance.links.map((link) => (
                     <a
                       key={link.id}
-                      href={link.url}
+                      href={safeLinkHref(link.url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs text-primary hover:bg-muted"

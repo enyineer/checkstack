@@ -33,6 +33,60 @@ all replicas. No configuration is required.
 Expired counter entries are pruned automatically: an hourly background job deletes
 rows whose window has long elapsed, so the shared table does not grow unbounded.
 
+The limiter keys on the client IP. Behind a reverse proxy, read
+[Client IP behind reverse proxies](#client-ip-behind-reverse-proxies) so a client
+cannot pick its own IP through a forged `X-Forwarded-For` header.
+
+#### Per-account sign-in throttle
+
+Email and password sign-in (`POST /api/auth/sign-in/email`) is also throttled per
+email address, independent of the client IP. Rotating or forging source addresses
+therefore does not buy an attacker more password guesses against one account.
+
+- Failed sign-ins (wrong email or password) are counted per normalized email
+  (trimmed, case-insensitive) in a shared database table, so the cap holds
+  across all replicas.
+- After 30 failed attempts within 15 minutes, further sign-ins for that email are
+  refused with `429 Too Many Requests` until the window ends. The refusal is the
+  same whether or not the email has an account, so it cannot be used to discover
+  accounts.
+- Successful sign-ins are never counted, so normal use never hits the limit. A
+  user who mistypes a password a few times is not affected.
+- The throttle is always on (including local development) and needs no
+  configuration. Its counters are pruned by the same hourly job as the LDAP
+  login throttle.
+
+```bash
+# After 30 wrong passwords for one email within 15 minutes:
+curl -i -X POST https://checkstack.example.com/api/auth/sign-in/email \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"alice@example.com","password":"wrong"}'
+# HTTP/1.1 429 Too Many Requests
+```
+
+> [!NOTE]
+> Because the counter is per account, someone who knows a user's email can
+> temporarily block that user's password sign-in by failing repeatedly. The block
+> lifts on its own when the 15-minute window ends, and SSO strategies (SAML,
+> GitHub) are unaffected.
+
+#### Password reset and registration
+
+- A successful password reset signs the user out of every existing session.
+- Changing your email address in your profile marks the new address as
+  unverified.
+- Until the onboarding has created the first administrator, public sign-up is
+  refused, so nobody can claim a fresh instance before you finish the setup.
+
+### Enabling and disabling strategies
+
+The **Enabled** toggle in **Settings -> Authentication -> Strategies** is enforced
+by every strategy: a disabled LDAP or SAML strategy refuses to log anyone in,
+including IdP-initiated SAML responses. Changes to strategies, the registration
+toggle, and the MCP / OAuth settings apply to every replica of a multi-pod
+deployment: the replica that saved the change notifies the others, and each
+replica also re-checks the settings every minute as a safety net.
+
 ### GitHub OAuth
 
 Single sign-on using GitHub accounts. Users authenticate through GitHub and are automatically created in Checkstack on first login.
@@ -60,6 +114,19 @@ Navigate to **Settings -> Authentication -> Strategies** and configure the SAML 
 | `IdP Certificate` | X.509 certificate for signature validation |
 | `SP Entity ID` | Unique identifier for Checkstack (default: `checkstack`) |
 | `Attribute Mapping` | Map SAML claims to user fields (email, name) |
+| `Link Existing Accounts By Email` | Link a SAML login to an existing user with the same email. See [Linking existing accounts by email](#linking-existing-accounts-by-email). |
+
+#### Replay protection and metadata caching
+
+Every accepted SAML assertion is recorded in a shared database table until its
+`NotOnOrAfter` time. Presenting the same assertion again, on any replica, is
+rejected with "This SAML response has already been used". `InResponseTo` is not
+enforced, so IdP-initiated SSO keeps working.
+
+When you configure an `IdP Metadata URL`, Checkstack fetches the metadata with a
+10 second timeout and caches it for one hour in the platform cache. After you
+rotate the IdP signing certificate, the new metadata is picked up within the
+hour; paste the metadata XML directly if you need the change to apply at once.
 
 ### LDAP/Active Directory
 
@@ -72,6 +139,41 @@ Checkstack supports LDAP and Active Directory authentication:
 | `Bind Password` | Service account password |
 | `Base DN` | Search base (e.g., `ou=users,dc=example,dc=com`) |
 | `Search Filter` | User search filter (e.g., `(uid={0})` or `(sAMAccountName={0})`) |
+| `Link Existing Accounts By Email` | Link an LDAP login to an existing user with the same email. See [Linking existing accounts by email](#linking-existing-accounts-by-email). |
+
+#### LDAP login protection
+
+- The username is escaped (RFC 4515) before it is placed into the search
+  filter, so characters like `*`, `(` and `)` can never change the filter.
+  Every `{0}` in the filter is replaced.
+- "Unknown user" and "wrong password" return the same message, so the login
+  form cannot be used to discover which usernames exist.
+- Failed logins are counted per username in a shared database table. After 30
+  failed attempts within 15 minutes, further attempts for that username are
+  refused until the window ends. Successful logins are never counted, so normal
+  use never hits the limit.
+
+## Linking existing accounts by email
+
+When an LDAP or SAML login arrives, Checkstack resolves the user in this order:
+
+1. A user that already signed in with this exact directory identity logs in.
+2. A user with the same email that already signed in through this strategy
+   before logs in.
+3. Another existing user with the same email is linked to the login **only if**
+   `Link Existing Accounts By Email` is enabled. Otherwise the login is refused
+   with a clear message.
+4. With no match, a new user is created (subject to the registration settings).
+
+> [!WARNING]
+> Linking by email lets whoever controls a directory or IdP entry with an
+> existing user's email address sign in as that user, including an
+> administrator. Only enable it when every email address in the directory is
+> verified and cannot be changed by its owner.
+
+Strategies configured before this setting existed keep linking by email (the
+setting is migrated to enabled), so existing logins keep working. New strategy
+configurations start with linking disabled.
 
 ## Group-to-role mapping
 
@@ -130,6 +232,25 @@ If a mapping contains a role ID that no longer exists in Checkstack:
 - Other valid roles are still assigned
 - Authentication succeeds (never fails due to mapping issues)
 
+## Client IP behind reverse proxies
+
+By default, IP-based rate limits use the first entry of `X-Forwarded-For`. That
+entry is written by the client, so behind a proxy chain a client can choose the
+IP its requests are counted against. If you know how many reverse proxies sit in
+front of Checkstack, set `CHECKSTACK_TRUSTED_PROXY_HOPS`:
+
+```env
+# One reverse proxy (e.g. nginx or a cloud load balancer) in front of Checkstack
+CHECKSTACK_TRUSTED_PROXY_HOPS=1
+```
+
+With `N` trusted hops, Checkstack uses the `N`-th `X-Forwarded-For` entry counted
+from the right (the address your outermost trusted proxy saw) for the sign-in
+rate limiter, the dynamic client registration limiter, and the IP recorded on
+sessions. Leave it unset to keep the previous behavior. Set it too high and
+clients can again pick their IP; set it too low and all clients share the IP of
+one of your proxies.
+
 ## API tokens (External Applications)
 
 For machine-to-machine access, create **External Applications** in **Settings -> Authentication -> Applications**:
@@ -137,6 +258,12 @@ For machine-to-machine access, create **External Applications** in **Settings ->
 - Each application receives an API key (`ck_<appId>_<secret>`)
 - Assign roles to control what the application can access
 - Optionally assign to teams for resource-level access
+
+Delegated administrators (users without the full `*` admin grant) can only hand
+out authority they hold themselves: they can only assign roles, add access
+rules to roles, and edit or regenerate the secret of applications whose access
+rules they already hold, and they cannot remove the admin role from an
+administrator.
 
 See [API keys](/checkstack/user-guide/reference/api-keys/) for the full operator walkthrough and [Public REST API](/checkstack/user-guide/reference/public-rest-api/) for the wire format.
 

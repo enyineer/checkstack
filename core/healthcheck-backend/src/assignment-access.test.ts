@@ -6,6 +6,7 @@ import {
   hasGlobalConfigurationRead,
   listReadableSystemIds,
   resolveAssignmentRowScope,
+  resolveAssociateConfigurationAccess,
 } from "./assignment-access";
 
 /**
@@ -328,5 +329,62 @@ describe("canReadConfigurationScope", () => {
         },
       }),
     ).resolves.toBe(false);
+  });
+});
+
+describe("resolveAssociateConfigurationAccess", () => {
+  test("global configuration read/manage, wildcard and services may attach any configuration", () => {
+    for (const user of [
+      realUser([QUALIFIED_READ]),
+      realUser([QUALIFIED_MANAGE]),
+      realUser(["*"]),
+      { type: "service", pluginId: "gitops" } as AuthUser,
+    ]) {
+      expect(
+        resolveAssociateConfigurationAccess({
+          user,
+          alreadyAssociated: false,
+          hasConfigurationGrant: false,
+        }),
+      ).toBe(true);
+    }
+  });
+
+  test("a team-scoped system manager needs a team grant on the configuration", () => {
+    const systemManager = realUser([QUALIFIED_SYSTEM_MANAGE]);
+    expect(
+      resolveAssociateConfigurationAccess({
+        user: systemManager,
+        alreadyAssociated: false,
+        hasConfigurationGrant: true,
+      }),
+    ).toBe(true);
+    expect(
+      resolveAssociateConfigurationAccess({
+        user: systemManager,
+        alreadyAssociated: false,
+        hasConfigurationGrant: false,
+      }),
+    ).toBe(false);
+  });
+
+  test("updating an existing assignment attaches nothing new and stays allowed", () => {
+    expect(
+      resolveAssociateConfigurationAccess({
+        user: realUser([QUALIFIED_SYSTEM_MANAGE]),
+        alreadyAssociated: true,
+        hasConfigurationGrant: false,
+      }),
+    ).toBe(true);
+  });
+
+  test("an anonymous caller is denied", () => {
+    expect(
+      resolveAssociateConfigurationAccess({
+        user: undefined,
+        alreadyAssociated: true,
+        hasConfigurationGrant: true,
+      }),
+    ).toBe(false);
   });
 });

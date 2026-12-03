@@ -13,6 +13,7 @@ import {
   configString,
   type ConnectedClient,
   type TransportTimings,
+  type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
 } from "@checkstack/backend-api";
@@ -198,6 +199,7 @@ export class ContainerHealthCheckStrategy
 
   async createClient(
     config: ContainerConfig,
+    options?: HealthCheckClientOptions,
   ): Promise<ConnectedClient<ContainerTransportClient>> {
     const validated = this.config.validate(config);
 
@@ -225,6 +227,7 @@ export class ContainerHealthCheckStrategy
       container: container.data,
       timeoutMs: validated.timeout,
       fetchImpl: this.fetchImpl,
+      ...(options?.signal ? { signal: options.signal } : {}),
     });
 
     // Connectivity check: reaching the runtime API is the transport. A failure

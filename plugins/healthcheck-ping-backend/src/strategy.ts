@@ -285,6 +285,18 @@ export class PingHealthCheckStrategy implements HealthCheckStrategy<
     count: number,
     timeout: number,
   ): Promise<PingResultType> {
+    // Defense in depth against argument injection: the host is a POSITIONAL
+    // argument to `ping`, so a value starting with `-` would be parsed as an
+    // option. The collector already rejects it post-render; never spawn it.
+    if (host.trim().startsWith("-")) {
+      return {
+        packetsSent: 0,
+        packetsReceived: 0,
+        packetLoss: 100,
+        error: `Invalid host ${JSON.stringify(host)}: a host must not start with "-".`,
+      };
+    }
+
     const isMac = process.platform === "darwin";
     const args = isMac
       ? ["-c", String(count), "-W", String(Math.ceil(timeout / 1000)), host]

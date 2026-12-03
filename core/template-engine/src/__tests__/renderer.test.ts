@@ -216,3 +216,34 @@ describe("evaluate / evaluateBoolean", () => {
     expect(evaluateBoolean(parseCondition("obj"), { obj: {} })).toBe(false);
   });
 });
+
+describe("prototype member access is blocked", () => {
+  const context = { a: { b: 1 }, list: [1, 2] };
+
+  it.each(["__proto__", "constructor", "prototype"])(
+    "dot access to %s resolves to undefined",
+    (name) => {
+      expect(evaluate(parseCondition(`a.${name}`), context)).toBeUndefined();
+    },
+  );
+
+  it("index access to constructor resolves to undefined", () => {
+    expect(
+      evaluate(parseCondition(`a["constructor"]`), context),
+    ).toBeUndefined();
+    expect(
+      evaluate(parseCondition(`list["__proto__"]`), context),
+    ).toBeUndefined();
+  });
+
+  it("chained constructor gadget renders empty", () => {
+    expect(
+      render(parseTemplate("{{ a.constructor.constructor }}"), context),
+    ).toBe("");
+  });
+
+  it("legit members (own and inherited data like length) still resolve", () => {
+    expect(evaluate(parseCondition("a.b"), context)).toBe(1);
+    expect(evaluate(parseCondition("list.length"), context)).toBe(2);
+  });
+});

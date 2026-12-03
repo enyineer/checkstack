@@ -50,6 +50,7 @@ import { extractErrorMessage, type ClientDefinition } from "@checkstack/common";
 import type { AiToolResolver } from "./resolver";
 import { buildLanguageModel } from "./chat/llm-provider";
 import { deferredProjectionExecute } from "./projection";
+import { composeAgentPrompt } from "./untrusted-data";
 
 // The last step is reserved for the forced answer (tools removed via
 // `prepareStep`), so an action gets `DEFAULT_MAX_STEPS - 1` rounds of tool use
@@ -60,6 +61,19 @@ const DEFAULT_MAX_STEPS = 12;
 const MEMORY_SAVE_TOOL_NAME = "ai_saveMemory";
 /** Max `saveMemory` calls one unattended run may make (see the per-run cap). */
 export const MAX_MEMORY_SAVES_PER_RUN = 3;
+
+/**
+ * Drop `alwaysInject` from an unattended `saveMemory` input. Exported for tests.
+ * Non-object input is returned unchanged (the tool's own schema rejects it).
+ */
+export function stripAlwaysInject(input: unknown): unknown {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    return input;
+  }
+  if (!("alwaysInject" in input)) return input;
+  const { alwaysInject: _dropped, ...rest } = input as Record<string, unknown>;
+  return rest;
+}
 
 /** Whether another `saveMemory` is allowed given how many a run has already done. */
 export function memorySaveAllowed(savesSoFar: number): boolean {
@@ -112,8 +126,18 @@ export interface AgentTaskInput {
   model?: string;
   /** Optional system-prompt override. */
   systemPrompt?: string;
-  /** The task prompt (the automation injects its trigger/artifact context here). */
+  /**
+   * The task prompt. Any run context appended after the automation's
+   * `--- Automation context ---` marker is treated as UNTRUSTED data and moved
+   * into a delimited data block (see `composeAgentPrompt`).
+   */
   prompt: string;
+  /**
+   * Optional run context (trigger payload, upstream artifacts, ...) supplied
+   * separately from the task. Always rendered as an untrusted data block that
+   * the model is told never to take instructions from.
+   */
+  untrustedContext?: unknown;
   /**
    * When provided, after the tool loop the runner runs a structured-output
    * pass to fill this schema - the action's typed artifact.
@@ -188,10 +212,14 @@ export function createAgentRunner({
     connectionId,
     model,
     systemPrompt,
-    prompt,
+    prompt: rawPrompt,
+    untrustedContext,
     outputSchema,
     maxSteps,
   }) => {
+    // Separate the author's task from run data the author does not control,
+    // so injected text in a trigger payload cannot pose as instructions.
+    const prompt = composeAgentPrompt({ prompt: rawPrompt, untrustedContext });
     const connection = await resolveConnection(connectionId);
     if (!connection) {
       throw new Error(
@@ -238,7 +266,18 @@ export function createAgentRunner({
             >;
             return pluginClient[route.procedureKey](input);
           }
-        : async (input: unknown) => t.execute({ input, principal, rpcClient });
+        : async (input: unknown) =>
+            t.execute({
+              // An unattended run may save memories but never mark one
+              // always-applied: that would let one run's (possibly injected)
+              // output steer every future conversation.
+              input:
+                t.name === MEMORY_SAVE_TOOL_NAME
+                  ? stripAlwaysInject(input)
+                  : input,
+              principal,
+              rpcClient,
+            });
 
       sdkTools[t.name] = aiTool({
         description: t.description,

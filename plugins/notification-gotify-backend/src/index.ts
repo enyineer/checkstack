@@ -11,7 +11,9 @@ import {
 import {
   notificationStrategyExtensionPoint,
   postJson,
+  createWebhookFetch,
   validateWebhookUrl,
+  type WebhookEgressOptions,
   renderSubjectsAsPlainText,
 } from "@checkstack/notification-backend";
 import { pluginMetadata } from "./plugin-metadata";
@@ -94,104 +96,120 @@ function mapImportanceToPriority(
 
 /**
  * Gotify notification strategy using REST API.
+ *
+ * `egress` is a test seam: production passes nothing (real DNS + the pinned
+ * transport); tests inject a DNS / `fetch` stub so they never touch the network.
  */
-const gotifyStrategy: NotificationStrategy<GotifyConfig, GotifyUserConfig> = {
-  id: "gotify",
-  displayName: "Gotify",
-  description: "Send notifications via Gotify self-hosted server",
-  icon: "Bell",
+function createGotifyStrategy({
+  egress = {},
+}: {
+  egress?: WebhookEgressOptions;
+} = {}): NotificationStrategy<GotifyConfig, GotifyUserConfig> {
+  return {
+    id: "gotify",
+    displayName: "Gotify",
+    description: "Send notifications via Gotify self-hosted server",
+    icon: "Bell",
 
-  config: new Versioned({
-    version: 1,
-    schema: gotifyConfigSchemaV1,
-  }),
+    config: new Versioned({
+      version: 1,
+      schema: gotifyConfigSchemaV1,
+    }),
 
-  // User-config resolution - users enter their app token
-  contactResolution: { type: "user-config", field: "appToken" },
+    // User-config resolution - users enter their app token
+    contactResolution: { type: "user-config", field: "appToken" },
 
-  userConfig: new Versioned({
-    version: 1,
-    schema: gotifyUserConfigSchema,
-  }),
+    userConfig: new Versioned({
+      version: 1,
+      schema: gotifyUserConfigSchema,
+    }),
 
-  adminInstructions,
-  userInstructions,
+    adminInstructions,
+    userInstructions,
 
-  async send(
-    context: NotificationSendContext<GotifyConfig, GotifyUserConfig>,
-  ): Promise<NotificationDeliveryResult> {
-    const { userConfig, notification, strategyConfig, logger } = context;
+    async send(
+      context: NotificationSendContext<GotifyConfig, GotifyUserConfig>,
+    ): Promise<NotificationDeliveryResult> {
+      const { userConfig, notification, strategyConfig, logger } = context;
 
-    if (!strategyConfig.serverUrl) {
+      if (!strategyConfig.serverUrl) {
+        return {
+          success: false,
+          error: "Gotify server URL not configured",
+        };
+      }
+
+      if (!userConfig?.appToken) {
+        return {
+          success: false,
+          error: "User has not configured their Gotify app token",
+        };
+      }
+
+      // Build message body. Gotify treats `message` as plain text; subjects
+      // append as a bulleted list with parenthesized URLs.
+      let message = notification.body
+        ? markdownToPlainText(notification.body)
+        : notification.title;
+      const subjectsText = renderSubjectsAsPlainText({
+        subjects: notification.subjects ?? [],
+      });
+      if (subjectsText) {
+        message += `\n\n${subjectsText}`;
+      }
+
+      // Add action URL to extras if present
+      const extras: Record<string, unknown> = {};
+      if (notification.action?.url) {
+        extras["client::notification"] = {
+          click: { url: notification.action.url },
+        };
+      }
+
+      // Build request URL with token
+      const serverUrl = strategyConfig.serverUrl.replace(/\/$/, "");
+      const url = `${serverUrl}/message?token=${encodeURIComponent(userConfig.appToken)}`;
+
+      // SSRF guard: the Gotify server URL is user-supplied. Reject it up front if
+      // it resolves to an internal/reserved address, and refuse redirects below so
+      // a server cannot 3xx us at an internal host past this pre-flight.
+      const validation = await validateWebhookUrl({
+        url,
+        lookupFn: egress.lookupFn,
+      });
+      if (!validation.ok) {
+        logger.warn(`Blocked Gotify delivery to ${serverUrl}: ${validation.error}`);
+        return { success: false, error: validation.error };
+      }
+
+      // Send to Gotify
+      const result = await postJson({
+        url,
+        body: {
+          title: notification.title,
+          message,
+          priority: mapImportanceToPriority(notification.importance),
+          extras: Object.keys(extras).length > 0 ? extras : undefined,
+        },
+        // Pinned to the validated IP (no DNS-rebind window) and fails closed on
+        // any 3xx, so a receiver cannot redirect us at an internal host.
+        fetchImpl: createWebhookFetch({ logger, ...egress }),
+        serviceName: "Gotify",
+        logger,
+      });
+      if (!result.ok) {
+        return { success: false, error: result.error };
+      }
+      const body = (await result.response.json()) as { id?: number };
       return {
-        success: false,
-        error: "Gotify server URL not configured",
+        success: true,
+        externalId: body.id ? String(body.id) : undefined,
       };
-    }
+    },
+  };
+}
 
-    if (!userConfig?.appToken) {
-      return {
-        success: false,
-        error: "User has not configured their Gotify app token",
-      };
-    }
-
-    // Build message body. Gotify treats `message` as plain text; subjects
-    // append as a bulleted list with parenthesized URLs.
-    let message = notification.body
-      ? markdownToPlainText(notification.body)
-      : notification.title;
-    const subjectsText = renderSubjectsAsPlainText({
-      subjects: notification.subjects ?? [],
-    });
-    if (subjectsText) {
-      message += `\n\n${subjectsText}`;
-    }
-
-    // Add action URL to extras if present
-    const extras: Record<string, unknown> = {};
-    if (notification.action?.url) {
-      extras["client::notification"] = {
-        click: { url: notification.action.url },
-      };
-    }
-
-    // Build request URL with token
-    const serverUrl = strategyConfig.serverUrl.replace(/\/$/, "");
-    const url = `${serverUrl}/message?token=${encodeURIComponent(userConfig.appToken)}`;
-
-    // SSRF guard: the Gotify server URL is user-supplied. Reject it up front if
-    // it resolves to an internal/reserved address, and refuse redirects below so
-    // a server cannot 3xx us at an internal host past this pre-flight.
-    const validation = await validateWebhookUrl({ url });
-    if (!validation.ok) {
-      logger.warn(`Blocked Gotify delivery to ${serverUrl}: ${validation.error}`);
-      return { success: false, error: validation.error };
-    }
-
-    // Send to Gotify
-    const result = await postJson({
-      url,
-      body: {
-        title: notification.title,
-        message,
-        priority: mapImportanceToPriority(notification.importance),
-        extras: Object.keys(extras).length > 0 ? extras : undefined,
-      },
-      redirect: "error",
-      serviceName: "Gotify",
-      logger,
-    });
-    if (!result.ok) {
-      return { success: false, error: result.error };
-    }
-    const body = (await result.response.json()) as { id?: number };
-    return {
-      success: true,
-      externalId: body.id ? String(body.id) : undefined,
-    };
-  },
-};
+const gotifyStrategy = createGotifyStrategy();
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
@@ -221,6 +239,7 @@ export {
   gotifyUserConfigSchema,
   mapImportanceToPriority,
   gotifyStrategy,
+  createGotifyStrategy,
 };
 /** @internal */
 export type { GotifyConfig, GotifyUserConfig };

@@ -56,6 +56,10 @@ export function createMockRpcContext(
       listAccessibleObjectIds: mock().mockImplementation(
         (params: { objectIds: string[] }) => Promise.resolve(params.objectIds),
       ),
+      // Default: nothing is private, so anonymous reads see every object.
+      filterPublicObjectIds: mock().mockImplementation(
+        (params: { objectIds: string[] }) => Promise.resolve(params.objectIds),
+      ),
       // Default: assume the caller holds some grant for the type, so an empty
       // filtered result is treated as "legitimately scoped to empty" (200),
       // not "categorically unauthorized" (403). Tests targeting the 403 path

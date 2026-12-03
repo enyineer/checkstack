@@ -12,7 +12,7 @@ This page is the canonical contract for the platform. It covers the backend exte
 
 ## Packages
 
-- `@checkstack/secrets-common` - schemas (`secretNameSchema`, the `${{ secrets.NAME }}` template, the secret metadata DTO, the secret to env mapping, the backend-config DTOs), the oRPC contract, the `secrets.read` / `secrets.manage` access rules, the `secrets.changed` hook id, and the pure masking utilities (`maskSecrets`, `maskSecretsDeep`, `maskScriptRunOutput`).
+- `@checkstack/secrets-common` - schemas (`secretNameSchema`, the `${{ secrets.NAME }}` template, the secret metadata DTO, the secret to env mapping, the backend-config DTOs), the oRPC contract, the `secrets.secret.read` / `secrets.secret.manage` / `secrets.secret.use.manage` access rules, the pure secret-reference write authorization (`authorizeSecretReferences`), the `secrets.changed` hook id, and the pure masking utilities (`maskSecrets`, `maskSecretsDeep`, `maskScriptRunOutput`).
 - `@checkstack/secrets-backend` - the `SecretBackend` extension point, the backend registry, the promoted schema-driven resolver (`resolveSecretsBySchema`), the cross-plugin `secretResolverRef` / `secretAdminRef` / `internalSecretsRef` services, the run-scoped `SecretMaskingContext`, the `secrets.changed` hook, the active-backend selection (persisted via `ConfigService`), and the RPC router.
 - `@checkstack/secrets-backend-local` - the default backend: AES-256-GCM values in the `secrets` table. Owns the table (promoted from gitops).
 - `@checkstack/secrets-backend-vault` - the HashiCorp Vault backend (optional / opt-in). Owns a name → KV v2 path index table.
@@ -73,6 +73,56 @@ env.registerInit({
 
 To manage secrets from another plugin (single source of truth), inject `secretAdminRef` (`list` / `setSecret` / `deleteSecret`); it operates against the active backend and emits `secrets.changed`.
 
+## Who may reference a secret
+
+A `${{ secrets.NAME }}` reference is resolved at run time with no notion of who wrote it, so whoever can save a reference can make a run use that secret (and, with a script or a URL they control, exfiltrate it). The reference is therefore authorized when the configuration that carries it is SAVED:
+
+- Only references **newly added** compared to the stored version are checked. Existing configurations keep saving and running untouched; there is no run-time enforcement.
+- A newly added reference is allowed when the caller holds the **global manage rule of the resource being saved** (for example `healthcheck.healthcheck.manage` for a health check, `automation.automation.manage` for an automation), or holds **`secrets.secret.use.manage`** ("Reference secrets in configurations you author"). Wildcard admins pass naturally. The rule is NOT default-granted.
+- Otherwise the write fails with `FORBIDDEN`, naming every rejected secret. Team-scoped managers (a team grant, no global rule) need `secrets.secret.use.manage` to add references.
+- Trusted service principals (GitOps apply, S2S) are allowed: GitOps repository contributors are trusted to the same degree as the platform itself.
+
+The decision is a pure, platform-owned function in `@checkstack/secrets-common`. The secrets platform never imports a domain package: each owning plugin calls it from its own create/update handler and supplies its own "caller holds the global manage rule" verdict.
+
+```ts
+import { authorizeSecretReferences } from "@checkstack/secrets-common";
+
+const verdict = authorizeSecretReferences({
+  principal: context.user,
+  holdsGlobalManage: hasGlobalFooManage(context.user),
+  previous: stored?.config, // undefined on create
+  next: input.config,
+});
+if (!verdict.allowed) {
+  throw new ORPCError("FORBIDDEN", { message: verdict.message });
+}
+```
+
+References are collected schema-free: every `${{ secrets.NAME }}` template anywhere in the value, plus bare secret names inside any `secretEnv` mapping. Health checks (`createConfiguration`, `updateConfiguration`, `createAndAssign`) and automations (`createAutomation`, `updateAutomation`, which covers script actions' `secretEnv`) enforce it today. Integration connections are managed with the global `integration.manage` rule only, so their writers always hold global manage.
+
+### Kept secrets and destination changes
+
+The configuration editor round-trips a redacted config, so a blank or absent `x-secret` field means "keep the stored value". Without a guard, a team-scoped manager could change where a check connects while keeping a credential they never saw, and the platform would send it to the new destination. Health-check updates (`updateConfiguration`) therefore apply a second handler-enforced rule:
+
+- Plugins mark every field that defines where a probe connects or sends credentials with the `x-destination` metadata: hosts, URLs, base URLs, ports, and proxy URLs. Mark them in every strategy and collector config schema that also has `x-secret` fields.
+- When an update changes any `x-destination` value AND keeps any stored `x-secret` value (blank or absent, or a `${{ secrets.NAME }}` reference sent back unchanged), the caller must hold the global `healthcheck.healthcheck.manage` rule, hold `secrets.secret.use.manage` (or `*`), or be a trusted service (GitOps apply, S2S).
+- Otherwise the update fails with `FORBIDDEN` and a message such as "Re-enter password when changing host". The error data lists the field paths (`secretFields`, `destinationFields`, for example `config.password` and `collectors[<entryId>].url`).
+- Re-entering the secret (a non-blank value) or clearing it passes. Edits that change no destination are unaffected.
+- The check spans the whole configuration, because a secret in one scope can be sent to a destination in another: the HTTP strategy's bearer token goes to the HTTP request collector's `url`. A new collector entry's destination counts as changed.
+- Destination values compare raw: a templated value such as `{{ environment.host }}` only counts as changed when its text changes. A blank value equals the field's schema default.
+
+```ts
+import { configNumber, configSecret, configString } from "@checkstack/backend-api";
+
+export const fooConfigSchema = baseStrategyConfigSchema.extend({
+  host: configString({ "x-templatable": true, "x-destination": true }),
+  port: configNumber({ "x-destination": true }).int().default(5432),
+  password: configSecret({ id: "password" }),
+});
+```
+
+The decision is a pure function (`resolveDestinationSecretAccess` in `core/healthcheck-backend/src/destination-secret-access.ts`) pinned by behavioral tests, and is documented on the procedure through its `accessNote`.
+
 ## Secret to env-var injection for scripts
 
 A script-running consumer declares a least-privilege `secretEnv` allowlist on its config (validated by `secretEnvMappingSchema`):
@@ -121,7 +171,7 @@ The RPC contract exposes only metadata:
 - `listSecrets` returns `SecretMetadata` (`id`, `name`, `description`, `hasValue`, `backend`, timestamps) - never the value. Internal secrets (see below) are excluded.
 - `listSecretNames` returns names only (for editor autocomplete + the env-mapping UI).
 - `setSecret` is write-only (create or rotate); `deleteSecret` removes by name.
-- `getBackendConfig` returns the active backend id, the available ids, a `writable` capability boolean, and (for Vault) the connection metadata with `hasCredential` - never the credential. `writable` is `true` only when the active backend implements both `set` and `delete` (the local backend); read-through backends (Vault) report `false`, and the admin UI hides its create / rotate / delete controls accordingly instead of inviting writes that always fail.
+- `getBackendConfig` returns the active backend id, the available ids, a `writable` capability boolean, and (for Vault, to `secrets.secret.manage` holders, wildcard admins and services only) the connection metadata with `hasCredential` - never the credential. Read-only callers do not receive the Vault address, mounts, role, or namespace. `writable` is `true` only when the active backend implements both `set` and `delete` (the local backend); read-through backends (Vault) report `false`, and the admin UI hides its create / rotate / delete controls accordingly instead of inviting writes that always fail.
 - `setBackendConfig` accepts the Vault credential as write-only input (stored encrypted, never returned); `testBackend` returns connectivity/auth status only.
 
 There is no `getSecret` / `resolveSecret` on the browser-facing contract. Resolution to values is the service-only `secretResolverRef` / `internalSecretsRef`.

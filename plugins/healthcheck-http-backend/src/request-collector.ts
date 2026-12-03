@@ -53,7 +53,7 @@ const requestConfigSchema = z.object({
   // covers N environments. The `.url()` validation moves to POST-RENDER (see
   // `execute`) because the stored value `{{ environment.baseUrl }}/healthz` is
   // not itself a valid URL.
-  url: configString({ "x-templatable": true }).describe(
+  url: configString({ "x-templatable": true, "x-destination": true }).describe(
     "Full URL to request. Supports templating, e.g. {{ environment.baseUrl }}/healthz",
   ),
   method: z

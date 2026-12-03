@@ -27,6 +27,13 @@ export async function assertCatalogResourcesReadable(args: {
           "You can only publish widgets bound to groups you can access.",
         );
       }
+      // Members the caller cannot read are stripped from `systemIds` and only
+      // counted; a group with ANY hidden member is not fully readable.
+      if ((group.hiddenSystemCount ?? 0) > 0) {
+        throw new Error(
+          "You can only publish widgets bound to groups you can access.",
+        );
+      }
       for (const systemId of group.systemIds) systemIds.add(systemId);
     }
   }

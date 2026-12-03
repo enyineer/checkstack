@@ -1497,3 +1497,202 @@ describe("create-mode team ownership", () => {
     expect(handlerRan).toBe(false);
   });
 });
+
+// =============================================================================
+// ANONYMOUS PRIVACY: team-private objects are hidden from anonymous callers
+// even when the anonymous role holds the global read rule.
+// =============================================================================
+
+describe("autoAuthMiddleware - anonymous privacy filtering", () => {
+  let mockContext: RpcContext;
+
+  beforeEach(() => {
+    mockContext = createMockRpcContext();
+  });
+
+  /** Anonymous context whose role holds `rules`; `privateIds` are private. */
+  const anonymous = ({
+    rules,
+    privateIds,
+    filterPublicObjectIds,
+  }: {
+    rules: string[];
+    privateIds: string[];
+    filterPublicObjectIds?: RpcContext["auth"]["filterPublicObjectIds"];
+  }): RpcContext => ({
+    ...mockContext,
+    user: undefined,
+    auth: {
+      ...mockContext.auth,
+      getAnonymousAccessRules: () => Promise.resolve(rules),
+      filterPublicObjectIds:
+        filterPublicObjectIds ??
+        (({ objectIds }) =>
+          Promise.resolve(objectIds.filter((id) => !privateIds.includes(id)))),
+    },
+  });
+
+  it("listKey: anonymous sees public objects but not private ones", async () => {
+    const calls: Array<{ objectType: string; objectIds: string[] }> = [];
+    const ctx = anonymous({
+      rules: ["test-plugin.system.read"],
+      privateIds: ["sys-private"],
+    });
+    const base = ctx.auth.filterPublicObjectIds;
+    ctx.auth = {
+      ...ctx.auth,
+      filterPublicObjectIds: (p) => {
+        calls.push(p);
+        return base(p);
+      },
+    };
+    const procedure = implement(testContracts.publicListEndpoint)
+      .$context<RpcContext>()
+      .use(autoAuthMiddleware)
+      .handler(() => ({
+        systems: [
+          { id: "sys-public", name: "Public" },
+          { id: "sys-private", name: "Private" },
+        ],
+      }));
+
+    const result = await call(procedure, undefined, { context: ctx });
+    expect(result.systems.map((s) => s.id)).toEqual(["sys-public"]);
+    expect(calls).toEqual([
+      {
+        objectType: "test-plugin.system",
+        objectIds: ["sys-public", "sys-private"],
+      },
+    ]);
+  });
+
+  it("listKey: anonymous without the rule still sees nothing", async () => {
+    const procedure = implement(testContracts.publicListEndpoint)
+      .$context<RpcContext>()
+      .use(autoAuthMiddleware)
+      .handler(() => ({ systems: [{ id: "sys-public", name: "Public" }] }));
+
+    const result = await call(procedure, undefined, {
+      context: anonymous({ rules: [], privateIds: [] }),
+    });
+    expect(result.systems).toEqual([]);
+  });
+
+  it("listKey: fails closed when the privacy lookup errors", async () => {
+    const procedure = implement(testContracts.publicListEndpoint)
+      .$context<RpcContext>()
+      .use(autoAuthMiddleware)
+      .handler(() => ({ systems: [{ id: "sys-public", name: "Public" }] }));
+
+    const result = await call(procedure, undefined, {
+      context: anonymous({
+        rules: ["test-plugin.system.read"],
+        privateIds: [],
+        filterPublicObjectIds: () => Promise.reject(new Error("down")),
+      }),
+    });
+    expect(result.systems).toEqual([]);
+  });
+
+  it("listKey: authenticated global-rule holders are unaffected (no privacy call)", async () => {
+    let privacyCalls = 0;
+    const ctx: RpcContext = {
+      ...mockContext,
+      auth: {
+        ...mockContext.auth,
+        filterPublicObjectIds: ({ objectIds }) => {
+          privacyCalls++;
+          return Promise.resolve(objectIds);
+        },
+      },
+    };
+    const procedure = implement(testContracts.publicListEndpoint)
+      .$context<RpcContext>()
+      .use(autoAuthMiddleware)
+      .handler(() => ({ systems: [{ id: "sys-1", name: "One" }] }));
+
+    const result = await call(procedure, undefined, { context: ctx });
+    expect(result.systems).toHaveLength(1);
+    expect(privacyCalls).toBe(0);
+  });
+
+  it("recordKey: anonymous record keys drop private objects", async () => {
+    const procedure = implement(testContracts.bulkRecordWithOverride)
+      .$context<RpcContext>()
+      .use(autoAuthMiddleware)
+      .handler(({ input }) => ({
+        statuses: Object.fromEntries(
+          input.systemIds.map((id) => [id, { status: "ok" }]),
+        ),
+      }));
+
+    const result = await call(
+      procedure,
+      { systemIds: ["sys-public", "sys-private"] },
+      {
+        context: anonymous({
+          rules: ["test-plugin.system.read"],
+          privateIds: ["sys-private"],
+        }),
+      },
+    );
+    expect(Object.keys(result.statuses)).toEqual(["sys-public"]);
+  });
+
+  it("idParam: anonymous may read a public object but not a private one", async () => {
+    const procedure = implement(testContracts.singleResourceEndpoint)
+      .$context<RpcContext>()
+      .use(autoAuthMiddleware)
+      .handler(({ input }) => ({ system: { id: input.systemId } }));
+    const ctx = anonymous({
+      rules: ["test-plugin.system.read"],
+      privateIds: ["sys-private"],
+    });
+
+    await expect(
+      call(procedure, { systemId: "sys-public" }, { context: ctx }),
+    ).resolves.toEqual({ system: { id: "sys-public" } });
+    await expect(
+      call(procedure, { systemId: "sys-private" }, { context: ctx }),
+    ).rejects.toThrow("Authentication required to access");
+  });
+
+  it("parentScope idParam: a private parent is denied to anonymous", async () => {
+    const procedure = implement(testContracts.parentScopeSingleEndpoint)
+      .$context<RpcContext>()
+      .use(autoAuthMiddleware)
+      .handler(() => ({ incidents: [{ id: "inc-1" }] }));
+    const ctx = anonymous({
+      rules: ["catalog.system.read"],
+      privateIds: ["sys-private"],
+    });
+
+    await expect(
+      call(procedure, { systemId: "sys-public" }, { context: ctx }),
+    ).resolves.toBeDefined();
+    await expect(
+      call(procedure, { systemId: "sys-private" }, { context: ctx }),
+    ).rejects.toThrow();
+  });
+
+  it("parentScope recordKey: private parents are stripped for anonymous", async () => {
+    const procedure = implement(testContracts.parentScopeRecordEndpoint)
+      .$context<RpcContext>()
+      .use(autoAuthMiddleware)
+      .handler(({ input }) => ({
+        bySystem: Object.fromEntries(input.systemIds.map((id) => [id, ["x"]])),
+      }));
+
+    const result = await call(
+      procedure,
+      { systemIds: ["sys-public", "sys-private"] },
+      {
+        context: anonymous({
+          rules: ["catalog.system.read"],
+          privateIds: ["sys-private"],
+        }),
+      },
+    );
+    expect(Object.keys(result.bySystem)).toEqual(["sys-public"]);
+  });
+});

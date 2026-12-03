@@ -127,6 +127,13 @@ export const notificationContract = {
     operationType: "query",
     userType: "authenticated",
     access: [],
+    accessNote: {
+      summary:
+        "handler-filtered: a user or application only sees groups whose owning " +
+        "resource (e.g. a catalog system or group) it can READ, as decided by the " +
+        "plugin owning that notification target; groups with no owning resource " +
+        "and service callers are unfiltered.",
+    },
   }).output(z.array(NotificationGroupSchema)),
 
   // Get current user's subscriptions with group details
@@ -141,6 +148,12 @@ export const notificationContract = {
     operationType: "mutation",
     userType: "user",
     access: [],
+    accessNote: {
+      summary:
+        "handler-enforced: subscribing to a group tied to a resource the caller " +
+        "cannot READ is answered as NOT_FOUND. Delivery re-checks read access, so " +
+        "a subscriber who loses access stops receiving notifications.",
+    },
   })
     .input(z.object({ groupId: z.string() }))
     .output(z.void()),
@@ -411,6 +424,12 @@ export const notificationContract = {
     operationType: "query",
     userType: "authenticated",
     access: [],
+    accessNote: {
+      summary:
+        "handler-filtered: users and applications only see resources of the " +
+        "target they can READ (per the owning plugin's resolver); services and " +
+        "ungoverned targets are unfiltered.",
+    },
   })
     .input(z.object({ targetTypeId: z.string() }))
     .output(z.array(NotificationResourceSchema)),

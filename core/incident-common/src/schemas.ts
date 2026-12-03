@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { linkUrlSchema } from "@checkstack/catalog-common";
 
 /**
  * Incident status enum values.
@@ -150,7 +151,7 @@ export type IncidentLink = z.infer<typeof IncidentLinkSchema>;
 export const AddIncidentLinkInputSchema = z.object({
   incidentId: z.string(),
   label: z.string().max(120).optional(),
-  url: z.string().url("Must be a valid URL"),
+  url: linkUrlSchema,
   // Optional at the boundary; the service defaults an omitted value to "public".
   visibility: IncidentVisibilityEnum.optional(),
 });
@@ -165,7 +166,7 @@ export const UpdateIncidentLinkInputSchema = z.object({
   id: z.string(),
   incidentId: z.string(),
   label: z.string().max(120).optional(),
-  url: z.string().url("Must be a valid URL").optional(),
+  url: linkUrlSchema.optional(),
   visibility: IncidentVisibilityEnum.optional(),
 });
 export type UpdateIncidentLinkInput = z.infer<

@@ -47,10 +47,10 @@ export const redisConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection field: supports `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable).
-  host: configString({ "x-templatable": true }).describe(
+  host: configString({ "x-templatable": true, "x-destination": true }).describe(
     "Redis server hostname. Supports templating, e.g. {{ environment.host }}",
   ),
-  port: configNumber({})
+  port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)

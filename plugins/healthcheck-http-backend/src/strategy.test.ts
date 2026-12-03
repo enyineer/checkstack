@@ -70,6 +70,20 @@ describe("HttpHealthCheckStrategy", () => {
         });
         return;
       }
+      if (url.startsWith("/redirect?")) {
+        // Generic redirect fixture: /redirect?status=302&to=<location>
+        const params = new URL(url, "http://fixture").searchParams;
+        res.writeHead(Number(params.get("status") ?? "302"), {
+          location: params.get("to") ?? "/",
+        });
+        res.end();
+        return;
+      }
+      if (url === "/loop") {
+        res.writeHead(302, { location: "/loop" });
+        res.end();
+        return;
+      }
       if (url === "/text") {
         res.writeHead(200, { "content-type": "text/plain" });
         res.end("Hello World");
@@ -625,6 +639,92 @@ describe("HttpHealthCheckStrategy", () => {
       });
       expect(result.statusCode).toBe(200);
       connectedClient.close();
+    });
+
+    describe("redirects (every hop re-validated)", () => {
+      // `metadata.evil.test` resolves to the cloud-metadata IP; every other
+      // name resolves to loopback (the local fixture server).
+      const redirectStrategy = new HttpHealthCheckStrategy(async (host) =>
+        host === "metadata.evil.test"
+          ? [{ address: "169.254.169.254", family: 4 }]
+          : [{ address: "127.0.0.1", family: 4 }],
+      );
+      const redirectUrl = ({ to, status = 302 }: { to: string; status?: number }) =>
+        localUrl(`/redirect?status=${status}&to=${encodeURIComponent(to)}`);
+
+      async function execRedirect({
+        url,
+        method = "GET",
+        body,
+      }: {
+        url: string;
+        method?: "GET" | "POST" | "HEAD";
+        body?: string;
+      }) {
+        const connected = await redirectStrategy.createClient({ timeout: 5000 });
+        try {
+          return await connected.client.exec({ url, method, body, timeout: 5000 });
+        } finally {
+          connected.close();
+        }
+      }
+
+      it("still follows a redirect to an allowed host", async () => {
+        const result = await execRedirect({ url: redirectUrl({ to: "/text" }) });
+        expect(result.statusCode).toBe(200);
+        expect(result.body).toBe("Hello World");
+      });
+
+      it("refuses a redirect to the cloud-metadata IP literal", async () => {
+        await expect(
+          execRedirect({
+            url: redirectUrl({ to: "http://169.254.169.254/latest/meta-data/" }),
+          }),
+        ).rejects.toThrow(/denied egress range/);
+      });
+
+      it("refuses a redirect to a hex-mapped IPv6 metadata literal", async () => {
+        await expect(
+          execRedirect({
+            url: redirectUrl({ to: "http://[::ffff:169.254.169.254]/" }),
+          }),
+        ).rejects.toThrow(/denied egress range/);
+      });
+
+      it("refuses a redirect to a name that resolves to the metadata IP", async () => {
+        await expect(
+          execRedirect({
+            url: redirectUrl({ to: "http://metadata.evil.test/latest/meta-data/" }),
+          }),
+        ).rejects.toThrow(/denied egress range/);
+      });
+
+      it("rewrites POST to a bodyless GET on 302 (native fetch semantics)", async () => {
+        const result = await execRedirect({
+          url: redirectUrl({ to: "/echo", status: 302 }),
+          method: "POST",
+          body: "payload",
+        });
+        const echoed = JSON.parse(result.body) as { method: string; body: string };
+        expect(echoed.method).toBe("GET");
+        expect(echoed.body).toBe("");
+      });
+
+      it("replays POST + body on 307", async () => {
+        const result = await execRedirect({
+          url: redirectUrl({ to: "/echo", status: 307 }),
+          method: "POST",
+          body: "payload",
+        });
+        const echoed = JSON.parse(result.body) as { method: string; body: string };
+        expect(echoed).toMatchObject({ method: "POST", body: "payload" });
+      });
+
+      it("fails a redirect loop as a transport error", async () => {
+        await expect(execRedirect({ url: localUrl("/loop") })).rejects.toThrow(
+          /too many redirects/,
+        );
+      });
     });
 
     it("honors an operator-extended denylist for an internal range", async () => {

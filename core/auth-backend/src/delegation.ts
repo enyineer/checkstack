@@ -1,0 +1,93 @@
+import { ORPCError } from "@orpc/server";
+import type { AuthUser } from "@checkstack/backend-api";
+import { isApplicationBindable } from "@checkstack/auth-common";
+import { ADMIN_ROLE_ID } from "./role-ids";
+
+/**
+ * Delegation guard: a caller may only hand out authority they hold themselves.
+ *
+ * Holding `auth.roles.manage` / `auth.users.manage` / `auth.applications` lets a
+ * delegated (non-`*`) administrator assign roles, edit roles, and edit or
+ * re-key API applications. Without this guard such a caller could escalate to
+ * full admin (assign themselves - via a second account - the `admin` role, add
+ * `*`-level rules to a role, or regenerate an admin application's secret and use
+ * it). The subset rule is the SAME one used for binding automation service
+ * accounts (`isApplicationBindable`), so the two can never disagree:
+ *
+ * - a `*` caller may do anything;
+ * - a `*` grant (the admin role) can only be handed out by a `*` caller;
+ * - otherwise every granted rule must be one the caller holds.
+ *
+ * Trusted services (S2S) are not subject to the check.
+ */
+export function rulesNotHeldByCaller({
+  callerRules,
+  rules,
+}: {
+  callerRules: readonly string[];
+  rules: readonly string[];
+}): string[] {
+  if (callerRules.includes("*")) return [];
+  if (isApplicationBindable({ appAccessRules: rules, callerAccessRules: callerRules })) {
+    return [];
+  }
+  const held = new Set(callerRules);
+  return [...new Set(rules.filter((rule) => !held.has(rule)))];
+}
+
+/** Throw FORBIDDEN unless the caller holds every rule in `rules`. */
+export function assertCallerHoldsRules({
+  caller,
+  rules,
+  action,
+}: {
+  caller: AuthUser | undefined;
+  rules: readonly string[];
+  /** Human-readable action for the error, e.g. "assign these roles". */
+  action: string;
+}): void {
+  if (caller?.type === "service") return;
+  const missing = rulesNotHeldByCaller({
+    callerRules: caller?.accessRules ?? [],
+    rules,
+  });
+  if (missing.length > 0) {
+    throw new ORPCError("FORBIDDEN", {
+      message:
+        `You cannot ${action}: it would grant access rules you do not hold ` +
+        `yourself (${missing.join(", ")}).`,
+    });
+  }
+}
+
+/** Whether the caller is a full (`*`) administrator or a trusted service. */
+export function isWildcardOrService(caller: AuthUser | undefined): boolean {
+  if (caller?.type === "service") return true;
+  return (caller?.accessRules ?? []).includes("*");
+}
+
+/**
+ * Throw FORBIDDEN when a non-`*` caller tries to strip the admin role from a
+ * user who currently holds it (a delegated admin must not be able to demote a
+ * full administrator).
+ */
+export function assertMayRemoveRoles({
+  caller,
+  currentRoleIds,
+  nextRoleIds,
+}: {
+  caller: AuthUser | undefined;
+  currentRoleIds: readonly string[];
+  nextRoleIds: readonly string[];
+}): void {
+  if (isWildcardOrService(caller)) return;
+  if (
+    currentRoleIds.includes(ADMIN_ROLE_ID) &&
+    !nextRoleIds.includes(ADMIN_ROLE_ID)
+  ) {
+    throw new ORPCError("FORBIDDEN", {
+      message:
+        "Only a full administrator can remove the admin role from a user.",
+    });
+  }
+}

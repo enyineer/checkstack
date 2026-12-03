@@ -94,6 +94,8 @@ interface CollectorStrategy<
     config: TConfig;
     client: TClient;
     pluginId: string;
+    /** Aborted when the run's hard timeout fires (optional to honour) */
+    signal?: AbortSignal;
   }): Promise<CollectorResult<TResult>>;
 
   /** Incrementally merge a new run into the aggregated result */

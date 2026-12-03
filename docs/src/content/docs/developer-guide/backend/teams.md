@@ -732,6 +732,32 @@ giving the team **manage** access to the parent (e.g. the system), not a create 
 BOTH a parent-gated and a parent-less create procedure is still enumerated (the parent-less path needs
 the grant).
 
+The same rule applies on **update**: `updateIncident` / `updateMaintenance` are scoped by the record's
+own grant (`idParam: "id"`), so the handler additionally requires **manage** on every system that the
+update newly ADDS to `systemIds` (`findUnattachableSystems` from `@checkstack/catalog-common`).
+Systems that were already attached need no check, and a caller with the plugin's global manage rule
+may still reference any system. Without this, a team manager of one incident could attach systems
+they cannot manage.
+
+#### Handler-enforced catalog visibility
+
+Some endpoints act on catalog systems they do not own and narrow or refuse access in the handler,
+using `filterCatalogIdsForCaller` from `@checkstack/catalog-common` (global rule or team grant,
+team-private objects hidden from outsiders, anonymous callers via the anonymous role with
+team-private objects always hidden, services trusted, fails closed):
+
+| Endpoint | Handler-enforced rule |
+|----------|-----------------------|
+| `dependency.updateDependency` / `deleteDependency` | The edge's `sourceSystemId` must equal the authorized `systemId` (`NOT_FOUND` otherwise). |
+| `dependency.createDependency` | The caller must be able to read the target system. |
+| `dependency.getDependencies` / `getAllDependencies` | Edges to systems the caller cannot read are omitted. |
+| `slo.listObjectives` / `getStreaks` / `getRecentMilestones` | Rows are narrowed to readable SLOs on readable systems. |
+| `catalog.getGroups` / `getEntities` / `getSystemGroups` | Group `systemIds` omit unreadable systems (counted in `hiddenSystemCount`). |
+| `catalog.addSystemToGroup` | The caller must also be able to read the target group. |
+| `command.search` | Search providers filter entity results through `filterAccessibleIds`. |
+
+Each rule carries an `accessNote` on its procedure and is pinned by behavioral tests.
+
 ### Meaningful authorization errors (not silent empties)
 
 List and record endpoints post-filter their output. The middleware distinguishes a caller who is
@@ -776,6 +802,33 @@ object (the decision is the pure `evaluateAccess` in
 5. Otherwise **team grants only**: allow iff the caller is in a team holding a
    relation that satisfies the action (read → viewer|editor|owner; manage →
    editor|owner).
+
+#### Anonymous callers and private objects
+
+Anonymous callers hold no team grants, so the same rules reduce to: an object is
+visible to an anonymous caller when the anonymous role holds the global rule
+**and** the object is not private. The middleware applies this on every
+anonymous `idParam`, `listKey`, `recordKey`, and `parentScope` check through
+`AuthService.filterPublicObjectIds`:
+
+```typescript
+filterPublicObjectIds(params: {
+  objectType: string;
+  objectIds: string[];
+}): Promise<string[]>; // the ids WITHOUT the private marker, order preserved
+```
+
+Handler-enforced fallbacks (`filterCatalogIdsForCaller`, the command-palette
+`filterAccessibleIds`, the SLO read filter, and the health-check status run
+filter) call it too, so a private object is hidden from anonymous visitors on
+every read path. Public (non-private) objects stay visible exactly as before.
+
+The per-type set of private ids is cached on the shared platform cache under the
+`auth` scope (key `private-object-ids:<objectType>`). `auth-backend`'s
+`listPrivateObjectIds` S2S handler is its only writer; `setObjectPublic`, a
+private `setOwner`, and `deleteObjectRelations` invalidate it, with a 60s TTL as
+a safety net. The lookup fails closed: if privacy cannot be determined, an
+anonymous caller sees none of the objects.
 
 ```typescript
 // Pseudocode (see evaluateAccess for the real, tested implementation)

@@ -34,8 +34,15 @@ import {
   hasGlobalConfigurationRead,
   listReadableSystemIds,
   resolveAssignmentRowScope,
+  resolveAssociateConfigurationAccess,
 } from "./assignment-access";
 import { collectConfigurationIssues } from "./validate-configuration";
+import { assertConfigSecretReferencesAllowed } from "./secret-reference-access";
+import { assertDestinationSecretsAllowed } from "./destination-secret-access";
+import {
+  resolveStatusRunFilterForCaller,
+  type StatusRunFilter,
+} from "./status-run-access";
 import { runCollectorScriptTest } from "./collector-script-test";
 import { healthCheckHooks } from "./hooks";
 import * as schema from "./schema";
@@ -286,6 +293,33 @@ export const createHealthCheckRouter = (opts: {
     });
   };
 
+  /**
+   * Visibility filter for the public status run reads: the candidate ids are
+   * the requested system/configuration, or every one when the read is
+   * cross-cutting.
+   */
+  const resolveStatusRunScope = async ({
+    context,
+    systemId,
+    configurationId,
+  }: {
+    context: RpcContext;
+    systemId: string | undefined;
+    configurationId: string | undefined;
+  }): Promise<StatusRunFilter> => {
+    if (context.user?.type === "service") return {};
+    const [candidateSystemIds, candidateConfigurationIds] = await Promise.all([
+      systemId ? [systemId] : service.getRunSystemIds(),
+      configurationId ? [configurationId] : service.getConfigurationIds(),
+    ]);
+    return resolveStatusRunFilterForCaller({
+      auth: context.auth,
+      user: context.user,
+      candidateSystemIds,
+      candidateConfigurationIds,
+    });
+  };
+
   return os.router({
     getStrategies: os.getStrategies.handler(async ({ context }) => {
       return context.healthCheckRegistry.getStrategiesWithMeta().map((r) => ({
@@ -381,20 +415,29 @@ export const createHealthCheckRouter = (opts: {
       },
     ),
 
-    createConfiguration: os.createConfiguration.handler(async ({ input }) => {
-      const created = await service.createConfiguration(input);
-      // A new configuration could be associated with any system later; the
-      // safe move is to drop every per-system status cache so the next read
-      // recomputes from fresh DB state.
-      await cache.invalidateAllSystems();
-      await broadcastConfigChanged({
-        entity: "configuration",
-        action: "created",
-        configurationId: created.id,
-      });
-      // The response goes back to the editor: keep it redacted like reads.
-      return service.redactConfiguration(created);
-    }),
+    createConfiguration: os.createConfiguration.handler(
+      async ({ input, context }) => {
+        // Newly referenced `${{ secrets.* }}` require global manage or
+        // `secrets.secret.use.manage` (see secret-reference-access.ts).
+        assertConfigSecretReferencesAllowed({
+          user: context.user,
+          previous: undefined,
+          next: input,
+        });
+        const created = await service.createConfiguration(input);
+        // A new configuration could be associated with any system later; the
+        // safe move is to drop every per-system status cache so the next read
+        // recomputes from fresh DB state.
+        await cache.invalidateAllSystems();
+        await broadcastConfigChanged({
+          entity: "configuration",
+          action: "created",
+          configurationId: created.id,
+        });
+        // The response goes back to the editor: keep it redacted like reads.
+        return service.redactConfiguration(created);
+      },
+    ),
 
     validateConfiguration: os.validateConfiguration.handler(
       async ({ input, context }) => {
@@ -430,24 +473,53 @@ export const createHealthCheckRouter = (opts: {
       },
     ),
 
-    updateConfiguration: os.updateConfiguration.handler(async ({ input }) => {
-      await enforceNotGitOpsLocked("Healthcheck", input.id);
-      const config = await service.updateConfiguration(input.id, input.body);
-      if (!config) {
-        throw new ORPCError("NOT_FOUND", {
-          message: "Configuration not found",
+    updateConfiguration: os.updateConfiguration.handler(
+      async ({ input, context }) => {
+        await enforceNotGitOpsLocked("Healthcheck", input.id);
+        // Only references NEWLY added versus the stored version are checked, so
+        // existing configurations keep saving untouched.
+        const stored = await service.getConfiguration(input.id);
+        assertConfigSecretReferencesAllowed({
+          user: context.user,
+          previous: stored,
+          next: input.body,
         });
-      }
-      // Configuration update affects every system that has it associated.
-      await cache.invalidateAllSystems();
-      await broadcastConfigChanged({
-        entity: "configuration",
-        action: "updated",
-        configurationId: config.id,
-      });
-      // The response goes back to the editor: keep it redacted like reads.
-      return service.redactConfiguration(config);
-    }),
+        // Changing a destination (host/url/port/proxy) while keeping a stored
+        // secret (blank = keep) would send that secret to the new destination:
+        // require re-entering it unless the caller may use secrets (see
+        // destination-secret-access.ts).
+        if (stored && (input.body.config || input.body.collectors)) {
+          assertDestinationSecretsAllowed({
+            user: context.user,
+            strategySchema: registry.getStrategy(
+              input.body.strategyId ?? stored.strategyId,
+            )?.config.schema,
+            storedConfig: stored.config,
+            incomingConfig: input.body.config,
+            storedCollectors: stored.collectors,
+            incomingCollectors: input.body.collectors,
+            getCollectorSchema: (collectorId) =>
+              collectorRegistry.getCollector(collectorId)?.collector.config
+                .schema,
+          });
+        }
+        const config = await service.updateConfiguration(input.id, input.body);
+        if (!config) {
+          throw new ORPCError("NOT_FOUND", {
+            message: "Configuration not found",
+          });
+        }
+        // Configuration update affects every system that has it associated.
+        await cache.invalidateAllSystems();
+        await broadcastConfigChanged({
+          entity: "configuration",
+          action: "updated",
+          configurationId: config.id,
+        });
+        // The response goes back to the editor: keep it redacted like reads.
+        return service.redactConfiguration(config);
+      },
+    ),
 
     deleteConfiguration: os.deleteConfiguration.handler(async ({ input }) => {
       await enforceNotGitOpsLocked("Healthcheck", input.id);
@@ -619,6 +691,34 @@ export const createHealthCheckRouter = (opts: {
 
     associateSystem: os.associateSystem.handler(async ({ input, context }) => {
       await enforceNotGitOpsLocked("System", input.systemId);
+      // Handler-side authorization on the ATTACHED configuration (the
+      // contract's parentScope only covers the system). See
+      // `resolveAssociateConfigurationAccess` in assignment-access.ts.
+      const user = context.user;
+      const configurationId = input.body.configurationId;
+      const assignedSystemIds =
+        await service.getAssignedSystemIds(configurationId);
+      const alreadyAssociated = assignedSystemIds.includes(input.systemId);
+      let hasConfigurationGrant = false;
+      if (!alreadyAssociated && user && !hasGlobalConfigurationRead(user)) {
+        hasConfigurationGrant = await hasConfigurationReadGrant({
+          auth: context.auth,
+          user,
+          configurationId,
+        });
+      }
+      if (
+        !resolveAssociateConfigurationAccess({
+          user,
+          alreadyAssociated,
+          hasConfigurationGrant,
+        })
+      ) {
+        throw new ORPCError("FORBIDDEN", {
+          message:
+            "Assigning this health check requires read access to the configuration (globally, or via a team grant on it)",
+        });
+      }
       await service.associateSystem({
         systemId: input.systemId,
         configurationId: input.body.configurationId,
@@ -640,6 +740,11 @@ export const createHealthCheckRouter = (opts: {
 
     createAndAssign: os.createAndAssign.handler(async ({ input, context }) => {
       await enforceNotGitOpsLocked("System", input.systemId);
+      assertConfigSecretReferencesAllowed({
+        user: context.user,
+        previous: undefined,
+        next: input.configuration,
+      });
       // Atomic create + assign in one transaction so the common 1-1 case can
       // never leave a dormant, unassigned check.
       const configuration = await service.createAndAssign({
@@ -711,12 +816,24 @@ export const createHealthCheckRouter = (opts: {
       },
     ),
 
-    getHistory: os.getHistory.handler(async ({ input }) => {
-      return service.getHistory(input);
+    getHistory: os.getHistory.handler(async ({ input, context }) => {
+      // Public status read, but runs of TEAM-PRIVATE systems/configurations
+      // the caller cannot see are filtered out (status-run-access.ts).
+      const scope = await resolveStatusRunScope({
+        context,
+        systemId: input.systemId,
+        configurationId: input.configurationId,
+      });
+      return service.getHistory({ ...input, scope });
     }),
 
-    getRunStats: os.getRunStats.handler(async ({ input }) => {
-      return service.getRunStats(input);
+    getRunStats: os.getRunStats.handler(async ({ input, context }) => {
+      const scope = await resolveStatusRunScope({
+        context,
+        systemId: input.systemId,
+        configurationId: input.configurationId,
+      });
+      return service.getRunStats({ ...input, scope });
     }),
 
     getBulkRunStats: os.getBulkRunStats.handler(async ({ input }) => {

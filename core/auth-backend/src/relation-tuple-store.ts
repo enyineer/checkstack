@@ -168,6 +168,30 @@ export class RelationTupleStore {
   }
 
   /**
+   * Every TEAM-PRIVATE object id of a type (objects carrying the privacy
+   * marker). One query served by the `relation_tuple_by_subject` index
+   * (`public`, `*`, objectType, relation). Backs the anonymous privacy filter.
+   */
+  async listPrivateObjectIds({
+    objectType,
+  }: {
+    objectType: string;
+  }): Promise<string[]> {
+    const rows = await this.db
+      .select({ objectId: schema.relationTuple.objectId })
+      .from(schema.relationTuple)
+      .where(
+        and(
+          eq(schema.relationTuple.subjectType, PUBLIC_SUBJECT_TYPE),
+          eq(schema.relationTuple.subjectId, PUBLIC_SUBJECT_ID),
+          eq(schema.relationTuple.objectType, objectType),
+          eq(schema.relationTuple.relation, PRIVATE_RELATION),
+        ),
+      );
+    return rows.map((r) => r.objectId);
+  }
+
+  /**
    * Does the caller belong to a team holding ANY access grant of the required
    * level on a concrete object of this type? Powers the G11 categorical-403.
    */
