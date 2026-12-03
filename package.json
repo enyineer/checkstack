@@ -79,7 +79,7 @@
     "yaml": "^2.9.0",
     "react": "19.2.7",
     "react-dom": "19.2.7",
-    "ws": "^8.21.0",
+    "ws": "^8.23.0",
     "minimatch": "^10.2.5",
     "postcss-selector-parser": "^7.1.4",
     "@astrojs/markdown-remark": "^7.2.0",
@@ -92,7 +92,10 @@
     "@orpc/standard-server": "1.15.0",
     "@orpc/standard-server-fetch": "1.15.0",
     "@orpc/standard-server-peer": "1.15.0",
-    "@better-auth/oauth-provider": "1.7.1"
+    "@better-auth/oauth-provider": "1.7.1",
+    "astro": "^7.4.7",
+    "cross-spawn": "^7.1.0",
+    "libslirp": "^4.9.7-r0"
   },
   "resolutions": {
     "drizzle-orm": "^0.45.0",
@@ -103,7 +106,7 @@
     "yaml": "^2.9.0",
     "react": "19.2.7",
     "react-dom": "19.2.7",
-    "ws": "^8.21.0",
+    "ws": "^8.23.0",
     "minimatch": "^10.2.5",
     "postcss-selector-parser": "^7.1.4",
     "@astrojs/markdown-remark": "^7.2.0",
@@ -116,6 +119,9 @@
     "@orpc/standard-server": "1.15.0",
     "@orpc/standard-server-fetch": "1.15.0",
     "@orpc/standard-server-peer": "1.15.0",
-    "@better-auth/oauth-provider": "1.7.1"
+    "@better-auth/oauth-provider": "1.7.1",
+    "astro": "^7.4.7",
+    "cross-spawn": "^7.1.0",
+    "libslirp": "^4.9.7-r0"
   }
 }

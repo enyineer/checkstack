@@ -2,7 +2,7 @@
   "$comment": "Registry of ALL package.json `overrides`/`resolutions`, split by intent. `security` = transitive pins added to remediate a vulnerability; the daily security-maintenance workflow re-resolves each and auto-prunes any the graph no longer needs (so they MUST carry a safeFloor). `intentional` = deliberate, permanent pins (version alignment, singletons) that are documented but NEVER auto-removed. The pinned VERSION is not stored here - package.json is the single source of truth; this file only records intent. `audit:overrides:check` (PR CI) requires every package.json override to appear in exactly one bucket, that security floors are >= safeFloor, and that overrides==resolutions. See scripts/audit-overrides.ts.",
   "security": {
     "ws": {
-      "safeFloor": "8.21.0",
+      "safeFloor": "8.23.0",
       "severity": "HIGH",
       "advisory": "Trivy image scan 2026-06: ws < 8.21.0 (HIGH)",
       "reason": "A transitive consumer pulled ws 8.20.1 into the production image; 8.21.0 is the first fixed release.",
@@ -64,6 +64,30 @@
       "reason": "Auto-remediated by Security Maintenance: undici 7.28.0 had fixable advisories; pinned to the fixed 7.x line.",
       "addedAt": "2026-08-23",
       "removeWhen": "No dependency resolves below 7.29.0 without this override."
+    },
+    "astro": {
+      "safeFloor": "7.4.7",
+      "severity": "MEDIUM",
+      "advisory": "CVE-2026-126364",
+      "reason": "Auto-remediated by Security Maintenance: astro 7.3.3 had fixable advisories; pinned to the fixed 7.x line.",
+      "addedAt": "2026-12-03",
+      "removeWhen": "No dependency resolves below 7.4.7 without this override."
+    },
+    "cross-spawn": {
+      "safeFloor": "7.1.0",
+      "severity": "CRITICAL",
+      "advisory": "CVE-2026-137199",
+      "reason": "Auto-remediated by Security Maintenance: cross-spawn 7.0.6 had fixable advisories; pinned to the fixed 7.x line.",
+      "addedAt": "2026-12-03",
+      "removeWhen": "No dependency resolves below 7.1.0 without this override."
+    },
+    "libslirp": {
+      "safeFloor": "4.9.7-r0",
+      "severity": "MEDIUM",
+      "advisory": "CVE-2026-9539, CVE-2026-95507, CVE-2026-95508",
+      "reason": "Auto-remediated by Security Maintenance: libslirp 4.9.1-r0 had fixable advisories; pinned to the fixed 4.x line.",
+      "addedAt": "2026-12-03",
+      "removeWhen": "No dependency resolves below 4.9.7-r0 without this override."
     }
   },
   "intentional": {
