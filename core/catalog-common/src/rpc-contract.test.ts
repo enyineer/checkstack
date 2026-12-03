@@ -327,3 +327,72 @@ describe("catalog group & environment writes are team-scoped, reads stay public"
     });
   }
 });
+
+/**
+ * Drift guard: a caller must be able to READ the key/value fields of every
+ * environment they may ATTACH a system to.
+ *
+ * Attaching (`setSystemEnvironments`) is authorized ONLY by MANAGE on the
+ * parent system - there is no environment-scoped gate, so a system manager may
+ * attach ANY environment. Reading an environment's fields therefore has to be
+ * at least as broad: `listEnvironments` / `getEnvironment` must stay
+ * un-filtered (`global: true`), gated only on the default/public
+ * `environment.read` rule, and must return `metadata` (the fields). If either
+ * side is ever tightened (an env-scoped attach gate, or a team-filtered read),
+ * this test fails and the two rules have to be changed together.
+ */
+describe("environment fields are readable wherever an environment is attachable", () => {
+  function accessFor(procName: keyof typeof catalogContract): Array<{
+    id: string;
+    isDefault?: boolean;
+    isPublic?: boolean;
+  }> {
+    const proc = catalogContract[procName] as unknown as Record<string, unknown>;
+    const orpc = proc["~orpc"] as {
+      meta?: {
+        access?: Array<{ id: string; isDefault?: boolean; isPublic?: boolean }>;
+      };
+    };
+    return orpc.meta?.access ?? [];
+  }
+
+  test("attach is gated on the parent system only (no environment-scoped gate)", () => {
+    const scope = metaFor("setSystemEnvironments").instanceAccess;
+    expect(scope?.parentScope?.resourceType).toBe("catalog.system");
+    expect(scope?.idParam).toBeUndefined();
+    expect(scope?.listKey).toBeUndefined();
+    expect(scope?.recordKey).toBeUndefined();
+  });
+
+  for (const procName of ["listEnvironments", "getEnvironment"] as const) {
+    test(`${procName} is not team-filtered and needs only the default read rule`, () => {
+      expect(metaFor(procName).instanceAccess).toEqual({ global: true });
+      const rules = accessFor(procName);
+      expect(rules.length).toBe(1);
+      expect(rules[0]?.isDefault).toBe(true);
+      expect(rules[0]?.isPublic).toBe(true);
+    });
+  }
+
+  test("the environment read output carries the key/value fields (metadata)", () => {
+    const proc = catalogContract.getEnvironment as unknown as Record<
+      string,
+      unknown
+    >;
+    const orpc = proc["~orpc"] as { outputSchema?: ZodType };
+    const parsed = orpc.outputSchema?.safeParse({
+      id: "e1",
+      name: "prod",
+      description: null,
+      systemIds: [],
+      metadata: { baseUrl: "https://prod.example.com" },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    expect(parsed?.success).toBe(true);
+    expect(
+      (parsed?.data as { metadata?: Record<string, unknown> } | undefined)
+        ?.metadata,
+    ).toEqual({ baseUrl: "https://prod.example.com" });
+  });
+});

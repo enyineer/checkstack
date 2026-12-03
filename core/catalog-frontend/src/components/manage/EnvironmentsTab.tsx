@@ -26,10 +26,12 @@ import {
   catalogAccess,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
-import { Plus, Boxes, Pencil, Copy, Trash2, Trash } from "lucide-react";
+import { Plus, Boxes, Pencil, Copy, Trash2, Trash, Eye } from "lucide-react";
 import type { Environment, System } from "../../api";
 import { AssignMenu } from "./AssignMenu";
 import { MembershipChips } from "./MembershipChips";
+import { EnvironmentFieldsDialog } from "../EnvironmentFieldsDialog";
+import { resolveEnvironmentFieldsAccess } from "../environment-access.logic";
 
 export interface EnvironmentsTabProps {
   /** Environments after search/filter. */
@@ -107,6 +109,13 @@ export function EnvironmentsTab(
   // Unmanageable rows render a disabled checkbox and are excluded from "select
   // all".
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Read-only fields view for environments the caller cannot edit (see
+  // `resolveEnvironmentFieldsAccess`): attaching a system needs MANAGE on the
+  // SYSTEM only, so a team user may attach another team's environment and
+  // must be able to read its key/value fields first.
+  const [viewingEnvironment, setViewingEnvironment] = useState<
+    Environment | undefined
+  >();
   const selectableIds = useMemo(
     () => environments.filter((e) => canManageEnvironment(e.id)).map((e) => e.id),
     [environments, canManageEnvironment],
@@ -147,8 +156,9 @@ export function EnvironmentsTab(
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Environments carry free-form custom fields and can be attached to any
-          system. They are shared across the instance and everyone can see them.
-          Only the owning team (or a global admin) can edit or delete one.
+          system. They are shared across the instance: everyone can see them and
+          view their fields. Only the owning team (or a global admin) can edit
+          or delete one.
         </p>
       </div>
       {canCreate && (
@@ -256,6 +266,7 @@ export function EnvironmentsTab(
           isLocked={
             getLock({ kind: "Environment", entityId: environment.id }).isLocked
           }
+          onViewEnvironment={setViewingEnvironment}
           onEditEnvironment={props.onEditEnvironment}
           onCloneEnvironment={props.onCloneEnvironment}
           onDeleteEnvironment={props.onDeleteEnvironment}
@@ -288,6 +299,10 @@ export function EnvironmentsTab(
   return (
     <div>
       {header}
+      <EnvironmentFieldsDialog
+        environment={viewingEnvironment}
+        onClose={() => setViewingEnvironment(undefined)}
+      />
 
       {selectedVisible.length > 0 && (
         <div className="mb-3 flex items-center gap-3 rounded-md border border-border bg-muted/40 px-3 py-2">
@@ -399,6 +414,7 @@ export function EnvironmentsTab(
                   canManage={canManageEnvironment(environment.id)}
                   canCreate={canCreate}
                   isLocked={isLocked}
+                  onViewEnvironment={setViewingEnvironment}
                   onEditEnvironment={props.onEditEnvironment}
                   onCloneEnvironment={props.onCloneEnvironment}
                   onDeleteEnvironment={props.onDeleteEnvironment}
@@ -495,6 +511,7 @@ function EnvironmentActions({
   canManage,
   canCreate,
   isLocked,
+  onViewEnvironment,
   onEditEnvironment,
   onCloneEnvironment,
   onDeleteEnvironment,
@@ -509,10 +526,16 @@ function EnvironmentActions({
    */
   canCreate: boolean;
   isLocked: boolean;
+  /** Open the read-only key/value view (callers who cannot edit). */
+  onViewEnvironment: (environment: Environment) => void;
   onEditEnvironment: (environment: Environment) => void;
   onCloneEnvironment: (environment: Environment) => void;
   onDeleteEnvironment: (id: string) => void;
 }): React.ReactElement {
+  const fieldsAccess = resolveEnvironmentFieldsAccess({
+    canManage,
+    isLocked,
+  });
   // A GitOps-managed environment is edited/deleted through its source repo; the
   // backend rejects both here, so disable them rather than 409 on click.
   const lockTitle = isLocked ? "Managed by GitOps" : undefined;
@@ -523,6 +546,13 @@ function EnvironmentActions({
         resourceId={environment.id}
         resourceName={environment.name}
       />
+      {fieldsAccess === "view" && (
+        <RowAction
+          icon={Eye}
+          label={`View fields of ${environment.name}`}
+          onClick={() => onViewEnvironment(environment)}
+        />
+      )}
       {canManage && (
         <RowAction
           icon={Pencil}
