@@ -6,6 +6,7 @@ import {
   catalogGroupTarget,
   CATALOG_CHANGED,
   type SystemContact,
+  scopeEnvironmentFieldsForCaller,
 } from "@checkstack/catalog-common";
 import { type SignalService } from "@checkstack/signal-common";
 import { EntityService } from "./services/entity-service";
@@ -817,16 +818,35 @@ export const createCatalogRouter = ({
   // Instance-wide catalog primitive. The drizzle `metadata` column is typed at
   // the schema (`.$type<Record<string, unknown>>()`), so the row already
   // satisfies the contract output and flows through without a cast.
-  const listEnvironments = os.listEnvironments.handler(async () => {
+  //
+  // Environments are a public browse facet, but their key/value FIELDS are
+  // readable only by callers who could attach a system to them (they manage
+  // any system) or may edit them - see `decideEnvironmentFieldsScope`
+  // (catalog-common, pinned by environment-fields-access.test.ts). Every
+  // user-facing environment read goes through `scopeEnvironmentFieldsForCaller`.
+  const listEnvironments = os.listEnvironments.handler(async ({ context }) => {
     const environments = await entityService.getEnvironments();
-    return environments;
+    return scopeEnvironmentFieldsForCaller({
+      user: context.user,
+      auth: context.auth,
+      environments,
+    });
   });
 
-  const getEnvironment = os.getEnvironment.handler(async ({ input }) => {
-    const environment = await entityService.getEnvironment(input.environmentId);
-    if (!environment) return null;
-    return environment;
-  });
+  const getEnvironment = os.getEnvironment.handler(
+    async ({ input, context }) => {
+      const environment = await entityService.getEnvironment(
+        input.environmentId,
+      );
+      if (!environment) return null;
+      const [scoped] = await scopeEnvironmentFieldsForCaller({
+        user: context.user,
+        auth: context.auth,
+        environments: [environment],
+      });
+      return scoped ?? null;
+    },
+  );
 
   const createEnvironment = os.createEnvironment.handler(async ({ input }) => {
     // Strip `teamId` — consumed by the create-mode middleware (ownership grant),
@@ -905,9 +925,16 @@ export const createCatalogRouter = ({
   );
 
   const getSystemEnvironments = os.getSystemEnvironments.handler(
-    async ({ input }) => {
+    async ({ input, context }) => {
       // Memberships + environment records under ONE scoped transaction.
-      return entityService.getEnvironmentsForSystemPopulated(input.systemId);
+      const environments =
+        await entityService.getEnvironmentsForSystemPopulated(input.systemId);
+      // A system READER is not necessarily an attacher: same fields rule.
+      return scopeEnvironmentFieldsForCaller({
+        user: context.user,
+        auth: context.auth,
+        environments,
+      });
     },
   );
 

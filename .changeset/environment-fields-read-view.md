@@ -1,7 +1,15 @@
 ---
+"@checkstack/catalog-common": minor
+"@checkstack/catalog-backend": minor
 "@checkstack/catalog-frontend": minor
 ---
 
-Team members can now view the key/value fields of every environment they can attach their systems to. Attaching a system to an environment is authorized by managing the system, so a team-scoped user may attach an environment another team owns, but until now its field values were only visible in the owner-only Edit dialog. Rows on **Catalog -> Environments** that you cannot edit (another team's environment, or a GitOps-managed one) now offer a read-only **View fields** action listing the environment's key/value pairs.
+Environment key/value fields now follow the attach rule.
 
-No backend authorization change: environment reads (`listEnvironments` / `getEnvironment`) were already unfiltered and returned the fields to every reader. A new contract drift-guard test in `catalog-common` pins that environment reads stay at least as broad as the attach rule. Environment fields are not secret; keep credentials in the secret store (`${{ secrets.NAME }}`).
+**BREAKING CHANGES:** `listEnvironments`, `getEnvironment`, and `getSystemEnvironments` now return an environment's `metadata` (its key/value custom fields) only to callers who could attach a system to it: anyone who manages at least one system (global `catalog.system.manage` or a team manage grant on any system, since attaching is authorized by the system alone), holders of the global `catalog.environment.manage` rule, and editors of that environment. Everyone else, including anonymous callers and catalog-only viewers, gets `metadata: null` plus the new `fieldsHidden: true` flag. Environment ids, names, descriptions, and members stay public. Service reads (`resolveEnvironments`, `resolveSystemEnvironments`) and health-check run-time templating are unaffected.
+
+The rule lives in one place, `decideEnvironmentFieldsScope` / `scopeEnvironmentFieldsForCaller` in `@checkstack/catalog-common`, with behavioral tests per principal, an `accessNote` on each affected procedure, and a contract drift guard tying it to the `setSystemEnvironments` attach gate.
+
+Team members who attach their systems to an environment another team owns can now see its values: rows on **Catalog -> Environments** they cannot edit (or that are GitOps-managed) offer a read-only **View fields** action, and rows whose fields are withheld show them as hidden instead of "0".
+
+State: no new state; the verdict is computed per request from the shared `relation_tuple` grants and the caller's global rules, so every pod returns the same answer.

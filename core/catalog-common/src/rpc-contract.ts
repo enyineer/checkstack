@@ -428,16 +428,24 @@ export const catalogContract = {
     access: [catalogAccess.environment.read],
     // Reads stay public (shared browse facet, everyone sees every environment);
     // only WRITES are team-scoped. `global: true` is the deliberate
-    // "not team-filtered" marker.
+    // "not team-filtered" marker. The FIELDS are handler-scoped (accessNote).
     instanceAccess: { global: true },
+    accessNote: {
+      summary:
+        "environment key/value fields (`metadata`) are returned only to callers who manage any system (and so may attach systems to every environment), hold the global environment-manage rule, or may edit that environment; others get `metadata: null` with `fieldsHidden: true`.",
+    },
   }).output(z.array(EnvironmentSchema)),
 
   getEnvironment: proc({
     operationType: "query",
     userType: "public",
     access: [catalogAccess.environment.read],
-    // Read stays public (see listEnvironments).
+    // Read stays public (see listEnvironments); fields are handler-scoped.
     instanceAccess: { global: true },
+    accessNote: {
+      summary:
+        "environment key/value fields (`metadata`) are returned only to callers who manage any system (and so may attach systems to every environment), hold the global environment-manage rule, or may edit that environment; others get `metadata: null` with `fieldsHidden: true`.",
+    },
   })
     .input(z.object({ environmentId: z.string() }))
     .output(EnvironmentSchema.nullable()),
@@ -535,6 +543,10 @@ export const catalogContract = {
         action: "read",
         idParam: "systemId",
       },
+    },
+    accessNote: {
+      summary:
+        "environment key/value fields (`metadata`) are returned only to callers who manage any system (and so may attach systems to every environment), hold the global environment-manage rule, or may edit that environment; others get `metadata: null` with `fieldsHidden: true`.",
     },
   })
     .input(z.object({ systemId: z.string() }))

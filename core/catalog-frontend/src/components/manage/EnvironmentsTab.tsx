@@ -156,9 +156,10 @@ export function EnvironmentsTab(
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Environments carry free-form custom fields and can be attached to any
-          system. They are shared across the instance: everyone can see them and
-          view their fields. Only the owning team (or a global admin) can edit
-          or delete one.
+          system. They are shared across the instance and everyone can see
+          them. If you can attach a system, you can view every
+          environment&apos;s fields. Only the owning team (or a global admin)
+          can edit or delete one.
         </p>
       </div>
       {canCreate && (
@@ -252,7 +253,13 @@ export function EnvironmentsTab(
       cellClassName: "text-sm text-muted-foreground",
       sortValue: (environment) =>
         Object.keys(environment.metadata ?? {}).length,
-      cell: (environment) => Object.keys(environment.metadata ?? {}).length,
+      // Fields withheld by the server (caller cannot attach) are not "0".
+      cell: (environment) =>
+        environment.fieldsHidden ? (
+          <span title="You can view fields once you manage a system">-</span>
+        ) : (
+          Object.keys(environment.metadata ?? {}).length
+        ),
     },
     {
       id: "actions",
@@ -421,7 +428,9 @@ export function EnvironmentsTab(
                 />
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                {fieldCount} {fieldCount === 1 ? "field" : "fields"}
+                {environment.fieldsHidden
+                  ? "Fields hidden"
+                  : `${fieldCount} ${fieldCount === 1 ? "field" : "fields"}`}
               </p>
               <div className="mt-2">
                 <EnvironmentMembers
@@ -535,6 +544,7 @@ function EnvironmentActions({
   const fieldsAccess = resolveEnvironmentFieldsAccess({
     canManage,
     isLocked,
+    fieldsHidden: environment.fieldsHidden === true,
   });
   // A GitOps-managed environment is edited/deleted through its source repo; the
   // backend rejects both here, so disable them rather than 409 on click.

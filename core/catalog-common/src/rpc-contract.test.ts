@@ -329,52 +329,44 @@ describe("catalog group & environment writes are team-scoped, reads stay public"
 });
 
 /**
- * Drift guard: a caller must be able to READ the key/value fields of every
- * environment they may ATTACH a system to.
- *
- * Attaching (`setSystemEnvironments`) is authorized ONLY by MANAGE on the
- * parent system - there is no environment-scoped gate, so a system manager may
- * attach ANY environment. Reading an environment's fields therefore has to be
- * at least as broad: `listEnvironments` / `getEnvironment` must stay
- * un-filtered (`global: true`), gated only on the default/public
- * `environment.read` rule, and must return `metadata` (the fields). If either
- * side is ever tightened (an env-scoped attach gate, or a team-filtered read),
- * this test fails and the two rules have to be changed together.
+ * Drift guard for the environment-fields read rule. Environments stay a public
+ * browse facet (`global: true`), but their key/value FIELDS are handler-scoped
+ * to callers who could attach a system to them (`decideEnvironmentFieldsScope`,
+ * behaviorally pinned in environment-fields-access.test.ts). The verdict keys
+ * on "manages any system" precisely BECAUSE attaching is gated on the parent
+ * system alone; if attach ever gains an environment-scoped gate, the first test
+ * fails and the fields rule must change with it.
  */
-describe("environment fields are readable wherever an environment is attachable", () => {
-  function accessFor(procName: keyof typeof catalogContract): Array<{
-    id: string;
-    isDefault?: boolean;
-    isPublic?: boolean;
-  }> {
+describe("environment fields follow the attach rule", () => {
+  function accessNoteFor(procName: keyof typeof catalogContract): string {
     const proc = catalogContract[procName] as unknown as Record<string, unknown>;
     const orpc = proc["~orpc"] as {
-      meta?: {
-        access?: Array<{ id: string; isDefault?: boolean; isPublic?: boolean }>;
-      };
+      meta?: { accessNote?: { summary?: string } };
     };
-    return orpc.meta?.access ?? [];
+    return orpc.meta?.accessNote?.summary ?? "";
   }
 
   test("attach is gated on the parent system only (no environment-scoped gate)", () => {
     const scope = metaFor("setSystemEnvironments").instanceAccess;
     expect(scope?.parentScope?.resourceType).toBe("catalog.system");
+    expect(scope?.parentScope?.action).toBe("manage");
     expect(scope?.idParam).toBeUndefined();
     expect(scope?.listKey).toBeUndefined();
     expect(scope?.recordKey).toBeUndefined();
   });
 
-  for (const procName of ["listEnvironments", "getEnvironment"] as const) {
-    test(`${procName} is not team-filtered and needs only the default read rule`, () => {
-      expect(metaFor(procName).instanceAccess).toEqual({ global: true });
-      const rules = accessFor(procName);
-      expect(rules.length).toBe(1);
-      expect(rules[0]?.isDefault).toBe(true);
-      expect(rules[0]?.isPublic).toBe(true);
+  for (const procName of [
+    "listEnvironments",
+    "getEnvironment",
+    "getSystemEnvironments",
+  ] as const) {
+    test(`${procName} documents the handler-enforced fields rule`, () => {
+      expect(accessNoteFor(procName)).toContain("manage any system");
+      expect(accessNoteFor(procName)).toContain("fieldsHidden");
     });
   }
 
-  test("the environment read output carries the key/value fields (metadata)", () => {
+  test("the environment output can carry redacted fields", () => {
     const proc = catalogContract.getEnvironment as unknown as Record<
       string,
       unknown
@@ -385,14 +377,11 @@ describe("environment fields are readable wherever an environment is attachable"
       name: "prod",
       description: null,
       systemIds: [],
-      metadata: { baseUrl: "https://prod.example.com" },
+      metadata: null,
+      fieldsHidden: true,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
     expect(parsed?.success).toBe(true);
-    expect(
-      (parsed?.data as { metadata?: Record<string, unknown> } | undefined)
-        ?.metadata,
-    ).toEqual({ baseUrl: "https://prod.example.com" });
   });
 });

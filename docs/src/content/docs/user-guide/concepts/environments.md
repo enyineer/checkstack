@@ -24,8 +24,17 @@ Membership is independent of [groups](/checkstack/user-guide/concepts/systems-an
 
 Custom fields are free-form in this release: any key, any string-ish value. There is no declared schema, so you can add `baseUrl`, `region`, `tier`, or whatever your checks and dashboards need. Two reserved names, `id` and `name`, are projected from the environment's own columns rather than from custom fields.
 
+### Who can read custom fields
+
+Every environment's name, description, and member systems are visible to everyone who can read environments. Its custom field **values** are visible only to people who could attach a system to it:
+
+- Anyone who manages at least one system, through the global system-manage rule or a team grant on any system. Attaching is authorized by managing the **system**, so these users can attach, and read, every environment, including one another team owns.
+- Anyone with the global environment-manage rule, and members of the team that owns (or may edit) that environment.
+
+Everyone else, including anonymous visitors and users who only view the catalog, sees the environment without its fields. Health checks are unaffected: they resolve `{{ environment.<key> }}` server-side.
+
 > [!WARNING]
-> Custom fields are **not secret**. Anyone who can read environments sees every field value, including team members who only attach their systems to an environment another team owns. Keep credentials in the secret store and reference them with `${{ secrets.NAME }}` (see [Templating and secrets](#templating-and-secrets)).
+> Custom fields are **not secret**. Every system manager on the instance can read them. Keep credentials in the secret store and reference them with `${{ secrets.NAME }}` (see [Templating and secrets](#templating-and-secrets)).
 
 ## Managing environments
 
@@ -33,7 +42,7 @@ You can manage environments from the catalog config page, or declaratively with 
 
 In the UI, open **Catalog management**, use the **Environments** panel to create, edit, and delete environments and their custom fields, and set which environments a system belongs to from the **Systems** tab (the per-row environment chips) or by attaching systems from the **Environments** panel.
 
-Everyone still **sees** every environment (they are a shared browse facet), but **creating, editing, and deleting** them is team-scoped: you need the global environment-manage rule, an environment create-capability grant, or - because a system creator may also create environments - a System create-capability grant. New environments are owned by your team, and you can only edit or delete the ones your team owns. Attaching a system to an environment is authorized by managing the **system**, so you can attach any environment, including one another team owns. For an environment you cannot edit (or one managed by GitOps), the row offers a read-only **View fields** action that lists its key/value pairs, so you can check which `{{ environment.<key> }}` values your checks will resolve to before you attach it. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/).
+Everyone still **sees** every environment (they are a shared browse facet), but **creating, editing, and deleting** them is team-scoped: you need the global environment-manage rule, an environment create-capability grant, or - because a system creator may also create environments - a System create-capability grant. New environments are owned by your team, and you can only edit or delete the ones your team owns. Attaching a system to an environment is authorized by managing the **system**, so you can attach any environment, including one another team owns. For an environment you cannot edit (or one managed by GitOps), the row offers a read-only **View fields** action that lists its key/value pairs, so you can check which `{{ environment.<key> }}` values your checks will resolve to before you attach it. See [Who can read custom fields](#who-can-read-custom-fields). See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/).
 
 Each row on the **Catalog -> Environments** manage page carries an **owned by \<team\>** badge showing which team may edit or delete it, and a team admin can re-assign an environment to another team with the per-row **Scope to team** action (the same control systems have). Selecting the checkbox on rows you manage reveals a bulk bar to **scope to team**, **attach a system to**, or **delete** many environments at once.
 

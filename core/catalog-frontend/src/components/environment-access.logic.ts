@@ -3,27 +3,33 @@
  *
  * - `edit`: the caller holds MANAGE on this environment (global rule or a team
  *   grant) and it is not GitOps-locked, so the full editor opens.
- * - `view`: everyone else who can see the row. Environment reads are public
- *   (`listEnvironments` / `getEnvironment` are not team-filtered), and
- *   attaching a system is authorized by MANAGE on the SYSTEM alone - so a
- *   team-scoped user may attach ANY environment and must be able to read its
- *   fields before doing so. A GitOps-locked environment cannot be edited here
- *   either, so its managers also get the read-only view.
+ * - `view`: the server returned the fields but the caller cannot edit them
+ *   here: a team user who manages a system (and so may attach ANY environment)
+ *   looking at another team's environment, or any manager of a GitOps-locked
+ *   one.
+ * - `none`: the server withheld the fields (`fieldsHidden`), because the caller
+ *   could not attach a system to this environment. The read rule itself lives
+ *   server-side in `decideEnvironmentFieldsScope` (catalog-common); this helper
+ *   only maps its result onto row actions.
  *
  * Kept pure so the decision is pinned by a behavioral test.
  */
-export type EnvironmentFieldsAccess = "edit" | "view";
+export type EnvironmentFieldsAccess = "edit" | "view" | "none";
 
 export function resolveEnvironmentFieldsAccess({
   canManage,
   isLocked,
+  fieldsHidden,
 }: {
   /** MANAGE verdict for THIS environment (global rule or team grant). */
   canManage: boolean;
   /** The environment is GitOps-managed (edits go through its source repo). */
   isLocked: boolean;
+  /** The server withheld this environment's fields from the caller. */
+  fieldsHidden: boolean;
 }): EnvironmentFieldsAccess {
-  return canManage && !isLocked ? "edit" : "view";
+  if (canManage && !isLocked) return "edit";
+  return fieldsHidden ? "none" : "view";
 }
 
 /** One key/value row of the read-only fields view, sorted by key. */
