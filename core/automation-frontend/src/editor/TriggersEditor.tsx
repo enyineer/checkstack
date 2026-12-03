@@ -24,7 +24,6 @@ import {
   type VariableNode,
 } from "@checkstack/ui";
 import type {
-  AutomationDefinition,
   Duration,
   Trigger,
   Window,
@@ -39,27 +38,10 @@ import {
   makeTrigger,
 } from "./trigger-helpers";
 import { summarizeTrigger } from "./item-summary";
-
-/**
- * Build a minimal `AutomationDefinition` that only subscribes to the
- * given trigger and has no actions — used to feed `useVariableScope`
- * for a trigger's `filter:` field, where the in-scope variables are
- * just this specific trigger's payload (no upstream actions exist
- * yet, no other triggers are relevant because the filter runs
- * per-trigger). Memoised in the consumer so the resolver's `useMemo`
- * dep array stays stable across re-renders.
- */
-function buildTriggerFilterDefinition(triggerEvent: string): AutomationDefinition {
-  return {
-    name: "_",
-    triggers: [{ event: triggerEvent }],
-    conditions: [],
-    actions: [],
-    mode: "single",
-    concurrency_scope: "automation",
-    max_runs: 1,
-  };
-}
+import {
+  TriggerFilterField,
+  buildTriggerFilterDefinition,
+} from "./TriggerFilterField";
 
 export interface TriggersEditorProps {
   value: Trigger[];
@@ -175,7 +157,7 @@ const TriggerCard: React.FC<{
     () => buildTriggerFilterDefinition(value.event),
     [value.event],
   );
-  const { templateCompletion, expressionCompletion, variableNodes } =
+  const { expressionCompletion, variableNodes } =
     useVariableScope({
       definition: filterScopeDefinition,
       path: [{ slot: "root", index: 0 }],
@@ -270,20 +252,14 @@ const TriggerCard: React.FC<{
                 className="font-mono text-xs"
               />
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Filter (expression)</Label>
-              <TemplateValueInput
-                value={value.filter ?? ""}
-                onChange={(next) =>
-                  onChange({ ...value, filter: next || undefined })
-                }
-                placeholder="trigger.payload.severity == &quot;high&quot;"
-                mode="expression"
-                completionProvider={templateCompletion}
-                disabled={disabled}
-              />
-            </div>
           </div>
+          <TriggerFilterField
+            id={`trigger-filter-${index}`}
+            event={value.event}
+            value={value.filter}
+            onChange={(next) => onChange({ ...value, filter: next })}
+            disabled={disabled}
+          />
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <Toggle
