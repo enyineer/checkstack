@@ -1,5 +1,12 @@
 # @checkstack/command-common
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+
 ## 0.4.0
 
 ### Minor Changes

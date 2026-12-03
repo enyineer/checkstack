@@ -1,5 +1,14 @@
 # @checkstack/gitops-common
 
+## 0.7.6
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+  - @checkstack/common@0.24.1
+  - @checkstack/secrets-common@0.4.0
+
 ## 0.7.5
 
 ### Patch Changes

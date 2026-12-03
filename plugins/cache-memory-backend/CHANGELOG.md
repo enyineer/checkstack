@@ -1,5 +1,23 @@
 # @checkstack/cache-memory-backend
 
+## 0.3.42
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/common@0.24.1
+  - @checkstack/cache-api@0.3.22
+  - @checkstack/cache-memory-common@0.2.20
+
 ## 0.3.41
 
 ### Patch Changes

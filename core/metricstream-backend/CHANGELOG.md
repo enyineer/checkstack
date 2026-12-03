@@ -1,5 +1,44 @@
 # @checkstack/metricstream-backend
 
+## 0.2.8
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [e05cf0f]
+- Updated dependencies [e05cf0f]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [f99ca21]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/auth-common@0.18.0
+  - @checkstack/catalog-common@2.9.0
+  - @checkstack/healthcheck-common@1.20.0
+  - @checkstack/ai-backend@0.11.11
+  - @checkstack/common@0.24.1
+  - @checkstack/satellite-backend@0.10.6
+  - @checkstack/telemetry-backend@0.2.6
+  - @checkstack/secrets-common@0.4.0
+  - @checkstack/secrets-backend@0.3.15
+  - @checkstack/cache-api@0.3.22
+  - @checkstack/cache-utils@0.3.3
+  - @checkstack/ingest-utils@0.2.2
+  - @checkstack/metricstream-common@0.2.4
+  - @checkstack/queue-api@0.4.2
+  - @checkstack/signal-common@0.3.3
+  - @checkstack/telemetry-common@0.2.2
+
 ## 0.2.7
 
 ### Patch Changes

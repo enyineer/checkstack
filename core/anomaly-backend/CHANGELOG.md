@@ -1,5 +1,49 @@
 # @checkstack/anomaly-backend
 
+## 1.5.13
+
+### Patch Changes
+
+- b946952: Remediate fixable dependency vulnerabilities and two CodeQL findings.
+
+  - Bump `better-auth` and `@better-auth/*` to the 1.7.x line containing the fix for GHSA-r4xp-prcw-77qf, plus `react-router`, `hono`, `fast-xml-parser`, `tar` (v8), `happy-dom` (v21) and `minimatch` (v11). New or raised security overrides: `cross-spawn`, `glob`, `ws`, `minimatch`.
+  - Better Auth 1.7.3+ reverted the 1.7.0-1.7.2 account `issuer` schema. `auth-backend` migration `0013` follows the upstream upgrade guide: it drops the `(issuer, account_id)` unique index, makes `issuer` nullable (kept for rolling-deploy safety), and adds a `(provider_id, account_id)` unique index. No user action is needed; the migration runs automatically on startup.
+  - The plugin tarball reader moved to the tar 8 `entries()` API, which also caps the decompression ratio of uploaded tarballs.
+  - The OAuth `state` signing key is now derived from the deployment secret with HKDF. OAuth connect flows that are in flight during the upgrade (10 minute window) must be restarted.
+  - Auth settings change detection compares the serialized settings directly instead of hashing them.
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [e05cf0f]
+- Updated dependencies [e05cf0f]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [f99ca21]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/catalog-common@2.9.0
+  - @checkstack/healthcheck-backend@1.23.6
+  - @checkstack/healthcheck-common@1.20.0
+  - @checkstack/catalog-backend@1.11.0
+  - @checkstack/gitops-backend@0.5.33
+  - @checkstack/ai-backend@0.11.11
+  - @checkstack/common@0.24.1
+  - @checkstack/notification-common@1.9.1
+  - @checkstack/anomaly-common@1.8.7
+  - @checkstack/cache-api@0.3.22
+  - @checkstack/cache-utils@0.3.3
+  - @checkstack/gitops-common@0.7.6
+  - @checkstack/queue-api@0.4.2
+  - @checkstack/signal-common@0.3.3
+
 ## 1.5.12
 
 ### Patch Changes

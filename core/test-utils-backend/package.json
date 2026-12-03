@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/test-utils-backend",
-  "version": "0.1.66",
+  "version": "0.1.67",
   "license": "Elastic-2.0",
   "checkstack": {
     "type": "tooling"

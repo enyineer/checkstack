@@ -1,5 +1,26 @@
 # @checkstack/integration-webex-backend
 
+## 0.2.33
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/automation-backend@0.12.0
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/common@0.24.1
+  - @checkstack/integration-backend@0.7.15
+
 ## 0.2.32
 
 ### Patch Changes

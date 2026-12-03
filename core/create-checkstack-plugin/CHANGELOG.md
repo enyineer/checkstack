@@ -1,5 +1,12 @@
 # create-checkstack-plugin
 
+## 0.1.19
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+  - @checkstack/scripts@0.7.8
+
 ## 0.1.18
 
 ### Patch Changes

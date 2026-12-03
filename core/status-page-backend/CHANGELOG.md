@@ -1,5 +1,27 @@
 # @checkstack/status-page-backend
 
+## 0.7.6
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/command-backend@0.3.5
+  - @checkstack/notification-backend@1.8.13
+  - @checkstack/common@0.24.1
+  - @checkstack/notification-common@1.9.1
+  - @checkstack/status-page-common@0.7.2
+
 ## 0.7.5
 
 ### Patch Changes

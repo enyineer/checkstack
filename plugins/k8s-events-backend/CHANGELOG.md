@@ -1,5 +1,24 @@
 # @checkstack/k8s-events-backend
 
+## 0.1.8
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/common@0.24.1
+  - @checkstack/telemetry-backend@0.2.6
+  - @checkstack/telemetry-common@0.2.2
+  - @checkstack/k8s-events-common@0.1.4
+
 ## 0.1.7
 
 ### Patch Changes

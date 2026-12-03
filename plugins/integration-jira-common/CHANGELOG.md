@@ -1,5 +1,12 @@
 # @checkstack/integration-jira-common
 
+## 0.2.12
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+
 ## 0.2.11
 
 ### Patch Changes

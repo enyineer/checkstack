@@ -1,5 +1,12 @@
 # @checkstack/ai-common
 
+## 0.6.9
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+
 ## 0.6.8
 
 ### Patch Changes

@@ -1,5 +1,23 @@
 # @checkstack/queue-bullmq-backend
 
+## 0.5.18
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/common@0.24.1
+  - @checkstack/queue-api@0.4.2
+  - @checkstack/queue-bullmq-common@0.1.30
+
 ## 0.5.17
 
 ### Patch Changes

@@ -1,5 +1,31 @@
 # @checkstack/script-packages-backend
 
+## 0.4.12
+
+### Patch Changes
+
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/auth-common@0.18.0
+  - @checkstack/command-backend@0.3.5
+  - @checkstack/common@0.24.1
+  - @checkstack/notification-common@1.9.1
+  - @checkstack/secrets-common@0.4.0
+  - @checkstack/secrets-backend@0.3.15
+  - @checkstack/sdk@0.142.1
+  - @checkstack/script-packages-common@0.4.4
+
 ## 0.4.11
 
 ### Patch Changes

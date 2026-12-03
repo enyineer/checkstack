@@ -1,5 +1,29 @@
 # @checkstack/announcement-frontend
 
+## 0.11.5
+
+### Patch Changes
+
+- b946952: Remediate fixable dependency vulnerabilities and two CodeQL findings.
+
+  - Bump `better-auth` and `@better-auth/*` to the 1.7.x line containing the fix for GHSA-r4xp-prcw-77qf, plus `react-router`, `hono`, `fast-xml-parser`, `tar` (v8), `happy-dom` (v21) and `minimatch` (v11). New or raised security overrides: `cross-spawn`, `glob`, `ws`, `minimatch`.
+  - Better Auth 1.7.3+ reverted the 1.7.0-1.7.2 account `issuer` schema. `auth-backend` migration `0013` follows the upstream upgrade guide: it drops the `(issuer, account_id)` unique index, makes `issuer` nullable (kept for rolling-deploy safety), and adds a `(provider_id, account_id)` unique index. No user action is needed; the migration runs automatically on startup.
+  - The plugin tarball reader moved to the tar 8 `entries()` API, which also caps the decompression ratio of uploaded tarballs.
+  - The OAuth `state` signing key is now derived from the deployment secret with HKDF. OAuth connect flows that are in flight during the upgrade (10 minute window) must be restarted.
+  - Auth settings change detection compares the serialized settings directly instead of hashing them.
+
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+  - @checkstack/ui@1.34.0
+  - @checkstack/auth-frontend@0.17.0
+  - @checkstack/common@0.24.1
+  - @checkstack/tips-frontend@0.5.11
+  - @checkstack/announcement-common@0.7.4
+  - @checkstack/frontend-api@0.19.1
+  - @checkstack/signal-frontend@0.3.9
+  - @checkstack/status-page-common@0.7.2
+
 ## 0.11.4
 
 ### Patch Changes

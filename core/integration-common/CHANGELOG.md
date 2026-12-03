@@ -1,5 +1,13 @@
 # @checkstack/integration-common
 
+## 0.9.12
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+  - @checkstack/signal-common@0.3.3
+
 ## 0.9.11
 
 ### Patch Changes

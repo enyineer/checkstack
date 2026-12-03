@@ -1,5 +1,60 @@
 # @checkstack/ai-backend
 
+## 0.11.11
+
+### Patch Changes
+
+- b946952: Regenerate the AI assistant docs index to reflect the security hardening docs: SSRF redirect and IPv6 handling, DNS-pinned guarded fetch and notification egress, secret-reference authorization (`secrets.secret.use.manage`) and the destination-change re-entry rule, external-login account linking, LDAP/SAML protections, the per-email sign-in throttle, the opt-in `CHECKSTACK_TRUSTED_PROXY_HOPS` and `CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST`, SSH host-key and database TLS verification options, anonymous visibility of private objects, command-palette entity visibility, notification subscription access, satellite auth deadline, telemetry webhook limiting and AI memory/untrusted-data handling.
+- e05cf0f: Regenerate the docs index for the environments concept page: who can read an environment's custom fields (callers who could attach a system to it), the read-only **View fields** action, and a warning that custom fields are not secret.
+- adeafe0: Regenerated docs index for the reworked user docs on automations: the Automations concept page (a worked first example, what a run knows, templates vs expressions, artifacts, context, modes, and building/testing/debugging), the new "Build your first automation" guide, and the "React to Jira issues" guide (Jira Issue Lifecycle trigger, deletion detection, the "Mirror Jira issues as incidents" template, a step-by-step ticket timeline). Also the earlier-run artifacts and editor-reference sections of the automation primitives reference, and the trigger `connectionProviderId` / `projectPayload` / `title` / `automationTriggerConfigsRef` sections of the automation extending guide. Also the new pick-or-template, field-label and entity-picker sections of the config-schemas guide and the `AutomationOptionsResolverSlot` section of the extending guide, plus the user docs' coverage of pickers, Run now, readable runs and the Last run column.
+- b946952: Security hardening across notifications, OAuth, AI, satellites, telemetry webhooks and templates. No configuration changes are needed.
+
+  - `backend-api` / `notification-backend`: the OAuth `state` is now HMAC-signed (keyed from `BETTER_AUTH_SECRET`, falling back to `ENCRYPTION_MASTER_KEY`), carries a nonce and a 10 minute expiry, and is bound to the strategy. The callback rejects forged, tampered, expired or legacy unsigned states, and rejects a callback whose signed-in session belongs to a different user. `returnUrl` must be a same-site relative path, otherwise the default settings page is used. New exports: `signOAuthState`, `verifyOAuthState`, `sanitizeOAuthReturnUrl`. A linking flow that was in progress during the upgrade has to be started once more.
+  - `notification-backend` / `notification-common` / `catalog-backend`: notification groups tied to a resource are now only listed (`getGroups`, `listNotificationResources`), subscribable (`subscribe`, otherwise `NOT_FOUND`) and delivered (`notifyForSubscription` fan-out) for users who can read that resource. Read access is contributed by the owning plugin through the new `notificationResourceAccessExtensionPoint`; catalog contributes it for systems and groups (global read rule plus team grants, including private systems). Subscribers who lost access stop receiving notifications; users who can read keep working with no action. Groups with no owning resource and targets without a resolver are unchanged.
+  - `ai-backend`: the unattended agent wraps the automation run context in a delimited `<untrusted_data>` block and its baseline prompt says block content is data, never instructions (new optional `untrustedContext` runner input). Saving a `system` memory with `alwaysInject` now requires manage on the system, unattended runs can no longer set `alwaysInject`, and always-injected memories are rendered as attributed, quoted data. Existing memories keep working.
+  - `satellite-backend` / `satellite-common`: a malformed `clientId` is answered with `auth_failed` instead of crashing the handler (new `SatelliteClientIdSchema`), message handling errors never escape the socket callback, each socket gets one token verification, and an unauthenticated socket is closed after 30 seconds.
+  - `backend`: a throwing plugin WebSocket handler can no longer cause an unhandled rejection. In production, startup logs a prominent warning (it does not refuse to start) when `ENCRYPTION_MASTER_KEY` is a single repeated character or `BETTER_AUTH_SECRET` is the `.env.example` placeholder or shorter than 32 characters.
+  - `telemetry-backend`: webhook deliveries are verified before they count against the per-source rate limit, so unauthenticated requests can no longer exhaust a source's budget; failed verifications are bounded separately per source and client IP.
+  - `template-engine`: member access to `__proto__`, `constructor` and `prototype` resolves to `undefined`.
+
+- b946952: Harden outbound-request SSRF guards. No configuration changes are needed; legitimate targets (including internal RFC1918 hosts) keep working.
+
+  - `backend-api`: the shared egress guard (`ipInCidr` / `findBlockingCidr`, used by `resolveAndValidateHost`, `createGuardedFetch` and notification egress) now recognizes IPv6 addresses that embed an IPv4 address (IPv4-mapped `::ffff:a9fe:a9fe`, IPv4-compatible, NAT64 `64:ff9b::/96` and `64:ff9b:1::/48`, 6to4, Teredo) and also checks the embedded IPv4 against the IPv4 deny ranges, so a blocked IPv4 target can no longer be reached through its IPv6 spelling. `createGuardedFetch` now rewrites the method on redirect exactly like native `fetch` (only POST becomes GET on 301/302; HEAD stays HEAD on 303).
+  - `ai-backend`: `ai.probeUrl` now matches private ranges through the shared guard (fixing the hex-normalized `[::ffff:169.254.169.254]` bypass) and issues the request through `createGuardedFetch` (redirects still not followed).
+  - `healthcheck-http-backend`: redirects are still followed (up to 20 hops), but now manually, re-validating every hop against the same egress denylist; `Authorization`/`Cookie` are dropped on a cross-origin hop. Behind a configured proxy, behavior is unchanged.
+  - `satellite`: the Prometheus pull executor follows redirects through `createGuardedFetch`, re-validating every hop and dropping the bearer token on a cross-origin hop.
+  - `integration-webhook-backend`: the "Send Webhook" automation action now applies the same default egress policy as the HTTP health check (cloud-metadata, link-local, IPv6 ULA blocked; RFC1918 and loopback still allowed) and re-validates every redirect hop.
+  - `healthcheck-ping-backend`: a host starting with `-` is rejected (after templating) instead of being passed to `ping`, where it would be parsed as an option.
+
+- f99ca21: Trigger filters get a condition builder and immediate autocomplete.
+
+  - **Fix:** the trigger `filter` and `wait_for_trigger` `filter` fields only offered suggestions after typing `{{`, yet reject `{{ }}` as invalid. They now autocomplete bare payload paths as soon as the field is focused or typed into, and never insert `{{ }}`.
+  - **New:** filters are edited as conditions by default: pick a payload field (the list opens immediately), an operator (equals, does not equal, is one of, is none of, contains, does not contain, less/greater than, is set, is not set) and a value. Value inputs follow the field's schema (dropdowns for enums and booleans, number inputs for numbers). Conditions combine with "all" or "any".
+  - The builder writes an ordinary bare expression, so the stored definition / YAML / GitOps shape is unchanged. Existing filters load into the builder when they fit it; anything else (nested groups, field-to-field comparisons, other filters) opens in the **Expression** tab and is kept verbatim.
+  - A `wait_for_trigger` filter's field list now comes from the awaited event's payload, which is the only scope it is evaluated against.
+  - `@checkstack/template-engine`: new `contains` filter (`value | contains(needle)`): substring match for strings, membership for arrays, `false` (never an error) for anything else.
+  - `@checkstack/ai-backend`: regenerated docs index for the condition builder and `contains` filter documentation.
+
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [adeafe0]
+- Updated dependencies [e05cf0f]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+- Updated dependencies [b946952]
+  - @checkstack/backend-api@0.36.0
+  - @checkstack/auth-common@0.18.0
+  - @checkstack/catalog-common@2.9.0
+  - @checkstack/common@0.24.1
+  - @checkstack/integration-backend@0.7.15
+  - @checkstack/sdk@0.142.1
+  - @checkstack/ai-common@0.6.9
+
 ## 0.11.10
 
 ### Patch Changes

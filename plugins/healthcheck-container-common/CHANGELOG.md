@@ -1,5 +1,12 @@
 # @checkstack/healthcheck-container-common
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+
 ## 0.1.3
 
 ### Patch Changes

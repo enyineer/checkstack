@@ -1,5 +1,13 @@
 # @checkstack/infrastructure-common
 
+## 0.3.26
+
+### Patch Changes
+
+- Updated dependencies [adeafe0]
+  - @checkstack/common@0.24.1
+  - @checkstack/frontend-api@0.19.1
+
 ## 0.3.25
 
 ### Patch Changes
