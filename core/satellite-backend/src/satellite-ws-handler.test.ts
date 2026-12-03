@@ -151,6 +151,111 @@ describe("SatelliteWsHandler", () => {
       expect(response.type).toBe("auth_failed");
       expect(response.reason).toBe("Must authenticate first");
     });
+
+    it("answers auth_failed (does not throw) when token validation throws", async () => {
+      (service.validateToken as ReturnType<typeof mock>).mockImplementationOnce(
+        async () => {
+          throw new Error('invalid input syntax for type uuid: "x"');
+        },
+      );
+      const ws = createMockWs();
+      const { onMessage } = handler.onConnection(ws);
+
+      await expect(
+        onMessage(
+          JSON.stringify({ type: "authenticate", clientId: "x", token: "t" }),
+        ),
+      ).resolves.toBeUndefined();
+
+      expect(ws.close).toHaveBeenCalled();
+      expect(JSON.parse(ws.messages[0]).type).toBe("auth_failed");
+    });
+
+    it("ignores frames queued after a failed auth (one verify per socket)", async () => {
+      const ws = createMockWs();
+      const { onMessage } = handler.onConnection(ws);
+      const bad = JSON.stringify({
+        type: "authenticate",
+        clientId: "sat-1",
+        token: "csat_invalid-token",
+      });
+
+      await onMessage(bad);
+      await onMessage(bad);
+      await onMessage(bad);
+
+      expect(service.validateToken).toHaveBeenCalledTimes(1);
+      expect(ws.messages).toHaveLength(1);
+    });
+
+    it("drops pipelined authenticate frames while a verification is in flight", async () => {
+      const ws = createMockWs();
+      const { onMessage } = handler.onConnection(ws);
+      const good = JSON.stringify({
+        type: "authenticate",
+        clientId: "sat-1",
+        token: "csat_valid-token",
+      });
+
+      await Promise.all([onMessage(good), onMessage(good), onMessage(good)]);
+
+      expect(service.validateToken).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(ws.messages[0]).type).toBe("authenticated");
+    });
+
+    it("closes a socket that never authenticates within the deadline", async () => {
+      handler.authDeadlineMs = 5;
+      const ws = createMockWs();
+      handler.onConnection(ws);
+
+      await new Promise((resolve) => setTimeout(resolve, 30));
+
+      expect(ws.close).toHaveBeenCalled();
+      const response = JSON.parse(ws.messages[0]);
+      expect(response.type).toBe("auth_failed");
+      expect(response.reason).toBe("Authentication timed out");
+    });
+
+    it("does not close an authenticated socket when the deadline passes", async () => {
+      handler.authDeadlineMs = 5;
+      const ws = createMockWs();
+      const { onMessage } = handler.onConnection(ws);
+      await onMessage(
+        JSON.stringify({
+          type: "authenticate",
+          clientId: "sat-1",
+          token: "csat_valid-token",
+        }),
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 30));
+
+      expect(ws.close).not.toHaveBeenCalled();
+    });
+
+    it("never rejects out of onMessage when a post-auth handler throws", async () => {
+      const ws = createMockWs();
+      const { onMessage } = handler.onConnection(ws);
+      await onMessage(
+        JSON.stringify({
+          type: "authenticate",
+          clientId: "sat-1",
+          token: "csat_valid-token",
+        }),
+      );
+      (service.updateHeartbeat as ReturnType<typeof mock>).mockImplementationOnce(
+        async () => {
+          throw new Error("db down");
+        },
+      );
+
+      await expect(
+        onMessage(
+          JSON.stringify({ type: "heartbeat", version: "1", uptimeSeconds: 1 }),
+        ),
+      ).resolves.toBeUndefined();
+      expect(ws.close).not.toHaveBeenCalled();
+    });
   });
 
   describe("post-authentication", () => {

@@ -47,6 +47,9 @@
       "path": "../gitops-common"
     },
     {
+      "path": "../notification-backend"
+    },
+    {
       "path": "../notification-common"
     },
     {

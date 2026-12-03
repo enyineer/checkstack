@@ -67,10 +67,10 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
   // env-less run legitimately renders the template to "" - so emptiness is
   // enforced POST-RENDER in `createClient` (see {@link renderedHostSchema}),
   // matching the other strategy connection fields (TCP/MySQL host).
-  host: configString({ "x-templatable": true }).describe(
+  host: configString({ "x-templatable": true, "x-destination": true }).describe(
     "Hostname or IP address of the SNMP agent. Supports templating, e.g. {{ environment.host }}",
   ),
-  port: configNumber({})
+  port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)

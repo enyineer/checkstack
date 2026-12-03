@@ -135,7 +135,9 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   };
 
   const handleDelete = (dep: Dependency) => {
-    deleteMutation.mutate({ id: dep.id, systemId });
+    // Edges are authorized (and owned) by their SOURCE system, so the
+    // downstream rows ("Depended By") must name the other system.
+    deleteMutation.mutate({ id: dep.id, systemId: dep.sourceSystemId });
   };
 
   const handleUpdate = ({
@@ -151,7 +153,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   }) => {
     updateMutation.mutate({
       id: dep.id,
-      systemId,
+      systemId: dep.sourceSystemId,
       impactType,
       transitive,
       healthCheckRules,

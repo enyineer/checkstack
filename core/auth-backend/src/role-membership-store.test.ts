@@ -47,6 +47,8 @@ function makeRecordingAuthCache() {
     invalidateAnonymousAccessRules: async () => {
       calls.push({ method: "invalidateAnonymousAccessRules" });
     },
+  resolvePrivateObjectIds: ({ loadIds }) => loadIds(),
+    invalidatePrivateObjectIds: async () => {},
   };
   return { authCache, calls };
 }

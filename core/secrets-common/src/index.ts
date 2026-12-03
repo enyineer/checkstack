@@ -64,3 +64,13 @@ export {
   SecretsApi,
   type SecretsContract,
 } from "./rpc-contract";
+export {
+  SECRET_USE_ACCESS_RULE_ID,
+  collectSecretReferenceNames,
+  findAddedSecretReferences,
+  holdsSecretUseRule,
+  authorizeSecretReferences,
+  formatSecretReferenceDenial,
+  type SecretReferencePrincipal,
+  type SecretReferenceAuthorization,
+} from "./secret-reference-authz";

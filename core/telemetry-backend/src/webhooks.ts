@@ -15,6 +15,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Logger } from "@checkstack/backend-api";
 import {
   constantTimeHexEqual,
+  PreAuthRateLimiter,
   RateLimiter,
   type SourceTokenKit,
 } from "@checkstack/ingest-utils";
@@ -87,8 +88,18 @@ export interface WebhookHandlerDeps {
     sourceId: string;
     message: string;
   }): Promise<void>;
-  /** Shared pod-local soft limiter (one instance across all sources). */
+  /**
+   * Shared pod-local soft limiter (one instance across all sources). Counts
+   * only AUTHENTICATED deliveries against the per-source budget, so an
+   * unauthenticated flood can never spend a real source's budget.
+   */
   rateLimiter: RateLimiter;
+  /**
+   * Pod-local limiter for FAILED verifications, keyed per (source, client IP).
+   * Bounds an unauthenticated flood without touching the legitimate sender's
+   * budget. Defaults to a fresh {@link PreAuthRateLimiter} per handler.
+   */
+  failureLimiter?: PreAuthRateLimiter;
   /** Per-instance delivery budget per minute. */
   limitPerMinute?: number;
   /** Signature-path body cap (bytes). Defaults to {@link MAX_WEBHOOK_BODY_BYTES}. */
@@ -113,6 +124,7 @@ export function createWebhookHandler(
     resolveWebhookSecret,
     markSignatureUnverifiable,
     rateLimiter,
+    failureLimiter = new PreAuthRateLimiter(),
     limitPerMinute = DEFAULT_WEBHOOK_LIMIT_PER_MINUTE,
     maxBodyBytes = MAX_WEBHOOK_BODY_BYTES,
     logger,
@@ -137,17 +149,19 @@ export function createWebhookHandler(
     if (!type) return status(404);
     if (!type.webhook) return status(405);
 
-    // Per-instance soft rate limit (pod-local). Applied before secret
-    // verification so a burst of guesses against a real instance is also shed.
-    const admission = rateLimiter.admit({
-      key: sourceId,
-      count: 1,
-      limitPerMinute,
-      now: now(),
-    });
-    if (admission.rejected > 0) {
-      return tooManyRequests(admission.retryAfterSeconds);
+    // Failed-verification limiter (pod-local), keyed per (source, client IP).
+    // Checked BEFORE verification so a guessing flood is shed cheaply, but it
+    // only ever counts FAILURES - a sender presenting the right secret never
+    // trips it, and a flood from one client never blocks another.
+    const failureKey = `${sourceId}|${clientIpOf(request)}`;
+    const failureVerdict = failureLimiter.check({ ip: failureKey, now: now() });
+    if (failureVerdict.blocked) {
+      return tooManyRequests(failureVerdict.retryAfterSeconds);
     }
+    const unauthorized = (code: number): Response => {
+      failureLimiter.recordFailure({ ip: failureKey, now: now() });
+      return status(code);
+    };
 
     // Verify the delivery. A signature-declaring type verifies a vendor HMAC
     // over the (buffered) body INSTEAD of the plain secret; every other type
@@ -186,9 +200,9 @@ export function createWebhookHandler(
       // unbounded body. `readBodyWithCap` rejects a lying/absent content-length
       // by accumulating with a running cap, not by trusting the header.
       const body = await readBodyWithCap({ request, maxBytes: maxBodyBytes });
-      if (body === null) return status(413);
+      if (body === null) return unauthorized(413);
       if (!verifyWebhookSignature({ signature, request, body, key, now: now() })) {
-        return status(401);
+        return unauthorized(401);
       }
       handlerRequest = new Request(request.url, {
         method: request.method,
@@ -200,7 +214,21 @@ export function createWebhookHandler(
     } else if (
       !verifySecret({ request, hash: row.webhookSecretHash, webhookKit })
     ) {
-      return status(401);
+      return unauthorized(401);
+    }
+
+    // Per-instance soft delivery budget (pod-local). Applied AFTER verification
+    // so only authenticated deliveries spend it: an attacker without the secret
+    // cannot exhaust a real source's budget (the failure limiter above bounds
+    // their flood instead).
+    const admission = rateLimiter.admit({
+      key: sourceId,
+      count: 1,
+      limitPerMinute,
+      now: now(),
+    });
+    if (admission.rejected > 0) {
+      return tooManyRequests(admission.retryAfterSeconds);
     }
 
     let config: unknown;
@@ -278,6 +306,21 @@ async function readBodyWithCap({
     chunks.push(value);
   }
   return Buffer.concat(chunks);
+}
+
+/**
+ * Best-effort client IP for the failed-verification limiter key. Mirrors the
+ * platform precedent used by the push ingest endpoints (first `X-Forwarded-For`
+ * hop, then `X-Real-IP`, else a constant bucket). A spoofed header only lets an
+ * attacker spread its OWN failures across more buckets; the limiter's key map is
+ * size-bounded, so that cannot exhaust memory.
+ */
+function clientIpOf(request: Request): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
+  );
 }
 
 /** Parse the trailing `<sourceId>` segment from a webhook request URL. */

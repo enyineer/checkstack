@@ -184,10 +184,24 @@ function buildAllowedResults(
 }
 
 /**
+ * How long an unauthenticated socket may stay open before the core closes it.
+ * Generous on purpose: a real satellite sends `authenticate` as its very first
+ * frame, so even a slow link or a cold-starting core finishes well inside this.
+ * It only bounds sockets that never authenticate (idle / abusive clients).
+ */
+export const SATELLITE_AUTH_DEADLINE_MS = 30_000;
+
+/**
  * WebSocket handler for satellite connections.
  * Manages authentication, heartbeats, result ingestion, and config pushes.
  */
 export class SatelliteWsHandler implements WebSocketRouteHandler {
+  /**
+   * Deadline for an unauthenticated socket (see
+   * {@link SATELLITE_AUTH_DEADLINE_MS}). Instance-level so tests can shorten it.
+   */
+  authDeadlineMs = SATELLITE_AUTH_DEADLINE_MS;
+
   /**
    * Pod-local live-socket registry: satelliteId → the WebSocket connection
    * physically held by THIS pod. This is NOT the reactive entity's source of
@@ -246,8 +260,34 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
    */
   onConnection(ws: WsConnection): WsConnectionHandlers {
     let authenticatedSatellite: SatelliteWithStatus | undefined;
+    // Set once the socket was rejected (failed / missing auth, deadline). Frames
+    // already queued behind the rejection are ignored, so a single socket can
+    // never trigger more than ONE token verification after a failure.
+    let rejected = false;
+    // A verification is in flight: further `authenticate` frames pipelined on
+    // the same socket are dropped instead of each spawning a bcrypt verify.
+    let authInFlight = false;
 
-    const onMessage = async (message: string) => {
+    const reject = (reason: string) => {
+      rejected = true;
+      clearTimeout(authDeadline);
+      this.sendMessage(ws, { type: "auth_failed", reason });
+      ws.close();
+    };
+
+    // Unauthenticated sockets get a bounded lifetime.
+    const authDeadline = setTimeout(() => {
+      if (!authenticatedSatellite && !rejected) {
+        this.logger.warn(
+          "Satellite socket did not authenticate in time; closing",
+        );
+        reject("Authentication timed out");
+      }
+    }, this.authDeadlineMs);
+    authDeadline.unref?.();
+
+    const handleMessage = async (message: string) => {
+      if (rejected) return;
       let parsed: ReturnType<typeof SatelliteToCoreMessageSchema.parse>;
       try {
         parsed = SatelliteToCoreMessageSchema.parse(JSON.parse(message));
@@ -259,29 +299,35 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       // Pre-authentication: only accept `authenticate`
       if (!authenticatedSatellite) {
         if (parsed.type !== "authenticate") {
-          this.sendMessage(ws, {
-            type: "auth_failed",
-            reason: "Must authenticate first",
-          });
-          ws.close();
+          reject("Must authenticate first");
+          return;
+        }
+        if (authInFlight) {
+          this.logger.debug(
+            "Ignoring authenticate frame while a verification is in flight",
+          );
           return;
         }
 
-        const satellite = await this.service.validateToken({
-          clientId: parsed.clientId,
-          token: parsed.token,
-        });
+        authInFlight = true;
+        let satellite: SatelliteWithStatus | undefined;
+        try {
+          satellite = await this.service.validateToken({
+            clientId: parsed.clientId,
+            token: parsed.token,
+          });
+        } finally {
+          authInFlight = false;
+        }
 
         if (!satellite) {
-          this.sendMessage(ws, {
-            type: "auth_failed",
-            reason: "Invalid client ID or token",
-          });
-          ws.close();
+          reject("Invalid client ID or token");
           return;
         }
+        if (rejected) return; // deadline fired while verifying
 
         authenticatedSatellite = satellite;
+        clearTimeout(authDeadline);
 
         // Fetch the authoritative assignment set up-front: it both feeds the
         // `authenticated` payload below AND seeds the per-connection result
@@ -554,7 +600,23 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       }
     };
 
+    const onMessage = async (message: string) => {
+      try {
+        await handleMessage(message);
+      } catch (error) {
+        // Never let one bad frame reject out of the socket callback (an
+        // unhandled rejection there can take the process down).
+        this.logger.error(
+          `Satellite message handling failed: ${extractErrorMessage(error)}`,
+        );
+        if (!authenticatedSatellite && !rejected) {
+          reject("Authentication failed");
+        }
+      }
+    };
+
     const onClose = () => {
+      clearTimeout(authDeadline);
       if (authenticatedSatellite) {
         const closedSatellite = authenticatedSatellite;
         this.connections.delete(closedSatellite.id);

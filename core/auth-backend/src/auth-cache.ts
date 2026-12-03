@@ -4,6 +4,7 @@ import type { Logger } from "@checkstack/backend-api";
 import {
   AUTH_CACHE_PLUGIN_ID,
   ANONYMOUS_ACCESS_RULES_CACHE_KEY,
+  privateObjectIdsCacheKey,
 } from "@checkstack/auth-common";
 
 /**
@@ -72,6 +73,19 @@ export interface AuthCache {
 
   /** Drop the cached anonymous access-rules entry `core/backend` reads. */
   invalidateAnonymousAccessRules(): Promise<void>;
+
+  /**
+   * The team-private object ids of one type, served from cache and loaded via
+   * `loadIds` on a miss. The entry is the one `core/backend`'s anonymous
+   * privacy filter (`filterPublicObjectIds`) reads.
+   */
+  resolvePrivateObjectIds(args: {
+    objectType: string;
+    loadIds: () => Promise<string[]>;
+  }): Promise<string[]>;
+
+  /** Drop the cached team-private id set of one type (privacy changed). */
+  invalidatePrivateObjectIds(objectType: string): Promise<void>;
 }
 
 /**
@@ -93,6 +107,8 @@ export function createNoopAuthCache(): AuthCache {
     invalidateUserRoles: async () => {},
     invalidateRoleAccessRules: async () => {},
     invalidateAnonymousAccessRules: async () => {},
+    resolvePrivateObjectIds: ({ loadIds }) => loadIds(),
+    invalidatePrivateObjectIds: async () => {},
   };
 }
 
@@ -159,5 +175,9 @@ export function createAuthCache({
     },
     invalidateAnonymousAccessRules: () =>
       scope.invalidate(ANONYMOUS_ACCESS_RULES_CACHE_KEY),
+    resolvePrivateObjectIds: ({ objectType, loadIds }) =>
+      scope.wrap(privateObjectIdsCacheKey(objectType), loadIds),
+    invalidatePrivateObjectIds: (objectType) =>
+      scope.invalidate(privateObjectIdsCacheKey(objectType)),
   };
 }

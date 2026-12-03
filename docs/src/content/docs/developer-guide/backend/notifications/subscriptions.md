@@ -190,6 +190,52 @@ system scoping AND per-subscription category (`sourcePluginId` mapped to
 incident / maintenance / health) and system scope. See
 [Status pages -> Anonymous email subscriptions](/checkstack/developer-guide/architecture/status-pages/#anonymous-email-subscriptions).
 
+### Read access to resource-tied groups
+
+A notification group that belongs to a resource (a spec group
+`<ownerPlugin>.<localId>.<resourceKey>`, or a legacy group matching the
+target's `legacyGroupIdTemplate`) is only:
+
+- listed by `getGroups` and `listNotificationResources`,
+- subscribable through `subscribe` (otherwise `NOT_FOUND`), and
+- delivered by `notifyForSubscription`
+
+for users and applications that can READ that resource. Delivery re-checks
+access at fan-out time against the resource(s) each subscriber is reached
+through (its own group or an inherited parent group), so a subscriber who
+lost access, or who subscribed before this check existed, stops receiving
+notifications without any migration. Service callers are not filtered.
+
+notification-backend does not know who may read a resource, so it defines
+`notificationResourceAccessExtensionPoint` and the plugin that OWNS a target
+type contributes a resolver for it. A plugin can only govern its own target
+types (`<pluginId>.<localId>`). Resolver errors fail closed. Targets with no
+resolver keep the previous behavior (everyone authenticated). Catalog
+contributes the resolver for `catalog.system` and `catalog.group`, applying
+the same global-rule plus team-grant decision as its own read endpoints
+(including private systems).
+
+```ts
+import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
+
+env.getExtensionPoint(notificationResourceAccessExtensionPoint)
+  .registerResourceAccessResolver(
+    {
+      targetTypeIds: ["my-plugin.widget"],
+      // principal.accessRules is set on the request path and undefined at
+      // dispatch fan-out (look the rules up yourself, batched).
+      async filterReadable({ targetTypeId, principals, resourceKeys }) {
+        const readable = new Map<string, Set<string>>();
+        for (const p of principals) {
+          readable.set(p.userId, new Set(await readableWidgets(p, resourceKeys)));
+        }
+        return readable;
+      },
+    },
+    pluginMetadata,
+  );
+```
+
 ## Frontend
 
 The frontend renders no per-spec rows in plugin code. Every host

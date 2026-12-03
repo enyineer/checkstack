@@ -21,6 +21,10 @@ export const dependencyContract = {
     userType: "public",
     access: [dependencyAccess.dependency.read],
     instanceAccess: { idParam: "systemId" },
+    accessNote: {
+      summary:
+        "edges whose other endpoint is a catalog system the caller cannot read are omitted.",
+    },
   })
     .input(
       z.object({
@@ -45,6 +49,10 @@ export const dependencyContract = {
     operationType: "query",
     userType: "authenticated",
     access: [dependencyAccess.map],
+    accessNote: {
+      summary:
+        "only edges whose source AND target catalog systems the caller can read are returned.",
+    },
   }).output(z.object({ dependencies: z.array(DependencySchema) })),
 
   /** Bulk-fetch derived warnings for multiple systems (for dashboard badges) */
@@ -93,6 +101,10 @@ export const dependencyContract = {
         idParam: "sourceSystemId",
       },
     },
+    accessNote: {
+      summary:
+        "the caller must also be able to READ the target catalog system (NOT_FOUND otherwise).",
+    },
   })
     .input(CreateDependencyInputSchema)
     .output(DependencySchema),
@@ -109,6 +121,10 @@ export const dependencyContract = {
         action: "manage",
         idParam: "systemId",
       },
+    },
+    accessNote: {
+      summary:
+        "the dependency must have `systemId` as its SOURCE system (NOT_FOUND otherwise), so a manager of one system cannot act on another system's edges.",
     },
   })
     .route({ method: "PATCH" })
@@ -127,6 +143,10 @@ export const dependencyContract = {
         action: "manage",
         idParam: "systemId",
       },
+    },
+    accessNote: {
+      summary:
+        "the dependency must have `systemId` as its SOURCE system (NOT_FOUND otherwise), so a manager of one system cannot act on another system's edges.",
     },
   })
     .route({ method: "DELETE" })

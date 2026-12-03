@@ -15,6 +15,7 @@ import {
   z,
   configString,
   configSecret,
+  configNumber,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
@@ -40,11 +41,10 @@ export const rconConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection field: supports `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable).
-  host: configString({ "x-templatable": true }).describe(
+  host: configString({ "x-templatable": true, "x-destination": true }).describe(
     "RCON server hostname. Supports templating, e.g. {{ environment.host }}",
   ),
-  port: z
-    .number()
+  port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)

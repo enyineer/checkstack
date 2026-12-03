@@ -203,3 +203,31 @@ export async function canReadConfigurationScope({
     return false;
   }
 }
+
+/**
+ * PURE decision for `associateSystem`: may the caller ATTACH `configurationId`
+ * to a system they manage (the system-manage half is the contract's
+ * `parentScope`)? Without this, a system manager could attach ANY
+ * configuration - including another team's private one carrying secrets - to
+ * their own system and read its runs as that system's owning team.
+ *
+ * - Updating an EXISTING assignment (thresholds, enabled, envs) attaches
+ *   nothing new, so it stays allowed (no behavior change for system teams that
+ *   tune checks an administrator attached).
+ * - Otherwise: global configuration read/manage (wildcard, trusted service), or
+ *   a team READ grant on the configuration itself.
+ */
+export function resolveAssociateConfigurationAccess({
+  user,
+  alreadyAssociated,
+  hasConfigurationGrant,
+}: {
+  user: AuthUser | undefined;
+  alreadyAssociated: boolean;
+  hasConfigurationGrant: boolean;
+}): boolean {
+  if (!user) return false;
+  if (alreadyAssociated) return true;
+  if (hasGlobalConfigurationRead(user)) return true;
+  return hasConfigurationGrant;
+}

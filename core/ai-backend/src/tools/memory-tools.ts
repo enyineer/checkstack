@@ -137,6 +137,19 @@ const SaveMemoryInputSchema = z
 type SaveMemoryInput = z.infer<typeof SaveMemoryInputSchema>;
 
 /**
+ * The catalog access level a `saveMemory` input needs on its system: `manage`
+ * for an always-injected system memory (it shapes every reader's turns),
+ * `read` otherwise.
+ */
+export function requiredSystemAction(
+  input: Pick<SaveMemoryInput, "scope" | "alwaysInject">,
+): "read" | "manage" {
+  return input.scope === "system" && input.alwaysInject === true
+    ? "manage"
+    : "read";
+}
+
+/**
  * Build the three memory tools over a store + a (trusted-client-backed) system
  * access resolver. Registered through `aiToolExtensionPoint` in ai-backend init;
  * offered to the chat assistant and (because the agent runner offers read +
@@ -150,7 +163,10 @@ export function createMemoryTools({
   store: AiMemoryStore;
   resolver: SystemAccessResolver;
 }): RegisteredAiTool[] {
-  // Writing a `system` memory requires read access to that system.
+  // Writing a `system` memory requires read access to that system. Marking it
+  // `alwaysInject` requires MANAGE: an always-injected system memory is shown
+  // to EVERY reader of that system on every turn, so a read-only user must not
+  // be able to plant standing instructions in other operators' conversations.
   async function assertCanWriteSystem({
     input,
     principal,
@@ -159,15 +175,18 @@ export function createMemoryTools({
     principal: AuthUser;
   }): Promise<void> {
     if (input.scope !== "system" || !input.systemId) return;
-    const readable = await accessibleSystems({
+    const action = requiredSystemAction(input);
+    const allowed = await accessibleSystems({
       principal,
       resolver,
       candidateSystemIds: [input.systemId],
-      action: "read",
+      action,
     });
-    if (!readable.has(input.systemId)) {
+    if (!allowed.has(input.systemId)) {
       throw new Error(
-        `Not allowed to save a memory for system ${input.systemId}: you do not have access to it.`,
+        action === "manage"
+          ? `Not allowed to save an always-applied memory for system ${input.systemId}: that requires manage access to the system. Save it without alwaysInject instead.`
+          : `Not allowed to save a memory for system ${input.systemId}: you do not have access to it.`,
       );
     }
   }

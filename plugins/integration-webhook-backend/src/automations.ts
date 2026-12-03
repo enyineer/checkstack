@@ -4,13 +4,24 @@
  * Replaces the legacy `webhookProvider.deliver` path. All template
  * expansion now happens in the dispatch engine before `execute` is
  * called, so this action just builds the request and fires it.
+ *
+ * SSRF: the request goes through the platform's `createGuardedFetch` with the
+ * SAME default egress policy as the HTTP health check
+ * (`DEFAULT_EGRESS_DENY_CIDRS`: cloud-metadata, link-local, IPv6 ULA). Internal
+ * RFC1918 / loopback receivers stay reachable - posting to an internal service
+ * is a legitimate automation. Redirects are still followed (up to 20 hops, like
+ * native fetch), but every hop's host is re-validated and credentials are
+ * dropped on a cross-origin hop.
  */
 import { z } from "zod";
 import {
   configNumber,
   configString,
+  createGuardedFetch,
+  DEFAULT_EGRESS_DENY_CIDRS,
   requestTimeoutMs,
   Versioned,
+  type GuardedLookupFn,
 } from "@checkstack/backend-api";
 import type { ActionDefinition } from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
@@ -62,123 +73,151 @@ interface WebhookDeliveryArtifact {
   responseBody: string;
 }
 
+/** Redirect hop budget, matching native `fetch`'s limit of 20. */
+const MAX_WEBHOOK_REDIRECTS = 20;
+
+/**
+ * Build the webhook send action. `lookupFn` / `fetchImpl` are injectable for
+ * tests only; production uses {@link webhookSendAction} (system DNS + the
+ * guarded fetch's DNS-pinned transport).
+ */
+export function createWebhookSendAction({
+  lookupFn,
+  fetchImpl,
+}: {
+  lookupFn?: GuardedLookupFn;
+  fetchImpl?: typeof fetch;
+} = {}): ActionDefinition<WebhookSendConfig, WebhookDeliveryArtifact> {
+  return {
+    id: "send",
+    displayName: "Send Webhook",
+    description: "Deliver a payload to an HTTP endpoint",
+    category: "Webhook",
+    icon: "Webhook",
+    config: new Versioned({
+      version: 1,
+      schema: webhookSendConfigSchema,
+    }),
+    produces: "delivery",
+    execute: async ({ config, logger }) => {
+      const headers: Record<string, string> = {
+        "Content-Type": config.contentType,
+        "User-Agent": "Checkstack-Automation/1.0",
+      };
+
+      switch (config.authType) {
+        case "bearer": {
+          if (config.bearerToken) {
+            headers.Authorization = `Bearer ${config.bearerToken}`;
+          }
+          break;
+        }
+        case "basic": {
+          if (config.basicUsername && config.basicPassword) {
+            const credentials = Buffer.from(
+              `${config.basicUsername}:${config.basicPassword}`,
+            ).toString("base64");
+            headers.Authorization = `Basic ${credentials}`;
+          }
+          break;
+        }
+        case "header": {
+          if (config.authHeaderName && config.authHeaderValue) {
+            headers[config.authHeaderName] = config.authHeaderValue;
+          }
+          break;
+        }
+      }
+
+      if (config.customHeaders) {
+        for (const header of config.customHeaders) {
+          headers[header.name] = header.value;
+        }
+      }
+
+      const body = config.body ?? "";
+
+      const guardedFetch = createGuardedFetch({
+        logger,
+        denyCidrs: DEFAULT_EGRESS_DENY_CIDRS,
+        maxRedirects: MAX_WEBHOOK_REDIRECTS,
+        // Production omits fetchImpl: the pinned transport connects to exactly
+        // the validated IP, closing the DNS-rebind window.
+        ...(fetchImpl === undefined ? {} : { fetchImpl }),
+        ...(lookupFn === undefined ? {} : { lookupFn }),
+      });
+
+      try {
+        const response = await guardedFetch(config.url, {
+          method: config.method,
+          headers,
+          body,
+          signal: AbortSignal.timeout(config.timeout),
+        });
+
+        const responseText = await response.text();
+
+        if (config.retryOnStatus?.includes(response.status)) {
+          const retryAfter = response.headers.get("Retry-After");
+          const retryAfterMs = retryAfter
+            ? Number.parseInt(retryAfter, 10) * 1000
+            : 30_000;
+          return {
+            success: false,
+            error: `Received status ${response.status} (retryable)`,
+            retryAfterMs,
+          };
+        }
+
+        if (!response.ok) {
+          return {
+            success: false,
+            error: `HTTP ${response.status}: ${responseText.slice(0, 200)}`,
+          };
+        }
+
+        let externalId: string | undefined;
+        try {
+          const json = JSON.parse(responseText) as Record<string, unknown>;
+          const candidate = json.id ?? json.externalId ?? json.messageId;
+          if (typeof candidate === "string") externalId = candidate;
+        } catch {
+          // Not JSON — that's fine, no externalId.
+        }
+
+        logger.debug(
+          `Webhook delivered to ${config.url}: ${response.status}`,
+        );
+        return {
+          success: true,
+          externalId,
+          artifact: {
+            url: config.url,
+            status: response.status,
+            externalId,
+            responseBody: responseText.slice(0, 1000),
+          },
+        };
+      } catch (error) {
+        const message = extractErrorMessage(error);
+        logger.error(`Webhook delivery failed: ${message}`);
+        if (
+          message.includes("timeout") ||
+          message.includes("ECONNREFUSED") ||
+          message.includes("ENOTFOUND")
+        ) {
+          return { success: false, error: message, retryAfterMs: 30_000 };
+        }
+        return { success: false, error: message };
+      }
+    },
+  };
+}
+
 export const webhookSendAction: ActionDefinition<
   WebhookSendConfig,
   WebhookDeliveryArtifact
-> = {
-  id: "send",
-  displayName: "Send Webhook",
-  description: "Deliver a payload to an HTTP endpoint",
-  category: "Webhook",
-  icon: "Webhook",
-  config: new Versioned({
-    version: 1,
-    schema: webhookSendConfigSchema,
-  }),
-  produces: "delivery",
-  execute: async ({ config, logger }) => {
-    const headers: Record<string, string> = {
-      "Content-Type": config.contentType,
-      "User-Agent": "Checkstack-Automation/1.0",
-    };
-
-    switch (config.authType) {
-      case "bearer": {
-        if (config.bearerToken) {
-          headers.Authorization = `Bearer ${config.bearerToken}`;
-        }
-        break;
-      }
-      case "basic": {
-        if (config.basicUsername && config.basicPassword) {
-          const credentials = Buffer.from(
-            `${config.basicUsername}:${config.basicPassword}`,
-          ).toString("base64");
-          headers.Authorization = `Basic ${credentials}`;
-        }
-        break;
-      }
-      case "header": {
-        if (config.authHeaderName && config.authHeaderValue) {
-          headers[config.authHeaderName] = config.authHeaderValue;
-        }
-        break;
-      }
-    }
-
-    if (config.customHeaders) {
-      for (const header of config.customHeaders) {
-        headers[header.name] = header.value;
-      }
-    }
-
-    const body = config.body ?? "";
-
-    try {
-      const response = await fetch(config.url, {
-        method: config.method,
-        headers,
-        body,
-        signal: AbortSignal.timeout(config.timeout),
-      });
-
-      const responseText = await response.text();
-
-      if (config.retryOnStatus?.includes(response.status)) {
-        const retryAfter = response.headers.get("Retry-After");
-        const retryAfterMs = retryAfter
-          ? Number.parseInt(retryAfter, 10) * 1000
-          : 30_000;
-        return {
-          success: false,
-          error: `Received status ${response.status} (retryable)`,
-          retryAfterMs,
-        };
-      }
-
-      if (!response.ok) {
-        return {
-          success: false,
-          error: `HTTP ${response.status}: ${responseText.slice(0, 200)}`,
-        };
-      }
-
-      let externalId: string | undefined;
-      try {
-        const json = JSON.parse(responseText) as Record<string, unknown>;
-        const candidate = json.id ?? json.externalId ?? json.messageId;
-        if (typeof candidate === "string") externalId = candidate;
-      } catch {
-        // Not JSON — that's fine, no externalId.
-      }
-
-      logger.debug(
-        `Webhook delivered to ${config.url}: ${response.status}`,
-      );
-      return {
-        success: true,
-        externalId,
-        artifact: {
-          url: config.url,
-          status: response.status,
-          externalId,
-          responseBody: responseText.slice(0, 1000),
-        },
-      };
-    } catch (error) {
-      const message = extractErrorMessage(error);
-      logger.error(`Webhook delivery failed: ${message}`);
-      if (
-        message.includes("timeout") ||
-        message.includes("ECONNREFUSED") ||
-        message.includes("ENOTFOUND")
-      ) {
-        return { success: false, error: message, retryAfterMs: 30_000 };
-      }
-      return { success: false, error: message };
-    }
-  },
-};
+> = createWebhookSendAction();
 
 export const webhookDeliveryArtifactType = {
   id: "delivery",

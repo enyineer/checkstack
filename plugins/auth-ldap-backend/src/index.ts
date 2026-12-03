@@ -10,12 +10,20 @@ import { pluginMetadata } from "./plugin-metadata";
 import {
   betterAuthExtensionPoint,
   redirectToAuthError,
+  resolveClientIp,
+  trustedProxyHopsFromEnv,
 } from "@checkstack/auth-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import { z } from "zod";
 import { Client as LdapClient } from "ldapts";
 import { hashPassword } from "better-auth/crypto";
-import { extractGroups } from "./helpers";
+import {
+  buildLdapSearchFilter,
+  extractGroups,
+  INVALID_CREDENTIALS_MESSAGE,
+  ldapLoginBodySchema,
+  TOO_MANY_ATTEMPTS_MESSAGE,
+} from "./helpers";
 import { extractErrorMessage } from "@checkstack/common";
 
 // LDAP Configuration Schema V1
@@ -256,7 +264,19 @@ const ldapConfigV3 = z.object({
     .describe("Update user attributes on each login"),
 });
 
-type LdapConfig = z.infer<typeof ldapConfigV3>;
+// LDAP Configuration Schema V4 - Adds opt-in account linking by email.
+const ldapConfigV4 = ldapConfigV3.extend({
+  linkExistingAccountsByEmail: configBoolean({})
+    .default(false)
+    .describe(
+      "Link LDAP logins to an existing Checkstack user with the same email address. " +
+        "Only enable this if every email address in your directory is verified and " +
+        "cannot be set by users themselves: whoever controls a directory entry with " +
+        "an existing user's email would otherwise take over that account.",
+    ),
+});
+
+type LdapConfig = z.infer<typeof ldapConfigV4>;
 
 // LDAP Strategy Definition
 const ldapStrategy: AuthStrategy<LdapConfig> = {
@@ -264,8 +284,8 @@ const ldapStrategy: AuthStrategy<LdapConfig> = {
   displayName: "LDAP",
   description: "Authenticate using LDAP directory",
   icon: "Network",
-  configVersion: 3,
-  configSchema: ldapConfigV3,
+  configVersion: 4,
+  configSchema: ldapConfigV4,
   requiresManualRegistration: false,
   clientFlow: {
     type: "form",
@@ -329,6 +349,17 @@ Map LDAP groups to Checkstack roles for automatic role assignment:
         },
       }),
     },
+    {
+      // Configs saved before the setting existed keep the historical behavior
+      // (link by email). NEW configs get the schema default (false).
+      description: "Add linkExistingAccountsByEmail (true for existing configs)",
+      fromVersion: 3,
+      toVersion: 4,
+      migrate: (oldConfig: z.infer<typeof ldapConfigV3>) => ({
+        ...oldConfig,
+        linkExistingAccountsByEmail: true,
+      }),
+    },
   ],
 };
 
@@ -352,28 +383,22 @@ export default createBackendPlugin({
         // Create auth client once for reuse
         const authClient = rpcClient.forPlugin(AuthApi);
 
-        // Helper function to authenticate against LDAP
-        const authenticateLdap = async (
-          username: string,
-          password: string,
-        ): Promise<{
-          success: boolean;
-          userAttributes?: Record<string, unknown>;
-          error?: string;
-        }> => {
+        // Helper function to authenticate against LDAP. `reason` separates a
+        // credential failure (counted by the throttle, generic message) from
+        // an operational error (directory unreachable, misconfiguration).
+        const authenticateLdap = async ({
+          ldapConfig,
+          username,
+          password,
+        }: {
+          ldapConfig: LdapConfig;
+          username: string;
+          password: string;
+        }): Promise<
+          | { success: true; userAttributes: Record<string, unknown> }
+          | { success: false; reason: "invalid-credentials" | "error" }
+        > => {
           try {
-            // Load LDAP configuration from central auth-backend
-            const { config: rawConfig } =
-              await authClient.getOwnStrategyConfig();
-            const ldapConfig = ldapConfigV3.parse(rawConfig);
-
-            if (!ldapConfig) {
-              return {
-                success: false,
-                error: "LDAP authentication is not enabled",
-              };
-            }
-
             // Create LDAP client
             const isSecure = ldapConfig.url.startsWith("ldaps://");
             const client = new LdapClient({
@@ -399,11 +424,12 @@ export default createBackendPlugin({
                 await client.bind(ldapConfig.bindDN, ldapConfig.bindPassword);
               }
 
-              // Step 2: Search for the user
-              const searchFilter = ldapConfig.searchFilter.replace(
-                "{0}",
+              // Step 2: Search for the user. The username is RFC 4515-escaped
+              // so it can never alter the filter (wildcards / injection).
+              const searchFilter = buildLdapSearchFilter({
+                template: ldapConfig.searchFilter,
                 username,
-              );
+              });
               // Request all user attributes (*) plus the memberOf operational attribute
               // memberOf is not returned by default in most LDAP servers
               const searchAttributes = ["*"];
@@ -426,10 +452,8 @@ export default createBackendPlugin({
                 !searchResult.searchEntries ||
                 searchResult.searchEntries.length === 0
               ) {
-                return {
-                  success: false,
-                  error: "User not found in LDAP directory",
-                };
+                // Same outcome as a wrong password (no user enumeration).
+                return { success: false, reason: "invalid-credentials" };
               }
 
               if (searchResult.searchEntries.length > 1) {
@@ -463,7 +487,7 @@ export default createBackendPlugin({
                 await userClient.bind(userDN, password);
               } catch (bindError) {
                 logger.debug(`LDAP bind failed for user ${userDN}:`, bindError);
-                return { success: false, error: "Invalid credentials" };
+                return { success: false, reason: "invalid-credentials" };
               } finally {
                 await userClient.unbind();
               }
@@ -496,25 +520,20 @@ export default createBackendPlugin({
             }
           } catch (error) {
             logger.error("LDAP authentication error:", error);
-            return {
-              success: false,
-              error: extractErrorMessage(error, "Unknown error"),
-            };
+            return { success: false, reason: "error" };
           }
         };
 
         // Helper function to create or update user via RPC
-        const syncUser = async (
-          username: string,
-          ldapAttributes: Record<string, unknown>,
-        ): Promise<{ userId: string; email: string; name: string }> => {
-          const { config: rawConfig } = await authClient.getOwnStrategyConfig();
-          const ldapConfig = ldapConfigV3.parse(rawConfig);
-
-          if (!ldapConfig) {
-            throw new Error("LDAP configuration not found");
-          }
-
+        const syncUser = async ({
+          ldapConfig,
+          username,
+          ldapAttributes,
+        }: {
+          ldapConfig: LdapConfig;
+          username: string;
+          ldapAttributes: Record<string, unknown>;
+        }): Promise<{ userId: string; email: string; name: string }> => {
           // Extract user info from LDAP attributes
           const mapping = ldapConfig.attributeMapping;
           const email =
@@ -603,6 +622,7 @@ export default createBackendPlugin({
             autoUpdateUser: ldapConfig.autoUpdateUsers,
             syncRoles,
             managedRoleIds,
+            linkExistingAccountsByEmail: ldapConfig.linkExistingAccountsByEmail,
           });
 
           if (created) {
@@ -618,33 +638,63 @@ export default createBackendPlugin({
         // Path /ldap/login will resolve to /api/auth-ldap/ldap/login
         rpc.registerHttpHandler(async (req: Request) => {
           try {
-            const body = await req.json();
-            const { username, password } = body;
-
-            if (!username || !password) {
+            const parsedBody = ldapLoginBodySchema.safeParse(
+              await req.json().catch(() => ({})),
+            );
+            if (!parsedBody.success) {
               return redirectToAuthError("Username and password are required");
+            }
+            const { username, password } = parsedBody.data;
+
+            // Load the config + the admin's enable toggle in one call. A
+            // disabled strategy must never mint a session.
+            const { config: rawConfig, enabled } =
+              await authClient.getOwnStrategyConfig();
+            if (!enabled) {
+              return redirectToAuthError("LDAP authentication is not enabled");
+            }
+            const ldapConfig = ldapConfigV4.parse(rawConfig);
+
+            // Per-username throttle (shared across pods): generous enough that
+            // a real user never hits it, but caps online password guessing.
+            const throttle = await authClient.checkLoginThrottle({
+              subject: username,
+            });
+            if (!throttle.allowed) {
+              logger.warn(`LDAP login throttled for username: ${username}`);
+              return redirectToAuthError(TOO_MANY_ATTEMPTS_MESSAGE);
             }
 
             // Authenticate with LDAP
-            const authResult = await authenticateLdap(username, password);
+            const authResult = await authenticateLdap({
+              ldapConfig,
+              username,
+              password,
+            });
 
             if (!authResult.success) {
+              if (authResult.reason === "invalid-credentials") {
+                await authClient.recordLoginFailure({ subject: username });
+                return redirectToAuthError(INVALID_CREDENTIALS_MESSAGE);
+              }
               return redirectToAuthError(
-                authResult.error || "Authentication failed",
+                "LDAP authentication failed. Please try again later or contact an administrator.",
               );
             }
 
             // Sync user to database
-            const { userId, email, name } = await syncUser(
+            const { userId, email, name } = await syncUser({
+              ldapConfig,
               username,
-              authResult.userAttributes!,
-            );
+              ldapAttributes: authResult.userAttributes,
+            });
 
             // Create session via RPC
             // This delegates cookie signing to the auth-backend (Better-Auth)
-            const ipAddress =
-              req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
-              undefined;
+            const ipAddress = resolveClientIp({
+              headers: req.headers,
+              trustedProxyHops: trustedProxyHopsFromEnv(),
+            });
             const userAgent = req.headers.get("user-agent") || undefined;
 
             const { setCookies } = await authClient.createSession({

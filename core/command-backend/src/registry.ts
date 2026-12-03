@@ -1,4 +1,5 @@
 import type { SearchResult } from "@checkstack/command-common";
+import type { FilterAccessibleIds } from "./search-access";
 import {
   qualifyAccessRuleId,
   type PluginMetadata,
@@ -16,6 +17,14 @@ import {
 export interface SearchContext {
   /** The user's access rule IDs for filtering results */
   userAccessRules: string[];
+  /**
+   * Narrow entity ids to the ones the CALLER may access (global rule + team
+   * grants + team-private visibility; anonymous callers via the anonymous
+   * role). The palette endpoints carry no contract access rule, so every
+   * provider returning ENTITY results MUST filter them through this - the
+   * registry cannot know which entity type a result refers to.
+   */
+  filterAccessibleIds: FilterAccessibleIds;
 }
 
 /**
@@ -57,7 +66,9 @@ export interface BackendSearchProvider {
   priority?: number;
   /**
    * Search function that returns results matching the query.
-   * Results should NOT be pre-filtered by access rules - the registry handles that.
+   * `requiredAccessRules` on results are enforced by the registry, but ENTITY
+   * visibility is the provider's job: filter entity ids through
+   * `context.filterAccessibleIds` before returning them.
    */
   search: (
     query: string,
@@ -129,9 +140,16 @@ const searchProviders = new Map<string, BackendSearchProvider>();
  *     id: "systems",
  *     name: "Systems",
  *     priority: 100,
- *     search: async (query) => {
+ *     search: async (query, { filterAccessibleIds }) => {
  *       const systems = await db.select().from(schema.systems);
- *       return systems.filter(s => s.name.includes(query)).map(s => ({
+ *       const readable = await filterAccessibleIds({
+ *         pluginMetadata,
+ *         rule: catalogAccess.system.read,
+ *         ids: systems.map((s) => s.id),
+ *       });
+ *       return systems
+ *         .filter(s => readable.has(s.id) && s.name.includes(query))
+ *         .map(s => ({
  *         id: s.id,
  *         type: "entity",
  *         title: s.name,

@@ -7,6 +7,7 @@ import { db } from "./db";
 import path from "node:path";
 import fs from "node:fs";
 import { rootLogger } from "./logger";
+import { detectInsecureDefaults } from "./utils/insecure-defaults";
 import { RELEASE_VERSION } from "./generated/release-version";
 import {
   coreServices,
@@ -667,6 +668,13 @@ if (frontendDistPath && fs.existsSync(frontendDistPath)) {
 
 const init = async () => {
   rootLogger.info("🚀 Starting Checkstack Core...");
+
+  // Warn (never refuse) when production runs on placeholder / weak secrets.
+  if (process.env.NODE_ENV === "production") {
+    for (const warning of detectInsecureDefaults({ env: process.env })) {
+      rootLogger.warn(`⚠️  SECURITY WARNING: ${warning}`);
+    }
+  }
 
   // 1. Run Core Migrations
   rootLogger.info("🔄 Running core migrations...");
@@ -1428,7 +1436,16 @@ export default {
       message: string | Buffer,
     ) {
       if (ws.data.connectionType === "plugin") {
-        void ws.data.pluginHandlers.onMessage(message.toString());
+        const pluginHandlers = ws.data.pluginHandlers;
+        // A plugin handler that throws (sync) or rejects (async) must never
+        // surface as an unhandled rejection that can take the process down.
+        void Promise.resolve()
+          .then(() => pluginHandlers.onMessage(message.toString()))
+          .catch((error: unknown) => {
+            rootLogger.error(
+              `Plugin WebSocket message handler failed: ${extractErrorMessage(error)}`,
+            );
+          });
         return;
       }
       wsHandler?.websocket.message(

@@ -87,6 +87,16 @@ export interface ConfigMeta {
    * time via {@link assertNoSecretTemplatableConflict}.
    */
   "x-templatable"?: boolean;
+  /**
+   * Mark a field as defining WHERE a probe connects or sends credentials
+   * (a host, URL, base URL, port, proxy URL, ...). Pure metadata: it changes
+   * nothing at run time. The health-check update path uses it to refuse an
+   * edit that redirects a check to a new destination while silently keeping a
+   * stored `x-secret` value (blank = keep existing), unless the caller may use
+   * secrets (global manage, `secrets.secret.use.manage`, or a service). Mark
+   * every destination-defining field of a schema that also has secret fields.
+   */
+  "x-destination"?: boolean;
 }
 
 /**
@@ -147,6 +157,14 @@ export function isSecretSchema(schema: z.ZodTypeAny): boolean {
  */
 export function getSecretId(schema: z.ZodTypeAny): string | undefined {
   return getConfigMeta(schema)?.["x-secret-id"];
+}
+
+/**
+ * Check if a schema is marked as a destination field (`x-destination`): it
+ * defines where a probe connects or sends its credentials.
+ */
+export function isDestinationSchema(schema: z.ZodTypeAny): boolean {
+  return getConfigMeta(schema)?.["x-destination"] === true;
 }
 
 /**

@@ -14,6 +14,7 @@ import { CatalogApi } from "@checkstack/catalog-common";
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 import type { SloCache } from "./cache";
+import { filterSloRowsForCaller } from "./read-access";
 
 export function createRouter({
   service,
@@ -54,8 +55,8 @@ export function createRouter({
     // OBJECTIVES
     // =========================================================================
 
-    listObjectives: os.listObjectives.handler(async () =>
-      cache.wrapList(async () => {
+    listObjectives: os.listObjectives.handler(async ({ context }) => {
+      const { objectives } = await cache.wrapList(async () => {
         const objectives = await service.listObjectives();
         const results = await Promise.all(
           objectives.map(async (objective) => ({
@@ -64,8 +65,19 @@ export function createRouter({
           })),
         );
         return { objectives: results };
-      }),
-    ),
+      });
+      // The cached list is caller-independent; narrow it per caller AFTER the
+      // cache so team-private SLOs / systems never reach unauthorized callers.
+      return {
+        objectives: await filterSloRowsForCaller({
+          user: context.user,
+          auth: context.auth,
+          rows: objectives,
+          getSystemId: (row) => row.objective.systemId,
+          getObjectiveId: (row) => row.objective.id,
+        }),
+      };
+    }),
 
     getObjective: os.getObjective.handler(async ({ input }) =>
       cache.wrapObjective(input.id, async () => {
@@ -236,9 +248,17 @@ export function createRouter({
     // STREAKS & ACHIEVEMENTS
     // =========================================================================
 
-    getStreaks: os.getStreaks.handler(async () => {
+    getStreaks: os.getStreaks.handler(async ({ context }) => {
       const streaks = await service.getAllStreaks();
-      return { streaks };
+      return {
+        streaks: await filterSloRowsForCaller({
+          user: context.user,
+          auth: context.auth,
+          rows: streaks,
+          getSystemId: (s) => s.systemId,
+          getObjectiveId: (s) => s.objectiveId,
+        }),
+      };
     }),
 
     getAchievements: os.getAchievements.handler(async ({ input }) => {
@@ -248,38 +268,47 @@ export function createRouter({
       return { achievements };
     }),
 
-    getRecentMilestones: os.getRecentMilestones.handler(async ({ input }) => {
-      const achievements = await service.getRecentMilestones({
-        limit: input.limit ?? 20,
-      });
+    getRecentMilestones: os.getRecentMilestones.handler(
+      async ({ input, context }) => {
+        // Only milestones of systems the caller can read (no system names or ids
+        // of team-private systems leak through the aggregate feed).
+        const achievements = await filterSloRowsForCaller({
+          user: context.user,
+          auth: context.auth,
+          rows: await service.getRecentMilestones({
+            limit: input.limit ?? 20,
+          }),
+          getSystemId: (a) => a.systemId,
+        });
 
-      // Collect unique system IDs for batch lookup
-      const uniqueSystemIds = [...new Set(achievements.map((a) => a.systemId))];
-      const systemNameMap = new Map<string, string>();
+        // Collect unique system IDs for batch lookup
+        const uniqueSystemIds = [...new Set(achievements.map((a) => a.systemId))];
+        const systemNameMap = new Map<string, string>();
 
-      // Resolve system names via catalog RPC
-      const catalogClient = rpcClient.forPlugin(CatalogApi);
-      await Promise.all(
-        uniqueSystemIds.map(async (systemId) => {
-          try {
-            const system = await catalogClient.getSystem({ systemId });
-            if (system?.name) {
-              systemNameMap.set(systemId, system.name);
+        // Resolve system names via catalog RPC
+        const catalogClient = rpcClient.forPlugin(CatalogApi);
+        await Promise.all(
+          uniqueSystemIds.map(async (systemId) => {
+            try {
+              const system = await catalogClient.getSystem({ systemId });
+              if (system?.name) {
+                systemNameMap.set(systemId, system.name);
+              }
+            } catch {
+              // Silently skip — system may have been deleted
             }
-          } catch {
-            // Silently skip — system may have been deleted
-          }
-        }),
-      );
+          }),
+        );
 
-      return {
-        milestones: achievements.map((a) => ({
-          systemId: a.systemId,
-          systemName: systemNameMap.get(a.systemId),
-          achievement: a.achievement,
-          unlockedAt: a.unlockedAt,
-        })),
-      };
-    }),
+        return {
+          milestones: achievements.map((a) => ({
+            systemId: a.systemId,
+            systemName: systemNameMap.get(a.systemId),
+            achievement: a.achievement,
+            unlockedAt: a.unlockedAt,
+          })),
+        };
+      },
+    ),
   });
 }

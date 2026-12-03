@@ -587,3 +587,22 @@ export const betterAuthRateLimit = pgTable("better_auth_rate_limit", {
   count: integer("count").notNull().default(0),
   lastRequest: bigint("last_request", { mode: "number" }).notNull().default(0),
 });
+
+// --- Consumed one-time identifiers (shared-Postgres replay store) ---
+//
+// Single-use tokens that must be rejected when presented a second time, e.g. a
+// SAML assertion replayed to the ACS endpoint. The row lives until `expiresAt`
+// (the token's own validity end), after which the hourly sweep prunes it and the
+// id may be accepted again (the token itself is expired by then). Shared table,
+// so a replay against ANY pod is detected (state-and-scale: no pod-local state).
+// `key` is namespaced by the calling plugin (`<pluginId>:<id>`).
+export const consumedOneTimeId = pgTable(
+  "consumed_one_time_id",
+  {
+    key: text("key").primaryKey(),
+    expiresAt: timestamp("expires_at").notNull(),
+  },
+  (t) => ({
+    expiresAtIdx: index("consumed_one_time_id_expires_at_idx").on(t.expiresAt),
+  }),
+);

@@ -44,7 +44,7 @@ export const jenkinsConfigSchema = baseStrategyConfigSchema.extend({
   // environments. The `.url()` validation moves to POST-RENDER (see
   // `createClient`) because the stored value `{{ environment.baseUrl }}` is not
   // itself a valid URL.
-  baseUrl: configString({ "x-templatable": true }).describe(
+  baseUrl: configString({ "x-templatable": true, "x-destination": true }).describe(
     "Jenkins server URL (e.g., https://jenkins.example.com). Supports templating, e.g. {{ environment.baseUrl }}",
   ),
   username: configString({}).describe(

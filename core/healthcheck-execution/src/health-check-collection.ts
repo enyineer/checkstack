@@ -228,6 +228,14 @@ export async function runHealthCheckCollection<TEntry>({
     return any ? filtered : undefined;
   };
 
+  // Aborted when the hard timeout fires, so a strategy/collector that honours
+  // the (optional) signal can tear its transport down instead of leaving a
+  // socket/query/process running after the run was already reported.
+  const abortController = new AbortController();
+  const { signal } = abortController;
+  let timedOut = false;
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+
   try {
     const work = (async () => {
       // (1) Render the strategy config's templatable fields, THEN connect - so
@@ -237,7 +245,20 @@ export async function runHealthCheckCollection<TEntry>({
         schema: strategy.config.schema,
         context: templateContext,
       });
-      connectedClient = await strategy.createClient(renderedStrategyConfig);
+      const built = await strategy.createClient(renderedStrategyConfig, {
+        signal,
+      });
+      if (timedOut) {
+        // The build finished after the run already timed out and returned:
+        // nobody will use (or close) this client, so release it now.
+        try {
+          built.close();
+        } catch {
+          // Best-effort close of an orphaned client.
+        }
+        return;
+      }
+      connectedClient = built;
       connected = true;
       connectionTimeMs = Math.round(performance.now() - start);
 
@@ -274,6 +295,7 @@ export async function runHealthCheckCollection<TEntry>({
                 client: connectedClient!.client,
                 pluginId,
                 runContext,
+                signal,
                 ...(secretEnv ? { secretEnv } : {}),
               });
               return hooks.mapResult({ entry, registered, collectorResult });
@@ -302,16 +324,23 @@ export async function runHealthCheckCollection<TEntry>({
       }
     })();
 
+    // If the timeout wins the race, `work` may still reject later (e.g. a
+    // build that fails after the timeout); swallow that so it never surfaces
+    // as an unhandled rejection. The awaited race below still observes it.
+    work.catch(() => {});
+
     await (timeoutMs === undefined
       ? work
       : Promise.race([
           work,
-          new Promise<never>((_, reject) =>
-            setTimeout(
-              () => reject(new Error(`Execution timeout after ${timeoutMs}ms`)),
-              timeoutMs,
-            ),
-          ),
+          new Promise<never>((_, reject) => {
+            timeoutHandle = setTimeout(() => {
+              timedOut = true;
+              const error = new Error(`Execution timeout after ${timeoutMs}ms`);
+              abortController.abort(error);
+              reject(error);
+            }, timeoutMs);
+          }),
         ]));
   } catch (error) {
     // A thrown build (createClient) or a timeout lands here. `connected`
@@ -328,6 +357,9 @@ export async function runHealthCheckCollection<TEntry>({
       collectorResults,
     };
   } finally {
+    // Clear the hard-timeout timer as soon as the work settles, so a fast run
+    // does not keep a dangling timer (and its closure) alive for timeoutMs.
+    if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
     try {
       connectedClient?.close();
     } catch {

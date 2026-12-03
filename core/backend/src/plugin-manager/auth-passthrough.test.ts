@@ -152,6 +152,9 @@ const realAuth: AuthService = {
   async listAccessibleObjectIds({ objectIds }) {
     return objectIds;
   },
+  async filterPublicObjectIds({ objectIds }) {
+    return objectIds;
+  },
   async hasAnyTypeGrant() {
     return { hasGrant: true };
   },

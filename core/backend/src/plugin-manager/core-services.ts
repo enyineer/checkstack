@@ -36,10 +36,12 @@ import {
   CoreReadinessRegistry,
   createScopedReadinessRegistry,
 } from "../services/readiness-registry";
+import { filterPublicObjectIds } from "../services/public-object-filter";
 import { createScopedCache, type CacheProvider } from "@checkstack/cache-api";
 import {
   AUTH_CACHE_PLUGIN_ID,
   ANONYMOUS_ACCESS_RULES_CACHE_KEY,
+  privateObjectIdsCacheKey,
 } from "@checkstack/auth-common";
 
 /**
@@ -303,6 +305,40 @@ export function registerCoreServices({
           return [];
         }
       },
+
+      filterPublicObjectIds: async ({ objectType, objectIds }) =>
+        // The anonymous privacy filter runs on every anonymous read of a
+        // team-scopable type, so the per-type private-id set is served from the
+        // SHARED platform cache. auth-backend's `listPrivateObjectIds` handler
+        // is its only writer (cache-first, on a miss) and every privacy write
+        // deletes the entry cluster-wide, so every pod reads the same answer.
+        filterPublicObjectIds({
+          objectIds,
+          readCachedPrivateIds: async () => {
+            const cache = await getAnonymousRulesCache();
+            return cache.get<string[]>(privateObjectIdsCacheKey(objectType));
+          },
+          loadPrivateIds: async () => {
+            const rpcClient = await registry.get(coreServices.rpcClient, {
+              pluginId: "core",
+            });
+            return rpcClient
+              .forPlugin(AuthApi)
+              .listPrivateObjectIds({ objectType });
+          },
+          onCacheError: (error) => {
+            rootLogger.warn(
+              `[auth] filterPublicObjectIds: cache read failed, falling back to RPC. Error: ${error}`,
+            );
+          },
+          onLoadError: (error) => {
+            // SECURITY: Fail-Closed — anonymous callers see nothing of this
+            // type when privacy cannot be determined.
+            rootLogger.error(
+              `[auth] filterPublicObjectIds: S2S call failed for type ${objectType}. Hiding all objects (Fail-Closed). Error: ${error}`,
+            );
+          },
+        }),
 
       hasAnyTypeGrant: async (params) => {
         try {

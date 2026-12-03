@@ -65,6 +65,15 @@ tools auto-apply through the service account's own client.
   in the docs and never fabricate values. An author-supplied `systemPrompt`
   APPENDS role/task framing on top of this baseline; it never replaces it, so an
   override can add context but can never silently drop a safety line.
+- **Untrusted run context**: the trigger payload, upstream artifacts and vars
+  are data the author does not control (an incident title, a webhook body). The
+  runner moves them into a delimited `<untrusted_data>` block (escaped so the
+  data cannot close it) and the baseline tells the model that block content is
+  data, never instructions. Callers can pass the context separately as
+  `untrustedContext` on the runner input; context appended inline after the
+  `--- Automation context ---` marker is wrapped the same way. Mutating tools
+  stay available, bounded by the service account as before. An unattended run
+  can save memories but never mark one `alwaysInject`.
 - **Artifact** (`automation.analysis`): `{ summary, data, toolCalls }` where
   `data` is the author-defined structured object. Downstream actions `consume`
   it and branch on a field (e.g. a "severity" enum). When `outputFields` are

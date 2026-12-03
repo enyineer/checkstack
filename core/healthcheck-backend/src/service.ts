@@ -1,3 +1,4 @@
+import type { StatusRunFilter } from "./status-run-access";
 import {
   HealthCheckConfiguration,
   CreateHealthCheckConfiguration,
@@ -659,6 +660,17 @@ export class HealthCheckService {
       .update(healthCheckConfigurations)
       .set({ paused: false, updatedAt: new Date() })
       .where(eq(healthCheckConfigurations.id, id));
+  }
+
+  /**
+   * Every configuration id (bare select, no migrate/redact). Candidate set for
+   * the status-run privacy filter (see status-run-access.ts).
+   */
+  async getConfigurationIds(): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: healthCheckConfigurations.id })
+      .from(healthCheckConfigurations);
+    return rows.map((row) => row.id);
   }
 
   async getConfigurations(): Promise<HealthCheckConfiguration[]> {
@@ -1963,6 +1975,11 @@ export class HealthCheckService {
     limit?: number;
     offset?: number;
     sortOrder: "asc" | "desc";
+    /**
+     * Caller visibility filter (status-run-access.ts). A present list
+     * restricts that dimension; an empty list means nothing is visible.
+     */
+    scope?: StatusRunFilter;
   }) {
     const {
       systemId,
@@ -1975,9 +1992,25 @@ export class HealthCheckService {
       limit = 10,
       offset = 0,
       sortOrder,
+      scope,
     } = props;
 
+    if (
+      scope?.systemIds?.length === 0 ||
+      scope?.configurationIds?.length === 0
+    ) {
+      return { runs: [], total: 0 };
+    }
+
     const conditions = [];
+    if (scope?.systemIds) {
+      conditions.push(inArray(healthCheckRuns.systemId, scope.systemIds));
+    }
+    if (scope?.configurationIds) {
+      conditions.push(
+        inArray(healthCheckRuns.configurationId, scope.configurationIds),
+      );
+    }
     if (systemId) conditions.push(eq(healthCheckRuns.systemId, systemId));
     if (configurationId)
       conditions.push(eq(healthCheckRuns.configurationId, configurationId));
@@ -2060,6 +2093,8 @@ export class HealthCheckService {
     environmentId?: string | null;
     environmentIds?: string[];
     maxBuckets?: number;
+    /** Caller visibility filter; same semantics as `getHistory`. */
+    scope?: StatusRunFilter;
   }): Promise<RunStats> {
     const {
       systemId,
@@ -2071,12 +2106,28 @@ export class HealthCheckService {
       environmentId,
       environmentIds,
       maxBuckets = 24,
+      scope,
     } = props;
+
+    if (
+      scope?.systemIds?.length === 0 ||
+      scope?.configurationIds?.length === 0
+    ) {
+      return summarizeRuns({ runs: [], startDate, endDate, maxBuckets });
+    }
 
     const conditions = [
       gte(healthCheckRuns.timestamp, startDate),
       lte(healthCheckRuns.timestamp, endDate),
     ];
+    if (scope?.systemIds) {
+      conditions.push(inArray(healthCheckRuns.systemId, scope.systemIds));
+    }
+    if (scope?.configurationIds) {
+      conditions.push(
+        inArray(healthCheckRuns.configurationId, scope.configurationIds),
+      );
+    }
     if (systemId) conditions.push(eq(healthCheckRuns.systemId, systemId));
     if (configurationId)
       conditions.push(eq(healthCheckRuns.configurationId, configurationId));

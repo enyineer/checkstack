@@ -11,7 +11,9 @@ import {
 import {
   notificationStrategyExtensionPoint,
   postJson,
+  createWebhookFetch,
   validateWebhookUrl,
+  type WebhookEgressOptions,
 } from "@checkstack/notification-backend";
 import { pluginMetadata } from "./plugin-metadata";
 import { buildWebhookPayload } from "./payload";
@@ -81,83 +83,99 @@ const userInstructions = `
 // Strategy Implementation
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-const webhookStrategy: NotificationStrategy<WebhookConfig, WebhookUserConfig> = {
-  id: "webhook",
-  displayName: "Webhook",
-  description: "POST notifications as JSON to a user-supplied URL",
-  icon: "Webhook",
+/**
+ * Build the Webhook strategy. `egress` is a test seam: production passes
+ * nothing (real DNS + the pinned transport); tests inject a DNS / `fetch` stub
+ * so they never touch the network.
+ */
+function createWebhookStrategy({
+  egress = {},
+}: {
+  egress?: WebhookEgressOptions;
+} = {}): NotificationStrategy<WebhookConfig, WebhookUserConfig> {
+  return {
+    id: "webhook",
+    displayName: "Webhook",
+    description: "POST notifications as JSON to a user-supplied URL",
+    icon: "Webhook",
 
-  config: new Versioned({
-    version: 1,
-    schema: webhookConfigSchemaV1,
-  }),
+    config: new Versioned({
+      version: 1,
+      schema: webhookConfigSchemaV1,
+    }),
 
-  contactResolution: { type: "user-config", field: "url" },
+    contactResolution: { type: "user-config", field: "url" },
 
-  userConfig: new Versioned({
-    version: 1,
-    schema: webhookUserConfigSchemaV1,
-  }),
+    userConfig: new Versioned({
+      version: 1,
+      schema: webhookUserConfigSchemaV1,
+    }),
 
-  adminInstructions,
-  userInstructions,
+    adminInstructions,
+    userInstructions,
 
-  async send(
-    context: NotificationSendContext<WebhookConfig, WebhookUserConfig>,
-  ): Promise<NotificationDeliveryResult> {
-    const { contact, userConfig, notification, strategyConfig, logger } =
-      context;
+    async send(
+      context: NotificationSendContext<WebhookConfig, WebhookUserConfig>,
+    ): Promise<NotificationDeliveryResult> {
+      const { contact, userConfig, notification, strategyConfig, logger } =
+        context;
 
-    // `contact` is the resolved `url` field (contactResolution), but guard
-    // against an empty/missing URL explicitly.
-    const url = contact || userConfig?.url;
-    if (!url) {
-      return {
-        success: false,
-        error: "No webhook URL configured.",
-      };
-    }
+      // `contact` is the resolved `url` field (contactResolution), but guard
+      // against an empty/missing URL explicitly.
+      const url = contact || userConfig?.url;
+      if (!url) {
+        return {
+          success: false,
+          error: "No webhook URL configured.",
+        };
+      }
 
-    // SSRF guard: reject URLs that resolve to internal/reserved addresses
-    // BEFORE dispatching. Reuses the platform egress guard.
-    const validation = await validateWebhookUrl({ url });
-    if (!validation.ok) {
-      logger.warn(`Blocked webhook delivery to ${url}: ${validation.error}`);
-      return { success: false, error: validation.error };
-    }
+      // SSRF guard: reject URLs that resolve to internal/reserved addresses
+      // BEFORE dispatching. Reuses the platform egress guard.
+      const validation = await validateWebhookUrl({
+        url,
+        lookupFn: egress.lookupFn,
+      });
+      if (!validation.ok) {
+        logger.warn(`Blocked webhook delivery to ${url}: ${validation.error}`);
+        return { success: false, error: validation.error };
+      }
 
-    const payload = buildWebhookPayload({ notification });
-    // Sign the exact bytes postJson will serialize (it JSON.stringifies the
-    // same object, so this string matches what is sent on the wire).
-    const rawBody = JSON.stringify(payload);
-    const timestampSeconds = Math.floor(Date.now() / 1000);
-    const signatureHeaders = buildSignatureHeaders({
-      secret: userConfig?.signingSecret,
-      rawBody,
-      timestampSeconds,
-    });
+      const payload = buildWebhookPayload({ notification });
+      // Sign the exact bytes postJson will serialize (it JSON.stringifies the
+      // same object, so this string matches what is sent on the wire).
+      const rawBody = JSON.stringify(payload);
+      const timestampSeconds = Math.floor(Date.now() / 1000);
+      const signatureHeaders = buildSignatureHeaders({
+        secret: userConfig?.signingSecret,
+        rawBody,
+        timestampSeconds,
+      });
 
-    const result = await postJson({
-      url,
-      body: payload,
-      headers: {
-        "User-Agent": "Checkstack-Webhook/1.0",
-        ...signatureHeaders,
-      },
-      timeoutMs: strategyConfig.timeoutSeconds * 1000,
-      // Refuse redirects: the SSRF guard only validated the ORIGINAL host, so a
-      // 3xx to an internal/metadata host would bypass it. Fail closed instead.
-      redirect: "error",
-      serviceName: "Webhook",
-      logger,
-    });
+      const result = await postJson({
+        url,
+        body: payload,
+        headers: {
+          "User-Agent": "Checkstack-Webhook/1.0",
+          ...signatureHeaders,
+        },
+        timeoutMs: strategyConfig.timeoutSeconds * 1000,
+        // Pinned to the validated IP (no DNS-rebind window) and fails closed on
+        // any 3xx, so a receiver cannot redirect us at an internal host.
+        fetchImpl: createWebhookFetch({ logger, ...egress }),
+        serviceName: "Webhook",
+        logger,
+      });
 
-    if (!result.ok) {
-      return { success: false, error: result.error };
-    }
-    return { success: true };
-  },
-};
+      if (!result.ok) {
+        return { success: false, error: result.error };
+      }
+      return { success: true };
+    },
+  };
+}
+
+const webhookStrategy = createWebhookStrategy();
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
@@ -179,6 +197,11 @@ export default createBackendPlugin({
  * public API surface.
  * @internal
  */
-export { webhookConfigSchemaV1, webhookUserConfigSchemaV1 };
+export {
+  webhookConfigSchemaV1,
+  webhookUserConfigSchemaV1,
+  webhookStrategy,
+  createWebhookStrategy,
+};
 /** @internal */
 export type { WebhookConfig, WebhookUserConfig };

@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import {
+  configNumber,
   configString,
   configSecret,
   getConfigMeta,
+  isDestinationSchema,
   getSecretId,
   isTemplatableSchema,
   validateSecretIds,
@@ -182,5 +184,35 @@ describe("validateSecretIds", () => {
     expect(() => validateSecretIds({ schema, label: "s" })).toThrow(
       /duplicate x-secret-id "x"/,
     );
+  });
+});
+
+describe("isDestinationSchema", () => {
+  test("detects x-destination on a templatable string through .describe()", () => {
+    const field = configString({
+      "x-templatable": true,
+      "x-destination": true,
+    }).describe("Host");
+    expect(isDestinationSchema(field)).toBe(true);
+  });
+
+  test("detects x-destination on a refined, defaulted number", () => {
+    const field = configNumber({ "x-destination": true })
+      .int()
+      .min(1)
+      .max(65_535)
+      .default(22)
+      .describe("Port");
+    expect(isDestinationSchema(field)).toBe(true);
+  });
+
+  test("detects x-destination through .optional()", () => {
+    const field = configString({ "x-destination": true }).optional();
+    expect(isDestinationSchema(field)).toBe(true);
+  });
+
+  test("is false for an unmarked field", () => {
+    expect(isDestinationSchema(configString({}))).toBe(false);
+    expect(isDestinationSchema(z.string())).toBe(false);
   });
 });

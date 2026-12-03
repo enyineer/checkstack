@@ -19,6 +19,7 @@ import {
   configBoolean,
   type ConnectedClient,
   type TransportTimings,
+  type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
 } from "@checkstack/backend-api";
@@ -47,10 +48,10 @@ export const postgresConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection fields: support `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable).
-  host: configString({ "x-templatable": true }).describe(
+  host: configString({ "x-templatable": true, "x-destination": true }).describe(
     "PostgreSQL server hostname. Supports templating, e.g. {{ environment.host }}",
   ),
-  port: configNumber({})
+  port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
@@ -64,6 +65,16 @@ export const postgresConfigSchema = baseStrategyConfigSchema.extend({
   ),
   password: configSecret({ id: "password" }).describe("Database password"),
   ssl: configBoolean({}).default(false).describe("Use SSL connection"),
+  sslRejectUnauthorized: configBoolean({})
+    .default(false)
+    .describe(
+      "Verify the server's TLS certificate (only applies when SSL is enabled). Off by default for backwards compatibility; turn it on to reject self-signed / untrusted certificates.",
+    ),
+  sslCa: configString({ "x-editor-types": ["raw"] })
+    .optional()
+    .describe(
+      "Optional PEM-encoded CA certificate(s) used to verify the server certificate when SSL verification is enabled (e.g. a private CA).",
+    ),
 });
 
 export type PostgresConfig = z.infer<typeof postgresConfigSchema>;
@@ -167,6 +178,29 @@ type PostgresAggregatedResult = InferAggregatedResult<
   typeof postgresAggregatedFields
 >;
 
+/**
+ * Map the SSL config fields to `pg`'s `ssl` option. SSL off => `undefined`
+ * (plain connection). SSL on => verification is controlled by
+ * `sslRejectUnauthorized` (default false, the historical behavior) with an
+ * optional custom CA bundle.
+ */
+export function buildPostgresSslOptions({
+  ssl,
+  sslRejectUnauthorized,
+  sslCa,
+}: {
+  ssl: boolean;
+  sslRejectUnauthorized?: boolean;
+  sslCa?: string;
+}): ClientConfig["ssl"] {
+  if (!ssl) return undefined;
+  const ca = sslCa?.trim();
+  return {
+    rejectUnauthorized: sslRejectUnauthorized ?? false,
+    ...(ca ? { ca } : {}),
+  };
+}
+
 // ============================================================================
 // DATABASE CLIENT INTERFACE (for testability)
 // ============================================================================
@@ -186,7 +220,13 @@ export interface DbClient {
 const defaultDbClient: DbClient = {
   async connect(config) {
     const client = new Client(config);
-    await client.connect();
+    try {
+      await client.connect();
+    } catch (error) {
+      // A failed / timed-out connect must not leave the socket open.
+      client.end().catch(() => {});
+      throw error;
+    }
     return {
       async query(sql: string): Promise<DbQueryResult> {
         const result = await client.query(sql);
@@ -278,6 +318,7 @@ export class PostgresHealthCheckStrategy implements HealthCheckStrategy<
 
   async createClient(
     config: PostgresConfigInput,
+    options?: HealthCheckClientOptions,
   ): Promise<ConnectedClient<PostgresTransportClient>> {
     const validatedConfig = this.config.validate(config);
 
@@ -311,8 +352,36 @@ export class PostgresHealthCheckStrategy implements HealthCheckStrategy<
       database: rendered.data.database,
       user: rendered.data.user,
       password: validatedConfig.password,
-      ssl: validatedConfig.ssl ? { rejectUnauthorized: false } : undefined,
+      ssl: buildPostgresSslOptions({
+        ssl: validatedConfig.ssl,
+        sslRejectUnauthorized: validatedConfig.sslRejectUnauthorized,
+        sslCa: validatedConfig.sslCa,
+      }),
       connectionTimeoutMillis: validatedConfig.timeout,
+      // Bound each query by the check timeout both server-side (the backend
+      // cancels the statement) and client-side (pg stops waiting), so a slow
+      // query can never outlive the run.
+      statement_timeout: validatedConfig.timeout,
+      query_timeout: validatedConfig.timeout,
+    });
+
+    // The executor aborts the signal when the run's hard timeout fires: close
+    // the connection so the backend session is released immediately.
+    let closed = false;
+    const closeConnection = () => {
+      if (closed) return;
+      closed = true;
+      options?.signal?.removeEventListener("abort", closeConnection);
+      connection.end().catch(() => {
+        // Ignore close errors
+      });
+    };
+    if (options?.signal?.aborted) {
+      closeConnection();
+      throw new Error("PostgreSQL connection aborted (run timed out)");
+    }
+    options?.signal?.addEventListener("abort", closeConnection, {
+      once: true,
     });
     const timings: TransportTimings = {
       connectMs: Math.max(0, Math.round(performance.now() - connectStart)),
@@ -340,11 +409,7 @@ export class PostgresHealthCheckStrategy implements HealthCheckStrategy<
     return {
       client,
       timings,
-      close: () => {
-        connection.end().catch(() => {
-          // Ignore close errors
-        });
-      },
+      close: closeConnection,
     };
   }
 }

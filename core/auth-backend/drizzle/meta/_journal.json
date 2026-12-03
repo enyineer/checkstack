@@ -85,6 +85,13 @@
       "when": 1787493821475,
       "tag": "0011_vengeful_grandmaster",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796278944190,
+      "tag": "0012_spotty_hercules",
+      "breakpoints": true
     }
   ]
 }

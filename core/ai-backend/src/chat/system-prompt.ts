@@ -7,6 +7,7 @@
  * (grounding, access-scope) are reused by both the attended chat prompt and the
  * unattended headless prompt so the two never drift on what the agent must know.
  */
+import { UNTRUSTED_DATA_INSTRUCTION } from "../untrusted-data";
 import type { AiModelFamily, AiPermissionMode } from "@checkstack/ai-common";
 
 /**
@@ -561,9 +562,11 @@ export const HEADLESS_BASELINE_PROMPT = [
     "docs, do NOT guess - state clearly in your result that the value is missing " +
     "and stop.",
   ACCESS_SCOPE_INSTRUCTION,
+  UNTRUSTED_DATA_INSTRUCTION,
   INVESTIGATION_INSTRUCTION,
   MEMORY_INSTRUCTION,
   "Save at most ONE memory per run, and only a genuinely durable, preventive fact.",
+  "You cannot mark a memory as always-applied (alwaysInject) in an unattended run.",
   "Be concise.",
 ].join(" ");
 

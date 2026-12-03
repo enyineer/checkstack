@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { linkUrlSchema } from "@checkstack/catalog-common";
 
 /**
  * Maintenance status enum values
@@ -121,7 +122,7 @@ export type MaintenanceLink = z.infer<typeof MaintenanceLinkSchema>;
 export const AddMaintenanceLinkInputSchema = z.object({
   maintenanceId: z.string(),
   label: z.string().max(120).optional(),
-  url: z.string().url("Must be a valid URL"),
+  url: linkUrlSchema,
   // Optional at the boundary; the service defaults an omitted value to "public".
   visibility: MaintenanceVisibilityEnum.optional(),
 });
@@ -138,7 +139,7 @@ export const UpdateMaintenanceLinkInputSchema = z.object({
   id: z.string(),
   maintenanceId: z.string(),
   label: z.string().max(120).optional(),
-  url: z.string().url("Must be a valid URL").optional(),
+  url: linkUrlSchema.optional(),
   visibility: MaintenanceVisibilityEnum.optional(),
 });
 export type UpdateMaintenanceLinkInput = z.infer<

@@ -8,7 +8,9 @@ import {
 import {
   notificationStrategyExtensionPoint,
   renderSubjectsAsMarkdown,
+  createWebhookFetch,
   validateWebhookUrl,
+  type WebhookEgressOptions,
 } from "@checkstack/notification-backend";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
@@ -126,175 +128,189 @@ function mapImportanceToSeverity(
 // Backstage Strategy Implementation
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-const backstageStrategy: NotificationStrategy<
-  BackstageConfig,
-  BackstageUserConfig,
-  undefined
-> = {
-  id: "backstage",
-  displayName: "Backstage",
-  description: "Send notifications to your Backstage developer portal",
-  icon: "LayoutDashboard",
+/**
+ * Build the Backstage strategy. `egress` is a test seam: production passes
+ * nothing (real DNS + the pinned transport); tests inject a DNS / `fetch` stub
+ * so they never touch the network.
+ */
+function createBackstageStrategy({
+  egress = {},
+}: {
+  egress?: WebhookEgressOptions;
+} = {}): NotificationStrategy<BackstageConfig, BackstageUserConfig, undefined> {
+  return {
+    id: "backstage",
+    displayName: "Backstage",
+    description: "Send notifications to your Backstage developer portal",
+    icon: "LayoutDashboard",
 
-  config: new Versioned({
-    version: 1,
-    schema: backstageConfigSchemaV1,
-  }),
+    config: new Versioned({
+      version: 1,
+      schema: backstageConfigSchemaV1,
+    }),
 
-  userConfig: new Versioned({
-    version: 1,
-    schema: userConfigSchemaV1,
-  }),
+    userConfig: new Versioned({
+      version: 1,
+      schema: userConfigSchemaV1,
+    }),
 
-  contactResolution: { type: "user-config", field: "entityRef" },
+    contactResolution: { type: "user-config", field: "entityRef" },
 
-  adminInstructions,
-  userInstructions,
+    adminInstructions,
+    userInstructions,
 
-  async send({
-    contact,
-    notification,
-    strategyConfig,
-    userConfig,
-    user,
-    logger,
-  }) {
-    // Validate required admin config
-    if (!strategyConfig.baseUrl || !strategyConfig.token) {
-      return {
-        success: false,
-        error:
-          "Backstage is not configured. Please configure baseUrl and token.",
-      };
-    }
-
-    // Determine the entity reference
-    let entityRef = userConfig?.entityRef;
-
-    // Fallback: construct from email using default prefix
-    if (!entityRef && user.email) {
-      const prefix = strategyConfig.defaultEntityPrefix ?? "user:default/";
-      // Convert email to entity-safe format (replace @ and . with common patterns)
-      const emailPart = user.email.split("@")[0]?.toLowerCase() ?? "";
-      entityRef = `${prefix}${emailPart}`;
-    }
-
-    // Still no entity ref? Use the contact as-is (might be set by system)
-    if (!entityRef) {
-      entityRef = contact;
-    }
-
-    if (!entityRef) {
-      return {
-        success: false,
-        error: "No Backstage entity reference configured for this user.",
-      };
-    }
-
-    // Build the notification payload. Backstage's notifications plugin only
-    // accepts a single description string and a single link, so subjects
-    // are appended to the description as a bulleted list — names hyperlink
-    // when URLs are present.
-    let description = notification.body
-      ? markdownToPlainText(notification.body)
-      : undefined;
-    const block = renderSubjectsAsMarkdown({
-      subjects: notification.subjects ?? [],
-      bullet: "-",
-    });
-    if (block) {
-      description = description ? `${description}\n\n${block}` : block;
-    }
-
-    const payload = {
-      recipients: {
-        type: "entity" as const,
-        entityRef,
-      },
-      payload: {
-        title: notification.title,
-        ...(description && { description }),
-        ...(notification.action?.url && { link: notification.action.url }),
-        severity: mapImportanceToSeverity(notification.importance),
-        ...(notification.type && { topic: notification.type }),
-      },
-    };
-
-    // Send to Backstage
-    const url = `${strategyConfig.baseUrl.replace(
-      /\/$/,
-      "",
-    )}/api/notifications/notifications`;
-
-    // SSRF guard: `baseUrl` is a configured arbitrary host. Reject it up front if
-    // it resolves to an internal/reserved address, and refuse redirects below so
-    // the server cannot 3xx us at an internal host past this pre-flight.
-    const validation = await validateWebhookUrl({ url });
-    if (!validation.ok) {
-      logger?.warn?.(
-        `Blocked Backstage delivery to ${url}: ${validation.error}`,
-      );
-      return { success: false, error: validation.error };
-    }
-
-    try {
-      logger?.debug?.("Sending notification to Backstage", {
-        url,
-        entityRef,
-        title: notification.title,
-      });
-
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${strategyConfig.token}`,
-        },
-        body: JSON.stringify(payload),
-        redirect: "error",
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        logger?.error?.("Backstage API error", {
-          status: response.status,
-          error: errorText,
-        });
+    async send({
+      contact,
+      notification,
+      strategyConfig,
+      userConfig,
+      user,
+      logger,
+    }) {
+      // Validate required admin config
+      if (!strategyConfig.baseUrl || !strategyConfig.token) {
         return {
           success: false,
-          error: `Backstage API error: ${response.status} - ${errorText}`,
+          error:
+            "Backstage is not configured. Please configure baseUrl and token.",
         };
       }
 
-      // Try to extract notification ID from response
-      let externalId: string | undefined;
-      try {
-        const result = (await response.json()) as { id?: string };
-        externalId = result.id;
-      } catch {
-        // Response might not be JSON, that's ok
+      // Determine the entity reference
+      let entityRef = userConfig?.entityRef;
+
+      // Fallback: construct from email using default prefix
+      if (!entityRef && user.email) {
+        const prefix = strategyConfig.defaultEntityPrefix ?? "user:default/";
+        // Convert email to entity-safe format (replace @ and . with common patterns)
+        const emailPart = user.email.split("@")[0]?.toLowerCase() ?? "";
+        entityRef = `${prefix}${emailPart}`;
       }
 
-      logger?.info?.("Notification sent to Backstage", {
-        entityRef,
-        externalId,
-      });
+      // Still no entity ref? Use the contact as-is (might be set by system)
+      if (!entityRef) {
+        entityRef = contact;
+      }
 
-      return {
-        success: true,
-        ...(externalId && { externalId }),
-      };
-    } catch (error) {
-      logger?.error?.("Failed to send notification to Backstage", {
-        error: extractErrorMessage(error),
+      if (!entityRef) {
+        return {
+          success: false,
+          error: "No Backstage entity reference configured for this user.",
+        };
+      }
+
+      // Build the notification payload. Backstage's notifications plugin only
+      // accepts a single description string and a single link, so subjects
+      // are appended to the description as a bulleted list — names hyperlink
+      // when URLs are present.
+      let description = notification.body
+        ? markdownToPlainText(notification.body)
+        : undefined;
+      const block = renderSubjectsAsMarkdown({
+        subjects: notification.subjects ?? [],
+        bullet: "-",
       });
-      return {
-        success: false,
-        error: extractErrorMessage(error),
+      if (block) {
+        description = description ? `${description}\n\n${block}` : block;
+      }
+
+      const payload = {
+        recipients: {
+          type: "entity" as const,
+          entityRef,
+        },
+        payload: {
+          title: notification.title,
+          ...(description && { description }),
+          ...(notification.action?.url && { link: notification.action.url }),
+          severity: mapImportanceToSeverity(notification.importance),
+          ...(notification.type && { topic: notification.type }),
+        },
       };
-    }
-  },
-};
+
+      // Send to Backstage
+      const url = `${strategyConfig.baseUrl.replace(
+        /\/$/,
+        "",
+      )}/api/notifications/notifications`;
+
+      // SSRF guard: `baseUrl` is a configured arbitrary host. Reject it up front if
+      // it resolves to an internal/reserved address, and refuse redirects below so
+      // the server cannot 3xx us at an internal host past this pre-flight.
+      const validation = await validateWebhookUrl({
+        url,
+        lookupFn: egress.lookupFn,
+      });
+      if (!validation.ok) {
+        logger?.warn?.(
+          `Blocked Backstage delivery to ${url}: ${validation.error}`,
+        );
+        return { success: false, error: validation.error };
+      }
+
+      try {
+        logger?.debug?.("Sending notification to Backstage", {
+          url,
+          entityRef,
+          title: notification.title,
+        });
+
+        // Pinned to the validated IP (no DNS-rebind window) and fails closed on
+        // any 3xx, so the server cannot redirect us at an internal host.
+        const webhookFetch = createWebhookFetch({ logger, ...egress });
+        const response = await webhookFetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${strategyConfig.token}`,
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          logger?.error?.("Backstage API error", {
+            status: response.status,
+            error: errorText,
+          });
+          return {
+            success: false,
+            error: `Backstage API error: ${response.status} - ${errorText}`,
+          };
+        }
+
+        // Try to extract notification ID from response
+        let externalId: string | undefined;
+        try {
+          const result = (await response.json()) as { id?: string };
+          externalId = result.id;
+        } catch {
+          // Response might not be JSON, that's ok
+        }
+
+        logger?.info?.("Notification sent to Backstage", {
+          entityRef,
+          externalId,
+        });
+
+        return {
+          success: true,
+          ...(externalId && { externalId }),
+        };
+      } catch (error) {
+        logger?.error?.("Failed to send notification to Backstage", {
+          error: extractErrorMessage(error),
+        });
+        return {
+          success: false,
+          error: extractErrorMessage(error),
+        };
+      }
+    },
+  };
+}
+
+const backstageStrategy = createBackstageStrategy();
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
@@ -324,6 +340,7 @@ export {
   userConfigSchemaV1,
   mapImportanceToSeverity,
   backstageStrategy,
+  createBackstageStrategy,
 };
 /** @internal */
 export type { BackstageConfig, BackstageUserConfig };

@@ -116,7 +116,10 @@ export const automationContract = {
       summary:
         "additionally, if you set `runAs`, that service account must not hold " +
         "access rules you lack - you cannot escalate by running an automation as " +
-        "a more-privileged principal (`isApplicationBindable`).",
+        "a more-privileged principal (`isApplicationBindable`). A " +
+        "${{ secrets.NAME }} reference in the definition (e.g. a script " +
+        "action's secretEnv) requires global automation manage OR " +
+        "secrets.secret.use.manage (write-access.ts).",
     },
   })
     .input(CreateAutomationInputSchema)
@@ -130,9 +133,12 @@ export const automationContract = {
     instanceAccess: { idParam: "id" },
     accessNote: {
       summary:
-        "additionally, if you change `runAs`, that service account must not hold " +
-        "access rules you lack - you cannot escalate by running an automation as " +
-        "a more-privileged principal (`isApplicationBindable`).",
+        "additionally, if you change `runAs` - or change the definition of an " +
+        "automation that already runs as a service account - that account must " +
+        "not hold access rules you lack (`isApplicationBindable`), so you cannot " +
+        "rewrite what a more-privileged principal runs. A NEWLY added " +
+        "${{ secrets.NAME }} reference requires global automation manage OR " +
+        "secrets.secret.use.manage (write-access.ts).",
     },
   })
     .route({ method: "PATCH" })

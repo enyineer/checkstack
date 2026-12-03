@@ -1,7 +1,9 @@
 import { implement, ORPCError } from "@orpc/server";
 import {
+  maintenanceAccess,
   maintenanceContract,
   MAINTENANCE_UPDATED,
+  pluginMetadata as maintenancePluginMetadata,
 } from "@checkstack/maintenance-common";
 import {
   autoAuthMiddleware,
@@ -13,7 +15,12 @@ import {
 import type { EntityHandle } from "@checkstack/automation-backend";
 import type { SignalService } from "@checkstack/signal-common";
 import type { MaintenanceService } from "./service";
-import { CatalogApi } from "@checkstack/catalog-common";
+import {
+  CatalogApi,
+  callerHasGlobalRule,
+  findUnattachableSystems,
+} from "@checkstack/catalog-common";
+import { qualifyAccessRuleId } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import type { InferClient } from "@checkstack/common";
 import { notifyAffectedSystems } from "./notifications";
@@ -412,6 +419,27 @@ export function createRouter({
         if (!exists) {
           throw new ORPCError("NOT_FOUND", {
             message: "Maintenance not found",
+          });
+        }
+
+        // Newly ATTACHED systems need the same MANAGE the create.parent gate
+        // demands; a global maintenance manager may reference any system.
+        const denied = await findUnattachableSystems({
+          user: context.user,
+          auth: context.auth,
+          previousSystemIds: exists.systemIds,
+          nextSystemIds: input.systemIds,
+          hasGlobalOverride: callerHasGlobalRule({
+            user: context.user,
+            qualifiedRuleId: qualifyAccessRuleId(
+              maintenancePluginMetadata,
+              maintenanceAccess.maintenance.manage,
+            ),
+          }),
+        });
+        if (denied.length > 0) {
+          throw new ORPCError("FORBIDDEN", {
+            message: `Access denied to catalog.system:${denied.join(", ")}`,
           });
         }
 

@@ -34,6 +34,13 @@ export interface PostJsonOptions {
    */
   redirect?: "follow" | "error" | "manual";
   /**
+   * The `fetch` used to issue the request. Defaults to the global `fetch`
+   * (trusted, fixed vendor endpoints). For a USER-SUPPLIED destination pass
+   * `createWebhookFetch({ logger })`, which pins the connection to the
+   * validated IP and refuses every redirect (`redirect` is then irrelevant).
+   */
+  fetchImpl?: typeof fetch;
+  /**
    * Short, human-readable service label used to build log messages and the
    * returned error string. Example: `"Discord"`, `"Slack webhook"`.
    */
@@ -62,10 +69,11 @@ export async function postJson(
     redirect = "follow",
     serviceName,
     logger,
+    fetchImpl = globalThis.fetch,
   } = options;
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchImpl(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(body),

@@ -75,6 +75,12 @@ export interface ConnectedClient<
   timings?: TransportTimings;
 }
 
+/** Optional per-run options the executor passes to `createClient`. */
+export interface HealthCheckClientOptions {
+  /** Aborted when the run's hard timeout fires. */
+  signal?: AbortSignal;
+}
+
 /**
  * Health check strategy definition with typed config and transport client.
  *
@@ -124,10 +130,17 @@ export interface HealthCheckStrategy<
    * The platform will use this client to execute collectors.
    *
    * @param config - Strategy configuration (use config.validate() to narrow type)
+   * @param options.signal - Optional abort signal. The executor aborts it when
+   *   the run's hard timeout fires, so a strategy that honours it can tear its
+   *   connection down early. Optional: strategies may ignore it (the executor
+   *   still closes a client that is built after the timeout).
    * @returns Connected client wrapper with close() method
    * @throws Error if connection fails (will be caught by executor)
    */
-  createClient(config: unknown): Promise<ConnectedClient<TClient>>;
+  createClient(
+    config: unknown,
+    options?: HealthCheckClientOptions,
+  ): Promise<ConnectedClient<TClient>>;
 
   /**
    * Incrementally merge new run data into an existing aggregate.

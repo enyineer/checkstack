@@ -15,11 +15,17 @@
  * `lastError`. A completed 2xx scrape exposing zero series is a SUCCESS returning
  * `{ metrics: [] }`.
  *
- * SSRF caveat (same as core): the pre-flight validates the resolved host, then
- * fetches the ORIGINAL URL, so a DNS-rebind TOCTOU window remains. It still
- * blocks static resolution to a denied range and direct denied IP literals -
- * important on satellites, which run in customer networks with their own cloud
- * metadata endpoints.
+ * REDIRECTS: the request goes through the platform's `createGuardedFetch`, so a
+ * redirect is still followed (up to 20 hops, like native fetch) but every hop's
+ * host is re-validated against the same denylist and the bearer token is dropped
+ * on a cross-origin hop - a 3xx to the metadata IP cannot bypass the pre-flight.
+ *
+ * DNS rebinding: the guarded fetch pins each connection to the exact
+ * addresses it validated, so a short-TTL name cannot pass the check and then
+ * connect to a denied range - important on satellites, which run in customer
+ * networks with their own cloud metadata endpoints. (When the satellite runs
+ * behind an `HTTP(S)_PROXY`, the request goes through the proxy via `fetch`
+ * and the proxy is the egress boundary.)
  *
  * TIMEOUT: the fetch is bound to BOTH the pull scheduler's per-run abort
  * (`ctx.abortSignal`, a platform-default budget) AND the source config's own
@@ -30,8 +36,10 @@
 
 import { z } from "zod";
 import {
+  createGuardedFetch,
   resolveAndValidateHost,
   DEFAULT_EGRESS_DENY_CIDRS,
+  type Logger,
 } from "@checkstack/backend-api";
 import {
   SCRAPE_TARGET_URL_SCHEMES,
@@ -74,6 +82,17 @@ export type PullLookupFn = (
   hostname: string,
 ) => Promise<Array<{ address: string; family: number }>>;
 
+/** Redirect hop budget for a scrape, matching native `fetch`'s limit of 20. */
+const MAX_SCRAPE_REDIRECTS = 20;
+
+/** Silent logger for the guarded fetch (the satellite ctx supplies none). */
+const silentLogger: Logger = {
+  info() {},
+  warn() {},
+  error() {},
+  debug() {},
+};
+
 /** A transport-level pull failure (the probe could not complete). */
 export class ScrapeError extends Error {
   constructor(message: string) {
@@ -93,7 +112,7 @@ export async function executePrometheusPull({
   config,
   fetchSecret,
   abortSignal,
-  fetchImpl = fetch,
+  fetchImpl,
   lookupFn,
   maxBytes = DEFAULT_SCRAPE_MAX_BYTES,
   now = () => new Date(),
@@ -171,7 +190,17 @@ export async function executePrometheusPull({
 
   let response: Response;
   try {
-    response = await fetchImpl(url, { headers, signal: controller.signal });
+    // Redirect hops are re-validated against the same denylist (see header).
+    const guardedFetch = createGuardedFetch({
+      logger: silentLogger,
+      denyCidrs: DEFAULT_EGRESS_DENY_CIDRS,
+      maxRedirects: MAX_SCRAPE_REDIRECTS,
+      // Production omits fetchImpl: the guarded fetch's pinned transport then
+      // connects to exactly the validated IP (no DNS-rebind window).
+      ...(fetchImpl === undefined ? {} : { fetchImpl }),
+      ...(lookupFn === undefined ? {} : { lookupFn }),
+    });
+    response = await guardedFetch(url, { headers, signal: controller.signal });
   } catch (error) {
     if (timedOut) {
       throw new ScrapeError(`scrape timed out after ${timeoutMs}ms`);

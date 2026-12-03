@@ -90,7 +90,9 @@ function walk(value: unknown, maskable: string[], token: string): unknown {
   if (Array.isArray(value)) {
     return value.map((item) => walk(item, maskable, token));
   }
-  if (value !== null && typeof value === "object") {
+  // Only PLAIN objects are rebuilt: a Date / Map / class instance would
+  // otherwise be flattened into `{}` (Object.entries sees no own keys).
+  if (isPlainObject(value)) {
     const result: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(value)) {
       result[maskString(key, maskable, token)] = walk(val, maskable, token);
@@ -98,6 +100,12 @@ function walk(value: unknown, maskable: string[], token: string): unknown {
     return result;
   }
   return value;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== "object") return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 function maskString(text: string, maskable: string[], token: string): string {

@@ -1,4 +1,3 @@
-import { Client } from "ssh2";
 import {
   HealthCheckStrategy,
   HealthCheckRunForAggregation,
@@ -15,8 +14,10 @@ import {
   z,
   configString,
   configSecret,
+  configNumber,
   type ConnectedClient,
   type TransportTimings,
+  type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
 } from "@checkstack/backend-api";
@@ -28,6 +29,8 @@ import {
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
 import type { SshTransportClient, SshCommandResult } from "./transport-client";
+import { createSsh2Client, type SshClient } from "./ssh2-client";
+import { parseHostKeyFingerprint } from "./host-key";
 
 // ============================================================================
 // SCHEMAS
@@ -40,10 +43,10 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection fields: support `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. The auth secrets stay `configSecret` (never templatable).
-  host: configString({ "x-templatable": true }).describe(
+  host: configString({ "x-templatable": true, "x-destination": true }).describe(
     "SSH server hostname. Supports templating, e.g. {{ environment.host }}",
   ),
-  port: z.number().int().min(1).max(65_535).default(22).describe("SSH port"),
+  port: configNumber({ "x-destination": true }).int().min(1).max(65_535).default(22).describe("SSH port"),
   username: configString({ "x-templatable": true }).describe(
     "SSH username. Supports templating, e.g. {{ environment.user }}",
   ),
@@ -56,6 +59,11 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
   passphrase: configSecret({ id: "passphrase" })
     .describe("Passphrase for private key")
     .optional(),
+  hostKeyFingerprint: configString({})
+    .optional()
+    .describe(
+      "Optional pinned server host key fingerprint, e.g. SHA256:... as printed by `ssh-keygen -lf` (MD5 hex is also accepted). When set, the connection fails if the server presents a different host key. Leave empty to accept any host key.",
+    ),
 });
 
 export type SshConfig = z.infer<typeof sshConfigSchema>;
@@ -164,82 +172,9 @@ type SshAggregatedResult = InferAggregatedResult<typeof sshAggregatedFields>;
 // SSH CLIENT INTERFACE (for testability)
 // ============================================================================
 
-export interface SshConnection {
-  exec(command: string): Promise<SshCommandResult>;
-  end(): void;
-}
+export type { SshClient, SshConnection } from "./ssh2-client";
 
-export interface SshClient {
-  connect(config: {
-    host: string;
-    port: number;
-    username: string;
-    password?: string;
-    privateKey?: string;
-    passphrase?: string;
-    readyTimeout: number;
-  }): Promise<SshConnection>;
-}
-
-// Default client using ssh2
-const defaultSshClient: SshClient = {
-  connect(config) {
-    return new Promise((resolve, reject) => {
-      const client = new Client();
-
-      client.on("ready", () => {
-        resolve({
-          exec(command: string): Promise<SshCommandResult> {
-            return new Promise((execResolve, execReject) => {
-              client.exec(command, (err, stream) => {
-                if (err) {
-                  execReject(err);
-                  return;
-                }
-
-                let stdout = "";
-                let stderr = "";
-
-                stream.on("data", (data: Buffer) => {
-                  stdout += data.toString();
-                });
-
-                stream.stderr.on("data", (data: Buffer) => {
-                  stderr += data.toString();
-                });
-
-                stream.on("close", (code: number | null) => {
-                  execResolve({
-                    exitCode: code ?? 0,
-                    stdout: stdout.trim(),
-                    stderr: stderr.trim(),
-                  });
-                });
-
-                stream.on("error", execReject);
-              });
-            });
-          },
-          end() {
-            client.end();
-          },
-        });
-      });
-
-      client.on("error", reject);
-
-      client.connect({
-        host: config.host,
-        port: config.port,
-        username: config.username,
-        password: config.password,
-        privateKey: config.privateKey,
-        passphrase: config.passphrase,
-        readyTimeout: config.readyTimeout,
-      });
-    });
-  },
-};
+const defaultSshClient: SshClient = createSsh2Client();
 
 // ============================================================================
 // STRATEGY
@@ -307,8 +242,14 @@ export class SshHealthCheckStrategy implements HealthCheckStrategy<
    */
   async createClient(
     config: SshConfigInput,
+    options?: HealthCheckClientOptions,
   ): Promise<ConnectedClient<SshTransportClient>> {
     const validatedConfig = this.config.validate(config);
+    // Parsed up front: a malformed pin is a config error (transport failure)
+    // and must never silently disable verification.
+    const hostKeyFingerprint = parseHostKeyFingerprint({
+      fingerprint: validatedConfig.hostKeyFingerprint,
+    });
 
     // Post-render guard: `host`/`username` are templatable strings, so their
     // presence cannot be checked at store time. The executor has already
@@ -339,6 +280,8 @@ export class SshHealthCheckStrategy implements HealthCheckStrategy<
       privateKey: validatedConfig.privateKey,
       passphrase: validatedConfig.passphrase,
       readyTimeout: validatedConfig.timeout,
+      ...(hostKeyFingerprint ? { hostKeyFingerprint } : {}),
+      ...(options?.signal ? { signal: options.signal } : {}),
     });
     const timings: TransportTimings = {
       connectMs: Math.max(0, Math.round(performance.now() - connectStart)),

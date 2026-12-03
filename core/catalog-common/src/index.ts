@@ -11,3 +11,12 @@ export * from "./notifications";
 export * from "./signals";
 export { catalogRoutes } from "./routes";
 export { assertCatalogResourcesReadable } from "./access-check";
+export {
+  filterCatalogIdsForCaller,
+  addedSystemIds,
+  findUnattachableSystems,
+  callerHasGlobalRule,
+  type CatalogAccessCaller,
+  type CatalogAccessAuth,
+} from "./caller-access";
+export { isSafeLinkUrl, linkUrlSchema, safeLinkHref } from "./link-url";

@@ -21,6 +21,44 @@ Identity endpoints like `upsertExternalUser` create or update real user records.
 - Blocks non-auth plugins from calling identity endpoints by enforcing the prefix at the scope check.
 - Makes it obvious from the plugin ID alone that a plugin claims auth privileges.
 
+## Endpoints available to auth plugins
+
+These `AuthApi` service procedures are scoped to `auth-*` plugins:
+
+| Procedure | Purpose |
+|-----------|---------|
+| `getOwnStrategyConfig` | Returns `{ config, enabled }` for the calling strategy. Your plugin MUST refuse to log anyone in when `enabled` is `false`. |
+| `upsertExternalUser` | Resolve or create the user for an external identity. Pass `linkExistingAccountsByEmail` from your strategy config; when omitted it defaults to `true` (historical behavior). |
+| `createSession` | Mint a session (cookies) for a resolved user id. |
+| `findUserByEmail` | Look up a user id by email. |
+| `checkLoginThrottle` / `recordLoginFailure` | Shared per-subject failed-login throttle for strategies that verify passwords themselves. |
+| `consumeOneTimeId` | Atomically mark a one-time id (e.g. an assertion fingerprint) as used until `expiresAt`; returns `firstUse: false` for a replay. |
+
+`getUserById` is additionally callable by `catalog`, `incident` and
+`maintenance`. A typical password-verifying strategy looks like this:
+
+```ts
+const { config, enabled } = await authClient.getOwnStrategyConfig();
+if (!enabled) return redirectToAuthError("Strategy is not enabled");
+
+const { allowed } = await authClient.checkLoginThrottle({ subject: username });
+if (!allowed) return redirectToAuthError("Too many failed login attempts");
+
+if (!(await verifyPassword(username, password))) {
+  await authClient.recordLoginFailure({ subject: username });
+  return redirectToAuthError("Invalid username or password");
+}
+
+const { userId } = await authClient.upsertExternalUser({
+  email,
+  name,
+  providerId: "custom",
+  accountId: username,
+  password: await hashPassword(crypto.randomUUID()),
+  linkExistingAccountsByEmail: config.linkExistingAccountsByEmail === true,
+});
+```
+
 ## See also
 
 - [Auth error handling](/checkstack/developer-guide/security/auth-error-handling/) - `redirectToAuthError` contract for surfacing failures to the user.

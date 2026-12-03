@@ -191,4 +191,78 @@ describe("executePrometheusPull", () => {
     });
     expect(records.metrics ?? []).toHaveLength(2);
   });
+
+  describe("redirects (every hop re-validated)", () => {
+    /** metadata.evil.test -> metadata IP; everything else -> public. */
+    const splitLookup: PullLookupFn = async (host) =>
+      host === "metadata.evil.test"
+        ? [{ address: "169.254.169.254", family: 4 }]
+        : [{ address: "93.184.216.34", family: 4 }];
+
+    function redirectingFetch({ location }: { location: string }) {
+      const seen: Array<{ url: string; auth: string | null }> = [];
+      const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        seen.push({ url, auth: new Headers(init?.headers).get("authorization") });
+        if (url.endsWith("/metrics")) {
+          return new Response(null, { status: 302, headers: { location } });
+        }
+        return textResponse("up 1\n");
+      }) as unknown as typeof fetch;
+      return { fetchImpl, seen };
+    }
+
+    it("refuses a redirect to a host resolving to the metadata IP", async () => {
+      const { fetchImpl, seen } = redirectingFetch({
+        location: "http://metadata.evil.test/latest/meta-data",
+      });
+      await expect(
+        executePrometheusPull({
+          config: { url: "http://metrics.example/metrics" },
+          fetchSecret: noBearer,
+          abortSignal: new AbortController().signal,
+          fetchImpl,
+          lookupFn: splitLookup,
+        }),
+      ).rejects.toBeInstanceOf(ScrapeError);
+      // The metadata hop was never requested.
+      expect(seen.map((s) => s.url)).toEqual(["http://metrics.example/metrics"]);
+    });
+
+    it("refuses a redirect to a hex-mapped IPv6 metadata literal", async () => {
+      const { fetchImpl, seen } = redirectingFetch({
+        location: "http://[::ffff:169.254.169.254]/",
+      });
+      await expect(
+        executePrometheusPull({
+          config: { url: "http://metrics.example/metrics" },
+          fetchSecret: noBearer,
+          abortSignal: new AbortController().signal,
+          fetchImpl,
+          lookupFn: splitLookup,
+        }),
+      ).rejects.toBeInstanceOf(ScrapeError);
+      expect(seen).toHaveLength(1);
+    });
+
+    it("still follows a redirect to an allowed host, dropping the bearer cross-origin", async () => {
+      const { fetchImpl, seen } = redirectingFetch({
+        location: "http://other.example/federate",
+      });
+      const records = await executePrometheusPull({
+        config: { url: "http://metrics.example/metrics" },
+        fetchSecret: async () => "fixture-bearer",
+        abortSignal: new AbortController().signal,
+        fetchImpl,
+        lookupFn: splitLookup,
+      });
+      expect(records.metrics ?? []).toHaveLength(1);
+      expect(seen.map((s) => s.url)).toEqual([
+        "http://metrics.example/metrics",
+        "http://other.example/federate",
+      ]);
+      expect(seen[0]!.auth).toBe("Bearer fixture-bearer");
+      expect(seen[1]!.auth).toBeNull();
+    });
+  });
 });

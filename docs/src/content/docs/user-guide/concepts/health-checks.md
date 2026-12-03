@@ -47,7 +47,10 @@ against, each with its own General / Thresholds / Execution / Notifications
 panels, plus an **Assign to system...** picker. From the catalog side, each
 system row offers a **Manage health checks** shortcut that opens the Health
 Checks list pre-filtered to that system - it is a wayfinding link, not a
-separate management surface. The hands-on
+separate management surface. To assign a check to a system you need manage
+access to the system and read access to the check configuration (globally, or
+through a team grant on the configuration); editing an existing assignment only
+needs the system access. The hands-on
 [Set up your first health check](/checkstack/user-guide/guides/first-health-check/)
 walks through creating one.
 
@@ -65,7 +68,12 @@ For most checks you only ever see strategies. Collectors come into play when a s
 
 ### HTTP egress safety
 
-When the HTTP strategy runs on the core (rather than on a satellite), it applies a secure-by-default egress guard. It resolves the target host to its IP and refuses to connect to the cloud-metadata and link-local ranges (`169.254.0.0/16`, the IPv6 link-local and unique-local ranges that cover `fd00:ec2::254`, and similar), so a check cannot be pointed at `http://169.254.169.254/...` to read instance credentials. The connection is pinned to the validated IP to resist DNS-rebind.
+When the HTTP strategy runs on the core (rather than on a satellite), it applies a secure-by-default egress guard. It resolves the target host to its IP and refuses to connect to the cloud-metadata and link-local ranges (`169.254.0.0/16`, the IPv6 link-local and unique-local ranges that cover `fd00:ec2::254`, and similar), so a check cannot be pointed at `http://169.254.169.254/...` to read instance credentials. IPv6 spellings of a blocked IPv4 address (an IPv4-mapped `::ffff:a9fe:a9fe`, a NAT64 `64:ff9b::a9fe:a9fe`, 6to4, and similar) are recognized and blocked too.
+
+Redirects are still followed (up to 20 hops, with the same method and credential rules as a browser), but every hop's host is re-validated against the same denylist, so a target that answers with a redirect to the metadata address fails the check instead of reaching it. Behind a configured proxy, the proxy follows and resolves each hop itself.
+
+> [!NOTE]
+> HTTP health checks keep using the native HTTP client (for HTTP/2 support and accurate timings), which resolves the name again after the guard has validated it. A narrow DNS-rebind window therefore remains for health checks only (a name that resolves to an allowed address at validation and a denied one a moment later). Direct denied addresses, names that resolve to a denied range, and redirect-based pivots are all blocked. Other outbound requests (webhook automations, telemetry pulls, the AI URL probe) pin the connection to the validated address and do not have this window.
 
 Internal and private-network targets (RFC1918, your own VPC) remain allowed by default, because probing internal services is a normal monitoring job. Operators who want to block additional ranges can list extra CIDRs in the HTTP strategy config's `egressDenyCidrs`; those are added on top of the always-on metadata/link-local block.
 
@@ -127,6 +135,23 @@ normal `statusCode` you can write an assertion against - only a failure to reach
 the proxy at all counts as a transport failure. Connection and TLS timings are
 omitted for proxied checks, since the direct-connection probe that measures them
 would time a path the request never takes.
+
+### Verifying SSH and database servers
+
+The SSH, PostgreSQL, and MySQL strategies connect without verifying the server's identity unless you opt in. Every option below is off by default, so existing checks keep working unchanged.
+
+- **SSH host key pinning.** Set `hostKeyFingerprint` to the server's fingerprint, as printed by `ssh-keygen -lf` (for example `SHA256:...`; an MD5 hex fingerprint such as `MD5:aa:bb:...` also works). When set, the check fails with a host-key verification error if the server presents any other key. Get the value from the server itself or from a trusted `known_hosts` entry:
+
+  ```bash
+  ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+  ```
+
+- **PostgreSQL TLS verification.** With `ssl` on, enable `sslRejectUnauthorized` to reject self-signed or untrusted certificates. Paste a PEM bundle into `sslCa` when the server uses a private CA.
+- **MySQL TLS.** The MySQL strategy has the same three options: `ssl`, `sslRejectUnauthorized`, and `sslCa`. With `ssl` off (the default) the connection is plain, as before.
+
+A host-key or certificate mismatch is a transport failure: the probe could not establish a trusted connection, so the run is unhealthy before any assertion is evaluated.
+
+The check **timeout** also bounds the work on the server. PostgreSQL sets a server-side `statement_timeout` and MySQL a per-query timeout equal to the check timeout, and when a run hits its timeout the SSH session or database connection is closed instead of being left running. SSH command output is capped at 1 MiB each for stdout and stderr; anything beyond that is dropped and a `[output truncated ...]` marker is appended, while the exit code is still reported.
 
 ## Scheduling
 
@@ -272,6 +297,13 @@ Instead of typing a value inline, you can reference a named secret from the
 Secrets page with `${{ secrets.NAME }}` - useful when several checks share
 one credential or when secrets are managed in Vault. References resolve at
 run time; runs fail clearly when the referenced secret is missing.
+
+Adding a new reference requires the global health check manage permission or
+the **Reference secrets in configurations you author**
+(`secrets.secret.use.manage`) permission. Team-scoped managers without either
+get a "not allowed to reference the secret" error naming the secret; references
+that were already saved keep working. Secret values resolved for a run are
+masked (`****`) in stored run results and error messages.
 
 ## Asserting on JSON response bodies
 

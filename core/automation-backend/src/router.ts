@@ -52,6 +52,11 @@ import {
 import { runScriptTest } from "./script-test";
 import { buildReplayContext } from "./script-test-replay";
 import * as schema from "./schema";
+import {
+  definitionsEqual,
+  resolveAutomationSecretReferenceAccess,
+  resolveRunAsToRecheck,
+} from "./write-access";
 
 interface RouterDeps {
   db: SafeDatabase<typeof schema>;
@@ -160,6 +165,7 @@ export function createAutomationRouter(deps: RouterDeps) {
   async function assertCanBindRunAs(
     runAs: string,
     context: RpcContext,
+    options: { allowMissing?: boolean } = {},
   ): Promise<void> {
     const callerRules =
       context.user && "accessRules" in context.user
@@ -169,6 +175,10 @@ export function createAutomationRouter(deps: RouterDeps) {
       .forPlugin(AuthApi)
       .enrichApplicationPrincipal({ applicationId: runAs });
     if (!enriched) {
+      // Re-checking an automation's EXISTING account that has since been
+      // deleted confers no authority (its runs fail anyway), so editing the
+      // definition must not be blocked by it.
+      if (options.allowMissing) return;
       throw new ORPCError("BAD_REQUEST", {
         message: `Service account "${runAs}" does not exist.`,
       });
@@ -181,6 +191,33 @@ export function createAutomationRouter(deps: RouterDeps) {
     ) {
       throw new ORPCError("FORBIDDEN", {
         message: `You are not allowed to run an automation as "${enriched.name}": it holds access rules you do not have.`,
+      });
+    }
+  }
+
+  /**
+   * Newly referenced `${{ secrets.* }}` (action configs, script `secretEnv`)
+   * need global automation manage or `secrets.secret.use.manage`. See
+   * write-access.ts.
+   */
+  function assertSecretReferencesAllowed({
+    context,
+    previous,
+    next,
+  }: {
+    context: RpcContext;
+    previous: unknown;
+    next: unknown;
+  }): void {
+    const verdict = resolveAutomationSecretReferenceAccess({
+      user: context.user,
+      previous,
+      next,
+    });
+    if (!verdict.allowed) {
+      throw new ORPCError("FORBIDDEN", {
+        message: verdict.message,
+        data: { secretNames: verdict.secretNames },
       });
     }
   }
@@ -233,6 +270,11 @@ export function createAutomationRouter(deps: RouterDeps) {
       // insert an unknown column).
       const { teamId: _teamId, ...storeInput } = input;
       await assertCanBindRunAs(storeInput.runAs, context);
+      assertSecretReferencesAllowed({
+        context,
+        previous: undefined,
+        next: storeInput.definition,
+      });
       let created: Automation;
       try {
         created = await automationStore.create(storeInput);
@@ -259,8 +301,31 @@ export function createAutomationRouter(deps: RouterDeps) {
           message: `Automation ${input.id} not found`,
         });
       }
-      if (input.runAs !== undefined) {
-        await assertCanBindRunAs(input.runAs, context);
+      // Bind authority: an explicit runAs is always checked; a definition
+      // change re-checks the EXISTING runAs so a caller who could not bind
+      // that account cannot rewrite what it runs (confused deputy).
+      const definitionChanged =
+        input.definition !== undefined &&
+        !definitionsEqual({ a: input.definition, b: existing.definition });
+      const recheck = resolveRunAsToRecheck({
+        user: context.user,
+        inputRunAs: input.runAs,
+        existingRunAs: existing.runAs,
+        definitionChanged,
+      });
+      if (recheck.kind === "explicit") {
+        await assertCanBindRunAs(recheck.runAs, context);
+      } else if (recheck.kind === "existing") {
+        await assertCanBindRunAs(recheck.runAs, context, {
+          allowMissing: true,
+        });
+      }
+      if (input.definition !== undefined) {
+        assertSecretReferencesAllowed({
+          context,
+          previous: existing.definition,
+          next: input.definition,
+        });
       }
       let updated: Automation;
       try {

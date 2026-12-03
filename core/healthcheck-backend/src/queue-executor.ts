@@ -49,7 +49,11 @@ import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import { type InferClient, extractErrorMessage } from "@checkstack/common";
-import { secretEnvMappingSchema } from "@checkstack/secrets-common";
+import {
+  maskSecrets,
+  maskSecretsDeep,
+  secretEnvMappingSchema,
+} from "@checkstack/secrets-common";
 import type {
   SecretResolverService,
   InternalSecretsService,
@@ -943,6 +947,16 @@ async function executeHealthCheckJob(props: {
   // lane); released in the outer finally so the slot frees on any exit path.
   let laneKey: string | undefined;
 
+  // Every secret VALUE resolved for this run (inflated strategy/collector
+  // config secrets + resolved `secretEnv`), so nothing persisted or logged
+  // from the run (messages, errors, collector results) can echo one back.
+  // Run-scoped, in memory only, never persisted.
+  const runSecretValues = new Set<string>();
+  const maskRunText = (text: string): string =>
+    maskSecrets({ text, values: runSecretValues });
+  const maskRunValue = <T>(value: T): T =>
+    maskSecretsDeep({ value, values: runSecretValues }) as T;
+
   try {
     // Fetch configuration (including name for signals)
     const [configRow] = await db
@@ -1114,6 +1128,7 @@ async function executeHealthCheckJob(props: {
         deps: { internalSecrets, secretResolver },
       });
       rawStrategyConfig = inflated.config;
+      for (const value of inflated.values) runSecretValues.add(value);
     }
 
     // Migrate the stored (UNVERSIONED) strategy config ONCE, before the
@@ -1357,6 +1372,9 @@ async function executeHealthCheckJob(props: {
                 const resolved = await secretResolver.resolveForRun({
                   secretEnv: declared.data,
                 });
+                for (const value of Object.values(resolved.env)) {
+                  runSecretValues.add(value);
+                }
                 return resolved.env;
               }
               return;
@@ -1374,6 +1392,9 @@ async function executeHealthCheckJob(props: {
                   deps: { internalSecrets, secretResolver },
                 });
                 rawCollectorConfig = inflated.config;
+                for (const value of inflated.values) {
+                  runSecretValues.add(value);
+                }
               }
               // `parseAssumingV1` returns the collector's own (generic
               // `unknown`) config type; the engine templates it as a record, so
@@ -1448,7 +1469,10 @@ async function executeHealthCheckJob(props: {
           // result shape and (deliberately, matching prior behaviour) skips the
           // checkCompleted hook + SYSTEM_STATUS_CHANGED signal the success path
           // emits.
-          const finalError = outcome.errorMessage;
+          const finalError =
+            outcome.errorMessage === undefined
+              ? undefined
+              : maskRunText(outcome.errorMessage);
 
           const result = {
             status: "unhealthy" as const,
@@ -1628,7 +1652,9 @@ async function executeHealthCheckJob(props: {
           }
         }
 
-        const result = {
+        // Masked: a collector error / result may echo an inflated config
+        // secret (e.g. a URL with an inline token in an error message).
+        const result = maskRunValue({
           status: status as "healthy" | "unhealthy",
           latencyMs: totalLatencyMs,
           message: outcome.hasCollectorError
@@ -1640,7 +1666,7 @@ async function executeHealthCheckJob(props: {
             ...(timings ? { timings } : {}),
             collectors: outcome.collectorResults,
           },
-        };
+        });
 
         // Persist this run and drive everything that reacts to it - the reactive
         // entity write, cache reconcile, realtime signal, automation hooks,
@@ -1730,7 +1756,10 @@ async function executeHealthCheckJob(props: {
             configurationId: configId,
             systemId,
             status: "unhealthy",
-            result: { error: String(error) } as Record<string, unknown>,
+            result: { error: maskRunText(String(error)) } as Record<
+              string,
+              unknown
+            >,
             sourceId: undefined,
             sourceLabel: "Local",
           });

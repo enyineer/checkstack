@@ -1,12 +1,17 @@
-import { lookup } from "node:dns/promises";
 import { z } from "zod";
 import { qualifyAccessRuleId } from "@checkstack/common";
-import type { AuthUser } from "@checkstack/backend-api";
+import {
+  createGuardedFetch,
+  GuardedFetchError,
+  type AuthUser,
+  type GuardedLookupFn,
+  type Logger,
+} from "@checkstack/backend-api";
 import { aiAccess, pluginMetadata as aiPluginMetadata } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "../tool-registry";
 import {
-  isPrivateIp,
   parseSafeProbeUrl,
+  PROBE_DENY_CIDRS,
   PROBE_MAX_BODY_BYTES,
   PROBE_TIMEOUT_MS,
 } from "./ssrf-guard";
@@ -34,6 +39,14 @@ export const ProbeUrlOutputSchema = z.object({
   bodyTruncated: z.boolean(),
 });
 export type ProbeUrlOutput = z.infer<typeof ProbeUrlOutputSchema>;
+
+/** The probe has no log sink of its own; the guarded fetch only logs at debug. */
+const silentLogger: Logger = {
+  info() {},
+  warn() {},
+  error() {},
+  debug() {},
+};
 
 /** Response headers we surface (never set-cookie / auth-bearing headers). */
 const SAFE_HEADERS = ["content-type", "content-length", "server", "location"];
@@ -78,16 +91,25 @@ async function readCappedText(
  *
  * SSRF DEFENSE (the request leaves the CORE BACKEND): the URL shape is validated
  * (`parseSafeProbeUrl` - http(s) only, no loopback/internal host, no private IP
- * literal), the hostname is then DNS-resolved and EVERY resolved IP is checked
- * against the private/reserved ranges (catching a public name that resolves to a
- * private IP), redirects are NOT followed (a 3xx only reports its `location`),
- * the request carries no credentials, times out at PROBE_TIMEOUT_MS, and the body
- * is read capped at PROBE_MAX_BODY_BYTES.
+ * literal), then the request goes through the platform's `createGuardedFetch`
+ * with the strict {@link PROBE_DENY_CIDRS}: the hostname is DNS-resolved and
+ * EVERY resolved IP is checked (catching a public name that resolves to a
+ * private IP, including IPv6 spellings of a private IPv4 such as
+ * `::ffff:a9fe:a9fe` or NAT64 `64:ff9b::a9fe:a9fe`). Redirects are NOT followed
+ * (`maxRedirects: 0`: a 3xx only reports its `location`), the request carries no
+ * credentials, times out at PROBE_TIMEOUT_MS, and the body is read capped at
+ * PROBE_MAX_BODY_BYTES.
+ *
+ * `lookupFn` / `fetchImpl` are injectable for tests only; production passes
+ * neither (system DNS + global fetch).
  */
-export function createProbeUrlTool(): RegisteredAiTool<
-  ProbeUrlInput,
-  ProbeUrlOutput
-> {
+export function createProbeUrlTool({
+  lookupFn,
+  fetchImpl,
+}: {
+  lookupFn?: GuardedLookupFn;
+  fetchImpl?: typeof fetch;
+} = {}): RegisteredAiTool<ProbeUrlInput, ProbeUrlOutput> {
   return {
     name: "probeUrl",
     description:
@@ -100,23 +122,33 @@ export function createProbeUrlTool(): RegisteredAiTool<
     async execute({ input }: { input: ProbeUrlInput; principal: AuthUser }) {
       const { url, hostname } = parseSafeProbeUrl(input.url);
 
-      // DNS re-check: a public-looking hostname must not resolve to a private IP.
-      const resolved = await lookup(hostname, { all: true });
-      for (const { address } of resolved) {
-        if (isPrivateIp(address)) {
+      // DNS re-check (inside the guarded fetch): a public-looking hostname must
+      // not resolve to a private IP. `maxRedirects: 0` hands a 3xx back as-is.
+      const guardedFetch = createGuardedFetch({
+        logger: silentLogger,
+        denyCidrs: PROBE_DENY_CIDRS,
+        maxRedirects: 0,
+        ...(lookupFn === undefined ? {} : { lookupFn }),
+        ...(fetchImpl === undefined ? {} : { fetchImpl }),
+      });
+
+      let response: Response;
+      try {
+        response = await guardedFetch(url, {
+          method: input.method,
+          redirect: "manual",
+          signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+          // No credentials/cookies; advertise a benign accept.
+          headers: { accept: "*/*" },
+        });
+      } catch (error) {
+        if (error instanceof GuardedFetchError) {
           throw new Error(
-            `Refusing to probe "${hostname}": it resolves to a private/reserved address (${address}).`,
+            `Refusing to probe "${hostname}": it resolves to a private/reserved address (${error.message}).`,
           );
         }
+        throw error;
       }
-
-      const response = await fetch(url, {
-        method: input.method,
-        redirect: "manual",
-        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-        // No credentials/cookies; advertise a benign accept.
-        headers: { accept: "*/*" },
-      });
 
       const headers: Record<string, string> = {};
       for (const name of SAFE_HEADERS) {

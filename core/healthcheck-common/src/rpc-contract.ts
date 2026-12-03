@@ -301,6 +301,13 @@ export const healthCheckContract = {
     // team member with a create-capability grant create the config; the
     // middleware writes the owning-team grant for the created `id`.
     instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+    // Handler-enforced (secret-reference-access.ts + its behavioral test).
+    accessNote: {
+      summary:
+        "a NEWLY added ${{ secrets.NAME }} reference (strategy/collector config " +
+        "or secretEnv) additionally requires global health-check manage OR " +
+        "secrets.secret.use.manage; unchanged references are not re-checked.",
+    },
   })
     // Extend (not mutate the base schema) so `teamId` does NOT leak into
     // Update/Validate inputs, which derive from CreateHealthCheckConfigurationSchema.
@@ -348,6 +355,19 @@ export const healthCheckContract = {
     access: [healthCheckAccess.configuration.manage],
     // Update scoped by the configuration's own id.
     instanceAccess: { idParam: "id" },
+    // Handler-enforced (secret-reference-access.ts and
+    // destination-secret-access.ts + their behavioral tests).
+    accessNote: {
+      summary:
+        "a NEWLY added ${{ secrets.NAME }} reference (strategy/collector config " +
+        "or secretEnv) additionally requires global health-check manage OR " +
+        "secrets.secret.use.manage; unchanged references are not re-checked. " +
+        "Changing an x-destination field (host, URL, port, proxy URL) while a " +
+        "stored x-secret value is kept (blank = keep existing, or an unchanged " +
+        "reference) also requires global health-check manage, " +
+        "secrets.secret.use.manage, or a service caller; otherwise re-enter " +
+        "or clear the secret.",
+    },
   })
     .route({ method: "PATCH" })
     .input(
@@ -568,6 +588,14 @@ export const healthCheckContract = {
     access: [healthCheckAccess.configuration.manage],
     // Mutation that adds a check association to a system — requires manage on the system.
     instanceAccess: { parentScope: { resourceType: "catalog.system", action: "manage", idParam: "systemId" } },
+    // Handler-enforced (resolveAssociateConfigurationAccess +
+    // assignment-access.test.ts).
+    accessNote: {
+      summary:
+        "attaching a configuration not yet assigned to the system additionally " +
+        "requires global health-check configuration read (or manage) OR a team " +
+        "grant on that configuration; updating an existing assignment does not.",
+    },
   })
     .input(
       z.object({
@@ -602,6 +630,13 @@ export const healthCheckContract = {
         action: "manage",
         idParam: "systemId",
       },
+    },
+    // Handler-enforced (secret-reference-access.ts + its behavioral test).
+    accessNote: {
+      summary:
+        "a NEWLY added ${{ secrets.NAME }} reference (strategy/collector config " +
+        "or secretEnv) additionally requires global health-check manage OR " +
+        "secrets.secret.use.manage; unchanged references are not re-checked.",
     },
   })
     .input(CreateAndAssignHealthCheckSchema)
@@ -707,6 +742,13 @@ export const healthCheckContract = {
     // Both systemId and configurationId are optional — this is a cross-cutting history query
     // with no guaranteed single resource id to scope on; safe global fallback.
     instanceAccess: { global: true },
+    // Handler-enforced row filter (status-run-access.ts + its test).
+    accessNote: {
+      summary:
+        "runs of a team-private system or configuration are omitted unless the " +
+        "caller holds a team grant on it; a run's system must be readable " +
+        "(global catalog.system read or a team grant).",
+    },
   })
     .input(
       z.object({
@@ -746,6 +788,13 @@ export const healthCheckContract = {
     // Cross-cutting aggregate: systemId/configurationId are optional so it can
     // summarize broadly; no single guaranteed resource id to scope on.
     instanceAccess: { global: true },
+    // Handler-enforced row filter (status-run-access.ts + its test).
+    accessNote: {
+      summary:
+        "runs of a team-private system or configuration are omitted unless the " +
+        "caller holds a team grant on it; a run's system must be readable " +
+        "(global catalog.system read or a team grant).",
+    },
   })
     .input(
       z.object({

@@ -224,6 +224,24 @@ function resolveIdentifier(
   return undefined;
 }
 
+/**
+ * Member names that reach into the JS prototype machinery rather than template
+ * data. Reading them can leak engine internals (e.g. `x.constructor` yields the
+ * `Object` function) and is the first step of every prototype-pollution /
+ * sandbox-escape gadget, so they always resolve to `undefined`. Own and
+ * inherited data properties otherwise keep resolving exactly as before.
+ */
+const BLOCKED_MEMBER_NAMES: ReadonlySet<string> = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+]);
+
+/** Whether a member name is blocked from template access. */
+function isBlockedMemberName(property: string): boolean {
+  return BLOCKED_MEMBER_NAMES.has(property);
+}
+
 function resolveMember(
   object: unknown,
   property: string,
@@ -243,6 +261,7 @@ function resolveMember(
     return undefined;
   }
   if (typeof object !== "object") return undefined;
+  if (isBlockedMemberName(property)) return undefined;
   return (object as Record<string, unknown>)[property];
 }
 

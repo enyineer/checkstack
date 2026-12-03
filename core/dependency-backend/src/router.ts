@@ -28,6 +28,12 @@ import {
   writeDependencyEdge,
   type DependencyEdgeState,
 } from "./dependency-entity";
+import {
+  canReadTargetSystem,
+  edgeBelongsToSystem,
+  filterEdgesToReadable,
+  readableEndpointIds,
+} from "./edge-access";
 
 export function createRouter({
   service,
@@ -69,16 +75,37 @@ export function createRouter({
     .use(autoAuthMiddleware);
 
   return os.router({
-    getDependencies: os.getDependencies.handler(async ({ input }) => {
+    getDependencies: os.getDependencies.handler(async ({ input, context }) => {
       const deps = await service.getDependencies({
         systemId: input.systemId,
         direction: input.direction,
       });
-      return { dependencies: deps };
+      // The anchor system is authorized by the contract (idParam); hide edges
+      // whose OTHER endpoint the caller cannot read.
+      const readable = await readableEndpointIds({
+        user: context.user,
+        auth: context.auth,
+        edges: deps,
+      });
+      return {
+        dependencies: filterEdgesToReadable({
+          edges: deps,
+          readable,
+          anchorSystemId: input.systemId,
+        }),
+      };
     }),
 
-    getAllDependencies: os.getAllDependencies.handler(async () => {
-      return { dependencies: await service.getAllDependencies() };
+    getAllDependencies: os.getAllDependencies.handler(async ({ context }) => {
+      const deps = await service.getAllDependencies();
+      // The map rule grants the topology view, not every system: only edges
+      // whose BOTH endpoints the caller can read are returned.
+      const readable = await readableEndpointIds({
+        user: context.user,
+        auth: context.auth,
+        edges: deps,
+      });
+      return { dependencies: filterEdgesToReadable({ edges: deps, readable }) };
     }),
 
     getWarnings: os.getWarnings.handler(async ({ input }) => {
@@ -133,7 +160,20 @@ export function createRouter({
     ),
 
     createDependency: os.createDependency.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
+        // The source is authorized by the contract (parentScope manage); the
+        // target must at least be readable by the caller.
+        if (
+          !(await canReadTargetSystem({
+            user: context.user,
+            auth: context.auth,
+            targetSystemId: input.targetSystemId,
+          }))
+        ) {
+          throw new ORPCError("NOT_FOUND", {
+            message: "Target system not found",
+          });
+        }
         try {
           // Drive the create through the reactive `dependency-edge` entity
           // (§10.5): `apply` performs the REAL `dependencies` write (the
@@ -187,7 +227,9 @@ export function createRouter({
         // Probe existence first so a missing dependency still surfaces as
         // NOT_FOUND without driving an entity write.
         const exists = await service.getDependencyById(input.id);
-        if (!exists) {
+        // The contract authorized MANAGE on `input.systemId`; the edge must
+        // belong to that system (as its source) or it is not this caller's.
+        if (!exists || !edgeBelongsToSystem({ edge: exists, systemId: input.systemId })) {
           throw new ORPCError("NOT_FOUND", {
             message: "Dependency not found",
           });
@@ -233,6 +275,16 @@ export function createRouter({
     deleteDependency: os.deleteDependency.handler(
       async ({ input }) => {
         const existing = await service.getDependencyById(input.id);
+        // The contract authorized MANAGE on `input.systemId`; refuse to touch
+        // an edge owned by another source system (IDOR guard).
+        if (
+          existing &&
+          !edgeBelongsToSystem({ edge: existing, systemId: input.systemId })
+        ) {
+          throw new ORPCError("NOT_FOUND", {
+            message: "Dependency not found",
+          });
+        }
 
         // Drive the delete through the reactive `dependency-edge` entity
         // tombstone (§10.5). The REAL delete runs INSIDE `apply`, so `prev`

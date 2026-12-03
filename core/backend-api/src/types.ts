@@ -97,6 +97,19 @@ export interface AuthService {
     hasGlobalAccess: boolean;
   }): Promise<string[]>;
   /**
+   * Filter object ids of one type to those that are NOT team-private (no
+   * privacy marker set via `setObjectPublic`). This is the privacy half of an
+   * ANONYMOUS read: an anonymous caller holds no team grants, so it may see an
+   * object only when the anonymous role holds the global rule AND the object is
+   * not private. Order of `objectIds` is preserved. Backed by the shared
+   * platform cache (per object type) and invalidated on every privacy change.
+   * FAILS CLOSED: an auth-service error yields an empty list.
+   */
+  filterPublicObjectIds(params: {
+    objectType: string;
+    objectIds: string[];
+  }): Promise<string[]>;
+  /**
    * Whether the caller holds ANY team grant of the given level on a concrete
    * object of this TYPE, independent of a specific id. Lets the list/record
    * post-filter tell a categorically-unauthorized caller (no global access AND

@@ -15,6 +15,7 @@ export {
   type CreateSatellite,
 } from "./schemas";
 export {
+  SatelliteClientIdSchema,
   SatelliteAssignmentSchema,
   SatelliteEnvironmentSchema,
   SatelliteToCoreMessageSchema,

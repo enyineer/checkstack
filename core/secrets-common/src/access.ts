@@ -1,4 +1,4 @@
-import { accessPair } from "@checkstack/common";
+import { access, accessPair } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -24,10 +24,28 @@ export const secretsAccess = {
       pluginId: pluginMetadata.pluginId,
     },
   ),
+  /**
+   * Reference (USE) named secrets via `${{ secrets.NAME }}` in a configuration
+   * you author - a health check, an automation action's `secretEnv`, ... - when
+   * you do NOT hold the global manage rule of the resource you are saving.
+   *
+   * Without it, a team-scoped manager could point a check / script they own at
+   * an arbitrary platform secret and exfiltrate its value. Holders of the
+   * resource's GLOBAL manage rule (and `*` admins) may reference secrets
+   * without it. Deliberately NOT default-granted. Qualified id:
+   * `secrets.secret.use.manage`.
+   */
+  use: access(
+    "secret.use",
+    "manage",
+    "Reference secrets (${{ secrets.NAME }}) in configurations you author without global manage of that resource",
+    { pluginId: pluginMetadata.pluginId },
+  ),
 };
 
 /** All access rules for registration with the plugin system. */
 export const secretsAccessRules = [
   secretsAccess.secret.read,
   secretsAccess.secret.manage,
+  secretsAccess.use,
 ];

@@ -1,5 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createAuthRouter } from "./router";
+import { createNoopAuthCache, type AuthCache } from "./auth-cache";
 import { createMockRpcContext } from "@checkstack/backend-api";
 import { call } from "@orpc/server";
 import { z } from "zod";
@@ -1338,6 +1339,105 @@ describe("Teams and Resource Access Control", () => {
       expect(insertedData?.subjectType).toBe("public");
       expect(insertedData?.subjectId).toBe("*");
       expect(insertedData?.relation).toBe("private");
+    });
+  });
+
+  // Anonymous privacy filter: the per-type private-id set is cached on the
+  // shared platform cache, so every privacy write MUST invalidate it.
+  describe("private object ids cache (anonymous privacy filter)", () => {
+    function recordingCache() {
+      const invalidated: string[] = [];
+      const authCache = {
+        ...createNoopAuthCache(),
+        invalidatePrivateObjectIds: async (objectType: string) => {
+          invalidated.push(objectType);
+        },
+      };
+      return { authCache, invalidated };
+    }
+
+    function routerWith(mockDb: AuthDatabase, authCache: AuthCache) {
+      return createAuthRouter(
+        mockDb,
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined,
+        undefined,
+        undefined,
+        authCache
+      );
+    }
+
+    it("setObjectPublic invalidates the type's private-id set", async () => {
+      const { authCache, invalidated } = recordingCache();
+      const router = routerWith(createMockDb(), authCache);
+      await call(
+        router.setObjectPublic,
+        { objectType: "catalog.system", objectId: "sys-1", isPublic: false },
+        { context: createMockRpcContext({ user: mockAdminUser }) }
+      );
+      expect(invalidated).toEqual(["catalog.system"]);
+    });
+
+    it("setOwner invalidates only for a private create", async () => {
+      const { authCache, invalidated } = recordingCache();
+      const router = routerWith(createMockDb(), authCache);
+      const context = createMockRpcContext({ user: mockServiceUser });
+      await call(
+        router.setOwner,
+        { objectType: "catalog.system", objectId: "a", teamId: "t1" },
+        { context }
+      );
+      expect(invalidated).toEqual([]);
+      await call(
+        router.setOwner,
+        {
+          objectType: "catalog.system",
+          objectId: "b",
+          teamId: "t1",
+          isPrivate: true,
+        },
+        { context }
+      );
+      expect(invalidated).toEqual(["catalog.system"]);
+    });
+
+    it("deleteObjectRelations invalidates the type's private-id set", async () => {
+      const { authCache, invalidated } = recordingCache();
+      const router = routerWith(createMockDb(), authCache);
+      await call(
+        router.deleteObjectRelations,
+        { objectType: "catalog.group", objectId: "g1" },
+        { context: createMockRpcContext({ user: mockServiceUser }) }
+      );
+      expect(invalidated).toEqual(["catalog.group"]);
+    });
+
+    it("listPrivateObjectIds serves the cache-first private ids of a type", async () => {
+      const mockDb = createMockDb();
+      (mockDb.select as ReturnType<typeof mock>).mockImplementationOnce(
+        () => ({
+          from: mock(() => createChain([{ objectId: "sys-private" }])),
+        })
+      );
+      const loadedTypes: string[] = [];
+      const authCache: AuthCache = {
+        ...createNoopAuthCache(),
+        resolvePrivateObjectIds: ({ objectType, loadIds }) => {
+          loadedTypes.push(objectType);
+          return loadIds();
+        },
+      };
+      const router = routerWith(mockDb, authCache);
+      const result = await call(
+        router.listPrivateObjectIds,
+        { objectType: "catalog.system" },
+        { context: createMockRpcContext({ user: mockServiceUser }) }
+      );
+      expect(result).toEqual(["sys-private"]);
+      expect(loadedTypes).toEqual(["catalog.system"]);
     });
   });
 

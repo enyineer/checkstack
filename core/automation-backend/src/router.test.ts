@@ -277,7 +277,12 @@ function createMockDbForRouter() {
   };
 }
 
-function makeRouter(): RouterHarness {
+function makeRouter({
+  appAccessRules = [],
+}: {
+  /** Access rules every bindable service account holds. */
+  appAccessRules?: string[];
+} = {}): RouterHarness {
   const { store: automationStore, rows: automationRows } =
     createInMemoryAutomationStore();
 
@@ -318,7 +323,7 @@ function makeRouter(): RouterHarness {
           applicationId,
         }: {
           applicationId: string;
-        }) => ({ name: applicationId, accessRules: [] }),
+        }) => ({ name: applicationId, accessRules: appAccessRules }),
       }),
     } as unknown as RpcClient,
   });
@@ -948,5 +953,154 @@ describe("Automation Router", () => {
         ),
       ).rejects.toThrow(/not found/i);
     });
+  });
+});
+
+// ─── Handler-enforced write authorization (write-access.ts) ──────────────
+
+describe("updateAutomation runAs re-check (confused deputy)", () => {
+  const PRIVILEGED_RULE = "incident.incident.manage";
+  const teamManager = createMockRpcContext({
+    user: {
+      type: "user",
+      id: "team-manager",
+      accessRules: ["automation.automation.manage"],
+    },
+  });
+
+  async function seed(h: RouterHarness) {
+    return h.automationStore.create({
+      name: "Privileged",
+      status: "enabled",
+      definition: sampleDefinition,
+      runAs: "app-privileged",
+    });
+  }
+
+  it("rejects a definition change by a caller who cannot bind the EXISTING runAs", async () => {
+    const h = makeRouter({ appAccessRules: [PRIVILEGED_RULE] });
+    const created = await seed(h);
+    await expect(
+      call(
+        h.router.updateAutomation,
+        {
+          id: created.id,
+          definition: { ...sampleDefinition, max_runs: 20 },
+        },
+        { context: teamManager },
+      ),
+    ).rejects.toThrow(/not allowed to run an automation as/);
+  });
+
+  it("still allows a name-only edit by that caller", async () => {
+    const h = makeRouter({ appAccessRules: [PRIVILEGED_RULE] });
+    const created = await seed(h);
+    const res = await call(
+      h.router.updateAutomation,
+      { id: created.id, name: "Renamed" },
+      { context: teamManager },
+    );
+    expect(res.name).toBe("Renamed");
+  });
+
+  it("still allows re-saving an UNCHANGED definition", async () => {
+    const h = makeRouter({ appAccessRules: [PRIVILEGED_RULE] });
+    const created = await seed(h);
+    const res = await call(
+      h.router.updateAutomation,
+      { id: created.id, definition: sampleDefinition },
+      { context: teamManager },
+    );
+    expect(res.id).toBe(created.id);
+  });
+
+  it("allows a definition change by a caller who could bind the runAs", async () => {
+    const h = makeRouter({ appAccessRules: [PRIVILEGED_RULE] });
+    const created = await seed(h);
+    const res = await call(
+      h.router.updateAutomation,
+      { id: created.id, definition: { ...sampleDefinition, max_runs: 20 } },
+      {
+        context: createMockRpcContext({
+          user: {
+            type: "user",
+            id: "privileged",
+            accessRules: ["automation.automation.manage", PRIVILEGED_RULE],
+          },
+        }),
+      },
+    );
+    expect(res.definition.max_runs).toBe(20);
+  });
+});
+
+describe("automation secret references", () => {
+  const withSecretRef = (name: string): AutomationDefinition => ({
+    ...sampleDefinition,
+    actions: [
+      {
+        id: "a1",
+        action: "test.noop",
+        enabled: true,
+        continue_on_error: false,
+        config: { message: `\${{ secrets.${name} }}` },
+      },
+    ],
+  });
+  const teamManager = createMockRpcContext({
+    user: { type: "user", id: "team-manager", accessRules: [] },
+  });
+
+  it("rejects a team-scoped manager adding a secret reference", async () => {
+    const h = makeRouter();
+    const created = await h.automationStore.create({
+      name: "A",
+      status: "enabled",
+      definition: sampleDefinition,
+      runAs: "app-test",
+    });
+    await expect(
+      call(
+        h.router.updateAutomation,
+        { id: created.id, definition: withSecretRef("PROD_TOKEN") },
+        { context: teamManager },
+      ),
+    ).rejects.toThrow(/PROD_TOKEN/);
+  });
+
+  it("rejects it on create too", async () => {
+    const h = makeRouter();
+    await expect(
+      call(
+        h.router.createAutomation,
+        {
+          name: "A",
+          status: "enabled",
+          definition: withSecretRef("PROD_TOKEN"),
+          runAs: "app-test",
+        },
+        { context: teamManager },
+      ),
+    ).rejects.toThrow(/PROD_TOKEN/);
+  });
+
+  it("allows the global automation manager and keeps unchanged references", async () => {
+    const h = makeRouter();
+    const created = await call(
+      h.router.createAutomation,
+      {
+        name: "A",
+        status: "enabled",
+        definition: withSecretRef("PROD_TOKEN"),
+        runAs: "app-test",
+      },
+      { context: h.context },
+    );
+    const res = await call(
+      h.router.updateAutomation,
+      { id: created.id, name: "Renamed", definition: withSecretRef("PROD_TOKEN") },
+      { context: teamManager },
+    );
+    expect(res.name).toBe("Renamed");
   });
 });

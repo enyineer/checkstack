@@ -11,7 +11,26 @@ import { describe, it, expect, beforeEach } from "bun:test";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 
-import { webhookSendAction, webhookDeliveryArtifactType } from "./automations";
+import {
+  createWebhookSendAction,
+  webhookDeliveryArtifactType,
+} from "./automations";
+
+/**
+ * Resolve every host to a public IP so the SSRF guard passes deterministically
+ * without real DNS; specific tests use their own resolver.
+ */
+const publicLookup = async () => [{ address: "93.184.216.34", family: 4 }];
+/**
+ * Delegate to the (per-test stubbed) global fetch. Injecting `fetchImpl` keeps
+ * the guarded fetch on its fetch path instead of the DNS-pinned transport.
+ */
+const stubbedFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+  globalThis.fetch(input, init)) as typeof fetch;
+const webhookSendAction = createWebhookSendAction({
+  lookupFn: publicLookup,
+  fetchImpl: stubbedFetch,
+});
 
 const logger = createMockLogger() as Logger;
 
@@ -296,5 +315,100 @@ describe("webhook.send", () => {
     if (!result.success) return;
     const artifact = result.artifact as { responseBody: string };
     expect(artifact.responseBody.length).toBe(1_000);
+  });
+});
+
+describe("webhook.send SSRF guard", () => {
+  /** metadata.evil.test -> metadata IP, internal.corp -> RFC1918, else public. */
+  const splitLookup = async (host: string) => {
+    if (host === "metadata.evil.test") {
+      return [{ address: "169.254.169.254", family: 4 }];
+    }
+    if (host === "internal.corp") return [{ address: "10.1.2.3", family: 4 }];
+    return [{ address: "93.184.216.34", family: 4 }];
+  };
+  const guardedAction = createWebhookSendAction({
+    lookupFn: splitLookup,
+    fetchImpl: stubbedFetch,
+  });
+
+  it("refuses a URL whose host resolves to the cloud-metadata IP", async () => {
+    fetchFixture = setupFetchSequence([{ body: {} }]);
+    const result = await guardedAction.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { ...baseConfig, url: "http://metadata.evil.test/latest/meta-data" },
+    });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.error).toMatch(/denied egress range/);
+    expect(fetchFixture.calls).toHaveLength(0);
+  });
+
+  it("refuses a hex-mapped IPv6 metadata literal", async () => {
+    fetchFixture = setupFetchSequence([{ body: {} }]);
+    const result = await guardedAction.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { ...baseConfig, url: "http://[::ffff:169.254.169.254]/" },
+    });
+    expect(result.success).toBe(false);
+    expect(fetchFixture.calls).toHaveLength(0);
+  });
+
+  it("still delivers to an internal RFC1918 receiver (default policy)", async () => {
+    fetchFixture = setupFetchSequence([{ body: {}, status: 200 }]);
+    const result = await guardedAction.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { ...baseConfig, url: "http://internal.corp/hook" },
+    });
+    expect(result.success).toBe(true);
+    expect(fetchFixture.calls).toHaveLength(1);
+  });
+
+  it("refuses a redirect hop to the metadata host", async () => {
+    fetchFixture = setupFetchSequence([
+      {
+        status: 307,
+        raw: "",
+        headers: { location: "http://metadata.evil.test/latest/meta-data" },
+      },
+      { body: { leaked: true } },
+    ]);
+    const result = await guardedAction.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { ...baseConfig },
+    });
+    expect(result.success).toBe(false);
+    // Only the first (allowed) hop was ever issued.
+    expect(fetchFixture.calls.map((c) => c.url)).toEqual([
+      "https://example.com/hook",
+    ]);
+  });
+
+  it("follows a redirect to an allowed host and drops Authorization cross-origin", async () => {
+    fetchFixture = setupFetchSequence([
+      {
+        status: 307,
+        raw: "",
+        headers: { location: "https://other.example/hook" },
+      },
+      { body: { id: "after-redirect" }, status: 200 },
+    ]);
+    const result = await guardedAction.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { ...baseConfig, authType: "bearer", bearerToken: "fixture-token" },
+    });
+    expect(result.success).toBe(true);
+    expect(fetchFixture.calls.map((c) => c.url)).toEqual([
+      "https://example.com/hook",
+      "https://other.example/hook",
+    ]);
+    expect(new Headers(fetchFixture.calls[1]!.init.headers).get("authorization")).toBeNull();
+    // The 307 replays the method + body.
+    expect(fetchFixture.calls[1]!.init.method).toBe("POST");
   });
 });

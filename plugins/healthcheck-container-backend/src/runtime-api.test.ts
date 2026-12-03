@@ -4,6 +4,9 @@ import {
   computeCpuPercent,
   distillStats,
   createRuntimeApi,
+  readContainerSocketAllowlist,
+  assertUnixSocketAllowed,
+  readJsonCapped,
   type ContainerFetch,
 } from "./runtime-api";
 
@@ -226,5 +229,147 @@ describe("createRuntimeApi.stats", () => {
     expect(stats.cpuPercent).toBe(20); // (100/1000)*2*100
     expect(stats.memoryUsageBytes).toBe(400);
     expect(stats.memoryPercent).toBe(40);
+  });
+});
+
+describe("readJsonCapped", () => {
+  it("parses a body under the cap", async () => {
+    const response = new Response(JSON.stringify({ ok: true }));
+    expect(await readJsonCapped({ response, maxBytes: 100 })).toEqual({
+      ok: true,
+    });
+  });
+
+  it("rejects a streamed body that exceeds the cap (transport failure)", async () => {
+    const big = JSON.stringify({ blob: "x".repeat(200) });
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const bytes = new TextEncoder().encode(big);
+        controller.enqueue(bytes.subarray(0, 100));
+        controller.enqueue(bytes.subarray(100));
+        controller.close();
+      },
+    });
+    await expect(
+      readJsonCapped({ response: new Response(stream), maxBytes: 150 }),
+    ).rejects.toThrow(/exceeded the 150-byte limit/);
+  });
+
+  it("rejects early on an oversized Content-Length", async () => {
+    const response = new Response("{}", {
+      headers: { "content-length": "999999999" },
+    });
+    await expect(readJsonCapped({ response, maxBytes: 10 })).rejects.toThrow(
+      /exceeded/,
+    );
+  });
+
+  it("caps inspect responses read through the runtime API", async () => {
+    const api = createRuntimeApi({
+      endpoint: "http://socket-proxy:2375",
+      container: "web",
+      timeoutMs: 1000,
+      maxResponseBytes: 32,
+      fetchImpl: mockFetch({
+        "/containers/web/json": {
+          status: 200,
+          body: { State: { Status: "running" }, pad: "y".repeat(100) },
+        },
+      }),
+    });
+    await expect(api.inspect()).rejects.toThrow(/exceeded/);
+  });
+});
+
+describe("unix socket allowlist", () => {
+  it("is unrestricted when the env var is unset or blank", () => {
+    expect(readContainerSocketAllowlist({ env: {} })).toBeUndefined();
+    expect(
+      readContainerSocketAllowlist({
+        env: { CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST: "  " },
+      }),
+    ).toBeUndefined();
+  });
+
+  it("parses comma-separated paths (unix:// prefix tolerated)", () => {
+    expect(
+      readContainerSocketAllowlist({
+        env: {
+          CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST:
+            " /run/podman/podman.sock , unix:///var/run/proxy.sock,",
+        },
+      }),
+    ).toEqual(["/run/podman/podman.sock", "/var/run/proxy.sock"]);
+  });
+
+  it("allows any socket when no allowlist is configured", () => {
+    expect(() =>
+      assertUnixSocketAllowed({
+        socketPath: "/var/run/docker.sock",
+        allowlist: undefined,
+      }),
+    ).not.toThrow();
+  });
+
+  it("allows listed sockets and rejects others, including .. escapes and relative paths", () => {
+    const allowlist = ["/run/podman/podman.sock"];
+    expect(() =>
+      assertUnixSocketAllowed({
+        socketPath: "/run/podman/podman.sock",
+        allowlist,
+      }),
+    ).not.toThrow();
+    for (const socketPath of [
+      "/var/run/docker.sock",
+      "/run/podman/../../var/run/docker.sock",
+      "run/podman/podman.sock",
+    ]) {
+      expect(() => assertUnixSocketAllowed({ socketPath, allowlist })).toThrow(
+        /CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST/,
+      );
+    }
+  });
+
+  it("createRuntimeApi refuses a non-allowlisted unix socket but not http endpoints", () => {
+    const fetchImpl = mockFetch({ "/_ping": { status: 200 } });
+    expect(() =>
+      createRuntimeApi({
+        endpoint: "unix:///var/run/docker.sock",
+        container: "web",
+        timeoutMs: 1000,
+        fetchImpl,
+        socketAllowlist: ["/run/podman/podman.sock"],
+      }),
+    ).toThrow(/not permitted/);
+    expect(() =>
+      createRuntimeApi({
+        endpoint: "http://socket-proxy:2375",
+        container: "web",
+        timeoutMs: 1000,
+        fetchImpl,
+        socketAllowlist: ["/run/podman/podman.sock"],
+      }),
+    ).not.toThrow();
+  });
+});
+
+describe("createRuntimeApi abort signal", () => {
+  it("passes a signal that aborts when the run-level signal aborts", async () => {
+    let seen: AbortSignal | undefined;
+    const controller = new AbortController();
+    const api = createRuntimeApi({
+      endpoint: "http://socket-proxy:2375",
+      container: "web",
+      timeoutMs: 60_000,
+      signal: controller.signal,
+      fetchImpl: (_url, init) => {
+        seen = init.signal;
+        return Promise.resolve(new Response("", { status: 200 }));
+      },
+    });
+    await api.ping();
+    expect(seen?.aborted).toBe(false);
+    controller.abort();
+    expect(seen?.aborted).toBe(true);
   });
 });

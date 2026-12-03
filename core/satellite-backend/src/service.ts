@@ -2,7 +2,10 @@ import { eq, inArray } from "drizzle-orm";
 import { satellites } from "./schema";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import type { SatelliteWithStatus } from "@checkstack/satellite-common";
+import {
+  SatelliteClientIdSchema,
+  type SatelliteWithStatus,
+} from "@checkstack/satellite-common";
 import {
   toSatelliteConnectionState,
   type SatelliteConnectionEvent,
@@ -194,10 +197,17 @@ export class SatelliteService {
   }): Promise<SatelliteWithStatus | undefined> {
     const { clientId, token } = props;
 
-    const [row] = await this.db
-      .select()
-      .from(satellites)
-      .where(eq(satellites.id, clientId));
+    // A malformed clientId can never match a row, and passing it to the uuid
+    // column would make Postgres throw (an unauthenticated socket could crash
+    // the handler with it). Skip the query but still run the decoy verify below
+    // so this path costs the same as every other rejection.
+    const rows = SatelliteClientIdSchema.safeParse(clientId).success
+      ? await this.db
+          .select()
+          .from(satellites)
+          .where(eq(satellites.id, clientId))
+      : [];
+    const row = rows[0];
 
     // Always run a bcrypt verify, even when the clientId is unknown: verify the
     // token against a decoy hash so the missing-clientId path costs the same as

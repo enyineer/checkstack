@@ -471,7 +471,7 @@ interface CapturedInsert {
 interface DispatchScenario {
   spec: typeof SPEC_FIXTURE | null;
   knownResources: ReadonlyArray<{ resourceKey: string }>;
-  subscribers: ReadonlyArray<{ userId: string }>;
+  subscribers: ReadonlyArray<{ userId: string; groupId?: string }>;
 }
 
 function createDispatchDb({
@@ -544,9 +544,13 @@ function createDispatchDb({
 function buildRouterForDispatch({
   db,
   signalService,
+  getResourceAccessResolver,
 }: {
   db: unknown;
   signalService: ReturnType<typeof makeSignalService>;
+  getResourceAccessResolver?: Parameters<
+    typeof createNotificationRouter
+  >[0]["getResourceAccessResolver"];
 }): ReturnType<typeof createNotificationRouter> {
   return createNotificationRouter({
     database: db as never,
@@ -561,6 +565,7 @@ function buildRouterForDispatch({
     } as never,
     logger: makeLogger() as never,
     cache: passthroughCache,
+    getResourceAccessResolver,
   });
 }
 
@@ -1516,5 +1521,103 @@ describe("notification router · resolveSubscriptionInheritance", () => {
     expect(result[0].inheritance).toEqual([
       { groupId: "incident.group.group-1", label: "group-1" },
     ]);
+  });
+});
+
+describe("notification router · notifyForSubscription (resource read access)", () => {
+  const serviceCaller = {
+    type: "service" as const,
+    id: "service-caller",
+    pluginId: "my-plugin",
+    accessRules: ["*"],
+  };
+  const groupId = "my-plugin.spec.alerts.system-1";
+
+  async function dispatch(
+    resolver: Parameters<
+      typeof createNotificationRouter
+    >[0]["getResourceAccessResolver"],
+  ) {
+    const { db, capturedInsert } = createDispatchDb({
+      scenario: {
+        spec: SPEC_FIXTURE,
+        knownResources: [{ resourceKey: "system-1" }],
+        subscribers: [
+          { userId: "reader", groupId },
+          { userId: "stale-subscriber", groupId },
+        ],
+      },
+      insertReturning: [{ id: "notif-1", userId: "reader" }],
+    });
+    const router = buildRouterForDispatch({
+      db,
+      signalService: makeSignalService(),
+      getResourceAccessResolver: resolver,
+    });
+    const context = createMockRpcContext({
+      pluginMetadata: { pluginId: "notification" },
+      user: serviceCaller,
+    });
+    const result = await call(
+      router.notifyForSubscription,
+      {
+        specId: SPEC_FIXTURE.specId,
+        resourceKeys: ["system-1"],
+        title: "t",
+        body: "b",
+        subjects: [{ kind: "my-plugin.system", id: "system-1", name: "S" }],
+      },
+      { context },
+    );
+    return { result, capturedInsert };
+  }
+
+  it("delivers only to subscribers who can still read the resource", async () => {
+    const filterReadable = mock(
+      async ({
+        principals,
+        resourceKeys,
+      }: {
+        principals: ReadonlyArray<{ userId: string }>;
+        resourceKeys: readonly string[];
+      }) =>
+        new Map(
+          principals.map((p) => [
+            p.userId,
+            new Set(p.userId === "reader" ? resourceKeys : []),
+          ]),
+        ),
+    );
+    const { result, capturedInsert } = await dispatch((targetTypeId) =>
+      targetTypeId === "my-plugin.system"
+        ? { targetTypeIds: ["my-plugin.system"], filterReadable }
+        : undefined,
+    );
+    expect(result.notifiedCount).toBe(1);
+    expect(capturedInsert.rows.map((r) => r.userId)).toEqual(["reader"]);
+    expect(filterReadable).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targetTypeId: "my-plugin.system",
+        resourceKeys: ["system-1"],
+      }),
+    );
+  });
+
+  it("keeps every subscriber when the target has no resolver", async () => {
+    const { capturedInsert } = await dispatch(() => undefined);
+    expect(capturedInsert.rows.map((r) => r.userId).sort()).toEqual([
+      "reader",
+      "stale-subscriber",
+    ]);
+  });
+
+  it("fails closed when the resolver errors", async () => {
+    const { result } = await dispatch(() => ({
+      targetTypeIds: ["my-plugin.system"],
+      filterReadable: async () => {
+        throw new Error("auth down");
+      },
+    }));
+    expect(result.notifiedCount).toBe(0);
   });
 });

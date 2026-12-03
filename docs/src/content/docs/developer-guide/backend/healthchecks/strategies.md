@@ -27,7 +27,23 @@ The platform executor handles:
 - Calling `createClient()` and measuring connection latency
 - Passing the transport client to registered collectors (in parallel)
 - Ensuring `close()` is called in a `finally` block
-- Enforcing a hard timeout around the entire execution
+- Enforcing a hard timeout around the entire execution (the timer is cleared as soon as the run settles)
+- Aborting an optional `AbortSignal` when that hard timeout fires, and closing a client whose `createClient()` only resolves after the timeout
+
+`createClient` receives that signal as an optional second argument. Honour it to tear down a socket, query, or session as soon as the run is abandoned; ignoring it is allowed, because the executor still calls `close()`:
+
+```ts
+async createClient(
+  config: unknown,
+  options?: HealthCheckClientOptions,
+): Promise<ConnectedClient<MyTransportClient>> {
+  const connection = await connect(this.config.validate(config));
+  options?.signal?.addEventListener("abort", () => connection.destroy(), {
+    once: true,
+  });
+  return { client: wrap(connection), close: () => connection.end() };
+}
+```
 
 ### Why `createClient` Receives `unknown`
 
@@ -103,7 +119,10 @@ export interface HealthCheckStrategy<
    * Create a connected transport client.
    * Use this.config.validate(config) to narrow the type.
    */
-  createClient(config: unknown): Promise<ConnectedClient<TClient>>;
+  createClient(
+    config: unknown,
+    options?: { signal?: AbortSignal },
+  ): Promise<ConnectedClient<TClient>>;
 
   /** Incrementally merge a new run into the aggregated result */
   mergeResult(

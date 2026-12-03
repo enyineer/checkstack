@@ -34,6 +34,7 @@ This page is the authoritative list. If you are just looking for the minimum req
 |----------|----------|---------|--------------|
 | `BETTER_AUTH_SECRET` | yes | none | Signs session cookies and OAuth state. Must be at least 32 characters. Used by `core/auth-backend` and the SAML plugin. Treat this like a JWT signing key: rotating it logs every user out. |
 | `PUBLIC_URL` | no (SAML only) | falls back to `BASE_URL` | Optional override the SAML plugin uses to build identity-provider callback URLs. Only set this if the public URL exposed to your IdP differs from `BASE_URL` (rare). |
+| `CHECKSTACK_TRUSTED_PROXY_HOPS` | no | unset | Number of reverse proxies in front of Checkstack. When set to a positive integer, the client IP for rate limiting and session records is the N-th `X-Forwarded-For` entry from the right instead of the client-supplied first entry. Unset keeps the previous behavior. See [Client IP behind reverse proxies](/checkstack/user-guide/reference/authentication-strategies/#client-ip-behind-reverse-proxies). |
 
 For the strategy-by-strategy walkthrough (credential, GitHub OAuth, SAML, LDAP, group mapping) see [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/).
 
@@ -62,6 +63,14 @@ These variables only apply when you are developing a plugin locally; never set t
 
 > [!WARNING]
 > `CHECKSTACK_DEV_AUTH=true` disables every access guard in the platform. Never set it on an exposed instance.
+
+## Health checks
+
+These variables tune how health-check strategies run. They apply to the core backend and, for checks assigned to satellites, to the satellite process as well.
+
+| Variable | Required | Default | What it does |
+|----------|----------|---------|--------------|
+| `CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST` | no | unset | Comma-separated absolute unix-socket paths the Container strategy may connect to (a `unix://` prefix is accepted). When set, a check whose endpoint is any other unix socket fails before connecting; `http(s)://` endpoints are unaffected. Unset keeps the previous behavior (any socket path). See [Monitor containers](/checkstack/user-guide/guides/monitor-containers/#restricting-which-unix-sockets-checks-may-use). |
 
 ## Satellite agent
 

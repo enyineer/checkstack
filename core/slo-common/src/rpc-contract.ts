@@ -30,6 +30,10 @@ export const sloContract = {
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { global: true }, // items lack top-level .id; listKey not applicable
+    accessNote: {
+      summary:
+        "rows are narrowed to objectives the caller can read (`slo.slo` read) on catalog systems the caller can read; team-private SLOs and systems are omitted.",
+    },
   }).output(
     z.object({
       objectives: z.array(
@@ -226,6 +230,10 @@ export const sloContract = {
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { global: true }, // items lack top-level .id; listKey not applicable
+    accessNote: {
+      summary:
+        "rows are narrowed to objectives the caller can read (`slo.slo` read) on catalog systems the caller can read; team-private SLOs and systems are omitted.",
+    },
   }).output(z.object({ streaks: z.array(SloStreakSchema) })),
 
   /**
@@ -250,6 +258,10 @@ export const sloContract = {
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { global: true }, // cross-system aggregate; no systemId input to scope on
+    accessNote: {
+      summary:
+        "milestones are narrowed to catalog systems the caller can read; team-private systems are omitted.",
+    },
   })
     .input(z.object({ limit: z.number().optional().default(20) }))
     .output(

@@ -5,7 +5,7 @@ import { aiAgentRunnerRef, type AgentTaskInput } from "@checkstack/ai-backend";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import {
   aiAnalyzeAction,
-  buildAgentPrompt,
+  buildAgentRunContext,
   buildOutputSchema,
   composeSkillSeed,
 } from "./ai-action";
@@ -96,11 +96,11 @@ describe("buildOutputSchema", () => {
   });
 });
 
-// ─── buildAgentPrompt ──────────────────────────────────────────────────
+// ─── buildAgentRunContext ──────────────────────────────────────────────────
 
-describe("buildAgentPrompt", () => {
-  it("appends the run context (trigger + artifacts + vars)", () => {
-    const prompt = buildAgentPrompt("Analyze the failure", {
+describe("buildAgentRunContext", () => {
+  it("returns the run context (trigger + artifacts + vars) as data", () => {
+    const context = buildAgentRunContext({
       trigger: {
         id: "t1",
         event: "healthcheck.system_degraded",
@@ -110,9 +110,12 @@ describe("buildAgentPrompt", () => {
       artifacts: {},
       vars: {},
     });
-    expect(prompt).toContain("Analyze the failure");
-    expect(prompt).toContain("sys-1");
-    expect(prompt).toContain("Automation context");
+    expect(JSON.stringify(context)).toContain("sys-1");
+    expect(Object.keys(context).sort()).toEqual(["artifacts", "trigger", "vars"]);
+  });
+
+  it("returns an empty object without a scope", () => {
+    expect(buildAgentRunContext(undefined)).toEqual({});
   });
 });
 

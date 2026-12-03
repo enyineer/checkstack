@@ -7,6 +7,8 @@
  * every DNS-resolved IP before connecting.
  */
 
+import { findBlockingCidr } from "@checkstack/backend-api";
+
 /** Max response body we read from a probe (avoid memory blow-ups). */
 export const PROBE_MAX_BODY_BYTES = 256 * 1024;
 /** Probe request timeout. */
@@ -19,50 +21,39 @@ const BLOCKED_HOSTNAMES = new Set([
 ]);
 
 /**
- * Classify an IPv4 literal as private/reserved (must be blocked). Covers the
- * ranges an SSRF would target: loopback, RFC1918, link-local (incl. the cloud
- * metadata 169.254.169.254), CGNAT, "this host", and broadcast.
+ * The probe's egress denylist. Stricter than the platform default
+ * (`DEFAULT_EGRESS_DENY_CIDRS`, which keeps RFC1918 reachable for monitoring):
+ * an AI-steered probe must never reach ANY internal address, so this covers
+ * loopback, RFC1918, link-local (incl. the cloud metadata 169.254.169.254),
+ * CGNAT, "this host", the 192.0.x special-purpose nets, multicast/reserved,
+ * and the IPv6 loopback / unspecified / ULA / link-local / multicast ranges.
+ *
+ * Matching goes through the shared `findBlockingCidr`, which canonicalizes
+ * IPv6 spellings of an IPv4 address (IPv4-mapped `::ffff:a9fe:a9fe` - the form
+ * WHATWG `URL` normalizes `[::ffff:169.254.169.254]` to -, IPv4-compatible,
+ * NAT64 `64:ff9b::/96`, 6to4, Teredo) and checks the embedded IPv4 too.
  */
-function isPrivateIpv4(ip: string): boolean {
-  const parts = ip.split(".");
-  if (parts.length !== 4) return false;
-  const octets = parts.map(Number);
-  if (octets.some((o) => !Number.isInteger(o) || o < 0 || o > 255)) return false;
-  const [a, b] = octets;
-  if (a === 0) return true; // 0.0.0.0/8 "this host"
-  if (a === 10) return true; // 10.0.0.0/8
-  if (a === 127) return true; // 127.0.0.0/8 loopback
-  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local + metadata
-  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
-  if (a === 192 && b === 168) return true; // 192.168.0.0/16
-  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
-  if (a === 192 && b === 0) return true; // 192.0.0.0/24 + 192.0.2.0/24 (test nets)
-  if (a >= 224) return true; // multicast + reserved/broadcast
-  return false;
-}
-
-/**
- * Classify an IPv6 literal as private/reserved. Handles loopback, ULA, link-
- * local, unspecified, and IPv4-mapped/embedded addresses (which would otherwise
- * smuggle a private IPv4 past an IPv6 check).
- */
-function isPrivateIpv6(ip: string): boolean {
-  const addr = ip.toLowerCase().split("%")[0]; // strip zone id
-  if (addr === "::1" || addr === "::") return true; // loopback / unspecified
-  // IPv4-mapped (::ffff:a.b.c.d) or IPv4-compatible: validate the embedded v4.
-  const v4Match = addr.match(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
-  if (v4Match && isPrivateIpv4(v4Match[1])) return true;
-  const head = addr.split(":")[0];
-  if (head.startsWith("fc") || head.startsWith("fd")) return true; // fc00::/7 ULA
-  if (head.startsWith("fe8") || head.startsWith("fe9") || head.startsWith("fea") || head.startsWith("feb")) {
-    return true; // fe80::/10 link-local
-  }
-  return false;
-}
+export const PROBE_DENY_CIDRS: readonly string[] = [
+  "0.0.0.0/8", // "this host"
+  "10.0.0.0/8",
+  "100.64.0.0/10", // CGNAT
+  "127.0.0.0/8", // loopback
+  "169.254.0.0/16", // link-local + cloud metadata
+  "172.16.0.0/12",
+  "192.0.0.0/16", // 192.0.0.0/24 IETF + 192.0.2.0/24 TEST-NET-1
+  "192.168.0.0/16",
+  "224.0.0.0/3", // multicast + reserved + broadcast
+  "::/128", // unspecified
+  "::1/128", // loopback
+  "fc00::/7", // ULA
+  "fe80::/10", // link-local
+  "ff00::/8", // multicast
+];
 
 /** True when an IP literal is private/reserved and must NOT be probed. */
 export function isPrivateIp(ip: string): boolean {
-  return ip.includes(":") ? isPrivateIpv6(ip) : isPrivateIpv4(ip);
+  const bare = ip.startsWith("[") && ip.endsWith("]") ? ip.slice(1, -1) : ip;
+  return findBlockingCidr(bare, PROBE_DENY_CIDRS) !== null;
 }
 
 /** The validated, safe-to-fetch parse of a probe URL. */
@@ -75,8 +66,8 @@ export interface SafeProbeUrl {
  * Validate a probe URL's SHAPE (before DNS): it must be a well-formed http(s)
  * URL, not a blocked hostname, and not an IP literal in a private range. Throws
  * with a clear message on rejection. DNS-resolved IPs are checked separately at
- * fetch time via {@link isPrivateIp} (this catches a hostname that resolves to
- * a private IP, which the shape check cannot see).
+ * fetch time against {@link PROBE_DENY_CIDRS} (this catches a hostname that
+ * resolves to a private IP, which the shape check cannot see).
  */
 export function parseSafeProbeUrl(raw: string): SafeProbeUrl {
   let url: URL;

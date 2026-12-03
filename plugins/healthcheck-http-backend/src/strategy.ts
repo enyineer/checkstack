@@ -12,9 +12,13 @@ import {
   type ConnectedClient,
   type TransportTimings,
   baseStrategyConfigSchema,
+  createGuardedFetch,
   DEFAULT_EGRESS_DENY_CIDRS,
   resolveAndValidateHost,
+  type GuardedLookupFn,
+  type Logger,
 } from "@checkstack/backend-api";
+import { lookup as dnsLookup } from "node:dns/promises";
 import {
   healthResultString,
   healthResultSchema,
@@ -35,6 +39,39 @@ import {
   describeProxyUrlProblem,
   resolveGuardedHost,
 } from "./proxy";
+
+/** Redirect hop budget, matching native `fetch`'s limit of 20. */
+const MAX_REDIRECTS = 20;
+
+/** The guarded fetch only logs at debug; the collector has no log sink here. */
+const silentLogger: Logger = {
+  info() {},
+  warn() {},
+  error() {},
+  debug() {},
+};
+
+const systemLookup: GuardedLookupFn = (hostname) =>
+  dnsLookup(hostname, { all: true });
+
+/**
+ * Memoize a resolver for ONE run, so the same host is resolved at most once per
+ * run (the pre-flight and the guarded redirect follower share it). Never shared
+ * across runs: each run sees fresh DNS.
+ */
+function memoizeLookup(lookupFn: GuardedLookupFn): GuardedLookupFn {
+  const cache = new Map<
+    string,
+    Promise<Array<{ address: string; family: number }>>
+  >();
+  return (hostname) => {
+    const hit = cache.get(hostname);
+    if (hit) return hit;
+    const pending = lookupFn(hostname);
+    cache.set(hostname, pending);
+    return pending;
+  };
+}
 
 // ============================================================================
 // SCHEMAS
@@ -98,7 +135,7 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
       .describe("Bearer token for Token authentication"),
     // Templatable so a proxy can vary per environment (a staging proxy vs a
     // production one) from a single check configuration.
-    proxyUrl: configString({ "x-templatable": true })
+    proxyUrl: configString({ "x-templatable": true, "x-destination": true })
       .optional()
       .describe(
         "Route requests through an HTTP proxy, e.g. http://proxy.internal:3128. " +
@@ -476,6 +513,11 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
           // denied range, and direct denied IP literals. The resolved IP is
           // reused only for the best-effort timing probe below.
           const requestUrl = new URL(request.url);
+          // Per-run memoized resolver: the pre-flight below and the guarded
+          // redirect follower share it, so the first hop is resolved ONCE (the
+          // follower re-validates it without a second DNS round-trip) while
+          // every redirect hop to a new host is resolved + validated fresh.
+          const runLookup = memoizeLookup(lookupFn ?? systemLookup);
           // Behind a proxy the guarded host is the PROXY's: it is the only host
           // we connect to, and the target is frequently resolvable only by the
           // proxy itself (split-horizon DNS), so pre-resolving it here would
@@ -488,7 +530,7 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
           const target = await resolveAndValidateHost({
             host: guarded.host,
             denyCidrs,
-            ...(lookupFn === undefined ? {} : { lookupFn }),
+            lookupFn: runLookup,
           });
           const dnsMs = Math.max(0, performance.now() - dnsStart);
           const isHttps = requestUrl.protocol === "https:";
@@ -551,8 +593,31 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
 
           // `fetch` resolves at the response HEADERS (time-to-first-byte);
           // consuming the body is the transfer phase.
+          //
+          // Redirects: a direct request follows them MANUALLY through the
+          // platform's guarded fetch, re-validating EVERY hop's host against the
+          // same denylist (a 3xx to 169.254.169.254 must not bypass the
+          // pre-flight above). Semantics match native `fetch`: up to 20 hops,
+          // POST -> GET on 301/302, -> GET on 303 (HEAD stays HEAD), 307/308
+          // replay, and Authorization/Cookie dropped on a cross-origin hop.
+          // Behind a proxy the proxy is the egress boundary (it resolves every
+          // hop itself), so native redirect following is kept unchanged there.
+          const fetchImpl = guarded.viaProxy
+            ? fetch
+            : createGuardedFetch({
+                logger: silentLogger,
+                denyCidrs,
+                lookupFn: runLookup,
+                maxRedirects: MAX_REDIRECTS,
+                // Keep NATIVE fetch per hop (not the guarded fetch's DNS-pinned
+                // node:http transport): health checks need HTTP/2 and fetch's
+                // connection reuse / timing model. Each hop is still pre-flight
+                // validated; a narrow DNS-rebind window remains for health
+                // checks only (documented on the health-checks page).
+                fetchImpl: fetch,
+              });
           const fetchStart = performance.now();
-          const response = await fetch(request.url, {
+          const response = await fetchImpl(request.url, {
             method: request.method,
             headers: mergeAuthHeader({ headers: request.headers, authHeader }),
             body: request.body,

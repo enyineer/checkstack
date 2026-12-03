@@ -9,12 +9,19 @@ import { pluginMetadata } from "./plugin-metadata";
 import {
   betterAuthExtensionPoint,
   redirectToAuthError,
+  resolveClientIp,
+  trustedProxyHopsFromEnv,
 } from "@checkstack/auth-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import { z } from "zod";
 import { hashPassword } from "better-auth/crypto";
 import * as samlify from "samlify";
-import { extractAttribute, extractGroups } from "./helpers";
+import {
+  assertionReplayKey,
+  extractAttribute,
+  extractGroups,
+  fetchIdpMetadata,
+} from "./helpers";
 import { extractErrorMessage } from "@checkstack/common";
 
 // SAML Configuration Schema V1
@@ -200,7 +207,19 @@ const samlConfigV2 = z.object({
     .describe("Sign authentication requests sent to IdP"),
 });
 
-type SamlConfig = z.infer<typeof samlConfigV2>;
+// SAML Configuration Schema V3 - Adds opt-in account linking by email.
+const samlConfigV3 = samlConfigV2.extend({
+  linkExistingAccountsByEmail: configBoolean({})
+    .default(false)
+    .describe(
+      "Link SAML logins to an existing Checkstack user with the same email address. " +
+        "Only enable this if your IdP guarantees verified email addresses that users " +
+        "cannot change themselves: whoever controls an IdP account with an existing " +
+        "user's email would otherwise take over that account.",
+    ),
+});
+
+type SamlConfig = z.infer<typeof samlConfigV3>;
 
 // SAML Strategy Definition
 const samlStrategy: AuthStrategy<SamlConfig> = {
@@ -208,8 +227,8 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
   displayName: "SAML SSO",
   description: "Enterprise Single Sign-On via SAML 2.0",
   icon: "KeyRound",
-  configVersion: 2,
-  configSchema: samlConfigV2,
+  configVersion: 3,
+  configSchema: samlConfigV3,
   migrations: [
     {
       description: "Add group-to-role mapping configuration",
@@ -222,6 +241,17 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
           groupAttribute: "http://schemas.xmlsoap.org/claims/Group",
           mappings: [],
         },
+      }),
+    },
+    {
+      // Configs saved before the setting existed keep the historical behavior
+      // (link by email). NEW configs get the schema default (false).
+      description: "Add linkExistingAccountsByEmail (true for existing configs)",
+      fromVersion: 2,
+      toVersion: 3,
+      migrate: (oldConfig: z.infer<typeof samlConfigV2>) => ({
+        ...oldConfig,
+        linkExistingAccountsByEmail: true,
       }),
     },
   ],
@@ -280,8 +310,9 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         logger: coreServices.logger,
         rpcClient: coreServices.rpcClient,
+        cacheManager: coreServices.cacheManager,
       },
-      init: async ({ rpc, logger, rpcClient }) => {
+      init: async ({ rpc, logger, rpcClient, cacheManager }) => {
         logger.debug("[auth-saml-backend] Initializing SAML authentication...");
 
         // Create auth client once for reuse
@@ -290,12 +321,29 @@ export default createBackendPlugin({
         // Helper to create SP/IdP instances from current config
         // Note: Instances are created fresh per request to ensure config changes
         // propagate immediately across all horizontally scaled instances
+        // Shared platform cache for fetched IdP metadata (keys are prefixed
+        // with this plugin's id). Re-fetched per use: the active provider can
+        // be swapped at runtime.
+        const metadataCache = {
+          get: <T>(key: string) =>
+            cacheManager
+              .getProvider()
+              .get<T>(`${pluginMetadata.pluginId}:${key}`),
+          set: <T>(key: string, value: T, ttlMs?: number) =>
+            cacheManager
+              .getProvider()
+              .set<T>(`${pluginMetadata.pluginId}:${key}`, value, ttlMs),
+        };
+
         const getSamlInstances = async (): Promise<{
           sp: samlify.ServiceProviderInstance;
           idp: samlify.IdentityProviderInstance;
+          samlConfig: SamlConfig;
+          enabled: boolean;
         }> => {
-          const { config: rawConfig } = await authClient.getOwnStrategyConfig();
-          const samlConfig = samlConfigV2.parse(rawConfig);
+          const { config: rawConfig, enabled } =
+            await authClient.getOwnStrategyConfig();
+          const samlConfig = samlConfigV3.parse(rawConfig);
 
           if (!samlConfig) {
             throw new Error("SAML configuration not found");
@@ -305,15 +353,12 @@ export default createBackendPlugin({
           let idpMetadata: string | undefined = samlConfig.idpMetadata;
 
           if (!idpMetadata && samlConfig.idpMetadataUrl) {
-            // Fetch metadata from URL
+            // Fetch metadata from URL (cached, with a timeout)
             try {
-              const response = await fetch(samlConfig.idpMetadataUrl);
-              if (!response.ok) {
-                throw new Error(
-                  `Failed to fetch IdP metadata: ${response.status}`,
-                );
-              }
-              idpMetadata = await response.text();
+              idpMetadata = await fetchIdpMetadata({
+                url: samlConfig.idpMetadataUrl,
+                cache: metadataCache,
+              });
             } catch (error) {
               logger.error("Failed to fetch IdP metadata:", error);
               throw new Error("Failed to fetch IdP metadata from URL");
@@ -375,24 +420,19 @@ export default createBackendPlugin({
             );
           }
 
-          return { sp, idp };
+          return { sp, idp, samlConfig, enabled };
         };
 
         // Helper function to sync user via RPC
         const syncUser = async ({
+          samlConfig,
           nameId,
           attributes,
         }: {
+          samlConfig: SamlConfig;
           nameId: string;
           attributes: Record<string, unknown>;
         }): Promise<{ userId: string; email: string; name: string }> => {
-          const { config: rawConfig } = await authClient.getOwnStrategyConfig();
-          const samlConfig = samlConfigV2.parse(rawConfig);
-
-          if (!samlConfig) {
-            throw new Error("SAML configuration not found");
-          }
-
           // Extract user info from SAML attributes
           const mapping = samlConfig.attributeMapping;
           const email =
@@ -475,6 +515,7 @@ export default createBackendPlugin({
             autoUpdateUser: true,
             syncRoles,
             managedRoleIds,
+            linkExistingAccountsByEmail: samlConfig.linkExistingAccountsByEmail,
           });
 
           if (created) {
@@ -489,7 +530,10 @@ export default createBackendPlugin({
         // SSO initiation endpoint: /saml/login
         rpc.registerHttpHandler(async () => {
           try {
-            const { sp, idp } = await getSamlInstances();
+            const { sp, idp, enabled } = await getSamlInstances();
+            if (!enabled) {
+              return redirectToAuthError("SAML authentication is not enabled");
+            }
 
             // Create login request
             const { context } = sp.createLoginRequest(idp, "redirect");
@@ -512,7 +556,12 @@ export default createBackendPlugin({
         // Assertion Consumer Service: /saml/acs
         rpc.registerHttpHandler(async (req: Request) => {
           try {
-            const { sp, idp } = await getSamlInstances();
+            const { sp, idp, samlConfig, enabled } = await getSamlInstances();
+            // A disabled strategy must never mint a session, even for an
+            // otherwise valid (e.g. IdP-initiated) assertion.
+            if (!enabled) {
+              return redirectToAuthError("SAML authentication is not enabled");
+            }
 
             // Parse the POST body
             const formData = await req.formData();
@@ -537,17 +586,43 @@ export default createBackendPlugin({
               return redirectToAuthError("Missing NameID in SAML assertion");
             }
 
+            // Replay protection: a captured assertion must be usable exactly
+            // once. The consumed key lives in shared Postgres until the
+            // assertion's NotOnOrAfter, so a replay is caught on ANY pod.
+            // InResponseTo is deliberately NOT enforced: that would break
+            // IdP-initiated SSO.
+            const replayKey = assertionReplayKey({
+              extract: parseResult.extract,
+            });
+            if (replayKey) {
+              const { firstUse } = await authClient.consumeOneTimeId(replayKey);
+              if (!firstUse) {
+                logger.warn(
+                  `Rejected replayed SAML assertion for NameID: ${nameID}`,
+                );
+                return redirectToAuthError(
+                  "This SAML response has already been used. Please sign in again.",
+                );
+              }
+            } else {
+              logger.warn(
+                "SAML assertion carries no validity window or session index; replay protection skipped.",
+              );
+            }
+
             // Sync user to database
             const { userId, email } = await syncUser({
+              samlConfig,
               nameId: nameID,
               attributes: attributes ?? {},
             });
 
             // Create session via RPC
             // This delegates cookie signing to the auth-backend (Better-Auth)
-            const ipAddress =
-              req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
-              undefined;
+            const ipAddress = resolveClientIp({
+              headers: req.headers,
+              trustedProxyHops: trustedProxyHopsFromEnv(),
+            });
             const userAgent = req.headers.get("user-agent") || undefined;
 
             const { setCookies } = await authClient.createSession({

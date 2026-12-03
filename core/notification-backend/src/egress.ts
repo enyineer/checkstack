@@ -1,7 +1,10 @@
 import {
+  createGuardedFetch,
   DEFAULT_EGRESS_DENY_CIDRS,
   resolveAndValidateHost,
   SsrfBlockedError,
+  type GuardedLookupFn,
+  type Logger,
 } from "@checkstack/backend-api";
 
 /**
@@ -35,12 +38,12 @@ export type WebhookUrlValidation =
  * is denied - so a public-looking name that resolves to a private IP is caught
  * too.
  *
- * This is a PRE-FLIGHT check only. Because `fetch` re-resolves DNS and may
- * follow redirects, every caller MUST ALSO pass `redirect: "error"` to
- * `postJson` (or otherwise refuse redirects), so a 3xx to an unvalidated
- * internal host cannot slip past this guard. A narrow DNS-rebind TOCTOU window
- * remains, but statically-denied names, direct denied literals, and all
- * redirect-based pivots are blocked - the common cases.
+ * This is a PRE-FLIGHT check only (it produces the operator-facing "blocked"
+ * message). Every caller MUST ALSO send the request through
+ * {@link createWebhookFetch} (e.g. `postJson({ ..., fetchImpl })`), which
+ * re-validates the host, pins the connection to the validated IP (closing the
+ * DNS-rebind window between this check and the connect), and refuses every
+ * redirect.
  */
 export async function validateWebhookUrl({
   url,
@@ -86,4 +89,81 @@ export async function validateWebhookUrl({
       error: `Could not resolve host "${parsed.hostname}".`,
     };
   }
+}
+
+/**
+ * Test / wiring seam for user-supplied notification egress. Production code
+ * passes nothing; tests inject a DNS stub and / or a `fetch` stub so they never
+ * touch real DNS or the network.
+ */
+export interface WebhookEgressOptions {
+  /** DNS resolver used to resolve and validate the target host. */
+  lookupFn?: GuardedLookupFn;
+  /**
+   * Issue the request with this `fetch` instead of the pinned transport. The
+   * host is still validated, but the DNS-rebind window is NOT closed - tests
+   * only.
+   */
+  fetchImpl?: typeof fetch;
+}
+
+/** Thrown by {@link createWebhookFetch} when the receiver answers with a 3xx. */
+export class WebhookRedirectError extends Error {
+  constructor(status: number) {
+    super(
+      `unexpected redirect (HTTP ${status}); redirects are refused for ` +
+        "user-supplied notification URLs",
+    );
+    this.name = "WebhookRedirectError";
+  }
+}
+
+/**
+ * Build the `fetch` used to deliver to a USER-SUPPLIED notification URL
+ * (webhook channel, Discord / Slack incoming webhooks, a Gotify server, a
+ * Backstage base URL). Pass it as `postJson({ ..., fetchImpl })`, or call it
+ * directly.
+ *
+ * Built on the platform `createGuardedFetch`:
+ * - The host is resolved and validated against {@link WEBHOOK_EGRESS_DENY_CIDRS}
+ *   and the socket is pinned to exactly the validated address(es), so a
+ *   short-TTL name cannot pass {@link validateWebhookUrl} with a public IP and
+ *   then connect to loopback / cloud metadata (DNS rebinding).
+ * - Redirects are never followed: ANY 3xx rejects with a
+ *   {@link WebhookRedirectError}, matching the previous `redirect: "error"`
+ *   behaviour (the failure surfaces through `postJson`'s error mapping).
+ * - When an `HTTP(S)_PROXY` env var applies to the target, the guarded fetch
+ *   uses native `fetch` through the proxy (pre-flight validated), so proxied
+ *   deployments keep working.
+ */
+export function createWebhookFetch({
+  logger,
+  lookupFn,
+  fetchImpl,
+  denyCidrs = WEBHOOK_EGRESS_DENY_CIDRS,
+}: WebhookEgressOptions & {
+  logger: Logger;
+  /** Override the denylist. Tests only (e.g. to reach a loopback receiver). */
+  denyCidrs?: readonly string[];
+}): typeof fetch {
+  const guarded = createGuardedFetch({
+    logger,
+    denyCidrs,
+    maxRedirects: 0,
+    ...(lookupFn === undefined ? {} : { lookupFn }),
+    ...(fetchImpl === undefined ? {} : { fetchImpl }),
+  });
+  const webhookFetch = async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    const response = await guarded(input, init);
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw new WebhookRedirectError(response.status);
+    }
+    return response;
+  };
+  // Callers only ever invoke it; see createGuardedFetch for the same cast.
+  return webhookFetch as unknown as typeof fetch;
 }

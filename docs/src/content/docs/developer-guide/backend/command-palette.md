@@ -85,7 +85,7 @@ For searchable entities (like systems, incidents, etc.), use the `provider` opti
 
 ```typescript
 import { registerSearchProvider } from "@checkstack/command-backend";
-import { pluginMetadata } from "@checkstack/my-plugin-common";
+import { pluginMetadata, myAccess } from "@checkstack/my-plugin-common";
 import { resolveRoute } from "@checkstack/common";
 import * as schema from "./schema";
 
@@ -95,18 +95,26 @@ registerSearchProvider({
     id: "items",
     name: "Items",
     priority: 100, // Higher = appears first (default: 0)
-    search: async (query, { userAccessRules }) => {
+    search: async (query, { filterAccessibleIds }) => {
       const db = getDatabase(); // Your database access
       const items = await db.select().from(schema.items);
       const q = query.toLowerCase();
+      const matching = items.filter(
+        (item) =>
+          !q ||
+          item.name.toLowerCase().includes(q) ||
+          item.description?.toLowerCase().includes(q)
+      );
 
-      return items
-        .filter(
-          (item) =>
-            !q ||
-            item.name.toLowerCase().includes(q) ||
-            item.description?.toLowerCase().includes(q)
-        )
+      // REQUIRED for entity results: keep only items the caller may read.
+      const readable = await filterAccessibleIds({
+        pluginMetadata,
+        rule: myAccess.item.read,
+        ids: matching.map((item) => item.id),
+      });
+
+      return matching
+        .filter((item) => readable.has(item.id))
         .map((item) => ({
           id: item.id,
           type: "entity" as const,
@@ -135,6 +143,31 @@ registerSearchProvider({
 | `route` | `string` | ❌ | Navigation route |
 | `shortcuts` | `string[]` | ❌ | Keyboard shortcuts (commands only) |
 | `requiredAccessRules` | `string[]` | ❌ | Required access rule IDs |
+
+### Entity visibility
+
+The `search` and `getCommands` endpoints are `public` and carry no contract
+access rule, so the registry cannot know which entity type a result refers to.
+**A provider that returns entity results must filter them itself** through the
+caller-bound `filterAccessibleIds` helper on its `SearchContext`:
+
+```typescript
+export interface SearchContext {
+  userAccessRules: string[];
+  filterAccessibleIds: (params: {
+    pluginMetadata: Pick<PluginMetadata, "pluginId">;
+    rule: Pick<AccessRule, "id" | "resource" | "level">;
+    ids: string[];
+  }) => Promise<Set<string>>;
+}
+```
+
+It applies the same semantics as an `instanceAccess.listKey` list endpoint:
+users and applications get the auth service's per-object verdict (global rule
+or team grant, with team-private objects hidden from outsiders), anonymous
+callers see every non-private entity only when the anonymous role holds the
+rule, and
+service callers see everything. It fails closed on an auth-service error.
 
 ## Access Handling
 
@@ -228,6 +261,8 @@ export default createBackendPlugin({
 3. When a search query comes in:
    - All providers are queried in parallel
    - Results are flattened and sorted by priority
+   - Each provider narrows its entity results to what the caller may read
+     (`filterAccessibleIds`)
    - Results are filtered by user access rules
    - Filtered results are returned to the frontend
 

@@ -741,6 +741,48 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
 
 5. **Type safety**: Using `satisfies StrategyOAuthConfig<TConfig>` ensures type-safe access to your config schema within OAuth functions.
 
+### State signing and return URLs
+
+The `state` parameter the platform sends to the provider is signed and
+expiring. It binds the flow to the user who started it and to the strategy,
+and it is verified on the callback before any token is stored:
+
+- The state is an HMAC-signed payload (keyed from `BETTER_AUTH_SECRET`, falling
+  back to `ENCRYPTION_MASTER_KEY`) with a random nonce and a 10 minute expiry.
+  A forged, tampered, expired, or legacy unsigned state is rejected, so a
+  linking flow that was in progress during an upgrade has to be started once
+  more.
+- When the callback request carries a signed-in session, that session's user
+  must equal the user in the state. Otherwise the callback is rejected.
+- `returnUrl` must be a same-site relative path (a single leading `/`, no `//`,
+  no backslash, no control characters, same origin after resolution). Anything
+  else falls back to `/notification/settings`.
+
+The same helpers back the generic `createOAuthHandler` in
+`@checkstack/backend-api`, and are exported for reuse:
+
+```ts
+import {
+  signOAuthState,
+  verifyOAuthState,
+  sanitizeOAuthReturnUrl,
+} from "@checkstack/backend-api";
+
+const state = signOAuthState({
+  userId,
+  returnUrl,
+  purpose: `my-plugin:${integrationId}`,
+  defaultReturnUrl: "/settings",
+});
+
+// Later, in the callback: undefined means reject.
+const verified = verifyOAuthState({
+  state,
+  purpose: `my-plugin:${integrationId}`,
+  defaultReturnUrl: "/settings",
+});
+```
+
 ### OAuth Flow Sequence
 
 ```mermaid
@@ -757,6 +799,7 @@ sequenceDiagram
     Provider->>User: Show consent screen
     User->>Provider: Grant access
     Provider->>Platform: GET /oauth/{strategyId}/callback?code=...&state=...
+    Note over Platform: Verify signed state (+ session user)
     Note over Platform: Exchange code for tokens
     Platform->>Platform: Store tokens + externalId
     Platform->>Frontend: Redirect with success
@@ -878,7 +921,11 @@ exfiltrate credentials or reach process-local services. Defend in depth with the
 shared helpers from `@checkstack/notification-backend`:
 
 ```typescript
-import { postJson, validateWebhookUrl } from "@checkstack/notification-backend";
+import {
+  createWebhookFetch,
+  postJson,
+  validateWebhookUrl,
+} from "@checkstack/notification-backend";
 
 async send({ userConfig, notification, logger }) {
   const url = userConfig?.webhookUrl;
@@ -893,12 +940,13 @@ async send({ userConfig, notification, logger }) {
     return { success: false, error: validation.error };
   }
 
-  // 2. Refuse redirects: a receiver could 302 to a blocked host that the
-  //    pre-flight never validated, so `postJson` must fail closed on any 3xx.
+  // 2. Deliver through the pinned egress: it re-validates the host, connects
+  //    to exactly the validated IP (no DNS-rebind window), and fails closed
+  //    on any 3xx so a receiver cannot redirect to a blocked host.
   const result = await postJson({
     url,
     body: buildPayload(notification),
-    redirect: "error",
+    fetchImpl: createWebhookFetch({ logger }),
     serviceName: "MyChannel",
     logger,
   });
@@ -906,11 +954,16 @@ async send({ userConfig, notification, logger }) {
 }
 ```
 
-Both steps are required together: the pre-flight blocks the original host, and
-`redirect: "error"` closes the redirect-follow bypass. The built-in Webhook,
-Discord, Slack, Gotify, and Backstage channels all use this pattern. Strategies
-that POST to a hard-coded host (e.g. Pushover, Telegram, Teams, Webex) do not
-need it.
+Both steps are required together: the pre-flight blocks the original host with
+an operator-friendly error, and `createWebhookFetch` closes the DNS-rebind and
+redirect-follow bypasses. The built-in Webhook, Discord, Slack, Gotify, and
+Backstage channels all use this pattern. Strategies that POST to a hard-coded
+host (e.g. Pushover, Telegram, Teams, Webex) do not need it.
+
+For tests, `createWebhookFetch({ logger, lookupFn, fetchImpl })` accepts a DNS
+stub and a `fetch` stub, so a strategy that takes them as an `egress` option can
+be exercised without real DNS or network access. Do not inject `fetchImpl` in
+production: it opts out of the pinned transport.
 
 **Denylist policy.** `validateWebhookUrl` blocks only the classic
 exfiltration / pivot targets: the loopback interface (`127.0.0.0/8`, `::1/128`),

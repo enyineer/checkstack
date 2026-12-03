@@ -70,6 +70,20 @@ import {
   toneStyles,
 } from "./status-display";
 
+/**
+ * Advisory URLs come from an external registry response; only render them as
+ * links when they are plain http(s) so a hostile `javascript:` value is inert.
+ */
+function isHttpUrl(raw: string | null | undefined): raw is string {
+  if (!raw) return false;
+  try {
+    const { protocol } = new URL(raw);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 /** MB (UI unit) → bytes (the size-cap schema unit). */
 function mbToBytes(value: number): number {
   return Math.round(value * 1024 * 1024);
@@ -483,7 +497,7 @@ const SettingsContent: React.FC = () => {
                       </span>
                     </span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {a.url ? (
+                      {isHttpUrl(a.url) ? (
                         <a
                           href={a.url}
                           target="_blank"

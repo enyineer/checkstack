@@ -60,6 +60,13 @@ export const GroupSchema = z.object({
   id: z.string(),
   name: z.string(),
   systemIds: z.array(z.string()), // Required field from the service layer
+  /**
+   * Number of member systems omitted from `systemIds` because the caller
+   * cannot read them (team-private systems). Absent when every member is
+   * visible. Lets callers that must reason about the WHOLE group (e.g. a
+   * status-page publish gate) refuse a group with hidden members.
+   */
+  hiddenSystemCount: z.number().int().nonnegative().optional(),
   /** Persisted browse order (lower sorts first). */
   sortOrder: z.number(),
   metadata: z.record(z.string(), z.unknown()).nullable(),

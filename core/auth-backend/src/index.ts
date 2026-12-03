@@ -14,6 +14,7 @@ import {
   authenticationStrategyServiceRef,
   assertMigrationChainFromV1,
   type AuthStrategy,
+  type Hook,
 } from "@checkstack/backend-api";
 import {
   pluginMetadata,
@@ -67,6 +68,22 @@ import {
 } from "./better-auth-rate-limit-store";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { resolveRoute, extractErrorMessage} from "@checkstack/common";
+import { createHash } from "node:crypto";
+import {
+  CLIENT_IP_HEADER,
+  resolveClientIp,
+  trustedProxyHopsFromEnv,
+} from "./client-ip";
+import { safeSecretEquals } from "./utils/secret-compare";
+import {
+  isLoginAllowed,
+  pruneExpiredLoginThrottleRows,
+  recordLoginFailure,
+} from "./login-throttle";
+import { createEmailSignInThrottlePlugin } from "./email-sign-in-throttle";
+import { pruneExpiredOneTimeIds } from "./one-time-id-store";
+import { authHooks } from "./hooks";
+import { selfServiceUserCreationRefusal } from "./user-create-guard";
 
 // Periodic prune of expired `better_auth_rate_limit` rows. The limiter's
 // `consume()` operation never deletes, so the table grows one row per distinct
@@ -79,12 +96,25 @@ const RATE_LIMIT_PRUNE_WORKER_GROUP = "auth-rate-limit-prune-worker";
 /** Run the prune sweep hourly (cron at minute 0). */
 const RATE_LIMIT_PRUNE_CRON = "0 * * * *";
 
-/** Best-effort client IP for the DCR rate-limit key (proxy headers first). */
+/**
+ * Safety-net interval for converging this pod's better-auth instance with the
+ * shared auth settings (strategies, registration, MCP). The primary mechanism
+ * is the `auth.config.changed` broadcast hook; this poll only catches a missed
+ * broadcast. It rebuilds ONLY when the settings fingerprint changed.
+ */
+const AUTH_SETTINGS_RECONCILE_INTERVAL_MS = 60_000;
+
+/**
+ * Client IP for the DCR rate-limit key. Default: first `X-Forwarded-For` entry
+ * (historical); with `CHECKSTACK_TRUSTED_PROXY_HOPS` set, the entry written by
+ * the outermost trusted proxy (see `client-ip.ts`).
+ */
 function clientIpOf(req: Request): string {
   return (
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown"
+    resolveClientIp({
+      headers: req.headers,
+      trustedProxyHops: trustedProxyHopsFromEnv(),
+    }) ?? "unknown"
   );
 }
 
@@ -108,6 +138,14 @@ export default createBackendPlugin({
     let authCache: AuthCache | undefined;
 
     const strategies: AuthStrategy<unknown>[] = [];
+
+    // Cross-pod auth reload plumbing. `localInstanceId` only identifies THIS
+    // process so it can skip its own broadcast; it is never shared truth.
+    const localInstanceId = crypto.randomUUID();
+    let emitHookRef:
+      | (<T>(hook: Hook<T>, payload: T) => Promise<void>)
+      | undefined;
+    let reconcileAuth: (() => Promise<void>) | undefined;
 
     // Strategy registry
     const strategyRegistry = {
@@ -368,36 +406,101 @@ export default createBackendPlugin({
           );
         }
 
-        // Function to initialize/reinitialize better-auth
-        const initializeBetterAuth = async () => {
-          const socialProviders: Record<string, unknown> = {};
-          logger.debug(
-            `[auth-backend] Processing ${strategies.length} strategies...`,
-          );
-
+        // Read every shared setting better-auth is built from. Kept separate
+        // from the build so a pod can cheaply detect (via a fingerprint) that
+        // another pod changed the settings and converge.
+        const loadAuthSettings = async () => {
+          const strategySettings: Array<{
+            id: string;
+            enabled: boolean;
+            config: unknown;
+          }> = [];
           for (const strategy of strategies) {
-            logger.debug(
-              `[auth-backend]    -> Processing auth strategy: ${strategy.id}`,
-            );
-
             // Skip credential strategy - it's built into better-auth
             if (strategy.id === "credential") continue;
-
-            // Load config from ConfigService
             const strategyConfig = await config.get(
               strategy.id,
               strategy.configSchema,
               strategy.configVersion,
               strategy.migrations,
             );
-
-            // Check if strategy is enabled from meta config
             const metaConfig = await config.get(
               `${strategy.id}.meta`,
               strategyMetaConfigV1,
               STRATEGY_META_CONFIG_VERSION,
             );
-            const enabled = metaConfig?.enabled ?? false;
+            strategySettings.push({
+              id: strategy.id,
+              enabled: metaConfig?.enabled ?? false,
+              config: strategyConfig,
+            });
+          }
+          const credentialStrategy = strategies.find(
+            (s) => s.id === "credential",
+          );
+          const credentialMetaConfig = credentialStrategy
+            ? await config.get(
+                "credential.meta",
+                strategyMetaConfigV1,
+                STRATEGY_META_CONFIG_VERSION,
+              )
+            : undefined;
+          const platformRegistrationConfig = await config.get(
+            PLATFORM_REGISTRATION_CONFIG_ID,
+            platformRegistrationConfigV1,
+            PLATFORM_REGISTRATION_CONFIG_VERSION,
+          );
+          const mcpOAuthConfig = await config.get(
+            MCP_OAUTH_CONFIG_ID,
+            mcpOAuthConfigV1,
+            MCP_OAUTH_CONFIG_VERSION,
+          );
+          return {
+            strategySettings,
+            // Default to true on fresh installs (no meta config)
+            credentialEnabled: credentialMetaConfig?.enabled ?? true,
+            registrationAllowed:
+              platformRegistrationConfig?.allowRegistration ?? true,
+            mcpOAuthConfig,
+          };
+        };
+        type AuthSettings = Awaited<ReturnType<typeof loadAuthSettings>>;
+        const fingerprintOf = (settings: AuthSettings): string =>
+          createHash("sha256").update(JSON.stringify(settings)).digest("hex");
+
+        /** Live registration flag (never a value closed over at build time). */
+        const isRegistrationAllowedLive = async (): Promise<boolean> => {
+          const cfg = await config.get(
+            PLATFORM_REGISTRATION_CONFIG_ID,
+            platformRegistrationConfigV1,
+            PLATFORM_REGISTRATION_CONFIG_VERSION,
+          );
+          return cfg?.allowRegistration ?? true;
+        };
+
+        const trustedProxyHops = trustedProxyHopsFromEnv();
+        if (trustedProxyHops !== undefined) {
+          logger.info(
+            `[auth-backend] Trusted-proxy mode: client IP = X-Forwarded-For entry ${trustedProxyHops} from the right (CHECKSTACK_TRUSTED_PROXY_HOPS).`,
+          );
+        }
+
+        // Function to initialize/reinitialize better-auth
+        const initializeBetterAuth = async (settings: AuthSettings) => {
+          const socialProviders: Record<string, unknown> = {};
+          logger.debug(
+            `[auth-backend] Processing ${strategies.length} strategies...`,
+          );
+
+          for (const {
+            id: strategyId,
+            enabled,
+            config: strategyConfig,
+          } of settings.strategySettings) {
+            const strategy = { id: strategyId };
+            logger.debug(
+              `[auth-backend]    -> Processing auth strategy: ${strategy.id}`,
+            );
 
             if (!enabled) {
               logger.debug(
@@ -431,19 +534,8 @@ export default createBackendPlugin({
             }
           }
 
-          // Check if credential strategy is enabled from meta config
-          const credentialStrategy = strategies.find(
-            (s) => s.id === "credential",
-          );
-          const credentialMetaConfig = credentialStrategy
-            ? await config.get(
-                "credential.meta",
-                strategyMetaConfigV1,
-                STRATEGY_META_CONFIG_VERSION,
-              )
-            : undefined;
-          // Default to true on fresh installs (no meta config)
-          const credentialEnabled = credentialMetaConfig?.enabled ?? true;
+          const { credentialEnabled, registrationAllowed, mcpOAuthConfig } =
+            settings;
 
           const baseUrl = process.env.BASE_URL;
           if (!baseUrl) {
@@ -472,9 +564,13 @@ export default createBackendPlugin({
                   const secretHeader = ctx.request?.headers.get(
                     "x-checkstack-internal",
                   );
+                  // Constant-time compare: `!==` would leak the matching
+                  // prefix length of BETTER_AUTH_SECRET through timing.
                   if (
-                    !secretHeader ||
-                    secretHeader !== betterAuthSecret
+                    !safeSecretEquals({
+                      presented: secretHeader,
+                      expected: betterAuthSecret,
+                    })
                   ) {
                     throw new APIError("UNAUTHORIZED");
                   }
@@ -513,21 +609,7 @@ export default createBackendPlugin({
             },
           };
 
-          // Check platform registration setting
-          const platformRegistrationConfig = await config.get(
-            PLATFORM_REGISTRATION_CONFIG_ID,
-            platformRegistrationConfigV1,
-            PLATFORM_REGISTRATION_CONFIG_VERSION,
-          );
-          const registrationAllowed =
-            platformRegistrationConfig?.allowRegistration ?? true;
-
           // AI platform OAuth AS + MCP server settings (off by default).
-          const mcpOAuthConfig = await config.get(
-            MCP_OAUTH_CONFIG_ID,
-            mcpOAuthConfigV1,
-            MCP_OAUTH_CONFIG_VERSION,
-          );
           const mcpEnabled = mcpOAuthConfig?.enabled ?? false;
 
           // The OAuth AS + MCP plugin. Enabled only when an operator opts in.
@@ -591,6 +673,18 @@ export default createBackendPlugin({
             rateLimit: {
               customStorage: createBetterAuthRateLimitStore({ db: database }),
             },
+            // Opt-in trusted-proxy mode: the HTTP handler below resolves the
+            // client IP (rightmost-trusted X-Forwarded-For entry) and passes it
+            // in a header it always overwrites, so better-auth's own limiter
+            // keys on the real client instead of a spoofable entry. Unset =
+            // better-auth's default IP handling (unchanged).
+            ...(trustedProxyHops === undefined
+              ? {}
+              : {
+                  advanced: {
+                    ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+                  },
+                }),
             session: {
               cookieCache: {
                 enabled: true,
@@ -603,6 +697,9 @@ export default createBackendPlugin({
               disableSignUp: !registrationAllowed,
               minPasswordLength: 8,
               maxPasswordLength: 128,
+              // A password reset is often the response to a compromise: end
+              // every existing session of that user.
+              revokeSessionsOnPasswordReset: true,
               sendResetPassword: async ({ user, token }) => {
                 // Send password reset notification via all enabled strategies
                 // Using void to prevent timing attacks revealing email existence
@@ -637,14 +734,23 @@ export default createBackendPlugin({
               user: {
                 create: {
                   before: async (user) => {
-                    // Block new user creation when registration is disabled
-                    // Credential registration is already blocked by disableSignUp,
-                    // so any user.create here must be from social providers
-                    if (!registrationAllowed) {
-                      throw new APIError("FORBIDDEN", {
-                        message:
-                          "Registration is currently disabled. Please contact an administrator.",
-                      });
+                    // Until onboarding created the first administrator, no
+                    // self-service account may be created; afterwards the
+                    // registration toggle applies. Both are read LIVE (not the
+                    // values this instance was built with), so a toggle on
+                    // another pod applies here immediately.
+                    const [anyUser] = await database
+                      .select({ id: schema.user.id })
+                      .from(schema.user)
+                      .limit(1);
+                    const refusal = selfServiceUserCreationRefusal({
+                      anyUserExists: !!anyUser,
+                      registrationAllowed: anyUser
+                        ? await isRegistrationAllowedLive()
+                        : true,
+                    });
+                    if (refusal) {
+                      throw new APIError("FORBIDDEN", { message: refusal });
                     }
                     return { data: user };
                   },
@@ -678,23 +784,76 @@ export default createBackendPlugin({
             // tsgo (init() inference); runtime is unaffected. Cast until
             // the better-auth family upgrade lands (see the
             // @better-auth/oauth-provider hold in managed-overrides.json).
-            plugins: [checkstackBridge, ...aiOAuthPlugins] as BetterAuthPlugin[],
+            plugins: [
+              checkstackBridge,
+              // Per-email failure throttle on /sign-in/email, independent of
+              // the (spoofable-by-default) client IP. Shared-DB counter.
+              createEmailSignInThrottlePlugin({
+                isAllowed: (key) => isLoginAllowed({ db: database, key }),
+                recordFailure: async (key) => {
+                  await recordLoginFailure({ db: database, key });
+                },
+                logger,
+              }),
+              ...aiOAuthPlugins,
+            ] as BetterAuthPlugin[],
           };
 
           return betterAuth(authOptions);
         };
 
         // Initialize better-auth
-        auth = await initializeBetterAuth();
+        let currentFingerprint: string | undefined;
+        const rebuildLocal = async ({ force }: { force: boolean }) => {
+          const settings = await loadAuthSettings();
+          const fingerprint = fingerprintOf(settings);
+          if (!force && fingerprint === currentFingerprint) return false;
+          auth = await initializeBetterAuth(settings);
+          currentFingerprint = fingerprint;
+          return true;
+        };
+        await rebuildLocal({ force: true });
 
-        // Reload function for dynamic auth config changes
+        // Reload function for dynamic auth config changes. better-auth is an
+        // in-process object, so a settings change handled by ONE pod must
+        // reach every pod: rebuild here, then broadcast so all other pods
+        // rebuild too (plus the periodic reconcile below as a safety net).
         const reloadAuth = async () => {
           logger.info(
             "[auth-backend] Reloading authentication configuration...",
           );
-          auth = await initializeBetterAuth();
+          await rebuildLocal({ force: true });
           logger.info("[auth-backend] ✅ Authentication reloaded successfully");
+          if (emitHookRef) {
+            try {
+              await emitHookRef(authHooks.authConfigChanged, {
+                originInstanceId: localInstanceId,
+              });
+            } catch (error) {
+              // The periodic reconcile still converges the other pods.
+              logger.warn(
+                `[auth-backend] Failed to broadcast auth config change: ${extractErrorMessage(error)}`,
+              );
+            }
+          }
         };
+        reconcileAuth = async () => {
+          try {
+            if (await rebuildLocal({ force: false })) {
+              logger.info(
+                "[auth-backend] Auth settings changed on another instance - reloaded.",
+              );
+            }
+          } catch (error) {
+            logger.warn(
+              `[auth-backend] Auth settings reconcile failed: ${extractErrorMessage(error)}`,
+            );
+          }
+        };
+        const reconcileTimer = setInterval(() => {
+          void reconcileAuth?.();
+        }, AUTH_SETTINGS_RECONCILE_INTERVAL_MS);
+        reconcileTimer.unref?.();
 
         // IMPORTANT: Seed roles BEFORE syncing access rules so default perms can
         // be assigned. Boot-time seeding lives in access-rule-sync.ts (the one
@@ -724,7 +883,20 @@ export default createBackendPlugin({
         // (state-and-scale §14.5 — never in-memory, so the cap holds across all
         // pods) BEFORE delegating to better-auth. Every other auth route passes
         // straight through.
-        rpc.registerHttpHandler(async (req: Request) => {
+        rpc.registerHttpHandler(async (incoming: Request) => {
+          // Trusted-proxy mode: hand better-auth the resolved client IP in a
+          // header we ALWAYS overwrite (a client-sent value is discarded).
+          let req = incoming;
+          if (trustedProxyHops !== undefined) {
+            const headers = new Headers(incoming.headers);
+            const clientIp = resolveClientIp({
+              headers: incoming.headers,
+              trustedProxyHops,
+            });
+            if (clientIp) headers.set(CLIENT_IP_HEADER, clientIp);
+            else headers.delete(CLIENT_IP_HEADER);
+            req = new Request(incoming, { headers });
+          }
           const url = new URL(req.url);
           if (
             req.method === "POST" &&
@@ -812,9 +984,14 @@ export default createBackendPlugin({
         );
         await pruneQueue.consume(
           async () => {
-            const { deletedCount } = await pruneExpiredBetterAuthRateLimits({
-              db: database as SafeDatabase<typeof schema>,
-            });
+            const sweepDb = database as SafeDatabase<typeof schema>;
+            const { deletedCount: authLimitRows } =
+              await pruneExpiredBetterAuthRateLimits({ db: sweepDb });
+            const { deletedCount: throttleRows } =
+              await pruneExpiredLoginThrottleRows({ db: sweepDb });
+            const { deletedCount: oneTimeIdRows } =
+              await pruneExpiredOneTimeIds({ db: sweepDb });
+            const deletedCount = authLimitRows + throttleRows + oneTimeIdRows;
             if (deletedCount > 0) {
               logger.debug(
                 `[auth-backend] Pruned ${deletedCount} expired rate-limit row(s).`,
@@ -837,7 +1014,18 @@ export default createBackendPlugin({
         logger.debug("✅ Auth Backend initialized.");
       },
       // Phase 3: After all plugins are ready - sync all access rules including defaults
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger, onHook, emitHook }) => {
+        // Enable the cross-pod auth reload broadcast (see `reloadAuth`).
+        emitHookRef = emitHook;
+        onHook(
+          authHooks.authConfigChanged,
+          async ({ originInstanceId }) => {
+            if (originInstanceId === localInstanceId) return;
+            await reconcileAuth?.();
+          },
+          { mode: "broadcast" },
+        );
+
         // `init` (which sets `authCache`) always runs before this phase; assert
         // it so the deregister-cleanup store below has a real cache to invalidate.
         const resolvedAuthCache = authCache;
@@ -937,6 +1125,12 @@ export default createBackendPlugin({
 
 // Re-export utility functions for use by custom auth strategies
 export * from "./utils/auth-error-redirect";
+export {
+  resolveClientIp,
+  trustedProxyHopsFromEnv,
+  parseTrustedProxyHops,
+  TRUSTED_PROXY_HOPS_ENV,
+} from "./client-ip";
 
 // Re-export hooks for cross-plugin communication
 export { authHooks } from "./hooks";

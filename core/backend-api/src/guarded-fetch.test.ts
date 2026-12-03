@@ -168,6 +168,77 @@ describe("createGuardedFetch", () => {
     expect(seen[1]).toEqual({ method: "POST", body: "payload" });
   });
 
+  describe("redirect method rewriting matches native fetch", () => {
+    async function methodsAcross({
+      status,
+      method,
+    }: {
+      status: number;
+      method: string;
+    }) {
+      const seen: { method?: string; body: unknown }[] = [];
+      const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        seen.push({ method: init?.method, body: init?.body });
+        if (String(input).endsWith("/start")) {
+          return new Response(null, {
+            status,
+            headers: { location: "https://allowed.example/final" },
+          });
+        }
+        return new Response("done", { status: 200 });
+      }) as unknown as typeof fetch;
+      const hasBody = method !== "GET" && method !== "HEAD";
+      await guarded(fetchImpl)("https://allowed.example/start", {
+        method,
+        ...(hasBody ? { body: "payload" } : {}),
+      });
+      return seen[1]!;
+    }
+
+    it("rewrites a POST to a bodyless GET on 301 and 302", async () => {
+      for (const status of [301, 302]) {
+        const hop = await methodsAcross({ status, method: "POST" });
+        expect(hop.method).toBe("GET");
+        expect(hop.body).toBeUndefined();
+      }
+    });
+
+    it("keeps HEAD a HEAD on 301 / 302 / 303", async () => {
+      for (const status of [301, 302, 303]) {
+        const hop = await methodsAcross({ status, method: "HEAD" });
+        expect(hop.method).toBe("HEAD");
+      }
+    });
+
+    it("replays a PUT (method + body) on 301 / 302, rewrites it on 303", async () => {
+      for (const status of [301, 302]) {
+        expect(await methodsAcross({ status, method: "PUT" })).toEqual({
+          method: "PUT",
+          body: "payload",
+        });
+      }
+      const hop = await methodsAcross({ status: 303, method: "PUT" });
+      expect(hop.method).toBe("GET");
+      expect(hop.body).toBeUndefined();
+    });
+  });
+
+  it("refuses a redirect to a hex-mapped IPv6 metadata literal", async () => {
+    let hops = 0;
+    const fetchImpl = (async () => {
+      hops++;
+      return new Response(null, {
+        status: 302,
+        headers: { location: "http://[::ffff:169.254.169.254]/latest/meta-data" },
+      });
+    }) as unknown as typeof fetch;
+
+    await expect(
+      guarded(fetchImpl)("https://allowed.example/start"),
+    ).rejects.toBeInstanceOf(GuardedFetchError);
+    expect(hops).toBe(1);
+  });
+
   it("fails clearly on a 307 whose body is a non-replayable stream", async () => {
     const fetchImpl = (async () =>
       new Response(null, {

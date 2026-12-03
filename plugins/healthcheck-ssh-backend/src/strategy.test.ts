@@ -125,6 +125,77 @@ describe("SshHealthCheckStrategy", () => {
     });
   });
 
+  describe("host key fingerprint", () => {
+    const base = {
+      host: "localhost",
+      port: 22,
+      username: "user",
+      password: "secret",
+      timeout: 5000,
+    };
+
+    it("does not pin a host key when unset (stored configs keep working)", async () => {
+      const mockClient = createMockClient();
+      const strategy = new SshHealthCheckStrategy(mockClient);
+      const connected = await strategy.createClient(base);
+      const call = (mockClient.connect as ReturnType<typeof mock>).mock
+        .calls[0]?.[0] as Record<string, unknown>;
+      expect(call.hostKeyFingerprint).toBeUndefined();
+      connected.close();
+    });
+
+    it("passes the parsed fingerprint to the client", async () => {
+      const mockClient = createMockClient();
+      const strategy = new SshHealthCheckStrategy(mockClient);
+      const fp = "SHA256:" + "A".repeat(43);
+      const connected = await strategy.createClient({
+        ...base,
+        hostKeyFingerprint: fp,
+      });
+      expect(mockClient.connect).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hostKeyFingerprint: { algorithm: "sha256", value: "A".repeat(43) },
+        }),
+      );
+      connected.close();
+    });
+
+    it("treats a blank fingerprint as unset", async () => {
+      const mockClient = createMockClient();
+      const strategy = new SshHealthCheckStrategy(mockClient);
+      const connected = await strategy.createClient({
+        ...base,
+        hostKeyFingerprint: "  ",
+      });
+      const call = (mockClient.connect as ReturnType<typeof mock>).mock
+        .calls[0]?.[0] as Record<string, unknown>;
+      expect(call.hostKeyFingerprint).toBeUndefined();
+      connected.close();
+    });
+
+    it("rejects a malformed fingerprint before connecting", async () => {
+      const mockClient = createMockClient();
+      const strategy = new SshHealthCheckStrategy(mockClient);
+      await expect(
+        strategy.createClient({ ...base, hostKeyFingerprint: "garbage" }),
+      ).rejects.toThrow(/Invalid SSH host key fingerprint/);
+      expect(mockClient.connect).not.toHaveBeenCalled();
+    });
+
+    it("forwards the executor abort signal to the client", async () => {
+      const mockClient = createMockClient();
+      const strategy = new SshHealthCheckStrategy(mockClient);
+      const controller = new AbortController();
+      const connected = await strategy.createClient(base, {
+        signal: controller.signal,
+      });
+      expect(mockClient.connect).toHaveBeenCalledWith(
+        expect.objectContaining({ signal: controller.signal }),
+      );
+      connected.close();
+    });
+  });
+
   describe("client.exec", () => {
     it("should execute command successfully", async () => {
       const strategy = new SshHealthCheckStrategy(
