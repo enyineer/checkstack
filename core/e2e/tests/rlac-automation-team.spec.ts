@@ -221,7 +221,7 @@ test("a team with automation-create rights gets the full create flow incl. servi
     await expect(triggerCard.first()).toBeVisible();
     await triggerCard.first().click();
     const triggerSheet = memberPage.getByRole("dialog", { name: "Interval" });
-    const intervalField = triggerSheet.getByLabel("IntervalSeconds");
+    const intervalField = triggerSheet.getByLabel("Interval seconds");
     await expect(intervalField).toBeVisible({ timeout: NAV });
     await intervalField.fill("60");
     // Close the trigger sheet via its Close button (Escape can miss when focus
