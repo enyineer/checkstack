@@ -200,6 +200,37 @@ The **Window metrics** collector exposes, over a window of complete minutes, num
 
 The **Pattern occurrence** collector counts a single chosen pattern over the window and exposes `occurrenceCount` and `minutesSinceLastSeen`, so you can alert on a specific error template appearing (or on a heartbeat pattern going quiet).
 
+### Alert on a message that has not happened yet
+
+The message you most want to alert on is often one you have never seen: a circuit breaker opening, an out-of-memory error, a failover. Mined patterns only exist after a matching line arrives, but a [pattern you define yourself](#defining-your-own-patterns) exists from the moment you save it, so you can build the check today:
+
+1. On the stream's **Patterns** tab, choose **New pattern** and paste a sample line, real or hypothetical. Turn the variable parts into wildcards and keep the words that identify the message. The preview should show 0 matches for a message that has not happened yet.
+2. Create a **Log Stream** health check, pick the stream under General, and add the **Pattern occurrence** collector. Your pattern is listed first, marked **(custom, not seen yet)**.
+3. Add the assertion `occurrenceCount` equals `0`. Assertions describe the healthy state, so the check stays healthy while the message is absent and turns unhealthy in the window where it first appears.
+
+A custom pattern matches a line only when the line has the same number of tokens and every fixed token is equal, after the same masking ingestion applies. Build it from a realistic full line (the first line of the body, unless the stream mines the full body), not from a fragment. Until the pattern first matches, `minutesSinceLastSeen` counts from when you created it.
+
+The AI assistant and MCP clients follow the same path: `logstream.maskLine` turns a sample line into a template, `logstream.testPattern` previews it, `logstream.createPattern` saves it and returns the pattern id, and `healthcheck.propose` drafts the check with that id. For example:
+
+```json
+{
+  "name": "Circuit breaker opened",
+  "strategyId": "logstream.logstream",
+  "config": { "streamId": "<stream id>" },
+  "intervalSeconds": 60,
+  "collectors": [
+    {
+      "id": "circuit-breaker",
+      "collectorId": "logstream.pattern-occurrence",
+      "config": { "patternId": "<id returned by createPattern>" },
+      "assertions": [
+        { "field": "occurrenceCount", "operator": "equals", "value": 0 }
+      ]
+    }
+  ]
+}
+```
+
 The **Pattern metric** collector goes one step further: it asserts on the **numbers inside** a pattern's lines. Every `<*>` wildcard in a template is a variable, and when the values at a position are numeric, Checkstack aggregates them per minute. Pick a pattern, pick which variable to measure (the picker shows recent sample values for each position), and assert on the window's average, minimum, maximum, or sample count. For example, with the pattern:
 
 ```text

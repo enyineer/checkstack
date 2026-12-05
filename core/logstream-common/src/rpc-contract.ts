@@ -382,7 +382,7 @@ export const logstreamContract = {
     ai: {
       effect: "mutate",
       description:
-        "Create a user-authored log pattern (a message template with wildcards) on a stream. Matching lines are then grouped under it. Check a template first with {{tool:logstream.testPattern}}.",
+        "Create a user-authored log pattern (a message template with wildcards) on a stream. Matching lines are then grouped under it. The pattern exists immediately, even if no line has matched yet, so use this to alert on an error that has not happened yet: create the pattern, then reference the returned id as patternId in a pattern-occurrence health check. Build the template with {{tool:logstream.maskLine}} and check it with {{tool:logstream.testPattern}} first.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -460,7 +460,7 @@ export const logstreamContract = {
     ai: {
       effect: "read",
       description:
-        "Dry-run a candidate pattern template against the newest raw lines of a stream and return the match count plus up to three sample lines. Persists nothing; use it before {{tool:logstream.createPattern}}.",
+        "Dry-run a candidate pattern template against the newest raw lines of a stream and return the match count plus up to three sample lines. Persists nothing; use it before {{tool:logstream.createPattern}}. A match count of 0 is expected for a message that has not happened yet.",
     },
     operationType: "query",
     userType: "authenticated",
@@ -480,7 +480,7 @@ export const logstreamContract = {
     ai: {
       effect: "read",
       description:
-        "Convert one raw log line into its pattern template (variable parts replaced by wildcards) using the same masking as ingestion. Persists nothing; use it to seed a template for {{tool:logstream.createPattern}}.",
+        "Convert one raw log line into its pattern template (variable parts replaced by wildcards) using the same masking as ingestion. The line can be hypothetical, such as an error you expect but have not seen. Persists nothing; use it to seed a template for {{tool:logstream.createPattern}}.",
     },
     operationType: "query",
     userType: "authenticated",

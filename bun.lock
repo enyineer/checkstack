@@ -2201,7 +2201,7 @@
     },
     "core/sdk": {
       "name": "@checkstack/sdk",
-      "version": "0.146.0",
+      "version": "0.147.0",
       "dependencies": {
         "@checkstack/announcement-common": "workspace:*",
         "@checkstack/anomaly-common": "workspace:*",
