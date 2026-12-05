@@ -1,7 +1,7 @@
 import { describe, expect, it, mock, beforeEach, type Mock } from "bun:test";
 import { call, implement, ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { autoAuthMiddleware, RpcContext } from "./rpc";
+import { autoAuthMiddleware, isServiceAllowedByScope, RpcContext } from "./rpc";
 import { createMockRpcContext } from "./test-utils";
 import { access, accessPair, proc } from "@checkstack/common";
 
@@ -1694,5 +1694,32 @@ describe("autoAuthMiddleware - anonymous privacy filtering", () => {
       },
     );
     expect(Object.keys(result.bySystem)).toEqual(["sys-public"]);
+  });
+});
+
+describe("isServiceAllowedByScope", () => {
+  it("admits every service when the procedure declares no scope", () => {
+    expect(
+      isServiceAllowedByScope({ pluginId: "anything", serviceScope: undefined }),
+    ).toBe(true);
+    expect(isServiceAllowedByScope({ pluginId: "anything", serviceScope: [] })).toBe(
+      true,
+    );
+  });
+
+  it("matches exact plugin ids", () => {
+    const serviceScope = ["catalog", "notification"];
+    expect(isServiceAllowedByScope({ pluginId: "notification", serviceScope })).toBe(
+      true,
+    );
+    expect(isServiceAllowedByScope({ pluginId: "notifications", serviceScope })).toBe(
+      false,
+    );
+  });
+
+  it("treats a trailing * as a prefix match", () => {
+    const serviceScope = ["auth-*"];
+    expect(isServiceAllowedByScope({ pluginId: "auth-ldap", serviceScope })).toBe(true);
+    expect(isServiceAllowedByScope({ pluginId: "catalog", serviceScope })).toBe(false);
   });
 });

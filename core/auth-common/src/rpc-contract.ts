@@ -510,8 +510,10 @@ export const authContract = {
     userType: "service",
     access: [],
     // Exactly the plugins that resolve user contact details today (auth
-    // strategies, catalog contacts, incident / maintenance notifications).
-    serviceScope: ["auth-*", "catalog", "incident", "maintenance"],
+    // strategies, catalog contacts, incident / maintenance notifications, and
+    // notification itself, which resolves the recipient before every external
+    // delivery). Guarded by notification-backend's get-user-scope test.
+    serviceScope: ["auth-*", "catalog", "incident", "maintenance", "notification"],
   })
     .input(z.object({ userId: z.string() }))
     .output(

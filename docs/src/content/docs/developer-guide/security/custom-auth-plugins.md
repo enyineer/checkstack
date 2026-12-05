@@ -34,8 +34,8 @@ These `AuthApi` service procedures are scoped to `auth-*` plugins:
 | `checkLoginThrottle` / `recordLoginFailure` | Shared per-subject failed-login throttle for strategies that verify passwords themselves. |
 | `consumeOneTimeId` | Atomically mark a one-time id (e.g. an assertion fingerprint) as used until `expiresAt`; returns `firstUse: false` for a replay. |
 
-`getUserById` is additionally callable by `catalog`, `incident` and
-`maintenance`. A typical password-verifying strategy looks like this:
+`getUserById` is additionally callable by `catalog`, `incident`,
+`maintenance` and `notification`. A typical password-verifying strategy looks like this:
 
 ```ts
 const { config, enabled } = await authClient.getOwnStrategyConfig();
