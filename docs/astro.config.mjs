@@ -3,6 +3,23 @@ import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import mermaid from "astro-mermaid";
 import remarkGithubAdmonitions from "remark-github-admonitions-to-directives";
+import starlightLlmsTxt from "starlight-llms-txt";
+
+// Guidance an AI agent reads at the top of /llms.txt before it installs or
+// operates Checkstack for someone. Keep it short and factual; the linked doc
+// sets carry the detail.
+const llmsTxtDetails = `Checkstack is self-hosted. It ships as the container image \`ghcr.io/enyineer/checkstack\` and needs PostgreSQL. Redis is optional (BullMQ queue and distributed cache for multi-pod setups).
+
+Notes for AI agents installing Checkstack for a user:
+
+- Start with the "Installation and operations" set below. Docker Compose is the recommended single-host install; Kubernetes is covered there too.
+- The reference compose file is https://raw.githubusercontent.com/enyineer/checkstack/main/docker-compose.yml. It mounts the seccomp profile \`deploy/seccomp/checkstack-userns.json\` (same repo path) for the script sandbox, so download that file to the same relative path, or keep the compose file's \`security_opt\` settings when writing your own.
+- Pin the image to a released version from https://github.com/enyineer/checkstack/releases. Do not leave \`<version>\` placeholders in files.
+- Generate every secret with a CSPRNG (\`openssl rand -hex 32\` for \`ENCRYPTION_MASTER_KEY\`, \`openssl rand -base64 32\` for \`BETTER_AUTH_SECRET\`, \`openssl rand -hex 24\` for \`POSTGRES_PASSWORD\`). Never invent or reuse example values. Losing \`ENCRYPTION_MASTER_KEY\` makes stored secrets unrecoverable, so tell the user to back it up.
+- \`BASE_URL\` must exactly match the URL the user types in the browser (protocol, host and port). A mismatch is the most common first-run failure.
+- Readiness: \`GET /.checkstack/ready\` returns 200 once all plugins have loaded.
+- The first admin is created by the person who fills in the onboarding form at \`/auth/onboarding\`. Do not fill it in for the user; hand them the URL.
+- After install, an admin can enable the built-in MCP server (Settings -> Authentication -> MCP Server) so an agent can read incidents, health checks and SLOs over OAuth. The MCP surface is read-only; to manage configuration as code, use GitOps (see the "GitOps quickstart" guide).`;
 
 export default defineConfig({
   site: "https://enyineer.github.io",
@@ -41,6 +58,47 @@ export default defineConfig({
         replacesTitle: false,
       },
       favicon: "/favicon.svg",
+      // Machine-readable docs for AI agents (https://llmstxt.org): serves
+      // /checkstack/llms.txt (index), llms-full.txt, llms-small.txt and the
+      // custom sets below, generated from the same content on every build.
+      plugins: [
+        starlightLlmsTxt({
+          projectName: "Checkstack",
+          description:
+            "Self-hosted monitoring platform with a reactive automation engine, dependency-aware SLOs, health checks, incidents, maintenances and status pages.",
+          details: llmsTxtDetails,
+          customSets: [
+            {
+              label: "Installation and operations",
+              description:
+                "installing, configuring, upgrading and troubleshooting a Checkstack deployment",
+              paths: [
+                "user-guide/installation/**",
+                "user-guide/reference/configuration",
+                "user-guide/reference/health-probes",
+                "user-guide/reference/secret-encryption",
+                "user-guide/troubleshooting/**",
+                "user-guide/guides/connect-an-mcp-client",
+                "user-guide/guides/gitops-quickstart",
+              ],
+            },
+            {
+              label: "User guide",
+              description:
+                "concepts, how-to guides and reference for operators using Checkstack",
+              paths: ["user-guide/**"],
+            },
+            {
+              label: "Developer guide",
+              description:
+                "architecture and plugin development for contributors",
+              paths: ["developer-guide/**"],
+            },
+          ],
+          promote: ["index*", "user-guide/installation/**"],
+          demote: ["developer-guide/**"],
+        }),
+      ],
       customCss: ["./src/styles/checkstack.css"],
       social: [
         {
