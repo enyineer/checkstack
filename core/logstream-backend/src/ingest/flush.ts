@@ -81,6 +81,12 @@ export interface FlushPlan {
   eventRows: NewLogEvent[];
   droppedByCap: number;
   worstBand: SeverityBand;
+  /**
+   * Worst band over the lines that count toward ALERTING (i.e. excluding lines
+   * of muted patterns). Drives the health fast-path; `worstBand` (all lines)
+   * stays the volume/activity signal.
+   */
+  alertWorstBand: SeverityBand;
   errorDelta: number;
   linesClassified: number;
   newPatternEvents: RecordImportantEventInput[];
@@ -139,6 +145,7 @@ export async function prepareFlush({
   const traceExtraction = compileTraceExtraction(config.traceExtraction);
 
   let worst: SeverityBand = "trace";
+  let alertWorst: SeverityBand = "trace";
   let errorDelta = 0;
   let maxObservedMs = 0;
   let processed = 0;
@@ -158,7 +165,14 @@ export async function prepareFlush({
     // line band); the source-derived `line.band` is the fallback.
     const band = overrideBands.get(classification.patternId) ?? line.band;
 
-    accumulateSeverity(severityMap, { streamId, bucketStart, band });
+    // A muted pattern's line is still counted (volume, charts, pattern
+    // buckets) but tallied as muted so alerting reads can subtract it.
+    accumulateSeverity(severityMap, {
+      streamId,
+      bucketStart,
+      band,
+      muted: classification.muted,
+    });
     accumulatePattern(patternMap, {
       streamId,
       bucketStart,
@@ -184,8 +198,12 @@ export async function prepareFlush({
     }
 
     worst = worseOf({ a: worst, b: band });
+    if (!classification.muted) alertWorst = worseOf({ a: alertWorst, b: band });
     const rank = SEVERITY_BAND_RANK[band];
-    if (rank >= ERROR_RANK) {
+    // Muted error lines must not trigger the alerting side effects keyed on
+    // `errorDelta` / `affectedErrorMinutes` (fast-path health evaluation, spike
+    // detection) - that is what muting means.
+    if (rank >= ERROR_RANK && !classification.muted) {
       errorDelta += 1;
       affectedErrorMinutes.add(minuteEpoch);
     }
@@ -254,6 +272,7 @@ export async function prepareFlush({
     eventRows,
     droppedByCap,
     worstBand: worst,
+    alertWorstBand: alertWorst,
     errorDelta,
     linesClassified: lines.length,
     newPatternEvents,
@@ -338,6 +357,7 @@ export async function detectSpike({
     from: new Date(now.getTime() - SPIKE_TRAILING_MS),
     to: now,
     grain: "minute",
+    excludeMuted: true,
   });
   const trailingAvg =
     (trailing.error + trailing.fatal) / SPIKE_TRAILING_MINUTES;
@@ -352,6 +372,7 @@ export async function detectSpike({
     from: minuteStart,
     to: new Date(minuteEpoch * 60_000 + 60_000),
     grain: "minute",
+    excludeMuted: true,
   });
   const errorFatal = minuteTotals.error + minuteTotals.fatal;
   if (errorFatal < threshold) return null;
@@ -373,12 +394,22 @@ export async function detectSpike({
 
 function accumulateSeverity(
   map: Map<string, SeverityBucketDelta>,
-  key: { streamId: string; bucketStart: Date; band: SeverityBand },
+  {
+    streamId,
+    bucketStart,
+    band,
+    muted,
+  }: { streamId: string; bucketStart: Date; band: SeverityBand; muted: boolean },
 ): void {
-  const mapKey = `${key.bucketStart.getTime()}|${key.band}`;
+  const mapKey = `${bucketStart.getTime()}|${band}`;
+  const mutedDelta = muted ? 1 : 0;
   const existing = map.get(mapKey);
-  if (existing) existing.count += 1;
-  else map.set(mapKey, { ...key, count: 1 });
+  if (existing) {
+    existing.count += 1;
+    existing.mutedCount = (existing.mutedCount ?? 0) + mutedDelta;
+  } else {
+    map.set(mapKey, { streamId, bucketStart, band, count: 1, mutedCount: mutedDelta });
+  }
 }
 
 function accumulatePattern(

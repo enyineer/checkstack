@@ -29,7 +29,7 @@
 
 import type { IngestedLine, LogStreamConfig } from "@checkstack/logstream-common";
 import type { Logger } from "@checkstack/backend-api";
-import type { DrainEngine } from "../drain/engine";
+import type { DrainEngine, EngineMute } from "../drain/engine";
 import { RawSampler } from "./sampler";
 import { prepareFlush, type FlushPlan } from "./flush";
 
@@ -74,6 +74,13 @@ export interface FlushExecutor {
     streamId: string;
     patternId: string;
     hidden: boolean;
+  }): void;
+
+  /** Set or clear a pattern's alerting mute on the owning tree's engine. Idempotent. */
+  setPatternMute(input: {
+    streamId: string;
+    patternId: string;
+    mute: EngineMute | null;
   }): void;
 
   /**
@@ -153,6 +160,10 @@ export function createInProcessFlushExecutor({
 
     setPatternHidden({ streamId, patternId, hidden }) {
       drain.setPatternHidden({ streamId, patternId, hidden });
+    },
+
+    setPatternMute({ streamId, patternId, mute }) {
+      drain.setPatternMute({ streamId, patternId, mute });
     },
 
     // The in-process tree lives for the pod's lifetime and is never reset, so

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 import { SEVERITY_BANDS } from "./severity";
 import { assessRegexSafety } from "./regex-safety";
+import { PatternMuteSchema } from "./pattern-mute";
 
 /**
  * Upper bound (characters) on a raw log line / pattern template carried in a
@@ -422,6 +423,13 @@ export const LogPatternSchema = z.object({
    * `log_events` rows and it is excluded from pattern listings by default.
    */
   hidden: z.boolean(),
+  /**
+   * The ACTIVE mute, or null when the pattern alerts normally (never muted,
+   * unmuted, or the mute's expiry has passed). A muted pattern is still stored,
+   * counted and listed; its lines only stop counting toward alerting (see
+   * `./pattern-mute`).
+   */
+  mute: PatternMuteSchema.nullable(),
 });
 export type LogPattern = z.infer<typeof LogPatternSchema>;
 

@@ -70,3 +70,77 @@ export function projectLogEventsForModel(output: unknown): unknown {
   // it is an opaque handle the model cannot usefully act on).
   return { events, returned: events.length };
 }
+
+/** A pattern as `listPatterns` returns it (only the fields we read). */
+const PatternShape = z.object({
+  id: z.string(),
+  template: z.string(),
+  totalCount: z.number(),
+  band: SeverityBandSchema,
+  origin: z.string(),
+  hidden: z.boolean(),
+  lastSeenAt: z.union([z.date(), z.string()]),
+  mute: z
+    .object({
+      mutedAt: z.union([z.date(), z.string()]),
+      mutedBy: z.object({ id: z.string(), name: z.string().optional() }),
+      reason: z.string().nullable(),
+      until: z.union([z.date(), z.string()]).nullable(),
+    })
+    .nullable(),
+});
+
+/** Max template characters kept per pattern in the lean projection. */
+const MAX_TEMPLATE_CHARS = 300;
+
+const toIso = (value: Date | string): string =>
+  value instanceof Date ? value.toISOString() : value;
+
+/** Compact pattern: identity, template, volume, severity and mute state. */
+export interface LeanLogPattern {
+  id: string;
+  template: string;
+  totalCount: number;
+  band: z.infer<typeof SeverityBandSchema>;
+  origin: string;
+  lastSeenAt: string;
+  hidden?: true;
+  mute?: {
+    mutedAt: string;
+    mutedBy: string;
+    reason?: string;
+    until?: string;
+  };
+}
+
+/**
+ * Project a `listPatterns` result into the lean per-pattern shape for the
+ * `logstream.listPatterns` tool: drops the (up to 2 KB) `sampleBody` and
+ * internal fields, clamps the template, and flattens the mute record to what a
+ * "what is muted, by whom, why, until when" answer needs. Defensive like
+ * {@link projectLogEventsForModel}: an unexpected shape passes through.
+ */
+export function projectPatternsForModel(output: unknown): unknown {
+  const parsed = z.array(PatternShape).safeParse(output);
+  if (!parsed.success) return output;
+  const patterns: LeanLogPattern[] = parsed.data.map((p) => ({
+    id: p.id,
+    template: p.template.slice(0, MAX_TEMPLATE_CHARS),
+    totalCount: p.totalCount,
+    band: p.band,
+    origin: p.origin,
+    lastSeenAt: toIso(p.lastSeenAt),
+    ...(p.hidden ? { hidden: true as const } : {}),
+    ...(p.mute
+      ? {
+          mute: {
+            mutedAt: toIso(p.mute.mutedAt),
+            mutedBy: p.mute.mutedBy.name ?? p.mute.mutedBy.id,
+            ...(p.mute.reason ? { reason: p.mute.reason } : {}),
+            ...(p.mute.until ? { until: toIso(p.mute.until) } : {}),
+          },
+        }
+      : {}),
+  }));
+  return { patterns, returned: patterns.length };
+}

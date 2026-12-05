@@ -2,6 +2,7 @@ import { implement } from "@orpc/server";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
+  resolveActor,
   type RpcContext,
 } from "@checkstack/backend-api";
 import { logstreamContract } from "@checkstack/logstream-common";
@@ -96,6 +97,10 @@ export function createLogstreamRouter({
 
     setPatternHidden: os.setPatternHidden.handler(async ({ input }) =>
       service.setPatternHidden(input),
+    ),
+
+    setPatternMuted: os.setPatternMuted.handler(async ({ input, context }) =>
+      service.setPatternMuted(input, { actor: resolveActor(context.user) }),
     ),
 
     testPattern: os.testPattern.handler(async ({ input }) =>

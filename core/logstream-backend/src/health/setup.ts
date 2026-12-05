@@ -38,7 +38,8 @@ import {
 /**
  * Post-commit summary the ingest flush hands to the health fast-path. When
  * `worstBand >= error`, the health integration enqueues a debounced one-off
- * evaluation for every assignment referencing the stream (plan §7).
+ * evaluation for every assignment referencing the stream (plan §7). Both
+ * fields EXCLUDE lines of muted patterns (they are alerting signals).
  */
 export interface IngestFlushInfo {
   streamId: string;

@@ -1,5 +1,10 @@
 import { describe, it, expect } from "bun:test";
-import { projectLogEventsForModel, type LeanLogEvent } from "./ai-projections";
+import {
+  projectLogEventsForModel,
+  projectPatternsForModel,
+  type LeanLogEvent,
+  type LeanLogPattern,
+} from "./ai-projections";
 
 const fullEvent = (over: Record<string, unknown> = {}) => ({
   id: "42",
@@ -78,5 +83,64 @@ describe("projectLogEventsForModel", () => {
   it("returns the output unchanged when the shape does not match (defensive)", () => {
     const weird = { totallyDifferent: true };
     expect(projectLogEventsForModel(weird)).toBe(weird);
+  });
+});
+
+describe("projectPatternsForModel", () => {
+  const pattern = (over: Record<string, unknown> = {}) => ({
+    id: "pat-1",
+    streamId: "stream-1",
+    template: "retry <*> failed",
+    tokenCount: 3,
+    firstSeenAt: new Date("2026-07-01T00:00:00.000Z"),
+    lastSeenAt: new Date("2026-07-14T10:00:00.000Z"),
+    sampleBody: "x".repeat(2048),
+    totalCount: 1200,
+    severityMax: 17,
+    band: "error" as const,
+    origin: "mined",
+    hidden: false,
+    mute: null,
+    ...over,
+  });
+
+  it("drops the sample body and flattens an active mute", () => {
+    const out = projectPatternsForModel([
+      pattern(),
+      pattern({
+        id: "pat-2",
+        hidden: true,
+        mute: {
+          mutedAt: new Date("2026-07-10T00:00:00.000Z"),
+          mutedBy: { type: "user", id: "u1", name: "Ada" },
+          reason: "noisy retry",
+          until: new Date("2026-07-17T00:00:00.000Z"),
+        },
+      }),
+    ]) as { patterns: LeanLogPattern[]; returned: number };
+
+    expect(out.returned).toBe(2);
+    expect(out.patterns[0]).toEqual({
+      id: "pat-1",
+      template: "retry <*> failed",
+      totalCount: 1200,
+      band: "error",
+      origin: "mined",
+      lastSeenAt: "2026-07-14T10:00:00.000Z",
+    });
+    expect(out.patterns[1]).toMatchObject({
+      hidden: true,
+      mute: {
+        mutedAt: "2026-07-10T00:00:00.000Z",
+        mutedBy: "Ada",
+        reason: "noisy retry",
+        until: "2026-07-17T00:00:00.000Z",
+      },
+    });
+  });
+
+  it("passes an unexpected shape through unchanged", () => {
+    const weird = { notAList: true };
+    expect(projectPatternsForModel(weird)).toBe(weird);
   });
 });

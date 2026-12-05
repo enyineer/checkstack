@@ -12,6 +12,7 @@ import {
   telemetrySourceLifecycleRef,
 } from "@checkstack/telemetry-backend";
 import {
+  aiToolExtensionPoint,
   aiToolProjectionExtensionPoint,
   deferredProjectionExecute,
 } from "@checkstack/ai-backend";
@@ -20,7 +21,11 @@ import {
   logstreamAccessRules,
   logstreamContract,
 } from "@checkstack/logstream-common";
-import { projectLogEventsForModel } from "./ai-projections";
+import {
+  projectLogEventsForModel,
+  projectPatternsForModel,
+} from "./ai-projections";
+import { createSetPatternMutedTool } from "./ai/set-pattern-muted-tool";
 import { eq, inArray } from "drizzle-orm";
 import * as schema from "./schema";
 import { createStorage } from "./storage";
@@ -322,6 +327,35 @@ export default createBackendPlugin({
           effect: "read",
           execute: deferredProjectionExecute,
         });
+
+        // A stream's patterns (Drain templates), incl. their hidden flag and
+        // active alerting mute (who / when / why / until), so the model can
+        // answer "what is muted and why" and find a patternId to mute.
+        aiProjection.expose({
+          procedure: logstreamContract.listPatterns,
+          sourcePluginMetadata: pluginMetadata,
+          procedureKey: "listPatterns",
+          name: "logstream.listPatterns",
+          description:
+            "List a log stream's patterns (recurring message templates) by " +
+            "`streamId`, with occurrence counts, the worst severity seen, " +
+            "and each pattern's alerting `mute` (null when it alerts " +
+            "normally). Set `includeHidden` to also list hidden patterns, " +
+            "`orderBy: totalCount` for the noisiest first. Resolve a stream " +
+            "NAME with logstream.listStreams first. Read-only.",
+          effect: "read",
+          execute: deferredProjectionExecute,
+          // Lean shape: drop the (up to 2 KB) sample bodies, keep identity,
+          // volume, severity and the flattened mute record.
+          projectResult: projectPatternsForModel,
+        });
+
+        // Mute / unmute a pattern for alerting (propose/apply, `mutate`).
+        // Hand-authored (not a projection) so the model passes a relative
+        // `muteForHours` instead of an absolute timestamp.
+        env
+          .getExtensionPoint(aiToolExtensionPoint)
+          .registerTool(createSetPatternMutedTool(), pluginMetadata);
 
         startMaintenance = health.startMaintenance;
 

@@ -24,6 +24,7 @@ function mockDrain(): DrainEngine {
       severityNumber: 9,
       wildcardValues: [],
       hidden: false,
+      muted: false,
     }),
     pendingPatternUpserts: () => pending.splice(0),
     hydrateStream: async () => {},
@@ -31,6 +32,7 @@ function mockDrain(): DrainEngine {
     removeUserPattern: () => {},
     setProtectedPatterns: () => {},
     setPatternHidden: () => {},
+    setPatternMute: () => {},
   };
 }
 

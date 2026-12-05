@@ -42,6 +42,7 @@ function mockDrain(): DrainEngine {
       severityNumber: 9,
       wildcardValues: [],
       hidden: false,
+      muted: false,
     }),
     pendingPatternUpserts: () => pending.splice(0),
     hydrateStream: async () => {},
@@ -49,6 +50,7 @@ function mockDrain(): DrainEngine {
     removeUserPattern: () => {},
     setProtectedPatterns: () => {},
     setPatternHidden: () => {},
+    setPatternMute: () => {},
   };
 }
 
@@ -395,6 +397,7 @@ describe("createIngestPipeline - protected pattern refresh", () => {
         protectedCalls.push({ streamId: input.streamId, patternIds: input.patternIds });
       },
       setPatternHidden: inner.setPatternHidden,
+      setPatternMute: inner.setPatternMute,
       protectionEpoch: () => epoch,
       stop: inner.stop,
     };

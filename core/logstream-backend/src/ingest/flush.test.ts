@@ -35,6 +35,7 @@ function mockDrain(wildcards?: (body: string) => string[]): DrainEngine {
   const seen = new Set<string>();
   const pending: PatternUpsert[] = [];
   const hiddenIds = new Set<string>();
+  const mutedIds = new Set<string>();
   return {
     classify({ streamId, body, severityNumber, at }) {
       const template = body.replace(/\d+/g, "<*>");
@@ -62,6 +63,7 @@ function mockDrain(wildcards?: (body: string) => string[]): DrainEngine {
         severityNumber,
         wildcardValues: wildcards ? wildcards(body) : [],
         hidden: hiddenIds.has(patternId),
+        muted: mutedIds.has(patternId),
       };
     },
     pendingPatternUpserts() {
@@ -78,6 +80,10 @@ function mockDrain(wildcards?: (body: string) => string[]): DrainEngine {
     setPatternHidden({ patternId, hidden }) {
       if (hidden) hiddenIds.add(patternId);
       else hiddenIds.delete(patternId);
+    },
+    setPatternMute({ patternId, mute }) {
+      if (mute) mutedIds.add(patternId);
+      else mutedIds.delete(patternId);
     },
   };
 }
@@ -419,6 +425,7 @@ describe("writeFlush", () => {
     eventRows: [],
     droppedByCap: 0,
     worstBand: "info",
+    alertWorstBand: "info",
     errorDelta: 0,
     linesClassified: 1,
     newPatternEvents: [],
@@ -451,6 +458,7 @@ describe("detectSpike (post-commit read)", () => {
     eventRows: [],
     droppedByCap: 0,
     worstBand: "info",
+    alertWorstBand: "info",
     errorDelta: 0,
     linesClassified: 1,
     newPatternEvents: [],
@@ -601,5 +609,81 @@ describe("prepareFlush - hidden patterns", () => {
       flushIntervalMs: 500,
     });
     expect(plan.eventRows).toHaveLength(1);
+  });
+});
+
+describe("prepareFlush - muted patterns", () => {
+  const RETRY = "p:retry <*> failed";
+
+  async function flushWith(drain: DrainEngine) {
+    return prepareFlush({
+      streamId: "s1",
+      lines: [
+        line("error", "retry 1 failed"),
+        line("error", "retry 2 failed"),
+        line("error", "boom"),
+        line("info", "retry 3 failed"),
+      ],
+      drain,
+      sampler: new RawSampler(() => 1),
+      config: DEFAULT_LOG_STREAM_CONFIG,
+      now: new Date(100 * 60_000),
+      flushIntervalMs: 500,
+    });
+  }
+
+  it("still stores and counts muted lines, tallying them as muted", async () => {
+    const drain = mockDrain();
+    drain.setPatternMute({ streamId: "s1", patternId: RETRY, mute: { untilMs: null } });
+    const plan = await flushWith(drain);
+
+    // Raw store: every line is kept (muting never drops raw lines).
+    expect(plan.eventRows).toHaveLength(4);
+    expect(plan.eventRows.filter((r) => r.patternId === RETRY)).toHaveLength(3);
+
+    // Volume counts include the muted lines; the muted subset is tallied.
+    const error = plan.severityDeltas.find((d) => d.band === "error");
+    expect(error?.count).toBe(3);
+    expect(error?.mutedCount).toBe(2);
+    const info = plan.severityDeltas.find((d) => d.band === "info");
+    expect(info?.count).toBe(1);
+    expect(info?.mutedCount).toBe(1);
+
+    // The pattern itself keeps counting (it stays visible + countable).
+    expect(plan.patternDeltas.find((d) => d.patternId === RETRY)?.count).toBe(3);
+
+    // Alerting triggers ignore the muted error lines: only "boom" counts.
+    expect(plan.errorDelta).toBe(1);
+    expect(plan.alertWorstBand).toBe("error");
+  });
+
+  it("does not trigger error side effects when every error line is muted", async () => {
+    const drain = mockDrain();
+    drain.setPatternMute({ streamId: "s1", patternId: RETRY, mute: { untilMs: null } });
+    const plan = await prepareFlush({
+      streamId: "s1",
+      lines: [line("error", "retry 1 failed"), line("error", "retry 2 failed")],
+      drain,
+      sampler: new RawSampler(() => 1),
+      config: DEFAULT_LOG_STREAM_CONFIG,
+      now: new Date(100 * 60_000),
+      flushIntervalMs: 500,
+    });
+    expect(plan.errorDelta).toBe(0);
+    expect(plan.affectedErrorMinutes).toEqual([]);
+    // The activity signal still sees the errors; the fast-path view does not.
+    expect(plan.worstBand).toBe("error");
+    expect(plan.alertWorstBand).toBe("trace");
+  });
+
+  it("counts the pattern toward alerting again after an unmute", async () => {
+    const drain = mockDrain();
+    drain.setPatternMute({ streamId: "s1", patternId: RETRY, mute: { untilMs: null } });
+    drain.setPatternMute({ streamId: "s1", patternId: RETRY, mute: null });
+    const plan = await flushWith(drain);
+    const error = plan.severityDeltas.find((d) => d.band === "error");
+    expect(error?.count).toBe(3);
+    expect(error?.mutedCount).toBe(0);
+    expect(plan.errorDelta).toBe(3);
   });
 });

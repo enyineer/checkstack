@@ -82,6 +82,64 @@ To unhide, open the Patterns tab and use **Show hidden**; unhiding resumes raw
 line storage from that moment on (lines matched while hidden are gone - only
 their counts remain).
 
+### Muting patterns
+
+Some patterns are real errors you already know about - a retry loop that logs
+`error` on every attempt while a fix is on its way, a dependency that is noisy
+but harmless. You still want those lines, but you don't want them to page you.
+**Mute** such a pattern (mined or user-authored) from the Patterns tab with the
+bell icon. A muted pattern:
+
+- Is still **stored**: its raw lines are kept and searchable in the explorer,
+  exactly like any other line.
+- Is still **counted and visible**: it keeps its own occurrence counters and
+  charts, stays in every listing, and carries a **Muted** badge. Hover the badge
+  to see who muted it, when, until when, and why.
+- **Stops counting toward alerting**: its lines are excluded from the
+  Window metrics collector (`errorCount`, `fatalCount`, `errorRatePerMinute`,
+  `totalCount` and the other severity counts), so assertions and anomaly
+  detection on those fields ignore them. Its error lines no longer trigger the
+  error fast-path or the **Spike** important event.
+
+When you mute, you can add a reason (for example the ticket that tracks the
+fix) and pick a duration: until you unmute it, or for 1 hour, 24 hours, 7 days
+or 30 days. A timed mute ends on its own; nobody has to remember to unmute.
+
+Muting works from the moment you mute until the moment you unmute (or the mute
+expires). It never rewrites history: lines that arrived while the pattern was
+muted stay excluded from the error metrics, and lines that arrived before you
+muted stay counted. After an unmute, new lines count toward alerting again
+immediately.
+
+> [!NOTE]
+> A health check that watches **this exact pattern** (a **Pattern occurrence**
+> or **Pattern metric** check) keeps evaluating and alerting while the pattern
+> is muted. Such a check is an explicit decision to watch that pattern, so a
+> mute aimed at stream-wide noise does not silence it. When you mute a pattern
+> that checks reference, Checkstack names those checks in a warning so you can
+> pause or adjust them if you want them quiet too.
+
+#### Mute or hide?
+
+| | Mute | Hide |
+|---|---|---|
+| Raw lines stored | Yes | No |
+| Counted in volume, charts and pattern counters | Yes | Yes |
+| Counted in error metrics, error rate, anomaly detection | No | Yes |
+| Triggers the error fast-path and spike events | No | Yes |
+| Listed in the Patterns tab and pickers | Yes, with a **Muted** badge | Only with **Show hidden** |
+| Can expire on its own | Yes | No |
+
+Use **mute** for known errors you want to keep investigating but not be paged
+for. Use **hide** for noise you want neither to store nor to see, while still
+counting it toward every metric.
+
+You can mute and unmute patterns from the Patterns tab, through the API
+(`setPatternMuted`), or by asking the AI assistant (the `logstream.setPatternMuted`
+tool, which always asks for approval unless the conversation runs in auto
+mode). Log patterns are not GitOps-managed, so there is no YAML for mutes.
+Muting needs the same permission as hiding: **manage** on the stream.
+
 ### Patterns your checks depend on are safe
 
 Any pattern referenced by a health check - user-defined or mined - is protected. It is never removed by retention while the reference exists, and it keeps its identity under memory pressure, so a check watching a pattern cannot silently start reading zero because the pattern was cleaned up behind its back.
@@ -107,7 +165,7 @@ A source token authorizes ingest to exactly the streams the source is bound to a
 
 A log stream becomes monitored when you attach a **Log Stream** health check to a system and assert on its metrics. This check probes nothing. On each interval it reads the stream's pre-aggregated buckets over a window and emits one normal health-check run, so the full pipeline (assertions, state thresholds, anomaly detection, incidents, status pages) works exactly as it does for any other check.
 
-The **Window metrics** collector exposes, over a window of complete minutes, numeric assertable fields including `totalCount`, `fatalCount`, `errorCount`, `warnCount`, `infoCount`, `debugCount`, `errorRatePerMinute`, `secondsSinceLastLog`, `newPatternCount`, and `distinctPatternCount`. You build assertions on these the same way you would on any collector, for example:
+The **Window metrics** collector exposes, over a window of complete minutes, numeric assertable fields including `totalCount`, `fatalCount`, `errorCount`, `warnCount`, `infoCount`, `debugCount`, `errorRatePerMinute`, `secondsSinceLastLog`, `newPatternCount`, and `distinctPatternCount`. The severity counts and the error rate leave out lines of [muted patterns](#muting-patterns). You build assertions on these the same way you would on any collector, for example:
 
 - `errorCount` greater than or equal to `5` over the window.
 - `errorRatePerMinute` greater than `2`.

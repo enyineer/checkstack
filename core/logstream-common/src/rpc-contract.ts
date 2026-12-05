@@ -41,6 +41,10 @@ import {
   StreamForPickerSchema,
   ListStreamSummariesResultSchema,
 } from "./schemas";
+import {
+  SetPatternMutedSchema,
+  SetPatternMutedResultSchema,
+} from "./pattern-mute";
 
 /**
  * Log stream RPC contract (oRPC contract-first). Every write proc declares
@@ -315,6 +319,24 @@ export const logstreamContract = {
   })
     .input(SetPatternHiddenSchema)
     .output(LogPatternSchema),
+
+  /**
+   * Mute or unmute a pattern (mined or user-authored) for alerting. Gated by
+   * `manage` on the owning stream, exactly like hiding. A muted pattern is
+   * still stored, counted and listed, but its lines stop counting toward the
+   * stream-wide alerting signals (window-metrics severity counts and error
+   * rate, error-spike events, the error-triggered fast-path evaluation).
+   * Records who muted it, when, an optional reason and an optional expiry.
+   * Forward-only: already-recorded counts are never rewritten.
+   */
+  setPatternMuted: proc({
+    operationType: "mutation",
+    userType: "authenticated",
+    access: [logstreamAccess.manage],
+    instanceAccess: { idParam: "streamId" },
+  })
+    .input(SetPatternMutedSchema)
+    .output(SetPatternMutedResultSchema),
 
   /**
    * Dry-run a candidate template against the newest raw lines (read-gated on the
