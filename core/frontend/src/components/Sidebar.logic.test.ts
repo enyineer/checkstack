@@ -268,6 +268,14 @@ describe("selectActiveNavPath", () => {
     expect(selectActiveNavPath({ pathname: "/slo/config/abc", navPaths })).toBe("/slo/");
   });
 
+  test("keeps Catalog active on catalog management and system detail pages", () => {
+    // The catalog has ONE sidebar entry; its management page and each system's
+    // detail page are reached from it and must keep it highlighted.
+    const paths = [...navPaths, "/catalog/"];
+    expect(selectActiveNavPath({ pathname: "/catalog/config", navPaths: paths })).toBe("/catalog/");
+    expect(selectActiveNavPath({ pathname: "/catalog/system/abc", navPaths: paths })).toBe("/catalog/");
+  });
+
   test("prefers the most specific matching entry", () => {
     expect(selectActiveNavPath({ pathname: "/ai/memories", navPaths })).toBe("/ai/memories");
     expect(selectActiveNavPath({ pathname: "/ai/chat/1", navPaths })).toBe("/ai/");

@@ -1,0 +1,70 @@
+import { describe, expect, test } from "bun:test";
+import {
+  catalogManageHref,
+  resolveCatalogEntryActions,
+} from "./catalog-entry-points.logic";
+
+describe("catalogManageHref", () => {
+  test("defaults to the plain management page", () => {
+    expect(catalogManageHref()).toBe("/catalog/config");
+    expect(catalogManageHref({ intent: "browse" })).toBe("/catalog/config");
+  });
+
+  test("create intent opens the add-system editor via ?action=create", () => {
+    expect(catalogManageHref({ intent: "create" })).toBe(
+      "/catalog/config?action=create",
+    );
+  });
+});
+
+describe("resolveCatalogEntryActions", () => {
+  test("global or team manager without create capability gets Manage only", () => {
+    expect(
+      resolveCatalogEntryActions({
+        canAccessManagement: true,
+        canCreateSystem: false,
+        loading: false,
+      }),
+    ).toEqual({ showManage: true, showCreate: false });
+  });
+
+  test("a creator gets both Manage and Add system", () => {
+    expect(
+      resolveCatalogEntryActions({
+        canAccessManagement: true,
+        canCreateSystem: true,
+        loading: false,
+      }),
+    ).toEqual({ showManage: true, showCreate: true });
+  });
+
+  test("a team creator who owns no system yet still reaches the management page", () => {
+    expect(
+      resolveCatalogEntryActions({
+        canAccessManagement: false,
+        canCreateSystem: true,
+        loading: false,
+      }),
+    ).toEqual({ showManage: true, showCreate: true });
+  });
+
+  test("a read-only viewer gets nothing", () => {
+    expect(
+      resolveCatalogEntryActions({
+        canAccessManagement: false,
+        canCreateSystem: false,
+        loading: false,
+      }),
+    ).toEqual({ showManage: false, showCreate: false });
+  });
+
+  test("shows nothing while access is loading", () => {
+    expect(
+      resolveCatalogEntryActions({
+        canAccessManagement: true,
+        canCreateSystem: true,
+        loading: true,
+      }),
+    ).toEqual({ showManage: false, showCreate: false });
+  });
+});

@@ -145,7 +145,20 @@ Every part of the view state lives in the URL, so a filtered, searched view is a
 
 opens the catalog pre-filtered to the Payments group, searching for "checkout", in compact density. Open or closed group sections are captured in the link too, so a teammate opening it sees exactly what you see.
 
-Managers see a **Manage catalog** link in the header that jumps to the management page below.
+## Where to edit the catalog
+
+You don't need to hunt for the management page. If you can edit at least one system, through a global rule or a team grant, Checkstack shows you these entry points:
+
+- **Catalog page header.** A **Manage catalog** button opens the management page. If you can also create systems, an **Add system** button opens it with the create dialog already open.
+- **Dashboard.** The **System health** section shows **Manage catalog** next to **View catalog**. On an empty install, **Add your first system** takes you straight to the create dialog.
+- **System detail page.** If you can edit that system, an **Edit system** button in the header changes its name, description, and custom fields in place. Systems managed by GitOps don't show it, because they are edited in Git.
+
+Read-only viewers see none of these buttons. To get edit access to a team's systems, ask a team admin for a grant (see [Teams and access](/checkstack/user-guide/concepts/teams-and-access/)).
+
+```text
+/catalog/config                 # Manage catalog
+/catalog/config?action=create   # Add system (create dialog opens on load)
+```
 
 ## UI tour
 
@@ -155,7 +168,7 @@ Managers see a **Manage catalog** link in the header that jumps to the managemen
 | **Catalog -> Systems** | Create, edit, and delete systems. The **Edit** dialog carries a system's name, description, and custom fields; attach environments from the row's environment chips. |
 | **Catalog -> Groups** | Create groups, drag systems in and out. |
 | **Catalog -> Dependencies** | Visual graph editor. Click a system to connect it to another. |
-| **System detail page** | See attached health checks and recent runs, and - if you can manage the system - set its contacts, hotlinks, dependencies, and team access, plus see the systems that depend on it. |
+| **System detail page** | See attached health checks and recent runs, and - if you can manage the system - edit its name, description, and custom fields (**Edit system**), set its contacts, hotlinks, dependencies, and team access, plus see the systems that depend on it. |
 
 ## Where this maps in the data model
 

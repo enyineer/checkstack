@@ -8,6 +8,10 @@ import {
   accessApiRef,
 } from "@checkstack/frontend-api";
 import {
+  useCatalogEntryActions,
+  catalogManageHref,
+} from "@checkstack/catalog-frontend";
+import {
   CatalogApi,
   catalogAccess,
   catalogRoutes,
@@ -25,7 +29,14 @@ import {
   cn,
   usePerformance,
 } from "@checkstack/ui";
-import { LayoutGrid, Server, Activity, ArrowRight, ShieldCheck } from "lucide-react";
+import {
+  LayoutGrid,
+  Server,
+  Activity,
+  ArrowRight,
+  Pencil,
+  ShieldCheck,
+} from "lucide-react";
 import { FleetHealthHeader } from "./FleetHealthHeader";
 import { ProblemSystemCard } from "./ProblemSystemCard";
 import { DashboardAllClear } from "./DashboardAllClear";
@@ -68,9 +79,9 @@ export const DashboardSystemHealthSection: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   const navigate = useNavigate();
   const accessApi = useApi(accessApiRef);
-  const { allowed: canManageCatalog } = accessApi.useAccess(
-    catalogAccess.system.manage,
-  );
+  // Team-aware: a team that manages (or may create) systems sees the catalog
+  // edit entry points too, not only holders of the global manage rule.
+  const { showManage, showCreate } = useCatalogEntryActions();
   const { allowed: canViewCatalog } = accessApi.useAccess(
     catalogAccess.system.read,
   );
@@ -211,14 +222,12 @@ export const DashboardSystemHealthSection: React.FC = () => {
             "Attach health checks so the dashboard surfaces issues the moment they appear.",
           ]}
           actions={
-            canManageCatalog ? (
+            showCreate ? (
               <Button
-                onClick={() =>
-                  navigate(resolveRoute(catalogRoutes.routes.config))
-                }
+                onClick={() => navigate(catalogManageHref({ intent: "create" }))}
               >
                 <LayoutGrid className="w-4 h-4 mr-2" />
-                Open Catalog
+                Add your first system
               </Button>
             ) : undefined
           }
@@ -295,17 +304,29 @@ export const DashboardSystemHealthSection: React.FC = () => {
           title="System health"
           icon={<Activity className="h-5 w-5" />}
           actions={
-            systemsCount > 0 && canViewCatalog ? (
-              <Link
-                to={catalogHref}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline",
-                  !isLowPower && "transition-colors",
+            systemsCount > 0 && (canViewCatalog || showManage) ? (
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {canViewCatalog && (
+                  <Link
+                    to={catalogHref}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline",
+                      !isLowPower && "transition-colors",
+                    )}
+                  >
+                    View catalog
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
                 )}
-              >
-                View catalog
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+                {showManage && (
+                  <Button asChild size="sm" variant="outline">
+                    <Link to={catalogManageHref()}>
+                      <Pencil className="h-4 w-4 mr-2" />
+                      Manage catalog
+                    </Link>
+                  </Button>
+                )}
+              </div>
             ) : undefined
           }
         />

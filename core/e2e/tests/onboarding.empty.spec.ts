@@ -38,12 +38,30 @@ test.describe("Catalog (empty state)", () => {
       page.getByText("No systems in the catalog yet"),
     ).toBeVisible();
 
-    // The empty state offers a CTA into catalog management.
+    // The empty state offers a CTA into catalog management that opens the
+    // add-system editor directly.
     const addFirst = page.getByRole("link", {
       name: "Add your first system",
     });
     await expect(addFirst).toBeVisible();
-    await expect(addFirst).toHaveAttribute("href", "/catalog/config");
+    await expect(addFirst).toHaveAttribute(
+      "href",
+      "/catalog/config?action=create",
+    );
+
+    // The header carries prominent edit entry points for managers.
+    await expect(
+      page.getByRole("link", { name: "Manage catalog" }),
+    ).toHaveAttribute("href", "/catalog/config");
+    await expect(
+      page.getByRole("link", { name: "Add system", exact: true }),
+    ).toHaveAttribute("href", "/catalog/config?action=create");
+
+    // Following the CTA lands on management with the create dialog open.
+    await addFirst.click();
+    await expect(
+      page.getByRole("dialog").getByRole("heading", { name: "Create System" }),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
   });
 
   test("management page shows empty systems and groups states", async ({
