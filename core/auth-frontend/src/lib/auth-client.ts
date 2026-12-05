@@ -1,4 +1,5 @@
 import { createAuthClient } from "better-auth/react";
+import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { getCachedRuntimeConfig } from "@checkstack/frontend-api";
 
 // Cache for lazy-initialized client
@@ -28,6 +29,11 @@ export function getAuthClientLazy(): ReturnType<typeof createAuthClient> {
     cachedClient = createAuthClient({
       baseURL: baseUrl,
       basePath: "/api/auth",
+      // While the page carries a signed OAuth authorization query (login or
+      // consent step of an MCP client's OAuth flow), attach it as
+      // `oauth_query` to POSTs so the server resumes that authorization. A
+      // no-op on every other page.
+      plugins: [oauthProviderClient()],
     });
   }
 

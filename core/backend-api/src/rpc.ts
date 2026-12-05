@@ -1499,6 +1499,23 @@ export interface RpcService {
     handler: (req: Request) => Promise<Response>,
     path?: string,
   ): void;
+
+  /**
+   * Registers a raw HTTP handler at the instance ROOT, under `/.well-known/`.
+   * Unlike {@link registerHttpHandler} the path is NOT prefixed with the
+   * plugin id: it serves `/.well-known/{path}` and its path-suffixed variants
+   * (`/.well-known/{path}/...`), which is where standards-mandated discovery
+   * documents must live (RFC 8414 OAuth AS metadata, RFC 9728 protected
+   * resource metadata, OIDC discovery). The handler receives the original
+   * request (unmodified URL). Never served on custom public-domain hosts.
+   * Use ONLY for such discovery documents.
+   * @param handler - The HTTP request handler
+   * @param path - Path relative to `/.well-known/`, e.g. `"oauth-protected-resource"`
+   */
+  registerWellKnownHandler(
+    handler: (req: Request) => Promise<Response>,
+    path: string,
+  ): void;
 }
 
 export { z as zod } from "zod";

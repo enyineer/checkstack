@@ -1,4 +1,5 @@
 import { mcp } from "@better-auth/mcp";
+import { buildMcpProviderOptions } from "./mcp-provider-options";
 import { betterAuth } from "better-auth";
 import type { BetterAuthPlugin } from "better-auth/types";
 import * as socialProviderFactories from "better-auth/social-providers";
@@ -89,6 +90,16 @@ import { selfServiceUserCreationRefusal } from "./user-create-guard";
 // brute-force key forever. We schedule a recurring queue job (work-queue
 // consumer group) that runs the idempotent DELETE; a single consumer per fire
 // runs it, and the DELETE is shared-DB so even a duplicate fire is harmless.
+/**
+ * Root `/.well-known/*` discovery documents served by better-auth's OAuth
+ * provider + MCP plugins (see the registration in `init`).
+ */
+const OAUTH_DISCOVERY_WELL_KNOWN_PATHS = [
+  "oauth-protected-resource",
+  "oauth-authorization-server",
+  "openid-configuration",
+] as const;
+
 const RATE_LIMIT_PRUNE_QUEUE = "auth-rate-limit-prune";
 const RATE_LIMIT_PRUNE_JOB_ID = "auth-rate-limit-prune-sweep";
 const RATE_LIMIT_PRUNE_WORKER_GROUP = "auth-rate-limit-prune-worker";
@@ -130,6 +141,12 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     let auth: ReturnType<typeof betterAuth> | undefined;
+    // Whether the MCP / OAuth AS is enabled in the auth instance currently
+    // built on this pod. Set by every (re)build from the shared `ai.mcp-oauth`
+    // config, so it follows the same cross-pod reload as the plugins it gates.
+    // Disabling MCP must also stop already-issued OAuth tokens, not only new
+    // sign-ins, so the bearer branch below checks it.
+    let mcpOAuthEnabled = false;
     let db: SafeDatabase<typeof schema> | undefined;
     // Shared auth read-path cache (user->roles, role->rules, anon invalidation).
     // Set during init once the CacheManager is available; the `validate` closure
@@ -291,7 +308,11 @@ export default createBackendPlugin({
         // user's LIVE access rules. Narrow-only, re-evaluated live every call.
         // autoAuthMiddleware remains the single enforcement point; this branch
         // only PRODUCES the narrowed principal. A miss falls through to session.
-        const opaqueToken = opaqueBearerToken(request);
+        // Skipped entirely while the MCP server is disabled: issued tokens stay
+        // in the table but authenticate nothing until it is enabled again.
+        const opaqueToken = mcpOAuthEnabled
+          ? opaqueBearerToken(request)
+          : undefined;
         if (opaqueToken) {
           // Capture the guarded `authCache` as a const so its non-undefined
           // narrowing carries into the transaction closure below (a `let` from
@@ -612,6 +633,7 @@ export default createBackendPlugin({
 
           // AI platform OAuth AS + MCP server settings (off by default).
           const mcpEnabled = mcpOAuthConfig?.enabled ?? false;
+          mcpOAuthEnabled = mcpEnabled;
 
           // The OAuth AS + MCP plugin. Enabled only when an operator opts in.
           // Better Auth 1.7 moved MCP into `@better-auth/mcp`; it is built on
@@ -623,30 +645,17 @@ export default createBackendPlugin({
           const aiOAuthPlugins = mcpEnabled
             ? [
                 jwt({ disableSettingJwtHeader: true }),
-                mcp({
-                  loginPage: "/auth/login",
-                  consentPage: "/auth/oauth-consent",
-                  resource: `${baseUrl}/api/ai/mcp`,
-                  disableJwtPlugin: true,
-                  allowDynamicClientRegistration:
-                    mcpOAuthConfig?.allowDynamicClientRegistration ?? false,
-                  allowUnauthenticatedClientRegistration:
-                    mcpOAuthConfig?.allowDynamicClientRegistration ?? false,
-                  storeTokens: {
-                    hash: (token: string) => hashOAuthToken(token),
-                  },
-                  scopes: [
-                    "openid",
-                    "profile",
-                    "email",
-                    "offline_access",
-                    "checkstack:read",
-                    "checkstack:write",
-                    ...env.pluginManager
+                mcp(
+                  buildMcpProviderOptions({
+                    baseUrl,
+                    allowDynamicClientRegistration:
+                      mcpOAuthConfig?.allowDynamicClientRegistration ?? false,
+                    accessRuleIds: env.pluginManager
                       .getAllAccessRules()
                       .map((rule) => rule.id),
-                  ],
-                }),
+                    hashToken: (token: string) => hashOAuthToken(token),
+                  }),
+                ),
               ]
             : [];
 
@@ -929,6 +938,22 @@ export default createBackendPlugin({
           return auth!.handler(req);
         });
 
+        // OAuth discovery for MCP clients. RFC 9728 / RFC 8414 / OIDC put the
+        // metadata at the ORIGIN root, path-suffixed by the resource or issuer
+        // path (e.g. `/.well-known/oauth-protected-resource/api/ai/mcp`,
+        // `/.well-known/oauth-authorization-server/api/auth`), so they never
+        // reach the `/api/auth` mount above. better-auth's OAuth provider + MCP
+        // plugins answer these from their `onRequest` hooks (which run before
+        // the basePath check), so the ORIGINAL request is forwarded unchanged.
+        // While the MCP server is disabled the plugins are not installed and
+        // better-auth answers 404, which tells a client "no OAuth here".
+        for (const wellKnownPath of OAUTH_DISCOVERY_WELL_KNOWN_PATHS) {
+          rpc.registerWellKnownHandler(
+            async (req: Request) => auth!.handler(req),
+            wellKnownPath,
+          );
+        }
+
         // All auth management endpoints are now via oRPC (see ./router.ts)
         // Note: Admin user seeding removed - handled via onboarding flow
 
@@ -962,6 +987,14 @@ export default createBackendPlugin({
               iconName: "Shield",
               route: resolveRoute(authRoutes.routes.settings) + "?tab=roles",
               requiredAccessRules: [authAccess.roles.read],
+            },
+            {
+              id: "mcpServer",
+              title: "MCP Server Settings",
+              subtitle: "Enable the MCP server and client registration",
+              iconName: "Bot",
+              route: resolveRoute(authRoutes.routes.settings) + "?tab=mcp",
+              requiredAccessRules: [authAccess.strategies],
             },
             {
               id: "applications",

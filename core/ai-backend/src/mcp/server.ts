@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   opaqueBearerToken,
+  toJsonSchema,
   type AuthService,
   type AuthUser,
 } from "@checkstack/backend-api";
+import type { z } from "zod";
 import { serializeTools } from "../serializer";
 import { hashToolArgs } from "../propose-apply/args-hash";
 import type { AiToolResolver } from "../resolver";
@@ -136,6 +138,37 @@ function isForbiddenOrigin(req: Request): boolean {
  * may call); `tools/call` re-enters the live router as that principal so the
  * handler re-checks authz. The model never bypasses authorization.
  */
+/** Whether a JSON schema describes an object (MCP `outputSchema` rule). */
+function isObjectJsonSchema(schema: unknown): boolean {
+  return isPlainObject(schema) && schema.type === "object";
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Whether a tool's declared output serializes to an object JSON schema. */
+function hasObjectOutput(output: z.ZodType): boolean {
+  return isObjectJsonSchema(toJsonSchema(output));
+}
+
+/** Path the MCP endpoint is mounted at (`/api/ai` + `/mcp`). */
+export const MCP_ENDPOINT_PATH = "/api/ai/mcp";
+
+/**
+ * RFC 9728 protected-resource metadata URL for the MCP endpoint: the
+ * `/.well-known/oauth-protected-resource` document at the origin root,
+ * path-suffixed with the resource path. Served by auth-backend's better-auth MCP
+ * plugin through a root well-known handler.
+ */
+export function buildMcpResourceMetadataUrl({
+  baseUrl,
+}: {
+  baseUrl: string;
+}): string {
+  return `${baseUrl.replace(/\/+$/, "")}/.well-known/oauth-protected-resource${MCP_ENDPOINT_PATH}`;
+}
+
 export function createMcpRequestHandler({
   tools,
   resolver,
@@ -144,6 +177,7 @@ export function createMcpRequestHandler({
   connections,
   enforceBudget,
   recordExecuted,
+  resourceMetadataUrl,
 }: {
   tools: McpExecutableTool[];
   resolver: AiToolResolver;
@@ -154,12 +188,33 @@ export function createMcpRequestHandler({
   enforceBudget?: McpBudgetEnforcer;
   /** Audit-record a directly-executed read tool (matrix #13). */
   recordExecuted?: McpRecordExecuted;
+  /**
+   * RFC 9728 protected-resource metadata URL advertised in the
+   * `WWW-Authenticate` challenge of every 401, so MCP clients can discover the
+   * OAuth Authorization Server (see {@link buildMcpResourceMetadataUrl}).
+   */
+  resourceMetadataUrl?: string;
 }): (req: Request) => Promise<Response> {
   // Built lazily on first request: the `tools` array is populated in
   // `afterPluginsReady` (once every plugin has exposed its read projections),
   // which runs AFTER this handler is created in init. Requests only arrive after
   // that phase, so the first request sees the complete set.
   let byName: Map<string, McpExecutableTool> | undefined;
+
+  /**
+   * 401 + `WWW-Authenticate` challenge (MCP authorization spec, RFC 6750 /
+   * RFC 9728). Without the header a client has no standard way to find the
+   * authorization server and cannot start the OAuth flow.
+   */
+  const unauthorized = (id: JsonRpcId): Response =>
+    jsonResponse(rpcError(id, RPC_UNAUTHORIZED, "Unauthorized"), {
+      status: 401,
+      headers: {
+        "www-authenticate": resourceMetadataUrl
+          ? `Bearer resource_metadata="${resourceMetadataUrl}"`
+          : "Bearer",
+      },
+    });
 
   return async function handleMcpRequest(req: Request): Promise<Response> {
     byName ??= new Map(tools.map((t) => [t.tool.name, t]));
@@ -221,14 +276,17 @@ export function createMcpRequestHandler({
 
     switch (payload.method) {
       case "initialize": {
+        // Every MCP request needs a token, initialize included: answering an
+        // anonymous initialize with 200 would mint a session the client keeps
+        // using after OAuth, which no registry entry backs (refused as an
+        // unknown session). Challenging here makes the client authorize first.
+        if (!principal) return unauthorized(id);
         // A fresh session id is minted and tracked pod-locally (bookkeeping).
         const sessionId = randomUUID();
-        if (principal) {
-          connections.open({
-            sessionId,
-            principalId: "id" in principal ? principal.id : "unknown",
-          });
-        }
+        connections.open({
+          sessionId,
+          principalId: "id" in principal ? principal.id : "unknown",
+        });
         return jsonResponse(
           rpcResult(id, {
             // Negotiated: echo the client's requested version when we support
@@ -251,11 +309,7 @@ export function createMcpRequestHandler({
       }
 
       case "tools/list": {
-        if (!principal) {
-          return jsonResponse(rpcError(id, RPC_UNAUTHORIZED, "Unauthorized"), {
-            status: 401,
-          });
-        }
+        if (!principal) return unauthorized(id);
         const invalid = sessionRefusal();
         if (invalid) return invalid;
         // Only read-effect tools are listed: the read-only MCP surface invokes
@@ -274,17 +328,18 @@ export function createMcpRequestHandler({
           // any tool that declares an `output` schema, so the model can reason
           // about the result shape before calling. Omitted when the tool declares
           // no output (do not emit an `undefined` field on the wire).
-          ...(d.outputSchema ? { outputSchema: d.outputSchema } : {}),
+          // MCP requires an OBJECT schema here; the official SDK rejects the
+          // whole tools/list response otherwise, so a non-object output (an
+          // array, a primitive) is advertised without an outputSchema.
+          ...(isObjectJsonSchema(d.outputSchema)
+            ? { outputSchema: d.outputSchema }
+            : {}),
         }));
         return jsonResponse(rpcResult(id, { tools: descriptors }));
       }
 
       case "tools/call": {
-        if (!principal || !bearerToken) {
-          return jsonResponse(rpcError(id, RPC_UNAUTHORIZED, "Unauthorized"), {
-            status: 401,
-          });
-        }
+        if (!principal || !bearerToken) return unauthorized(id);
         const invalid = sessionRefusal();
         if (invalid) return invalid;
         const name = payload.params?.name;
@@ -370,7 +425,11 @@ export function createMcpRequestHandler({
               // block so a structured-output-aware client can consume it
               // directly (the `outputSchema` in tools/list describes its shape).
               // Omitted for tools with no declared output.
-              ...(executable.tool.output
+              // Only for object outputs: `structuredContent` must be an object
+              // and must match the advertised (object) outputSchema.
+              ...(executable.tool.output &&
+              hasObjectOutput(executable.tool.output) &&
+              isPlainObject(result)
                 ? { structuredContent: result }
                 : {}),
               isError: false,

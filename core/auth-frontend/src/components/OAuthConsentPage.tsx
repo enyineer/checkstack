@@ -1,8 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ShieldCheck, AlertCircle } from "lucide-react";
 import { extractErrorMessage } from "@checkstack/common";
-import { getCachedRuntimeConfig } from "@checkstack/frontend-api";
+import { getAuthClientLazy } from "../lib/auth-client";
+import {
+  hasSignedOAuthQuery,
+  readClientName,
+  readOAuthRequestDetails,
+  resolveOAuthRedirect,
+} from "../lib/oauth-flow.logic";
 import {
   Button,
   Card,
@@ -22,59 +28,70 @@ import {
 /**
  * OAuth 2.1 consent screen for the AI platform's Authorization Server.
  *
- * better-auth's `oidcProvider` redirects the interactive authorization-code
- * flow to `consentPage` (configured as `/auth/oauth-consent`) with the
- * `consent_code`, `client_id`, and granted `scope` as query params. Without a
- * route here the flow 404s; this minimal page renders the requested client and
- * scopes, then POSTs the user's decision to the better-auth consent endpoint
- * and follows the returned `redirectURI`.
+ * better-auth's OAuth provider redirects the interactive authorization-code
+ * flow to `consentPage` (configured as `/auth/oauth-consent`) with the original
+ * authorize parameters (`client_id`, `scope`, ...) plus a server signature
+ * (`sig`). This page renders the requesting client and scopes, then POSTs the
+ * decision to `/oauth2/consent`; the auth client's `oauthProviderClient()`
+ * plugin attaches the signed query as `oauth_query` so the server can bind the
+ * decision to this exact request. The server answers `{ redirect: true, url }`
+ * (the client's redirect URI with the code, or an error) which is followed.
  *
- * The decision endpoint requires the user's session cookie (it runs behind
- * `sessionMiddleware`), so the POST uses `credentials: "include"`.
+ * The decision endpoint requires the user's session cookie, which the auth
+ * client sends.
  */
 export const OAuthConsentPage = () => {
   const [searchParams] = useSearchParams();
-  const consentCode = searchParams.get("consent_code");
-  const clientId = searchParams.get("client_id");
-  const scope = searchParams.get("scope") ?? "";
+  const request = readOAuthRequestDetails(searchParams.toString());
+  const isSigned = hasSignedOAuthQuery(searchParams.toString());
 
   const [loading, setLoading] = useState<"accept" | "deny" | undefined>();
   const [error, setError] = useState<string>();
 
-  const baseUrl = getCachedRuntimeConfig()?.baseUrl ?? globalThis.location.origin;
-  const scopes = scope.split(" ").filter(Boolean);
+  const scopes = request?.scopes ?? [];
+  const clientId = request?.clientId;
+
+  // The client's self-registered display name (DCR `client_name`), so the user
+  // sees "Claude Code" rather than a random client id. It is asserted by the
+  // client itself, so the id stays visible next to it.
+  const [clientName, setClientName] = useState<string>();
+  useEffect(() => {
+    if (!clientId) return;
+    let cancelled = false;
+    void getAuthClientLazy()
+      .$fetch("/oauth2/public-client", {
+        method: "GET",
+        query: { client_id: clientId },
+      })
+      .then((res) => {
+        if (!cancelled) setClientName(readClientName(res.data));
+      })
+      .catch(() => {
+        // Name is cosmetic; the id is shown regardless.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clientId]);
 
   const submit = async (accept: boolean) => {
     setError(undefined);
     setLoading(accept ? "accept" : "deny");
     try {
-      const res = await fetch(`${baseUrl}/api/auth/oauth2/consent`, {
+      const res = await getAuthClientLazy().$fetch("/oauth2/consent", {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ accept, consent_code: consentCode }),
+        body: { accept },
       });
-      if (!res.ok) {
-        let detail: string | undefined;
-        try {
-          const body = (await res.json()) as {
-            error_description?: string;
-            message?: string;
-          };
-          detail = body.error_description ?? body.message;
-        } catch {
-          // Non-JSON error body — fall back to the generic message below.
-        }
+      if (res.error) {
         setError(
-          detail ??
+          res.error.message ||
             "Consent could not be processed. The request may have expired.",
         );
-        setLoading(undefined);
         return;
       }
-      const data = (await res.json()) as { redirectURI?: string };
-      if (data.redirectURI) {
-        globalThis.location.href = data.redirectURI;
+      const url = resolveOAuthRedirect(res.data);
+      if (url) {
+        globalThis.location.href = url;
         return;
       }
       setError("The authorization server did not return a redirect.");
@@ -85,7 +102,7 @@ export const OAuthConsentPage = () => {
     }
   };
 
-  if (!consentCode || !clientId) {
+  if (!isSigned || !clientId) {
     return (
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
@@ -113,8 +130,15 @@ export const OAuthConsentPage = () => {
           </div>
           <CardTitle className="text-2xl font-bold">Authorize access</CardTitle>
           <CardDescription>
-            <span className="font-medium text-foreground">{clientId}</span> is
-            requesting access to your Checkstack account.
+            <span className="font-medium text-foreground">
+              {clientName ?? clientId}
+            </span>{" "}
+            is requesting access to your Checkstack account.
+            {clientName && (
+              <span className="block pt-1 text-xs">
+                Client ID: <code>{clientId}</code>
+              </span>
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

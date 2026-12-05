@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import { matchWellKnownHandler } from "./plugin-manager/well-known";
 import path from "node:path";
 import fs from "node:fs";
 import { adminPool, db } from "./db";
@@ -244,6 +245,19 @@ export class PluginManager {
    */
   getRegistry(): ServiceRegistry {
     return this.registry;
+  }
+
+  /**
+   * The plugin handler for a root `/.well-known/*` request (registered via
+   * `RpcService.registerWellKnownHandler`), or undefined when none matches.
+   */
+  getWellKnownHandler(
+    pathname: string,
+  ): ((req: Request) => Promise<Response>) | undefined {
+    return matchWellKnownHandler({
+      handlers: this.pluginHttpHandlers,
+      pathname,
+    });
   }
 
   setEventRecorder(recorder: PluginEventRecorder): void {

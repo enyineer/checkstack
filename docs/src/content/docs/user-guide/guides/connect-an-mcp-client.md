@@ -1,0 +1,50 @@
+---
+title: Connect an AI client over MCP
+description: Enable the Checkstack MCP server and connect Claude Code or another MCP client through OAuth, with access limited to your own account.
+---
+
+Checkstack can act as a Model Context Protocol (MCP) server, so an AI client such as Claude Code or Claude Desktop can read your incidents, health checks, SLOs, and other monitoring data while you work. The client signs in as a Checkstack user through OAuth and can never do more than that user can do in the UI. The MCP surface is read-only. This guide walks through enabling the server as an admin and connecting a client.
+
+## Enable the MCP server
+
+You need an account that can manage authentication strategies (`auth.strategies.manage`, part of the admin role).
+
+1. Open **Settings -> Authentication** and select the **MCP Server** tab.
+2. Turn on **Enable MCP server**.
+3. Turn on **Allow Dynamic Client Registration** if your clients should register themselves (Claude Code and Claude Desktop do). Leave **Registrations per IP** and **Rate-limit window** at their defaults unless many people register from one address.
+4. Click **Save**. The status badge switches to **Enabled** and the **Connect a client** card shows your endpoint, for example `https://checkstack.example.com/api/ai/mcp`.
+
+Saving applies to every replica of a multi-pod deployment, no restart needed.
+
+> [!WARNING]
+> While Dynamic Client Registration is on, any client that can reach your instance can register itself, limited per IP by the rate limit. A registered client still needs a Checkstack user to sign in and approve it, and it only gets that user's access. You can turn registration off again once your clients have registered: they keep working, and new clients can no longer register.
+
+## Connect Claude Code
+
+Copy the command from the **Connect a client** card and run it:
+
+```bash
+claude mcp add --transport http checkstack https://checkstack.example.com/api/ai/mcp
+```
+
+The first time Claude Code uses the server, it opens a browser window:
+
+1. Sign in to Checkstack, if you are not signed in already.
+2. Review the consent screen. It names the client and the requested access (`checkstack:read` and `checkstack:write`).
+3. Click **Allow**. The browser hands the authorization back to Claude Code and you can close the tab.
+
+Other MCP clients that support OAuth and the Streamable HTTP transport connect the same way: give them the endpoint URL.
+
+## What the client can access
+
+- Access is the intersection of the granted scopes and your own access rules, re-checked on every call. If an admin removes one of your roles, the client loses that access immediately.
+- The MCP server only runs read tools. Changes still go through the Checkstack UI.
+- Turning **Enable MCP server** off cuts off every connected client at once (their tokens stop working) and stops new sign-ins. Turning it back on restores clients whose tokens have not expired.
+
+## Troubleshooting
+
+- **The client says the server needs authentication but never opens a browser.** Check that the MCP server is enabled and that `BASE_URL` matches the address the client uses: the client discovers the sign-in server from `<BASE_URL>/.well-known/oauth-protected-resource/api/ai/mcp`.
+- **Registration fails with a rate-limit error.** Wait for the window to pass or raise **Registrations per IP**.
+- **Registration fails because it is not allowed.** Turn on **Allow Dynamic Client Registration**, register the client, and turn it off again if you like.
+
+For the protocol details, see the developer guide pages on the [MCP server](/checkstack/developer-guide/ai/mcp-server/) and [OAuth and scopes](/checkstack/developer-guide/ai/oauth-and-scopes/).
