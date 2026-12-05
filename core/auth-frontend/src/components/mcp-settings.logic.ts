@@ -115,3 +115,109 @@ export function describeMcpServerState({
     ? "enabled-open-registration"
     : "enabled";
 }
+
+/** One copyable piece of a client's setup: a shell command or a config file. */
+export interface McpClientSnippet {
+  /** What the snippet is, e.g. "Command" or the config file path. */
+  label: string;
+  value: string;
+}
+
+/** How to connect one MCP client to this instance. */
+export interface McpClientSetup {
+  id: string;
+  label: string;
+  /** One sentence on where the setup goes. */
+  intro: string;
+  snippets: McpClientSnippet[];
+  /** How the OAuth sign-in is started in this client. */
+  signIn: string;
+}
+
+/** The name every client registers this instance under. */
+export const MCP_SERVER_NAME = "checkstack";
+
+/**
+ * Per-client setup for the "Connect an AI agent" card. Each entry follows the
+ * client's own documentation; keep the user guide
+ * (`docs/.../user-guide/guides/connect-an-mcp-client.md`) in step when changing
+ * one.
+ */
+export function buildMcpClientSetups({
+  url,
+}: {
+  url: string;
+}): McpClientSetup[] {
+  return [
+    {
+      id: "claude-code",
+      label: "Claude Code",
+      intro: "Run this in your terminal.",
+      snippets: [{ label: "Command", value: buildClaudeMcpAddCommand({ url }) }],
+      signIn: `In Claude Code, run /mcp, select ${MCP_SERVER_NAME} and choose Authenticate. A browser window opens where you sign in and approve access.`,
+    },
+    {
+      id: "opencode",
+      label: "opencode",
+      intro: "Add the server, then sign in.",
+      snippets: [
+        {
+          label: "Add the server",
+          value: `opencode mcp add ${MCP_SERVER_NAME} --url ${url}`,
+        },
+        { label: "Sign in", value: `opencode mcp auth ${MCP_SERVER_NAME}` },
+      ],
+      signIn:
+        "The sign-in command opens a browser window where you sign in and approve access.",
+    },
+    {
+      id: "codex",
+      label: "Codex",
+      intro: "Add this to ~/.codex/config.toml, then sign in.",
+      snippets: [
+        {
+          label: "~/.codex/config.toml",
+          value: `[mcp_servers.${MCP_SERVER_NAME}]\nurl = "${url}"`,
+        },
+        { label: "Sign in", value: `codex mcp login ${MCP_SERVER_NAME}` },
+      ],
+      signIn:
+        "The login command opens a browser window where you sign in and approve access.",
+    },
+    {
+      id: "vscode",
+      label: "VS Code",
+      intro: "Add this to .mcp.json in your workspace root.",
+      snippets: [
+        {
+          label: ".mcp.json",
+          value: JSON.stringify(
+            { mcpServers: { [MCP_SERVER_NAME]: { type: "http", url } } },
+            undefined,
+            2,
+          ),
+        },
+      ],
+      signIn:
+        "When VS Code starts the server it asks you to authenticate. Accept, then sign in and approve access in the browser.",
+    },
+    {
+      id: "claude-apps",
+      label: "Claude apps",
+      intro:
+        "In Claude on the web or desktop, open Customize, Connectors, choose Add, then Add custom connector. Paste this URL and pick OAuth as the sign-in method.",
+      snippets: [{ label: "Server URL", value: url }],
+      signIn:
+        "Click Connect on the connector to sign in. Claude connects from the internet, so this only works when Checkstack is publicly reachable over HTTPS on port 443.",
+    },
+    {
+      id: "other",
+      label: "Other",
+      intro:
+        "Any client that supports the Streamable HTTP transport and OAuth connects with the endpoint URL.",
+      snippets: [{ label: "Endpoint", value: url }],
+      signIn:
+        "The client finds the sign-in server from the endpoint and opens a browser window where you sign in and approve access.",
+    },
+  ];
+}

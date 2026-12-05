@@ -35,8 +35,8 @@ import {
   type McpOAuthSettings,
 } from "@checkstack/auth-common";
 import { OAuthClientsCard } from "./sessions/OAuthClientsCard";
+import { McpClientSetupGuide } from "./ConnectAiAgentCard";
 import {
-  buildClaudeMcpAddCommand,
   buildMcpEndpointUrl,
   describeMcpServerState,
   isMcpSettingsDirty,
@@ -348,18 +348,12 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
             <Label>MCP endpoint</Label>
             <CopyableValue value={endpointUrl} label="MCP endpoint URL" />
           </div>
-          <div className="space-y-2">
-            <Label>Claude Code</Label>
-            <CopyableValue
-              value={buildClaudeMcpAddCommand({ url: endpointUrl })}
-              label="Command"
-            />
-          </div>
           <p className="text-sm text-muted-foreground">
             {saved.enabled
-              ? "Add the endpoint to your MCP client. The client opens a browser window where you sign in and approve the requested access."
+              ? "Every signed-in user finds these instructions on their Profile page, under Connect an AI agent."
               : "Enable the MCP server and save before connecting a client; until then the endpoint is not served."}
           </p>
+          <McpClientSetupGuide url={endpointUrl} />
         </CardContent>
       </Card>
 

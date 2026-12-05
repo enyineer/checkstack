@@ -25,6 +25,11 @@ export interface CopyableValueProps {
    * generic "copy it now" warning.
    */
   warningMessage?: string;
+  /**
+   * When true, keep the value's line breaks and indentation (a config file, a
+   * multi-line command) and scroll horizontally instead of breaking lines.
+   */
+  multiline?: boolean;
   /** Optional className for the outer wrapper. */
   className?: string;
 }
@@ -42,6 +47,7 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
   label = "Value",
   shownOnce = false,
   warningMessage = "Copy this now - it will not be shown again.",
+  multiline = false,
   className,
 }) => {
   const toast = useToast();
@@ -77,10 +83,15 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
           <AlertDescription>{warningMessage}</AlertDescription>
         </Alert>
       )}
-      <div className="flex items-center gap-2">
+      <div
+        className={cn("flex gap-2", multiline ? "items-start" : "items-center")}
+      >
         <code
           ref={valueRef}
-          className="min-w-0 flex-1 break-all rounded bg-muted px-2 py-1 font-mono text-sm text-foreground"
+          className={cn(
+            "min-w-0 flex-1 rounded bg-muted px-2 py-1 font-mono text-sm text-foreground",
+            multiline ? "overflow-x-auto whitespace-pre py-2" : "break-all",
+          )}
         >
           {value}
         </code>

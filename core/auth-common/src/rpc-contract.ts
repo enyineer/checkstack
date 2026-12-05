@@ -732,6 +732,23 @@ export const authContract = {
     .input(z.object({ clientId: z.string().min(1) }))
     .output(z.object({ deleted: z.boolean() })),
 
+  /**
+   * Whether the MCP server is on, for ANY signed-in user. Backs the "Connect an
+   * AI agent" card on the profile page, so people who are not admins can find
+   * out whether (and how) to connect their own agent. Exposes nothing beyond the
+   * on/off switch: the admin-only settings stay behind `getMcpOAuthSettings`.
+   */
+  getMcpConnectionInfo: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check whether the Checkstack MCP server is enabled, so external agents such as Claude Code can connect to it. The user finds setup instructions under Profile, Connect an AI agent.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+  }).output(z.object({ enabled: z.boolean() })),
+
   // ==========================================================================
   // INTERNAL SERVICE ENDPOINTS (userType: "service")
   // ==========================================================================

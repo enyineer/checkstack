@@ -20,21 +20,67 @@ Saving applies to every replica of a multi-pod deployment, no restart needed.
 > [!WARNING]
 > While Dynamic Client Registration is on, any client that can reach your instance can register itself, limited per IP by the rate limit. A registered client still needs a Checkstack user to sign in and approve it, and it only gets that user's access. You can turn registration off again once your clients have registered: they keep working, and new clients can no longer register.
 
-## Connect Claude Code
+## Connect your agent
 
-Copy the command from the **Connect a client** card and run it:
+You do not need to be an admin to connect your own agent. Once the server is enabled, open your **Profile** in Checkstack and find the **Connect an AI agent** card. It shows your instance's endpoint and the exact setup for each client below, ready to copy. The examples here use `https://checkstack.example.com/api/ai/mcp`; replace it with your endpoint.
+
+Every client signs in the same way. When it first connects, it opens a browser window:
+
+1. Sign in to Checkstack, if you are not signed in already.
+2. Review the consent screen. It names the client and the requested access (`checkstack:read` and `checkstack:write`).
+3. Click **Allow**. The browser hands the authorization back to the client and you can close the tab.
+
+### Claude Code
+
+Add the server, then run `/mcp` in Claude Code, select `checkstack` and choose **Authenticate**:
 
 ```bash
 claude mcp add --transport http checkstack https://checkstack.example.com/api/ai/mcp
 ```
 
-The first time Claude Code uses the server, it opens a browser window:
+### opencode
 
-1. Sign in to Checkstack, if you are not signed in already.
-2. Review the consent screen. It names the client and the requested access (`checkstack:read` and `checkstack:write`).
-3. Click **Allow**. The browser hands the authorization back to Claude Code and you can close the tab.
+Add the server, then sign in:
 
-Other MCP clients that support OAuth and the Streamable HTTP transport connect the same way: give them the endpoint URL.
+```bash
+opencode mcp add checkstack --url https://checkstack.example.com/api/ai/mcp
+opencode mcp auth checkstack
+```
+
+### Codex
+
+Add the server to `~/.codex/config.toml`, then run `codex mcp login checkstack` to sign in:
+
+```toml
+[mcp_servers.checkstack]
+url = "https://checkstack.example.com/api/ai/mcp"
+```
+
+### VS Code
+
+Add the server to `.mcp.json` in your workspace root. VS Code asks you to authenticate when it starts the server:
+
+```json
+{
+  "mcpServers": {
+    "checkstack": {
+      "type": "http",
+      "url": "https://checkstack.example.com/api/ai/mcp"
+    }
+  }
+}
+```
+
+### Claude on the web and desktop
+
+In Claude, open **Customize -> Connectors**, choose **Add**, then **Add custom connector**. Paste the endpoint URL, pick **OAuth** as the sign-in method, and click **Connect** on the new connector to sign in.
+
+> [!NOTE]
+> Claude connects to custom connectors from the internet, so this only works when your Checkstack instance is publicly reachable over HTTPS on port 443, with **Allow Dynamic Client Registration** turned on.
+
+### Other clients
+
+Any MCP client that supports OAuth and the Streamable HTTP transport connects the same way: give it the endpoint URL. It discovers the sign-in server from the endpoint.
 
 ## What the client can access
 

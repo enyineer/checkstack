@@ -997,6 +997,15 @@ export const createAuthRouter = (
     return { writeTools: cfg?.writeTools ?? DEFAULT_MCP_WRITE_TOOLS_POLICY };
   });
 
+  const getMcpConnectionInfo = os.getMcpConnectionInfo.handler(async () => {
+    const cfg = await configService.get(
+      MCP_OAUTH_CONFIG_ID,
+      mcpOAuthConfigV1,
+      MCP_OAUTH_CONFIG_VERSION,
+    );
+    return { enabled: cfg?.enabled ?? false };
+  });
+
   const setMcpOAuthSettings = os.setMcpOAuthSettings.handler(
     async ({ input }) => {
       await configService.set(
@@ -3216,6 +3225,7 @@ export const createAuthRouter = (
     getMcpOAuthSettings,
     setMcpOAuthSettings,
     getMcpWriteToolsPolicy,
+    getMcpConnectionInfo,
     getOnboardingStatus,
     completeOnboarding,
     validateResetToken,

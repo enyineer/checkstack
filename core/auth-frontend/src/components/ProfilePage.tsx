@@ -33,6 +33,7 @@ import { AuthLandingCard } from "./AuthLandingCard";
 import { deriveInitial } from "./identity.logic";
 import { useSessionContext } from "../lib/SessionProvider";
 import { MySessionsCard } from "./sessions/MySessionsCard";
+import { ConnectAiAgentCard } from "./ConnectAiAgentCard";
 
 export const ProfilePage = () => {
   const navigate = useNavigate();
@@ -271,6 +272,7 @@ export const ProfilePage = () => {
           </CardFooter>
         </form>
       </AuthLandingCard>
+      <ConnectAiAgentCard />
       <MySessionsCard />
     </div>
   );
