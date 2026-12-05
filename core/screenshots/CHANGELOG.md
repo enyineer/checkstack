@@ -1,5 +1,15 @@
 # @checkstack/screenshots
 
+## 0.0.19
+
+### Patch Changes
+
+- Updated dependencies [698bd63]
+  - @checkstack/notification-backend@1.8.15
+  - @checkstack/anomaly-backend@1.6.1
+  - @checkstack/healthcheck-backend@1.24.1
+  - @checkstack/slo-backend@0.13.1
+
 ## 0.0.18
 
 ### Patch Changes

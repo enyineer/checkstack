@@ -1,5 +1,12 @@
 # @checkstack/notification-webex-backend
 
+## 0.0.88
+
+### Patch Changes
+
+- Updated dependencies [698bd63]
+  - @checkstack/notification-backend@1.8.15
+
 ## 0.0.87
 
 ### Patch Changes

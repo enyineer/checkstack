@@ -1,5 +1,12 @@
 # @checkstack/maintenance-backend
 
+## 1.13.1
+
+### Patch Changes
+
+- @checkstack/catalog-backend@1.12.1
+- @checkstack/status-page-backend@0.7.8
+
 ## 1.13.0
 
 ### Minor Changes

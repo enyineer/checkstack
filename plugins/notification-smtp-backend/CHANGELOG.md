@@ -1,5 +1,12 @@
 # @checkstack/notification-smtp-backend
 
+## 0.0.89
+
+### Patch Changes
+
+- Updated dependencies [698bd63]
+  - @checkstack/notification-backend@1.8.15
+
 ## 0.0.88
 
 ### Patch Changes

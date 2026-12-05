@@ -1,5 +1,14 @@
 # @checkstack/healthcheck-backend
 
+## 1.24.1
+
+### Patch Changes
+
+- @checkstack/catalog-backend@1.12.1
+- @checkstack/status-page-backend@0.7.8
+- @checkstack/incident-backend@1.15.1
+- @checkstack/satellite-backend@0.10.8
+
 ## 1.24.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @checkstack/catalog-backend
 
+## 1.12.1
+
+### Patch Changes
+
+- Updated dependencies [698bd63]
+  - @checkstack/notification-backend@1.8.15
+
 ## 1.12.0
 
 ### Minor Changes

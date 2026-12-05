@@ -1,5 +1,11 @@
 # @checkstack/announcement-backend
 
+## 0.6.16
+
+### Patch Changes
+
+- @checkstack/status-page-backend@0.7.8
+
 ## 0.6.15
 
 ### Patch Changes
