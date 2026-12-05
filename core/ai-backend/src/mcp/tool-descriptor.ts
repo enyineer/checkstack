@@ -48,6 +48,8 @@ export function humanizeToolName({ name }: { name: string }): string {
  * Whether `tools/call` returns `structuredContent` for this tool, and hence
  * whether `outputSchema` may be advertised: an object output schema, and no
  * `projectResult` (a projected result would not match the full schema).
+ * When true, `tools/call` sends the FULL output as `structuredContent` even if
+ * the model-facing text was clamped, so the advertised schema always holds.
  */
 export function hasStructuredOutput({
   tool,
