@@ -32,6 +32,7 @@ function mockDrain(overrides: Partial<DrainEngine> = {}): DrainEngine {
       severityNumber: 9,
       wildcardValues: [],
       hidden: false,
+      muted: false,
     }),
     pendingPatternUpserts: () => pending.splice(0),
     hydrateStream: async () => {},
@@ -39,6 +40,7 @@ function mockDrain(overrides: Partial<DrainEngine> = {}): DrainEngine {
     removeUserPattern: () => {},
     setProtectedPatterns: () => {},
     setPatternHidden: () => {},
+    setPatternMute: () => {},
     ...overrides,
   };
 }

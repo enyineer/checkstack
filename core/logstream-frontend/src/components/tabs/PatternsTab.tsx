@@ -11,13 +11,24 @@ import {
   ConfirmationModal,
   formatNumber,
   formatRelativeTime,
+  formatDateTime,
+  Tooltip,
   useToast,
   cn,
   type DataTableColumn,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { LogstreamApi, type LogPattern } from "@checkstack/logstream-common";
-import { ScrollText, Search, Trash2, Plus, Eye, EyeOff } from "lucide-react";
+import {
+  ScrollText,
+  Search,
+  Trash2,
+  Plus,
+  Eye,
+  EyeOff,
+  Bell,
+  BellOff,
+} from "lucide-react";
 import {
   severityBandIcon,
   severityBandLabel,
@@ -25,6 +36,8 @@ import {
 } from "../../lib/severity-tone";
 import { PatternTemplate } from "../PatternTemplate";
 import { PatternBuilderDialog } from "../PatternBuilderDialog";
+import { MutePatternDialog } from "../MutePatternDialog";
+import { describeMuteOutcome, describePatternMute } from "../../lib/pattern-mute";
 
 export interface PatternsTabProps {
   streamId: string;
@@ -82,6 +95,26 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
 
+  const mutedMutation = client.setPatternMuted.useGatedMutation({
+    gateInput: { streamId },
+    onSuccess: (result) => {
+      setMuteTarget(null);
+      if (!result.mute) {
+        toast.success(
+          "Pattern unmuted - its lines count toward alerting again from now on",
+        );
+        return;
+      }
+      const outcome = describeMuteOutcome({
+        referencingChecks: result.referencingChecks,
+      });
+      if (outcome.warning) toast.warning(outcome.message);
+      else toast.success(outcome.message);
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  const [muteTarget, setMuteTarget] = useState<LogPattern | null>(null);
   const [builderOpen, setBuilderOpen] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LogPattern | null>(null);
@@ -116,6 +149,19 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
             <Badge variant="outline">Mined</Badge>
           )}
           {p.hidden && <Badge variant="secondary">Hidden</Badge>}
+          {p.mute && (
+            <Tooltip
+              content={describePatternMute({
+                mute: p.mute,
+                formatDate: formatDateTime,
+              })}
+            >
+              <Badge variant="warning" className="gap-1">
+                <BellOff className="h-3 w-3" />
+                Muted
+              </Badge>
+            </Tooltip>
+          )}
         </span>
       ),
     },
@@ -166,6 +212,37 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
             <Search className="h-4 w-4" />
             Explore
           </Button>
+          {mutedMutation.allowed && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={p.mute ? "Unmute pattern" : "Mute pattern"}
+              title={
+                p.mute
+                  ? "Unmute: count its lines toward alerting again"
+                  : "Mute: keep storing and counting, but stop alerting on its lines"
+              }
+              disabled={mutedMutation.isPending}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (p.mute) {
+                  mutedMutation.mutate({
+                    streamId,
+                    patternId: p.id,
+                    muted: false,
+                  });
+                } else {
+                  setMuteTarget(p);
+                }
+              }}
+            >
+              {p.mute ? (
+                <Bell className="h-4 w-4" />
+              ) : (
+                <BellOff className="h-4 w-4 text-muted-foreground" />
+              )}
+            </Button>
+          )}
           {hiddenMutation.allowed && (
             <Button
               variant="ghost"
@@ -306,6 +383,23 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
         maskLine={(body) =>
           client.maskLine.call({ streamId, body }).then((r) => r.template)
         }
+      />
+
+      <MutePatternDialog
+        pattern={muteTarget}
+        onClose={() => setMuteTarget(null)}
+        isPending={mutedMutation.isPending}
+        onConfirm={({ reason, until }) => {
+          if (muteTarget) {
+            mutedMutation.mutate({
+              streamId,
+              patternId: muteTarget.id,
+              muted: true,
+              reason,
+              until,
+            });
+          }
+        }}
       />
 
       <ConfirmationModal

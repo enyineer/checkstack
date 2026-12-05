@@ -34,7 +34,10 @@ export interface StreamHandle {
 export interface LogStreamHealthReader {
   readonly streamId: string;
   readonly streamCreatedAt: Date;
-  /** Per-band line counts over the window (zero-filled). */
+  /**
+   * Per-band line counts over the window (zero-filled), EXCLUDING lines that
+   * matched a muted pattern at ingest time (this is the alerting read).
+   */
   readSeverityTotals(args: { from: Date; to: Date }): Promise<StreamSeverityTotals>;
   /** Distinct templates whose `firstSeenAt` falls inside the window. */
   readNewPatternCount(args: { from: Date; to: Date }): Promise<number>;
@@ -107,6 +110,10 @@ export function createDbReader({
         from,
         to,
         grain: "minute",
+        // Alerting read: muted patterns' lines do not count toward the
+        // window's severity metrics / error rate (and so not toward the
+        // assertions or anomaly detection built on them).
+        excludeMuted: true,
       });
     },
 

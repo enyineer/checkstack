@@ -22,7 +22,7 @@
  */
 
 import type { IngestedLine, LogStreamConfig } from "@checkstack/logstream-common";
-import type { DrainPatternRow } from "../../drain/engine";
+import type { DrainPatternRow, EngineMute } from "../../drain/engine";
 import type { FlushPlan } from "../flush";
 
 /** Correlates a request with its response across the channel. Monotonic per sender. */
@@ -77,6 +77,14 @@ export interface MainSetPatternHidden {
   hidden: boolean;
 }
 
+/** Set or clear a pattern's alerting mute on the owning worker's engine. */
+export interface MainSetPatternMute {
+  type: "set-pattern-mute";
+  streamId: string;
+  patternId: string;
+  mute: EngineMute | null;
+}
+
 /** The pattern rows the worker asked for (answers a {@link WorkerHydrateRequest}). */
 export interface MainHydrateResponse {
   type: "hydrate-response";
@@ -107,6 +115,7 @@ export type MainToWorkerMessage =
   | MainRemoveUserPattern
   | MainSetProtectedPatterns
   | MainSetPatternHidden
+  | MainSetPatternMute
   | MainHydrateResponse
   | MainHydrateError
   | MainStop;

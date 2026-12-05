@@ -26,11 +26,18 @@ export interface LogstreamPatternsChangedPayload {
   template: string;
   /**
    * `upserted` after a create; `removed` after a delete; `hidden-changed`
-   * after a hide/unhide toggle (the `hidden` field carries the new state).
+   * after a hide/unhide toggle (the `hidden` field carries the new state);
+   * `muted-changed` after a mute/unmute (the `mute` field carries it).
    */
-  action: "upserted" | "removed" | "hidden-changed";
+  action: "upserted" | "removed" | "hidden-changed" | "muted-changed";
   /** New hidden state; only meaningful for `action: "hidden-changed"`. */
   hidden?: boolean;
+  /**
+   * New alerting mute; only meaningful for `action: "muted-changed"`. `null`
+   * = unmuted; `untilMs: null` = muted indefinitely. Plain numbers so the
+   * payload survives JSON transport across pods.
+   */
+  mute?: { untilMs: number | null } | null;
 }
 
 export const logstreamPatternsChangedHook =

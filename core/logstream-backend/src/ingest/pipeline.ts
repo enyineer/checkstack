@@ -296,7 +296,9 @@ export function createIngestPipeline({
     try {
       await onIngestFlush({
         streamId,
-        worstBand: plan.worstBand,
+        // Alerting view: a flush whose only error lines belong to muted
+        // patterns must not trigger a fast-path evaluation.
+        worstBand: plan.alertWorstBand,
         errorDelta: plan.errorDelta,
       });
     } catch (error) {

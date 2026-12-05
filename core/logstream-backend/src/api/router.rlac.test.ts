@@ -50,6 +50,7 @@ const userPattern = (id: string, streamId: string): LogPattern => ({
   band: bandFromSeverityNumber(0),
   origin: "user",
   hidden: false,
+  mute: null,
 });
 
 const event = (id: string, streamId: string): LogEvent => ({
@@ -127,6 +128,13 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
     setPatternHidden: async ({ streamId, patternId, hidden }) => ({
       ...userPattern(patternId, streamId),
       hidden,
+    }),
+    setPatternMuted: async ({ patternId, muted }, { actor }) => ({
+      patternId,
+      mute: muted
+        ? { mutedAt: new Date(), mutedBy: actor, reason: null, until: null }
+        : null,
+      referencingChecks: [],
     }),
     testPattern: async () => ({ matchCount: 0, samples: [] }),
     maskLine: async ({ body }) => ({ template: body }),
@@ -484,6 +492,33 @@ describe("createPattern/deletePattern gated on manage (idParam streamId)", () =>
       { context },
     );
     expect(result.hidden).toBe(true);
+  });
+
+  it("a manage grant on the stream may mute a pattern, recorded as the caller", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-1"]),
+    });
+    const result = await call(
+      buildRouter().setPatternMuted,
+      { streamId: "stream-1", patternId: "p-1", muted: true },
+      { context },
+    );
+    expect(result.mute?.mutedBy).toMatchObject({ type: "user", id: teamUser.id });
+  });
+
+  it("no grant on the stream is FORBIDDEN for setPatternMuted (same gate as hide)", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-2"]),
+    });
+    await expect(
+      call(
+        buildRouter().setPatternMuted,
+        { streamId: "stream-1", patternId: "p-1", muted: true },
+        { context },
+      ),
+    ).rejects.toThrow(/FORBIDDEN|Access denied/i);
   });
 
   it("no grant on the stream is FORBIDDEN for setPatternHidden", async () => {

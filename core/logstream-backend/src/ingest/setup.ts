@@ -96,6 +96,7 @@ export async function applyPushTokenInvalidation({
  * - `upserted`: install the protected user cluster (`upsertUserPattern`).
  * - `removed`: drop it (`removeUserPattern`).
  * - `hidden-changed`: flip the pattern's hidden flag (`setPatternHidden`).
+ * - `muted-changed`: set/clear the pattern's alerting mute (`setPatternMute`).
  *
  * Idempotent on all methods, so a redelivered event is harmless.
  */
@@ -106,7 +107,10 @@ export function applyPatternsChanged({
   payload: LogstreamPatternsChangedPayload;
   executor: Pick<
     FlushExecutor,
-    "upsertUserPattern" | "removeUserPattern" | "setPatternHidden"
+    | "upsertUserPattern"
+    | "removeUserPattern"
+    | "setPatternHidden"
+    | "setPatternMute"
   >;
 }): void {
   switch (payload.action) {
@@ -129,6 +133,14 @@ export function applyPatternsChanged({
         streamId: payload.streamId,
         patternId: payload.patternId,
         hidden: payload.hidden ?? false,
+      });
+      return;
+    }
+    case "muted-changed": {
+      executor.setPatternMute({
+        streamId: payload.streamId,
+        patternId: payload.patternId,
+        mute: payload.mute ?? null,
       });
       return;
     }

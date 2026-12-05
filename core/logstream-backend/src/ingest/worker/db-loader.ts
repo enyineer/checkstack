@@ -11,7 +11,11 @@
 
 import { desc, eq } from "drizzle-orm";
 import type { Logger } from "@checkstack/backend-api";
-import { HYDRATION_ROW_LIMIT, type LoadPatternRows } from "../../drain/engine";
+import {
+  HYDRATION_ROW_LIMIT,
+  toDrainPatternRow,
+  type LoadPatternRows,
+} from "../../drain/engine";
 import type { Storage } from "../../storage";
 import { logPatterns } from "../../schema";
 
@@ -32,6 +36,8 @@ export function createDbPatternLoader({
         template: logPatterns.template,
         origin: logPatterns.origin,
         hidden: logPatterns.hidden,
+        mutedAt: logPatterns.mutedAt,
+        mutedUntil: logPatterns.mutedUntil,
       })
       .from(logPatterns)
       .where(eq(logPatterns.streamId, streamId))
@@ -42,6 +48,6 @@ export function createDbPatternLoader({
         `logstream: stream ${streamId} hydration truncated at ${HYDRATION_ROW_LIMIT} patterns (coldest patterns will re-mine on next line)`,
       );
     }
-    return rows;
+    return rows.map((row) => toDrainPatternRow(row));
   };
 }

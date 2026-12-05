@@ -11,7 +11,6 @@ import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   LogStreamConfigSchema,
-  bandFromSeverityNumber,
   logstreamResourceTypes,
   normalizeTraceId,
   MAX_TRACE_CORRELATION_STREAMS,
@@ -56,6 +55,7 @@ import type {
 import type { ListServiceNamesResult } from "@checkstack/logstream-common";
 import {
   createPatternOperations,
+  mapPatternRow,
   type PatternOperations,
 } from "./patterns";
 import {
@@ -127,6 +127,7 @@ export interface LogstreamService {
   createPattern(input: CreatePattern): Promise<LogPattern>;
   deletePattern(input: DeletePattern): Promise<void>;
   setPatternHidden(input: SetPatternHidden): Promise<LogPattern>;
+  setPatternMuted: PatternOperations["setPatternMuted"];
   testPattern(input: TestPattern): Promise<TestPatternResult>;
   maskLine(input: MaskLine): Promise<MaskLineResult>;
   listPatternVariables(
@@ -778,7 +779,7 @@ export function createLogstreamService({
               ]),
         )
         .limit(limit);
-      return rows.map((row) => mapPatternRow(row));
+      return rows.map((row) => mapPatternRow(row, now()));
     },
 
     // Custom-pattern operations (create / delete / test / list variables) live
@@ -786,6 +787,7 @@ export function createLogstreamService({
     createPattern: patternOps.createPattern,
     deletePattern: patternOps.deletePattern,
     setPatternHidden: patternOps.setPatternHidden,
+    setPatternMuted: patternOps.setPatternMuted,
     testPattern: patternOps.testPattern,
     maskLine: patternOps.maskLine,
     listPatternVariables: patternOps.listPatternVariables,
@@ -862,7 +864,7 @@ export function createLogstreamService({
         activity,
         counters: ingestCounters?.(streamId) ?? null,
         last24hSeverityTotals,
-        topPatterns: topPatternRows.map((row) => mapPatternRow(row)),
+        topPatterns: topPatternRows.map((row) => mapPatternRow(row, now())),
       };
     },
   };
@@ -946,23 +948,6 @@ function mapStreamRow(row: typeof logStreams.$inferSelect): LogStream {
     config: row.config,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-  };
-}
-
-function mapPatternRow(row: typeof logPatterns.$inferSelect): LogPattern {
-  return {
-    id: row.id,
-    streamId: row.streamId,
-    template: row.template,
-    tokenCount: row.tokenCount,
-    firstSeenAt: row.firstSeenAt,
-    lastSeenAt: row.lastSeenAt,
-    sampleBody: row.sampleBody,
-    totalCount: Number(row.totalCount),
-    severityMax: row.severityMax,
-    band: bandFromSeverityNumber(row.severityMax),
-    origin: row.origin,
-    hidden: row.hidden,
   };
 }
 

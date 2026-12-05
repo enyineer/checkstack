@@ -59,6 +59,7 @@ function makePlan(streamId: string): FlushPlan {
     eventRows: [],
     droppedByCap: 0,
     worstBand: "info" as SeverityBand,
+    alertWorstBand: "info" as SeverityBand,
     errorDelta: 0,
     linesClassified: 0,
     newPatternEvents: [],
@@ -88,6 +89,7 @@ function recordingFallback(): FlushExecutor & {
       calls.protected += 1;
     },
     setPatternHidden: () => {},
+    setPatternMute: () => {},
     protectionEpoch: () => 0,
     stop: async () => {
       calls.stop += 1;

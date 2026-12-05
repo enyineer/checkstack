@@ -54,6 +54,7 @@ describe("patternToOption", () => {
       band: "info",
       origin: "mined",
       hidden: false,
+      mute: null,
     } satisfies LogPattern;
     expect(patternToOption(pattern)).toEqual({
       value: "p1",
