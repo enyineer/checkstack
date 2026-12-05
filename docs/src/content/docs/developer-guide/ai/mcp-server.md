@@ -10,13 +10,50 @@ Checkstack exposes a Model Context Protocol (MCP) server so external tooling can
 The endpoint is a stateless JSON-RPC 2.0 handler over HTTP POST. It implements:
 
 - `initialize` requires a valid bearer token like every other method, negotiates the protocol version (a supported `protocolVersion` is echoed back, otherwise the server answers with `2025-06-18`), and returns `instructions` plus the `tools`, `prompts` and `resources` capabilities. No `Mcp-Session-Id` header is sent.
-- `tools/list` returns every tool the authenticated principal may call over the `mcp` transport, with cursor pagination (`nextCursor`). Each descriptor carries `name`, a humanized `title`, `description`, `inputSchema`, `annotations`, and `outputSchema` when the tool declares an **object** output. Both JSON schemas are produced from the tool's zod schemas (`toInputJsonSchema` for the input, in zod's input mode so defaulted fields are not `required`, and `toJsonSchema` for the output), never hand-written. MCP requires `outputSchema` to be an object schema, so a tool whose output is an array or a primitive is listed without one.
-- `tools/call` runs any listed tool and returns a text content block wrapped as an untrusted-data block, plus `structuredContent` for tools that declare an object output schema. Whenever `outputSchema` is advertised, every successful call carries the full, schema-conformant result as `structuredContent`, even when the text block was trimmed by the per-result size clamp (the text then carries a `_truncated` hint telling the model to narrow or paginate). Strict clients such as the official MCP SDK reject a result that advertises a schema but omits `structuredContent`, so the server never drops it. Tools with a `projectResult` (a redacted model view) advertise no `outputSchema`, so their full output is never sent. Invalid arguments come back as `isError: true` with the zod issues, so the model can correct itself.
+- `tools/list` returns the tools of the requested [toolset](#toolsets), with cursor pagination (`nextCursor`). Each descriptor carries `name`, a humanized `title`, `description`, `inputSchema` and `annotations`. The input JSON schema is produced from the tool's zod schema (`toInputJsonSchema`, in zod's input mode so defaulted fields are not `required`), never hand-written. No `outputSchema` is advertised: the model never needs it, it was the largest part of the listing, and it would oblige every call to carry `structuredContent` (see below).
+- `tools/call` runs any listed tool and returns ONE text content block: the result as compact JSON, wrapped as an untrusted-data block and bounded by the per-result size clamp (a trimmed result carries a `_truncated` hint telling the model to narrow or paginate). No `structuredContent` is sent. Clients such as Claude Code show `structuredContent` to the model instead of the text block, so sending the full output there bypassed both the clamp and the untrusted-data wrapper. Invalid arguments come back as `isError: true` with the zod issues, so the model can correct itself.
 - `prompts/list` and `prompts/get` expose AI skills (see below). `resources/list` and `resources/read` expose the docs pages (see below). `ping` and `notifications/*` are answered too.
 
 ### Instructions
 
-`initialize.instructions` is built per principal from the sections shared with chat and the headless agent (`core/ai-backend/src/prompt-sections.ts`: access scope, untrusted data, finding tools, investigating issues, ids), the RFC 3339 date rule, a note on how changes behave under the current write policy, and the domain guidance sections (`aiGuidanceExtensionPoint`) whose tools the principal can call.
+`initialize.instructions` is built per principal from the sections shared with chat and the headless agent (`core/ai-backend/src/prompt-sections.ts`: access scope, untrusted data, finding tools, investigating issues, ids), the RFC 3339 date rule, a note on how changes behave under the current write policy, how to call tools in the compact toolset (compact only), and an index of the domain guides (`aiGuidanceExtensionPoint`) whose tools the principal can call.
+
+The guide bodies are not inlined. Clients truncate long instructions (Claude Code cut them off in the middle of the first guide), and every conversation would pay for every guide. The index lists each guide's id and title, and the model reads a guide on demand with `ai_getGuidance`:
+
+```text
+## Task guides
+Before you start one of these tasks, read its guide with ai_getGuidance (pass the id as topic). It names the tools to use and the mistakes to avoid.
+- `automation.building`: Building automations
+- `dashboards.building-dashboards`: Building dashboards
+```
+
+`ai_getGuidance` is an MCP-only tool answered by the server itself (`core/ai-backend/src/mcp/meta-tools.ts`). It is listed only when the principal has at least one guide, returns the guide as markdown, and answers an unknown topic with the list of available ids.
+
+## Toolsets
+
+A client picks a toolset with the `toolset` query parameter on the endpoint URL. The token, the authorization and the audit are the same for both.
+
+| URL | `tools/list` returns |
+| --- | --- |
+| `/api/ai/mcp` (`full`, the default) | Every tool the principal may call |
+| `/api/ai/mcp?toolset=compact` | The core tools (`ai_findTools`, `system_issues`, the main list tools, ...), plus `ai_callTool` and `ai_callWriteTool` |
+
+Use `full` with clients that load tool definitions on demand (Claude Code's tool search): the model then calls every tool natively. Use `compact` with clients that put every listed tool into the model's context up front (Claude on the web and desktop, most IDE clients): the full catalogue is several hundred tools and costs tens of thousands of tokens before the first message, while the compact list is a few thousand.
+
+In the compact toolset the model works the way the in-app chat does: it finds a tool with `ai_findTools`, whose results then also carry each tool's `inputSchema`, and calls it through a gateway:
+
+```json
+{
+  "name": "ai_callTool",
+  "arguments": { "name": "incident_list", "arguments": { "status": "open" } }
+}
+```
+
+- `ai_callTool` calls only read tools and is annotated `readOnlyHint: true`, so a client may auto-approve it. `ai_callWriteTool` calls only mutate and destructive tools, is annotated `destructiveHint: true`, and is listed only when the principal has a write tool the write policy allows. Calling a tool through the wrong gateway is refused with a hint to use the other one.
+- A gateway call re-enters the normal `tools/call` path for the target, so the resolver gate, the write policy, the tool budget, validation, propose/apply and the audit row (recorded under the target's name) apply exactly as for a direct call.
+- A direct `tools/call` of any tool keeps working in the compact toolset; the toolset only changes what is listed.
+
+The query parameter does not change the OAuth resource: the protected-resource metadata still names `/api/ai/mcp`, and MCP SDK clients accept it because the endpoint path is unchanged.
 
 ### Tool annotations
 
@@ -68,7 +105,7 @@ A client obtains an opaque OAuth access token (via the authorization code flow, 
 
 ## Tools and the write policy
 
-Every tool the principal may call over the `mcp` transport is listed and callable: reads, mutating tools and destructive tools. Tools restricted to other transports (for example `ai.askOperator`, which is chat-only) are never listed and are refused by name. `ai.findTools` is listed too, so a client can search a large catalog.
+Every tool the principal may call over the `mcp` transport is callable, and listed in the full toolset: reads, mutating tools and destructive tools. Tools restricted to other transports (for example `ai.askOperator`, which is chat-only) are never listed and are refused by name. `ai.findTools` is listed too, so a client can search a large catalog.
 
 A mutate or destructive call is applied directly: the MCP client's own tool approval is the consent. It runs through the same propose and apply service chat auto mode uses, with transport `mcp`, so the `ai_tool_calls` audit rows and the live authorization re-check are identical to every other AI change. The call still re-enters the router as the principal, so team scoping applies, and an OAuth token with only `checkstack:read` never sees tools that need a `*.manage` rule.
 
@@ -115,7 +152,8 @@ curl -X POST https://your-checkstack/api/ai/mcp \
   -H "content-type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize"}'
 
-# 3. List tools (add "params":{"cursor":"..."} for the next page).
+# 3. List tools (add "params":{"cursor":"..."} for the next page; append
+#    ?toolset=compact to the URL for the compact toolset).
 curl -X POST https://your-checkstack/api/ai/mcp \
   -H "authorization: Bearer $TOKEN" \
   -H "content-type: application/json" \

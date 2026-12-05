@@ -50,7 +50,10 @@ function sanitizeSourceLabel(source: string): string {
 
 /**
  * Wrap a value as an untrusted-data block. Strings are embedded verbatim
- * (escaped); anything else is JSON-serialised.
+ * (escaped); anything else is JSON-serialised COMPACTLY: pretty-printing adds
+ * roughly half again as many characters (all indentation the model does not
+ * need), and the result clamp budgets the compact size, so an indented body
+ * would overshoot the budget it was trimmed to.
  */
 export function wrapUntrustedData({
   source,
@@ -60,7 +63,7 @@ export function wrapUntrustedData({
   data: unknown;
 }): string {
   const body =
-    typeof data === "string" ? data : (JSON.stringify(data, null, 2) ?? "null");
+    typeof data === "string" ? data : (JSON.stringify(data) ?? "null");
   return (
     `<${UNTRUSTED_DATA_TAG} source="${sanitizeSourceLabel(source)}">\n` +
     `${escapeBlockTags(body)}\n` +

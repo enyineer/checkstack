@@ -12,7 +12,7 @@ describe("wrapUntrustedData", () => {
     const out = wrapUntrustedData({ source: "trigger", data: { a: 1 } });
     expect(out.startsWith('<untrusted_data source="trigger">\n')).toBe(true);
     expect(out.endsWith("\n</untrusted_data>")).toBe(true);
-    expect(out).toContain('"a": 1');
+    expect(out).toContain('{"a":1}');
   });
 
   test("data cannot close the block early", () => {
@@ -58,7 +58,7 @@ describe("composeAgentPrompt", () => {
       untrustedContext: { vars: { x: "y" } },
     });
     expect(out).toContain('<untrusted_data source="automation_context">');
-    expect(out).toContain('"x": "y"');
+    expect(out).toContain('"x":"y"');
   });
 });
 
