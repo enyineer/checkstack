@@ -533,6 +533,181 @@ export type MetricStreamStrategyConfig = z.infer<
   typeof MetricStreamStrategyConfigSchema
 >;
 
+// =============================================================================
+// METRIC-WINDOW RATIO (numerator / denominator)
+// =============================================================================
+
+/**
+ * The aggregates of a selection that a ratio can divide. They are the
+ * `metric-window` result fields of the same name, computed for each side over
+ * the SAME whole-minute window: `increase` / `ratePerSecond` use the
+ * reset-aware counter math, the value fields the multi-series folds.
+ */
+export const RATIO_OPERAND_FIELDS = [
+  "increase",
+  "ratePerSecond",
+  "lastValue",
+  "avgValue",
+  "maxValue",
+  "minValue",
+] as const;
+export const RatioOperandFieldSchema = z.enum(RATIO_OPERAND_FIELDS);
+export type RatioOperandField = z.infer<typeof RatioOperandFieldSchema>;
+
+/**
+ * Operands that only mean something for a COUNTER: on a gauge they are always
+ * 0, so a ratio over them could never fire. Validation rejects that pairing.
+ */
+export const COUNTER_ONLY_RATIO_FIELDS: readonly RatioOperandField[] = [
+  "increase",
+  "ratePerSecond",
+];
+
+/**
+ * The optional DENOMINATOR selection of a `metric-window` collector. Setting
+ * `denominatorMetricName` turns the collector into a ratio check: the existing
+ * result fields keep describing the numerator selection (`metricName` +
+ * `labelFilters`), and `ratio` = numerator `numeratorField` / denominator
+ * `denominatorField`. The fields are flat (not a nested `ratio` object) so the
+ * check editor can render them with the same pickers as the numerator.
+ */
+export const metricWindowRatioConfigShape = {
+  denominatorMetricName: z.string().max(MAX_METRIC_NAME_CHARS).optional(),
+  denominatorLabelFilters: z
+    .array(LabelFilterSchema)
+    .max(MAX_LABEL_FILTERS)
+    .default([]),
+  numeratorField: RatioOperandFieldSchema.optional(),
+  denominatorField: RatioOperandFieldSchema.optional(),
+  minDenominator: z.number().min(0).optional(),
+  /**
+   * Optional label key: also compute the ratio PER VALUE of this label (e.g.
+   * `procedure`), with `minDenominator` applied per group, and report the worst
+   * group. Series without the label are left out of the groups (they still
+   * count towards the overall `ratio`).
+   */
+  groupBy: z.string().max(MAX_LABEL_CHARS).optional(),
+};
+
+/** A ratio config problem, with a path relative to the collector config. */
+export interface RatioConfigIssue {
+  path: Array<string | number>;
+  message: string;
+}
+
+/** True when the collector config asks for a ratio (a denominator is set). */
+export function isRatioEnabled({
+  denominatorMetricName,
+}: {
+  denominatorMetricName?: string;
+}): boolean {
+  return (denominatorMetricName ?? "").trim().length > 0;
+}
+
+/**
+ * Structural ratio rules that need no stream data. With a denominator, both
+ * operand fields are REQUIRED (there is no safe default: `increase` is right
+ * for counters and always 0 for gauges). Fields left over without a
+ * denominator are tolerated here so clearing the denominator in the editor
+ * never blocks a save; the semantic validator (`validateConfiguration`)
+ * reports them instead.
+ */
+export function collectRatioConfigIssues(config: {
+  denominatorMetricName?: string;
+  numeratorField?: RatioOperandField;
+  denominatorField?: RatioOperandField;
+}): RatioConfigIssue[] {
+  if (!isRatioEnabled(config)) return [];
+  const issues: RatioConfigIssue[] = [];
+  if (!config.numeratorField) {
+    issues.push({
+      path: ["numeratorField"],
+      message:
+        "Choose which aggregate of the numerator selection to divide (increase or ratePerSecond for counters, lastValue/avgValue/maxValue/minValue for gauges).",
+    });
+  }
+  if (!config.denominatorField) {
+    issues.push({
+      path: ["denominatorField"],
+      message:
+        "Choose which aggregate of the denominator selection to divide by (increase or ratePerSecond for counters, lastValue/avgValue/maxValue/minValue for gauges).",
+    });
+  }
+  return issues;
+}
+
+/**
+ * Ratio rules that need the metrics' TYPES from the stream's name registry:
+ * a counter-only operand (`increase`, `ratePerSecond`) on a gauge is always 0
+ * and is rejected. A metric the stream has not seen yet (type `null`) is not
+ * judged. Also flags operand fields set without a denominator (the ratio is
+ * then not computed, which is easy to miss in a drafted config).
+ */
+export function collectRatioTypeIssues({
+  config,
+  numeratorType,
+  denominatorType,
+}: {
+  config: {
+    denominatorMetricName?: string;
+    denominatorLabelFilters?: LabelFilter[];
+    numeratorField?: RatioOperandField;
+    denominatorField?: RatioOperandField;
+    minDenominator?: number;
+    groupBy?: string;
+  };
+  numeratorType: MetricType | null;
+  denominatorType: MetricType | null;
+}): RatioConfigIssue[] {
+  if (!isRatioEnabled(config)) {
+    const leftovers = [
+      config.numeratorField === undefined ? undefined : "numeratorField",
+      config.denominatorField === undefined ? undefined : "denominatorField",
+      config.minDenominator === undefined ? undefined : "minDenominator",
+      (config.groupBy ?? "").trim().length > 0 ? "groupBy" : undefined,
+      (config.denominatorLabelFilters ?? []).length > 0
+        ? "denominatorLabelFilters"
+        : undefined,
+    ].filter((key): key is string => key !== undefined);
+    return leftovers.map((key) => ({
+      path: [key],
+      message: `"${key}" only applies to a ratio. Set "denominatorMetricName" to compute a ratio, or remove "${key}".`,
+    }));
+  }
+  const issues: RatioConfigIssue[] = [];
+  const check = ({
+    field,
+    type,
+    path,
+    side,
+  }: {
+    field: RatioOperandField | undefined;
+    type: MetricType | null;
+    path: string;
+    side: string;
+  }) => {
+    if (field && type === "gauge" && COUNTER_ONLY_RATIO_FIELDS.includes(field)) {
+      issues.push({
+        path: [path],
+        message: `The ${side} metric is a gauge, so "${field}" is always 0. Use lastValue, avgValue, maxValue or minValue for a gauge; ${COUNTER_ONLY_RATIO_FIELDS.join(" and ")} are for counters.`,
+      });
+    }
+  };
+  check({
+    field: config.numeratorField,
+    type: numeratorType,
+    path: "numeratorField",
+    side: "numerator",
+  });
+  check({
+    field: config.denominatorField,
+    type: denominatorType,
+    path: "denominatorField",
+    side: "denominator",
+  });
+  return issues;
+}
+
 /**
  * The PARSED shape of the single `metric-window` COLLECTOR config - FROZEN for
  * the C-phase agents. The backend builds the ANNOTATED equivalent:
@@ -551,11 +726,18 @@ export type MetricStreamStrategyConfig = z.infer<
  * The label filters are EXACT-MATCH: a series matches when it carries every
  * `key=value` pair (extra labels on the series are ignored).
  */
-export const MetricWindowCollectorConfigSchema = z.object({
-  metricName: z.string().min(1).max(MAX_METRIC_NAME_CHARS),
-  labelFilters: z.array(LabelFilterSchema).max(MAX_LABEL_FILTERS).default([]),
-  windowSeconds: z.number().int().min(60).max(86_400).optional(),
-});
+export const MetricWindowCollectorConfigSchema = z
+  .object({
+    metricName: z.string().min(1).max(MAX_METRIC_NAME_CHARS),
+    labelFilters: z.array(LabelFilterSchema).max(MAX_LABEL_FILTERS).default([]),
+    windowSeconds: z.number().int().min(60).max(86_400).optional(),
+    ...metricWindowRatioConfigShape,
+  })
+  .superRefine((config, ctx) => {
+    for (const issue of collectRatioConfigIssues(config)) {
+      ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
+    }
+  });
 export type MetricWindowCollectorConfig = z.infer<
   typeof MetricWindowCollectorConfigSchema
 >;
@@ -578,5 +760,32 @@ export const MetricWindowResultSchema = z.object({
   ratePerSecond: z.number(),
   increase: z.number(),
   secondsSinceLastSample: z.number(),
+  /**
+   * numerator / denominator when the collector is a ratio check and the ratio
+   * was evaluated; 0 otherwise (see `ratioEvaluated`). Absent for a plain
+   * (non-ratio) collector.
+   */
+  ratio: z.number().optional(),
+  /**
+   * False when the ratio was skipped: the denominator selection had no samples,
+   * or its value was 0 or below `minDenominator`.
+   */
+  ratioEvaluated: z.boolean().optional(),
+  /** The denominator aggregate the ratio divided by (0 when no samples). */
+  denominatorValue: z.number().optional(),
+  /** Samples the denominator selection covered over the window. */
+  denominatorSampleCount: z.number().optional(),
+  /**
+   * `groupBy` ratios only: the label value with the highest evaluated ratio,
+   * or "" when no group was evaluated.
+   */
+  worstGroup: z.string().optional(),
+  /** `groupBy` ratios only: that group's ratio (0 when no group was evaluated). */
+  worstGroupRatio: z.number().optional(),
+  /**
+   * `groupBy` ratios only: how many groups passed `minDenominator` and were
+   * evaluated. 0 also when no series carries the `groupBy` label.
+   */
+  groupsEvaluated: z.number().optional(),
 });
 export type MetricWindowResult = z.infer<typeof MetricWindowResultSchema>;

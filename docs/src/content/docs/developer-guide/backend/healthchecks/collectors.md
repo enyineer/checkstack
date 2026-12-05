@@ -98,6 +98,17 @@ interface CollectorStrategy<
     signal?: AbortSignal;
   }): Promise<CollectorResult<TResult>>;
 
+  /**
+   * Optional semantic validation that needs live data (e.g. a metric's type).
+   * Runs in `validateConfiguration` / `healthcheck.propose` after the strict
+   * schema parse; paths are relative to the collector config. A throw is
+   * treated as "no verdict", never as an invalid config.
+   */
+  validateConfig?(params: {
+    config: TConfig;
+    strategyConfig: Record<string, unknown>;
+  }): Promise<Array<{ path: Array<string | number>; message: string }>>;
+
   /** Incrementally merge a new run into the aggregated result */
   mergeResult(
     existing: TAggregated | undefined,
@@ -105,6 +116,8 @@ interface CollectorStrategy<
   ): TAggregated;
 }
 ```
+
+Use `validateConfig` only for rules a zod schema cannot express because they need data the schema cannot see. Keep structural rules (required-together fields, enums, ranges) in the config schema, where the editor and GitOps also enforce them. The metric-window collector's "`increase` on a gauge" rule is the reference example.
 
 ### Generic Parameters
 

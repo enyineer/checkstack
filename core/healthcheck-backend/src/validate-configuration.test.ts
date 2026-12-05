@@ -32,7 +32,14 @@ const collectorConfigSchema = z.object({
   path: z.string().min(1),
 });
 
-function makeRegistries(): {
+function makeRegistries({
+  validateConfig,
+}: {
+  validateConfig?: (params: {
+    config: unknown;
+    strategyConfig: Record<string, unknown>;
+  }) => Promise<Array<{ path: Array<string | number>; message: string }>>;
+} = {}): {
   registry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
 } {
@@ -59,6 +66,7 @@ function makeRegistries(): {
     config: versionedFrom(collectorConfigSchema),
     result: { schema: z.object({}) },
     supportedPlugins: [{ pluginId: "healthcheck-http" }],
+    validateConfig,
   } as unknown as RegisteredCollector["collector"];
 
   const registeredCollector: RegisteredCollector = {
@@ -201,5 +209,82 @@ describe("collectConfigurationIssues", () => {
     });
     expect(issues.length).toBeGreaterThan(0);
     expect(issues[0].path.slice(0, 2)).toEqual(["collectors", 0]);
+  });
+});
+
+describe("collectConfigurationIssues - collector semantic validation", () => {
+  const input = {
+    name: "semantic",
+    strategyId: "healthcheck-http.http",
+    config: { url: "https://example.test" },
+    intervalSeconds: 60,
+    collectors: [
+      {
+        id: "c1",
+        collectorId: "collector-file.file",
+        config: { path: "/tmp/x" },
+      },
+    ],
+  };
+
+  it("prefixes a collector's semantic issues with its config path", async () => {
+    const seen: Array<{ config: unknown; strategyConfig: unknown }> = [];
+    const { registry, collectorRegistry } = makeRegistries({
+      validateConfig: async ({ config, strategyConfig }) => {
+        seen.push({ config, strategyConfig });
+        return [{ path: ["path"], message: "file does not exist" }];
+      },
+    });
+    const issues = await collectConfigurationIssues({
+      input,
+      registry,
+      collectorRegistry,
+    });
+    expect(issues).toEqual([
+      {
+        path: ["collectors", 0, "config", "path"],
+        message: "file does not exist",
+      },
+    ]);
+    // Receives the PARSED collector config and the raw strategy config.
+    expect(seen).toEqual([
+      { config: { path: "/tmp/x" }, strategyConfig: input.config },
+    ]);
+  });
+
+  it("does not run semantic validation when the schema parse already failed", async () => {
+    let called = false;
+    const { registry, collectorRegistry } = makeRegistries({
+      validateConfig: async () => {
+        called = true;
+        return [];
+      },
+    });
+    const issues = await collectConfigurationIssues({
+      input: {
+        ...input,
+        collectors: [
+          { id: "c1", collectorId: "collector-file.file", config: {} },
+        ],
+      },
+      registry,
+      collectorRegistry,
+    });
+    expect(issues.length).toBeGreaterThan(0);
+    expect(called).toBe(false);
+  });
+
+  it("treats a throwing validator as no verdict (no issues)", async () => {
+    const { registry, collectorRegistry } = makeRegistries({
+      validateConfig: async () => {
+        throw new Error("database unreachable");
+      },
+    });
+    const issues = await collectConfigurationIssues({
+      input,
+      registry,
+      collectorRegistry,
+    });
+    expect(issues).toEqual([]);
   });
 });

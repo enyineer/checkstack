@@ -3,6 +3,11 @@
  * within a window - e.g. `occurrenceCount >= 3` for a known error template, or
  * `minutesSinceLastSeen > 60` to notice a pattern going quiet.
  *
+ * The pattern need not have occurred yet: a user-authored pattern
+ * (`logstream.createPattern`, or New pattern in the Patterns tab) exists from
+ * the moment it is defined, so a check can watch for a message you hope never
+ * to see. Such a pattern reads `occurrenceCount: 0` until its first line.
+ *
  * Collector rule: a read failure throws (transport failure); a zero count / an
  * unseen pattern are metrics assertions decide on.
  */
@@ -60,8 +65,13 @@ const patternOccurrenceConfigSchema = z.object({
     .min(1)
     .describe(
       "The log pattern (Drain template) to count. Select the log stream " +
-        "under General first - this list offers the patterns discovered on " +
-        "that stream (it is empty until the stream has received logs).",
+        "under General first - this list offers that stream's patterns, " +
+        "custom ones first. To alert on a message that has not happened yet " +
+        "(e.g. a circuit-breaker or out-of-memory line), define it first: open " +
+        "the stream's Patterns tab, choose New pattern and paste a sample line. " +
+        "It then appears here as (custom, not seen yet) and counts from the " +
+        "first matching line. Add the assertion occurrenceCount equals 0 so " +
+        "the check turns unhealthy when the message appears.",
     ),
   windowSeconds: configNumber({})
     .int()
@@ -151,7 +161,9 @@ export class PatternOccurrenceCollector
 {
   id = PATTERN_OCCURRENCE_COLLECTOR_ID;
   displayName = "Pattern Occurrence";
-  description = "Count occurrences of one log pattern over a window (assertable)";
+  description =
+    "Count occurrences of one log pattern over a window (assertable). The " +
+    "pattern can be a custom one defined before it has ever occurred.";
 
   supportedPlugins = [pluginMetadata];
   allowMultiple = true;

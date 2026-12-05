@@ -12,6 +12,7 @@ const FOREIGN_TOOLS = new Set([
   "catalog.createEnvironment",
   "catalog.setSystemEnvironments",
   "healthcheck.propose",
+  "healthcheck.associateSystem",
   "healthcheck.listCapabilities",
   "healthcheck.getCapabilitySchema",
   "healthcheck.getScriptContext",

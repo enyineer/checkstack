@@ -74,6 +74,8 @@ import { pluginMetadata as maintenanceMetadata } from "../core/maintenance-commo
 import { pluginMetadata as automationMetadata } from "../core/automation-common/src/plugin-metadata.ts";
 import { pluginMetadata as healthcheckMetadata } from "../core/healthcheck-common/src/plugin-metadata.ts";
 import { pluginMetadata as logstreamMetadata } from "../core/logstream-common/src/plugin-metadata.ts";
+import { pluginMetadata as metricstreamMetadata } from "../core/metricstream-common/src/plugin-metadata.ts";
+import { buildMetricstreamGuidance } from "../core/metricstream-backend/src/ai/guidance.ts";
 import { buildCatalogAiTools } from "../core/catalog-backend/src/ai/register-ai-tools.ts";
 import { buildIncidentAiTools } from "../core/incident-backend/src/ai/register-ai-tools.ts";
 import { buildMaintenanceAiTools } from "../core/maintenance-backend/src/ai/register-ai-tools.ts";
@@ -86,6 +88,7 @@ import {
   buildHealthcheckGuidance,
 } from "../core/healthcheck-backend/src/ai/register-ai-tools.ts";
 import { createSetPatternMutedTool } from "../core/logstream-backend/src/ai/set-pattern-muted-tool.ts";
+import { buildLogstreamGuidance } from "../core/logstream-backend/src/ai/guidance.ts";
 import {
   checkAliases,
   checkApprovalClaims,
@@ -123,6 +126,7 @@ const HAND_AUTHORED_SOURCES = new Set([
   "healthcheck-backend",
   "logstream-backend",
   "dashboards-backend",
+  "metricstream-backend",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -283,6 +287,8 @@ function registerHandAuthored({
     [buildHealthcheckGuidance(), healthcheckMetadata],
     [buildAutomationGuidance(), automationMetadata],
     [buildDashboardsGuidance(), dashboardsMetadata],
+    [buildMetricstreamGuidance(), metricstreamMetadata],
+    [buildLogstreamGuidance(), logstreamMetadata],
   ] as const) {
     for (const section of sections) {
       try {

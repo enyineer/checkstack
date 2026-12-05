@@ -219,6 +219,52 @@ describe("PatternOccurrenceCollector", () => {
     expect(result.minutesSinceLastSeen).toBe(18);
   });
 
+  it("treats a custom pattern that has not occurred yet as a zero metric, not an error", async () => {
+    // A user-authored pattern exists from creation (its lastSeenAt is the
+    // creation time) and has no buckets until its first matching line.
+    const collector = new PatternOccurrenceCollector(() => NOW);
+    const outcome = await collector.execute({
+      config: { patternId: "custom-circuit-breaker" },
+      client: fakeClient({
+        occurrenceCount: 0,
+        patternLastSeenAt: new Date("2026-01-01T12:00:00.000Z"),
+      }),
+      pluginId: "logstream.logstream",
+      runContext: runContext(60),
+    });
+    expect(outcome.error).toBeUndefined();
+    expect(outcome.result.occurrenceCount).toBe(0);
+    expect(outcome.result.minutesSinceLastSeen).toBe(3);
+    // Assertions are health conditions (a failing one = unhealthy), so "alert
+    // when it happens" is `occurrenceCount equals 0`: healthy while quiet...
+    const alertWhenSeen = {
+      field: "occurrenceCount",
+      operator: "equals",
+      value: 0,
+    } as const;
+    expect(
+      evaluateAssertion(
+        alertWhenSeen,
+        outcome.result as unknown as Record<string, unknown>,
+      ).passed,
+    ).toBe(true);
+
+    // ...and unhealthy on the first matching line.
+    const fired = await collector.execute({
+      config: { patternId: "custom-circuit-breaker" },
+      client: fakeClient({ occurrenceCount: 1, patternLastSeenAt: NOW }),
+      pluginId: "logstream.logstream",
+      runContext: runContext(60),
+    });
+    expect(fired.error).toBeUndefined();
+    expect(
+      evaluateAssertion(
+        alertWhenSeen,
+        fired.result as unknown as Record<string, unknown>,
+      ).passed,
+    ).toBe(false);
+  });
+
   it("propagates a read failure as a thrown transport error", async () => {
     const collector = new PatternOccurrenceCollector(() => NOW);
     await expect(

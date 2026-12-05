@@ -78,6 +78,44 @@ Creating a health-check configuration is a non-destructive create, so it is `mut
 > [!NOTE]
 > A newly created health check does not execute until it is assigned to a system. The `healthcheck.propose` summary and description say so, so the assistant tells the operator to assign it after applying.
 
+### Create, assign and tune in one approval
+
+Pass `assignToSystemId` to create the check and assign it to that system in the same apply (`apply` then calls `healthCheckContract.createAndAssign` instead of `createConfiguration`). Next to it you can set the new assignment's options, using the same schemas `associateSystem` uses:
+
+- `environmentIds` - the per-assignment environment selector (omit for every environment of the system).
+- `stateThresholds` - when the check counts as degraded or unhealthy (`StateThresholdsSchema`, `consecutive` or `window` mode). Omit for the defaults.
+- `notificationPolicy` - per-assignment notification preferences (`NotificationPolicySchema`).
+
+So an agent setting up several checks with custom thresholds needs one `healthcheck.propose` per check, not an extra `healthcheck.associateSystem` call each.
+
+```json
+{
+  "name": "API status",
+  "strategyId": "http",
+  "config": {},
+  "intervalSeconds": 60,
+  "collectors": [
+    { "id": "req", "collectorId": "healthcheck-http.request", "config": { "url": "https://api.example.com/status" } }
+  ],
+  "assignToSystemId": "<system uuid>",
+  "stateThresholds": {
+    "mode": "consecutive",
+    "healthy": { "minSuccessCount": 1 },
+    "degraded": { "minFailureCount": 2 },
+    "unhealthy": { "minFailureCount": 3 }
+  },
+  "notificationPolicy": { "suppressDeEscalations": true }
+}
+```
+
+The `dryRun` validates these options together with the configuration and reports every issue at once, each with a path and a fix:
+
+- `stateThresholds` or `notificationPolicy` without `assignToSystemId` is rejected, because there is no assignment to apply them to.
+- A malformed shape (unknown `mode`, a count below 1, a `windowSize` outside 3-100) is rejected with the field path.
+- A threshold that can never be reached is rejected: `degraded.minFailureCount` above `unhealthy.minFailureCount`, or a `window` mode failure count above `windowSize`.
+
+The confirm card lists the target system, the thresholds and the notification policy (or `default` when omitted), and the summary describes them in plain words.
+
 ## Full CRUD: update and delete tools
 
 Beyond create, the assistant has update and delete tools for both resource types, so it can manage existing objects, not only author new ones. These tools register from their owning plugins too: `automation.update` / `automation.delete` from **automation-backend** and `healthcheck.update` / `healthcheck.delete` from **healthcheck-backend**, both via `aiToolExtensionPoint` (see [Registering tools](/checkstack/developer-guide/ai/registering-tools/)). They follow the same propose/apply gate.

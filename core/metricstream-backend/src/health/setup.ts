@@ -13,6 +13,7 @@ import type * as schema from "../schema";
 import type { Storage } from "../storage";
 import { MetricStreamHealthStrategy } from "./strategy";
 import { MetricWindowCollector } from "./metric-window-collector";
+import { loadMetricType } from "./reader";
 import {
   createReferencedMetricNameResolver,
   type GetReferencedMetricNames,
@@ -60,7 +61,12 @@ export function registerHealthIntegration({
   collectorRegistry: CollectorRegistry;
 }): HealthIntegration {
   healthCheckRegistry.register(new MetricStreamHealthStrategy({ db, storage }));
-  collectorRegistry.register(new MetricWindowCollector());
+  collectorRegistry.register(
+    new MetricWindowCollector({
+      lookupMetricType: ({ streamId, metricName }) =>
+        loadMetricType({ db, streamId, metricName }),
+    }),
+  );
 
   const getReferencedMetricNames = createReferencedMetricNameResolver({
     rpcClient,

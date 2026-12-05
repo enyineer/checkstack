@@ -10,8 +10,8 @@
  *
  * It reuses the sanctioned cross-plugin config lookup exactly:
  * `HealthCheckApi.getConfigurations` -> filter to `metricstream.metricstream`
- * configs bound to this stream -> collect `collectors[].config.metricName` from
- * every `metric-window` collector. Cached 60s per stream (the plan's staleness).
+ * configs bound to this stream -> collect `collectors[].config.metricName` (and
+ * a ratio check's `denominatorMetricName`) from every `metric-window` collector. Cached 60s per stream (the plan's staleness).
  */
 
 import type { RpcClient } from "@checkstack/backend-api";
@@ -60,8 +60,9 @@ export function createReferencedMetricNameResolver({
             if (collector.collectorId !== METRIC_WINDOW_QUALIFIED_COLLECTOR_ID) {
               continue;
             }
-            const metricName = readMetricName(collector.config);
-            if (metricName) referenced.add(metricName);
+            for (const metricName of readMetricNames(collector.config)) {
+              referenced.add(metricName);
+            }
           }
         }
         return referenced;
@@ -76,8 +77,16 @@ function readStreamId(config: Record<string, unknown>): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-/** Read `metricName` from a stored collector config record (no cast to any). */
-function readMetricName(config: Record<string, unknown>): string | undefined {
-  const value = config.metricName;
-  return typeof value === "string" && value.length > 0 ? value : undefined;
+/**
+ * Read the metric names a stored collector config references: `metricName` and,
+ * for a ratio check, `denominatorMetricName` (no cast to any).
+ */
+export function readMetricNames(config: Record<string, unknown>): string[] {
+  const names: string[] = [];
+  for (const value of [config.metricName, config.denominatorMetricName]) {
+    if (typeof value === "string" && value.trim().length > 0) {
+      names.push(value.trim());
+    }
+  }
+  return names;
 }

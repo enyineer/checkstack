@@ -37,11 +37,25 @@ export function truncatePatternLabel(
   return `${oneLine.slice(0, max - 1).trimEnd()}…`;
 }
 
-/** Map a Drain pattern to a picker option, labeled by its (truncated) template. */
+/**
+ * Suffix that marks a user-authored pattern in the picker. A custom pattern
+ * that has not matched any line yet (the usual case for an alert on a message
+ * you hope never to see) says so, so the operator recognizes the pattern they
+ * just defined instead of wondering why its count is empty.
+ */
+export function patternOriginSuffix(pattern: LogPattern): string {
+  if (pattern.origin !== "user") return "";
+  return pattern.totalCount === 0 ? " (custom, not seen yet)" : " (custom)";
+}
+
+/**
+ * Map a Drain pattern to a picker option, labeled by its (truncated) template
+ * plus a marker for user-authored patterns (see {@link patternOriginSuffix}).
+ */
 export function patternToOption(pattern: LogPattern): ResolverOption {
   return {
     value: pattern.id,
-    label: truncatePatternLabel(pattern.template),
+    label: `${truncatePatternLabel(pattern.template)}${patternOriginSuffix(pattern)}`,
   };
 }
 

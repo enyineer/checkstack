@@ -141,10 +141,53 @@ export async function collectConfigurationIssues({
     });
     if (!collectorResult.ok) {
       issues.push(...collectorResult.issues);
+      continue;
     }
+
+    // ── Collector semantic validation (needs live data) ────────────────────
+    const semanticIssues = await collectSemanticIssues({
+      validateConfig: matchedCollector.collector.validateConfig?.bind(
+        matchedCollector.collector,
+      ),
+      config: collectorResult.value,
+      strategyConfig: input.config,
+    });
+    issues.push(
+      ...semanticIssues.map((issue) => ({
+        path: ["collectors", index, "config", ...issue.path],
+        message: issue.message,
+      })),
+    );
   }
 
   return issues;
+}
+
+/**
+ * Run a collector's optional semantic `validateConfig`. A throw (the lookup
+ * failed, e.g. the database is unreachable) is not a verdict on the config, so
+ * it yields no issues rather than rejecting a draft that may well be valid.
+ */
+export async function collectSemanticIssues({
+  validateConfig,
+  config,
+  strategyConfig,
+}: {
+  validateConfig:
+    | ((params: {
+        config: unknown;
+        strategyConfig: Record<string, unknown>;
+      }) => Promise<ConfigurationIssue[]>)
+    | undefined;
+  config: unknown;
+  strategyConfig: Record<string, unknown>;
+}): Promise<ConfigurationIssue[]> {
+  if (!validateConfig) return [];
+  try {
+    return await validateConfig({ config, strategyConfig });
+  } catch {
+    return [];
+  }
 }
 
 /**

@@ -41,3 +41,18 @@ export const METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER = "metricstreamLabelKey";
  */
 export const METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER =
   "metricstreamLabelValue";
+
+/**
+ * Label-KEY picker for the `metric-window` collector's
+ * `denominatorLabelFilters[].key` field. Like the numerator's, but it reads
+ * `denominatorMetricName` from the collector's `formValues`.
+ */
+export const METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER =
+  "metricstreamDenominatorLabelKey";
+
+/**
+ * Label-VALUE picker for `denominatorLabelFilters[].value`: the DISTINCT values
+ * for `(denominatorMetricName, row key)`, via row-scoped formValues.
+ */
+export const METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER =
+  "metricstreamDenominatorLabelValue";

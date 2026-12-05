@@ -12,13 +12,17 @@ import {
   telemetryPushTokenVerifierRef,
   telemetrySourceLifecycleRef,
 } from "@checkstack/telemetry-backend";
-import { aiToolExtensionPoint } from "@checkstack/ai-backend";
+import {
+  aiGuidanceExtensionPoint,
+  aiToolExtensionPoint,
+} from "@checkstack/ai-backend";
 import {
   pluginMetadata,
   logstreamAccessRules,
   logsDataSourceSpec,
 } from "@checkstack/logstream-common";
 import { createSetPatternMutedTool } from "./ai/set-pattern-muted-tool";
+import { buildLogstreamGuidance } from "./ai/guidance";
 import { eq, inArray } from "drizzle-orm";
 import * as schema from "./schema";
 import { createStorage } from "./storage";
@@ -46,6 +50,14 @@ export default createBackendPlugin({
     // Describe this plugin's dashboard building blocks to AI agents.
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerDataSource(logsDataSourceSpec, pluginMetadata);
+
+    // How to alert on a log message - including one that has not occurred
+    // yet (author the pattern up front, then watch it). Buffered, so load
+    // order does not matter.
+    const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
+    for (const section of buildLogstreamGuidance()) {
+      aiGuidanceExt.contribute(section, pluginMetadata);
+    }
 
     env.registerAccessRules(logstreamAccessRules);
 

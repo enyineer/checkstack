@@ -37,6 +37,11 @@ Attach a **Metric Stream** health check to a system and add a **Metric window** 
 - **Label filters** narrow to specific series - keys and values are autocompleted from real data, and each filter row's values follow its own key.
 - Assertions then run against the windowed aggregates across all matching series: latest value, average, minimum, maximum, sample count, series count, and (for counters) rate per second and total increase.
 
+Set an optional **denominator** selection to turn the item into a **ratio** check: `ratio` divides one aggregate of the numerator by one of the denominator over the same window, for error rates (5xx / all requests), saturation (connections in use / max connections) and mean latency (histogram `_sum` / `_count`). A **min denominator** skips the ratio while traffic is too low to be meaningful. See [Alert on an error rate from Prometheus counters](/checkstack/user-guide/guides/alert-on-an-error-rate/).
+
+> [!WARNING]
+> A selection with no data reports `0` for every value field, so it passes every `less than` assertion. Pair value and ratio assertions with a freshness assertion on `secondsSinceLastSample`.
+
 A staleness field reports the seconds since the selection last received a sample, so "this metric stopped arriving" is an ordinary assertion - meaningful from the moment the stream is created. Windows cover complete minutes plus the current one, and reads automatically span the minute and hourly storage tiers, so long windows stay accurate.
 
-Metric names your checks reference are protected: they never vanish from the registry while a check points at them, even if the metric goes quiet.
+Metric names your checks reference, including a ratio's denominator metric, are protected: they never vanish from the registry while a check points at them, even if the metric goes quiet.
