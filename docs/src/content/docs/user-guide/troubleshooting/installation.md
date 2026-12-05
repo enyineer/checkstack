@@ -120,6 +120,17 @@ The frontend was loaded from a URL that is not in the CORS allow-list.
 
 ## Database connectivity
 
+When startup fails, the backend logs one `FATAL` line followed by the full cause chain and, for known problems, a `Hint:` that names the setting to check. The password in `DATABASE_URL` is masked in the output. Read the `Caused by:` and `Hint:` lines first; the top line is usually only a wrapper such as `Failed to apply core migrations`.
+
+```bash
+docker logs checkstack 2>&1 | grep -A8 FATAL
+# ❌ FATAL: Checkstack Core init failed; the process will exit so the supervisor can restart it.
+# ❌ Failed to apply core migrations
+#   Caused by: AggregateError (ECONNREFUSED)
+#   Caused by: connect ECONNREFUSED 127.0.0.1:5432
+#   Hint: Could not connect to PostgreSQL at localhost:5432 (DATABASE_URL=postgres://checkstack:***@localhost:5432/checkstack). ...
+```
+
 ### Symptom: `connection refused` or `ETIMEDOUT` from Postgres
 
 The backend cannot reach the database.

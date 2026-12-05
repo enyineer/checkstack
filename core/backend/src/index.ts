@@ -8,6 +8,10 @@ import path from "node:path";
 import fs from "node:fs";
 import { rootLogger } from "./logger";
 import { detectInsecureDefaults } from "./utils/insecure-defaults";
+import {
+  describeStartupError,
+  formatStartupError,
+} from "./utils/startup-error";
 import { RELEASE_VERSION } from "./generated/release-version";
 import {
   coreServices,
@@ -1230,9 +1234,16 @@ void (async () => {
     initialized = true;
   } catch (error: unknown) {
     initError = new Error(extractErrorMessage(error, "init failed"));
+    // Log the FULL cause chain plus an actionable hint. The outer message is
+    // usually a wrapper ("Failed to apply core migrations"); the real reason
+    // (connection refused, bad password, ...) lives in `cause`. The 503 body
+    // below keeps only the outer message so DB details never leak over HTTP.
+    const description = describeStartupError({
+      error,
+      databaseUrl: process.env.DATABASE_URL,
+    });
     rootLogger.error(
-      "❌ FATAL: Checkstack Core init failed; the process will exit so the supervisor can restart it.",
-      initError,
+      `❌ FATAL: Checkstack Core init failed; the process will exit so the supervisor can restart it.\n${formatStartupError({ description })}`,
     );
     // Give the logger one tick to flush, then exit so docker/k8s restarts us.
     // A half-initialized backend silently serves broken state — restart is
