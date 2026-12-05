@@ -96,19 +96,27 @@ const SearchDocsOutputSchema = z.object({
 });
 ```
 
-`ai.getDoc` returns one page's full content by slug:
+`ai.getDoc` returns one page's content by slug, in chunks:
 
 ```ts
-const GetDocInputSchema = z.object({ slug: z.string().min(1) });
+const GetDocInputSchema = z.object({
+  slug: z.string().min(1),
+  offset: z.number().int().min(0).optional(), // a previous result's nextOffset
+});
 
 const GetDocOutputSchema = z.object({
   slug: z.string(),
   title: z.string(),
   description: z.string().optional(),
-  content: z.string(), // markdown, frontmatter stripped, byte-capped
-  truncated: z.boolean(),
+  content: z.string(), // one chunk: markdown, frontmatter stripped
+  offset: z.number().int().min(0), // where `content` starts in the page
+  nextOffset: z.number().int().min(0).optional(), // present while more follows
+  totalChars: z.number().int().min(0),
+  truncated: z.boolean(), // the indexed page itself hit the per-page cap
 });
 ```
+
+Each result is kept under `GET_DOC_RESULT_MAX_CHARS` serialized (the transport's result clamp minus headroom), cut on a line break where possible. This matters for MCP: a result over the clamp is replaced by a truncation envelope, and the MCP server then omits `structuredContent`, which strict MCP clients reject for a tool that advertises an `outputSchema` ("has an output schema but did not return structured content"). Paging keeps every result schema-conformant. A test reads every page of the generated index through the MCP handler and checks that the chunks reassemble to the exact page content.
 
 The slug must be one returned by `searchDocs` or `listDocs`, not constructed from the topic name. An unknown slug yields a clear error that names the closest real pages (matched on the slug's own words) so the model recovers in one step - by reading a suggested page or calling `listDocs` - instead of guessing another slug.
 
