@@ -174,33 +174,63 @@ export interface TcpSocket {
 
 export type SocketFactory = () => TcpSocket;
 
-// Default factory using Bun.connect
-const defaultSocketFactory: SocketFactory = () => {
+/**
+ * Default factory using Bun.connect.
+ *
+ * A refused / unreachable connection surfaces in Bun as a REJECTION of the
+ * promise returned by `Bun.connect(...)` (and via the `connectError` handler),
+ * NOT via the `socket.error` handler. That promise MUST be observed: leaving it
+ * floating turned every refused TCP probe into an unhandled rejection that
+ * crashed the whole backend process. All three failure channels funnel into a
+ * single settle-once `reject`, so `connect` fails cleanly and the run is
+ * reported as a transport failure.
+ */
+export const defaultSocketFactory: SocketFactory = () => {
   let connectedSocket: Awaited<ReturnType<typeof Bun.connect>> | undefined;
   let dataBuffer = "";
 
   return {
     async connect(options: { host: string; port: number }): Promise<void> {
       return new Promise((resolve, reject) => {
-        Bun.connect({
-          hostname: options.host,
-          port: options.port,
-          socket: {
-            open(sock) {
-              connectedSocket = sock;
-              resolve();
+        let settled = false;
+        const succeed = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        const fail = (error: unknown) => {
+          if (settled) return;
+          settled = true;
+          reject(error);
+        };
+
+        try {
+          Bun.connect({
+            hostname: options.host,
+            port: options.port,
+            socket: {
+              open(sock) {
+                connectedSocket = sock;
+                succeed();
+              },
+              data(_sock, data) {
+                dataBuffer += data.toString();
+              },
+              error(_sock, error) {
+                fail(error);
+              },
+              connectError(_sock, error) {
+                fail(error);
+              },
+              close() {
+                // Connection closed
+              },
             },
-            data(_sock, data) {
-              dataBuffer += data.toString();
-            },
-            error(_sock, error) {
-              reject(error);
-            },
-            close() {
-              // Connection closed
-            },
-          },
-        });
+          }).catch(fail);
+        } catch (error) {
+          // Synchronous throw (e.g. invalid arguments).
+          fail(error);
+        }
       });
     },
     async read(timeout: number): Promise<string | undefined> {
