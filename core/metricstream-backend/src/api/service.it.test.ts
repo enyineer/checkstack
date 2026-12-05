@@ -320,6 +320,83 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
   });
 
 
+  it("getMetricBuckets sums each counter series' own increase (multi-series, reset, new series)", async () => {
+    const { db } = test;
+    const MIN = 60_000;
+    const NOW = new Date("2026-06-01T12:00:00.000Z");
+    const name = "http_requests_total";
+    await db.insert(schema.metricNames).values({
+      streamId: STREAM,
+      name,
+      type: "counter",
+      counterKind: "cumulative",
+      unit: null,
+      help: null,
+      seriesCount: 3,
+      lastSeenAt: NOW,
+    });
+    const ids = {
+      get: computeSeriesId({ streamId: STREAM, name, labels: { method: "GET" } }),
+      post: computeSeriesId({ streamId: STREAM, name, labels: { method: "POST" } }),
+      head: computeSeriesId({ streamId: STREAM, name, labels: { method: "HEAD" } }),
+    };
+    for (const [method, id] of Object.entries(ids)) {
+      await db.insert(schema.metricSeries).values({
+        id,
+        streamId: STREAM,
+        name,
+        labels: { method: method.toUpperCase() },
+        counterKind: "cumulative",
+        firstSeenAt: new Date(NOW.getTime() - 60 * MIN),
+        lastSeenAt: NOW,
+      });
+    }
+    const t = (minutesAgo: number) => new Date(NOW.getTime() - minutesAgo * MIN);
+    // `lastTs` offsets make the bucket-wide `last` flip between series, which is
+    // exactly what used to fake a counter reset across series.
+    const mk = (seriesId: string, bucketStart: Date, v: number, offsetMs: number) => ({
+      seriesId,
+      bucketStart,
+      count: 1,
+      sum: v,
+      min: v,
+      max: v,
+      last: v,
+      lastTs: new Date(bucketStart.getTime() + offsetMs),
+      deltaSum: 0,
+    });
+    await db.insert(schema.metricMinuteBuckets).values([
+      // Baseline bucket BEFORE the window: the first in-window bucket diffs against it.
+      mk(ids.get, t(4), 85_000, 10_000),
+      mk(ids.post, t(4), 3_000, 20_000),
+      // +6 GET, +4 POST.
+      mk(ids.get, t(3), 85_006, 20_000),
+      mk(ids.post, t(3), 3_004, 10_000),
+      // +4 GET; POST restarted at 2 (reset -> +2); HEAD appears (no baseline -> +0).
+      mk(ids.get, t(2), 85_010, 10_000),
+      mk(ids.post, t(2), 2, 20_000),
+      mk(ids.head, t(2), 500, 30_000),
+      // +0 GET, +1 HEAD.
+      mk(ids.get, t(1), 85_010, 30_000),
+      mk(ids.head, t(1), 501, 10_000),
+    ]);
+
+    const service = buildService({ now: () => NOW });
+    const { grain, points } = await service.getMetricBuckets({
+      streamId: STREAM,
+      metricName: name,
+      from: t(3),
+      to: NOW,
+      grain: "minute",
+    });
+    expect(grain).toBe("minute");
+    expect(points.map((p) => [p.bucketStart.getTime(), p.increase])).toEqual([
+      [t(3).getTime(), 10],
+      [t(2).getTime(), 6],
+      [t(1).getTime(), 1],
+    ]);
+  });
+
   it("setSystemLinks replaces the whole set (picker semantics, not a patch)", async () => {
     const service = buildService();
     await service.setSystemLinks({

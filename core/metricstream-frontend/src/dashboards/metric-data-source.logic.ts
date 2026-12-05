@@ -235,11 +235,15 @@ export function readAggregate({
  * - DELTA counters: the bucket's summed increments (`deltaSum`) over the
  *   bucket width.
  * - CUMULATIVE counters (and counters / metrics of unknown flavor): the
- *   difference of successive bucket `last` values, reset-aware (a decrease
- *   means the counter restarted, so the post-reset value IS the increase),
- *   over the elapsed time between the two samples (`lastTs`, falling back to
- *   the bucket starts). The first bucket has no baseline -> null.
+ *   bucket's `increase` over the bucket width. The server computes `increase`
+ *   per series (each counter diffed against its own previous bucket,
+ *   reset-aware) and sums it, so a selection matching several series (e.g. one
+ *   per status code or pod) yields their combined rate. Never difference the
+ *   bucket-wide `last`: it is whichever series reported last, so successive
+ *   buckets can compare unrelated counters.
  * - GAUGES: rate is undefined -> null (the editor hints at this).
+ *
+ * An empty bucket (no samples) is null - a gap, not a zero rate.
  */
 export function computeRates({
   points,
@@ -256,32 +260,12 @@ export function computeRates({
   if (kind.type === "gauge") {
     return sorted.map((p) => ({ t: p.bucketStart.getTime(), v: null }));
   }
-  if (kind.type === "counter" && kind.counterKind === "delta") {
-    const seconds = GRAIN_MS[grain] / 1000;
-    return sorted.map((p) => ({
-      t: p.bucketStart.getTime(),
-      v: p.count > 0 ? p.deltaSum / seconds : null,
-    }));
-  }
-  const out: Array<{ t: number; v: number | null }> = [];
-  let prev: { last: number; at: number } | null = null;
-  for (const p of sorted) {
-    const t = p.bucketStart.getTime();
-    if (p.last === null) {
-      out.push({ t, v: null });
-      continue;
-    }
-    const at = p.lastTs ? p.lastTs.getTime() : t;
-    if (prev === null) {
-      out.push({ t, v: null });
-    } else {
-      const elapsedSeconds = (at - prev.at) / 1000;
-      const increase = p.last < prev.last ? p.last : p.last - prev.last;
-      out.push({ t, v: elapsedSeconds > 0 ? increase / elapsedSeconds : null });
-    }
-    prev = { last: p.last, at };
-  }
-  return out;
+  const seconds = GRAIN_MS[grain] / 1000;
+  const isDelta = kind.type === "counter" && kind.counterKind === "delta";
+  return sorted.map((p) => ({
+    t: p.bucketStart.getTime(),
+    v: p.count > 0 ? (isDelta ? p.deltaSum : p.increase) / seconds : null,
+  }));
 }
 
 /** The present buckets' values for one aggregation, oldest first. */

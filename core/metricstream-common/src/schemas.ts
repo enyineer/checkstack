@@ -320,6 +320,14 @@ export type BucketGrain = z.infer<typeof BucketGrainSchema>;
  * selection, at one tier. `last`/`lastTs` follow latest-lastTs-wins semantics;
  * `deltaSum` is the summed per-interval increments (delta counters). `min`/`max`
  * are null when the bucket has no samples.
+ *
+ * `increase` is the CUMULATIVE-counter increase in the bucket: for each matching
+ * series, its own `last` minus its previous bucket's `last` (reset-aware: a
+ * decrease means the counter restarted, so the post-reset value IS the
+ * increase; a series' first bucket contributes 0), summed across series. Read
+ * rates from this, never from the bucket-wide `last`: that is the newest sample
+ * of WHICHEVER series reported last, so differencing it mixes unrelated
+ * counters. 0 for gauges and delta counters (use `deltaSum` for those).
  */
 export const MetricBucketPointSchema = z.object({
   bucketStart: z.date(),
@@ -330,6 +338,7 @@ export const MetricBucketPointSchema = z.object({
   last: z.number().nullable(),
   lastTs: z.date().nullable(),
   deltaSum: z.number(),
+  increase: z.number(),
 });
 export type MetricBucketPoint = z.infer<typeof MetricBucketPointSchema>;
 

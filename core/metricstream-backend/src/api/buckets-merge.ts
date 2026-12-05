@@ -20,6 +20,11 @@ import * as schema from "../schema";
 import { metricMinuteBuckets, metricHourlyBuckets } from "../schema";
 import { chunk, STORAGE_CHUNK_SIZE, floorToHour } from "../storage";
 
+const GRAIN_MS: Record<BucketGrain, number> = {
+  minute: 60_000,
+  hour: 3_600_000,
+};
+
 // The tier-partition helpers live in storage/time (pure, shared with the health
 // reader); re-exported here so the chart endpoint + its tests keep one import.
 export { rollupBoundary, partitionWindowAtBoundary } from "../storage";
@@ -60,6 +65,7 @@ export function foldMetricPointsByHour(
     existing.count += p.count;
     existing.sum += p.sum;
     existing.deltaSum += p.deltaSum;
+    existing.increase += p.increase;
     if (p.min !== null) {
       existing.min = existing.min === null ? p.min : Math.min(existing.min, p.min);
     }
@@ -101,6 +107,7 @@ function foldByBucketStart(points: MetricBucketPoint[]): MetricBucketPoint[] {
     existing.count += p.count;
     existing.sum += p.sum;
     existing.deltaSum += p.deltaSum;
+    existing.increase += p.increase;
     if (p.min !== null) {
       existing.min = existing.min === null ? p.min : Math.min(existing.min, p.min);
     }
@@ -124,9 +131,66 @@ function bucketTable(grain: BucketGrain) {
 }
 
 /**
+ * The cumulative-counter increase per bucket over `[from, to)`, summed across
+ * `seriesIds`. Each series is differenced against ITS OWN previous bucket
+ * (`lag` partitioned by series), reset-aware (a decrease means the counter
+ * restarted, so the post-reset value is the increase), and a series' first
+ * bucket contributes 0. One extra bucket before `from` is read as the baseline
+ * so the first in-window bucket has something to diff against. Computed in SQL
+ * so a high-cardinality selection returns one row per bucket, not per series.
+ */
+async function readSeriesIncreases({
+  runner,
+  table,
+  seriesIds,
+  from,
+  to,
+  grain,
+}: {
+  runner: Runner;
+  table: ReturnType<typeof bucketTable>;
+  seriesIds: string[];
+  from: Date;
+  to: Date;
+  grain: BucketGrain;
+}): Promise<Array<{ bucketStart: Date; increase: number }>> {
+  const prev = sql`lag(${table.last}) over (partition by ${table.seriesId} order by ${table.bucketStart})`;
+  const perSeries = runner
+    .select({
+      bucketStart: table.bucketStart,
+      // Reset-aware diff against the series' own previous bucket; first bucket -> 0.
+      increase: sql<number>`case when ${prev} is null then 0 when ${table.last} < ${prev} then ${table.last} else ${table.last} - ${prev} end`.as(
+        "increase",
+      ),
+    })
+    .from(table)
+    .where(
+      and(
+        inArray(table.seriesId, seriesIds),
+        gte(table.bucketStart, new Date(from.getTime() - GRAIN_MS[grain])),
+        lt(table.bucketStart, to),
+      ),
+    )
+    .as("per_series");
+  const rows = await runner
+    .select({
+      bucketStart: perSeries.bucketStart,
+      increase: sql<string>`coalesce(sum(${perSeries.increase}), 0)`,
+    })
+    .from(perSeries)
+    .where(gte(perSeries.bucketStart, from))
+    .groupBy(perSeries.bucketStart);
+  return rows.map((r) => ({
+    bucketStart: r.bucketStart,
+    increase: Number(r.increase),
+  }));
+}
+
+/**
  * Read per-bucket points aggregated across `seriesIds` over `[from, to)` at one
- * tier. Two grouped reads folded by `bucketStart`: the additive/extrema
- * aggregate, and the latest sample (`last`/`lastTs` by newest `lastTs`). Chunked
+ * tier. Three grouped reads folded by `bucketStart`: the additive/extrema
+ * aggregate, and the latest sample (`last`/`lastTs` by newest `lastTs`), plus the
+ * per-series counter increase (`readSeriesIncreases`). Chunked
  * over the series id set (partial per-chunk aggregates are folded in memory).
  */
 export async function readBucketPoints({
@@ -178,6 +242,7 @@ export async function readBucketPoints({
         last: null,
         lastTs: null,
         deltaSum: Number(r.deltaSum),
+        increase: 0,
       };
       if (existing) {
         existing.count += point.count;
@@ -217,6 +282,12 @@ export async function readBucketPoints({
           point.lastTs = r.lastTs;
         }
       }
+    }
+
+    // Per-series counter increase, summed per bucket (see `readSeriesIncreases`).
+    for (const r of await readSeriesIncreases({ runner, table, seriesIds: part, from, to, grain })) {
+      const point = byBucket.get(r.bucketStart.getTime());
+      if (point) point.increase += r.increase;
     }
   }
 

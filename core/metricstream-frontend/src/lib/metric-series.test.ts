@@ -16,6 +16,7 @@ function bucket(overrides: Partial<MetricBucketPoint>): MetricBucketPoint {
     last: null,
     lastTs: null,
     deltaSum: 0,
+    increase: 0,
     ...overrides,
   };
 }
