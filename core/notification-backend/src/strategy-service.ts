@@ -270,7 +270,13 @@ export function createStrategyService(
         versioned.version,
         versioned.migrations
       );
-      return config as T | undefined;
+      if (config !== undefined) return config as T;
+
+      // Nothing stored. Strategies whose admin config is empty or fully
+      // defaulted (e.g. Discord, where each user brings their own webhook)
+      // never get an admin save, so treat "no required fields" as configured.
+      const defaults = versioned.safeValidate({});
+      return defaults.success ? (defaults.data as T) : undefined;
     },
 
     async getStrategyConfigRedacted<T>(
