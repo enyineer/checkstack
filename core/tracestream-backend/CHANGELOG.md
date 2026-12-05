@@ -1,5 +1,13 @@
 # @checkstack/tracestream-backend
 
+## 0.3.1
+
+### Patch Changes
+
+- @checkstack/dashboards-backend@0.1.1
+- @checkstack/satellite-backend@0.10.10
+- @checkstack/telemetry-backend@0.2.10
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,15 @@
 # @checkstack/logstream-backend
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [d82df87]
+  - @checkstack/ai-backend@0.12.2
+  - @checkstack/dashboards-backend@0.1.1
+  - @checkstack/satellite-backend@0.10.10
+  - @checkstack/telemetry-backend@0.2.10
+
 ## 0.6.0
 
 ### Minor Changes

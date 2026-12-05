@@ -1,5 +1,15 @@
 # @checkstack/dependency-backend
 
+## 1.8.3
+
+### Patch Changes
+
+- Updated dependencies [d82df87]
+  - @checkstack/ai-backend@0.12.2
+  - @checkstack/automation-backend@0.13.2
+  - @checkstack/catalog-backend@1.12.3
+  - @checkstack/healthcheck-backend@1.25.1
+
 ## 1.8.2
 
 ### Patch Changes

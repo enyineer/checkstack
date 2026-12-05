@@ -1,5 +1,11 @@
 # @checkstack/telemetry-backend
 
+## 0.2.10
+
+### Patch Changes
+
+- @checkstack/satellite-backend@0.10.10
+
 ## 0.2.9
 
 ### Patch Changes

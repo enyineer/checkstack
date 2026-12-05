@@ -1,5 +1,14 @@
 # @checkstack/catalog-backend
 
+## 1.12.3
+
+### Patch Changes
+
+- Updated dependencies [d82df87]
+  - @checkstack/ai-backend@0.12.2
+  - @checkstack/automation-backend@0.13.2
+  - @checkstack/notification-backend@1.8.17
+
 ## 1.12.2
 
 ### Patch Changes

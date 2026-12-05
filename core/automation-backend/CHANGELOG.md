@@ -1,5 +1,12 @@
 # @checkstack/automation-backend
 
+## 0.13.2
+
+### Patch Changes
+
+- Updated dependencies [d82df87]
+  - @checkstack/ai-backend@0.12.2
+
 ## 0.13.1
 
 ### Patch Changes

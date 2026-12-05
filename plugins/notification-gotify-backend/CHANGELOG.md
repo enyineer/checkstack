@@ -1,5 +1,11 @@
 # @checkstack/notification-gotify-backend
 
+## 0.2.18
+
+### Patch Changes
+
+- @checkstack/notification-backend@1.8.17
+
 ## 0.2.17
 
 ### Patch Changes

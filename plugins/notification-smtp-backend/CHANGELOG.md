@@ -1,5 +1,11 @@
 # @checkstack/notification-smtp-backend
 
+## 0.0.91
+
+### Patch Changes
+
+- @checkstack/notification-backend@1.8.17
+
 ## 0.0.90
 
 ### Patch Changes
