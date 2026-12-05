@@ -25,14 +25,18 @@ import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
 import {
   AuthApi,
   MCP_OAUTH_SETTING_DESCRIPTIONS,
+  OAUTH_TOKEN_TTL_BOUNDS,
   type McpOAuthSettings,
 } from "@checkstack/auth-common";
+import { OAuthClientsCard } from "./sessions/OAuthClientsCard";
 import {
   buildClaudeMcpAddCommand,
   buildMcpEndpointUrl,
   describeMcpServerState,
   isMcpSettingsDirty,
   validateMcpSettingsDraft,
+  accessTokenTtlUnit,
+  refreshTokenTtlUnit,
   type McpServerState,
 } from "./mcp-settings.logic";
 
@@ -46,6 +50,8 @@ const DEFAULT_DRAFT: McpOAuthSettings = {
   allowDynamicClientRegistration: false,
   dcrRateLimitMax: 5,
   dcrRateLimitWindowSeconds: 3600,
+  accessTokenTtlSeconds: OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
+  refreshTokenTtlSeconds: OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
 };
 
 const STATE_BADGE: Record<
@@ -247,6 +253,40 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
             />
           </div>
 
+          <div className="grid gap-4 sm:grid-cols-2">
+            <NumberRow
+              id="mcp-access-ttl"
+              label={`Access token lifetime (${accessTokenTtlUnit.label})`}
+              help={MCP_OAUTH_SETTING_DESCRIPTIONS.accessTokenTtlSeconds}
+              value={accessTokenTtlUnit.toUnit(draft.accessTokenTtlSeconds)}
+              error={errors.accessTokenTtlSeconds}
+              disabled={busy}
+              onChange={(minutes) =>
+                update({
+                  accessTokenTtlSeconds: accessTokenTtlUnit.fromUnit(minutes),
+                })
+              }
+            />
+            <NumberRow
+              id="mcp-refresh-ttl"
+              label={`Refresh token lifetime (${refreshTokenTtlUnit.label})`}
+              help={MCP_OAUTH_SETTING_DESCRIPTIONS.refreshTokenTtlSeconds}
+              value={refreshTokenTtlUnit.toUnit(draft.refreshTokenTtlSeconds)}
+              error={errors.refreshTokenTtlSeconds}
+              disabled={busy}
+              onChange={(days) =>
+                update({
+                  refreshTokenTtlSeconds: refreshTokenTtlUnit.fromUnit(days),
+                })
+              }
+            />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            New lifetimes apply to tokens issued after saving; tokens already
+            issued keep their expiry. Revoke a client below to end its access
+            now.
+          </p>
+
           <div className="flex justify-end gap-2">
             <Button
               variant="outline"
@@ -288,6 +328,8 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
           </p>
         </CardContent>
       </Card>
+
+      <OAuthClientsCard />
     </div>
   );
 };

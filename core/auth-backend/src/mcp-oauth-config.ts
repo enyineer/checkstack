@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { MCP_OAUTH_SETTING_DESCRIPTIONS } from "@checkstack/auth-common";
+import {
+  MCP_OAUTH_SETTING_DESCRIPTIONS,
+  OAUTH_TOKEN_TTL_BOUNDS,
+  accessTokenTtlSecondsSchema,
+  refreshTokenTtlSecondsSchema,
+} from "@checkstack/auth-common";
 
 /**
  * Platform-level configuration for the AI platform OAuth Authorization Server
@@ -42,6 +47,17 @@ export const mcpOAuthConfigV1 = z.object({
     .positive()
     .default(3600)
     .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds),
+  /**
+   * OAuth access / refresh token lifetimes. Added with defaults (1h / 30d,
+   * Better Auth's own defaults), so configs stored before they existed parse
+   * unchanged and keep the previous behavior.
+   */
+  accessTokenTtlSeconds: accessTokenTtlSecondsSchema.default(
+    OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
+  ),
+  refreshTokenTtlSeconds: refreshTokenTtlSecondsSchema.default(
+    OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
+  ),
 });
 
 export type McpOAuthConfig = z.infer<typeof mcpOAuthConfigV1>;

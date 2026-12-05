@@ -6,6 +6,8 @@ import {
   validateMcpSettingsDraft,
   describeMcpServerState,
   MCP_ENDPOINT_PATH,
+  accessTokenTtlUnit,
+  refreshTokenTtlUnit,
 } from "./mcp-settings.logic";
 
 const saved = {
@@ -13,6 +15,8 @@ const saved = {
   allowDynamicClientRegistration: false,
   dcrRateLimitMax: 5,
   dcrRateLimitWindowSeconds: 3600,
+  accessTokenTtlSeconds: 3600,
+  refreshTokenTtlSeconds: 30 * 86_400,
 };
 
 describe("buildMcpEndpointUrl", () => {
@@ -53,6 +57,12 @@ describe("isMcpSettingsDirty", () => {
     expect(isMcpSettingsDirty({ saved, draft: { ...saved, enabled: true } })).toBe(true);
     expect(
       isMcpSettingsDirty({ saved, draft: { ...saved, dcrRateLimitMax: 6 } }),
+    ).toBe(true);
+    expect(
+      isMcpSettingsDirty({
+        saved,
+        draft: { ...saved, refreshTokenTtlSeconds: 7 * 86_400 },
+      }),
     ).toBe(true);
   });
 
@@ -104,5 +114,31 @@ describe("describeMcpServerState", () => {
         settings: { ...saved, enabled: true, allowDynamicClientRegistration: true },
       }),
     ).toBe("enabled-open-registration");
+  });
+});
+
+describe("token lifetimes", () => {
+  test("edits the access token in minutes and the refresh token in days", () => {
+    expect(accessTokenTtlUnit.toUnit(3600)).toBe(60);
+    expect(accessTokenTtlUnit.fromUnit(15)).toBe(900);
+    expect(refreshTokenTtlUnit.toUnit(30 * 86_400)).toBe(30);
+    expect(refreshTokenTtlUnit.fromUnit(7)).toBe(7 * 86_400);
+  });
+
+  test("rejects lifetimes outside the bounds with a field message", () => {
+    const result = validateMcpSettingsDraft({
+      draft: {
+        ...saved,
+        accessTokenTtlSeconds: 60,
+        refreshTokenTtlSeconds: 400 * 86_400,
+      },
+    });
+    expect(result.valid).toBe(false);
+    expect(result.errors.accessTokenTtlSeconds).toBe(
+      "Enter between 5 and 1440 minutes.",
+    );
+    expect(result.errors.refreshTokenTtlSeconds).toBe(
+      "Enter between 1 hour and 365 days.",
+    );
   });
 });

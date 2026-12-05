@@ -24,6 +24,8 @@ describe("mcpOAuthConfigV1", () => {
       allowDynamicClientRegistration: false,
       dcrRateLimitMax: 5,
       dcrRateLimitWindowSeconds: 3600,
+      accessTokenTtlSeconds: 3600,
+      refreshTokenTtlSeconds: 30 * 24 * 60 * 60,
     });
   });
 
@@ -34,12 +36,16 @@ describe("mcpOAuthConfigV1", () => {
         allowDynamicClientRegistration: true,
         dcrRateLimitMax: 10,
         dcrRateLimitWindowSeconds: 60,
+        accessTokenTtlSeconds: 900,
+        refreshTokenTtlSeconds: 86_400,
       }),
     ).toEqual({
       enabled: true,
       allowDynamicClientRegistration: true,
       dcrRateLimitMax: 10,
       dcrRateLimitWindowSeconds: 60,
+      accessTokenTtlSeconds: 900,
+      refreshTokenTtlSeconds: 86_400,
     });
   });
 
@@ -50,6 +56,11 @@ describe("mcpOAuthConfigV1", () => {
     ["zero window", { dcrRateLimitWindowSeconds: 0 }],
     ["negative window", { dcrRateLimitWindowSeconds: -1 }],
     ["non-integer window", { dcrRateLimitWindowSeconds: 60.5 }],
+    ["access token under 5 minutes", { accessTokenTtlSeconds: 299 }],
+    ["access token over 24 hours", { accessTokenTtlSeconds: 86_401 }],
+    ["refresh token under 1 hour", { refreshTokenTtlSeconds: 3599 }],
+    ["refresh token over 365 days", { refreshTokenTtlSeconds: 365 * 86_400 + 1 }],
+    ["non-integer access token", { accessTokenTtlSeconds: 600.5 }],
   ])("rejects %s", (_label, patch) => {
     expect(() => mcpOAuthConfigV1.parse(patch)).toThrow();
   });

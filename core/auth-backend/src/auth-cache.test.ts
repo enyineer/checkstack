@@ -286,3 +286,41 @@ describe("AuthCache private object ids", () => {
     expect(loadGroups).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("AuthCache revoked-session markers", () => {
+  it("marks revoked sessions on the SHARED provider (visible to every pod)", async () => {
+    const provider = createMemoryProvider();
+    const podA = setup(provider).cache;
+    const podB = setup(provider).cache;
+
+    expect(await podB.isSessionRevoked("s1")).toBe(false);
+    await podA.markSessionsRevoked(["s1", "s2"]);
+
+    expect(await podB.isSessionRevoked("s1")).toBe(true);
+    expect(await podB.isSessionRevoked("s2")).toBe(true);
+    expect(await podB.isSessionRevoked("s3")).toBe(false);
+  });
+
+  it("outlives the 5 minute cookie cache", async () => {
+    const set = mock(async () => {});
+    const provider = { ...createMemoryProvider(), set };
+    await setup(provider).cache.markSessionsRevoked(["s1"]);
+    const ttl = (set.mock.calls[0] as unknown as [string, boolean, number])[2];
+    expect(ttl).toBeGreaterThanOrEqual(5 * 60 * 1000);
+  });
+
+  it("fails open when the cache backend is down", async () => {
+    const provider = {
+      ...createMemoryProvider(),
+      get: async () => {
+        throw new Error("redis down");
+      },
+      set: async () => {
+        throw new Error("redis down");
+      },
+    };
+    const { cache } = setup(provider);
+    await cache.markSessionsRevoked(["s1"]);
+    expect(await cache.isSessionRevoked("s1")).toBe(false);
+  });
+});
