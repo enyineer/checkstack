@@ -1,5 +1,6 @@
 import {
   mcpOAuthSettingsSchema,
+  OAUTH_TOKEN_TTL_BOUNDS,
   type McpOAuthSettings,
 } from "@checkstack/auth-common";
 
@@ -29,14 +30,38 @@ export function isMcpSettingsDirty({
   draft: McpOAuthSettings;
 }): boolean {
   if (!saved) return false;
-  return (
-    saved.enabled !== draft.enabled ||
-    saved.allowDynamicClientRegistration !==
-      draft.allowDynamicClientRegistration ||
-    saved.dcrRateLimitMax !== draft.dcrRateLimitMax ||
-    saved.dcrRateLimitWindowSeconds !== draft.dcrRateLimitWindowSeconds
+  return (Object.keys(draft) as (keyof McpOAuthSettings)[]).some(
+    (key) => saved[key] !== draft[key],
   );
 }
+
+const SECONDS_PER_MINUTE = 60;
+const SECONDS_PER_DAY = 24 * 60 * 60;
+
+/** The access token lifetime as the UI edits it (minutes). */
+export const accessTokenTtlUnit = {
+  label: "minutes",
+  toUnit: (seconds: number) => seconds / SECONDS_PER_MINUTE,
+  fromUnit: (minutes: number) => Math.round(minutes * SECONDS_PER_MINUTE),
+};
+
+/** The refresh token lifetime as the UI edits it (days). */
+export const refreshTokenTtlUnit = {
+  label: "days",
+  toUnit: (seconds: number) => seconds / SECONDS_PER_DAY,
+  fromUnit: (days: number) => Math.round(days * SECONDS_PER_DAY),
+};
+
+const FIELD_ERRORS: Partial<Record<keyof McpOAuthSettings, string>> = {
+  accessTokenTtlSeconds: `Enter between ${accessTokenTtlUnit.toUnit(
+    OAUTH_TOKEN_TTL_BOUNDS.accessToken.min,
+  )} and ${accessTokenTtlUnit.toUnit(
+    OAUTH_TOKEN_TTL_BOUNDS.accessToken.max,
+  )} minutes.`,
+  refreshTokenTtlSeconds: `Enter between 1 hour and ${refreshTokenTtlUnit.toUnit(
+    OAUTH_TOKEN_TTL_BOUNDS.refreshToken.max,
+  )} days.`,
+};
 
 export type McpSettingsFieldErrors = Partial<
   Record<keyof McpOAuthSettings, string>
@@ -57,7 +82,8 @@ export function validateMcpSettingsDraft({
   for (const issue of result.error.issues) {
     const field = issue.path[0];
     if (typeof field === "string" && field in draft) {
-      errors[field as keyof McpOAuthSettings] = "Enter a whole number of 1 or more.";
+      const key = field as keyof McpOAuthSettings;
+      errors[key] = FIELD_ERRORS[key] ?? "Enter a whole number of 1 or more.";
     }
   }
   return { valid: false, errors };

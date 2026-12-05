@@ -1,6 +1,7 @@
 import type { CacheManager } from "@checkstack/cache-api";
 import { createCachedScope, type CachedScope } from "@checkstack/cache-utils";
 import type { Logger } from "@checkstack/backend-api";
+import { SESSION_COOKIE_CACHE_MAX_AGE_SECONDS } from "./account-sessions";
 import {
   AUTH_CACHE_PLUGIN_ID,
   ANONYMOUS_ACCESS_RULES_CACHE_KEY,
@@ -86,7 +87,31 @@ export interface AuthCache {
 
   /** Drop the cached team-private id set of one type (privacy changed). */
   invalidatePrivateObjectIds(objectType: string): Promise<void>;
+
+  /**
+   * Mark browser sessions as revoked so a copy served from Better Auth's
+   * signed cookie cache (which skips the database) is rejected on EVERY pod
+   * until it would have expired anyway. The session rows themselves are
+   * already deleted; this only closes the cookie-cache window.
+   */
+  markSessionsRevoked(sessionIds: readonly string[]): Promise<void>;
+
+  /** Whether a session id was revoked within the cookie-cache window. */
+  isSessionRevoked(sessionId: string): Promise<boolean>;
 }
+
+/** `revoked-session:<sessionId>` - a revoked browser session (cookie-cache guard). */
+const REVOKED_SESSION_PREFIX = "revoked-session:";
+const revokedSessionKey = (sessionId: string): string =>
+  `${REVOKED_SESSION_PREFIX}${sessionId}`;
+
+/**
+ * How long a revocation marker lives: the cookie-cache lifetime plus a minute
+ * of slack for clock skew. After that a cookie-cached copy has expired and
+ * Better Auth re-reads the (deleted) session row from the database.
+ */
+const REVOKED_SESSION_MARKER_TTL_MS =
+  (SESSION_COOKIE_CACHE_MAX_AGE_SECONDS + 60) * 1000;
 
 /**
  * A no-op {@link AuthCache} that never caches and never invalidates. It exists
@@ -109,6 +134,8 @@ export function createNoopAuthCache(): AuthCache {
     invalidateAnonymousAccessRules: async () => {},
     resolvePrivateObjectIds: ({ loadIds }) => loadIds(),
     invalidatePrivateObjectIds: async () => {},
+    markSessionsRevoked: async () => {},
+    isSessionRevoked: async () => false,
   };
 }
 
@@ -179,5 +206,38 @@ export function createAuthCache({
       scope.wrap(privateObjectIdsCacheKey(objectType), loadIds),
     invalidatePrivateObjectIds: (objectType) =>
       scope.invalidate(privateObjectIdsCacheKey(objectType)),
+    markSessionsRevoked: async (sessionIds) => {
+      // Written straight to the shared provider (not `wrap`): it is a
+      // write-once flag, never loaded from the database.
+      await Promise.all(
+        sessionIds.map(async (sessionId) => {
+          try {
+            await scope.provider.set(
+              revokedSessionKey(sessionId),
+              true,
+              REVOKED_SESSION_MARKER_TTL_MS,
+            );
+          } catch (error) {
+            logger.warn(
+              `auth cache set failed for revoked session marker: ${String(error)}`,
+            );
+          }
+        }),
+      );
+    },
+    isSessionRevoked: async (sessionId) => {
+      try {
+        return (
+          (await scope.provider.get<boolean>(revokedSessionKey(sessionId))) ===
+          true
+        );
+      } catch (error) {
+        // Fail open like every other auth cache read: a cache outage must not
+        // sign everyone out. The revoked session row is gone, so the session
+        // still ends once the cookie cache expires.
+        logger.warn(`auth cache get failed: ${String(error)}`);
+        return false;
+      }
+    },
   };
 }

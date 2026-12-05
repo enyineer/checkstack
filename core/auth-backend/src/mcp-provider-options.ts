@@ -1,4 +1,5 @@
 import type { McpOptions } from "@better-auth/mcp";
+import { OAUTH_TOKEN_TTL_BOUNDS } from "@checkstack/auth-common";
 
 /**
  * Options for Better Auth's `mcp()` OAuth provider plugin, the Authorization
@@ -10,11 +11,17 @@ export function buildMcpProviderOptions({
   allowDynamicClientRegistration,
   accessRuleIds,
   hashToken,
+  accessTokenTtlSeconds = OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
+  refreshTokenTtlSeconds = OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
 }: {
   baseUrl: string;
   allowDynamicClientRegistration: boolean;
   accessRuleIds: string[];
   hashToken: (token: string) => string | Promise<string>;
+  /** Access token lifetime (seconds); admin-configurable, default 1h. */
+  accessTokenTtlSeconds?: number;
+  /** Sliding refresh token lifetime (seconds); default 30 days. */
+  refreshTokenTtlSeconds?: number;
 }): McpOptions {
   return {
     loginPage: "/auth/login",
@@ -31,6 +38,11 @@ export function buildMcpProviderOptions({
     // a client that SENDS `application_type` is never overridden.
     clientRegistrationDefaultApplicationType: "infer",
     storeTokens: { hash: hashToken },
+    accessTokenExpiresIn: accessTokenTtlSeconds,
+    // Sliding: each refresh-token rotation issues a new token valid for this
+    // long, so an actively used client stays signed in indefinitely while an
+    // idle one expires after this window.
+    refreshTokenExpiresIn: refreshTokenTtlSeconds,
     // Every access rule stays a VALID scope (a client may request exactly
     // `incident.incident.read`), but discovery advertises only the identity
     // scopes and the two bundles. MCP clients request whatever the
