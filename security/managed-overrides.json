@@ -65,14 +65,6 @@
       "addedAt": "2026-08-23",
       "removeWhen": "No dependency resolves below 7.29.0 without this override."
     },
-    "cross-spawn": {
-      "safeFloor": "7.1.0",
-      "severity": "CRITICAL",
-      "advisory": "CVE-2026-137199",
-      "reason": "eslint, foreground-child and spawndamnit pull cross-spawn 7.0.6; 7.1.0 is the first fixed 7.x release.",
-      "addedAt": "2026-12-03",
-      "removeWhen": "No dependency resolves cross-spawn below 7.1.0 without this override."
-    },
     "glob": {
       "safeFloor": "14.0.6",
       "severity": "MEDIUM",
