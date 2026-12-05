@@ -8,6 +8,7 @@ import {
 import {
   autoAuthMiddleware,
   correlationMiddleware,
+  fillReadablePage,
   Logger,
   resolveActor,
   type RpcContext,
@@ -240,7 +241,26 @@ export function createRouter({
     .use(autoAuthMiddleware);
 
   return os.router({
-    listMaintenances: os.listMaintenances.handler(async ({ input }) => {
+    listMaintenances: os.listMaintenances.handler(async ({ input, context }) => {
+      // A SQL LIMIT runs BEFORE the `listKey` read post-filter, so a team-scoped
+      // caller could get fewer than `limit` rows. When the platform exposes the
+      // `listAccess` pre-filter hook, page until `limit` READABLE rows are
+      // collected. The post-filter still enforces on the final output.
+      const readable = context.listAccess?.maintenances;
+      if (input?.limit !== undefined && readable) {
+        const maintenances = await fillReadablePage({
+          limit: input.limit,
+          filterReadableIds: readable.filterReadableIds,
+          fetchBatch: ({ offset, size }) => {
+            const batch = { ...input, limit: size, offset };
+            // Same cache-vs-no-cache decision as the unlimited path.
+            return input.query
+              ? service.listMaintenances(batch)
+              : cache.wrapList(batch, () => service.listMaintenances(batch));
+          },
+        });
+        return { maintenances };
+      }
       // Free-text searches are unbounded in shape, so they bypass the shared
       // list cache instead of fragmenting it into one entry per search term.
       if (input?.query) {

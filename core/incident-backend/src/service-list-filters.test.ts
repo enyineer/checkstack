@@ -7,16 +7,21 @@ interface Capture {
   where: SQL | undefined;
   orderBy: boolean;
   limit: number | undefined;
+  offset: number | undefined;
 }
 
 /** Minimal select-chain mock that records the where / orderBy / limit it receives. */
 function createCapturingDb() {
-  const capture: Capture = { where: undefined, orderBy: false, limit: undefined };
+  const capture: Capture = { where: undefined, orderBy: false, limit: undefined, offset: undefined };
   const rows: unknown[] = [];
   const select = mock(() => {
     const limit = mock((n: number) => {
       capture.limit = n;
-      return Promise.resolve(rows);
+      const offset = mock((o: number) => {
+        capture.offset = o;
+        return Promise.resolve(rows);
+      });
+      return Object.assign(Promise.resolve(rows), { offset });
     });
     const orderBy = mock(() => {
       capture.orderBy = true;
@@ -60,6 +65,7 @@ describe("IncidentService.listIncidents query and limit", () => {
     await new IncidentService(db as never, {} as never).listIncidents({ limit: 5 });
     expect(capture.orderBy).toBe(true);
     expect(capture.limit).toBe(5);
+    expect(capture.offset).toBe(0);
   });
 
   it("adds no title predicate when query is omitted", async () => {

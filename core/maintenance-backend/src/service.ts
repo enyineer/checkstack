@@ -122,6 +122,8 @@ export class MaintenanceService {
     query?: string;
     /** Max rows, latest start first. Unset keeps the unbounded legacy behavior. */
     limit?: number;
+    /** Rows to skip (only with `limit`; ordering is `startAt desc, id desc`). */
+    offset?: number;
   }): Promise<MaintenanceWithSystems[]> {
     // Mirrors the incident plugin's `includeResolved`: an explicit `status`
     // filter wins; otherwise completed maintenances are hidden unless
@@ -140,6 +142,7 @@ export class MaintenanceService {
         )
       : undefined;
     const limit = filters?.limit;
+    const offset = filters?.offset;
 
     // One SET LOCAL for the whole read fan-out. System associations are fetched
     // in a SINGLE set-based `inArray` query and grouped in JS, instead of the
@@ -169,8 +172,9 @@ export class MaintenanceService {
                 .select()
                 .from(maintenances)
                 .where(where)
-                .orderBy(desc(maintenances.startAt))
-                .limit(limit);
+                .orderBy(desc(maintenances.startAt), desc(maintenances.id))
+                .limit(limit)
+                .offset(offset ?? 0);
       } else {
         const where = and(statusFilter, titleFilter);
         maintenanceRows =
@@ -180,8 +184,9 @@ export class MaintenanceService {
                 .select()
                 .from(maintenances)
                 .where(where)
-                .orderBy(desc(maintenances.startAt))
-                .limit(limit);
+                .orderBy(desc(maintenances.startAt), desc(maintenances.id))
+                .limit(limit)
+                .offset(offset ?? 0);
       }
 
       if (maintenanceRows.length === 0) return [];

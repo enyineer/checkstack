@@ -567,6 +567,37 @@ the parent (e.g. associating a health check to a system). Set EXACTLY ONE of
 `idParam` (pre-check) or `recordKey` (post-filter). This is a single-hop, fixed
 delegation - there is no recursive resource hierarchy (yet).
 
+#### Limited lists and the `listAccess` pre-handler hook
+
+`listKey` filters AFTER the handler, so a handler that applies a SQL `LIMIT`
+can return fewer than `limit` rows to a team-scoped caller even though more
+readable rows exist further down. For each `listKey` rule the middleware
+therefore also exposes `context.listAccess[listKey].filterReadableIds({ ids })`,
+which runs the exact same per-id read decision as the post-filter (global rule,
+team grant, private objects, anonymous visibility, fail-closed on auth errors).
+A limited list handler pages through its source with `fillReadablePage` from
+`@checkstack/backend-api` until it has `limit` readable rows (batches of
+`max(limit, 50)`, at most 2000 rows scanned). The hook is an optimization only:
+it narrows, and the post-filter still runs on the final output, so a handler
+that ignores the hook can never return an unreadable item.
+
+```ts
+const readable = context.listAccess?.incidents;
+if (input.limit !== undefined && readable) {
+  return {
+    incidents: await fillReadablePage({
+      limit: input.limit,
+      filterReadableIds: readable.filterReadableIds,
+      fetchBatch: ({ offset, size }) =>
+        service.listIncidents({ ...input, limit: size, offset }),
+    }),
+  };
+}
+```
+
+Page on a deterministic order (for example `createdAt desc, id desc`) so
+`offset` batches never overlap or skip rows.
+
 #### Bulk WRITE authorization (`bulkManage`) - mass delete / mass resolve
 
 A bulk WRITE that acts on an ARRAY of ids (mass delete, mass resolve/complete)

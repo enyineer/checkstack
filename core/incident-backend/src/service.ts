@@ -87,6 +87,8 @@ export class IncidentService {
     query?: string;
     /** Max rows, newest first. Unset keeps the unbounded legacy behavior. */
     limit?: number;
+    /** Rows to skip (only with `limit`; ordering is `createdAt desc, id desc`). */
+    offset?: number;
   }): Promise<IncidentWithSystems[]> {
     const statusFilter = filters?.status
       ? eq(incidents.status, filters.status)
@@ -98,6 +100,7 @@ export class IncidentService {
       ? ilike(incidents.title, `%${escapeLikePattern({ value: queryTerm })}%`)
       : undefined;
     const limit = filters?.limit;
+    const offset = filters?.offset;
 
     // One SET LOCAL for the whole read fan-out. System associations are fetched
     // in a SINGLE set-based `inArray` query and grouped in JS, instead of the
@@ -123,8 +126,9 @@ export class IncidentService {
                 .select()
                 .from(incidents)
                 .where(where)
-                .orderBy(desc(incidents.createdAt))
-                .limit(limit);
+                .orderBy(desc(incidents.createdAt), desc(incidents.id))
+                .limit(limit)
+                .offset(offset ?? 0);
       } else {
         const where = and(statusFilter, titleFilter);
         incidentRows =
@@ -134,8 +138,9 @@ export class IncidentService {
                 .select()
                 .from(incidents)
                 .where(where)
-                .orderBy(desc(incidents.createdAt))
-                .limit(limit);
+                .orderBy(desc(incidents.createdAt), desc(incidents.id))
+                .limit(limit)
+                .offset(offset ?? 0);
       }
 
       if (incidentRows.length === 0) return [];
