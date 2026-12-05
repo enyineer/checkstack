@@ -1,5 +1,26 @@
 # @checkstack/announcement-backend
 
+## 0.7.0
+
+### Minor Changes
+
+- 4df3788: AI agents (the chat assistant and MCP clients) can now build and edit dashboards. `dashboards.getBuildingBlocks` describes the grid, every visualization with its options schema, every registered data source with its query schema, an example query and the tools that find its ids, and the widgets. `dashboards.propose` validates a whole draft (panel types, options, queries, widget ids, grid bounds and overlaps), shows a layout picture and a per-panel diff for review, and creates or updates the dashboard through the contract on approval. A "Building dashboards" guidance section teaches the discover, draft, propose flow and layout conventions.
+
+  Each dashboard data source's query schema now lives in its plugin's `*-common` package as a `DashboardDataSourceSpec` (`defineDashboardDataSourceSpec`), shared by the frontend and registered by the backend through the new `dashboardBuildingBlocksExtensionPoint`. Built-in visualization option schemas moved to `@checkstack/dashboards-common`.
+
+  BREAKING CHANGES: `defineDashboardDataSource` now takes `{ spec, icon, defaultQuery, describeQuery, useQueryData, editor | loadEditor }`; move `pluginMetadata`, `id`, `label`, `description`, `produces` and `querySchema` into a spec in your `*-common` package. `createDashboard` and `updateDashboard` are no longer projected as AI tools; agents use `dashboards.propose`.
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+  - @checkstack/dashboards-backend@0.1.0
+  - @checkstack/backend-api@0.37.1
+  - @checkstack/auth-backend@0.16.1
+  - @checkstack/command-backend@0.3.7
+  - @checkstack/status-page-backend@0.7.9
+
 ## 0.6.16
 
 ### Patch Changes

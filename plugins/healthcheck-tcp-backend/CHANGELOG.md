@@ -1,5 +1,14 @@
 # @checkstack/healthcheck-tcp-backend
 
+## 0.5.13
+
+### Patch Changes
+
+- 71d593c: Fix a backend crash when a TCP health check targets a closed or unreachable port. Bun reports a refused connection by rejecting the promise returned by `Bun.connect(...)` (and via `connectError`), not via the socket `error` handler; that promise was never observed, so every refused probe raised an unhandled rejection that killed the whole backend process. The default socket factory now funnels all failure channels into a single settle-once rejection, so a refused/unreachable port is reported as a transport failure (run unhealthy, `error` set) instead of crashing.
+- Updated dependencies [4df3788]
+  - @checkstack/healthcheck-common@1.22.0
+  - @checkstack/backend-api@0.37.1
+
 ## 0.5.12
 
 ### Patch Changes

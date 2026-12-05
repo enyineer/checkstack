@@ -1,5 +1,14 @@
 # @checkstack/integration-jira-backend
 
+## 0.8.2
+
+### Patch Changes
+
+- @checkstack/automation-backend@0.13.1
+- @checkstack/backend-api@0.37.1
+- @checkstack/automation-common@0.12.1
+- @checkstack/integration-backend@0.7.17
+
 ## 0.8.1
 
 ### Patch Changes

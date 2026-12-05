@@ -1,5 +1,11 @@
 # @checkstack/test-utils-backend
 
+## 0.1.69
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+
 ## 0.1.68
 
 ### Patch Changes

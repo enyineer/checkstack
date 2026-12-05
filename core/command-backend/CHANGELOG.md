@@ -1,5 +1,11 @@
 # @checkstack/command-backend
 
+## 0.3.7
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+
 ## 0.3.6
 
 ### Patch Changes

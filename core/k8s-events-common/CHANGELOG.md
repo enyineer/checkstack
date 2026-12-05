@@ -1,5 +1,11 @@
 # @checkstack/k8s-events-common
 
+## 0.1.6
+
+### Patch Changes
+
+- @checkstack/telemetry-common@0.3.1
+
 ## 0.1.5
 
 ### Patch Changes

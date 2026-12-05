@@ -1,5 +1,13 @@
 # @checkstack/about-common
 
+## 0.3.14
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+- Updated dependencies [f47e471]
+  - @checkstack/frontend-api@0.20.0
+
 ## 0.3.13
 
 ### Patch Changes

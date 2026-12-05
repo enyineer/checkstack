@@ -1,5 +1,12 @@
 # @checkstack/satellite-common
 
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+  - @checkstack/healthcheck-common@1.22.0
+
 ## 0.13.0
 
 ### Minor Changes

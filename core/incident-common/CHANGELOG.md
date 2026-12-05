@@ -1,5 +1,14 @@
 # @checkstack/incident-common
 
+## 1.13.1
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+- Updated dependencies [f47e471]
+  - @checkstack/frontend-api@0.20.0
+  - @checkstack/catalog-common@2.10.1
+
 ## 1.13.0
 
 ### Minor Changes

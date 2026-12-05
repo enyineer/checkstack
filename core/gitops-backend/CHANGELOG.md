@@ -1,5 +1,13 @@
 # @checkstack/gitops-backend
 
+## 0.5.35
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+- @checkstack/command-backend@0.3.7
+- @checkstack/secrets-backend@0.3.17
+
 ## 0.5.34
 
 ### Patch Changes

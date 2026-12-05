@@ -1,5 +1,25 @@
 # @checkstack/anomaly-backend
 
+## 1.6.2
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+- Updated dependencies [e70475a]
+- Updated dependencies [422a2c4]
+- Updated dependencies [f47e471]
+- Updated dependencies [422a2c4]
+- Updated dependencies [4df3788]
+- Updated dependencies [54bff58]
+  - @checkstack/ai-backend@0.12.1
+  - @checkstack/healthcheck-common@1.22.0
+  - @checkstack/healthcheck-backend@1.25.0
+  - @checkstack/catalog-backend@1.12.2
+  - @checkstack/anomaly-common@1.9.1
+  - @checkstack/backend-api@0.37.1
+  - @checkstack/catalog-common@2.10.1
+  - @checkstack/gitops-backend@0.5.35
+
 ## 1.6.1
 
 ### Patch Changes

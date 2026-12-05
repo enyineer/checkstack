@@ -1,5 +1,18 @@
 # @checkstack/cache-frontend
 
+## 0.6.17
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [f47e471]
+  - @checkstack/ui@1.36.0
+  - @checkstack/frontend-api@0.20.0
+  - @checkstack/infrastructure-common@0.3.28
+
 ## 0.6.16
 
 ### Patch Changes

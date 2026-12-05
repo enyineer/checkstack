@@ -1,5 +1,14 @@
 # @checkstack/auth-ldap-backend
 
+## 0.3.2
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+  - @checkstack/auth-common@0.20.0
+  - @checkstack/backend-api@0.37.1
+  - @checkstack/auth-backend@0.16.1
+
 ## 0.3.1
 
 ### Patch Changes

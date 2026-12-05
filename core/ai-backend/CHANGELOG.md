@@ -1,5 +1,29 @@
 # @checkstack/ai-backend
 
+## 0.12.1
+
+### Patch Changes
+
+- 4df3788: Regenerate the bundled docs index so the assistant's docs search covers the new dashboards concept page (global dashboards, the home dashboard and who can view a dashboard), the developer guide for contributing dashboard data sources, visualizations and widgets, and the `DashboardSlot` widget metadata and `HomePageSlot` on the extension points page. It also covers dashboard layout and sizing (widget height modes, section headers, dividers) and making widgets responsive with container queries.
+
+  It also covers building dashboards with the AI assistant, data source specs and the `dashboardBuildingBlocksExtensionPoint`, and making every UI surface usable by AI agents.
+
+  It also covers letting agents check a dashboard in a browser (`dashboards.inspect` and sign-in links that return to the dashboard).
+
+- e70475a: Regenerate the docs index for the new "Where to edit the catalog" section on the Systems and groups concept page.
+- 422a2c4: Regenerate the docs index for the log stream pattern-mining docs: how lines are grouped (depth-4 tree, first two tokens as exact keys, 0.5 similarity threshold, quoted-string and generated-id masking, first-line mining), advice for shaping shipped log lines, and stable pattern ids through refinement.
+- f47e471: Regenerate the docs index for the reorganized sidebar: the routing guide's canonical `NavGroups` sections and "one entry per feature" guidance, the UI tour's new sidebar layout table, and updated sidebar paths in the SLO, dependency map, log/metric stream and telemetry-sources pages.
+- 422a2c4: Fix the MCP `ai_getDoc` tool failing with "Tool ai_getDoc has an output schema but did not return structured content" for long pages such as `user-guide/concepts/log-streams` (59 of 169 pages were affected). A result over the 12,000-character tool-result clamp was replaced by a truncation envelope, so the MCP server omitted `structuredContent` while still advertising an `outputSchema`, which strict MCP clients reject. `getDoc` now pages long content instead: it takes an optional `offset` and returns `offset`, `nextOffset` (while more follows) and `totalChars`, keeping every result under the clamp. A test reads every generated docs-index page through the MCP handler and the production clamp. The docs index is regenerated for the updated context-tools page.
+- 54bff58: MCP `tools/call` now always returns `structuredContent` for a tool that advertises an `outputSchema`, even when the result is larger than the model-output size clamp. Previously an oversized object result (e.g. a large list or search) dropped `structuredContent`, so strict MCP clients such as Claude Code failed with "Tool X has an output schema but did not return structured content". The full result is sent as `structuredContent`; the text content block stays clamped with its `_truncated` hint. The docs search index is regenerated to reflect the updated MCP server docs.
+- Updated dependencies [422a2c4]
+- Updated dependencies [4df3788]
+  - @checkstack/ai-common@0.8.0
+  - @checkstack/auth-common@0.20.0
+  - @checkstack/backend-api@0.37.1
+  - @checkstack/sdk@0.145.1
+  - @checkstack/catalog-common@2.10.1
+  - @checkstack/integration-backend@0.7.17
+
 ## 0.12.0
 
 ### Minor Changes

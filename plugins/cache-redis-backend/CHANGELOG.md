@@ -1,5 +1,11 @@
 # @checkstack/cache-redis-backend
 
+## 0.1.12
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+
 ## 0.1.11
 
 ### Patch Changes

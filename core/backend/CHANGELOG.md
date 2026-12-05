@@ -1,5 +1,14 @@
 # @checkstack/backend
 
+## 0.28.1
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+  - @checkstack/auth-common@0.20.0
+  - @checkstack/backend-api@0.37.1
+  - @checkstack/signal-backend@0.3.35
+
 ## 0.28.0
 
 ### Minor Changes

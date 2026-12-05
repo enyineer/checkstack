@@ -1,5 +1,15 @@
 # @checkstack/catalog-common
 
+## 2.10.1
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [f47e471]
+  - @checkstack/auth-common@0.20.0
+  - @checkstack/frontend-api@0.20.0
+
 ## 2.10.0
 
 ### Minor Changes

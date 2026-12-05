@@ -1,5 +1,12 @@
 # @checkstack/theme-backend
 
+## 0.2.35
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+- @checkstack/auth-backend@0.16.1
+
 ## 0.2.34
 
 ### Patch Changes

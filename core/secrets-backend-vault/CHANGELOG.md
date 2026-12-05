@@ -1,5 +1,12 @@
 # @checkstack/secrets-backend-vault
 
+## 0.1.37
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+- @checkstack/secrets-backend@0.3.17
+
 ## 0.1.36
 
 ### Patch Changes

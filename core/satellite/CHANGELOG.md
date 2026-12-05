@@ -1,5 +1,22 @@
 # @checkstack/satellite
 
+## 0.9.8
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+- Updated dependencies [422a2c4]
+  - @checkstack/healthcheck-common@1.22.0
+  - @checkstack/metricstream-common@0.4.0
+  - @checkstack/logstream-common@0.6.0
+  - @checkstack/tracestream-common@0.3.0
+  - @checkstack/backend-api@0.37.1
+  - @checkstack/satellite-common@0.13.1
+  - @checkstack/script-packages-backend@0.4.14
+  - @checkstack/telemetry-common@0.3.1
+  - @checkstack/healthcheck-execution@0.35.8
+  - @checkstack/k8s-events-common@0.1.6
+
 ## 0.9.7
 
 ### Patch Changes

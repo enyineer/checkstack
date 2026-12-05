@@ -1,5 +1,21 @@
 # @checkstack/satellite-backend
 
+## 0.10.9
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+  - @checkstack/healthcheck-common@1.22.0
+  - @checkstack/healthcheck-backend@1.25.0
+  - @checkstack/automation-backend@0.13.1
+  - @checkstack/backend-api@0.37.1
+  - @checkstack/satellite-common@0.13.1
+  - @checkstack/script-packages-backend@0.4.14
+  - @checkstack/automation-common@0.12.1
+  - @checkstack/command-backend@0.3.7
+  - @checkstack/gitops-backend@0.5.35
+  - @checkstack/secrets-backend@0.3.17
+
 ## 0.10.8
 
 ### Patch Changes

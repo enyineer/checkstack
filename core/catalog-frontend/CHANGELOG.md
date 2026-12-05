@@ -1,5 +1,42 @@
 # @checkstack/catalog-frontend
 
+## 0.24.0
+
+### Minor Changes
+
+- e70475a: Make catalog editing easier to find for global and team-scoped managers.
+
+  - The catalog page header now shows a prominent **Manage catalog** button, and an **Add system** button that opens the create dialog directly when you may create systems. Both replace the small "Manage catalog" text link.
+  - System detail pages show an **Edit system** button (name, description, custom fields) when you can edit that system and it is not GitOps-managed, so you no longer have to go through catalog management.
+  - The dashboard's System health section adds a **Manage catalog** button next to "View catalog". The empty-state CTA is now **Add your first system** and opens the create dialog. It is gated on the `createSystem` contract instead of the global manage rule, so team creators see it too.
+  - New exports: `useCatalogEntryActions`, `catalogManageHref`, `resolveCatalogEntryActions`.
+
+### Patch Changes
+
+- f47e471: Reorganize the sidebar by task and give each feature a single entry.
+
+  - The sidebar sections are now **Monitoring** (Catalog, Health Checks, SLOs, Dependency Map), **Response** (Incidents, Maintenances, Status pages, Announcements), **Telemetry** (Log / Metric / Trace Streams, Sources), **Automation & AI**, **Settings**, **Platform** (now including Satellites) and **Developer** (now including API Documentation and the Kind Registry). The separate Documentation section is gone; the external **Docs** link sits at the bottom of the sidebar.
+  - **Incidents** and **Maintenances** each have ONE entry instead of a "view" and a "Manage ..." entry. The page shows the management table to users who can manage (globally or via a team grant) and the read-only overview to everyone else. **SLOs** has one entry (the dashboard), whose "Manage SLOs" link is now shown only to users who can manage SLOs. The `/incident/config`, `/maintenance/config` and `/slo/config` URLs keep working.
+  - Exactly one sidebar entry is highlighted: the longest nav path matching the URL, so a feature's entry stays active on its sub-pages.
+  - **Platform** and **Developer** start collapsed; the section containing the current page expands automatically, and an explicit expand/collapse is remembered per browser (new storage key, so earlier collapse choices reset once).
+  - `@checkstack/frontend-api` exports `NavGroups`, `NAV_GROUP_ORDER` and `NAV_GROUPS_COLLAPSED_BY_DEFAULT`. **BREAKING CHANGE (sidebar grouping):** the old section names "Workspace", "Reliability", "Automation" and "Documentation" are no longer canonical; a third-party plugin still using them renders in its own section after the built-in ones. Switch `nav.group` to a `NavGroups` constant.
+
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [f47e471]
+  - @checkstack/ui@1.36.0
+  - @checkstack/tips-frontend@0.5.13
+  - @checkstack/auth-common@0.20.0
+  - @checkstack/auth-frontend@0.19.0
+  - @checkstack/frontend-api@0.20.0
+  - @checkstack/gitops-frontend@0.8.7
+  - @checkstack/notification-frontend@0.10.7
+  - @checkstack/catalog-common@2.10.1
+  - @checkstack/automation-common@0.12.1
+
 ## 0.23.1
 
 ### Patch Changes
