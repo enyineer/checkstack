@@ -23,6 +23,15 @@ import { shapeResultForModel } from "../tool-executor";
 import { ToolValidationError } from "../propose-apply/validation-error";
 import { MAX_TOOL_RESULT_CHARS } from "../chat/result-clamp.logic";
 
+/** The JSON body of a single `<untrusted_data>` text block, tags unescaped. */
+function unwrapUntrustedText(text: string): string {
+  const body = text.slice(text.indexOf("\n") + 1, text.lastIndexOf("\n"));
+  return body.replaceAll("&lt;untrusted_data", "<untrusted_data").replaceAll(
+    "&lt;/untrusted_data",
+    "</untrusted_data",
+  );
+}
+
 function readTool(name: string, rule: string): RegisteredAiTool {
   return {
     name,
@@ -209,7 +218,10 @@ function buildHarness({
   pageSize,
   extraTools = [],
   executor,
+  withGuidance = false,
 }: {
+  /** Contribute one guide (`incident.guide`) for principals with incident_list. */
+  withGuidance?: boolean;
   principal: AuthUser | undefined;
   /** Overrides the fake executor (e.g. to run the production result clamp). */
   executor?: McpToolExecutor;
@@ -279,6 +291,7 @@ function buildHarness({
     getWriteToolsPolicy: () =>
       policyFails ? Promise.reject(new Error("down")) : Promise.resolve(policy),
     getGuidanceSections: ({ principalTools }) =>
+      withGuidance &&
       principalTools.some((tool) => tool.name === "incident_list")
         ? [{ id: "incident.guide", title: "Incident guide", body: "Use incident tools." }]
         : [],
@@ -294,15 +307,15 @@ function buildHarness({
 
 function mcpPost(
   body: unknown,
-  opts: { token?: string; origin?: string } = {},
+  opts: { token?: string; origin?: string; query?: string } = {},
 ): Request {
-  const { token = "opaque-token", origin } = opts;
+  const { token = "opaque-token", origin, query = "" } = opts;
   const headers: Record<string, string> = {
     "content-type": "application/json",
     authorization: `Bearer ${token}`,
   };
   if (origin) headers.origin = origin;
-  return new Request("http://localhost/api/ai/mcp", {
+  return new Request(`http://localhost/api/ai/mcp${query}`, {
     method: "POST",
     headers,
     body: JSON.stringify(body),
@@ -314,14 +327,17 @@ async function rpc({
   method,
   params,
   token,
+  query,
 }: {
   handler: (req: Request) => Promise<Response>;
   method: string;
   params?: unknown;
   token?: string;
+  /** Endpoint query string, e.g. `?toolset=compact`. */
+  query?: string;
 }) {
   const res = await handler(
-    mcpPost({ jsonrpc: "2.0", id: 1, method, params }, { token }),
+    mcpPost({ jsonrpc: "2.0", id: 1, method, params }, { token, query }),
   );
   return { res, json: await res.json() };
 }
@@ -408,11 +424,17 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
     expect(json.result.instructions).not.toContain("## Investigating issues");
   });
 
-  test("initialize instructions include the guidance sections the principal's tools make relevant", async () => {
-    const { handler } = buildHarness({ principal: limitedPrincipal });
+  test("initialize instructions index the relevant guides without inlining their bodies", async () => {
+    const { handler } = buildHarness({
+      principal: limitedPrincipal,
+      withGuidance: true,
+    });
     const { json } = await rpc({ handler, method: "initialize" });
-    expect(json.result.instructions).toContain("## Incident guide");
-    expect(json.result.instructions).toContain("Use incident tools.");
+    const text: string = json.result.instructions;
+    expect(text).toContain("## Task guides");
+    expect(text).toContain("`incident.guide`: Incident guide");
+    expect(text).toContain("ai_getGuidance");
+    expect(text).not.toContain("Use incident tools.");
   });
 
   test("instructions describe the write policy", async () => {
@@ -455,13 +477,13 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       const resolve = byName.get("incident_resolve") as {
         title: string;
         inputSchema: { type: string; properties: Record<string, unknown> };
-        outputSchema: { type: string };
         annotations: Record<string, unknown>;
       };
       expect(resolve.title).toBe("Incident resolve");
       expect(resolve.inputSchema.type).toBe("object");
       expect(Object.keys(resolve.inputSchema.properties)).toEqual(["id"]);
-      expect(resolve.outputSchema.type).toBe("object");
+      // Output schemas are never advertised (see describeMcpTool).
+      expect("outputSchema" in resolve).toBe(false);
       expect(resolve.annotations).toEqual({
         title: "Incident resolve",
         readOnlyHint: false,
@@ -558,7 +580,8 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       });
       expect(json.result.isError).toBe(false);
       expect(json.result.content[0].text).toContain("Would incident_resolve");
-      expect(json.result.structuredContent).toEqual({ done: true });
+      expect(json.result.content[0].text).toContain('"done":true');
+      expect(json.result.structuredContent).toBeUndefined();
       expect(applied).toEqual([{ id: "i1" }]);
       const rows = [...store.rows.values()];
       expect(rows).toHaveLength(1);
@@ -819,36 +842,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       expect(recorded[0]?.argsHash).toMatch(/^[0-9a-f]{64}$/);
     });
 
-    test("a tool whose output is NOT an object advertises no outputSchema / structuredContent", async () => {
-      const arrayOutput: RegisteredAiTool = {
-        name: "system_list",
-        description: "systems (read-only)",
-        effect: "read",
-        input: z.object({}),
-        output: z.array(z.object({ id: z.string() })),
-        requiredAccessRules: ["incident.incident.read"],
-        execute: () => Promise.resolve([]),
-      };
-      const { handler } = buildHarness({
-        principal: limitedPrincipal,
-        extraTools: [arrayOutput],
-        invoke: () => Promise.resolve([{ id: "s1" }]),
-      });
-      const list = await rpc({ handler, method: "tools/list" });
-      const descriptor = list.json.result.tools.find(
-        (t: { name: string }) => t.name === "system_list",
-      );
-      expect("outputSchema" in descriptor).toBe(false);
-      const call = await rpc({
-        handler,
-        method: "tools/call",
-        params: { name: "system_list", arguments: {} },
-      });
-      expect(call.json.result.structuredContent).toBeUndefined();
-      expect(call.json.result.content[0].text).toContain('"id": "s1"');
-    });
-
-    test("a read tool with an object output returns structuredContent", async () => {
+    test("no tool advertises an outputSchema and no call returns structuredContent", async () => {
       const withOutput: RegisteredAiTool = {
         name: "system_issues",
         description: "issues (read-only)",
@@ -864,19 +858,22 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         invoke: () => Promise.resolve({ count: 3 }),
       });
       const list = await rpc({ handler, method: "tools/list" });
-      const descriptor = list.json.result.tools.find(
-        (t: { name: string }) => t.name === "system_issues",
-      );
-      expect(descriptor.outputSchema.type).toBe("object");
+      for (const descriptor of list.json.result.tools) {
+        expect("outputSchema" in descriptor).toBe(false);
+      }
       const call = await rpc({
         handler,
         method: "tools/call",
         params: { name: "system_issues", arguments: {} },
       });
-      expect(call.json.result.structuredContent).toEqual({ count: 3 });
+      expect(call.json.result.structuredContent).toBeUndefined();
+      expect(call.json.result.content[0].text).toContain('"count":3');
     });
 
-    test("an object result over the clamp still returns the FULL structuredContent; the text is clamped", async () => {
+    test("an object result over the clamp reaches the client only as clamped, wrapped text", async () => {
+      // Regression: the FULL output used to be sent as structuredContent, which
+      // clients such as Claude Code show to the model instead of the text
+      // block, bypassing both the clamp and the untrusted-data wrapper.
       const rows = Array.from({ length: 2000 }, (_, i) => ({
         id: `row-${i}`,
         note: "x".repeat(20),
@@ -909,33 +906,23 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         extraTools: [bigTool],
         executor: clampingExecutor,
       });
-      const list = await rpc({ handler, method: "tools/list" });
-      const descriptor = list.json.result.tools.find(
-        (t: { name: string }) => t.name === "incident_search",
-      );
-      expect(descriptor.outputSchema.type).toBe("object");
       const call = await rpc({
         handler,
         method: "tools/call",
         params: { name: "incident_search", arguments: {} },
       });
       expect(call.json.result.isError).toBe(false);
-      // Schema-conformant, complete structured result for strict clients.
-      expect(call.json.result.structuredContent).toEqual(bigOutput);
-      expect(
-        bigTool.output?.safeParse(call.json.result.structuredContent).success,
-      ).toBe(true);
-      // The model-facing text stays bounded and flags the truncation.
+      expect(call.json.result.structuredContent).toBeUndefined();
+      expect(call.json.result.content).toHaveLength(1);
       const text = call.json.result.content[0].text as string;
+      expect(text.startsWith('<untrusted_data source="incident_search">')).toBe(
+        true,
+      );
       expect(text).toContain("_truncated");
-      expect(text.length).toBeLessThan(JSON.stringify(bigOutput).length);
+      expect(text.length).toBeLessThan(MAX_TOOL_RESULT_CHARS + 500);
     });
 
-    test("ai_getDoc returns structuredContent for every docs page, through the production clamp", async () => {
-      // Regression: pages whose JSON result exceeded the 12k-char clamp (e.g.
-      // user-guide/concepts/log-streams) were clamped, so structuredContent
-      // was omitted while outputSchema was advertised, and MCP clients failed
-      // with "has an output schema but did not return structured content".
+    test("ai_getDoc pages every docs page through the production clamp without truncation", async () => {
       const getDoc: RegisteredAiTool = {
         ...(createGetDocTool() as unknown as RegisteredAiTool),
         name: "ai_getDoc",
@@ -956,11 +943,6 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         extraTools: [getDoc],
         executor: clampingExecutor,
       });
-      const list = await rpc({ handler, method: "tools/list" });
-      expect(
-        list.json.result.tools.find((t: { name: string }) => t.name === "ai_getDoc")
-          .outputSchema.type,
-      ).toBe("object");
 
       for (const entry of DOCS_INDEX) {
         let offset: number | undefined = 0;
@@ -971,16 +953,280 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
             method: "tools/call",
             params: { name: "ai_getDoc", arguments: { slug: entry.slug, offset } },
           });
-          const structured = call.json.result.structuredContent;
-          if (structured === undefined) {
-            throw new Error(`no structuredContent for ${entry.slug} @ ${offset}`);
-          }
-          expect(() => GetDocOutputSchema.parse(structured)).not.toThrow();
-          content += structured.content;
-          offset = structured.nextOffset;
+          const page = GetDocOutputSchema.parse(
+            JSON.parse(unwrapUntrustedText(call.json.result.content[0].text)),
+          );
+          content += page.content;
+          offset = page.nextOffset;
         }
         expect(content).toBe(entry.content);
       }
+    });
+  });
+
+  describe("ai_getGuidance", () => {
+    test("is listed only when the principal has a guide, and returns its body", async () => {
+      const without = buildHarness({ principal: limitedPrincipal });
+      expect(await listNames(without.handler)).not.toContain("ai_getGuidance");
+
+      const { handler } = buildHarness({
+        principal: limitedPrincipal,
+        withGuidance: true,
+      });
+      expect(await listNames(handler)).toContain("ai_getGuidance");
+      const { json } = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "ai_getGuidance", arguments: { topic: "incident.guide" } },
+      });
+      expect(json.result.isError).toBe(false);
+      expect(json.result.content[0].text).toBe(
+        "## Incident guide\nUse incident tools.",
+      );
+    });
+
+    test("an unknown topic is a tool error naming the available guides", async () => {
+      const { handler } = buildHarness({
+        principal: limitedPrincipal,
+        withGuidance: true,
+      });
+      const { json } = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "ai_getGuidance", arguments: { topic: "nope" } },
+      });
+      expect(json.result.isError).toBe(true);
+      expect(json.result.content[0].text).toContain("incident.guide");
+    });
+
+    test("a missing topic is a validation error", async () => {
+      const { handler } = buildHarness({
+        principal: limitedPrincipal,
+        withGuidance: true,
+      });
+      const { json } = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "ai_getGuidance", arguments: {} },
+      });
+      expect(json.result.isError).toBe(true);
+      expect(json.result.content[0].text).toContain("topic");
+    });
+  });
+
+  describe("compact toolset (?toolset=compact)", () => {
+    const compact = "?toolset=compact";
+    const coreRead = (name: string): RegisteredAiTool => ({
+      ...readTool(name, "incident.incident.read"),
+      core: true,
+    });
+    const findTools: RegisteredAiTool = {
+      ...coreRead("ai_findTools"),
+      execute: () => Promise.resolve({}),
+    };
+    const findInvoke: FakeInvoke = ({ tool }) =>
+      Promise.resolve(
+        tool.name === "ai_findTools"
+          ? {
+              tools: [
+                {
+                  name: "incident_resolve",
+                  description: "resolve",
+                  effect: "mutate",
+                },
+              ],
+              note: "found",
+            }
+          : { ok: true },
+      );
+
+    const compactNames = async (handler: Harness["handler"]) => {
+      const { json } = await rpc({ handler, method: "tools/list", query: compact });
+      return (json.result.tools as Array<{ name: string }>).map((t) => t.name);
+    };
+
+    test("lists only core tools plus the read and write gateways", async () => {
+      const { handler } = buildHarness({
+        principal: managerPrincipal,
+        extraTools: [findTools, coreRead("system_issues")],
+      });
+      expect(await compactNames(handler)).toEqual([
+        "ai_callTool",
+        "ai_callWriteTool",
+        "ai_findTools",
+        "system_issues",
+      ]);
+      // The full toolset is unchanged.
+      expect(await listNames(handler)).toContain("incident_resolve");
+    });
+
+    test("omits the write gateway when no write tool is listable", async () => {
+      const { handler } = buildHarness({
+        principal: managerPrincipal,
+        policy: "none",
+        extraTools: [findTools],
+      });
+      expect(await compactNames(handler)).toEqual(["ai_callTool", "ai_findTools"]);
+    });
+
+    test("ai_findTools results carry each tool's inputSchema", async () => {
+      const { handler } = buildHarness({
+        principal: managerPrincipal,
+        extraTools: [findTools],
+        invoke: findInvoke,
+      });
+      const { json } = await rpc({
+        handler,
+        method: "tools/call",
+        query: compact,
+        params: { name: "ai_findTools", arguments: { query: "resolve" } },
+      });
+      const text = json.result.content[0].text as string;
+      const parsed = JSON.parse(unwrapUntrustedText(text)) as {
+        tools: Array<{ inputSchema?: { properties?: Record<string, unknown> } }>;
+      };
+      expect(Object.keys(parsed.tools[0]?.inputSchema?.properties ?? {})).toEqual([
+        "id",
+      ]);
+
+      // The full toolset returns the plain result.
+      const full = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "ai_findTools", arguments: { query: "resolve" } },
+      });
+      expect(full.json.result.content[0].text).not.toContain("inputSchema");
+    });
+
+    test("ai_callTool runs a read tool through the normal path", async () => {
+      const recorded: string[] = [];
+      const { handler } = buildHarness({
+        principal: limitedPrincipal,
+        recordExecuted: async ({ toolName }) => {
+          recorded.push(toolName);
+        },
+      });
+      const { json } = await rpc({
+        handler,
+        method: "tools/call",
+        query: compact,
+        params: {
+          name: "ai_callTool",
+          arguments: { name: "incident_list", arguments: {} },
+        },
+      });
+      expect(json.result.isError).toBe(false);
+      expect(json.result.content[0].text).toContain(
+        '<untrusted_data source="incident_list">',
+      );
+      expect(recorded).toEqual(["incident_list"]);
+    });
+
+    test("ai_callWriteTool applies a write tool through propose/apply", async () => {
+      const { handler, applied, store } = buildHarness({
+        principal: managerPrincipal,
+      });
+      const { json } = await rpc({
+        handler,
+        method: "tools/call",
+        params: {
+          name: "ai_callWriteTool",
+          arguments: { name: "incident_resolve", arguments: { id: "i1" } },
+        },
+      });
+      expect(json.result.isError).toBe(false);
+      expect(applied).toEqual([{ id: "i1" }]);
+      expect([...store.rows.values()][0]?.transport).toBe("mcp");
+    });
+
+    test("each gateway refuses the other kind of tool", async () => {
+      const { handler, applied } = buildHarness({ principal: managerPrincipal });
+      const viaRead = await rpc({
+        handler,
+        method: "tools/call",
+        params: {
+          name: "ai_callTool",
+          arguments: { name: "incident_delete", arguments: { id: "i1" } },
+        },
+      });
+      expect(viaRead.json.result.isError).toBe(true);
+      expect(viaRead.json.result.content[0].text).toContain("ai_callWriteTool");
+      expect(applied).toEqual([]);
+
+      const viaWrite = await rpc({
+        handler,
+        method: "tools/call",
+        params: {
+          name: "ai_callWriteTool",
+          arguments: { name: "incident_list", arguments: {} },
+        },
+      });
+      expect(viaWrite.json.result.isError).toBe(true);
+      expect(viaWrite.json.result.content[0].text).toContain("ai_callTool");
+    });
+
+    test("the gateway keeps every gate: out-of-scope, chat-only and policy-capped tools are refused", async () => {
+      const limited = buildHarness({ principal: limitedPrincipal });
+      const outOfScope = await rpc({
+        handler: limited.handler,
+        method: "tools/call",
+        params: {
+          name: "ai_callTool",
+          arguments: { name: "ai_secrets", arguments: {} },
+        },
+      });
+      expect(outOfScope.res.status).toBe(403);
+
+      const chatOnly = await rpc({
+        handler: limited.handler,
+        method: "tools/call",
+        params: {
+          name: "ai_callTool",
+          arguments: { name: "ai_askOperator", arguments: {} },
+        },
+      });
+      expect(chatOnly.res.status).toBe(403);
+
+      const capped = buildHarness({
+        principal: managerPrincipal,
+        policy: "non-destructive",
+      });
+      const destructive = await rpc({
+        handler: capped.handler,
+        method: "tools/call",
+        params: {
+          name: "ai_callWriteTool",
+          arguments: { name: "incident_delete", arguments: { id: "i1" } },
+        },
+      });
+      expect(destructive.res.status).toBe(403);
+      expect(capped.applied).toEqual([]);
+    });
+
+    test("an unknown target or missing name is a tool error", async () => {
+      const { handler } = buildHarness({ principal: limitedPrincipal });
+      const unknown = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "ai_callTool", arguments: { name: "nope_tool" } },
+      });
+      expect(unknown.json.result.isError).toBe(true);
+      expect(unknown.json.result.content[0].text).toContain("ai_findTools");
+
+      const missing = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "ai_callTool", arguments: {} },
+      });
+      expect(missing.json.result.isError).toBe(true);
+    });
+
+    test("initialize explains the gateway only in the compact toolset", async () => {
+      const { handler } = buildHarness({ principal: limitedPrincipal });
+      const compactInit = await rpc({ handler, method: "initialize", query: compact });
+      expect(compactInit.json.result.instructions).toContain("## Calling tools");
+      const fullInit = await rpc({ handler, method: "initialize" });
+      expect(fullInit.json.result.instructions).not.toContain("## Calling tools");
     });
   });
 

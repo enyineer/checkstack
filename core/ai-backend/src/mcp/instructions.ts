@@ -1,14 +1,16 @@
 import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
-import {
-  renderGuidanceSections,
-  type ResolvedGuidanceSection,
-} from "../guidance";
+import type { ResolvedGuidanceSection } from "../guidance";
 import {
   buildGenericPromptSections,
   DATE_FORMAT_INSTRUCTION,
   renderPromptSection,
   renderPromptText,
 } from "../prompt-sections";
+import {
+  COMPACT_TOOLSET_INSTRUCTION,
+  renderGuidanceIndex,
+  type McpToolset,
+} from "./meta-tools";
 
 const INTRO =
   "Checkstack is a monitoring and automation platform. These tools read and change Checkstack data on behalf of the signed-in user.";
@@ -29,14 +31,21 @@ const WRITE_SECTIONS: Record<McpWriteToolsPolicy, string> = {
  * The `initialize.instructions` text for an MCP client: a short introduction,
  * the platform-wide sections shared with chat and the headless agent
  * (investigation, ids, access scope, untrusted data, tool discovery), the date
- * format, how changes behave under the admin's write policy, then the domain
- * guidance the principal's tools make relevant.
+ * format, how changes behave under the admin's write policy, how to call tools
+ * in the compact toolset, then an INDEX of the domain guidance the principal's
+ * tools make relevant.
+ *
+ * The guidance bodies are deliberately NOT inlined: clients truncate long
+ * instructions (Claude Code cut them off mid-guide) and every conversation
+ * would pay for every guide. The model reads a guide on demand with
+ * `ai_getGuidance`.
  */
 export function buildMcpInstructions({
   availableNames,
   guidanceSections,
   resolveName,
   writeTools,
+  toolset = "full",
 }: {
   /** Provider-safe names of the tools the principal can call over MCP. */
   availableNames: ReadonlySet<string>;
@@ -44,6 +53,8 @@ export function buildMcpInstructions({
   /** Maps any spelling of a tool name to the registered name (or `undefined`). */
   resolveName: (name: string) => string | undefined;
   writeTools: McpWriteToolsPolicy;
+  /** The toolset the client connected with (`?toolset=`). */
+  toolset?: McpToolset;
 }): string {
   const parts = [
     INTRO,
@@ -64,8 +75,9 @@ export function buildMcpInstructions({
       },
       resolveName,
     }),
+    toolset === "compact" ? COMPACT_TOOLSET_INSTRUCTION : "",
     renderPromptText({
-      text: renderGuidanceSections({ sections: guidanceSections }),
+      text: renderGuidanceIndex({ sections: guidanceSections }),
       resolveName,
     }),
   ];

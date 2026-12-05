@@ -14,6 +14,7 @@ import { AuthApi } from "@checkstack/auth-common";
 import {
   buildMcpClientSetups,
   buildMcpEndpointUrl,
+  MCP_TOOLSET_NOTES,
 } from "./mcp-settings.logic";
 
 /**
@@ -49,6 +50,9 @@ export const McpClientSetupGuide: React.FC<{ url: string }> = ({ url }) => {
             </div>
           ))}
           <p className="text-sm text-muted-foreground">{active.signIn}</p>
+          <p className="text-xs text-muted-foreground">
+            {MCP_TOOLSET_NOTES[active.toolset]}
+          </p>
         </div>
       )}
     </div>

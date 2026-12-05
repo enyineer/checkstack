@@ -9,12 +9,15 @@ import {
   accessTokenTtlUnit,
   refreshTokenTtlUnit,
   buildMcpClientSetups,
+  buildMcpToolsetUrl,
   MCP_SERVER_NAME,
+  MCP_TOOLSET_NOTES,
 } from "./mcp-settings.logic";
 
 describe("buildMcpClientSetups", () => {
-  const url = "https://checkstack.example.com/api/ai/mcp";
-  const setups = buildMcpClientSetups({ url });
+  const fullUrl = "https://checkstack.example.com/api/ai/mcp";
+  const url = `${fullUrl}?toolset=compact`;
+  const setups = buildMcpClientSetups({ url: fullUrl });
   const byId = (id: string) => setups.find((s) => s.id === id);
 
   test("covers the documented clients with unique ids", () => {
@@ -28,20 +31,34 @@ describe("buildMcpClientSetups", () => {
     ]);
   });
 
-  test("every client gets the endpoint and a sign-in hint", () => {
+  test("every client gets the endpoint of its toolset and a sign-in hint", () => {
     for (const setup of setups) {
       // Exact token match (not a substring check): split each snippet into
       // whitespace / quote-delimited tokens and require the endpoint as one.
       const tokens = setup.snippets.flatMap((s) => s.value.split(/[\s"]+/));
-      expect(tokens).toContain(url);
+      expect(tokens).toContain(setup.toolset === "compact" ? url : fullUrl);
+      expect(MCP_TOOLSET_NOTES[setup.toolset].length).toBeGreaterThan(20);
       expect(setup.signIn.length).toBeGreaterThan(20);
     }
   });
 
-  test("Claude Code uses the http transport one-liner", () => {
+  test("Claude Code uses the http transport one-liner with the FULL toolset", () => {
+    // Its tool search loads tool definitions on demand, so the full list costs
+    // no context and the model calls every tool natively.
+    expect(byId("claude-code")?.toolset).toBe("full");
     expect(byId("claude-code")?.snippets[0]?.value).toBe(
-      `claude mcp add --transport http ${MCP_SERVER_NAME} ${url}`,
+      `claude mcp add --transport http ${MCP_SERVER_NAME} ${fullUrl}`,
     );
+  });
+
+  test("clients that load every tool up front get the compact toolset", () => {
+    for (const id of ["opencode", "codex", "vscode", "claude-apps", "other"]) {
+      expect(byId(id)?.toolset).toBe("compact");
+    }
+  });
+
+  test("Other offers both endpoints, compact first", () => {
+    expect(byId("other")?.snippets.map((s) => s.value)).toEqual([url, fullUrl]);
   });
 
   test("opencode adds a remote server, then runs its OAuth sign-in", () => {
@@ -199,6 +216,18 @@ describe("token lifetimes", () => {
     );
     expect(result.errors.refreshTokenTtlSeconds).toBe(
       "Enter between 1 hour and 365 days.",
+    );
+  });
+});
+
+describe("buildMcpToolsetUrl", () => {
+  const url = "https://x.io/api/ai/mcp";
+  test("full is the plain endpoint", () => {
+    expect(buildMcpToolsetUrl({ url, toolset: "full" })).toBe(url);
+  });
+  test("compact appends the toolset query parameter", () => {
+    expect(buildMcpToolsetUrl({ url, toolset: "compact" })).toBe(
+      `${url}?toolset=compact`,
     );
   });
 });

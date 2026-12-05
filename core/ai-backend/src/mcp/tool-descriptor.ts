@@ -1,4 +1,4 @@
-import { toInputJsonSchema, toJsonSchema } from "@checkstack/backend-api";
+import { toInputJsonSchema } from "@checkstack/backend-api";
 import type { RegisteredAiTool } from "../tool-registry";
 
 /** MCP tool annotations (spec 2025-06-18 `ToolAnnotations`). */
@@ -16,19 +16,7 @@ export interface McpToolDescriptor {
   title: string;
   description: string;
   inputSchema: Record<string, unknown>;
-  outputSchema?: Record<string, unknown>;
   annotations: McpToolAnnotations;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Whether a JSON schema describes an object (MCP `outputSchema` rule). */
-export function isObjectJsonSchema(
-  schema: unknown,
-): schema is Record<string, unknown> {
-  return isPlainObject(schema) && schema.type === "object";
 }
 
 /**
@@ -45,28 +33,18 @@ export function humanizeToolName({ name }: { name: string }): string {
 }
 
 /**
- * Whether `tools/call` returns `structuredContent` for this tool, and hence
- * whether `outputSchema` may be advertised: an object output schema, and no
- * `projectResult` (a projected result would not match the full schema).
- * When true, `tools/call` sends the FULL output as `structuredContent` even if
- * the model-facing text was clamped, so the advertised schema always holds.
- */
-export function hasStructuredOutput({
-  tool,
-}: {
-  tool: RegisteredAiTool;
-}): boolean {
-  return (
-    tool.output !== undefined &&
-    tool.projectResult === undefined &&
-    isObjectJsonSchema(toJsonSchema(tool.output))
-  );
-}
-
-/**
- * The MCP descriptor of a registered tool. Both JSON schemas come from the
- * tool's zod schemas (the same serializer the OpenAPI generator uses), never
+ * The MCP descriptor of a registered tool. The input JSON schema comes from
+ * the tool's zod schema (the same serializer the OpenAPI generator uses), never
  * from hand-written JSON.
+ *
+ * No `outputSchema` is advertised, on purpose. The model never needs it (it
+ * reads the result, not its schema), it was the largest part of `tools/list`
+ * (most of the payload for clients that load every tool up front), and
+ * advertising it obliges every `tools/call` to return the FULL output as
+ * `structuredContent`. Clients such as Claude Code show `structuredContent` to
+ * the model INSTEAD of the text block, which bypassed both the per-result size
+ * clamp and the untrusted-data wrapper. Without it, the clamped and wrapped text
+ * block is the only result the model sees.
  */
 export function describeMcpTool({
   tool,
@@ -93,11 +71,6 @@ export function describeMcpTool({
     title,
     description: tool.description,
     inputSchema: toInputJsonSchema(tool.input),
-    // MCP requires an OBJECT schema here; the official SDK rejects the whole
-    // tools/list response otherwise.
-    ...(hasStructuredOutput({ tool }) && tool.output
-      ? { outputSchema: toJsonSchema(tool.output) }
-      : {}),
     annotations,
   };
 }

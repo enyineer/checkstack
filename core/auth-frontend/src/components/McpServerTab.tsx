@@ -38,6 +38,7 @@ import { OAuthClientsCard } from "./sessions/OAuthClientsCard";
 import { McpClientSetupGuide } from "./ConnectAiAgentCard";
 import {
   buildMcpEndpointUrl,
+  buildMcpToolsetUrl,
   describeMcpServerState,
   isMcpSettingsDirty,
   MCP_WRITE_TOOLS_OPTIONS,
@@ -347,6 +348,26 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
           <div className="space-y-2">
             <Label>MCP endpoint</Label>
             <CopyableValue value={endpointUrl} label="MCP endpoint URL" />
+            <p className="text-xs text-muted-foreground">
+              Lists every tool. Best for clients that load tool definitions on
+              demand, such as Claude Code.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label>Compact endpoint</Label>
+            <CopyableValue
+              value={buildMcpToolsetUrl({
+                url: endpointUrl,
+                toolset: "compact",
+              })}
+              label="Compact MCP endpoint URL"
+            />
+            <p className="text-xs text-muted-foreground">
+              Lists only a few core tools; the agent finds and calls the rest on
+              demand. Use it for clients that load every listed tool into the
+              model&apos;s context, such as Claude on the web and desktop, VS
+              Code, Codex and opencode.
+            </p>
           </div>
           <p className="text-sm text-muted-foreground">
             {saved.enabled
