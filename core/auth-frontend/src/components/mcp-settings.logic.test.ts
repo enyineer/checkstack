@@ -30,7 +30,10 @@ describe("buildMcpClientSetups", () => {
 
   test("every client gets the endpoint and a sign-in hint", () => {
     for (const setup of setups) {
-      expect(setup.snippets.some((s) => s.value.includes(url))).toBe(true);
+      // Exact token match (not a substring check): split each snippet into
+      // whitespace / quote-delimited tokens and require the endpoint as one.
+      const tokens = setup.snippets.flatMap((s) => s.value.split(/[\s"]+/));
+      expect(tokens).toContain(url);
       expect(setup.signIn.length).toBeGreaterThan(20);
     }
   });
