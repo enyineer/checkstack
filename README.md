@@ -31,6 +31,50 @@
 >
 > Please report any issues you find via the [issue tracker](https://github.com/enyineer/checkstack/issues)!
 
+## ⚡ Quick start
+
+You need Docker with the Compose plugin and `openssl`. This runs Checkstack and PostgreSQL on `http://localhost:3000`:
+
+```bash
+mkdir checkstack && cd checkstack
+curl -fsSLO https://raw.githubusercontent.com/enyineer/checkstack/main/docker-compose.yml
+# Seccomp profile the compose file mounts for the script sandbox
+curl -fsSL --create-dirs -o deploy/seccomp/checkstack-userns.json \
+  https://raw.githubusercontent.com/enyineer/checkstack/main/deploy/seccomp/checkstack-userns.json
+cat > .env << EOF
+POSTGRES_USER=checkstack
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+POSTGRES_DB=checkstack
+ENCRYPTION_MASTER_KEY=$(openssl rand -hex 32)
+BETTER_AUTH_SECRET=$(openssl rand -base64 32)
+BASE_URL=http://localhost:3000
+EOF
+docker compose up -d
+```
+
+Open `http://localhost:3000` and create the first admin account. Back up `.env`: without `ENCRYPTION_MASTER_KEY` your stored secrets can't be decrypted. For production (pinned versions, reverse proxy, Kubernetes), follow the [installation guide](https://enyineer.github.io/checkstack/user-guide/installation/).
+
+### 🤖 Set up with an AI agent
+
+The docs are published in the [llms.txt](https://llmstxt.org) format, so a coding agent such as Claude Code, Codex or Cursor can install Checkstack for you. Paste this prompt into your agent:
+
+```text
+Install Checkstack (https://github.com/enyineer/checkstack) on this machine with Docker Compose.
+Read https://enyineer.github.io/checkstack/llms.txt first and follow the
+"Installation and operations" docs it links to. Generate all secrets with
+openssl, never use example values. Ask me which URL I will use to reach
+Checkstack and set BASE_URL to exactly that. When it is healthy, give me the
+onboarding URL so I can create the admin account myself.
+```
+
+| File | What's in it |
+|------|--------------|
+| [`llms.txt`](https://enyineer.github.io/checkstack/llms.txt) | Index and setup notes for agents |
+| [`installation-and-operations.txt`](https://enyineer.github.io/checkstack/_llms-txt/installation-and-operations.txt) | Install, configuration, upgrade and troubleshooting docs |
+| [`llms-full.txt`](https://enyineer.github.io/checkstack/llms-full.txt) | The complete documentation |
+
+Once it's running, you can also [connect your agent to Checkstack over MCP](https://enyineer.github.io/checkstack/user-guide/guides/connect-an-mcp-client/) to read incidents, health checks and SLOs.
+
 ## 📸 Screenshots
 
 <details>
