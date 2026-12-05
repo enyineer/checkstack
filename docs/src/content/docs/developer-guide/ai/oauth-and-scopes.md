@@ -83,7 +83,35 @@ if (!result.allowed) {
 
 The Better Auth 1.7 migration creates the OAuth Provider schema and preserves the pre-1.7 `oidcProvider` tables under `*_legacy` names. The old tables use a different token and scope format, so their clients, consents, and tokens are not imported into the new tables. Existing OAuth clients must be registered again and users must authorize them again after the upgrade.
 
-Admins manage the toggle and limits through the `getMcpOAuthSettings` / `setMcpOAuthSettings` RPCs (gated by the auth strategies access rule). Changing the settings reloads the auth configuration so the plugins enable or disable accordingly.
+## Admin settings
+
+Admins manage the toggle and limits in **Settings -> Authentication -> MCP Server**. The tab is shown only to callers holding `auth.strategies.manage`, the same rule that gates the `getMcpOAuthSettings` / `setMcpOAuthSettings` RPCs behind it. Saving reloads the auth configuration so the plugins enable or disable accordingly, and the tab shows the MCP endpoint URL plus a ready-to-copy `claude mcp add` command. The field help text comes from `MCP_OAUTH_SETTING_DESCRIPTIONS` in `@checkstack/auth-common`, which the persisted `ai.mcp-oauth` config schema also uses, so the two cannot drift.
+
+```ts
+import { mcpOAuthSettingsSchema, type McpOAuthSettings } from "@checkstack/auth-common";
+
+const settings: McpOAuthSettings = mcpOAuthSettingsSchema.parse({
+  enabled: true,
+  allowDynamicClientRegistration: true,
+  dcrRateLimitMax: 5,
+  dcrRateLimitWindowSeconds: 3600,
+});
+await authClient.setMcpOAuthSettings(settings);
+```
+
+## Discovery and client compatibility
+
+MCP clients discover the authorization server from the origin root, not from the `/api/auth` mount, so the wiring below is what makes a stock client (Claude Code, Claude Desktop, Cursor, any MCP SDK client) work without manual configuration:
+
+- **Root discovery documents.** auth-backend registers `oauth-protected-resource`, `oauth-authorization-server`, and `openid-configuration` through `RpcService.registerWellKnownHandler`, which forwards `/.well-known/<name>` and its path-suffixed variants unchanged to better-auth. The OAuth provider and MCP plugins answer them from their `onRequest` hooks. While the MCP server is disabled these answer `404`. An unregistered `/.well-known/*` path is a JSON `404`, never the SPA's HTML.
+- **The 401 challenge.** The MCP endpoint answers every unauthenticated request with `WWW-Authenticate: Bearer resource_metadata="..."` (see the [MCP server](/checkstack/developer-guide/ai/mcp-server/) page).
+- **Loopback redirects.** CLI clients register an RFC 8252 loopback redirect (`http://127.0.0.1:<port>/callback`) and omit `application_type`. The provider runs with `clientRegistrationDefaultApplicationType: "infer"`, so such a registration is treated as a native client instead of being rejected under the OIDC `web` default. A client that sends `application_type` is never overridden.
+- **Advertised scopes.** Discovery advertises only the identity scopes and the two bundles (`checkstack:read`, `checkstack:write`). Every access-rule id stays a valid scope a client may request explicitly, but clients request what discovery advertises, and advertising every rule produced a consent screen with about a hundred entries.
+- **Login and consent.** When the provider sends the browser to `/auth/login` or `/auth/oauth-consent`, the page URL carries the signed authorization query (`sig`). The frontend auth client includes `oauthProviderClient()`, which hands that query back as `oauth_query` on the sign-in and consent POSTs, so the server resumes the authorization and answers `{ redirect: true, url }`, which the page follows. The consent page shows the client's registered `client_name` next to its id.
+
+- **Disabling revokes use, not rows.** While `ai.mcp-oauth.enabled` is off, the auth strategy skips the OAuth bearer branch entirely, so already-issued tokens authenticate nothing (the MCP endpoint answers `401`). The flag is set from the shared config on every auth rebuild, so it follows the same cross-pod reload as the plugins.
+
+The options are built by `buildMcpProviderOptions` (`core/auth-backend/src/mcp-provider-options.ts`), whose tests pin this policy.
 
 ## Related
 

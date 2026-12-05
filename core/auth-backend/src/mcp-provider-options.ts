@@ -1,0 +1,52 @@
+import type { McpOptions } from "@better-auth/mcp";
+
+/**
+ * Options for Better Auth's `mcp()` OAuth provider plugin, the Authorization
+ * Server MCP clients authorize against. Pure so the MCP-client compatibility
+ * policy is pinned by tests.
+ */
+export function buildMcpProviderOptions({
+  baseUrl,
+  allowDynamicClientRegistration,
+  accessRuleIds,
+  hashToken,
+}: {
+  baseUrl: string;
+  allowDynamicClientRegistration: boolean;
+  accessRuleIds: string[];
+  hashToken: (token: string) => string | Promise<string>;
+}): McpOptions {
+  return {
+    loginPage: "/auth/login",
+    consentPage: "/auth/oauth-consent",
+    resource: `${baseUrl.replace(/\/+$/, "")}/api/ai/mcp`,
+    disableJwtPlugin: true,
+    allowDynamicClientRegistration,
+    allowUnauthenticatedClientRegistration: allowDynamicClientRegistration,
+    // MCP CLI clients (Claude Code, Cursor, the MCP SDK) register an RFC 8252
+    // loopback redirect (`http://127.0.0.1:<port>/callback`) and omit
+    // `application_type`. The OIDC default ("web") forbids loopback redirects,
+    // which would make DCR fail for them. "infer" treats such a registration as
+    // native (loopback / custom scheme) and keeps the web rules for the rest;
+    // a client that SENDS `application_type` is never overridden.
+    clientRegistrationDefaultApplicationType: "infer",
+    storeTokens: { hash: hashToken },
+    // Every access rule stays a VALID scope (a client may request exactly
+    // `incident.incident.read`), but discovery advertises only the identity
+    // scopes and the two bundles. MCP clients request whatever the
+    // protected-resource metadata advertises, so advertising ~100 rule ids
+    // made every client ask for all of them on a ~100-badge consent screen.
+    scopes: [...ADVERTISED_SCOPES, ...accessRuleIds],
+    advertisedMetadata: { scopes_supported: [...ADVERTISED_SCOPES] },
+  };
+}
+
+/** Scopes published in the OAuth / protected-resource discovery documents. */
+const ADVERTISED_SCOPES = [
+  "openid",
+  "profile",
+  "email",
+  "offline_access",
+  "checkstack:read",
+  "checkstack:write",
+] as const;

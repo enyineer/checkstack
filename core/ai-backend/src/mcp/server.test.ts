@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import type { AuthService, AuthUser } from "@checkstack/backend-api";
-import { createMcpRequestHandler } from "./server";
+import { buildMcpResourceMetadataUrl, createMcpRequestHandler } from "./server";
 import type { McpExecutableTool } from "./server";
 import { createAiToolResolver } from "../resolver";
 import { createAiToolRegistry } from "../tool-registry";
@@ -36,8 +36,10 @@ function buildHandler({
   invoke,
   enforceBudget,
   recordExecuted,
+  resourceMetadataUrl,
 }: {
   principal: AuthUser | undefined;
+  resourceMetadataUrl?: string;
   invoke?: McpToolInvoker["invoke"];
   enforceBudget?: (p: { kind: string; id: string }) => Promise<void>;
   recordExecuted?: (args: {
@@ -83,6 +85,7 @@ function buildHandler({
     connections: createMcpConnectionRegistry(),
     enforceBudget,
     recordExecuted,
+    resourceMetadataUrl,
   });
 }
 
@@ -148,6 +151,56 @@ describe("MCP server (read-only Streamable-HTTP)", () => {
     const names = json.result.tools.map((t: { name: string }) => t.name);
     expect(names).toEqual(["incident_list"]);
     expect(names).not.toContain("ai_secrets");
+  });
+
+  // MCP authorization spec + RFC 9728: every 401 MUST carry a
+  // `WWW-Authenticate` challenge pointing at the protected-resource metadata,
+  // or an MCP client (Claude Code, the MCP SDK) cannot discover the OAuth AS.
+  describe("unauthenticated callers get an RFC 9728 OAuth challenge", () => {
+    const resourceMetadataUrl =
+      "https://cs.example.com/.well-known/oauth-protected-resource/api/ai/mcp";
+
+    for (const method of ["initialize", "tools/list", "tools/call"]) {
+      test(`${method} -> 401 with WWW-Authenticate resource_metadata`, async () => {
+        const handler = buildHandler({
+          principal: undefined,
+          resourceMetadataUrl,
+        });
+        const res = await handler(
+          mcpPost({
+            jsonrpc: "2.0",
+            id: 1,
+            method,
+            params: method === "tools/call" ? { name: "incident_list" } : {},
+          }),
+        );
+        expect(res.status).toBe(401);
+        expect(res.headers.get("www-authenticate")).toBe(
+          `Bearer resource_metadata="${resourceMetadataUrl}"`,
+        );
+        expect(res.headers.get("mcp-session-id")).toBeNull();
+      });
+    }
+
+    test("an authenticated initialize is unaffected", async () => {
+      const handler = buildHandler({
+        principal: limitedPrincipal,
+        resourceMetadataUrl,
+      });
+      const res = await handler(
+        mcpPost({ jsonrpc: "2.0", id: 1, method: "initialize" }),
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get("www-authenticate")).toBeNull();
+    });
+  });
+
+  test("buildMcpResourceMetadataUrl derives the path-suffixed RFC 9728 URL", () => {
+    expect(
+      buildMcpResourceMetadataUrl({ baseUrl: "https://cs.example.com/" }),
+    ).toBe(
+      "https://cs.example.com/.well-known/oauth-protected-resource/api/ai/mcp",
+    );
   });
 
   test("tools/list returns 401 for an unauthenticated caller", async () => {
@@ -475,6 +528,65 @@ describe("MCP server conformance (Phase 4)", () => {
     const callJson = await callRes.json();
     expect(callJson.result.structuredContent).toEqual({ count: 3 });
     expect(callJson.result.isError).toBe(false);
+  });
+
+  // MCP 2025-06-18: `outputSchema` MUST be an object schema and
+  // `structuredContent` an object. The official SDK rejects the WHOLE
+  // tools/list response otherwise, so one array-returning tool would hide
+  // every tool from Claude Code and other SDK-based clients.
+  test("a tool whose output is NOT an object advertises no outputSchema / structuredContent", async () => {
+    const registry = createAiToolRegistry();
+    const arrayOutput: RegisteredAiTool = {
+      name: "system_list",
+      description: "systems (read-only)",
+      effect: "read",
+      input: z.object({}),
+      output: z.array(z.object({ id: z.string() })),
+      requiredAccessRules: ["incident.incident.read"],
+      execute: () => Promise.resolve([]),
+    };
+    registry.register(arrayOutput);
+    const auth: AuthService = {
+      authenticate: () => Promise.resolve(limitedPrincipal),
+      getCredentials: () => Promise.resolve({ headers: {} }),
+      getAnonymousAccessRules: () => Promise.resolve([]),
+      check: () => Promise.resolve(false),
+    } as unknown as AuthService;
+    const handler = createMcpRequestHandler({
+      tools: [{ tool: arrayOutput, pluginId: "system", procedureKey: "list" }],
+      resolver: createAiToolResolver({ registry }),
+      invoker: { invoke: () => Promise.resolve([{ id: "s1" }]) },
+      auth,
+      connections: createMcpConnectionRegistry(),
+    });
+
+    const sessionId = await openSession(handler);
+    const listJson = await (
+      await handler(
+        mcpPost({ jsonrpc: "2.0", id: 2, method: "tools/list" }, { sessionId }),
+      )
+    ).json();
+    const descriptor = listJson.result.tools.find(
+      (t: { name: string }) => t.name === "system_list",
+    );
+    expect(descriptor).toBeDefined();
+    expect("outputSchema" in descriptor).toBe(false);
+
+    const callJson = await (
+      await handler(
+        mcpPost(
+          {
+            jsonrpc: "2.0",
+            id: 3,
+            method: "tools/call",
+            params: { name: "system_list", arguments: {} },
+          },
+          { sessionId },
+        ),
+      )
+    ).json();
+    expect(callJson.result.structuredContent).toBeUndefined();
+    expect(callJson.result.content[0].text).toBe('[{"id":"s1"}]');
   });
 
   test("a tool with NO declared output omits structuredContent", async () => {

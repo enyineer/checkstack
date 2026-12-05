@@ -9,18 +9,30 @@ Checkstack exposes a Model Context Protocol (MCP) server so external tooling can
 
 The endpoint is a JSON-RPC 2.0 handler over HTTP POST. It implements the read-only surface:
 
-- `initialize` negotiates and returns the protocol version and mints a session id (`Mcp-Session-Id` response header). When the client sends a supported `protocolVersion` in its `initialize` params, the server echoes it back; otherwise it answers with its own (`2025-06-18`).
-- `tools/list` returns the tools the authenticated principal may call. Each descriptor carries `inputSchema`, and `outputSchema` when the tool declares an output shape, so a client can reason about a tool's result before calling it.
-- `tools/call` invokes a tool and returns its result as a text content block, plus `structuredContent` for tools that declare an output schema.
+- `initialize` requires a valid bearer token like every other method, then negotiates and returns the protocol version and mints a session id (`Mcp-Session-Id` response header). When the client sends a supported `protocolVersion` in its `initialize` params, the server echoes it back; otherwise it answers with its own (`2025-06-18`).
+- `tools/list` returns the tools the authenticated principal may call. Each descriptor carries `inputSchema`, and `outputSchema` when the tool declares an **object** output shape, so a client can reason about a tool's result before calling it. MCP requires `outputSchema` to be an object schema, and the official MCP SDK rejects the whole `tools/list` response otherwise, so a tool whose output is an array or a primitive is listed without one.
+- `tools/call` invokes a tool and returns its result as a text content block, plus `structuredContent` for tools that declare an object output schema.
+
+### Unauthenticated requests get an OAuth challenge
+
+Any request without a valid token (`initialize` included) is answered with HTTP `401` and a `WWW-Authenticate` challenge that points at the protected-resource metadata, as the MCP authorization spec and RFC 9728 require:
+
+```http
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Bearer resource_metadata="https://your-checkstack/.well-known/oauth-protected-resource/api/ai/mcp"
+```
+
+This header is how an MCP client (Claude Code, Claude Desktop, any MCP SDK client) finds the authorization server and starts the OAuth flow. The URL is derived from `BASE_URL`.
 
 ### Session lifecycle is enforced
 
 The `Mcp-Session-Id` minted by `initialize` is **required** on every subsequent request (`tools/list`, `tools/call`, `notifications/initialized`): the client must echo it back in the `Mcp-Session-Id` header. A request that omits it, or carries a session id this pod did not mint, is refused with HTTP `404` and JSON-RPC error `-32000`. A cross-site request (a browser `Origin` whose host differs from the endpoint's) is refused with `403` before any work; normal server-to-server clients omit `Origin` and are unaffected.
 
-OAuth discovery and registration live under the better-auth mount (see [OAuth and scopes](/checkstack/developer-guide/ai/oauth-and-scopes/)):
+OAuth discovery documents are served at the origin root and registration under the better-auth mount (see [OAuth and scopes](/checkstack/developer-guide/ai/oauth-and-scopes/)):
 
-- `/.well-known/oauth-authorization-server`
-- `/.well-known/oauth-protected-resource`
+- `/.well-known/oauth-protected-resource/api/ai/mcp` (RFC 9728 protected-resource metadata)
+- `/.well-known/oauth-authorization-server/api/auth` (RFC 8414 authorization-server metadata)
+- `/api/auth/.well-known/openid-configuration` (OIDC discovery)
 - `/api/auth/oauth2/register` (Dynamic Client Registration)
 
 ## Auth flow
@@ -44,11 +56,17 @@ The Phase 2 surface is the projected read-only tools: `incident.list`, `healthch
 
 ## Connecting a client
 
-Point any MCP client that supports OAuth and Streamable HTTP at the endpoint:
+An admin first enables the server in **Settings -> Authentication -> MCP Server**. Point any MCP client that supports OAuth and Streamable HTTP at the endpoint, for example Claude Code:
+
+```bash
+claude mcp add --transport http checkstack https://your-checkstack/api/ai/mcp
+```
+
+The manual protocol walk-through, for debugging:
 
 ```bash
 # 1. Discover the authorization server.
-curl https://your-checkstack/.well-known/oauth-protected-resource
+curl https://your-checkstack/.well-known/oauth-protected-resource/api/ai/mcp
 
 # 2. After the OAuth flow yields a token, initialize a session and capture the
 #    minted Mcp-Session-Id (returned as a response header). Every later request

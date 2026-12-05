@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { wellKnownHandlerKey } from "./well-known";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import {
@@ -582,6 +583,16 @@ export function registerCoreServices({
         pluginHttpHandlers.set(fullPath, handler);
         rootLogger.debug(
           `   -> Registered HTTP handler for '${pluginId}' at '${fullPath}'`,
+        );
+      },
+      registerWellKnownHandler: (
+        handler: (req: Request) => Promise<Response>,
+        path: string,
+      ): void => {
+        const fullPath = wellKnownHandlerKey({ path });
+        pluginHttpHandlers.set(fullPath, handler);
+        rootLogger.debug(
+          `   -> Registered well-known handler for '${pluginId}' at '${fullPath}'`,
         );
       },
     } satisfies RpcService;
