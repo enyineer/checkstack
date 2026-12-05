@@ -52,7 +52,7 @@ function fakeReader(
   return {
     streamId: "s1",
     streamCreatedAt: CREATED,
-    async resolveSelection({ metricName, labelFilters }) {
+    async resolveSelection({ metricName, labelFilters, withLabels }) {
       const metric = metrics[metricName];
       const series = (metric?.series ?? []).filter((s) =>
         matches(s.labels, labelFilters),
@@ -62,7 +62,16 @@ function fakeReader(
         metricType: metric?.type ?? null,
         counterKind: metric?.counterKind ?? null,
         lastSampleAt: series.length > 0 ? new Date(NOW.getTime() - 30_000) : null,
+        ...(withLabels ? { seriesLabels: series.map((s) => s.labels) } : {}),
       };
+    },
+    async readPerSeriesWindowAggregates({ seriesIds, from, to }) {
+      const out = new Map<string, SeriesWindowAggregate>();
+      for (const id of seriesIds) {
+        const agg = await this.readWindowAggregate({ seriesIds: [id], from, to });
+        if (agg.sampleCount > 0) out.set(id, agg);
+      }
+      return out;
     },
     async readWindowAggregate({ seriesIds, from, to }) {
       const agg: SeriesWindowAggregate = {
@@ -377,6 +386,158 @@ describe("metric-window ratio mode", () => {
     expect(result.ratio).toBeUndefined();
     expect(result.ratioEvaluated).toBeUndefined();
     expect(result.increase).toBe(8);
+  });
+});
+
+/** tRPC-style call counter with one series per (procedure, status). */
+function trpc(
+  series: Array<{ procedure?: string; status: string; points: number[] }>,
+): Record<string, FakeMetric> {
+  return {
+    trpc_calls: {
+      type: "counter",
+      counterKind: "cumulative",
+      series: series.map(({ procedure, status, points }, i) => ({
+        id: `s${i}`,
+        labels: { ...(procedure ? { procedure } : {}), status },
+        points: cumulative(...points),
+      })),
+    },
+  };
+}
+
+const perProcedureConfig = {
+  metricName: "trpc_calls",
+  labelFilters: [{ key: "status", value: "error" }],
+  denominatorMetricName: "trpc_calls",
+  numeratorField: "increase" as const,
+  denominatorField: "increase" as const,
+  groupBy: "procedure",
+};
+
+describe("metric-window ratio groupBy", () => {
+  it("reports the worst group across two procedures", async () => {
+    // getUser: 4 errors / (100 ok + 4) ; listOrders: 20 errors / (80 ok + 20).
+    const { result, error } = await run({
+      metrics: trpc([
+        { procedure: "getUser", status: "ok", points: [0, 25, 50, 75, 100] },
+        { procedure: "getUser", status: "error", points: [0, 1, 2, 3, 4] },
+        { procedure: "listOrders", status: "ok", points: [0, 20, 40, 60, 80] },
+        { procedure: "listOrders", status: "error", points: [0, 5, 10, 15, 20] },
+      ]),
+      config: perProcedureConfig,
+    });
+    expect(error).toBeUndefined();
+    expect(result.worstGroup).toBe("listOrders");
+    expect(result.worstGroupRatio).toBeCloseTo(0.2, 6);
+    expect(result.groupsEvaluated).toBe(2);
+    // The overall ratio is still the global one: 24 / 204.
+    expect(result.ratio).toBeCloseTo(24 / 204, 6);
+    expect(result.ratioEvaluated).toBe(true);
+    expect(
+      evaluateAssertions(
+        [{ field: "worstGroupRatio", operator: "lessThan", value: 0.05 }],
+        result,
+      ),
+    ).not.toBeNull();
+  });
+
+  it("applies minDenominator per group", async () => {
+    // rarelyCalled: 1 error / 2 calls (50%) is below minDenominator 20 and skipped.
+    const { result } = await run({
+      metrics: trpc([
+        { procedure: "getUser", status: "ok", points: [0, 25, 50, 75, 100] },
+        { procedure: "getUser", status: "error", points: [0, 1, 2, 3, 4] },
+        { procedure: "rarelyCalled", status: "ok", points: [0, 0, 1, 1, 1] },
+        { procedure: "rarelyCalled", status: "error", points: [0, 0, 0, 1, 1] },
+      ]),
+      config: { ...perProcedureConfig, minDenominator: 20 },
+    });
+    expect(result.worstGroup).toBe("getUser");
+    expect(result.worstGroupRatio).toBeCloseTo(4 / 104, 6);
+    expect(result.groupsEvaluated).toBe(1);
+  });
+
+  it("evaluates a group present only in the denominator as ratio 0", async () => {
+    const { result } = await run({
+      metrics: trpc([
+        { procedure: "healthy", status: "ok", points: [0, 10, 20, 30, 40] },
+      ]),
+      config: perProcedureConfig,
+    });
+    expect(result.worstGroup).toBe("healthy");
+    expect(result.worstGroupRatio).toBe(0);
+    expect(result.groupsEvaluated).toBe(1);
+  });
+
+  it("skips a group present only in the numerator (no denominator)", async () => {
+    const { result } = await run({
+      metrics: {
+        ...trpc([
+          { procedure: "getUser", status: "ok", points: [0, 25, 50, 75, 100] },
+          { procedure: "getUser", status: "error", points: [0, 1, 2, 3, 4] },
+          { procedure: "orphan", status: "error", points: [0, 5, 10, 15, 20] },
+        ]),
+      },
+      config: {
+        ...perProcedureConfig,
+        denominatorLabelFilters: [{ key: "status", value: "ok" }],
+      },
+    });
+    expect(result.worstGroup).toBe("getUser");
+    expect(result.worstGroupRatio).toBeCloseTo(4 / 100, 6);
+    expect(result.groupsEvaluated).toBe(1);
+  });
+
+  it("leaves series without the groupBy label out of every group", async () => {
+    const { result } = await run({
+      metrics: trpc([
+        { procedure: "getUser", status: "ok", points: [0, 25, 50, 75, 100] },
+        { status: "error", points: [0, 50, 100, 150, 200] },
+      ]),
+      config: perProcedureConfig,
+    });
+    expect(result.worstGroup).toBe("getUser");
+    expect(result.worstGroupRatio).toBe(0);
+    // ...but they still count towards the overall ratio: 200 / 300.
+    expect(result.ratio).toBeCloseTo(200 / 300, 6);
+  });
+
+  it("picks the alphabetically first group on a tie", async () => {
+    const { result } = await run({
+      metrics: trpc([
+        { procedure: "b", status: "ok", points: [0, 9, 18, 27, 36] },
+        { procedure: "b", status: "error", points: [0, 1, 2, 3, 4] },
+        { procedure: "a", status: "ok", points: [0, 9, 18, 27, 36] },
+        { procedure: "a", status: "error", points: [0, 1, 2, 3, 4] },
+      ]),
+      config: perProcedureConfig,
+    });
+    expect(result.worstGroup).toBe("a");
+    expect(result.worstGroupRatio).toBeCloseTo(0.1, 6);
+  });
+
+  it("matches the ungrouped ratio and reports no worst group when nothing qualifies", async () => {
+    const metrics = trpc([
+      { procedure: "getUser", status: "ok", points: [0, 1, 2, 3, 4] },
+      { procedure: "getUser", status: "error", points: [0, 0, 1, 1, 1] },
+    ]);
+    const grouped = await run({
+      metrics,
+      config: { ...perProcedureConfig, minDenominator: 100 },
+    });
+    const { groupBy: _unused, ...ungroupedConfig } = perProcedureConfig;
+    const ungrouped = await run({
+      metrics,
+      config: { ...ungroupedConfig, minDenominator: 100 },
+    });
+    expect(grouped.result.ratio).toBe(ungrouped.result.ratio);
+    expect(grouped.result.ratioEvaluated).toBe(false);
+    expect(grouped.result.increase).toBe(ungrouped.result.increase);
+    expect(grouped.result.worstGroup).toBe("");
+    expect(grouped.result.worstGroupRatio).toBe(0);
+    expect(grouped.result.groupsEvaluated).toBe(0);
+    expect(ungrouped.result.worstGroup).toBeUndefined();
   });
 });
 

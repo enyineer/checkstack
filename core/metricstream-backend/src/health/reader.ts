@@ -64,6 +64,11 @@ export interface MetricSelection {
    * falls back to stream age when null).
    */
   lastSampleAt: Date | null;
+  /**
+   * Each selected series' labels, in `seriesIds` order. Only loaded when the
+   * caller asks (`withLabels`), i.e. for a `groupBy` ratio; absent otherwise.
+   */
+  seriesLabels?: Array<Record<string, string>>;
 }
 
 /** Windowed reads used by the metric-window collector, bound to one stream. */
@@ -74,6 +79,8 @@ export interface MetricStreamHealthReader {
   resolveSelection(args: {
     metricName: string;
     labelFilters: LabelFilter[];
+    /** Also return each series' labels (`seriesLabels`). */
+    withLabels?: boolean;
   }): Promise<MetricSelection>;
   /**
    * Windowed aggregate over a set of series (zero-filled). Reads the minute tier
@@ -86,6 +93,16 @@ export interface MetricStreamHealthReader {
     from: Date;
     to: Date;
   }): Promise<SeriesWindowAggregate>;
+  /**
+   * One windowed aggregate PER SERIES (stitched across tiers like
+   * `readWindowAggregate`), so a caller can regroup series in memory without a
+   * query per group. Series with no data in the window are absent.
+   */
+  readPerSeriesWindowAggregates(args: {
+    seriesIds: string[];
+    from: Date;
+    to: Date;
+  }): Promise<Map<string, SeriesWindowAggregate>>;
   /**
    * Per-(series, bucket) cumulative `last` values for read-time counter rate,
    * stitched across tiers (hourly for the coarse part, minute for the fine part)
@@ -199,7 +216,7 @@ export function createDbReader({
     streamId,
     streamCreatedAt,
 
-    async resolveSelection({ metricName, labelFilters }) {
+    async resolveSelection({ metricName, labelFilters, withLabels = false }) {
       // Metric metadata (type + counter flavor) from the name registry - a
       // single indexed PK lookup, never a series scan.
       const [nameRow] = await db
@@ -227,7 +244,12 @@ export function createDbReader({
         );
       }
       const rows = await db
-        .select({ id: metricSeries.id, lastSeenAt: metricSeries.lastSeenAt })
+        .select({
+          id: metricSeries.id,
+          lastSeenAt: metricSeries.lastSeenAt,
+          // Labels only for groupBy: avoid shipping jsonb on every plain run.
+          labels: withLabels ? metricSeries.labels : sql<null>`null`,
+        })
         .from(metricSeries)
         .where(and(...conditions))
         .limit(MAX_SELECTED_SERIES);
@@ -244,7 +266,47 @@ export function createDbReader({
         metricType: nameRow?.type ?? null,
         counterKind: nameRow?.counterKind ?? null,
         lastSampleAt,
+        ...(withLabels
+          ? { seriesLabels: rows.map((r) => r.labels ?? {}) }
+          : {}),
       };
+    },
+
+    async readPerSeriesWindowAggregates({ seriesIds, from, to }) {
+      // Same tier stitching as readWindowAggregate: minute tier for the fine
+      // part, hourly tier for the coarse part, folded PER SERIES.
+      const boundary = rollupBoundary({ now: now(), minuteRetentionHours });
+      const { coarse, fine } = partitionWindowAtBoundary({ from, to, boundary });
+      const [coarseMap, fineMap] = await Promise.all([
+        coarse
+          ? storage.readPerSeriesWindowAggregates({
+              runner: db,
+              seriesIds,
+              from: coarse.from,
+              to: coarse.to,
+              grain: "hour",
+            })
+          : new Map<string, SeriesWindowAggregate>(),
+        fine
+          ? storage.readPerSeriesWindowAggregates({
+              runner: db,
+              seriesIds,
+              from: fine.from,
+              to: fine.to,
+              grain: "minute",
+            })
+          : new Map<string, SeriesWindowAggregate>(),
+      ]);
+      if (coarseMap.size === 0) return fineMap;
+      if (fineMap.size === 0) return coarseMap;
+      const merged = new Map<string, SeriesWindowAggregate>();
+      for (const id of new Set([...coarseMap.keys(), ...fineMap.keys()])) {
+        const parts = [coarseMap.get(id), fineMap.get(id)].filter(
+          (part): part is SeriesWindowAggregate => part !== undefined,
+        );
+        merged.set(id, combineWindowAggregates({ parts, seriesCount: 1 }));
+      }
+      return merged;
     },
 
     async readWindowAggregate({ seriesIds, from, to }) {

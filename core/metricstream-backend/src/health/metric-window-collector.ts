@@ -40,6 +40,7 @@ import {
 import {
   healthResultNumber,
   healthResultBoolean,
+  healthResultString,
   healthResultSchema,
   computeWindowBounds,
   MIN_WINDOW_SECONDS,
@@ -66,7 +67,14 @@ import {
 import type { CollectorConfigIssue } from "@checkstack/backend-api";
 import type { MetricStreamHealthClient } from "./strategy";
 import type { MetricStreamHealthReader } from "./reader";
-import { buildMetricWindowResult, computeRatio } from "./window";
+import {
+  buildMetricWindowResult,
+  computeGroupedRatio,
+  computeRatio,
+  type GroupedRatioSide,
+  type MetricWindowGroupFields,
+} from "./window";
+import { combineWindowAggregates } from "../storage/buckets";
 import { METRIC_WINDOW_COLLECTOR_ID } from "./constants";
 
 // ============================================================================
@@ -193,6 +201,20 @@ const metricWindowConfigSchema = z.object({
       "Skip the ratio while the denominator is below this value (e.g. 20 " +
         "requests), so 1 error out of 1 request at night is not a 100% error " +
         "rate. A skipped ratio reports ratio 0 and ratioEvaluated false.",
+    ),
+  groupBy: configString({
+    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER,
+    "x-depends-on": ["denominatorMetricName"],
+    "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR,
+  })
+    .max(MAX_LABEL_CHARS)
+    .optional()
+    .describe(
+      "Optional label key (e.g. `procedure`): also compute the ratio per value " +
+        "of this label and report the worst one in `worstGroup` / " +
+        "`worstGroupRatio`, so one check covers \"any procedure above 5% " +
+        "errors\". `minDenominator` applies per group. Series without the " +
+        "label are left out of the groups.",
     ),
 }).superRefine((config, ctx) => {
   for (const issue of collectRatioConfigIssues(config)) {
@@ -325,6 +347,41 @@ const metricWindowResultSchema = healthResultSchema({
     .optional()
     .describe(
       "Ratio checks only: the denominator aggregate the ratio divided by (0 when the denominator had no samples).",
+    ),
+  worstGroup: healthResultString({
+    "x-chart-type": "text",
+    "x-chart-label": "Worst group",
+    "x-chart-priority": 8,
+    "x-anomaly-enabled": false,
+  })
+    .optional()
+    .describe(
+      "`groupBy` ratio checks only: the value of the `groupBy` label with the " +
+        "highest evaluated ratio, or \"\" when no group was evaluated.",
+    ),
+  worstGroupRatio: healthResultNumber({
+    "x-chart-type": "line",
+    "x-chart-label": "Worst group ratio",
+    "x-chart-priority": 9,
+    "x-chart-good-direction": "down",
+    "x-anomaly-enabled": false,
+  })
+    .optional()
+    .describe(
+      "`groupBy` ratio checks only: the worst group's ratio (0 when no group " +
+        "was evaluated). Assert `worstGroupRatio < 0.05` for \"no group above " +
+        "5%\"; pair with `groupsEvaluated > 0` if missing groups must fail.",
+    ),
+  groupsEvaluated: healthResultNumber({
+    "x-chart-type": "counter",
+    "x-chart-label": "Groups evaluated",
+    "x-chart-priority": 66,
+    "x-anomaly-enabled": false,
+  })
+    .optional()
+    .describe(
+      "`groupBy` ratio checks only: groups whose denominator passed " +
+        "`minDenominator`. 0 also when no series carries the `groupBy` label.",
     ),
   denominatorSampleCount: healthResultNumber({
     "x-chart-type": "counter",
@@ -496,6 +553,86 @@ async function evaluateSelection({
   return { result, metricType: selection.metricType };
 }
 
+/**
+ * Evaluate ONE selection for a `groupBy` ratio: read every series' aggregate
+ * and cumulative points ONCE (plus labels), then derive both the overall
+ * result (the per-series aggregates folded together) and the grouped side.
+ * Costs one grouped query per tier instead of one query per group.
+ */
+async function evaluateGroupedSelection({
+  reader,
+  metricName,
+  labelFilters,
+  from,
+  readTo,
+  windowMinutes,
+  now,
+}: {
+  reader: MetricStreamHealthReader;
+  metricName: string;
+  labelFilters: LabelFilter[];
+  from: Date;
+  readTo: Date;
+  windowMinutes: number;
+  now: Date;
+}): Promise<{
+  result: MetricWindowResult;
+  metricType: MetricType | null;
+  side: GroupedRatioSide;
+}> {
+  const selection = await reader.resolveSelection({
+    metricName,
+    labelFilters,
+    withLabels: true,
+  });
+  const needsCumulative =
+    selection.metricType === "counter" && selection.counterKind !== "delta";
+  const [perSeries, cumulativePoints] =
+    selection.seriesIds.length === 0
+      ? [new Map(), []]
+      : await Promise.all([
+          reader.readPerSeriesWindowAggregates({
+            seriesIds: selection.seriesIds,
+            from,
+            to: readTo,
+          }),
+          needsCumulative
+            ? reader.readCumulativePoints({
+                seriesIds: selection.seriesIds,
+                from,
+                to: readTo,
+              })
+            : Promise.resolve([]),
+        ]);
+  const result = buildMetricWindowResult({
+    // Folding every series' aggregate equals the selection-wide aggregate;
+    // the map size is the exact distinct count of series with data.
+    aggregate: combineWindowAggregates({
+      parts: [...perSeries.values()],
+      seriesCount: perSeries.size,
+    }),
+    metricType: selection.metricType,
+    counterKind: selection.counterKind,
+    cumulativePoints,
+    windowMinutes,
+    now,
+    lastSampleAt: selection.lastSampleAt,
+    streamCreatedAt: reader.streamCreatedAt,
+  });
+  return {
+    result,
+    metricType: selection.metricType,
+    side: {
+      metricType: selection.metricType,
+      counterKind: selection.counterKind,
+      seriesIds: selection.seriesIds,
+      seriesLabels: selection.seriesLabels ?? [],
+      perSeries,
+      cumulativePoints,
+    },
+  };
+}
+
 /** Read `streamId` from a raw strategy config record. */
 function readStreamId(
   strategyConfig: Record<string, unknown>,
@@ -605,22 +742,56 @@ export class MetricWindowCollector
       return { result };
     }
 
-    // Ratio: both selections over the IDENTICAL window.
-    const [numerator, denominator] = await Promise.all([
-      evaluateSelection({
-        ...window,
-        metricName: config.metricName,
-        labelFilters: config.labelFilters,
-      }),
-      evaluateSelection({
-        ...window,
-        metricName: denominatorMetricName,
-        labelFilters: config.denominatorLabelFilters,
-      }),
-    ]);
     // The schema refine guarantees both fields when a denominator is set.
     const numeratorField = config.numeratorField ?? "increase";
     const denominatorField = config.denominatorField ?? "increase";
+    const groupBy = config.groupBy?.trim();
+
+    // Ratio: both selections over the IDENTICAL window. With `groupBy`, each
+    // side is read per series once and regrouped in memory.
+    let numerator: { result: MetricWindowResult; metricType: MetricType | null };
+    let denominator: { result: MetricWindowResult; metricType: MetricType | null };
+    let groupFields: Partial<MetricWindowGroupFields> = {};
+    if (groupBy) {
+      const [groupedNumerator, groupedDenominator] = await Promise.all([
+        evaluateGroupedSelection({
+          ...window,
+          metricName: config.metricName,
+          labelFilters: config.labelFilters,
+        }),
+        evaluateGroupedSelection({
+          ...window,
+          metricName: denominatorMetricName,
+          labelFilters: config.denominatorLabelFilters,
+        }),
+      ]);
+      numerator = groupedNumerator;
+      denominator = groupedDenominator;
+      groupFields = computeGroupedRatio({
+        numerator: groupedNumerator.side,
+        denominator: groupedDenominator.side,
+        groupBy,
+        numeratorField,
+        denominatorField,
+        minDenominator: config.minDenominator,
+        windowMinutes,
+        now,
+        streamCreatedAt: reader.streamCreatedAt,
+      });
+    } else {
+      [numerator, denominator] = await Promise.all([
+        evaluateSelection({
+          ...window,
+          metricName: config.metricName,
+          labelFilters: config.labelFilters,
+        }),
+        evaluateSelection({
+          ...window,
+          metricName: denominatorMetricName,
+          labelFilters: config.denominatorLabelFilters,
+        }),
+      ]);
+    }
     const ratioFields = computeRatio({
       numerator: numerator.result,
       denominator: denominator.result,
@@ -628,7 +799,7 @@ export class MetricWindowCollector
       denominatorField,
       minDenominator: config.minDenominator,
     });
-    const result = { ...numerator.result, ...ratioFields };
+    const result = { ...numerator.result, ...ratioFields, ...groupFields };
 
     // A counter-only operand on a metric that turned out to be a gauge can
     // never produce a ratio: that is a CONFIG error that stops the probe from

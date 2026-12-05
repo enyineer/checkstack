@@ -161,6 +161,67 @@ export async function readWindowAggregate({
 }
 
 /**
+ * Like {@link readWindowAggregate}, but ONE summary PER SERIES (`GROUP BY
+ * series_id`), for callers that regroup series in memory (the metric-window
+ * collector's `groupBy`). One query per chunk regardless of how many groups the
+ * caller later forms. Series without buckets in the window are absent from the
+ * map. Each entry's `seriesCount` is 1.
+ */
+export async function readPerSeriesWindowAggregates({
+  runner,
+  seriesIds,
+  from,
+  to,
+  grain,
+}: {
+  runner: Runner;
+  seriesIds: string[];
+  from: Date;
+  to: Date;
+  grain: BucketGrain;
+}): Promise<Map<string, SeriesWindowAggregate>> {
+  const out = new Map<string, SeriesWindowAggregate>();
+  if (seriesIds.length === 0) return out;
+  const table = bucketTable(grain);
+  for (const part of chunk({ items: seriesIds, size: STORAGE_CHUNK_SIZE })) {
+    const rows = await runner
+      .select({
+        seriesId: table.seriesId,
+        sampleCount: sql<string>`coalesce(sum(${table.count}), 0)`,
+        sum: sql<string>`coalesce(sum(${table.sum}), 0)`,
+        min: sql<string | null>`min(${table.min})`,
+        max: sql<string | null>`max(${table.max})`,
+        deltaSum: sql<string>`coalesce(sum(${table.deltaSum}), 0)`,
+        // The newest sample of THIS series (latest-lastTs-wins, as per bucket).
+        last: sql<string | null>`(array_agg(${table.last} order by ${table.lastTs} desc))[1]`,
+        lastTs: sql<string | null>`max(${table.lastTs})`,
+      })
+      .from(table)
+      .where(
+        and(
+          inArray(table.seriesId, part),
+          gte(table.bucketStart, from),
+          lt(table.bucketStart, to),
+        ),
+      )
+      .groupBy(table.seriesId);
+    for (const row of rows) {
+      out.set(row.seriesId, {
+        sampleCount: Number(row.sampleCount),
+        sum: Number(row.sum),
+        min: row.min === null ? null : Number(row.min),
+        max: row.max === null ? null : Number(row.max),
+        last: row.last === null ? null : Number(row.last),
+        lastTs: row.lastTs === null ? null : new Date(row.lastTs),
+        deltaSum: Number(row.deltaSum),
+        seriesCount: 1,
+      });
+    }
+  }
+  return out;
+}
+
+/**
  * Fold several single-tier {@link SeriesWindowAggregate}s (over DISJOINT time
  * sub-windows of the SAME series set) into one. Additive fields sum; `min`/`max`
  * take the extremum of the non-null parts; `last`/`lastTs` take the latest sample

@@ -580,6 +580,13 @@ export const metricWindowRatioConfigShape = {
   numeratorField: RatioOperandFieldSchema.optional(),
   denominatorField: RatioOperandFieldSchema.optional(),
   minDenominator: z.number().min(0).optional(),
+  /**
+   * Optional label key: also compute the ratio PER VALUE of this label (e.g.
+   * `procedure`), with `minDenominator` applied per group, and report the worst
+   * group. Series without the label are left out of the groups (they still
+   * count towards the overall `ratio`).
+   */
+  groupBy: z.string().max(MAX_LABEL_CHARS).optional(),
 };
 
 /** A ratio config problem, with a path relative to the collector config. */
@@ -647,6 +654,7 @@ export function collectRatioTypeIssues({
     numeratorField?: RatioOperandField;
     denominatorField?: RatioOperandField;
     minDenominator?: number;
+    groupBy?: string;
   };
   numeratorType: MetricType | null;
   denominatorType: MetricType | null;
@@ -656,6 +664,7 @@ export function collectRatioTypeIssues({
       config.numeratorField === undefined ? undefined : "numeratorField",
       config.denominatorField === undefined ? undefined : "denominatorField",
       config.minDenominator === undefined ? undefined : "minDenominator",
+      (config.groupBy ?? "").trim().length > 0 ? "groupBy" : undefined,
       (config.denominatorLabelFilters ?? []).length > 0
         ? "denominatorLabelFilters"
         : undefined,
@@ -766,5 +775,17 @@ export const MetricWindowResultSchema = z.object({
   denominatorValue: z.number().optional(),
   /** Samples the denominator selection covered over the window. */
   denominatorSampleCount: z.number().optional(),
+  /**
+   * `groupBy` ratios only: the label value with the highest evaluated ratio,
+   * or "" when no group was evaluated.
+   */
+  worstGroup: z.string().optional(),
+  /** `groupBy` ratios only: that group's ratio (0 when no group was evaluated). */
+  worstGroupRatio: z.number().optional(),
+  /**
+   * `groupBy` ratios only: how many groups passed `minDenominator` and were
+   * evaluated. 0 also when no series carries the `groupBy` label.
+   */
+  groupsEvaluated: z.number().optional(),
 });
 export type MetricWindowResult = z.infer<typeof MetricWindowResultSchema>;

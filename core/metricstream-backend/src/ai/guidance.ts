@@ -32,7 +32,13 @@ export const METRIC_CHECK_INSTRUCTION =
   "page: a skipped ratio reports ratio 0 and ratioEvaluated false, so " +
   "`ratio lessThan X` passes while traffic is too low. For a `greaterThan` " +
   "ratio assertion (free / total above 10%), add `ratioEvaluated isTrue` so " +
-  "missing data fails instead of reading as 0. A selection with no data " +
+  "missing data fails instead of reading as 0. For a per-label rate (any " +
+  "tRPC procedure or route above 5% errors) set groupBy to that label key " +
+  "(find it with {{tool:metricstream.listLabelKeys}}): the ratio is then " +
+  "also computed per label value, minDenominator applies per group, and " +
+  "`worstGroupRatio` / `worstGroup` report the worst one, so assert " +
+  "`worstGroupRatio lessThan 0.05` in ONE check instead of one check per " +
+  "value. `ratio` stays the overall rate. A selection with no data " +
   "reports 0 for every value field, which passes every lessThan assertion: " +
   "also assert `secondsSinceLastSample lessThan <a few intervals>` so a " +
   "metric that stopped arriving is caught. Validate with " +

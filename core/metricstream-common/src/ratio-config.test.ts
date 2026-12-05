@@ -27,6 +27,18 @@ describe("metric-window ratio config (structural)", () => {
     expect(result.success).toBe(true);
   });
 
+  it("accepts a groupBy ratio config", () => {
+    const result = MetricWindowCollectorConfigSchema.safeParse({
+      metricName: "trpc_calls",
+      labelFilters: [{ key: "status", value: "error" }],
+      denominatorMetricName: "trpc_calls",
+      numeratorField: "increase",
+      denominatorField: "increase",
+      groupBy: "procedure",
+    });
+    expect(result.success).toBe(true);
+  });
+
   it("requires both operand fields once a denominator is set, reporting both", () => {
     const result = MetricWindowCollectorConfigSchema.safeParse({
       ...base,
@@ -120,6 +132,7 @@ describe("metric-window ratio config (metric types)", () => {
       config: {
         numeratorField: "increase",
         minDenominator: 5,
+        groupBy: "procedure",
         denominatorLabelFilters: [{ key: "a", value: "b" }],
       },
       numeratorType: "counter",
@@ -128,6 +141,7 @@ describe("metric-window ratio config (metric types)", () => {
     expect(issues.map((issue) => issue.path[0])).toEqual([
       "numeratorField",
       "minDenominator",
+      "groupBy",
       "denominatorLabelFilters",
     ]);
   });

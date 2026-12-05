@@ -64,12 +64,45 @@ A selection that matches no data reports `0` for every value field, which passes
 | Mean latency | `traefik_service_request_duration_seconds_sum` | `traefik_service_request_duration_seconds_count` | `increase` / `increase` (seconds per request) |
 | Postgres saturation | `postgresql.backends` | `postgresql.connection.max` | `lastValue` / `lastValue` |
 | Memory headroom | `node_memory_MemAvailable_bytes` | `node_memory_MemTotal_bytes` | `lastValue` / `lastValue`, filtered to one `instance` |
-| Per-procedure error rate | `trpc_calls{status=error}` | `trpc_calls` | `increase` / `increase` |
+| Per-procedure error rate | `trpc_calls{status=error}` | `trpc_calls` | `increase` / `increase`, with **Group by** `procedure` (see below) |
 
 Use `increase` or `ratePerSecond` for **counters** and `lastValue`, `avgValue`, `maxValue` or `minValue` for **gauges**. On a gauge, `increase` is always 0, so validation rejects that pairing with a message naming the field to use instead.
 
 > [!NOTE]
 > `lastValue` is the newest sample across the matching series, not a sum. For a gauge ratio across several hosts, filter each side to one `instance` (one check item per host) or use `avgValue`.
+
+## Alert on the worst group
+
+One error-rate check per tRPC procedure or HTTP route does not scale, and a single global ratio hides one failing procedure among many healthy ones. Set **Group by** to a label key, for example `procedure`, and the check also computes the ratio separately for every value of that label:
+
+- `worstGroupRatio` is the highest per-group ratio and `worstGroup` names the label value it belongs to.
+- `groupsEvaluated` counts the groups that had enough traffic to be evaluated.
+- `ratio` stays the overall rate across all series.
+
+**Min denominator** applies to each group on its own, so a procedure called twice overnight cannot page you while busy procedures are still checked. A group that only appears in the denominator (calls but never an error) counts as `0`. A group that only appears in the numerator has nothing to divide by and is skipped. Series without the label belong to no group, but still count in the overall `ratio`.
+
+This check fails when any procedure with at least 20 calls in the window is above 5% errors:
+
+```json
+{
+  "id": "trpc-procedure-error-rate",
+  "collectorId": "metricstream.metric-window",
+  "config": {
+    "metricName": "trpc_calls",
+    "labelFilters": [{ "key": "status", "value": "error" }],
+    "windowSeconds": 300,
+    "denominatorMetricName": "trpc_calls",
+    "denominatorLabelFilters": [],
+    "numeratorField": "increase",
+    "denominatorField": "increase",
+    "minDenominator": 20,
+    "groupBy": "procedure"
+  },
+  "assertions": [{ "field": "worstGroupRatio", "operator": "lessThan", "value": 0.05 }]
+}
+```
+
+When no group reaches **Min denominator**, `worstGroup` is empty and `worstGroupRatio` is `0`, so the assertion passes, as it does for a skipped overall ratio. Add `groupsEvaluated` **greater than** `0` if quiet periods should fail instead.
 
 ## Anomaly detection on the ratio
 
