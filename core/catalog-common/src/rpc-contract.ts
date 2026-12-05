@@ -71,6 +71,30 @@ const CreateViewInputSchema = z.object({
   configuration: z.unknown(),
 });
 
+/**
+ * Optional name search + cap shared by the catalog list reads. Both fields are
+ * optional and the whole input may be omitted, so existing callers that send
+ * nothing keep today's "everything" behaviour.
+ */
+export const CatalogListFilterSchema = z
+  .object({
+    query: z
+      .string()
+      .max(200)
+      .optional()
+      .describe(
+        "Case-insensitive name substring. Use it to resolve a name to an id.",
+      ),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(500)
+      .optional()
+      .describe("Maximum number of rows to return."),
+  })
+  .optional();
+
 // Catalog RPC Contract using oRPC's contract-first pattern
 export const catalogContract = {
   // ==========================================================================
@@ -78,6 +102,11 @@ export const catalogContract = {
   // ==========================================================================
 
   getEntities: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the whole catalog topology in one call: every system and every group with its member system ids. Prefer {{tool:catalog.listSystems}} with a query when you only need to resolve a name to an id.",
+    },
     operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
@@ -95,14 +124,28 @@ export const catalogContract = {
   ),
 
   getSystems: proc({
+    ai: {
+      effect: "read",
+      name: "catalog.listSystems",
+      description:
+        "List the systems (services and resources) with their ids and names. Pass query (a case-insensitive name substring) to resolve a system name to the id that other tools require, and limit to cap the rows. For one system's environments, links, contacts and groups use {{tool:catalog.getSystem}} and the related reads it names.",
+      core: true,
+    },
     operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
     // Output is { systems: SystemSchema[] }; each item has .id = system id.
     instanceAccess: { listKey: "systems" },
-  }).output(z.object({ systems: z.array(SystemSchema) })),
+  })
+    .input(CatalogListFilterSchema)
+    .output(z.object({ systems: z.array(SystemSchema) })),
 
   getSystem: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one system by id with its name, description and metadata. Find the id with {{tool:catalog.listSystems}}. Its environments, links, contacts and groups are separate reads: {{tool:catalog.getSystemEnvironments}}, {{tool:catalog.getSystemLinks}}, {{tool:catalog.getSystemContacts}} and {{tool:catalog.getSystemGroups}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
@@ -112,6 +155,12 @@ export const catalogContract = {
     .output(SystemSchema.nullable()),
 
   getGroups: proc({
+    ai: {
+      effect: "read",
+      name: "catalog.listGroups",
+      description:
+        "List the system groups with their ids and names. Pass query (a case-insensitive name substring) to resolve a group name to its id, and limit to cap the rows.",
+    },
     operationType: "query",
     userType: "public",
     access: [catalogAccess.group.read],
@@ -125,7 +174,9 @@ export const catalogContract = {
       summary:
         "group `systemIds` omit member systems the caller cannot read (counted in `hiddenSystemCount`).",
     },
-  }).output(z.array(GroupSchema)),
+  })
+    .input(CatalogListFilterSchema)
+    .output(z.array(GroupSchema)),
 
   /**
    * Returns the catalog groups a system belongs to. Used by host plugins
@@ -134,6 +185,11 @@ export const catalogContract = {
    * client-side filtering of `getGroups()` needed.
    */
   getSystemGroups: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the groups a system belongs to. Find the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
@@ -151,6 +207,7 @@ export const catalogContract = {
   // ==========================================================================
 
   createSystem: proc({
+    ai: { coveredBy: "catalog.createSystem" },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
@@ -170,6 +227,7 @@ export const catalogContract = {
   // this override the middleware looks for a non-existent `input.systemId`,
   // finds nothing, and silently skips the per-system check (the G9 gap).
   updateSystem: proc({
+    ai: { coveredBy: "catalog.updateSystem" },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
@@ -185,6 +243,7 @@ export const catalogContract = {
   // point at, so scoping was impossible before). Keystone G9 fix: deleting a
   // system now requires manage on THAT system.
   deleteSystem: proc({
+    ai: { coveredBy: "catalog.deleteSystem" },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
@@ -203,6 +262,11 @@ export const catalogContract = {
   // The detail-page UI renders "No contacts assigned" when this returns empty,
   // so anonymous viewers degrade gracefully rather than erroring.
   getSystemContacts: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the contacts (people or email addresses) assigned to a system. Find the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [catalogAccess.system.read],
@@ -212,6 +276,11 @@ export const catalogContract = {
     .output(z.array(SystemContactSchema)),
 
   addSystemContact: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Assign a contact to a system, either a platform user (userId) or a plain email address. Find the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
@@ -234,6 +303,11 @@ export const catalogContract = {
   // contact id (grants are keyed on "catalog.system"), so `idParam` points at
   // `systemId`. The frontend already holds the systemId, so passing it is free.
   removeSystemContact: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Remove a contact from a system. Get the contact id and the system id from {{tool:catalog.getSystemContacts}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
@@ -249,6 +323,11 @@ export const catalogContract = {
   // ==========================================================================
 
   getSystemLinks: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the external links (runbooks, dashboards, boards) attached to a system. Find the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
@@ -258,6 +337,11 @@ export const catalogContract = {
     .output(z.array(SystemLinkSchema)),
 
   addSystemLink: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Attach an external link (a URL with an optional label) to a system. Find the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
@@ -278,6 +362,11 @@ export const catalogContract = {
   // cannot be paired with a foreign system the caller manages. Only the
   // provided fields change.
   updateSystemLink: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change the label or URL of a link on a system. Get the link id from {{tool:catalog.getSystemLinks}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
@@ -300,6 +389,11 @@ export const catalogContract = {
   // on "catalog.system"), so `idParam` points at `systemId`. The frontend
   // already holds the systemId.
   removeSystemLink: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Remove a link from a system. Get the link id from {{tool:catalog.getSystemLinks}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
@@ -314,6 +408,7 @@ export const catalogContract = {
   // ==========================================================================
 
   createGroup: proc({
+    ai: { coveredBy: "catalog.createGroup" },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.group.manage],
@@ -335,6 +430,7 @@ export const catalogContract = {
 
   // Per-instance manage: scoped to the target group's own `catalog.group` grant.
   updateGroup: proc({
+    ai: { coveredBy: "catalog.updateGroup" },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.group.manage],
@@ -349,6 +445,7 @@ export const catalogContract = {
   // object field; a bare string has no field to point at). Mirrors the
   // deleteSystem G9 reshape.
   deleteGroup: proc({
+    ai: { coveredBy: "catalog.deleteGroup" },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.group.manage],
@@ -367,6 +464,11 @@ export const catalogContract = {
    * create/edit/delete are team-scoped; only this cross-cutting reorder is not.)
    */
   reorderGroups: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Set the display order of all groups. Pass every group id in the desired order; ids come from {{tool:catalog.listGroups}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.group.manage],
@@ -385,6 +487,7 @@ export const catalogContract = {
   // but both procs are spelled explicitly here for clarity and to guard the
   // keying with a regression test.
   addSystemToGroup: proc({
+    ai: { coveredBy: "catalog.addSystemToGroup" },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
@@ -403,6 +506,7 @@ export const catalogContract = {
     .output(z.object({ success: z.boolean() })),
 
   removeSystemFromGroup: proc({
+    ai: { coveredBy: "catalog.removeSystemFromGroup" },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
@@ -423,6 +527,12 @@ export const catalogContract = {
   // ==========================================================================
 
   listEnvironments: proc({
+    ai: {
+      effect: "read",
+      name: "catalog.listEnvironments",
+      description:
+        "List the environments (for example production or staging) with their ids and names. Pass query (a case-insensitive name substring) and limit to narrow the list. Use this to resolve an environment name to its id before calling {{tool:catalog.setSystemEnvironments}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [catalogAccess.environment.read],
@@ -434,9 +544,16 @@ export const catalogContract = {
       summary:
         "environment key/value fields (`metadata`) are returned only to callers who manage any system (and so may attach systems to every environment), hold the global environment-manage rule, or may edit that environment; others get `metadata: null` with `fieldsHidden: true`.",
     },
-  }).output(z.array(EnvironmentSchema)),
+  })
+    .input(CatalogListFilterSchema)
+    .output(z.array(EnvironmentSchema)),
 
   getEnvironment: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one environment by id, including its custom fields when the caller may see them. Find the id with {{tool:catalog.listEnvironments}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [catalogAccess.environment.read],
@@ -451,6 +568,7 @@ export const catalogContract = {
     .output(EnvironmentSchema.nullable()),
 
   createEnvironment: proc({
+    ai: { coveredBy: "catalog.createEnvironment" },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
@@ -472,6 +590,11 @@ export const catalogContract = {
 
   // Per-instance manage: scoped to the target environment's own grant.
   updateEnvironment: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Rename an environment or change its custom fields. Find the environment id with {{tool:catalog.listEnvironments}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
@@ -487,6 +610,11 @@ export const catalogContract = {
     .output(EnvironmentSchema),
 
   deleteEnvironment: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete an environment and detach it from every system. Find the environment id with {{tool:catalog.listEnvironments}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
@@ -502,6 +630,7 @@ export const catalogContract = {
    * (mirrors the GitOps System->environments reconcile).
    */
   setSystemEnvironments: proc({
+    ai: { coveredBy: "catalog.setSystemEnvironments" },
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
@@ -531,6 +660,11 @@ export const catalogContract = {
    * picker. Server-side join — no client-side filtering needed.
    */
   getSystemEnvironments: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the environments a system belongs to, with their custom fields when the caller may see them. Find the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [catalogAccess.environment.read],
@@ -557,12 +691,22 @@ export const catalogContract = {
   // ==========================================================================
 
   getViews: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the caller's saved catalog views (named dashboard filters).",
+    },
     operationType: "query",
     userType: "user",
     access: [catalogAccess.view.read],
   }).output(z.array(ViewSchema)),
 
   createView: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Save a catalog view (a named configuration) for the caller.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [catalogAccess.view.manage],

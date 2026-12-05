@@ -30,6 +30,7 @@ function convRow(over: Partial<AiConversationRow> = {}): AiConversationRow {
     archivedAt: null,
     summary: null,
     summarizedThroughMessageId: null,
+    activatedTools: [],
     ...over,
   };
 }
@@ -96,6 +97,24 @@ describe("AiConversationStore", () => {
     const inserted = values.mock.calls[0]?.[0] as { permissionMode?: string };
     // Omitted -> undefined, so the NOT NULL DEFAULT 'approve' column applies.
     expect(inserted.permissionMode).toBeUndefined();
+  });
+
+  test("setActivatedTools persists the activated tool names, owner-scoped", async () => {
+    const where = mock(() => Promise.resolve());
+    const set = mock((_patch: { activatedTools: string[] }) => ({ where }));
+    const db = { update: mock(() => ({ set })) };
+    const store = createAiConversationStore({ db: db as never });
+
+    await store.setActivatedTools({
+      id: "c1",
+      userId: "u1",
+      tools: ["incident_resolve"],
+    });
+
+    expect(set.mock.calls[0]?.[0]).toEqual({
+      activatedTools: ["incident_resolve"],
+    });
+    expect(where).toHaveBeenCalledTimes(1);
   });
 
   test("updateConversation writes permissionMode (owner-scoped) and bumps updatedAt", async () => {

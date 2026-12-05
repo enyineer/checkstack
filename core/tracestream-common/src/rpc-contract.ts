@@ -1,6 +1,11 @@
 import { createClientDefinition, proc } from "@checkstack/common";
 import { z } from "zod";
 import {
+  projectFindTraceByIdForModel,
+  projectGetTraceForModel,
+  projectSearchTracesForModel,
+} from "./ai-projections";
+import {
   ListLinkedStreamStatusesResultSchema,
   ListLinkedStreamStatusesSchema,
   ListStreamsForSystemResultSchema,
@@ -54,6 +59,11 @@ export const tracestreamContract = {
    * requested owning `teamId`; the middleware writes the owning-team grant for
    * the created `id`. */
   createStream: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a trace stream (a named container that spans are ingested into). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [tracestreamAccess.manage],
@@ -63,6 +73,11 @@ export const tracestreamContract = {
     .output(TraceStreamSchema),
 
   updateStream: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Update a trace stream's name, description or settings by id. Find the stream id with {{tool:tracestream.listStreams}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [tracestreamAccess.manage],
@@ -73,6 +88,11 @@ export const tracestreamContract = {
     .output(TraceStreamSchema),
 
   deleteStream: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete a trace stream by id together with all of its stored traces. This cannot be undone. Find the stream id with {{tool:tracestream.listStreams}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [tracestreamAccess.manage],
@@ -84,6 +104,11 @@ export const tracestreamContract = {
 
   /** List streams the caller may read (post-filtered by grant). */
   listStreams: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the trace streams you can read with their configuration. Use this to resolve a stream name to the streamId that the other trace tools require.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -96,6 +121,11 @@ export const tracestreamContract = {
    * via `listKey` - the item field MUST be `id`.
    */
   listStreamSummaries: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List every trace stream you can read with recent activity and error counts in one call. Use this for a quick overview across streams before searching traces.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -104,6 +134,11 @@ export const tracestreamContract = {
 
   /** Read a single stream, authorized against the caller's grant on its id. */
   getStream: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one trace stream's configuration by id. Find the stream id with {{tool:tracestream.listStreams}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -120,6 +155,11 @@ export const tracestreamContract = {
    * helper reached by team-scoped managers.
    */
   listStreamsForPicker: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the trace streams you can access as compact { id, name } entries. Same streams as {{tool:tracestream.listStreams}} in a smaller shape.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -132,6 +172,13 @@ export const tracestreamContract = {
 
   /** Keyset-paginated trace search over the summary rows. */
   searchTraces: proc({
+    ai: {
+      effect: "read",
+      name: "tracestream.searchTraces",
+      description:
+        "Search a trace stream for individual traces in a time window, filterable by serviceName, spanName, error or ok status and duration bounds. Returns lean per-trace summaries (root service and operation, duration, span and error counts). Requires a streamId. For questions about how slow, how often or the error rate over a window, prefer {{tool:tracestream.serviceStats}}, which returns compact aggregates instead of raw rows.",
+      projectResult: projectSearchTracesForModel,
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -142,6 +189,13 @@ export const tracestreamContract = {
 
   /** One trace's summary + its full span set (the waterfall). */
   getTrace: proc({
+    ai: {
+      effect: "read",
+      name: "tracestream.getTraceSummary",
+      description:
+        "Fetch one trace's summary and its span waterfall, given a streamId and traceId (find candidates with {{tool:tracestream.searchTraces}}). Each span is reduced to its identity and shape (name, service, kind, duration, status, span and parent ids) so you can reason about the call tree and find the slow or failing span; raw attributes, events and links are omitted to keep the trace compact.",
+      projectResult: projectGetTraceForModel,
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -152,6 +206,12 @@ export const tracestreamContract = {
 
   /** Windowed operation buckets for a (service, operation) selection (charts). */
   getOpBuckets: proc({
+    ai: {
+      effect: "read",
+      name: "tracestream.serviceStats",
+      description:
+        "Summarize a trace stream's operation latency and volume over a window: per-bucket span counts, error counts and latency stats (sum, min, max and p95). Filter by serviceName and spanName, and omit grain to pick minute or hour from the window width. Prefer this over {{tool:tracestream.searchTraces}} for questions about how slow, how often, the error rate or the latency trend over the last minutes or hours. Requires a streamId.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -167,6 +227,11 @@ export const tracestreamContract = {
 
   /** Systems this stream is explicitly linked to. */
   listSystemLinks: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the catalog systems a trace stream is explicitly linked to, by streamId. Find systems with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -184,6 +249,11 @@ export const tracestreamContract = {
    * someone else authorized.
    */
   setSystemLinks: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Replace the set of catalog systems a trace stream is linked to, by streamId. The list you send becomes the full set, so include the links you want to keep. You can only add systems you can read.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [tracestreamAccess.manage],
@@ -204,6 +274,11 @@ export const tracestreamContract = {
    * stream's `id` is the key).
    */
   listStreamsForSystem: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the trace streams linked to one catalog system. Find the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -218,6 +293,11 @@ export const tracestreamContract = {
    * one call. Post-filtered to readable streams (`listKey`).
    */
   listLinkedStreamStatuses: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the newest recent important trace event per linked stream for one or more catalog systems in a single call.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -228,6 +308,12 @@ export const tracestreamContract = {
 
   /** Services seen in a stream (service-list + autocomplete). */
   listServices: proc({
+    ai: {
+      effect: "read",
+      name: "tracestream.listServices",
+      description:
+        "List the services seen in a trace stream (given a streamId), with each service's operation cardinality and last-seen time. Use this to discover which services report traces before querying {{tool:tracestream.serviceStats}} or {{tool:tracestream.searchTraces}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -238,6 +324,11 @@ export const tracestreamContract = {
 
   /** Operations (span names) seen for a service (autocomplete). */
   listOperations: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the operations (span names and kinds) seen for one service in a trace stream. Use this to pick a spanName for {{tool:tracestream.serviceStats}}. Find service names with {{tool:tracestream.listServices}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -247,6 +338,11 @@ export const tracestreamContract = {
     .output(ListOperationsResultSchema),
 
   getStreamOverview: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get a trace stream's overview: 24-hour span, trace and error-trace totals, last received time and dropped-span counters. Start here for a quick state of one stream before {{tool:tracestream.serviceStats}} or {{tool:tracestream.searchTraces}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -256,6 +352,11 @@ export const tracestreamContract = {
     .output(StreamOverviewSchema),
 
   listImportantEvents: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the important events of a trace stream (for example latency or error anomalies) newest first, paged with limit and cursor. Start here for what recently went wrong before searching individual traces.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
@@ -270,6 +371,12 @@ export const tracestreamContract = {
    * via `listKey` - the item field the filter keys on is `id` (the STREAM id).
    */
   findTraceById: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Look up one trace id across all trace streams you can read and return the matching trace summaries with their stream. Use this when you have a trace id from a log line or alert; then fetch the waterfall with {{tool:tracestream.getTraceSummary}}.",
+      projectResult: projectFindTraceByIdForModel,
+    },
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],

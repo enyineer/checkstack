@@ -6,6 +6,11 @@ import {
   proc,
 } from "@checkstack/common";
 import { automationAccess, automationResourceTypes } from "./access";
+import {
+  projectAutomationListForModel,
+  projectAutomationTemplatesForModel,
+  projectMigrationFailuresForModel,
+} from "./ai-projections";
 import { pluginMetadata } from "./plugin-metadata";
 import { AutomationTemplateSchema } from "./templates";
 import {
@@ -47,6 +52,13 @@ export const automationContract = {
   // ─── Automations CRUD ──────────────────────────────────────────────────
 
   listAutomations: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List automations with their status, group, trigger summary and most recent run. Filter by status or group, or pass query to match name or description text. Use this to find an automation id, or to see which automations are failing.",
+      core: true,
+      projectResult: projectAutomationListForModel,
+    },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -59,6 +71,8 @@ export const automationContract = {
       PaginationInput.extend({
         status: AutomationStatusSchema.optional(),
         group: AutomationGroupSchema.optional(),
+        /** Case-insensitive substring match on the automation name or description. */
+        query: z.string().trim().min(1).max(200).optional(),
       }),
     )
     .output(PaginatedResult(AutomationListItemSchema)),
@@ -69,6 +83,11 @@ export const automationContract = {
    * suggestions.
    */
   listAutomationGroups: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the distinct group names used to organize automations. Use this to pick a group for {{tool:automation.listAutomations}} or for a new automation.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -79,6 +98,11 @@ export const automationContract = {
   }).output(z.object({ groups: z.array(z.string()) })),
 
   getAutomation: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one automation with its full definition (triggers, conditions, actions). Find the id with {{tool:automation.listAutomations}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -94,6 +118,12 @@ export const automationContract = {
    * is part of authoring and never creates anything on its own.
    */
   listAutomationTemplates: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List curated example automations with id, name, description and category. Use them as starting points when drafting a new automation.",
+      projectResult: projectAutomationTemplatesForModel,
+    },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -104,6 +134,7 @@ export const automationContract = {
   }).output(z.object({ items: z.array(AutomationTemplateSchema) })),
 
   createAutomation: proc({
+    ai: { coveredBy: "automation.propose" },
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -127,6 +158,7 @@ export const automationContract = {
     .output(AutomationSchema),
 
   updateAutomation: proc({
+    ai: { coveredBy: "automation.update" },
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -147,6 +179,7 @@ export const automationContract = {
     .output(AutomationSchema),
 
   deleteAutomation: proc({
+    ai: { coveredBy: "automation.delete" },
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -158,6 +191,11 @@ export const automationContract = {
     .output(z.object({ success: z.boolean() })),
 
   toggleAutomation: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Enable or disable an automation by id. A disabled automation no longer fires on its triggers. Find the id with {{tool:automation.listAutomations}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -170,6 +208,11 @@ export const automationContract = {
   // ─── Definition validation ─────────────────────────────────────────────
 
   validateDefinition: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Validate a drafted automation definition against the live trigger, action and artifact registries and return any errors. Persists nothing.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -184,6 +227,11 @@ export const automationContract = {
   // ─── Manual run ────────────────────────────────────────────────────────
 
   manualRun: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Start a run of an automation now, with an optional trigger id and payload. This executes the automation's actions, which can have real side effects. Returns the run id; inspect it with {{tool:automation.getRun}}. Find the automation id with {{tool:automation.listAutomations}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -197,6 +245,11 @@ export const automationContract = {
   // ─── Runs / history ────────────────────────────────────────────────────
 
   listRuns: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List automation runs, newest first, optionally for one automation and filtered by status (for example failed). Use this to find a run id when debugging; each row carries the status and error message.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -216,6 +269,11 @@ export const automationContract = {
     .output(PaginatedResult(AutomationRunSchema)),
 
   getRun: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one automation run with every step's status, error and result, plus the artifacts it produced. Use this to find why a run failed. Run ids come from {{tool:automation.listRuns}}; automationId is the owning automation.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -241,6 +299,11 @@ export const automationContract = {
     ),
 
   cancelRun: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Cancel an in-flight automation run. The run stops and its remaining steps do not execute; this cannot be resumed. Run ids come from {{tool:automation.listRuns}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -262,6 +325,7 @@ export const automationContract = {
   // ─── Registry introspection ────────────────────────────────────────────
 
   listTriggers: proc({
+    ai: { coveredBy: "automation.listCapabilities" },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -271,6 +335,7 @@ export const automationContract = {
   }).output(z.object({ items: z.array(TriggerInfoSchema) })),
 
   listActions: proc({
+    ai: { coveredBy: "automation.listCapabilities" },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -280,6 +345,7 @@ export const automationContract = {
   }).output(z.object({ items: z.array(ActionInfoSchema) })),
 
   listArtifactTypes: proc({
+    ai: { coveredBy: "automation.listCapabilities" },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -296,6 +362,12 @@ export const automationContract = {
   // automation), then acknowledge it to clear the entry.
 
   listMigrationFailures: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List legacy webhook subscriptions that could not be migrated into automations, with the reason for each. The raw legacy provider configuration is omitted. Recreate each one as an automation, then clear it with {{tool:automation.acknowledgeMigrationFailure}}.",
+      projectResult: projectMigrationFailuresForModel,
+    },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -320,6 +392,11 @@ export const automationContract = {
   ),
 
   acknowledgeMigrationFailure: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Mark a migration failure as handled so it no longer appears in {{tool:automation.listMigrationFailures}}. Use it after recreating the legacy subscription as an automation.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -343,6 +420,7 @@ export const automationContract = {
    * differ; the UI notes this).
    */
   testScript: proc({
+    ai: { coveredBy: "automation.testScript" },
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -362,6 +440,11 @@ export const automationContract = {
    * snapshot when the run is still in-flight), so it's gated by `read`.
    */
   getRunScopeForReplay: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Reconstruct the template context (trigger data and artifacts) a past run saw, so a script can be replayed against it with {{tool:automation.testScript}}. Run ids come from {{tool:automation.listRuns}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -386,6 +469,11 @@ export const automationContract = {
    * Used by the playground page and the inline preview in the editor.
    */
   renderTemplate: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Render a template string, or evaluate a condition, against a sample context and return the output or the error position. Persists nothing; use it to check expressions before saving an automation.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.read],

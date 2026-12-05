@@ -37,18 +37,18 @@ export function buildDecisionNote({
 
   if (decision === "apply") {
     return [
-      "[system note] The operator APPROVED your previous proposal and it has",
-      "been APPLIED successfully and is now live:",
+      "[system note] The operator approved your previous proposal and it has",
+      "been applied successfully and is now live:",
       `${what}.`,
       "Confirm to the operator in one or two short sentences what is now in",
-      "effect, then suggest a sensible next step. Do NOT propose it again.",
+      "effect, then suggest a sensible next step. Do not propose it again.",
     ].join(" ");
   }
 
   return [
-    "[system note] The operator DECLINED your previous proposal",
+    "[system note] The operator declined your previous proposal",
     `(${what}). Nothing was changed.`,
     "Acknowledge briefly and ask what they would like to adjust.",
-    "Do NOT re-propose it unless the operator asks.",
+    "Do not re-propose it unless the operator asks.",
   ].join(" ");
 }

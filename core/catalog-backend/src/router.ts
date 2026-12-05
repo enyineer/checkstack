@@ -7,6 +7,7 @@ import {
   CATALOG_CHANGED,
   type SystemContact,
   scopeEnvironmentFieldsForCaller,
+  filterCatalogIdsForCaller,
 } from "@checkstack/catalog-common";
 import { type SignalService } from "@checkstack/signal-common";
 import { EntityService } from "./services/entity-service";
@@ -208,14 +209,34 @@ export const createCatalogRouter = ({
     };
   });
 
-  const getSystems = os.getSystems.handler(async () =>
-    cache.wrapSystems(async () => {
-      const systems = await entityService.getSystems();
-      return {
-        systems,
-      };
-    }),
-  );
+  const getSystems = os.getSystems.handler(async ({ input, context }) => {
+    const { query, limit } = input ?? {};
+    // Unfiltered fast path: the caller-independent cached list (the dashboard
+    // hot path). Existing callers send no input and land here unchanged.
+    if (!query?.trim() && limit === undefined) {
+      return cache.wrapSystems(async () => {
+        const systems = await entityService.getSystems();
+        return {
+          systems,
+        };
+      });
+    }
+    // Name search / cap: the name match runs in SQL (ordered by name). `limit`
+    // is applied AFTER narrowing to systems the caller can read, so unreadable
+    // rows can never consume it (the listKey post-filter then runs on the
+    // already-narrowed list and is a no-op).
+    const matched = await entityService.getSystems({ query, ordered: true });
+    if (limit === undefined) return { systems: matched };
+    const readable = await filterCatalogIdsForCaller({
+      user: context.user,
+      auth: context.auth,
+      kind: "system",
+      ids: matched.map((system) => system.id),
+    });
+    return {
+      systems: matched.filter((system) => readable.has(system.id)).slice(0, limit),
+    };
+  });
 
   const getSystem = os.getSystem.handler(async ({ input }) =>
     cache.wrapSystem(input.systemId, async () => {
@@ -229,10 +250,14 @@ export const createCatalogRouter = ({
     }),
   );
 
-  const getGroups = os.getGroups.handler(async ({ context }) => {
-    const groups = await cache.wrapGroups(async () =>
-      entityService.getGroups(),
-    );
+  const getGroups = os.getGroups.handler(async ({ input, context }) => {
+    const { query, limit } = input ?? {};
+    const groups =
+      query?.trim() || limit !== undefined
+        ? // Name search / cap in SQL (groups are a shared facet, no per-caller
+          // row filtering, so a SQL limit cannot hide readable rows).
+          await entityService.getGroups({ query, limit })
+        : await cache.wrapGroups(async () => entityService.getGroups());
     // Groups stay a shared browse facet, but member ids of systems the
     // caller cannot read are stripped (after the caller-independent cache).
     return scopeGroupsForCaller({
@@ -824,14 +849,20 @@ export const createCatalogRouter = ({
   // any system) or may edit them - see `decideEnvironmentFieldsScope`
   // (catalog-common, pinned by environment-fields-access.test.ts). Every
   // user-facing environment read goes through `scopeEnvironmentFieldsForCaller`.
-  const listEnvironments = os.listEnvironments.handler(async ({ context }) => {
-    const environments = await entityService.getEnvironments();
-    return scopeEnvironmentFieldsForCaller({
-      user: context.user,
-      auth: context.auth,
-      environments,
-    });
-  });
+  const listEnvironments = os.listEnvironments.handler(
+    async ({ input, context }) => {
+      const { query, limit } = input ?? {};
+      const environments = await entityService.getEnvironments({
+        query,
+        limit,
+      });
+      return scopeEnvironmentFieldsForCaller({
+        user: context.user,
+        auth: context.auth,
+        environments,
+      });
+    },
+  );
 
   const getEnvironment = os.getEnvironment.handler(
     async ({ input, context }) => {

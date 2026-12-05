@@ -136,7 +136,7 @@ export function createAutomationListCapabilitiesTool(): RegisteredAiTool<
   return {
     name: "automation.listCapabilities",
     description:
-      "List the available automation capability kinds: triggers, actions, and artifact types. Returns each kind's id, name, short description, and a COMPACT config summary (field names + types + required). The summary is omitted for large catalogs (truncated=true) - pull one kind's full schema with automation.getCapabilitySchema before configuring it.",
+      "List the available automation capability kinds: triggers, actions and artifact types. These are automation capabilities, not health-check ones ({{tool:healthcheck.listCapabilities}} lists those). Returns each kind's id, name, short description, and a compact config summary (field names + types + required). The summary is omitted for large catalogs (truncated=true) - pull one kind's full schema with {{tool:automation.getCapabilitySchema}} before configuring it.",
     effect: "read",
     input: AutomationListCapabilitiesInputSchema,
     output: ListCapabilitiesOutputSchema,
@@ -171,7 +171,7 @@ export function createAutomationGetCapabilitySchemaTool(): RegisteredAiTool<
   return {
     name: "automation.getCapabilitySchema",
     description:
-      "Return the FULL config JSON Schema for ONE automation capability kind (a trigger, action, or artifact-type), identified by the id from automation.listCapabilities. Use this to get exact field shapes, types, required fields, and enums before drafting a config.",
+      "Return the full config JSON Schema for one automation capability kind (a trigger, action or artifact type), identified by the id from {{tool:automation.listCapabilities}}. For a health-check strategy or collector use {{tool:healthcheck.getCapabilitySchema}} instead. Use this to get exact field shapes, types, required fields, and enums before drafting a config.",
     effect: "read",
     input: AutomationGetCapabilitySchemaInputSchema,
     output: GetCapabilitySchemaOutputSchema,

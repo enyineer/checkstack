@@ -43,3 +43,4 @@ export {
   TracestreamApi,
   type TracestreamContract,
 } from "./rpc-contract";
+export * from "./ai-projections";

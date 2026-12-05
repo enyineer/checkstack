@@ -1,8 +1,6 @@
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
-  aiToolProjectionExtensionPoint,
-  deferredProjectionExecute,
   systemSignalsExtensionPoint,
   createSystemAccessResolver,
 } from "@checkstack/ai-backend";
@@ -140,19 +138,6 @@ export default createBackendPlugin({
       },
     });
 
-    // Expose this plugin's read-only AI projection (`dependency.list`) via
-    // the AI projection extension point. ai-backend collects its routing in
-    // afterPluginsReady and never imports dependency-common.
-    env.getExtensionPoint(aiToolProjectionExtensionPoint).expose({
-      procedure: dependencyContract.getAllDependencies,
-      sourcePluginMetadata: pluginMetadata,
-      procedureKey: "getAllDependencies",
-      name: "dependency.list",
-      description:
-        "List all cross-system dependencies (the dependency graph). Read-only.",
-      effect: "read",
-      execute: deferredProjectionExecute,
-    });
 
     env.registerInit({
       schema,

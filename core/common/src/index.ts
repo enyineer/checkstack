@@ -21,3 +21,5 @@ export * from "./docs-links";
 export * from "./secret-field";
 export * from "./clone-naming";
 export * from "./mention-links";
+export * from "./ai-exposure";
+export * from "./ai-exposure-audit";

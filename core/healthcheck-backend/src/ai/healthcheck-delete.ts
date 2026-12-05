@@ -62,7 +62,7 @@ export function createHealthcheckDeleteTool(): RegisteredAiTool<
   return {
     name: "healthcheck.delete",
     description:
-      "Delete a health-check configuration by id. DESTRUCTIVE and irreversible - it also removes the check's system assignments. Never deletes directly; a person must approve the confirmation. Find the id with the health-check read tools first.",
+      "Delete a health-check configuration by id. Destructive and cannot be undone: it also removes the check's system assignments. Never deletes directly; a person must approve the confirmation. Find the id with the health-check read tools first.",
     effect: "destructive",
     input: HealthcheckDeleteInputSchema,
     requiredAccessRules: [

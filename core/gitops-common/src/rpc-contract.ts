@@ -16,6 +16,11 @@ export const gitopsContract = {
 
   /** Check if an entity is GitOps-managed. Used by frontends to lock editors. */
   getProvenance: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check whether one entity is managed from a repository, and if so which provider and file own it. Edits to managed entities are locked. Look up by kind plus entity name or entity id.",
+    },
     operationType: "query",
     userType: "public",
     // Provenance lookups power the lock indicators in every editor, so they
@@ -34,6 +39,11 @@ export const gitopsContract = {
 
   /** List all provenance entries, optionally filtered by status. */
   listProvenance: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the entities managed from a repository, optionally filtered by sync status or provider id.",
+    },
     operationType: "query",
     userType: "public",
     // Same default `provenance.read` rule as getProvenance (see above).
@@ -55,6 +65,11 @@ export const gitopsContract = {
 
   /** List all configured providers. */
   listProviders: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the configured repository sync providers (GitHub or GitLab) with their target, path pattern, sync interval, deletion policy and last sync result.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [gitopsAccess.provider.read],
@@ -77,6 +92,11 @@ export const gitopsContract = {
 
   /** Create a new GitOps provider. */
   createProvider: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a repository sync provider that reconciles entities from a repository. Optionally accepts an auth token, which is stored and never returned.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
@@ -96,6 +116,11 @@ export const gitopsContract = {
 
   /** Update an existing provider. */
   updateProvider: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Update a repository sync provider's target, path pattern, base URL, token, interval or deletion policy. Find ids with {{tool:gitops.listProviders}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
@@ -118,6 +143,11 @@ export const gitopsContract = {
 
   /** Delete a provider and all its provenance entries. */
   deleteProvider: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete a repository sync provider together with all of its provenance entries. Find ids with {{tool:gitops.listProviders}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
@@ -128,6 +158,11 @@ export const gitopsContract = {
 
   /** Trigger a manual sync for a provider. */
   triggerSync: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Trigger an immediate sync for a provider instead of waiting for its interval. Find provider ids with {{tool:gitops.listProviders}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
@@ -137,6 +172,11 @@ export const gitopsContract = {
 
   /** Confirm deletion of an orphaned entity. */
   confirmOrphanDeletion: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Confirm deletion of an entity whose source file disappeared from the repository; the entity itself is deleted. Find provenance ids with {{tool:gitops.listProvenance}} (status orphaned).",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
@@ -146,6 +186,11 @@ export const gitopsContract = {
 
   /** Dismiss orphan status (keep entity, remove provenance tracking). */
   dismissOrphan: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Dismiss an orphaned entity: keep the entity and stop tracking its provenance. Find provenance ids with {{tool:gitops.listProvenance}} (status orphaned).",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
@@ -159,6 +204,11 @@ export const gitopsContract = {
 
   /** List secret names (never values). */
   listSecrets: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the secrets used by repository-managed entities (names and descriptions only, never values).",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [gitopsAccess.secret.read],
@@ -176,6 +226,11 @@ export const gitopsContract = {
 
   /** Create a new secret. */
   createSecret: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a named secret from a value the user provides. The value is stored encrypted and never returned.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.secret.manage],
@@ -191,6 +246,11 @@ export const gitopsContract = {
 
   /** Rotate (update) a secret's value. */
   rotateSecret: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Replace the value of an existing secret with a new value. Find ids with {{tool:gitops.listSecrets}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.secret.manage],
@@ -205,6 +265,11 @@ export const gitopsContract = {
 
   /** Delete a secret. */
   deleteSecret: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete a secret by id. Entities that reference it will fail to reconcile. Find ids with {{tool:gitops.listSecrets}}; see usage with {{tool:gitops.getSecretUsage}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.secret.manage],
@@ -228,6 +293,11 @@ export const gitopsContract = {
 
   /** Look up which entities reference a given secret. */
   getSecretUsage: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the repository-managed entities (kind, name, repository, file) that reference a secret name. Check this before deleting or rotating a secret.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [gitopsAccess.secret.read],
@@ -250,6 +320,11 @@ export const gitopsContract = {
 
   /** List all registered entity kinds with their spec schemas and extensions. */
   listKinds: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the entity kinds that can be managed from a repository, with their metadata and spec JSON schemas and extensions. Use this to author a valid manifest.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [gitopsAccess.kinds.read],

@@ -3,7 +3,7 @@ title: Connect an AI client over MCP
 description: Enable the Checkstack MCP server and connect Claude Code or another MCP client through OAuth, with access limited to your own account.
 ---
 
-Checkstack can act as a Model Context Protocol (MCP) server, so an AI client such as Claude Code or Claude Desktop can read your incidents, health checks, SLOs, and other monitoring data while you work. The client signs in as a Checkstack user through OAuth and can never do more than that user can do in the UI. The MCP surface is read-only. This guide walks through enabling the server as an admin and connecting a client.
+Checkstack can act as a Model Context Protocol (MCP) server, so an AI client such as Claude Code or Claude Desktop can read your incidents, health checks, SLOs, and other monitoring data while you work, and make changes when you ask. The client signs in as a Checkstack user through OAuth and can never do more than that user can do in the UI. This guide walks through enabling the server as an admin and connecting a client.
 
 ## Enable the MCP server
 
@@ -12,7 +12,8 @@ You need an account that can manage authentication strategies (`auth.strategies.
 1. Open **Settings -> Authentication** and select the **MCP Server** tab.
 2. Turn on **Enable MCP server**.
 3. Turn on **Allow Dynamic Client Registration** if your clients should register themselves (Claude Code and Claude Desktop do). Leave **Registrations per IP** and **Rate-limit window** at their defaults unless many people register from one address.
-4. Click **Save**. The status badge switches to **Enabled** and the **Connect a client** card shows your endpoint, for example `https://checkstack.example.com/api/ai/mcp`.
+4. Choose **Write tools**: **None** keeps the server read-only, **Non-destructive** also allows creating and updating, and **All** (the default) also allows deleting and revoking. Each client still asks you to approve a change.
+5. Click **Save**. The status badge switches to **Enabled** and the **Connect a client** card shows your endpoint, for example `https://checkstack.example.com/api/ai/mcp`.
 
 Saving applies to every replica of a multi-pod deployment, no restart needed.
 
@@ -38,7 +39,8 @@ Other MCP clients that support OAuth and the Streamable HTTP transport connect t
 ## What the client can access
 
 - Access is the intersection of the granted scopes and your own access rules, re-checked on every call. If an admin removes one of your roles, the client loses that access immediately.
-- The MCP server only runs read tools. Changes still go through the Checkstack UI.
+- Reads run as soon as the client asks. Changes run when you approve them in your client, and are recorded in the AI audit log as coming from MCP. The **Write tools** setting caps what clients can change, and a token that only has the read scope never sees tools that change data.
+- The client also offers your AI skills as prompts and the documentation as resources.
 - Turning **Enable MCP server** off cuts off every connected client at once (their tokens stop working) and stops new sign-ins. Turning it back on restores clients whose tokens have not expired.
 
 ## Troubleshooting

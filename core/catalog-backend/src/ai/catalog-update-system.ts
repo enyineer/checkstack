@@ -30,7 +30,7 @@ export const CatalogUpdateSystemInputSchema = z.object({
       .nullable()
       .optional()
       .describe(
-        "REPLACES the system's free-form key/value custom fields. Each key becomes available in health-check config templates as `{{ system.metadata.<key> }}` (e.g. `{{ system.metadata.baseUrl }}`). Pass the FULL desired set (it is not merged); pass null or {} to clear all fields. ONLY set keys the user explicitly asks to store - do NOT invent keys and do NOT use this to tag/label/group systems (use Groups and Environments). Omit this field to leave the existing fields unchanged.",
+        "Replaces the system's free-form key/value custom fields. Each key becomes available in health-check config templates as `{{ system.metadata.<key> }}` (e.g. `{{ system.metadata.baseUrl }}`). Pass the full desired set (it is not merged); pass null or {} to clear all fields. Set only keys the user explicitly asks to store; do not invent keys or use this to tag, label or group systems (use groups and environments). Omit this field to leave the existing fields unchanged.",
       ),
   }),
 });

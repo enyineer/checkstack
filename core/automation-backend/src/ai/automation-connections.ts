@@ -37,7 +37,7 @@ const AutomationListConnectionsInputSchema = z.object({
     .min(1)
     .optional()
     .describe(
-      'Optional filter: the FULLY-QUALIFIED provider id, e.g. "integration-jira.jira" - NOT a short name like "jira" (which matches nothing and looks like "no connections"). It is the action\'s connectionProviderId from automation.getCapabilitySchema. PREFER omitting this and reading all connections from the result.',
+      'Optional filter: the fully qualified provider id, e.g. "integration-jira.jira", not a short name like "jira" (which matches nothing and looks like "no connections"). It is the action\'s connectionProviderId from the capability schema. Omitting it and reading all connections from the result is usually simpler.',
     ),
 });
 type AutomationListConnectionsInput = z.infer<
@@ -90,7 +90,7 @@ export function createAutomationListConnectionsTool(): RegisteredAiTool<
   return {
     name: "automation.listConnections",
     description:
-      "List the configured integration connections you can reference as a connectionId in an integration action's config (e.g. jira.create_issue's connectionId). PREFER calling this with NO providerId so you see every provider's connections; only pass providerId to narrow, and then it MUST be the FULLY-QUALIFIED id (e.g. \"integration-jira.jira\"), never a short name like \"jira\" (a short/unknown providerId returns an empty list - do NOT conclude no connections exist; re-call without the filter). ALWAYS use one of these real connectionIds; NEVER hand-roll a URL, token, or credential. Returns connections grouped by provider as { providerId, connections: [{ id, name }] }.",
+      "List the configured integration connections you can reference as a connectionId in an integration action's config (e.g. jira.create_issue's connectionId). Call this without a providerId so you see every provider's connections; pass providerId only to narrow, and then use the fully qualified id (e.g. \"integration-jira.jira\"), never a short name like \"jira\" (a short or unknown providerId returns an empty list, which does not mean no connections exist; call again without the filter). Always use one of these real connectionIds rather than a hand-rolled URL, token or credential. Returns connections grouped by provider as { providerId, connections: [{ id, name }] }.",
     effect: "read",
     input: AutomationListConnectionsInputSchema,
     output: AutomationListConnectionsOutputSchema,

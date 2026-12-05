@@ -1,5 +1,6 @@
 export * from "./access";
 export * from "./docs-tools";
+export * from "./find-tools";
 export * from "./permission";
 export * from "./plugin-metadata";
 export * from "./tool";

@@ -54,7 +54,7 @@ export function createIncidentRemoveLinkTool(): RegisteredAiTool<
   return {
     name: "incident.removeLink",
     description:
-      "Remove a hotlink from an incident by link id and its owning incidentId. DESTRUCTIVE and irreversible. Never removes directly; a person must approve the confirmation. Find the link id and incidentId by reading the incident's details first.",
+      "Remove a hotlink from an incident by link id and its owning incidentId. Destructive and cannot be undone. Never removes directly; a person must approve the confirmation. Find the link id and incidentId by reading the incident's details first.",
     effect: "destructive",
     input: IncidentRemoveLinkInputSchema,
     requiredAccessRules: [

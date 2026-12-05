@@ -26,6 +26,13 @@ export const sloContract = {
    * updateObjective / deleteObjective; this list endpoint is global.
    */
   listObjectives: proc({
+    ai: {
+      effect: "read",
+      name: "slo.listObjectives",
+      description:
+        "List service-level objectives with their current status and error budget, including which are breaching or at risk. Use this when asked what is breaching or what is wrong.",
+      core: true,
+    },
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
@@ -52,6 +59,11 @@ export const sloContract = {
    * resourceId directly, so `idParam: "id"` is correct.
    */
   getObjective: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one service-level objective with its target, current status and error budget attribution. Find the objective id with {{tool:slo.listObjectives}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
@@ -72,6 +84,11 @@ export const sloContract = {
    * Scoped via the catalog.system parent grant keyed by `systemId`.
    */
   getObjectivesForSystem: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the service-level objectives of one system with their current status. Find the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
@@ -93,6 +110,11 @@ export const sloContract = {
    * parent grants, one entry per system the caller may read.
    */
   getBulkObjectivesForSystems: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the service-level objectives with status for several systems at once, keyed by system id. System ids come from {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
@@ -125,6 +147,11 @@ export const sloContract = {
    * getObjective / updateObjective / deleteObjective.
    */
   createObjective: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a service-level objective for a system (a target percentage over a rolling window, based on its health checks). The system id comes from {{tool:catalog.listSystems}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [sloAccess.slo.manage],
@@ -149,6 +176,11 @@ export const sloContract = {
    * `resourceType="slo.slo"`, `resourceId={objective.id}`).
    */
   updateObjective: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change an existing service-level objective. Find the objective id with {{tool:slo.listObjectives}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [sloAccess.slo.manage],
@@ -164,6 +196,11 @@ export const sloContract = {
    * `resourceType="slo.slo"`, `resourceId={objective.id}`).
    */
   deleteObjective: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete a service-level objective together with its downtime events, daily snapshots and history. Find the objective id with {{tool:slo.listObjectives}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [sloAccess.slo.manage],
@@ -183,6 +220,11 @@ export const sloContract = {
    * `resourceType="slo.slo"`, `resourceId={objective.id}`).
    */
   getDowntimeEvents: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the most recent downtime events that consumed an objective's error budget. Find the objective id with {{tool:slo.listObjectives}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
@@ -202,6 +244,11 @@ export const sloContract = {
    * `resourceType="slo.slo"`, `resourceId={objective.id}`).
    */
   getDailySnapshots: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the daily compliance trend of an objective between two dates (ISO timestamps). Find the objective id with {{tool:slo.listObjectives}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
@@ -226,6 +273,11 @@ export const sloContract = {
    * so `listKey` cannot be used. Global until the item shape is updated.
    */
   getStreaks: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the current and best compliance streaks for all objectives the caller can see.",
+    },
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
@@ -241,6 +293,11 @@ export const sloContract = {
    * Scoped via the catalog.system parent grant keyed by `systemId`.
    */
   getAchievements: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the SLO achievements unlocked by one system. Find the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
@@ -254,6 +311,11 @@ export const sloContract = {
    * Cross-system aggregate with no per-system input param - global scope.
    */
   getRecentMilestones: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the most recent SLO achievements unlocked across all systems.",
+    },
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],

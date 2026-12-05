@@ -143,3 +143,30 @@ describe("automation-store listGroups", () => {
     expect(groups).toEqual(["Alerting"]);
   });
 });
+
+describe("automation-store list query filter", () => {
+  it("adds an escaped name/description ILIKE condition and returns the rows", async () => {
+    const whereArgs: unknown[] = [];
+    const rows = [row({ id: "a1", name: "Page on-call" })];
+    const limit = mock(() => ({ offset: mock(() => Promise.resolve(rows)) }));
+    const db = {
+      select: mock((fields?: unknown) => ({
+        from: mock(() => ({
+          where: mock((cond: unknown) => {
+            whereArgs.push(cond);
+            return fields
+              ? Promise.resolve([{ c: 1 }])
+              : { limit };
+          }),
+        })),
+      })),
+    };
+    const store = createAutomationStore(db as never);
+    const result = await store.list({ query: "50%_off" });
+    expect(result.total).toBe(1);
+    expect(result.items.map((i) => i.id)).toEqual(["a1"]);
+    // Both the page query and the count query received a condition.
+    expect(whereArgs).toHaveLength(2);
+    expect(whereArgs.every((c) => c !== undefined)).toBe(true);
+  });
+});

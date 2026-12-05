@@ -15,6 +15,11 @@ import {
   Input,
   Label,
   LoadingSpinner,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Toggle,
   toastError,
   useInitOnceForKey,
@@ -25,6 +30,7 @@ import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
 import {
   AuthApi,
   MCP_OAUTH_SETTING_DESCRIPTIONS,
+  mcpWriteToolsPolicySchema,
   type McpOAuthSettings,
 } from "@checkstack/auth-common";
 import {
@@ -32,6 +38,7 @@ import {
   buildMcpEndpointUrl,
   describeMcpServerState,
   isMcpSettingsDirty,
+  MCP_WRITE_TOOLS_OPTIONS,
   validateMcpSettingsDraft,
   type McpServerState,
 } from "./mcp-settings.logic";
@@ -46,6 +53,7 @@ const DEFAULT_DRAFT: McpOAuthSettings = {
   allowDynamicClientRegistration: false,
   dcrRateLimitMax: 5,
   dcrRateLimitWindowSeconds: 3600,
+  writeTools: "all",
 };
 
 const STATE_BADGE: Record<
@@ -223,6 +231,32 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
               </AlertContent>
             </Alert>
           )}
+
+          <div className="space-y-1">
+            <Label htmlFor="mcp-write-tools">Write tools</Label>
+            <Select
+              value={draft.writeTools}
+              onValueChange={(value) => {
+                const parsed = mcpWriteToolsPolicySchema.safeParse(value);
+                if (parsed.success) update({ writeTools: parsed.data });
+              }}
+              disabled={busy}
+            >
+              <SelectTrigger id="mcp-write-tools" className="max-w-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MCP_WRITE_TOOLS_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-sm text-muted-foreground">
+              {MCP_OAUTH_SETTING_DESCRIPTIONS.writeTools}
+            </p>
+          </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <NumberRow

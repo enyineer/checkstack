@@ -21,7 +21,7 @@ A handful of operator-facing fields live as their own columns on the `automation
 
 `runAs` is the id of the application (service account) the automation runs as - see [Running as a service account](#running-as-a-service-account).
 
-`group` is a single optional free-text label (HA-style "category") used purely to organise the list view into collapsible sections. An empty / absent `group` means the automation lives in the implicit "Ungrouped" bucket. `listAutomations` accepts an optional `group` filter, and `listAutomationGroups` returns the distinct non-null group values (sorted) that power the editor's group picker. Because `group` is a row column, the list query can group and filter without parsing every definition blob.
+`group` is a single optional free-text label (HA-style "category") used purely to organise the list view into collapsible sections. An empty / absent `group` means the automation lives in the implicit "Ungrouped" bucket. `listAutomations` accepts optional `group`, `status` and `query` filters (`query` is a case-insensitive name or description substring match done in SQL), and `listAutomationGroups` returns the distinct non-null group values (sorted) that power the editor's group picker. Because `group` is a row column, the list query can group and filter without parsing every definition blob.
 
 For declaratively managed automations, the group is expressed in GitOps metadata - see the [GitOps entity kinds reference](/checkstack/user-guide/reference/gitops-kinds/).
 

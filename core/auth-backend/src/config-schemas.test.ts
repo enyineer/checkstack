@@ -24,6 +24,7 @@ describe("mcpOAuthConfigV1", () => {
       allowDynamicClientRegistration: false,
       dcrRateLimitMax: 5,
       dcrRateLimitWindowSeconds: 3600,
+      writeTools: "all",
     });
   });
 
@@ -34,12 +35,14 @@ describe("mcpOAuthConfigV1", () => {
         allowDynamicClientRegistration: true,
         dcrRateLimitMax: 10,
         dcrRateLimitWindowSeconds: 60,
+        writeTools: "none",
       }),
     ).toEqual({
       enabled: true,
       allowDynamicClientRegistration: true,
       dcrRateLimitMax: 10,
       dcrRateLimitWindowSeconds: 60,
+      writeTools: "none",
     });
   });
 
@@ -50,6 +53,7 @@ describe("mcpOAuthConfigV1", () => {
     ["zero window", { dcrRateLimitWindowSeconds: 0 }],
     ["negative window", { dcrRateLimitWindowSeconds: -1 }],
     ["non-integer window", { dcrRateLimitWindowSeconds: 60.5 }],
+    ["unknown write policy", { writeTools: "everything" }],
   ])("rejects %s", (_label, patch) => {
     expect(() => mcpOAuthConfigV1.parse(patch)).toThrow();
   });

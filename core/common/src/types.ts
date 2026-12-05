@@ -50,6 +50,41 @@ export function qualifyResourceType(
   return `${pluginId}.${resourceType}`;
 }
 
+/** How an AI tool changes state. Required on every exposed procedure, never inferred. */
+export type AiToolEffectKind = "read" | "mutate" | "destructive";
+
+/** Transports an AI tool can be offered over. */
+export type AiTransport = "chat" | "mcp" | "automation";
+
+/**
+ * Contract-level AI exposure of a procedure. Every procedure with a `public`,
+ * `authenticated` or `user` userType MUST declare one of the three variants
+ * (enforced by `bun run check:ai-exposure`).
+ */
+export type AiProcedureExposure =
+  | {
+      /** REQUIRED, never inferred from operationType. */
+      effect: AiToolEffectKind;
+      /** Model-facing description: what it does, when to use it, how to get the ids it needs. May use `{{tool:<name>}}` placeholders. */
+      description: string;
+      /** Optional tool-name override; default `<pluginId>.<procedureKey>`. */
+      name?: string;
+      /** Optional transport restriction; default all transports. */
+      transports?: AiTransport[];
+      /** Always offered to chat/headless agents without discovery (keep this set small). */
+      core?: boolean;
+      /** Optional pure, defensive model-facing lean projection of the output (return input unchanged on unexpected shape). */
+      projectResult?: (output: unknown) => unknown;
+    }
+  | {
+      /** Deliberately not a tool. The reason is REQUIRED and specific. */
+      exclude: string;
+    }
+  | {
+      /** A hand-authored tool (registered via aiToolExtensionPoint) covers this procedure. */
+      coveredBy: string;
+    };
+
 /**
  * Metadata interface for RPC procedures.
  * Used by contracts to define auth requirements and by backend middleware to enforce them.
@@ -149,4 +184,11 @@ export interface ProcedureMetadata {
     /** One-paragraph statement of the authorization, for API-doc readers. */
     summary: string;
   };
+
+  /**
+   * AI exposure of this procedure. Required for `public` / `authenticated` /
+   * `user` procedures (CI guard `check:ai-exposure`); `service` and
+   * `anonymous` procedures are never exposed and need none.
+   */
+  ai?: AiProcedureExposure;
 }

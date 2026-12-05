@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { MCP_OAUTH_SETTING_DESCRIPTIONS } from "@checkstack/auth-common";
+import {
+  DEFAULT_MCP_WRITE_TOOLS_POLICY,
+  MCP_OAUTH_SETTING_DESCRIPTIONS,
+  mcpWriteToolsPolicySchema,
+} from "@checkstack/auth-common";
 
 /**
  * Platform-level configuration for the AI platform OAuth Authorization Server
@@ -42,6 +46,14 @@ export const mcpOAuthConfigV1 = z.object({
     .positive()
     .default(3600)
     .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds),
+  /**
+   * Cap on the tools that change data over MCP. Read by ai-backend's MCP
+   * handler on every list/call (through `getMcpWriteToolsPolicy`), so a change
+   * takes effect on every pod immediately.
+   */
+  writeTools: mcpWriteToolsPolicySchema
+    .default(DEFAULT_MCP_WRITE_TOOLS_POLICY)
+    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.writeTools),
 });
 
 export type McpOAuthConfig = z.infer<typeof mcpOAuthConfigV1>;

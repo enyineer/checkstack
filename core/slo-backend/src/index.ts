@@ -2,8 +2,6 @@ import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { z } from "zod";
 import {
-  aiToolProjectionExtensionPoint,
-  deferredProjectionExecute,
   systemSignalsExtensionPoint,
   createSystemAccessResolver,
 } from "@checkstack/ai-backend";
@@ -232,21 +230,6 @@ export default createBackendPlugin({
       },
     });
 
-    // Expose this plugin's read-only AI projection (`slo.listObjectives`) via
-    // the AI projection extension point. ai-backend collects its routing in
-    // afterPluginsReady and never imports slo-common.
-    env.getExtensionPoint(aiToolProjectionExtensionPoint).expose({
-      procedure: sloContract.listObjectives,
-      sourcePluginMetadata: pluginMetadata,
-      procedureKey: "listObjectives",
-      name: "slo.listObjectives",
-      description:
-        "List service-level objectives with their current status and error " +
-        "budget, including which are breaching or at risk. Use this when asked " +
-        "what is breaching or what's wrong. Read-only.",
-      effect: "read",
-      execute: deferredProjectionExecute,
-    });
 
     env.registerInit({
       schema,

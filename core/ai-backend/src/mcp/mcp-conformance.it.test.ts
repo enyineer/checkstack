@@ -24,38 +24,16 @@ const MCP_TOKEN = process.env.CHECKSTACK_IT_MCP_TOKEN ?? "";
 /** A tool the IT token's scope does NOT grant (admin-only). */
 const OUT_OF_SCOPE_TOOL =
   process.env.CHECKSTACK_IT_MCP_OUT_OF_SCOPE_TOOL ?? "anomaly_list";
-/** Optional projected mutating tool, when an integration environment exposes one. */
+/** Optional write tool the IT token's scope does NOT grant (e.g. an incident manage tool for a read-only token). */
 const MUTATING_TOOL = process.env.CHECKSTACK_IT_MCP_MUTATING_TOOL;
-
-/**
- * Open an MCP session and return the minted `mcp-session-id`. Post-initialize
- * requests must echo this id or the server refuses them (Phase 4 session
- * enforcement), so every test that issues a `tools/list` / `tools/call` first
- * obtains a session here.
- */
-async function openSession(): Promise<string> {
-  const res = await fetch(MCP_URL, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${MCP_TOKEN}`,
-    },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
-  });
-  const sessionId = res.headers.get("mcp-session-id");
-  if (!sessionId) throw new Error("initialize did not mint a session id");
-  return sessionId;
-}
 
 async function rpc(
   body: unknown,
-  sessionId?: string,
 ): Promise<{ status: number; json: unknown }> {
   const headers: Record<string, string> = {
     "content-type": "application/json",
     authorization: `Bearer ${MCP_TOKEN}`,
   };
-  if (sessionId) headers["mcp-session-id"] = sessionId;
   const res = await fetch(MCP_URL, {
     method: "POST",
     headers,
@@ -73,7 +51,7 @@ async function rpc(
 describe.skipIf(!process.env.CHECKSTACK_IT || !process.env.CHECKSTACK_IT_MCP_TOKEN)(
   "MCP Streamable-HTTP conformance",
   () => {
-    test("initialize advertises a protocol version and a session id", async () => {
+    test("initialize advertises a protocol version, instructions and NO session id", async () => {
       const res = await fetch(MCP_URL, {
         method: "POST",
         headers: {
@@ -83,10 +61,11 @@ describe.skipIf(!process.env.CHECKSTACK_IT || !process.env.CHECKSTACK_IT_MCP_TOK
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
       });
       const json = (await res.json()) as {
-        result?: { protocolVersion?: string };
+        result?: { protocolVersion?: string; instructions?: string };
       };
       expect(json.result?.protocolVersion).toBeTruthy();
-      expect(res.headers.get("mcp-session-id")).toBeTruthy();
+      expect(json.result?.instructions).toBeTruthy();
+      expect(res.headers.get("mcp-session-id")).toBeNull();
     });
 
     test("initialize echoes a negotiated protocol version", async () => {
@@ -109,21 +88,9 @@ describe.skipIf(!process.env.CHECKSTACK_IT || !process.env.CHECKSTACK_IT_MCP_TOK
       expect(json.result?.protocolVersion).toBe("2025-03-26");
     });
 
-    test("tools/list WITHOUT a session id is refused (session enforced, not cosmetic)", async () => {
-      const { status, json } = (await rpc({
-        jsonrpc: "2.0",
-        id: 2,
-        method: "tools/list",
-      })) as { status: number; json: { error?: { code?: number } } };
-      expect(status).toBe(404);
-      expect(json.error?.code).toBe(-32000);
-    });
-
-    test("tools/list returns the read-only tool surface", async () => {
-      const sessionId = await openSession();
+    test("tools/list returns the tool surface without a session", async () => {
       const { json } = (await rpc(
         { jsonrpc: "2.0", id: 2, method: "tools/list" },
-        sessionId,
       )) as {
         json: {
           result?: {
@@ -140,7 +107,6 @@ describe.skipIf(!process.env.CHECKSTACK_IT || !process.env.CHECKSTACK_IT_MCP_TOK
     });
 
     test("tools/call returns a non-error content block", async () => {
-      const sessionId = await openSession();
       const { json } = (await rpc(
         {
           jsonrpc: "2.0",
@@ -148,26 +114,22 @@ describe.skipIf(!process.env.CHECKSTACK_IT || !process.env.CHECKSTACK_IT_MCP_TOK
           method: "tools/call",
           params: { name: "incident_list", arguments: {} },
         },
-        sessionId,
       )) as { json: { result?: { isError?: boolean } } };
       expect(json.result?.isError).toBe(false);
     });
 
     test("tools/list never lists an out-of-scope tool", async () => {
-      const sessionId = await openSession();
       const { json } = (await rpc(
         { jsonrpc: "2.0", id: 4, method: "tools/list" },
-        sessionId,
       )) as { json: { result?: { tools?: Array<{ name: string }> } } };
       const names = (json.result?.tools ?? []).map((t) => t.name);
       // The narrowed token does not grant the admin rule, so the tool is hidden.
       expect(names).not.toContain(OUT_OF_SCOPE_TOOL);
-      // A mutating tool is never on the read-only list either.
+      // A write tool the token's scope does not grant is not listed either.
       if (MUTATING_TOOL) expect(names).not.toContain(MUTATING_TOOL);
     });
 
     test("tools/call for an out-of-scope tool is REFUSED 403 (not merely hidden)", async () => {
-      const sessionId = await openSession();
       const { status, json } = (await rpc(
         {
           jsonrpc: "2.0",
@@ -175,33 +137,11 @@ describe.skipIf(!process.env.CHECKSTACK_IT || !process.env.CHECKSTACK_IT_MCP_TOK
           method: "tools/call",
           params: { name: OUT_OF_SCOPE_TOOL, arguments: {} },
         },
-        sessionId,
       )) as { status: number; json: { error?: { message?: string } } };
       // Handler-side authz holds when the model misbehaves: the resolver gate
       // refuses BEFORE the live router is re-entered.
       expect(status).toBe(403);
       expect(json.error?.message).toBeTruthy();
     });
-
-    test.skipIf(!MUTATING_TOOL)(
-      "tools/call for a mutating tool is refused by the structural effect-gate",
-      async () => {
-        if (!MUTATING_TOOL) return;
-        const sessionId = await openSession();
-        const { status, json } = (await rpc(
-          {
-            jsonrpc: "2.0",
-            id: 6,
-            method: "tools/call",
-            params: { name: MUTATING_TOOL, arguments: {} },
-          },
-          sessionId,
-        )) as { status: number; json: { error?: { message?: string } } };
-        // A bare tools/call may only run a read tool; mutating tools MUST go
-        // through propose/apply. The handler refuses with 403 and never executes.
-        expect(status).toBe(403);
-        expect(json.error?.message).toContain("propose/apply");
-      },
-    );
   },
 );

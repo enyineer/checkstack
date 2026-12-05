@@ -29,7 +29,6 @@
     "generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@checkstack/ai-backend": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-api": "workspace:*",

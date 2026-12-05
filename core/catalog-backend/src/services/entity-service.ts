@@ -1,4 +1,4 @@
-import { eq, and, inArray, sql } from "drizzle-orm";
+import { eq, and, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import * as schema from "../schema";
 import {
   SafeDatabase,
@@ -66,6 +66,27 @@ type NewView = {
   config: Record<string, unknown>;
 };
 
+/**
+ * Case-insensitive substring match on `column` (SQL `ILIKE`). `%`, `_` and `\`
+ * in the user's query are escaped so they match literally. Returns undefined
+ * for an empty/whitespace query (no filter).
+ */
+export function nameContains({
+  column,
+  query,
+}: {
+  column: AnyColumn;
+  query: string | undefined;
+}): SQL | undefined {
+  const trimmed = query?.trim();
+  if (!trimmed) return undefined;
+  const escaped = trimmed.replaceAll(/[%\\_]/g, (c) => `\\${c}`);
+  return sql`${column} ILIKE ${`%${escaped}%`} ESCAPE '\\'`;
+}
+
+/** Upper bound used when a name search is given without an explicit limit. */
+const MAX_LIST_LIMIT = 10_000;
+
 export class EntityService {
   private database: SafeDatabase<typeof schema>;
 
@@ -74,8 +95,23 @@ export class EntityService {
   }
 
   // Systems
-  async getSystems() {
-    return this.database.select().from(schema.systems);
+  /**
+   * All systems, or - with `query` - only those whose name contains it
+   * (case-insensitive, SQL `ILIKE`), ordered by name so results are stable.
+   * `limit` is NOT applied here: the caller narrows to readable systems first
+   * and trims afterwards, otherwise unreadable rows would eat the limit.
+   */
+  async getSystems({
+    query,
+    ordered,
+  }: { query?: string; ordered?: boolean } = {}) {
+    const where = nameContains({ column: schema.systems.name, query });
+    if (!where && !ordered) return this.database.select().from(schema.systems);
+    return this.database
+      .select()
+      .from(schema.systems)
+      .where(where)
+      .orderBy(schema.systems.name);
   }
 
   async getSystem(id: string) {
@@ -290,13 +326,26 @@ export class EntityService {
    * transaction handle) so it composes inside a batching transaction — e.g.
    * `getEntitiesTopology` reads systems on the SAME `tx`.
    */
-  private async readGroupsPopulated(runner: ScopedQueryRunner<typeof schema>) {
-    // Fetch all groups in persisted browse order (sortOrder asc). A stable
-    // tiebreak on createdAt keeps equal sortOrder deterministic.
-    const allGroups = await runner
-      .select()
-      .from(schema.groups)
-      .orderBy(schema.groups.sortOrder, schema.groups.createdAt);
+  private async readGroupsPopulated(
+    runner: ScopedQueryRunner<typeof schema>,
+    { query, limit }: { query?: string; limit?: number } = {},
+  ) {
+    // Fetch groups in persisted browse order (sortOrder asc). A stable
+    // tiebreak on createdAt keeps equal sortOrder deterministic. With a name
+    // `query` and/or `limit` the narrowing happens in SQL.
+    const where = nameContains({ column: schema.groups.name, query });
+    const allGroups =
+      where || limit !== undefined
+        ? await runner
+            .select()
+            .from(schema.groups)
+            .where(where)
+            .orderBy(schema.groups.sortOrder, schema.groups.createdAt)
+            .limit(limit ?? MAX_LIST_LIMIT)
+        : await runner
+            .select()
+            .from(schema.groups)
+            .orderBy(schema.groups.sortOrder, schema.groups.createdAt);
 
     // Fetch all system-group associations
     const associations = await runner.select().from(schema.systemsGroups);
@@ -316,13 +365,13 @@ export class EntityService {
     }));
   }
 
-  async getGroups() {
+  async getGroups({ query, limit }: { query?: string; limit?: number } = {}) {
     // Batch the 2 reads (groups + all memberships) into ONE scoped transaction
     // so the fan-out pays a single BEGIN/SET LOCAL/COMMIT and holds one
     // connection instead of 2 standalone scoped queries. See
     // withScopedTransaction.
     return withScopedTransaction(this.database, (tx) =>
-      this.readGroupsPopulated(tx),
+      this.readGroupsPopulated(tx, { query, limit }),
     );
   }
 
@@ -464,11 +513,23 @@ export class EntityService {
   }
 
   // Environments — instance-wide catalog primitive (M:N with systems)
-  async getEnvironments() {
+  async getEnvironments({
+    query,
+    limit,
+  }: { query?: string; limit?: number } = {}) {
     // Batch the 2 reads (environments + all memberships) into ONE scoped
     // transaction — a single BEGIN/SET LOCAL/COMMIT for the fan-out.
     return withScopedTransaction(this.database, async (tx) => {
-      const allEnvironments = await tx.select().from(schema.environments);
+      const where = nameContains({ column: schema.environments.name, query });
+      const allEnvironments =
+        where || limit !== undefined
+          ? await tx
+              .select()
+              .from(schema.environments)
+              .where(where)
+              .orderBy(schema.environments.name)
+              .limit(limit ?? MAX_LIST_LIMIT)
+          : await tx.select().from(schema.environments);
 
       const associations = await tx
         .select()

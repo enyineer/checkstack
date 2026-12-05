@@ -38,6 +38,7 @@ export * from "./incremental-aggregation";
 export * from "./aggregated-result";
 export * from "./ws-registry";
 export * from "./readiness-registry";
+export * from "./contract-registry";
 export * from "./advisory-lock";
 export * from "./bearer-token";
 export * from "./public-host";

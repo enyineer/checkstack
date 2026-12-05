@@ -49,3 +49,4 @@ export * from "./sources/otlp/decode";
 export * from "./sources/otlp/normalize";
 export * from "./sources/otlp/json";
 export * from "./sources/native/parse";
+export * from "./ai-projections";

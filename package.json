@@ -26,6 +26,7 @@
     "generate:release-version": "bun run scripts/generate-release-version.ts",
     "generate:release-version:check": "bun run scripts/generate-release-version.ts --check",
     "check:manage-capabilities": "bun run scripts/check-manage-capabilities.ts",
+    "check:ai-exposure": "bun run scripts/check-ai-exposure.ts",
     "build:public-remotes": "bun run scripts/build-public-remotes.ts",
     "profile:analyze": "bun run core/scripts/src/profiling/analyze-metrics.ts",
     "lint": "bun run lint:code",

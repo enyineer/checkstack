@@ -7,6 +7,7 @@ import { ServiceRegistry } from "./services/service-registry";
 import type { CoreCollectorRegistry } from "./services/collector-registry";
 import type { WebSocketRouteStoreImpl } from "./services/ws-route-registry";
 import type { CoreReadinessRegistry } from "./services/readiness-registry";
+import { ObservableContractMap } from "./services/contract-registry";
 import {
   BackendPlugin,
   ServiceRef,
@@ -155,7 +156,7 @@ export class PluginManager {
   private cleanupHandlers = new Map<string, Array<() => Promise<void>>>();
 
   // Contract registry - stores plugin contracts for OpenAPI generation
-  private pluginContractRegistry = new Map<string, AnyContractRouter>();
+  private pluginContractRegistry = new ObservableContractMap();
 
   // Hook subscriptions per plugin (for bulk unsubscribe)
   private hookSubscriptions = new Map<string, HookUnsubscribe[]>();

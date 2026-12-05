@@ -13,6 +13,7 @@ const saved = {
   allowDynamicClientRegistration: false,
   dcrRateLimitMax: 5,
   dcrRateLimitWindowSeconds: 3600,
+  writeTools: "all" as const,
 };
 
 describe("buildMcpEndpointUrl", () => {
@@ -53,6 +54,9 @@ describe("isMcpSettingsDirty", () => {
     expect(isMcpSettingsDirty({ saved, draft: { ...saved, enabled: true } })).toBe(true);
     expect(
       isMcpSettingsDirty({ saved, draft: { ...saved, dcrRateLimitMax: 6 } }),
+    ).toBe(true);
+    expect(
+      isMcpSettingsDirty({ saved, draft: { ...saved, writeTools: "none" } }),
     ).toBe(true);
   });
 

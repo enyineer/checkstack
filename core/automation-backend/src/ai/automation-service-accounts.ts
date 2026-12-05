@@ -69,7 +69,7 @@ export function createAutomationListServiceAccountsTool(): RegisteredAiTool<
   return {
     name: "automation.listServiceAccounts",
     description:
-      "List the service accounts (applications) you may bind as an automation's runAs, EACH WITH ITS access rules. Call this BEFORE automation.propose and pick one whose accessRules cover every requiredAccessRules of the actions you use (see automation.getCapabilitySchema) - so the automation can actually run, instead of being rejected at propose time. NEVER invent a runAs - values like \"system\" are NOT valid. Returns each account's id, name, optional description, and accessRules.",
+      "List the service accounts (applications) you may bind as an automation's runAs, each with its access rules. Call this before {{tool:automation.propose}} and pick one whose accessRules cover every requiredAccessRules of the actions you use (see {{tool:automation.getCapabilitySchema}}), so the automation can actually run instead of being rejected at propose time. Do not invent a runAs; values like \"system\" are not valid. Returns each account's id, name, optional description, and accessRules.",
     effect: "read",
     input: AutomationListServiceAccountsInputSchema,
     output: AutomationListServiceAccountsOutputSchema,

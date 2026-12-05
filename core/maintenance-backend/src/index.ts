@@ -18,8 +18,6 @@ import { registerMaintenanceStatusWidgets } from "./status-page-widget";
 import { inArray, ilike } from "drizzle-orm";
 import {
   aiToolExtensionPoint,
-  aiToolProjectionExtensionPoint,
-  deferredProjectionExecute,
   systemSignalsExtensionPoint,
   createSystemAccessResolver,
 } from "@checkstack/ai-backend";
@@ -220,36 +218,6 @@ export default createBackendPlugin({
         for (const tool of buildMaintenanceAiTools()) {
           aiToolExt.registerTool(tool, pluginMetadata);
         }
-
-        // Expose this plugin's OWN read-only AI projections of the existing
-        // list/get queries via aiToolProjectionExtensionPoint - owned here,
-        // not in ai-backend. The projected read tools are routed by the
-        // transport (MCP / chat) AS the principal, so each procedure's own
-        // contract access rules gate it; `deferredProjectionExecute` is the
-        // fail-closed net if a transport ever forgot to route.
-        const aiProjectionExt = env.getExtensionPoint(
-          aiToolProjectionExtensionPoint,
-        );
-        aiProjectionExt.expose({
-          procedure: maintenanceContract.listMaintenances,
-          sourcePluginMetadata: pluginMetadata,
-          procedureKey: "listMaintenances",
-          name: "maintenance.list",
-          description:
-            "List planned maintenance windows with optional status/system filters. Read-only.",
-          effect: "read",
-          execute: deferredProjectionExecute,
-        });
-        aiProjectionExt.expose({
-          procedure: maintenanceContract.getMaintenance,
-          sourcePluginMetadata: pluginMetadata,
-          procedureKey: "getMaintenance",
-          name: "maintenance.get",
-          description:
-            "Get one maintenance window with its updates and links. Read-only.",
-          effect: "read",
-          execute: deferredProjectionExecute,
-        });
 
         // Contribute in-progress maintenance windows to the cross-plugin
         // `system.issues` aggregator (ai-backend). The contributor gates on

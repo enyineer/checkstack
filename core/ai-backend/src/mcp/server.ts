@@ -1,29 +1,60 @@
-import { randomUUID } from "node:crypto";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, qualifyAccessRuleId } from "@checkstack/common";
 import {
   opaqueBearerToken,
-  toJsonSchema,
   type AuthService,
   type AuthUser,
 } from "@checkstack/backend-api";
-import type { z } from "zod";
-import { serializeTools } from "../serializer";
+import type { AiSkill } from "@checkstack/ai-common";
+import { aiAccess, pluginMetadata } from "@checkstack/ai-common";
+import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
 import { hashToolArgs } from "../propose-apply/args-hash";
+import { ToolValidationError } from "../propose-apply/validation-error";
+import type { ToolValidationIssue } from "../propose-apply/validation-error";
 import type { AiToolResolver } from "../resolver";
-import type { RegisteredAiTool } from "../tool-registry";
-import type { McpToolInvoker } from "./tool-invoker";
-import type { McpConnectionRegistry } from "./connection-registry";
+import { principalSatisfiesRules } from "../resolver";
+import type { AiToolRegistry, RegisteredAiTool } from "../tool-registry";
+import type { ToolExecutionResult } from "../tool-executor";
+import { validateToolInput } from "../tool-input";
+import { clampToolResult } from "../chat/result-clamp.logic";
+import type { ResolvedGuidanceSection } from "../guidance";
+import { wrapUntrustedData } from "../untrusted-data";
+import type { DocsIndexEntry } from "../generated/docs-index";
+import {
+  describeDocsResource,
+  findDocsEntry,
+  renderDocsMarkdown,
+} from "./docs-resources";
+import { buildMcpInstructions } from "./instructions";
+import type { McpToolMutator } from "./mutator";
+import { InvalidCursorError, MCP_PAGE_SIZE, paginate } from "./pagination";
+import {
+  describeSkillPrompt,
+  renderSkillPrompt,
+} from "./skill-prompts";
+import {
+  describeMcpTool,
+  hasStructuredOutput,
+} from "./tool-descriptor";
+import {
+  describePolicyRefusal,
+  isEffectPermittedByPolicy,
+} from "./write-policy";
 
 /**
- * A read-only tool exposed over MCP, bound to the live oRPC procedure that
- * actually runs it. The `tool` carries the model-facing schema + the access
- * rules the resolver filters on; `pluginId` / `procedureKey` route the
- * `tools/call` re-entry through the live router (handler authz preserved).
+ * Runs one READ tool call over MCP through the shared executor. The
+ * implementation builds a client bound to the caller's own bearer token (see
+ * `createBearerToolExecutor`), so every call re-enters the live router as that
+ * principal and handler authz (access rules + team scope) applies.
  */
-export interface McpExecutableTool {
-  tool: RegisteredAiTool;
-  pluginId: string;
-  procedureKey: string;
+export interface McpToolExecutor {
+  execute(args: {
+    tool: RegisteredAiTool;
+    /** Raw tool arguments from the client (validated by the executor). */
+    input: unknown;
+    principal: AuthUser;
+    /** The caller's opaque OAuth bearer token (forwarded verbatim). */
+    bearerToken: string;
+  }): Promise<ToolExecutionResult>;
 }
 
 const JSONRPC_VERSION = "2.0";
@@ -35,7 +66,6 @@ const MCP_PROTOCOL_VERSION = "2025-06-18";
  * otherwise we answer with our own {@link MCP_PROTOCOL_VERSION}.
  */
 const SUPPORTED_PROTOCOL_VERSIONS = new Set(["2025-06-18", "2025-03-26"]);
-const MCP_SESSION_HEADER = "mcp-session-id";
 
 /** JSON-RPC 2.0 + MCP error codes (named to avoid magic numbers). */
 const RPC_PARSE_ERROR = -32_700;
@@ -43,8 +73,8 @@ const RPC_METHOD_NOT_FOUND = -32_601;
 const RPC_INVALID_PARAMS = -32_602;
 const RPC_UNAUTHORIZED = -32_001;
 const RPC_FORBIDDEN = -32_003;
-/** Missing/unknown `Mcp-Session-Id` on a post-initialize request (spec §session). */
-const RPC_SESSION_INVALID = -32_000;
+/** MCP: the requested resource does not exist. */
+const RPC_RESOURCE_NOT_FOUND = -32_002;
 /** Custom application error for an exceeded per-principal tool budget (§14.5). */
 const RPC_RATE_LIMITED = -32_010;
 
@@ -63,7 +93,10 @@ export type McpBudgetEnforcer = (
   principal: BudgetPrincipal,
 ) => Promise<void>;
 
-/** Records a directly-executed read tool call into the audit log (optional). */
+/**
+ * Records a directly-executed read tool call into the audit log (optional).
+ * Mutate / destructive calls are audited by the propose/apply service.
+ */
 export type McpRecordExecuted = (args: {
   principal: BudgetPrincipal;
   toolName: string;
@@ -92,6 +125,10 @@ function jsonResponse(body: unknown, init?: ResponseInit): Response {
     status: init?.status ?? 200,
     headers: init?.headers,
   });
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -127,31 +164,6 @@ function isForbiddenOrigin(req: Request): boolean {
   }
 }
 
-/**
- * Build the Streamable-HTTP MCP request handler (decision §9 — Streamable HTTP,
- * NOT the deprecated HTTP+SSE). Handles the read-only surface: `initialize`,
- * `tools/list`, `tools/call`, and the `notifications/initialized` ack.
- *
- * Authentication: the bearer OAuth token is resolved to a NARROWED principal by
- * the platform auth strategy (`auth.authenticate` → the Bearer-OAuth branch).
- * Tool visibility is filtered by the resolver (the principal only sees tools it
- * may call); `tools/call` re-enters the live router as that principal so the
- * handler re-checks authz. The model never bypasses authorization.
- */
-/** Whether a JSON schema describes an object (MCP `outputSchema` rule). */
-function isObjectJsonSchema(schema: unknown): boolean {
-  return isPlainObject(schema) && schema.type === "object";
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Whether a tool's declared output serializes to an object JSON schema. */
-function hasObjectOutput(output: z.ZodType): boolean {
-  return isObjectJsonSchema(toJsonSchema(output));
-}
-
 /** Path the MCP endpoint is mounted at (`/api/ai` + `/mcp`). */
 export const MCP_ENDPOINT_PATH = "/api/ai/mcp";
 
@@ -169,21 +181,68 @@ export function buildMcpResourceMetadataUrl({
   return `${baseUrl.replace(/\/+$/, "")}/.well-known/oauth-protected-resource${MCP_ENDPOINT_PATH}`;
 }
 
-export function createMcpRequestHandler({
-  tools,
-  resolver,
-  invoker,
-  auth,
-  connections,
-  enforceBudget,
-  recordExecuted,
-  resourceMetadataUrl,
+function formatIssues({
+  toolName,
+  issues,
 }: {
-  tools: McpExecutableTool[];
+  toolName: string;
+  issues: readonly ToolValidationIssue[];
+}): string {
+  const lines = issues.map((issue) => {
+    const path = issue.path.length > 0 ? issue.path.join(".") : "(input)";
+    return `- ${path}: ${issue.message}`;
+  });
+  return `Invalid arguments for ${toolName}. Fix these and call it again:\n${lines.join("\n")}`;
+}
+
+function toolError({ text }: { text: string }) {
+  return { content: [{ type: "text", text }], isError: true };
+}
+
+/** Whether the principal may use AI skills (`ai.skill.read`). */
+function canReadSkills({ principal }: { principal: AuthUser }): boolean {
+  return principalSatisfiesRules({
+    principalAccessRules:
+      "accessRules" in principal ? (principal.accessRules ?? []) : [],
+    requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, aiAccess.skillRead)],
+  });
+}
+
+function stringArguments({
+  value,
+}: {
+  value: unknown;
+}): Record<string, string> {
+  if (!isPlainObject(value)) return {};
+  const out: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === "string") out[key] = entry;
+  }
+  return out;
+}
+
+export interface McpRequestHandlerOptions {
+  registry: AiToolRegistry;
   resolver: AiToolResolver;
-  invoker: McpToolInvoker;
+  /** Runs read tools. */
+  executor: McpToolExecutor;
+  /** Applies mutate / destructive tools (propose -> apply, transport `mcp`). */
+  mutator: McpToolMutator;
   auth: AuthService;
-  connections: McpConnectionRegistry;
+  /**
+   * The admin `writeTools` cap. Read from shared config on every request so a
+   * change applies on every pod at once. A failure to read it is treated as
+   * `none` (fail closed).
+   */
+  getWriteToolsPolicy: () => Promise<McpWriteToolsPolicy>;
+  /** Domain guidance sections relevant to the principal's tools. */
+  getGuidanceSections?: (args: {
+    principalTools: readonly RegisteredAiTool[];
+  }) => ResolvedGuidanceSection[];
+  /** Skill catalogue behind `prompts/*` (chat-target skills). */
+  listSkills?: () => Promise<AiSkill[]>;
+  /** Docs pages behind `resources/*`. */
+  docs?: readonly DocsIndexEntry[];
   /** Per-principal tool-budget enforcer (§14.5). Refuses over-budget calls. */
   enforceBudget?: McpBudgetEnforcer;
   /** Audit-record a directly-executed read tool (matrix #13). */
@@ -194,13 +253,41 @@ export function createMcpRequestHandler({
    * OAuth Authorization Server (see {@link buildMcpResourceMetadataUrl}).
    */
   resourceMetadataUrl?: string;
-}): (req: Request) => Promise<Response> {
-  // Built lazily on first request: the `tools` array is populated in
-  // `afterPluginsReady` (once every plugin has exposed its read projections),
-  // which runs AFTER this handler is created in init. Requests only arrive after
-  // that phase, so the first request sees the complete set.
-  let byName: Map<string, McpExecutableTool> | undefined;
+  /** List page size; defaults to {@link MCP_PAGE_SIZE}. */
+  pageSize?: number;
+}
 
+/**
+ * Build the Streamable-HTTP MCP request handler (decision §9 — Streamable HTTP,
+ * NOT the deprecated HTTP+SSE).
+ *
+ * The handler is STATELESS: no `Mcp-Session-Id` is issued or required (sessions
+ * are optional in the spec), so any pod can serve any request. Every request is
+ * authenticated by its bearer token, which the platform auth strategy resolves
+ * to a NARROWED principal.
+ *
+ * Tool visibility is the resolver's (the principal only sees tools it may call
+ * over transport `mcp`), further capped by the admin `writeTools` policy.
+ * Read tools run through the shared executor; mutate / destructive tools apply
+ * directly through the propose/apply service (the MCP client's own approval is
+ * the consent) so they are audited like every other AI change. Both re-enter the
+ * live router as the principal, so handler authz always re-runs.
+ */
+export function createMcpRequestHandler({
+  registry,
+  resolver,
+  executor,
+  mutator,
+  auth,
+  getWriteToolsPolicy,
+  getGuidanceSections,
+  listSkills,
+  docs = [],
+  enforceBudget,
+  recordExecuted,
+  resourceMetadataUrl,
+  pageSize = MCP_PAGE_SIZE,
+}: McpRequestHandlerOptions): (req: Request) => Promise<Response> {
   /**
    * 401 + `WWW-Authenticate` challenge (MCP authorization spec, RFC 6750 /
    * RFC 9728). Without the header a client has no standard way to find the
@@ -216,15 +303,227 @@ export function createMcpRequestHandler({
       },
     });
 
-  return async function handleMcpRequest(req: Request): Promise<Response> {
-    byName ??= new Map(tools.map((t) => [t.tool.name, t]));
-    if (req.method === "GET") {
-      // No server-initiated SSE stream for the read-only surface; clients use
-      // POST request/response. (A GET opens an SSE channel in full MCP; not
-      // needed for read-only tools.)
-      return new Response(null, { status: 405 });
+  const readPolicy = async (): Promise<McpWriteToolsPolicy> => {
+    try {
+      return await getWriteToolsPolicy();
+    } catch {
+      return "none";
     }
+  };
+
+  /**
+   * Every tool the principal may call over MCP, capped by the write policy. A
+   * mutate / destructive tool without a `dryRun` cannot go through propose/apply,
+   * so it is not offered (every listed tool is callable).
+   */
+  const listableTools = ({
+    principal,
+    policy,
+  }: {
+    principal: AuthUser;
+    policy: McpWriteToolsPolicy;
+  }): RegisteredAiTool[] =>
+    resolver
+      .resolveTools(principal, { transport: "mcp" })
+      .filter(
+        (tool) =>
+          isEffectPermittedByPolicy({ effect: tool.effect, policy }) &&
+          (tool.effect === "read" || tool.dryRun !== undefined),
+      );
+
+  /** Chat-target skills, for a principal holding `ai.skill.read`. */
+  const visibleSkills = async ({
+    principal,
+  }: {
+    principal: AuthUser;
+  }): Promise<AiSkill[]> => {
+    if (!listSkills || !canReadSkills({ principal })) return [];
+    const all = await listSkills();
+    return all.filter((skill) => skill.targets.includes("chat"));
+  };
+
+  const paginated = <T>({
+    items,
+    getKey,
+    params,
+  }: {
+    items: readonly T[];
+    getKey: (item: T) => string;
+    params: Record<string, unknown> | undefined;
+  }) => paginate({ items, getKey, cursor: params?.cursor, pageSize });
+
+  const handleToolsCall = async ({
+    id,
+    params,
+    principal,
+    bearerToken,
+  }: {
+    id: JsonRpcId;
+    params: Record<string, unknown> | undefined;
+    principal: AuthUser;
+    bearerToken: string;
+  }): Promise<Response> => {
+    const name = params?.name;
+    if (typeof name !== "string") {
+      return jsonResponse(
+        rpcError(id, RPC_INVALID_PARAMS, "Invalid params: missing tool name"),
+      );
+    }
+    const tool = registry.getTool(name);
+    if (!tool) {
+      return jsonResponse(
+        rpcError(id, RPC_INVALID_PARAMS, `Unknown tool: ${name}`),
+      );
+    }
+    // Resolver gate: the model can only call a tool the principal may see on
+    // this transport. (Handler-side authz is the authority and re-runs below;
+    // this gate refuses a misbehaving model server-side BEFORE re-entry.)
+    if (!resolver.isAllowed({ principal, tool, transport: "mcp" })) {
+      return jsonResponse(rpcError(id, RPC_FORBIDDEN, `Forbidden: ${name}`), {
+        status: 403,
+      });
+    }
+    // Admin cap on writes.
+    const policy = await readPolicy();
+    if (!isEffectPermittedByPolicy({ effect: tool.effect, policy })) {
+      return jsonResponse(
+        rpcError(
+          id,
+          RPC_FORBIDDEN,
+          describePolicyRefusal({ toolName: name, effect: tool.effect, policy }),
+        ),
+        { status: 403 },
+      );
+    }
+    if (tool.effect !== "read" && !tool.dryRun) {
+      return jsonResponse(
+        rpcError(
+          id,
+          RPC_FORBIDDEN,
+          `Tool "${name}" changes data but cannot be applied over MCP.`,
+        ),
+        { status: 403 },
+      );
+    }
+    const args = isPlainObject(params?.arguments) ? params.arguments : {};
+
+    // Per-principal tool budget (§14.5): enforced BEFORE the call so an
+    // over-budget caller is refused. Shared-Postgres counter — cross-pod
+    // correct. The principal kind is "user" | "application" (services never
+    // reach here: they have no access rules and the resolver gate refused).
+    const budgetPrincipal: BudgetPrincipal | undefined =
+      principal.type === "user" || principal.type === "application"
+        ? { kind: principal.type, id: principal.id }
+        : undefined;
+    if (enforceBudget && budgetPrincipal) {
+      try {
+        await enforceBudget(budgetPrincipal);
+      } catch (error) {
+        return jsonResponse(
+          rpcError(id, RPC_RATE_LIMITED, extractErrorMessage(error)),
+          { status: 429 },
+        );
+      }
+    }
+
+    try {
+      if (tool.effect === "read") {
+        const { output, modelOutput } = await executor.execute({
+          tool,
+          input: args,
+          principal,
+          bearerToken,
+        });
+        // Audit-record the directly-executed read tool (matrix #13). The args
+        // hash is recorded, never the raw args. Best-effort: an audit failure
+        // must not fail the tool call.
+        if (recordExecuted && budgetPrincipal) {
+          await recordExecuted({
+            principal: budgetPrincipal,
+            toolName: name,
+            argsHash: hashToolArgs(args),
+          }).catch(() => {});
+        }
+        return jsonResponse(
+          rpcResult(id, {
+            content: [
+              {
+                type: "text",
+                text: wrapUntrustedData({ source: name, data: modelOutput }),
+              },
+            ],
+            // `structuredContent` accompanies the advertised `outputSchema`:
+            // only for a plain-object result that was not trimmed.
+            ...(hasStructuredOutput({ tool }) &&
+            modelOutput === output &&
+            isPlainObject(output)
+              ? { structuredContent: output }
+              : {}),
+            isError: false,
+          }),
+        );
+      }
+
+      // mutate / destructive: validate first so the model gets the zod issues
+      // back as feedback, then apply through the propose/apply service.
+      const validated = validateToolInput({ schema: tool.input, input: args });
+      if (!validated.success) {
+        return jsonResponse(
+          rpcResult(
+            id,
+            toolError({
+              text: formatIssues({ toolName: name, issues: validated.issues }),
+            }),
+          ),
+        );
+      }
+      const applied = await mutator.apply({
+        tool,
+        input: validated.data,
+        principal,
+        bearerToken,
+      });
+      const clamped = clampToolResult({ result: applied.result }).value;
+      return jsonResponse(
+        rpcResult(id, {
+          content: [
+            {
+              type: "text",
+              text:
+                `${applied.summary}\n` +
+                wrapUntrustedData({ source: name, data: clamped }),
+            },
+          ],
+          ...(hasStructuredOutput({ tool }) &&
+          clamped === applied.result &&
+          isPlainObject(applied.result)
+            ? { structuredContent: applied.result }
+            : {}),
+          isError: false,
+        }),
+      );
+    } catch (error) {
+      // Surfaced as an MCP tool error (not a transport error), per spec. A
+      // validation failure lists the zod issues so the model can self-correct.
+      if (error instanceof ToolValidationError) {
+        return jsonResponse(
+          rpcResult(
+            id,
+            toolError({
+              text: formatIssues({ toolName: name, issues: error.issues }),
+            }),
+          ),
+        );
+      }
+      return jsonResponse(
+        rpcResult(id, toolError({ text: extractErrorMessage(error) })),
+      );
+    }
+  };
+
+  return async function handleMcpRequest(req: Request): Promise<Response> {
     if (req.method !== "POST") {
+      // No server-initiated SSE stream: clients use POST request/response.
       return new Response(null, { status: 405 });
     }
     // ORIGIN GUARD (Streamable-HTTP security note): refuse a cross-site browser
@@ -238,7 +537,6 @@ export function createMcpRequestHandler({
 
     const bearerToken = opaqueBearerToken(req);
     const principal: AuthUser | undefined = await auth.authenticate(req);
-    const sessionHeader = req.headers.get(MCP_SESSION_HEADER) ?? undefined;
 
     let payload: JsonRpcRequest;
     try {
@@ -250,200 +548,185 @@ export function createMcpRequestHandler({
     }
 
     const id = payload.id ?? null;
+    const params = payload.params;
 
-    /**
-     * Require + validate the `Mcp-Session-Id` on a POST-initialize request. The
-     * id is minted by `initialize` and tracked in the (pod-local) connection
-     * registry; a request that omits it, or carries one this pod did not mint,
-     * is refused with a `404` + JSON-RPC `-32000`. Returns a `Response` to send
-     * (the refusal) or `undefined` when the session is valid. Skipped before a
-     * principal exists (auth refuses first) so the session check only gates
-     * authenticated, post-initialize traffic.
-     */
-    const sessionRefusal = (): Response | undefined => {
-      if (!sessionHeader || !connections.get(sessionHeader)) {
-        return jsonResponse(
-          rpcError(
-            id,
-            RPC_SESSION_INVALID,
-            "Missing or unknown Mcp-Session-Id; call initialize first and echo the returned session id.",
-          ),
-          { status: 404 },
-        );
-      }
-      return undefined;
-    };
+    // Every MCP request needs a token: the client must authorize first, and
+    // nothing is answered for an anonymous caller.
+    if (!principal) return unauthorized(id);
+
+    // Notifications carry no id and get no body.
+    if (payload.method.startsWith("notifications/")) {
+      return new Response(null, { status: 202 });
+    }
 
     switch (payload.method) {
       case "initialize": {
-        // Every MCP request needs a token, initialize included: answering an
-        // anonymous initialize with 200 would mint a session the client keeps
-        // using after OAuth, which no registry entry backs (refused as an
-        // unknown session). Challenging here makes the client authorize first.
-        if (!principal) return unauthorized(id);
-        // A fresh session id is minted and tracked pod-locally (bookkeeping).
-        const sessionId = randomUUID();
-        connections.open({
-          sessionId,
-          principalId: "id" in principal ? principal.id : "unknown",
+        const policy = await readPolicy();
+        const principalTools = listableTools({ principal, policy });
+        const instructions = buildMcpInstructions({
+          availableNames: new Set(principalTools.map((tool) => tool.name)),
+          guidanceSections:
+            getGuidanceSections?.({ principalTools }) ?? [],
+          resolveName: (name) => registry.resolveName(name),
+          writeTools: policy,
         });
         return jsonResponse(
           rpcResult(id, {
             // Negotiated: echo the client's requested version when we support
             // it, else fall back to ours.
-            protocolVersion: negotiateProtocolVersion(payload.params),
-            capabilities: { tools: { listChanged: false } },
+            protocolVersion: negotiateProtocolVersion(params),
+            capabilities: {
+              tools: { listChanged: false },
+              prompts: { listChanged: false },
+              resources: { subscribe: false, listChanged: false },
+            },
             serverInfo: { name: "checkstack", version: "1.0.0" },
+            instructions,
           }),
-          { headers: { [MCP_SESSION_HEADER]: sessionId } },
         );
       }
 
-      case "notifications/initialized": {
-        // Notification: no response body (id is absent). Still require a valid
-        // session so the lifecycle is enforced, not cosmetic.
-        if (!sessionHeader || !connections.get(sessionHeader)) {
-          return new Response(null, { status: 404 });
-        }
-        return new Response(null, { status: 202 });
+      case "ping": {
+        return jsonResponse(rpcResult(id, {}));
       }
 
       case "tools/list": {
-        if (!principal) return unauthorized(id);
-        const invalid = sessionRefusal();
-        if (invalid) return invalid;
-        // Only read-effect tools are listed: the read-only MCP surface invokes
-        // tools via a bare `tools/call`, which the structural effect-gate
-        // refuses for mutate/destructive tools. Listing a tool that could only
-        // ever be refused would mislead the model, so they are filtered here
-        // (the propose/apply flow surfaces mutating tools separately).
-        const allowed = resolver
-          .resolveTools(principal)
-          .filter((tool) => tool.effect === "read");
-        const descriptors = serializeTools({ tools: allowed }).map((d) => ({
-          name: d.name,
-          description: d.description,
-          inputSchema: d.inputSchema,
-          // MCP 2025-06-18 `outputSchema`: the serializer already produces it for
-          // any tool that declares an `output` schema, so the model can reason
-          // about the result shape before calling. Omitted when the tool declares
-          // no output (do not emit an `undefined` field on the wire).
-          // MCP requires an OBJECT schema here; the official SDK rejects the
-          // whole tools/list response otherwise, so a non-object output (an
-          // array, a primitive) is advertised without an outputSchema.
-          ...(isObjectJsonSchema(d.outputSchema)
-            ? { outputSchema: d.outputSchema }
-            : {}),
-        }));
-        return jsonResponse(rpcResult(id, { tools: descriptors }));
-      }
-
-      case "tools/call": {
-        if (!principal || !bearerToken) return unauthorized(id);
-        const invalid = sessionRefusal();
-        if (invalid) return invalid;
-        const name = payload.params?.name;
-        if (typeof name !== "string") {
-          return jsonResponse(
-            rpcError(id, RPC_INVALID_PARAMS, "Invalid params: missing tool name"),
-          );
-        }
-        const executable = byName.get(name);
-        if (!executable) {
-          return jsonResponse(
-            rpcError(id, RPC_INVALID_PARAMS, `Unknown tool: ${name}`),
-          );
-        }
-        // Resolver gate: the model can only call a tool the principal may see.
-        // (Handler-side authz is the authority and re-runs below; this gate
-        // refuses a misbehaving model server-side BEFORE re-entry.)
-        if (!resolver.isAllowed({ principal, tool: executable.tool })) {
-          return jsonResponse(rpcError(id, RPC_FORBIDDEN, `Forbidden: ${name}`), {
-            status: 403,
-          });
-        }
-        // STRUCTURAL effect-gate (decision §1.6 / §8): a bare `tools/call` may
-        // ONLY run a read-effect tool. Mutating / destructive tools MUST go
-        // through the two-step propose -> apply flow (the proposal token is the
-        // single-use consent gate), never a direct invocation. This makes the
-        // read-only-over-MCP guarantee a structural property of the handler,
-        // independent of which tools happen to be wired into `tools`.
-        if (executable.tool.effect !== "read") {
-          return jsonResponse(
-            rpcError(
-              id,
-              RPC_FORBIDDEN,
-              `Tool "${name}" has effect "${executable.tool.effect}" and cannot be invoked via tools/call; use the propose/apply flow.`,
-            ),
-            { status: 403 },
-          );
-        }
-        const args =
-          (payload.params?.arguments as Record<string, unknown>) ?? {};
-
-        // Per-principal tool budget (§14.5): enforced BEFORE the call so an
-        // over-budget caller is refused. Shared-Postgres counter — cross-pod
-        // correct. The principal kind is "user" | "application" (services never
-        // reach here: they have no access rules and the resolver gate refused).
-        const budgetPrincipal: BudgetPrincipal | undefined =
-          principal.type === "user" || principal.type === "application"
-            ? { kind: principal.type, id: principal.id }
-            : undefined;
-        if (enforceBudget && budgetPrincipal) {
-          try {
-            await enforceBudget(budgetPrincipal);
-          } catch (error) {
-            return jsonResponse(
-              rpcError(id, RPC_RATE_LIMITED, extractErrorMessage(error)),
-              { status: 429 },
-            );
-          }
-        }
-
+        const policy = await readPolicy();
         try {
-          const result = await invoker.invoke({
-            pluginId: executable.pluginId,
-            procedureKey: executable.procedureKey,
-            input: args,
-            bearerToken,
+          const { page, nextCursor } = paginated({
+            items: listableTools({ principal, policy }),
+            getKey: (tool) => tool.name,
+            params,
           });
-          // Audit-record the directly-executed read tool (matrix #13). The args
-          // hash is recorded, never the raw args. Best-effort: an audit failure
-          // must not fail the tool call.
-          if (recordExecuted && budgetPrincipal) {
-            await recordExecuted({
-              principal: budgetPrincipal,
-              toolName: name,
-              argsHash: hashToolArgs(args),
-            }).catch(() => {});
-          }
           return jsonResponse(
             rpcResult(id, {
-              content: [{ type: "text", text: JSON.stringify(result) }],
-              // MCP 2025-06-18 `structuredContent`: when the tool declares an
-              // `output` schema, return the parsed result alongside the text
-              // block so a structured-output-aware client can consume it
-              // directly (the `outputSchema` in tools/list describes its shape).
-              // Omitted for tools with no declared output.
-              // Only for object outputs: `structuredContent` must be an object
-              // and must match the advertised (object) outputSchema.
-              ...(executable.tool.output &&
-              hasObjectOutput(executable.tool.output) &&
-              isPlainObject(result)
-                ? { structuredContent: result }
-                : {}),
-              isError: false,
+              tools: page.map((tool) => describeMcpTool({ tool })),
+              ...(nextCursor ? { nextCursor } : {}),
             }),
           );
         } catch (error) {
-          // Surfaced as an MCP tool error (not a transport error), per spec.
+          if (error instanceof InvalidCursorError) {
+            return jsonResponse(
+              rpcError(id, RPC_INVALID_PARAMS, "Invalid cursor"),
+            );
+          }
+          throw error;
+        }
+      }
+
+      case "tools/call": {
+        if (!bearerToken) return unauthorized(id);
+        return handleToolsCall({ id, params, principal, bearerToken });
+      }
+
+      case "prompts/list": {
+        const skills = await visibleSkills({ principal });
+        try {
+          const { page, nextCursor } = paginated({
+            items: skills,
+            getKey: (skill) => skill.id,
+            params,
+          });
           return jsonResponse(
             rpcResult(id, {
-              content: [{ type: "text", text: extractErrorMessage(error) }],
-              isError: true,
+              prompts: page.map((skill) => describeSkillPrompt({ skill })),
+              ...(nextCursor ? { nextCursor } : {}),
             }),
           );
+        } catch (error) {
+          if (error instanceof InvalidCursorError) {
+            return jsonResponse(
+              rpcError(id, RPC_INVALID_PARAMS, "Invalid cursor"),
+            );
+          }
+          throw error;
         }
+      }
+
+      case "prompts/get": {
+        const name = params?.name;
+        if (typeof name !== "string") {
+          return jsonResponse(
+            rpcError(id, RPC_INVALID_PARAMS, "Invalid params: missing prompt name"),
+          );
+        }
+        const visible = await visibleSkills({ principal });
+        const skill = visible.find((candidate) => candidate.id === name);
+        if (!skill) {
+          return jsonResponse(
+            rpcError(id, RPC_INVALID_PARAMS, `Unknown prompt: ${name}`),
+          );
+        }
+        const rendered = renderSkillPrompt({
+          skill,
+          args: stringArguments({ value: params?.arguments }),
+        });
+        if (rendered.missing.length > 0) {
+          return jsonResponse(
+            rpcError(
+              id,
+              RPC_INVALID_PARAMS,
+              `Missing required arguments: ${rendered.missing.join(", ")}`,
+            ),
+          );
+        }
+        return jsonResponse(
+          rpcResult(id, {
+            description: skill.description,
+            messages: [
+              { role: "user", content: { type: "text", text: rendered.text } },
+            ],
+          }),
+        );
+      }
+
+      case "resources/list": {
+        try {
+          const { page, nextCursor } = paginated({
+            items: docs,
+            getKey: (entry) => entry.slug,
+            params,
+          });
+          return jsonResponse(
+            rpcResult(id, {
+              resources: page.map((entry) => describeDocsResource({ entry })),
+              ...(nextCursor ? { nextCursor } : {}),
+            }),
+          );
+        } catch (error) {
+          if (error instanceof InvalidCursorError) {
+            return jsonResponse(
+              rpcError(id, RPC_INVALID_PARAMS, "Invalid cursor"),
+            );
+          }
+          throw error;
+        }
+      }
+
+      case "resources/read": {
+        const uri = params?.uri;
+        if (typeof uri !== "string") {
+          return jsonResponse(
+            rpcError(id, RPC_INVALID_PARAMS, "Invalid params: missing uri"),
+          );
+        }
+        const entry = findDocsEntry({ docs, uri });
+        if (!entry) {
+          return jsonResponse(
+            rpcError(id, RPC_RESOURCE_NOT_FOUND, `Resource not found: ${uri}`),
+          );
+        }
+        return jsonResponse(
+          rpcResult(id, {
+            contents: [
+              {
+                uri,
+                mimeType: "text/markdown",
+                text: renderDocsMarkdown({ entry }),
+              },
+            ],
+          }),
+        );
       }
 
       default: {

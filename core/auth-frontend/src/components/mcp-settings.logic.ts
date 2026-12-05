@@ -34,7 +34,8 @@ export function isMcpSettingsDirty({
     saved.allowDynamicClientRegistration !==
       draft.allowDynamicClientRegistration ||
     saved.dcrRateLimitMax !== draft.dcrRateLimitMax ||
-    saved.dcrRateLimitWindowSeconds !== draft.dcrRateLimitWindowSeconds
+    saved.dcrRateLimitWindowSeconds !== draft.dcrRateLimitWindowSeconds ||
+    saved.writeTools !== draft.writeTools
   );
 }
 
@@ -62,6 +63,16 @@ export function validateMcpSettingsDraft({
   }
   return { valid: false, errors };
 }
+
+/** Label for each write-tools policy (the select options). */
+export const MCP_WRITE_TOOLS_OPTIONS: ReadonlyArray<{
+  value: McpOAuthSettings["writeTools"];
+  label: string;
+}> = [
+  { value: "none", label: "None (read-only)" },
+  { value: "non-destructive", label: "Non-destructive (create and update)" },
+  { value: "all", label: "All (including delete and revoke)" },
+];
 
 export type McpServerState =
   | "disabled"

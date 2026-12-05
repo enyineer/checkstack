@@ -23,12 +23,12 @@ export const SystemIssuesInputSchema = z.object({
       z
         .string()
         .describe(
-          "A system UUID exactly as returned by catalog_listSystems - never a system name.",
+          "A system UUID exactly as returned by {{tool:catalog.listSystems}}, never a system name.",
         ),
     )
     .optional()
     .describe(
-      "Optional system UUIDs (from catalog_listSystems) to narrow the answer. If the operator names a system, resolve the name to its id first; omit to cover all systems you can see.",
+      "Optional system UUIDs (from {{tool:catalog.listSystems}}) to narrow the answer. If the operator names a system, resolve the name to its id first; omit to cover all systems you can see.",
     ),
 });
 export type SystemIssuesInput = z.infer<typeof SystemIssuesInputSchema>;
@@ -200,8 +200,9 @@ export function createSystemIssuesTool({
   return {
     name: "system.issues",
     description:
-      "Return ALL current system issues - failing health checks, breaching or at-risk SLOs, active anomalies, open incidents, active maintenances, and dependency problems - aggregated across every system in ONE call. Use this FIRST whenever asked whether there are any issues, what is wrong, what is down, or for an overall health overview, before reaching for any per-domain tool. Read-only. Optionally pass systemIds to narrow the answer; each MUST be a system UUID from catalog_listSystems, not a name (a name matches nothing and looks like 'no issues'), so resolve a named system to its id first. The result lists `checkedSources`, plus `inaccessibleSources` (you lack permission to read these - they were NOT checked, so do not report them as clear) and `failedSources` (errored). If either is non-empty, tell the operator those sources could not be checked.",
+      "Return all current system issues - failing health checks, breaching or at-risk SLOs, active anomalies, open incidents, active maintenances, and dependency problems - aggregated across every system in one call. Use this first whenever asked whether there are any issues, what is wrong, what is down, or for an overall health overview, before reaching for any per-domain tool. Optionally pass systemIds to narrow the answer; each must be a system UUID from {{tool:catalog.listSystems}}, not a name (a name matches nothing and looks like 'no issues'), so resolve a named system to its id first. The result lists `checkedSources`, plus `inaccessibleSources` (you lack permission to read these, so they were not checked and must not be reported as clear) and `failedSources` (errored). If either is non-empty, tell the operator those sources could not be checked.",
     effect: "read",
+    core: true,
     input: SystemIssuesInputSchema,
     output: SystemIssuesOutputSchema,
     // The TOOL is gated by catalog.system.read; PER-SOURCE access is enforced

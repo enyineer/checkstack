@@ -1,4 +1,4 @@
-import { eq, and, inArray, ne, isNotNull } from "drizzle-orm";
+import { eq, and, inArray, ne, isNotNull, ilike, desc } from "drizzle-orm";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import type {
   AdvisoryLockService,
@@ -28,7 +28,6 @@ import type {
   IncidentUpdateEditSnapshot,
   SystemHealthOverride,
 } from "@checkstack/incident-common";
-import { desc } from "drizzle-orm";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -66,6 +65,11 @@ async function deriveStatusFromTimeline(
   return latest?.statusChange ?? undefined;
 }
 
+/** Escape `%`, `_` and `\\` so a user-typed term matches literally in ILIKE. */
+function escapeLikePattern({ value }: { value: string }): string {
+  return value.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
+}
+
 export class IncidentService {
   constructor(
     private db: Db,
@@ -79,12 +83,21 @@ export class IncidentService {
     status?: IncidentStatus;
     systemId?: string;
     includeResolved?: boolean;
+    /** Case-insensitive substring match on the title (SQL ILIKE). */
+    query?: string;
+    /** Max rows, newest first. Unset keeps the unbounded legacy behavior. */
+    limit?: number;
   }): Promise<IncidentWithSystems[]> {
     const statusFilter = filters?.status
       ? eq(incidents.status, filters.status)
       : filters?.includeResolved
         ? undefined
         : ne(incidents.status, "resolved");
+    const queryTerm = filters?.query?.trim();
+    const titleFilter = queryTerm
+      ? ilike(incidents.title, `%${escapeLikePattern({ value: queryTerm })}%`)
+      : undefined;
+    const limit = filters?.limit;
 
     // One SET LOCAL for the whole read fan-out. System associations are fetched
     // in a SINGLE set-based `inArray` query and grouped in JS, instead of the
@@ -102,12 +115,27 @@ export class IncidentService {
         const ids = systemIncidentIds.map((r) => r.incidentId);
         if (ids.length === 0) return [];
 
-        incidentRows = await tx
-          .select()
-          .from(incidents)
-          .where(and(inArray(incidents.id, ids), statusFilter));
+        const where = and(inArray(incidents.id, ids), statusFilter, titleFilter);
+        incidentRows =
+          limit === undefined
+            ? await tx.select().from(incidents).where(where)
+            : await tx
+                .select()
+                .from(incidents)
+                .where(where)
+                .orderBy(desc(incidents.createdAt))
+                .limit(limit);
       } else {
-        incidentRows = await tx.select().from(incidents).where(statusFilter);
+        const where = and(statusFilter, titleFilter);
+        incidentRows =
+          limit === undefined
+            ? await tx.select().from(incidents).where(where)
+            : await tx
+                .select()
+                .from(incidents)
+                .where(where)
+                .orderBy(desc(incidents.createdAt))
+                .limit(limit);
       }
 
       if (incidentRows.length === 0) return [];

@@ -212,7 +212,6 @@ function makeService(
     connections: {
       resolve: async () => ({ ...connection, ...connectionOverride }),
     },
-    readInvoker: { invoke: async () => ({}) },
     recordExecuted: async () => {},
     db,
     logger,
@@ -435,7 +434,7 @@ describe("streamDecision (post-confirm-card acknowledgment)", () => {
 
     // The decision note is delivered to the model (server-derived summary).
     const serialized = JSON.stringify(streamTextCalls[0]?.messages);
-    expect(serialized).toContain("APPLIED");
+    expect(serialized).toContain("applied successfully");
     expect(serialized).toContain("Create health check");
     expect(serialized).toContain("google-com-http");
 
@@ -477,7 +476,7 @@ describe("streamDecision (post-confirm-card acknowledgment)", () => {
     });
     expect(res.status).toBe(200);
     expect(streamTextCalls).toHaveLength(1);
-    expect(JSON.stringify(streamTextCalls[0]?.messages)).toContain("DECLINED");
+    expect(JSON.stringify(streamTextCalls[0]?.messages)).toContain("declined your previous proposal");
   });
 
   test("refuses (404) a proposal that belongs to a different conversation", async () => {

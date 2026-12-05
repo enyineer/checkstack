@@ -4,14 +4,16 @@ import type { PluginMetadata } from "@checkstack/common";
 import type { SystemSignalsMap } from "@checkstack/catalog-common";
 import type { AiSkillDefinitionInput } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "./tool-registry";
-import type { ProjectToolInput } from "./projection";
+import type { AiGuidanceSection } from "./guidance";
 
 /**
- * Path 1 — hand-authored composite tools (decision 2b).
+ * Hand-authored tools.
  *
  * Plugins register coarser/curated tools (e.g. `automation.propose`) here when
  * the model needs a different surface than raw CRUD. The tool name is qualified
- * with the registering plugin id before it reaches the registry.
+ * with the registering plugin id before it reaches the registry. Everything else
+ * a user can do is exposed automatically from the procedure's contract `ai`
+ * metadata (see `contract-tools.ts`); there is no per-plugin projection call.
  */
 export interface AiToolExtensionPoint {
   registerTool<TInput, TOutput>(
@@ -43,23 +45,20 @@ export const aiSkillExtensionPoint = createExtensionPoint<AiSkillExtensionPoint>
 );
 
 /**
- * Path 2 — opt-in projection of an existing oRPC procedure (decision 2a).
+ * Contribute a domain prompt section (see {@link AiGuidanceSection}). The
+ * section is included in the chat / headless system prompt and the MCP
+ * `initialize.instructions` only when the principal can use at least one of its
+ * `tools`. The section id is qualified with the contributing plugin id.
  *
- * The projected tool reads the procedure's access rules and input schema
- * verbatim; nothing is duplicated. `effect` is REQUIRED and never inferred.
- *
- * The owning plugin metadata lives on `input.sourcePluginMetadata` (it must be
- * the SOURCE procedure's plugin so qualified access-rule IDs match what
- * `autoAuthMiddleware` enforces), so `expose` takes no separate metadata arg.
+ * Plugin-owned prose belongs here, not in ai-backend: the plugin that owns a
+ * domain knows how its tools are meant to be used together.
  */
-export interface AiToolProjectionExtensionPoint {
-  expose<TInput, TOutput>(input: ProjectToolInput<TInput, TOutput>): void;
+export interface AiGuidanceExtensionPoint {
+  contribute(section: AiGuidanceSection, pluginMetadata: PluginMetadata): void;
 }
 
-export const aiToolProjectionExtensionPoint =
-  createExtensionPoint<AiToolProjectionExtensionPoint>(
-    "ai.toolProjectionExtensionPoint",
-  );
+export const aiGuidanceExtensionPoint =
+  createExtensionPoint<AiGuidanceExtensionPoint>("ai.guidanceExtensionPoint");
 
 /**
  * A single backend contributor of dashboard "needs attention" system signals.

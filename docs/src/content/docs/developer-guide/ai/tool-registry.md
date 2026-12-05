@@ -71,33 +71,54 @@ env.getExtensionPoint(aiToolExtensionPoint).registerTool(
 );
 ```
 
-## Path 2: opt-in projection of an oRPC procedure
+## Path 2: contract-driven exposure
 
-Project an existing procedure with `aiToolProjectionExtensionPoint.expose`. The procedure's access rules and input schema are read verbatim, so nothing is duplicated. Pass the metadata of the plugin that owns the procedure, so its access rules qualify to the same `<plugin>.<resource>.<level>` ids `autoAuthMiddleware` enforces.
+Declare an `ai` block on the contract procedure. `ai-backend` auto-projects it from `coreServices.contractRegistry`: the input schema and access rules are read verbatim, so nothing is duplicated, and the generated `execute` calls the procedure through a user-scoped RPC client.
 
 ```ts
-import { aiToolProjectionExtensionPoint } from "@checkstack/ai-backend";
-import { incidentContract, pluginMetadata as incidentMeta } from "@checkstack/incident-common";
-
-env.getExtensionPoint(aiToolProjectionExtensionPoint).expose(
-  {
-    procedure: incidentContract.listIncidents,
-    sourcePluginMetadata: incidentMeta,
-    procedureKey: "listIncidents",
-    name: "incident.list",
-    description: "List incidents with optional status/system filters. Read-only.",
+listIncidents: proc({
+  operationType: "query",
+  userType: "authenticated",
+  access: [incidentAccess.incident.read],
+  ai: {
     effect: "read",
-    execute: async ({ input, principal }) => {
-      // Invoking the live procedure as the resolved principal is wired by the
-      // transport that runs the tool (MCP in Phase 2, chat in Phase 4).
-      throw new Error("not yet invocable");
-    },
+    description: "List incidents with optional status/system filters. Read-only.",
   },
-  pluginMetadata,
-);
+}),
 ```
 
-`expose` throws at registration if `effect` is omitted, or if the value passed as `procedure` is not an oRPC contract procedure.
+Three variants exist: `{ effect, description, name?, transports?, core?, projectResult? }`, `{ exclude: "reason" }` and `{ coveredBy: "<tool name>" }`. A dangling `coveredBy`, an invalid block or a name clash with a hand-authored tool is reported at startup and logged as an error.
+
+## Transports and core tools
+
+`RegisteredAiTool` carries two optional fields. `transports` restricts a tool to `chat`, `mcp` or `automation` (default: all); `ai.askOperator` is chat-only. `core: true` marks the small set offered to chat and headless agents without discovery (the docs tools, `system.issues`, `ai.searchMemory`, `ai.findTools`). `resolveTools(principal, { transport })` filters by transport.
+
+## Discovering tools with `ai.findTools`
+
+Chat and headless runs start with only the core tools active. The model calls `ai.findTools({ query, limit })` to search the tools its principal may use; the matches are activated for the following steps via `prepareStep` / `activeTools`. Activation is persisted on the conversation (`ai_conversations.activated_tools`), so it survives across turns.
+
+## One executor
+
+`executeTool` is the single transport-agnostic executor used by chat reads, propose/apply, auto-apply, the headless agent runner and MCP. It always runs as the user, refuses service principals, transport mismatches and forbidden tools, validates the input, runs `execute`, and returns `{ output, modelOutput }` where `modelOutput` is `projectResult` followed by the result clamp.
+
+```ts
+const { output, modelOutput } = await executeTool({
+  tool, input, principal, transport: "chat", rpcClient, resolver,
+});
+```
+
+## Guidance sections
+
+```ts
+env.getExtensionPoint(aiGuidanceExtensionPoint).contribute({
+  id: "incidents",
+  title: "Working with incidents",
+  body: "Resolve the system with {{tool:catalog.listSystems}} before filing an incident.",
+  tools: ["incident.createIncident"],
+});
+```
+
+`buildGuidanceSections({ principalTools })` returns only the sections whose tools the principal holds. Ids are qualified with the contributing plugin id, and duplicate ids throw.
 
 ### Output slimming with `projectResult`
 
@@ -105,8 +126,8 @@ A projected read tool's raw output is often shaped for the UI, not for a
 model context. `projectResult` is the per-projection hook that maps the
 FULL router output to a lean, model-facing shape. Two rules govern it:
 
-- **It only affects the model.** The transport still re-enters the live
-  router and audits the FULL result; UI/RPC callers are untouched. Slimming
+- **It only affects the model.** The executor runs the live procedure as
+  the principal and audits the FULL result; UI/RPC callers are untouched. Slimming
   can therefore never hide anything from authorization or audit.
 - **Slim when the output is unbounded or echoes opaque data.** Drop
   unbounded records (attributes, labels, resource maps), clamp free-text

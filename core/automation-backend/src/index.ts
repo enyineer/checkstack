@@ -22,8 +22,14 @@ import {
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
-import { aiToolExtensionPoint } from "@checkstack/ai-backend";
-import { buildAutomationAiTools } from "./ai/register-ai-tools";
+import {
+  aiToolExtensionPoint,
+  aiGuidanceExtensionPoint,
+} from "@checkstack/ai-backend";
+import {
+  buildAutomationAiTools,
+  buildAutomationGuidance,
+} from "./ai/register-ai-tools";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import {
   reconcileAutomation,
@@ -445,6 +451,11 @@ export default createBackendPlugin({
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildAutomationAiTools()) {
           aiToolExt.registerTool(tool, pluginMetadata);
+        }
+        // The automation-building playbook lives with the plugin that owns it.
+        const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildAutomationGuidance()) {
+          aiGuidanceExt.contribute(section, pluginMetadata);
         }
 
         // Apply plugin-contributed filters collected in register(),

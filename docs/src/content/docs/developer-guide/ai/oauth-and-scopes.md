@@ -85,7 +85,7 @@ The Better Auth 1.7 migration creates the OAuth Provider schema and preserves th
 
 ## Admin settings
 
-Admins manage the toggle and limits in **Settings -> Authentication -> MCP Server**. The tab is shown only to callers holding `auth.strategies.manage`, the same rule that gates the `getMcpOAuthSettings` / `setMcpOAuthSettings` RPCs behind it. Saving reloads the auth configuration so the plugins enable or disable accordingly, and the tab shows the MCP endpoint URL plus a ready-to-copy `claude mcp add` command. The field help text comes from `MCP_OAUTH_SETTING_DESCRIPTIONS` in `@checkstack/auth-common`, which the persisted `ai.mcp-oauth` config schema also uses, so the two cannot drift.
+Admins manage the toggle, the limits and the **Write tools** cap (`none`, `non-destructive` or `all`, see the [MCP server](/checkstack/developer-guide/ai/mcp-server/) page) in **Settings -> Authentication -> MCP Server**. The tab is shown only to callers holding `auth.strategies.manage`, the same rule that gates the `getMcpOAuthSettings` / `setMcpOAuthSettings` RPCs behind it. Saving reloads the auth configuration so the plugins enable or disable accordingly, and the tab shows the MCP endpoint URL plus a ready-to-copy `claude mcp add` command. The field help text comes from `MCP_OAUTH_SETTING_DESCRIPTIONS` in `@checkstack/auth-common`, which the persisted `ai.mcp-oauth` config schema also uses, so the two cannot drift.
 
 ```ts
 import { mcpOAuthSettingsSchema, type McpOAuthSettings } from "@checkstack/auth-common";
@@ -95,6 +95,7 @@ const settings: McpOAuthSettings = mcpOAuthSettingsSchema.parse({
   allowDynamicClientRegistration: true,
   dcrRateLimitMax: 5,
   dcrRateLimitWindowSeconds: 3600,
+  writeTools: "all",
 });
 await authClient.setMcpOAuthSettings(settings);
 ```

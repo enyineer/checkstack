@@ -22,6 +22,11 @@ import {
 export const secretsContract = {
   /** List secrets as metadata only (names, descriptions, `hasValue`). */
   listSecrets: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List secrets as metadata only: name, description, backend and whether a value is stored. Never returns values.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [secretsAccess.secret.read],
@@ -32,6 +37,11 @@ export const secretsContract = {
    * autocomplete and the secret→env mapping UI. Never returns values.
    */
   listSecretNames: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List just the names of the secrets, for use in secret references. Never returns values.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [secretsAccess.secret.read],
@@ -43,6 +53,11 @@ export const secretsContract = {
    * secret with `name` already exists its value is rotated.
    */
   setSecret: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a secret, or rotate its value if the name already exists. The value is stored encrypted and is never returned by any tool.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
@@ -58,6 +73,11 @@ export const secretsContract = {
 
   /** Delete a secret by name. */
   deleteSecret: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete a secret by name. Anything referencing it will fail to resolve. Find names with {{tool:secrets.listSecretNames}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
@@ -71,6 +91,11 @@ export const secretsContract = {
    * auth credentials or any secret value.
    */
   getBackendConfig: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get which secrets backend is active (local or Vault), which are available, and whether secrets are writable. Contains no credentials.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [secretsAccess.secret.read],
@@ -82,6 +107,11 @@ export const secretsContract = {
    * encrypted, never returned. `manage`-gated.
    */
   setBackendConfig: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Select the active secrets backend and, for Vault, its connection settings. The Vault credential is write-only. Read the current setup with {{tool:secrets.getBackendConfig}} first.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
@@ -94,6 +124,11 @@ export const secretsContract = {
    * given). Returns status only — never a secret value.
    */
   testBackend: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check connectivity and authentication for a secrets backend (the active one by default). Returns status only; changes nothing.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],

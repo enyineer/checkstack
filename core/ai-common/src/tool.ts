@@ -15,6 +15,14 @@ export const AiToolEffectSchema = z.enum(["read", "mutate", "destructive"]);
 export type AiToolEffect = z.infer<typeof AiToolEffectSchema>;
 
 /**
+ * The transports an AI tool can be offered over. `chat` is the interactive
+ * assistant, `mcp` is the external MCP server, `automation` is the headless
+ * agent runner behind the automation "AI action".
+ */
+export const AiTransportSchema = z.enum(["chat", "mcp", "automation"]);
+export type AiTransport = z.infer<typeof AiTransportSchema>;
+
+/**
  * One changed field in a before -> after diff, surfaced on a confirm/applied card
  * so the operator always sees exactly WHAT changed (especially for updates), in
  * both approve and auto modes. `path` is a dotted field path; a `before` of
@@ -81,6 +89,24 @@ export interface AiTool<
    */
   requiredAccessRules: string[];
   /**
+   * Optional transport restriction. Omitted means the tool is offered over every
+   * transport. Applied by the resolver (offering) AND the executor (calling), so
+   * a chat-only tool can never be invoked over MCP even by name.
+   */
+  transports?: AiTransport[];
+  /**
+   * Core tools are always offered to chat and headless agents without a
+   * discovery step. Every other tool is discovered through `ai.findTools` and
+   * activated for the rest of the conversation / run. Keep the core set small.
+   */
+  core?: boolean;
+  /**
+   * Optional pure, defensive model-facing projection of the tool's output (read
+   * tools). The executor still runs the full call as the principal; this only
+   * trims the result before it enters a model context window.
+   */
+  projectResult?: (output: unknown) => unknown;
+  /**
    * For mutate / destructive tools: optional dry-run used by `propose` (Phase
    * 3). Returns a human-readable summary plus the validated payload to apply.
    * Read tools never define this.
@@ -90,6 +116,8 @@ export interface AiTool<
     principal: TPrincipal;
     /** USER-scoped RPC client (see `execute`); use it for any plugin call. */
     rpcClient: TRpc;
+    /** The transport driving this call, when the executor knows it. */
+    transport?: AiTransport;
   }): Promise<AiProposalPreview>;
   /**
    * The actual call. For mutate / destructive tools this is only reached via
@@ -106,6 +134,8 @@ export interface AiTool<
     input: TInput;
     principal: TPrincipal;
     rpcClient: TRpc;
+    /** The transport driving this call, when the executor knows it. */
+    transport?: AiTransport;
   }): Promise<TOutput>;
 }
 
@@ -123,5 +153,9 @@ export const AiToolDescriptorSchema = z.object({
   /** Output JSON Schema, when the tool declares an `output`. */
   outputSchema: z.record(z.string(), z.unknown()).optional(),
   requiredAccessRules: z.array(z.string()),
+  /** Transports the tool is offered over; omitted means all of them. */
+  transports: z.array(AiTransportSchema).optional(),
+  /** Whether the tool is always offered to chat / headless agents. */
+  core: z.boolean().optional(),
 });
 export type AiToolDescriptor = z.infer<typeof AiToolDescriptorSchema>;

@@ -5,6 +5,7 @@ import type { RegisteredAiTool } from "../tool-registry";
 import type { ToolValidationIssue } from "../propose-apply/validation-error";
 import { decideToolDisposition } from "./permission-mode.logic";
 import { toModelSchema } from "./model-schema";
+import { toUntrustedModelOutput } from "../untrusted-data";
 
 /**
  * Result a mutate/destructive tool's `execute` returns to the model in APPROVE
@@ -248,6 +249,11 @@ export function buildAgentSdkTools({
         throwIfFeedbackFailure(result);
         return result;
       },
+      // What the MODEL sees is wrapped as untrusted data (see
+      // `toUntrustedModelOutput`); the execute value above stays raw for the UI
+      // (confirm cards, applied cards) and the persisted history.
+      toModelOutput: ({ output }) =>
+        toUntrustedModelOutput({ toolName: t.name, output }),
     });
   }
 

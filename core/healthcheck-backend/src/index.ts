@@ -23,14 +23,15 @@ import {
 } from "@checkstack/notification-common";
 import {
   aiToolExtensionPoint,
-  aiToolProjectionExtensionPoint,
-  deferredProjectionExecute,
+  aiGuidanceExtensionPoint,
   systemSignalsExtensionPoint,
   createSystemAccessResolver,
 } from "@checkstack/ai-backend";
-import { buildHealthcheckAiTools } from "./ai/register-ai-tools";
+import {
+  buildHealthcheckAiTools,
+  buildHealthcheckGuidance,
+} from "./ai/register-ai-tools";
 import { createHealthcheckSignalsContributor } from "./ai/system-signals-contributor";
-import { projectRunHistoryForModel } from "./ai-projections";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 import { registerHealthcheckStatusWidgets } from "./status-page/widgets";
 import {
@@ -356,108 +357,15 @@ export default createBackendPlugin({
         for (const tool of buildHealthcheckAiTools()) {
           aiToolExt.registerTool(tool, pluginMetadata);
         }
+        // The onboarding playbook lives with the plugin that owns the domain.
+        const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildHealthcheckGuidance()) {
+          aiGuidanceExt.contribute(section, pluginMetadata);
+        }
 
-        // Expose this plugin's OWN read-only AI projection of the existing
-        // `getConfigurations` query via aiToolProjectionExtensionPoint - owned
-        // here, not in ai-backend. The projected read tool is routed by the
-        // transport (MCP / chat) AS the principal, so `getConfigurations`'
-        // own contract access rules gate it; `deferredProjectionExecute` is
-        // the fail-closed net if a transport ever forgot to route.
-        env.getExtensionPoint(aiToolProjectionExtensionPoint).expose({
-          procedure: healthCheckContract.getConfigurations,
-          sourcePluginMetadata: pluginMetadata,
-          procedureKey: "getConfigurations",
-          name: "healthcheck.status",
-          description:
-            "List systems' health checks and their current status, including " +
-            "which are failing/unhealthy. Use this when asked what is down, " +
-            "failing, or unhealthy. Read-only.",
-          effect: "read",
-          execute: deferredProjectionExecute,
-        });
 
-        // The per-system ASSIGNMENT of checks: given a `systemId`, list the
-        // health checks assigned to that system (id, name, strategy, interval,
-        // collectors/assertions, paused state). This is the mapping
-        // `healthcheck.status` lacks - `getConfigurations` lists every check
-        // GLOBALLY with no system attribution, so from it alone the assistant
-        // cannot tell WHICH check monitors a given system (it would have to
-        // guess). The assistant resolves a system NAME to its id via
-        // catalog.listSystems, then calls this to attribute a named/failing
-        // check to the right system. Same system-scoped `configuration.read`
-        // gate as the dashboard's per-system configuration view.
-        env.getExtensionPoint(aiToolProjectionExtensionPoint).expose({
-          procedure: healthCheckContract.getSystemConfigurations,
-          sourcePluginMetadata: pluginMetadata,
-          procedureKey: "getSystemConfigurations",
-          name: "healthcheck.listSystemChecks",
-          description:
-            "List the health checks ASSIGNED to a specific system, given its " +
-            "`systemId` (resolve a system NAME to its id with " +
-            "catalog.listSystems first). Returns each assigned check's id, " +
-            "name, strategy, interval, collectors/assertions, and paused " +
-            "state. Use this to answer 'which checks monitor system X' or to " +
-            "attribute a specific or failing check to a system - " +
-            "healthcheck.status lists ALL checks globally WITHOUT the " +
-            "system mapping. Read-only.",
-          effect: "read",
-          execute: deferredProjectionExecute,
-        });
 
-        // Historical run-by-run check results, filterable by system, time
-        // window, and status. Complements `healthcheck.status` (which is only
-        // CURRENT state): this is how the assistant answers "what issues did
-        // system X have between T1 and T2" or "show the unhealthy runs in the
-        // last hour". Gated by the public, default-on `healthcheck.status` VIEW
-        // rule (the same one the dashboard's history view uses) - it returns the
-        // public run shape with no sensitive `result` payload, so it needs no
-        // special grant. (The detailed variant carrying `result` lives behind
-        // `healthcheck.details` and is intentionally NOT projected.)
-        env.getExtensionPoint(aiToolProjectionExtensionPoint).expose({
-          procedure: healthCheckContract.getHistory,
-          sourcePluginMetadata: pluginMetadata,
-          procedureKey: "getHistory",
-          name: "healthcheck.runHistory",
-          description:
-            "List INDIVIDUAL historical health-check runs for a SMALL window or " +
-            "a few specific failures. Filter by `systemId`, a `startDate`/" +
-            "`endDate` window, and/or `statusFilter` (e.g. [\"unhealthy\"," +
-            "\"degraded\"]); keep `limit` small (each run is a row). For a WIDE " +
-            "window or 'how often / how much downtime / uptime over the last N " +
-            "days' questions, use healthcheck.runStats instead — it returns " +
-            "counts and latency stats without thousands of rows. Use " +
-            "healthcheck.status for the current state. Read-only.",
-          effect: "read",
-          execute: deferredProjectionExecute,
-          // Lean shape for the model: drop the opaque ids it merely echoes and
-          // keep time/status/latency/source, so a page of runs doesn't blow the
-          // context window (and keep doing so on every verbatim history replay).
-          projectResult: projectRunHistoryForModel,
-        });
 
-        // Aggregate run statistics over a window: counts by status, uptime %,
-        // and latency stats, plus a small capped time series — the COMPACT way
-        // to answer "how often / how much downtime / uptime over the last N
-        // days" without pulling thousands of raw rows into the model's context.
-        // Same public `healthcheck.status` gate as runHistory (no `result`
-        // payload). Output is already small and bounded, so no projectResult.
-        env.getExtensionPoint(aiToolProjectionExtensionPoint).expose({
-          procedure: healthCheckContract.getRunStats,
-          sourcePluginMetadata: pluginMetadata,
-          procedureKey: "getRunStats",
-          name: "healthcheck.runStats",
-          description:
-            "Summarize health-check runs over a window: total and per-bucket " +
-            "counts by status, uptime %, and latency stats (avg/min/max/p95). " +
-            "PREFER THIS over healthcheck.runHistory for any 'how often / how " +
-            "much downtime / uptime / latency trend over the last N hours or " +
-            "days' question — it returns compact aggregates, not raw rows. " +
-            "Filter by `systemId`, `configurationId`, `startDate`/`endDate`, " +
-            "`statusFilter`; set `maxBuckets` for the time-series resolution " +
-            "(default 24). Read-only.",
-          effect: "read",
-          execute: deferredProjectionExecute,
-        });
 
         // Per-entity status cache shared between the router, queue executor,
         // AI signals contributor, and afterPluginsReady cleanup hooks. It is the

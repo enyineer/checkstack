@@ -241,6 +241,11 @@ export function createRouter({
 
   return os.router({
     listMaintenances: os.listMaintenances.handler(async ({ input }) => {
+      // Free-text searches are unbounded in shape, so they bypass the shared
+      // list cache instead of fragmenting it into one entry per search term.
+      if (input?.query) {
+        return { maintenances: await service.listMaintenances(input) };
+      }
       return {
         maintenances: await cache.wrapList(input ?? {}, () =>
           service.listMaintenances(input ?? {}),

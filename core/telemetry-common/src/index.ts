@@ -17,6 +17,7 @@ export * from "./records";
 
 // Source instance / source type schemas
 export * from "./schemas";
+export * from "./ai-projections";
 
 // Realtime signals
 export * from "./signals";

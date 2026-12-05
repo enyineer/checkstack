@@ -124,7 +124,7 @@ const SaveMemoryInputSchema = z
       .boolean()
       .optional()
       .describe(
-        "Set true for a preference that should ALWAYS shape how you respond " +
+        "Set true for a preference that should always shape how you respond " +
           "(writing style, tone, formatting, defaults) so it applies every turn " +
           "without being recalled. Leave false (default) for a fact to look up " +
           "only when relevant. The operator can change this later.",
@@ -197,10 +197,11 @@ export function createMemoryTools({
   > = {
     name: "ai.searchMemory",
     description:
-      "Recall saved memories: operator preferences/policies and durable facts about a system, " +
-      "from earlier conversations. Call this BEFORE drafting when prior context might apply. " +
-      "Returns each memory's recallHint (what it is + when to use it) and content. Read-only.",
+      "Recall saved memories: operator preferences and policies, and durable facts about a system, " +
+      "from earlier conversations. Call this before drafting when prior context might apply. " +
+      "Returns each memory's recallHint (what it is and when to use it) and its content.",
     effect: "read",
+    core: true,
     input: z.object({
       query: z.string().min(1),
       limit: z.number().int().positive().max(50).optional(),
@@ -227,11 +228,12 @@ export function createMemoryTools({
   const saveMemory: RegisteredAiTool<SaveMemoryInput, { id: string; updated: boolean }> = {
     name: "ai.saveMemory",
     description:
-      "Save a durable memory so a FUTURE conversation benefits. Use ONLY for knowledge not " +
-      "queryable live: an operator preference/policy (scope 'user'), or a non-obvious lasting " +
-      "fact about one system (scope 'system' + systemId). NEVER save current/transient state " +
-      "(health, incidents, metrics) — query those live. Search first; this updates a close " +
-      "existing memory instead of duplicating. Propose at most one per turn, at the end.",
+      "Save a durable memory so a future conversation benefits. Use it for knowledge that cannot " +
+      "be queried live: an operator preference or policy (scope 'user'), or a non-obvious lasting " +
+      "fact about one system (scope 'system' plus systemId). Do not save current or transient state " +
+      "(health, incidents, metrics); it goes stale, so query it live instead. Search first with " +
+      "{{tool:ai.searchMemory}}: saving updates a close existing memory rather than duplicating it. " +
+      "Propose at most one per turn, at the end.",
     effect: "mutate",
     input: SaveMemoryInputSchema,
     requiredAccessRules: [MEMORY_MANAGE],
@@ -270,9 +272,9 @@ export function createMemoryTools({
   const deleteMemory: RegisteredAiTool<{ id: string }, { deleted: boolean }> = {
     name: "ai.deleteMemory",
     description:
-      "Delete a saved memory that is stale or wrong (find its id with searchMemory). " +
-      "Always requires human confirmation. Prefer saveMemory to supersede a drifting memory " +
-      "in place; use this only for memories that should be removed entirely.",
+      "Delete a saved memory that is stale or wrong (find its id with {{tool:ai.searchMemory}}). " +
+      "Always requires human confirmation. Prefer {{tool:ai.saveMemory}} to supersede a drifting " +
+      "memory in place; use this only for memories that should be removed entirely.",
     effect: "destructive",
     input: z.object({ id: z.string() }),
     requiredAccessRules: [MEMORY_MANAGE],

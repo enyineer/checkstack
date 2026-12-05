@@ -95,6 +95,13 @@ const VersionedPartialAnomalySettingsSchema = z.object({
 
 export const anomalyContract = {
   getAnomalies: proc({
+    ai: {
+      effect: "read",
+      name: "anomaly.list",
+      description:
+        "List detected anomalies (statistical spikes and drift). All filters are optional: call with no arguments to list every anomaly, or narrow by systemId (a system id from {{tool:catalog.listSystems}}, never a system name), state (suspicious, anomaly or recovered), kind (spike or drift) and suppression (active, suppressed or all). Each result includes the anomaly id and its systemId. There is no per-anomaly explain call, so read the returned rows directly.",
+      core: true,
+    },
     operationType: "query",
     userType: "public",
     access: [anomalyAccess.feed.read],
@@ -123,6 +130,11 @@ export const anomalyContract = {
     .output(z.array(AnomalyDtoSchema)),
 
   getAnomalyBaselines: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the learned statistical baselines (mean, standard deviation, trend) for one health check configuration on one system. The system id comes from {{tool:catalog.listSystems}} and the configuration id from {{tool:healthcheck.getConfigurations}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [anomalyAccess.feed.read],
@@ -144,6 +156,11 @@ export const anomalyContract = {
     .output(z.array(AnomalyBaselineDtoSchema)),
 
   getAnomalyConfig: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the anomaly detection settings of a health check configuration. Find the configuration id with {{tool:healthcheck.getConfigurations}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [anomalyAccess.feed.manage],
@@ -165,6 +182,11 @@ export const anomalyContract = {
     .output(VersionedAnomalySettingsSchema),
 
   updateAnomalyConfig: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Replace the anomaly detection settings of a health check configuration. Read the current settings with {{tool:anomaly.getAnomalyConfig}} first and send the complete object back.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [anomalyAccess.feed.manage],
@@ -187,6 +209,11 @@ export const anomalyContract = {
     .output(VersionedAnomalySettingsSchema),
 
   getAnomalyAssignmentConfig: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the per-system anomaly settings override for one health check on one system, or null when the system uses the defaults. System ids come from {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [anomalyAccess.feed.manage],
@@ -209,6 +236,11 @@ export const anomalyContract = {
     .output(VersionedPartialAnomalySettingsSchema.nullable()),
 
   updateAnomalyAssignmentConfig: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Set the per-system anomaly settings override for one health check on one system. Only the fields you send are overridden; read the current override with {{tool:anomaly.getAnomalyAssignmentConfig}} first.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [anomalyAccess.feed.manage],
@@ -237,6 +269,11 @@ export const anomalyContract = {
    * controls inside a system detail view).
    */
   listAnomalyNotificationMutes: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the anomaly notification mutes of the calling user, optionally for one system.",
+    },
     operationType: "query",
     userType: "user",
     access: [],
@@ -254,6 +291,11 @@ export const anomalyContract = {
    * specific field. Idempotent.
    */
   muteAnomalyNotification: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Mute anomaly notifications for the calling user, for a whole system (empty fieldPath) or one field. Does not change detection or the feed.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -274,6 +316,11 @@ export const anomalyContract = {
    * Gated by `feed.manage`. Idempotent.
    */
   suppressAnomaly: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Suppress an anomaly for everyone so it leaves the active feed until the metric changes again. Get the anomaly id and its system id from {{tool:anomaly.list}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [anomalyAccess.feed.manage],
@@ -293,6 +340,11 @@ export const anomalyContract = {
    * feed. Gated by `feed.manage`. Idempotent.
    */
   unsuppressAnomaly: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Return a suppressed anomaly to the active feed. Get the anomaly id and its system id from {{tool:anomaly.list}} with suppression set to suppressed.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [anomalyAccess.feed.manage],
@@ -312,6 +364,11 @@ export const anomalyContract = {
    * no matching record exists.
    */
   unmuteAnomalyNotification: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Remove an anomaly notification mute of the calling user. Does nothing when no matching mute exists.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],

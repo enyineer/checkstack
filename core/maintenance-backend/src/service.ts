@@ -1,4 +1,15 @@
-import { eq, and, or, ne, inArray, desc, isNotNull, lte, gte } from "drizzle-orm";
+import {
+  eq,
+  and,
+  or,
+  ne,
+  inArray,
+  desc,
+  isNotNull,
+  lte,
+  gte,
+  ilike,
+} from "drizzle-orm";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import type {
   SafeDatabase,
@@ -62,6 +73,11 @@ async function deriveStatusFromTimeline(
   return latest?.statusChange ?? undefined;
 }
 
+/** Escape `%`, `_` and `\\` so a user-typed term matches literally in ILIKE. */
+function escapeLikePattern({ value }: { value: string }): string {
+  return value.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
+}
+
 export class MaintenanceService {
   constructor(private db: Db) {}
 
@@ -102,6 +118,10 @@ export class MaintenanceService {
     status?: MaintenanceStatus;
     systemId?: string;
     includeCompleted?: boolean;
+    /** Case-insensitive substring match on the title (SQL ILIKE). */
+    query?: string;
+    /** Max rows, latest start first. Unset keeps the unbounded legacy behavior. */
+    limit?: number;
   }): Promise<MaintenanceWithSystems[]> {
     // Mirrors the incident plugin's `includeResolved`: an explicit `status`
     // filter wins; otherwise completed maintenances are hidden unless
@@ -112,6 +132,14 @@ export class MaintenanceService {
       : filters?.includeCompleted
         ? undefined
         : ne(maintenances.status, "completed");
+    const queryTerm = filters?.query?.trim();
+    const titleFilter = queryTerm
+      ? ilike(
+          maintenances.title,
+          `%${escapeLikePattern({ value: queryTerm })}%`,
+        )
+      : undefined;
+    const limit = filters?.limit;
 
     // One SET LOCAL for the whole read fan-out. System associations are fetched
     // in a SINGLE set-based `inArray` query and grouped in JS, instead of the
@@ -129,15 +157,31 @@ export class MaintenanceService {
         const ids = systemMaintenanceIds.map((r) => r.maintenanceId);
         if (ids.length === 0) return [];
 
-        maintenanceRows = await tx
-          .select()
-          .from(maintenances)
-          .where(and(inArray(maintenances.id, ids), statusFilter));
+        const where = and(
+          inArray(maintenances.id, ids),
+          statusFilter,
+          titleFilter,
+        );
+        maintenanceRows =
+          limit === undefined
+            ? await tx.select().from(maintenances).where(where)
+            : await tx
+                .select()
+                .from(maintenances)
+                .where(where)
+                .orderBy(desc(maintenances.startAt))
+                .limit(limit);
       } else {
-        maintenanceRows = await tx
-          .select()
-          .from(maintenances)
-          .where(statusFilter);
+        const where = and(statusFilter, titleFilter);
+        maintenanceRows =
+          limit === undefined
+            ? await tx.select().from(maintenances).where(where)
+            : await tx
+                .select()
+                .from(maintenances)
+                .where(where)
+                .orderBy(desc(maintenances.startAt))
+                .limit(limit);
       }
 
       if (maintenanceRows.length === 0) return [];

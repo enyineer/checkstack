@@ -36,6 +36,13 @@ export type SystemHealthOverride = z.infer<typeof SystemHealthOverrideSchema>;
 export const incidentContract = {
   /** List all incidents with optional filters */
   listIncidents: proc({
+    ai: {
+      effect: "read",
+      name: "incident.list",
+      description:
+        "List incidents, optionally filtered by status, system or a title search (query), newest first when limit is set. Use this to see what is currently open or to find an incident id.",
+      core: true,
+    },
     operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
@@ -51,6 +58,10 @@ export const incidentContract = {
           status: IncidentStatusEnum.optional(),
           systemId: z.string().optional(),
           includeResolved: z.boolean().optional().default(false),
+          /** Case-insensitive substring match on the incident title. */
+          query: z.string().trim().min(1).max(200).optional(),
+          /** Return at most this many incidents, newest first. */
+          limit: z.number().int().min(1).max(500).optional(),
         })
         .optional(),
     )
@@ -80,6 +91,10 @@ export const incidentContract = {
    * `listIncidents`, so this can never be more permissive than the list.
    */
   resolveIncidentRefs: proc({
+    ai: {
+      exclude:
+        "UI plumbing for viewability-aware mention rendering; it only echoes back which of the given ids are readable, and incident.list already returns readable incidents with their titles.",
+    },
     operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
@@ -90,6 +105,12 @@ export const incidentContract = {
 
   /** Get a single incident with all details */
   getIncident: proc({
+    ai: {
+      effect: "read",
+      name: "incident.get",
+      description:
+        "Get one incident with its full timeline of updates and its links. Find the incident id with {{tool:incident.list}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
@@ -111,6 +132,11 @@ export const incidentContract = {
 
   /** Get active incidents for a specific system */
   getIncidentsForSystem: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the active incidents affecting one system. Get the system id from {{tool:catalog.listSystems}}; use {{tool:incident.get}} for an incident's full timeline.",
+    },
     operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
@@ -128,6 +154,11 @@ export const incidentContract = {
    * Used for efficient dashboard rendering to avoid N+1 queries.
    */
   getBulkIncidentsForSystems: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the active incidents for several systems in one call, keyed by system id. Get the system ids from {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
@@ -163,6 +194,11 @@ export const incidentContract = {
    * `listIncidents`' `listKey`. Incidents with no updates are omitted.
    */
   getBulkIncidentUpdates: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the update timelines of several incidents in one call, keyed by incident id. Find the incident ids with {{tool:incident.list}}; internal updates appear only for incidents the caller can manage.",
+    },
     operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
@@ -184,6 +220,7 @@ export const incidentContract = {
 
   /** Create a new incident */
   createIncident: proc({
+    ai: { coveredBy: "incident.create" },
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
@@ -209,6 +246,7 @@ export const incidentContract = {
 
   /** Update an existing incident */
   updateIncident: proc({
+    ai: { coveredBy: "incident.update" },
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
@@ -226,6 +264,7 @@ export const incidentContract = {
 
   /** Add a status update to an incident */
   addUpdate: proc({
+    ai: { coveredBy: "incident.addUpdate" },
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
@@ -245,6 +284,11 @@ export const incidentContract = {
    * re-derives the incident's status. Sets `editedAt`.
    */
   editUpdate: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Edit the message, status or visibility of an existing incident update in place. Find the incident id with {{tool:incident.list}} and the update id with {{tool:incident.get}}. Editing the latest update's status changes the incident status.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
@@ -260,6 +304,7 @@ export const incidentContract = {
    * `incidentId` so an update id cannot be paired with a foreign incident.
    */
   deleteUpdate: proc({
+    ai: { coveredBy: "incident.deleteUpdate" },
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
@@ -271,6 +316,7 @@ export const incidentContract = {
 
   /** Resolve an incident (sets status to resolved) */
   resolveIncident: proc({
+    ai: { coveredBy: "incident.resolve" },
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
@@ -283,6 +329,7 @@ export const incidentContract = {
 
   /** Add a hotlink (e.g. Jira ticket, runbook) to an incident */
   addLink: proc({
+    ai: { coveredBy: "incident.addLink" },
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
@@ -301,6 +348,11 @@ export const incidentContract = {
    * paired with a foreign incident the caller happens to manage.
    */
   updateLink: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change the label or URL of a link on an incident. Find the incident id with {{tool:incident.list}} and the link id with {{tool:incident.get}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
@@ -312,6 +364,7 @@ export const incidentContract = {
 
   /** Remove a hotlink from an incident */
   removeLink: proc({
+    ai: { coveredBy: "incident.removeLink" },
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
@@ -328,6 +381,7 @@ export const incidentContract = {
 
   /** Delete an incident */
   deleteIncident: proc({
+    ai: { coveredBy: "incident.delete" },
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
@@ -349,6 +403,11 @@ export const incidentContract = {
    * hard failure of the whole batch.
    */
   bulkDeleteIncidents: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Permanently delete several incidents at once, including their updates and links. Returns a per-id result; ids the caller cannot manage are reported as forbidden. Find the ids with {{tool:incident.list}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
@@ -365,6 +424,11 @@ export const incidentContract = {
    * returned. Already-resolved or missing ids are reported, never fatal.
    */
   bulkResolveIncidents: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Resolve several incidents at once, optionally with a shared message. Returns a per-id result; already-resolved or forbidden ids are reported, not fatal. Find the ids with {{tool:incident.list}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],

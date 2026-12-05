@@ -64,6 +64,35 @@ const data = await response.json();
 
 > **Important:** Almost all backend-to-backend communication should use `rpcClient`. The `fetch` service is provided for edge cases and external integrations.
 
+### 3. `contractRegistry` - Live plugin contract map
+
+**Use for:** platform plugins that derive behaviour from every plugin's contract (for example `ai-backend` projecting procedures into AI tools) without importing any plugin's `*-common` package.
+
+```typescript
+import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: { contractRegistry: coreServices.contractRegistry },
+      init: async ({ contractRegistry }) => {
+        const sync = () => {
+          for (const [pluginId, contract] of contractRegistry.getContracts()) {
+            // walk `contract` procedures and read `~orpc.meta`
+          }
+        };
+        sync();
+        // Re-sync when a plugin registers or is removed at runtime.
+        contractRegistry.onChange(sync);
+      },
+    });
+  },
+});
+```
+
+`getContracts()` returns the live `ReadonlyMap<string, AnyContractRouter>` keyed by plugin id; treat it as read-only. `onChange` fires when a plugin registers its router or is removed at runtime and returns an unsubscribe function.
+
 ## Complete Example: LDAP → Auth Backend
 
 This demonstrates best practices for inter-plugin communication.

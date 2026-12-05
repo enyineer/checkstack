@@ -1,5 +1,6 @@
 import { createClientDefinition, proc } from "@checkstack/common";
 import { z } from "zod";
+import { projectCreatedSourceForModel } from "./ai-projections";
 import { telemetryAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -40,6 +41,11 @@ export const telemetryContract = {
    * an editor helper reached by team-scoped managers.
    */
   listSourceTypes: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the available telemetry source types (pull, webhook, push, derive and listener types) with the config fields each needs, optionally filtered by signal (logs, metrics, traces). Use this to choose a sourceTypeId and learn its config before {{tool:telemetry.createSource}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.read],
@@ -60,6 +66,12 @@ export const telemetryContract = {
    * result carries the endpoint info with the secret shown ONCE.
    */
   createSource: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a telemetry source that ingests data into one or more streams. Give a sourceTypeId from {{tool:telemetry.listSourceTypes}}, its config and bindings to stream ids from {{tool:telemetry.listBindableStreams}}. Any webhook secret or push token generated is redacted from the result; the operator can rotate and reveal it in the UI.",
+      projectResult: projectCreatedSourceForModel,
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
@@ -75,6 +87,11 @@ export const telemetryContract = {
     ),
 
   updateSource: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Update a telemetry source's name, config, bindings, interval or enabled flag by id. Omitted secret config keys keep their stored value. Find source ids with {{tool:telemetry.listSources}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
@@ -85,6 +102,11 @@ export const telemetryContract = {
     .output(TelemetrySourceSchema),
 
   deleteSource: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete a telemetry source by id and stop its ingestion. Already ingested data stays in its streams. Find source ids with {{tool:telemetry.listSources}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
@@ -96,6 +118,11 @@ export const telemetryContract = {
 
   /** Read a single source, authorized against the caller's grant on its id. */
   getSource: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one telemetry source by id with its config (secret values are never returned, only which secret fields are stored), bindings and status. Find source ids with {{tool:telemetry.listSources}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.read],
@@ -110,6 +137,11 @@ export const telemetryContract = {
    * behind a stream detail page's "Sources" tab.
    */
   listSources: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the telemetry sources you can read, optionally filtered by streamId, signal or sourceTypeId. Use this to see what feeds a stream or to find a source id.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.read],
@@ -134,6 +166,11 @@ export const telemetryContract = {
    * source managers before an instance exists.
    */
   listBindableStreams: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the streams a source can be bound to for one signal (logs, metrics or traces), as id and name. Use the ids as bindings in {{tool:telemetry.createSource}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.manage],
@@ -151,6 +188,10 @@ export const telemetryContract = {
    * stops verifying immediately; the new one is shown ONCE.
    */
   rotateWebhookSecret: proc({
+    ai: {
+      exclude:
+        "Returns a newly minted webhook signing secret in plaintext. Credential material must not enter a model context or transcript; rotate it in the UI.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
@@ -165,6 +206,10 @@ export const telemetryContract = {
    * shown ONCE.
    */
   rotatePushToken: proc({
+    ai: {
+      exclude:
+        "Returns a newly minted bearer push token in plaintext. Credential material must not enter a model context or transcript; rotate it in the UI.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
@@ -186,6 +231,11 @@ export const telemetryContract = {
    * the separate `testExistingSource` (a real id → `idParam` mode).
    */
   testSourceConfig: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Test a candidate source type and config by trying to reach the source, without saving anything. Use it before {{tool:telemetry.createSource}} to validate credentials and endpoints.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
@@ -203,6 +253,11 @@ export const telemetryContract = {
    * the authorization is contract-declared and self-documenting.
    */
   testExistingSource: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Test an existing telemetry source's saved config (stored secrets included) without changing it. Find source ids with {{tool:telemetry.listSources}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],

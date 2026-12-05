@@ -7,6 +7,8 @@ import type { AiToolRegistry } from "../tool-registry";
 import { aiHooks } from "../hooks";
 import { hashToolArgs } from "./args-hash";
 import type { AiToolCallStore, AuditPrincipal } from "./store";
+import { coerceDateValues } from "../chat/model-schema";
+import { executeTool } from "../tool-executor";
 import {
   formatProposalToken,
   nonceMatches,
@@ -188,8 +190,9 @@ export function createProposeApplyService({
       if (!tool) {
         throw new ProposeApplyError("not_found", `Unknown tool: ${toolName}`);
       }
-      // Authz gate (decision 5) — the same predicate the handler enforces.
-      if (!resolver.isAllowed({ principal, tool })) {
+      // Authz gate (decision 5) — the same predicate the handler enforces, plus
+      // the tool's transport restriction.
+      if (!resolver.isAllowed({ principal, tool, transport })) {
         throw new ProposeApplyError(
           "forbidden",
           forbiddenMessage({ principal, tool }),
@@ -218,6 +221,7 @@ export function createProposeApplyService({
         input: parsed.data,
         principal,
         rpcClient,
+        transport,
       });
 
       const { row, nonce } = await store.createProposal({
@@ -370,7 +374,11 @@ export function createProposeApplyService({
       // executes ONLY the server-stored payload captured at propose time — never
       // any caller-supplied arguments — so this guards against a payload that no
       // longer satisfies the (possibly evolved) schema.
-      const repared = tool.input.safeParse(consumed.proposedPayload);
+      // The payload went through a JSON round trip, so ISO date strings are
+      // coerced back to `Date`s at the schema's date positions first.
+      const repared = tool.input.safeParse(
+        coerceDateValues(consumed.proposedPayload, tool.input),
+      );
       if (!repared.success) {
         emitToolCalled({
           eventBus,
@@ -386,10 +394,17 @@ export function createProposeApplyService({
       }
 
       try {
-        const result = await tool.execute({
+        // The shared executor re-applies the transport restriction and the
+        // access gate, then runs the tool as the principal through the
+        // user-scoped client. The payload was validated above.
+        const { output: result } = await executeTool({
+          tool,
           input: repared.data,
           principal,
+          transport: consumed.transport,
           rpcClient,
+          resolver,
+          validateInput: false,
         });
         emitToolCalled({
           eventBus,

@@ -14,6 +14,8 @@ import { createAutomationListServiceAccountsTool } from "./automation-service-ac
 import { createAutomationListConnectionsTool } from "./automation-connections";
 import { createAutomationResolveOptionsTool } from "./automation-action-options";
 
+export { buildAutomationGuidance } from "./guidance";
+
 /**
  * The automation plugin's AI tools, registered into the AI registry via
  * `aiToolExtensionPoint` from this plugin's own init - NOT centralized in

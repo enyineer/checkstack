@@ -1,0 +1,107 @@
+import { isAiExposureRequired } from "./ai-exposure";
+import type { ProcedureMetadata } from "./types";
+
+const EFFECTS = new Set(["read", "mutate", "destructive"]);
+const TRANSPORTS = new Set(["chat", "mcp", "automation"]);
+
+export interface AiExposureGap {
+  procedure: string;
+  message: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+/**
+ * Validate one procedure's `ai` exposure against its metadata. Pure: returns the
+ * list of problems (empty when compliant or when the procedure needs no `ai`).
+ */
+export function auditProcedureAiExposure({
+  meta,
+}: {
+  meta: Pick<ProcedureMetadata, "userType" | "ai"> &
+    Partial<Pick<ProcedureMetadata, "operationType">>;
+}): string[] {
+  if (!isAiExposureRequired({ userType: meta.userType })) return [];
+  const ai: unknown = meta.ai;
+  if (ai === undefined) {
+    return [
+      `missing \`ai\` (userType "${meta.userType}" requires effect+description, exclude, or coveredBy)`,
+    ];
+  }
+  if (!isRecord(ai)) return ["`ai` must be an object"];
+
+  if ("exclude" in ai) {
+    return isNonEmptyString(ai.exclude)
+      ? []
+      : ["`ai.exclude` must be a non-empty, specific reason"];
+  }
+  if ("coveredBy" in ai) {
+    return isNonEmptyString(ai.coveredBy)
+      ? []
+      : ["`ai.coveredBy` must name the covering tool"];
+  }
+
+  const problems: string[] = [];
+  if (typeof ai.effect !== "string" || !EFFECTS.has(ai.effect)) {
+    problems.push(
+      `\`ai.effect\` must be "read" | "mutate" | "destructive" (got ${JSON.stringify(ai.effect)})`,
+    );
+  }
+  if (!isNonEmptyString(ai.description)) {
+    problems.push("`ai.description` must be a non-empty string");
+  }
+  if (ai.name !== undefined && !isNonEmptyString(ai.name)) {
+    problems.push("`ai.name` must be a non-empty string when set");
+  }
+  if (ai.transports !== undefined) {
+    const valid =
+      Array.isArray(ai.transports) &&
+      ai.transports.length > 0 &&
+      ai.transports.every((t) => typeof t === "string" && TRANSPORTS.has(t));
+    if (!valid) {
+      problems.push(
+        '`ai.transports` must be a non-empty array of "chat" | "mcp" | "automation"',
+      );
+    }
+  }
+  if (ai.projectResult !== undefined && typeof ai.projectResult !== "function") {
+    problems.push("`ai.projectResult` must be a function when set");
+  }
+  if (
+    typeof ai.effect === "string" &&
+    EFFECTS.has(ai.effect) &&
+    ai.effect !== "read" &&
+    meta.operationType === "query"
+  ) {
+    problems.push("a query procedure cannot have a mutate/destructive effect");
+  }
+  return problems;
+}
+
+/**
+ * Audit a map of `procedureKey -> metadata` for one contract. Returns one gap
+ * per offending procedure (messages joined).
+ */
+export function auditContractAiExposure({
+  procedures,
+}: {
+  procedures: ReadonlyMap<
+    string,
+    Pick<ProcedureMetadata, "userType" | "ai" | "operationType">
+  >;
+}): AiExposureGap[] {
+  const gaps: AiExposureGap[] = [];
+  for (const [procedure, meta] of procedures) {
+    const problems = auditProcedureAiExposure({ meta });
+    if (problems.length > 0) {
+      gaps.push({ procedure, message: problems.join("; ") });
+    }
+  }
+  return gaps;
+}

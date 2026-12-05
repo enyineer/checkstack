@@ -51,7 +51,7 @@ export function createCatalogCreateEnvironmentTool(): RegisteredAiTool<
   return {
     name: "catalog.createEnvironment",
     description:
-      "Create an instance-wide environment (for example production, staging, or dev) that systems can be attached to. Use environments to monitor the same system across deployment stages: a system belongs to many environments and one health-check assignment runs once per environment - do NOT create a separate system per environment. Never creates directly; a person must approve unless the conversation is in auto mode.",
+      "Create an instance-wide environment (for example production, staging, or dev) that systems can be attached to. Use environments to monitor the same system across deployment stages: a system belongs to many environments and one health-check assignment runs once per environment ; do not create a separate system per environment. Never creates directly; a person must approve unless the conversation is in auto mode.",
     effect: "mutate",
     input: CreateEnvironmentSchema,
     requiredAccessRules: [

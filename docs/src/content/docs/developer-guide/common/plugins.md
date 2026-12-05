@@ -588,6 +588,49 @@ interface ProcedureMetadata {
 | `"service"` | Only services (backend-to-backend) |
 | `"authenticated"` | Either users or services, but must be authenticated (default) |
 
+### AI exposure (`meta.ai`)
+
+Every procedure whose `userType` is `public`, `authenticated` or `user` must declare how it appears to AI agents (the chat assistant, headless automation agents and external MCP clients). `ai-backend` projects each procedure with an `effect` into a tool whose input and output schemas are the procedure's own zod schemas, so the tool surface cannot drift from the contract. `service` and `anonymous` procedures are never exposed and need no `ai`.
+
+```ts
+import { proc } from "@checkstack/common";
+
+export const incidentContract = {
+  listIncidents: proc({
+    operationType: "query",
+    userType: "public",
+    access: [incidentAccess.incident.read],
+    ai: {
+      effect: "read", // "read" | "mutate" | "destructive", never inferred
+      name: "incident.list", // optional, default `<pluginId>.<procedureKey>`
+      description:
+        "List incidents, optionally filtered by status or system. Find ids for {{tool:incident.get}} here.",
+      core: true, // always offered without discovery, keep this set small
+      // projectResult: optional pure, defensive lean projection of the output
+    },
+  }).output(IncidentListSchema),
+
+  rotateSigningKey: proc({
+    operationType: "mutation",
+    userType: "user",
+    access: [adminAccess.manage],
+    ai: { exclude: "Returns signing key material." },
+  }).output(KeySchema),
+};
+```
+
+The three variants of `ai` are:
+
+| Variant | Meaning |
+|---------|---------|
+| `{ effect, description, name?, transports?, core?, projectResult? }` | Expose as a tool. `description` may reference other tools with `{{tool:<name>}}` placeholders, resolved at registration (`resolveAiToolPlaceholders` in `@checkstack/common`). |
+| `{ exclude: "<specific reason>" }` | Deliberately not a tool: credential material, binary or streaming plumbing, or the AI mechanism itself. |
+| `{ coveredBy: "<tool name>" }` | A hand-authored tool registered via `aiToolExtensionPoint` covers this procedure. |
+
+Choose `effect` by what the call does: queries are `read`, creates, updates and toggles are `mutate`, and deletes, revokes, uninstalls and bulk deletes are `destructive`. Write calm prose descriptions that say what the tool returns, when to use it and where required ids come from. Keep `projectResult` in the `*-common` package when it is pure.
+
+The CI guard `bun run check:ai-exposure` imports every `*-common` contract and fails for a procedure that lacks `ai`, has an empty `exclude` or `description`, or uses an unknown `effect`.
+
 ### Backend Enforcement
 
 The `autoAuthMiddleware` from `@checkstack/backend-api` automatically enforces auth based on contract metadata:

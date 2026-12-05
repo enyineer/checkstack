@@ -74,6 +74,13 @@ jobs:
       - name: Check manage-capability gating matches the backend contract
         run: bun run check:manage-capabilities
 
+      # AI exposure guard: every `public` / `authenticated` / `user` contract
+      # procedure MUST declare `meta.ai` (a tool description + effect, an
+      # `exclude` reason, or `coveredBy`), so the AI/MCP tool surface cannot
+      # silently miss a user-facing capability.
+      - name: Check every procedure declares its AI exposure
+        run: bun run check:ai-exposure
+
       # `tsgo -b` writes incremental artifacts to per-package `.tsbuild/`
       # directories. Caching them lets PRs that don't touch source compile
       # in ~0.3s; cold runs are ~30s on the runner. The cache is ~4 MB
