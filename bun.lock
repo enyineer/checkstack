@@ -1438,6 +1438,7 @@
       "name": "@checkstack/logstream-backend",
       "version": "0.4.8",
       "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
