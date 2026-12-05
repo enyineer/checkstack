@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/infrastructure-common",
-  "version": "0.3.27",
+  "version": "0.3.28",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [

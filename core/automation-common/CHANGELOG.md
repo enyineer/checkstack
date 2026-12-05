@@ -1,5 +1,13 @@
 # @checkstack/automation-common
 
+## 0.12.1
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+- Updated dependencies [f47e471]
+  - @checkstack/frontend-api@0.20.0
+
 ## 0.12.0
 
 ### Minor Changes

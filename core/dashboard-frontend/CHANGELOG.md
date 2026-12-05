@@ -1,5 +1,46 @@
 # @checkstack/dashboard-frontend
 
+## 0.13.0
+
+### Minor Changes
+
+- 4df3788: The start page can now be replaced by a plugin and its sections reused as dashboard widgets. `@checkstack/frontend-api` adds `HomePageSlot` (the first filler renders `/`; without one the `DashboardSlot` sections render as before) and extends `DashboardSlot` metadata to `DashboardSectionMetadata` with optional `title`, `description`, `icon` and `defaultSize`, which label a section in the dashboards widget picker. The welcome, system health, recent activity, announcements and upcoming maintenance sections now describe themselves this way.
+
+### Patch Changes
+
+- e70475a: Make catalog editing easier to find for global and team-scoped managers.
+
+  - The catalog page header now shows a prominent **Manage catalog** button, and an **Add system** button that opens the create dialog directly when you may create systems. Both replace the small "Manage catalog" text link.
+  - System detail pages show an **Edit system** button (name, description, custom fields) when you can edit that system and it is not GitOps-managed, so you no longer have to go through catalog management.
+  - The dashboard's System health section adds a **Manage catalog** button next to "View catalog". The empty-state CTA is now **Add your first system** and opens the create dialog. It is gated on the `createSystem` contract instead of the global manage rule, so team creators see it too.
+  - New exports: `useCatalogEntryActions`, `catalogManageHref`, `resolveCatalogEntryActions`.
+
+- 4df3788: Dashboards get freely sized widgets and layout elements.
+
+  - Widgets keep the size you give them. `WidgetPanelOptionsSchema` adds `height` (`auto` fits the content, `fixed` keeps the resized height and scrolls inside); resizing a widget's height in edit mode switches it to `fixed`, and a **Fit / Fixed** toggle in its edit header switches back. Widgets can be resized down to 4 of 24 columns.
+  - New built-in **Section header** (`dashboards.section`) and **Divider** (`dashboards.divider`) panels, added from a single **Add** menu (Panel, Widget, Section header, Divider).
+  - `DashboardVisualizationMetadata` adds optional `minSize` and `chrome: "card" | "none"`; chromeless visualizations render straight onto the dashboard. `VisualizationProps` adds optional `title` and `description`.
+  - The shared Tailwind preset (`@checkstack/frontend`) now includes `@tailwindcss/container-queries`, so components can lay out for their container (`@container`, `@md:...`).
+  - The start-page widgets (system health, recent activity, welcome tip, announcements, upcoming maintenance) adapt to their widget's width, from full page to a sixth. `SectionHeader` wraps its actions under the title instead of squeezing it, and `TerminalFeed` truncates its title and tightens its text in narrow containers.
+
+- Updated dependencies [e70475a]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [f47e471]
+  - @checkstack/catalog-frontend@0.24.0
+  - @checkstack/ui@1.36.0
+  - @checkstack/tips-frontend@0.5.13
+  - @checkstack/healthcheck-common@1.22.0
+  - @checkstack/frontend-api@0.20.0
+  - @checkstack/command-frontend@0.6.7
+  - @checkstack/queue-frontend@0.8.7
+  - @checkstack/catalog-common@2.10.1
+  - @checkstack/incident-common@1.13.1
+  - @checkstack/maintenance-common@1.13.1
+
 ## 0.12.6
 
 ### Patch Changes

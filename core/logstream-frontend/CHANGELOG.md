@@ -1,5 +1,58 @@
 # @checkstack/logstream-frontend
 
+## 0.6.0
+
+### Minor Changes
+
+- 4df3788: Contribute system-dashboard data sources: health check metrics (latency avg/p95/min/max, success rate, run count, failures) and health check status, SLO status/availability/error budget, metric stream series (label filters, aggregation incl. counter rate, group-by), log stream events/volume/patterns, and trace stream throughput/errors/error rate/latency/recent traces. Each runs through the plugin's own RPC client as the viewing user and scopes its pickers to the dashboard's system.
+- 422a2c4: Improve log pattern mining (Drain) on real-world data.
+
+  - **Stable pattern ids through refinement (bug fix).** A pattern's id is now fixed when its cluster is born and kept when the template generalizes. Previously the id was re-derived from the refined template, so e.g. `tRPC BAD_REQUEST partyRouter.getHistory` (count 1) and `tRPC BAD_REQUEST <*>` (count 1) existed side by side after two lines: the old row was orphaned with its counts, and mutes, hides, severity overrides and health checks pinned to it stopped matching. Hydration also folds such legacy orphan rows into their generalization so they stop winning exact matches.
+  - **Multi-line bodies mine their first line.** New per-stream setting `patternMiningScope` (`firstLine` | `fullBody`, default `firstLine`, under Settings > Pattern mining). Stack traces and `console.error(obj)` dumps no longer fan out into one pattern per stack depth; the full body is still stored and sampled. A body whose first line is only an opening bracket (pretty-printed JSON) is mined in full. `maskLine` and `testPattern` previews honour the setting.
+  - **Identifier-like quoted strings stay literal** (`'partyRouter.getHistory'`, `"user.created"`), so they can discriminate patterns. Quoted values with whitespace or a digit after a separator are still masked.
+  - **Generated ids are masked** (Prisma cuid/cuid2, nanoid-style keys), including behind a prefix: `party:cmx8strqu01nlnm01462pr2ph` becomes `party:<*>`.
+
+  Existing streams switch to `firstLine` mining and the new masking rules on upgrade: lines whose masked form changes (multi-line bodies, quoted identifiers, generated ids) start new patterns, and the previous ones age out under retention.
+
+### Patch Changes
+
+- 4df3788: AI agents (the chat assistant and MCP clients) can now build and edit dashboards. `dashboards.getBuildingBlocks` describes the grid, every visualization with its options schema, every registered data source with its query schema, an example query and the tools that find its ids, and the widgets. `dashboards.propose` validates a whole draft (panel types, options, queries, widget ids, grid bounds and overlaps), shows a layout picture and a per-panel diff for review, and creates or updates the dashboard through the contract on approval. A "Building dashboards" guidance section teaches the discover, draft, propose flow and layout conventions.
+
+  Each dashboard data source's query schema now lives in its plugin's `*-common` package as a `DashboardDataSourceSpec` (`defineDashboardDataSourceSpec`), shared by the frontend and registered by the backend through the new `dashboardBuildingBlocksExtensionPoint`. Built-in visualization option schemas moved to `@checkstack/dashboards-common`.
+
+  BREAKING CHANGES: `defineDashboardDataSource` now takes `{ spec, icon, defaultQuery, describeQuery, useQueryData, editor | loadEditor }`; move `pluginMetadata`, `id`, `label`, `description`, `produces` and `querySchema` into a spec in your `*-common` package. `createDashboard` and `updateDashboard` are no longer projected as AI tools; agents use `dashboards.propose`.
+
+- f47e471: Reorganize the sidebar by task and give each feature a single entry.
+
+  - The sidebar sections are now **Monitoring** (Catalog, Health Checks, SLOs, Dependency Map), **Response** (Incidents, Maintenances, Status pages, Announcements), **Telemetry** (Log / Metric / Trace Streams, Sources), **Automation & AI**, **Settings**, **Platform** (now including Satellites) and **Developer** (now including API Documentation and the Kind Registry). The separate Documentation section is gone; the external **Docs** link sits at the bottom of the sidebar.
+  - **Incidents** and **Maintenances** each have ONE entry instead of a "view" and a "Manage ..." entry. The page shows the management table to users who can manage (globally or via a team grant) and the read-only overview to everyone else. **SLOs** has one entry (the dashboard), whose "Manage SLOs" link is now shown only to users who can manage SLOs. The `/incident/config`, `/maintenance/config` and `/slo/config` URLs keep working.
+  - Exactly one sidebar entry is highlighted: the longest nav path matching the URL, so a feature's entry stays active on its sub-pages.
+  - **Platform** and **Developer** start collapsed; the section containing the current page expands automatically, and an explicit expand/collapse is remembered per browser (new storage key, so earlier collapse choices reset once).
+  - `@checkstack/frontend-api` exports `NavGroups`, `NAV_GROUP_ORDER` and `NAV_GROUPS_COLLAPSED_BY_DEFAULT`. **BREAKING CHANGE (sidebar grouping):** the old section names "Workspace", "Reliability", "Automation" and "Documentation" are no longer canonical; a third-party plugin still using them renders in its own section after the built-in ones. Switch `nav.group` to a `NavGroups` constant.
+
+- Updated dependencies [e70475a]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [422a2c4]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [f47e471]
+- Updated dependencies [4df3788]
+  - @checkstack/catalog-frontend@0.24.0
+  - @checkstack/dashboards-common@0.1.0
+  - @checkstack/ui@1.36.0
+  - @checkstack/logstream-common@0.6.0
+  - @checkstack/tracestream-common@0.3.0
+  - @checkstack/healthcheck-frontend@0.42.0
+  - @checkstack/auth-frontend@0.19.0
+  - @checkstack/frontend-api@0.20.0
+  - @checkstack/telemetry-frontend@0.2.7
+  - @checkstack/catalog-common@2.10.1
+  - @checkstack/telemetry-common@0.3.1
+
 ## 0.5.0
 
 ### Minor Changes

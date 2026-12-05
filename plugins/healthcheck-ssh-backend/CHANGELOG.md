@@ -1,5 +1,13 @@
 # @checkstack/healthcheck-ssh-backend
 
+## 0.6.2
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+  - @checkstack/healthcheck-common@1.22.0
+  - @checkstack/backend-api@0.37.1
+
 ## 0.6.1
 
 ### Patch Changes

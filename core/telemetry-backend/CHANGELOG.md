@@ -1,5 +1,17 @@
 # @checkstack/telemetry-backend
 
+## 0.2.9
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+  - @checkstack/auth-common@0.20.0
+  - @checkstack/backend-api@0.37.1
+  - @checkstack/satellite-backend@0.10.9
+  - @checkstack/satellite-common@0.13.1
+  - @checkstack/telemetry-common@0.3.1
+  - @checkstack/secrets-backend@0.3.17
+
 ## 0.2.8
 
 ### Patch Changes

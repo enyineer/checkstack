@@ -1,5 +1,13 @@
 # @checkstack/healthcheck-dns-backend
 
+## 0.5.13
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+  - @checkstack/healthcheck-common@1.22.0
+  - @checkstack/backend-api@0.37.1
+
 ## 0.5.12
 
 ### Patch Changes

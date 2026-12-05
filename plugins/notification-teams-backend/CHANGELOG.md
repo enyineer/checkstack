@@ -1,5 +1,12 @@
 # @checkstack/notification-teams-backend
 
+## 0.0.89
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+- @checkstack/notification-backend@1.8.16
+
 ## 0.0.88
 
 ### Patch Changes

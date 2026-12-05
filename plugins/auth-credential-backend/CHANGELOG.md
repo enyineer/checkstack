@@ -1,5 +1,12 @@
 # @checkstack/auth-credential-backend
 
+## 0.0.78
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+- @checkstack/auth-backend@0.16.1
+
 ## 0.0.77
 
 ### Patch Changes

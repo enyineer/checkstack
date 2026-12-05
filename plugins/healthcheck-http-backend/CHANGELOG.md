@@ -1,5 +1,13 @@
 # @checkstack/healthcheck-http-backend
 
+## 0.9.7
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+  - @checkstack/healthcheck-common@1.22.0
+  - @checkstack/backend-api@0.37.1
+
 ## 0.9.6
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @checkstack/k8s-events-backend
 
+## 0.1.11
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+- @checkstack/telemetry-backend@0.2.9
+- @checkstack/telemetry-common@0.3.1
+- @checkstack/k8s-events-common@0.1.6
+
 ## 0.1.10
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @checkstack/tips-backend
 
+## 0.3.35
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+- @checkstack/auth-backend@0.16.1
+
 ## 0.3.34
 
 ### Patch Changes

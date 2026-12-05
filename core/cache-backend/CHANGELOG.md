@@ -1,5 +1,11 @@
 # @checkstack/cache-backend
 
+## 0.4.35
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+
 ## 0.4.34
 
 ### Patch Changes

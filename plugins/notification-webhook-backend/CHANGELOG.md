@@ -1,5 +1,12 @@
 # @checkstack/notification-webhook-backend
 
+## 0.1.17
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+- @checkstack/notification-backend@1.8.16
+
 ## 0.1.16
 
 ### Patch Changes

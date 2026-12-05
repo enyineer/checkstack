@@ -1,5 +1,11 @@
 # @checkstack/queue-bullmq-backend
 
+## 0.5.20
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+
 ## 0.5.19
 
 ### Patch Changes

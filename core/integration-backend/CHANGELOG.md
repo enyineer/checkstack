@@ -1,5 +1,13 @@
 # @checkstack/integration-backend
 
+## 0.7.17
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+- @checkstack/command-backend@0.3.7
+- @checkstack/secrets-backend@0.3.17
+
 ## 0.7.16
 
 ### Patch Changes

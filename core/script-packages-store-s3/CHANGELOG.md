@@ -1,5 +1,12 @@
 # @checkstack/script-packages-store-s3
 
+## 0.2.41
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+- @checkstack/script-packages-backend@0.4.14
+
 ## 0.2.40
 
 ### Patch Changes

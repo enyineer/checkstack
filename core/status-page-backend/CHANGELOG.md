@@ -1,5 +1,14 @@
 # @checkstack/status-page-backend
 
+## 0.7.9
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+- @checkstack/notification-backend@1.8.16
+- @checkstack/status-page-common@0.7.4
+- @checkstack/command-backend@0.3.7
+
 ## 0.7.8
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # @checkstack/frontend-api
 
+## 0.20.0
+
+### Minor Changes
+
+- 4df3788: The start page can now be replaced by a plugin and its sections reused as dashboard widgets. `@checkstack/frontend-api` adds `HomePageSlot` (the first filler renders `/`; without one the `DashboardSlot` sections render as before) and extends `DashboardSlot` metadata to `DashboardSectionMetadata` with optional `title`, `description`, `icon` and `defaultSize`, which label a section in the dashboards widget picker. The welcome, system health, recent activity, announcements and upcoming maintenance sections now describe themselves this way.
+- f47e471: Reorganize the sidebar by task and give each feature a single entry.
+
+  - The sidebar sections are now **Monitoring** (Catalog, Health Checks, SLOs, Dependency Map), **Response** (Incidents, Maintenances, Status pages, Announcements), **Telemetry** (Log / Metric / Trace Streams, Sources), **Automation & AI**, **Settings**, **Platform** (now including Satellites) and **Developer** (now including API Documentation and the Kind Registry). The separate Documentation section is gone; the external **Docs** link sits at the bottom of the sidebar.
+  - **Incidents** and **Maintenances** each have ONE entry instead of a "view" and a "Manage ..." entry. The page shows the management table to users who can manage (globally or via a team grant) and the read-only overview to everyone else. **SLOs** has one entry (the dashboard), whose "Manage SLOs" link is now shown only to users who can manage SLOs. The `/incident/config`, `/maintenance/config` and `/slo/config` URLs keep working.
+  - Exactly one sidebar entry is highlighted: the longest nav path matching the URL, so a feature's entry stays active on its sub-pages.
+  - **Platform** and **Developer** start collapsed; the section containing the current page expands automatically, and an explicit expand/collapse is remembered per browser (new storage key, so earlier collapse choices reset once).
+  - `@checkstack/frontend-api` exports `NavGroups`, `NAV_GROUP_ORDER` and `NAV_GROUPS_COLLAPSED_BY_DEFAULT`. **BREAKING CHANGE (sidebar grouping):** the old section names "Workspace", "Reliability", "Automation" and "Documentation" are no longer canonical; a third-party plugin still using them renders in its own section after the built-in ones. Switch `nav.group` to a `NavGroups` constant.
+
 ## 0.19.2
 
 ### Patch Changes

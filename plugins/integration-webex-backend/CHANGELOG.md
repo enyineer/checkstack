@@ -1,5 +1,13 @@
 # @checkstack/integration-webex-backend
 
+## 0.2.35
+
+### Patch Changes
+
+- @checkstack/automation-backend@0.13.1
+- @checkstack/backend-api@0.37.1
+- @checkstack/integration-backend@0.7.17
+
 ## 0.2.34
 
 ### Patch Changes

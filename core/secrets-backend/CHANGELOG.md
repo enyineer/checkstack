@@ -1,5 +1,12 @@
 # @checkstack/secrets-backend
 
+## 0.3.17
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+- @checkstack/command-backend@0.3.7
+
 ## 0.3.16
 
 ### Patch Changes

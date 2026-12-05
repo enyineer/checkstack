@@ -1,5 +1,11 @@
 # @checkstack/cache-memory-backend
 
+## 0.3.44
+
+### Patch Changes
+
+- @checkstack/backend-api@0.37.1
+
 ## 0.3.43
 
 ### Patch Changes

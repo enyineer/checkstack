@@ -1,5 +1,14 @@
 # @checkstack/dependency-common
 
+## 1.9.1
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+- Updated dependencies [f47e471]
+  - @checkstack/frontend-api@0.20.0
+  - @checkstack/catalog-common@2.10.1
+
 ## 1.9.0
 
 ### Minor Changes

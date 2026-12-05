@@ -1,5 +1,28 @@
 # @checkstack/automation-backend
 
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies [4df3788]
+- Updated dependencies [e70475a]
+- Updated dependencies [422a2c4]
+- Updated dependencies [f47e471]
+- Updated dependencies [422a2c4]
+- Updated dependencies [4df3788]
+- Updated dependencies [4df3788]
+- Updated dependencies [54bff58]
+  - @checkstack/ai-backend@0.12.1
+  - @checkstack/ai-common@0.8.0
+  - @checkstack/healthcheck-common@1.22.0
+  - @checkstack/auth-common@0.20.0
+  - @checkstack/backend-api@0.37.1
+  - @checkstack/sdk@0.145.1
+  - @checkstack/script-packages-backend@0.4.14
+  - @checkstack/automation-common@0.12.1
+  - @checkstack/command-backend@0.3.7
+  - @checkstack/gitops-backend@0.5.35
+
 ## 0.13.0
 
 ### Minor Changes
