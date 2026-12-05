@@ -33,6 +33,18 @@ export const MCP_WRITE_TOOLS_POLICIES = [
 export const mcpWriteToolsPolicySchema = z.enum(MCP_WRITE_TOOLS_POLICIES);
 export type McpWriteToolsPolicy = z.infer<typeof mcpWriteToolsPolicySchema>;
 
+/**
+ * The MCP toolsets a client picks with `?toolset=` on the endpoint URL. `full`
+ * lists every tool; `compact` lists only the core tools plus a call gateway,
+ * for clients that load every listed tool into the model's context up front.
+ * Shared by the MCP server (ai-backend) and the connect-a-client UI.
+ */
+export const MCP_TOOLSETS = ["full", "compact"] as const;
+export const mcpToolsetSchema = z.enum(MCP_TOOLSETS);
+export type McpToolset = z.infer<typeof mcpToolsetSchema>;
+/** Query parameter that selects the toolset on the MCP endpoint URL. */
+export const MCP_TOOLSET_PARAM = "toolset";
+
 /** Default when the admin never chose: everything the principal may do. */
 export const DEFAULT_MCP_WRITE_TOOLS_POLICY: McpWriteToolsPolicy = "all";
 

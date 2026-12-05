@@ -13,7 +13,7 @@ You need an account that can manage authentication strategies (`auth.strategies.
 2. Turn on **Enable MCP server**.
 3. Turn on **Allow Dynamic Client Registration** if your clients should register themselves (Claude Code and Claude Desktop do). Leave **Registrations per IP** and **Rate-limit window** at their defaults unless many people register from one address.
 4. Choose **Write tools**: **None** keeps the server read-only, **Non-destructive** also allows creating and updating, and **All** (the default) also allows deleting and revoking. Each client still asks you to approve a change.
-5. Click **Save**. The status badge switches to **Enabled** and the **Connect a client** card shows your endpoint, for example `https://checkstack.example.com/api/ai/mcp`.
+5. Click **Save**. The status badge switches to **Enabled** and the **Connect a client** card shows your endpoint, for example `https://checkstack.example.com/api/ai/mcp`, and the compact endpoint for clients that load every tool up front (see [Keep the client's context small](#keep-the-clients-context-small)).
 
 Saving applies to every replica of a multi-pod deployment, no restart needed.
 
@@ -43,7 +43,7 @@ claude mcp add --transport http checkstack https://checkstack.example.com/api/ai
 Add the server, then sign in:
 
 ```bash
-opencode mcp add checkstack --url https://checkstack.example.com/api/ai/mcp
+opencode mcp add checkstack --url "https://checkstack.example.com/api/ai/mcp?toolset=compact"
 opencode mcp auth checkstack
 ```
 
@@ -53,7 +53,7 @@ Add the server to `~/.codex/config.toml`, then run `codex mcp login checkstack` 
 
 ```toml
 [mcp_servers.checkstack]
-url = "https://checkstack.example.com/api/ai/mcp"
+url = "https://checkstack.example.com/api/ai/mcp?toolset=compact"
 ```
 
 ### VS Code
@@ -65,7 +65,7 @@ Add the server to `.mcp.json` in your workspace root. VS Code asks you to authen
   "mcpServers": {
     "checkstack": {
       "type": "http",
-      "url": "https://checkstack.example.com/api/ai/mcp"
+      "url": "https://checkstack.example.com/api/ai/mcp?toolset=compact"
     }
   }
 }
@@ -73,14 +73,30 @@ Add the server to `.mcp.json` in your workspace root. VS Code asks you to authen
 
 ### Claude on the web and desktop
 
-In Claude, open **Customize -> Connectors**, choose **Add**, then **Add custom connector**. Paste the endpoint URL, pick **OAuth** as the sign-in method, and click **Connect** on the new connector to sign in.
+In Claude, open **Customize -> Connectors**, choose **Add**, then **Add custom connector**. Paste the endpoint URL with `?toolset=compact` appended (see [Keep the client's context small](#keep-the-clients-context-small)), pick **OAuth** as the sign-in method, and click **Connect** on the new connector to sign in.
+
+```text
+https://checkstack.example.com/api/ai/mcp?toolset=compact
+```
 
 > [!NOTE]
 > Claude connects to custom connectors from the internet, so this only works when your Checkstack instance is publicly reachable over HTTPS on port 443, with **Allow Dynamic Client Registration** turned on.
 
 ### Other clients
 
-Any MCP client that supports OAuth and the Streamable HTTP transport connects the same way: give it the endpoint URL. It discovers the sign-in server from the endpoint.
+Any MCP client that supports OAuth and the Streamable HTTP transport connects the same way: give it the endpoint URL. It discovers the sign-in server from the endpoint. Use the compact endpoint (`?toolset=compact`) unless the client loads tool definitions only when it needs them.
+
+## Keep the client's context small
+
+Checkstack offers several hundred tools. Some clients put the definition of every tool they are offered into the model's context before you type anything, which can use tens of thousands of tokens on every conversation. Append `?toolset=compact` to the endpoint URL for those clients:
+
+```text
+https://checkstack.example.com/api/ai/mcp?toolset=compact
+```
+
+The compact toolset lists only a few core tools. The agent finds the rest with `ai_findTools` and calls them through `ai_callTool` (reads) or `ai_callWriteTool` (changes), so it can still do everything, with the same access and approvals. Your client asks you to approve `ai_callWriteTool` calls like any other change.
+
+Claude Code loads tool definitions only when it needs them, so it works best with the plain endpoint. Use the compact toolset for Claude on the web and desktop, opencode, Codex, VS Code, and any other client whose context fills up as soon as you connect Checkstack. The **Connect an AI agent** card on your Profile already gives each client the right URL, and the **MCP Server** settings tab shows both endpoints.
 
 ## What the client can access
 

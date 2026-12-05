@@ -22,7 +22,8 @@ export type SurfaceProblemKind =
   | "uncovered-source"
   | "input-schema"
   | "output-schema"
-  | "approval-claim";
+  | "approval-claim"
+  | "instructions-length";
 
 export interface SurfaceProblem {
   kind: SurfaceProblemKind;
@@ -62,6 +63,56 @@ export function checkProviderSafeNames({
     seen.add(name);
   }
   return problems;
+}
+
+/**
+ * No registered tool (or alias) may take the name of an MCP-only meta tool
+ * (`ai_getGuidance`, `ai_callTool`, ...). The MCP server answers those names
+ * itself, so a registry tool with the same name would be unreachable over MCP.
+ */
+export function checkReservedNames({
+  names,
+  reserved,
+}: {
+  names: readonly string[];
+  reserved: readonly string[];
+}): SurfaceProblem[] {
+  const reservedSet = new Set(reserved);
+  return names
+    .filter((name) => reservedSet.has(name))
+    .map((name) => ({
+      kind: "tool-name" as const,
+      subject: name,
+      message:
+        "name is reserved for an MCP meta tool (see core/ai-backend/src/mcp/meta-tools.ts)",
+    }));
+}
+
+/**
+ * Clients cut long MCP `initialize.instructions`: Claude Code keeps the first
+ * 4096 characters and drops the rest, which once silently cut the domain
+ * guidance mid-sentence. Keep the rendered instructions under that cap (long
+ * prose belongs in a guide served by `ai_getGuidance`).
+ */
+export const MCP_INSTRUCTIONS_MAX_CHARS = 4096;
+
+export function checkInstructionsLength({
+  source,
+  text,
+  maxChars = MCP_INSTRUCTIONS_MAX_CHARS,
+}: {
+  source: string;
+  text: string;
+  maxChars?: number;
+}): SurfaceProblem[] {
+  if (text.length <= maxChars) return [];
+  return [
+    {
+      kind: "instructions-length",
+      subject: source,
+      message: `is ${text.length} characters; MCP clients cut it at ${maxChars}. Move long prose into a guidance section (served on demand by ai_getGuidance).`,
+    },
+  ];
 }
 
 /**

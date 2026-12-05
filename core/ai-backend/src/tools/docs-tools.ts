@@ -23,11 +23,9 @@ import { MAX_TOOL_RESULT_CHARS } from "../chat/result-clamp.logic";
 /**
  * Hard cap on one `getDoc` result's SERIALIZED size. It must stay under the
  * transport clamp ({@link MAX_TOOL_RESULT_CHARS}): a clamped result is replaced
- * by a truncation envelope, and the MCP server then (correctly) omits
- * `structuredContent`, which strict MCP clients reject for a tool that
- * advertises an `outputSchema` ("has an output schema but did not return
- * structured content"). That broke every page over ~12k chars of JSON, e.g.
- * `user-guide/concepts/log-streams`. Long pages are paged instead, with
+ * by a truncation envelope that only carries a preview of the page, so a page
+ * over ~12k chars of JSON (e.g. `user-guide/concepts/log-streams`) could never
+ * be read in full. Long pages are paged instead, with
  * headroom for the JSON envelope.
  */
 export const GET_DOC_RESULT_MAX_CHARS = MAX_TOOL_RESULT_CHARS - 2000;

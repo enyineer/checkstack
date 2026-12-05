@@ -56,6 +56,11 @@ import {
   HEADLESS_PROMPT_SECTIONS,
 } from "../core/ai-backend/src/chat/system-prompt.ts";
 import { buildMcpInstructions } from "../core/ai-backend/src/mcp/instructions.ts";
+import {
+  CALL_TOOL_NAME,
+  CALL_WRITE_TOOL_NAME,
+  GET_GUIDANCE_TOOL_NAME,
+} from "../core/ai-backend/src/mcp/meta-tools.ts";
 import { pluginMetadata as aiMetadata } from "../core/ai-common/src/plugin-metadata.ts";
 import { pluginMetadata as dashboardsMetadata } from "../core/dashboards-common/src/plugin-metadata.ts";
 import { createBuildingBlocksRegistry } from "../core/dashboards-backend/src/building-blocks.ts";
@@ -89,6 +94,8 @@ import {
   checkDefaultAliases,
   checkPlaceholders,
   checkProviderSafeNames,
+  checkReservedNames,
+  checkInstructionsLength,
   checkSchemaDescriptions,
   checkToolSchemas,
   formatProblems,
@@ -356,6 +363,13 @@ async function main(): Promise<void> {
   problems.push(
     ...checkProviderSafeNames({ names: tools.map((tool) => tool.name) }),
     ...checkAliases({ aliases: registry.listAliases(), toolNames }),
+    ...checkReservedNames({
+      names: [
+        ...tools.map((tool) => tool.name),
+        ...registry.listAliases().keys(),
+      ],
+      reserved: [GET_GUIDANCE_TOOL_NAME, CALL_TOOL_NAME, CALL_WRITE_TOOL_NAME],
+    }),
   );
   const collected = collectContractExposures({ contracts });
   const expectations: AliasExpectation[] = [
@@ -434,15 +448,18 @@ async function main(): Promise<void> {
     principalTools: tools,
   });
   for (const writeTools of ["all", "non-destructive", "none"] as const) {
-    rendered.push({
-      source: `MCP instructions (writeTools ${writeTools})`,
-      text: buildMcpInstructions({
+    for (const toolset of ["full", "compact"] as const) {
+      const text = buildMcpInstructions({
         availableNames,
         guidanceSections: guidanceForPrincipal,
         resolveName: recordingResolve,
         writeTools,
-      }),
-    });
+        toolset,
+      });
+      const source = `MCP instructions (writeTools ${writeTools}, toolset ${toolset})`;
+      rendered.push({ source, text });
+      problems.push(...checkInstructionsLength({ source, text }));
+    }
   }
   for (const name of unresolvedInBuilders) {
     problems.push({

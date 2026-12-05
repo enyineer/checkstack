@@ -102,8 +102,8 @@ describe.skipIf(!process.env.CHECKSTACK_IT || !process.env.CHECKSTACK_IT_MCP_TOK
       const names = tools.map((t) => t.name);
       // The principal must at least be able to list incidents in the IT env.
       expect(names).toContain("incident_list");
-      // Projected read tools carry their source procedure's output schema.
-      expect(tools.some((t) => t.outputSchema !== undefined)).toBe(true);
+      // Output schemas are never advertised (they only cost client context).
+      expect(tools.every((t) => t.outputSchema === undefined)).toBe(true);
     });
 
     test("tools/call returns a non-error content block", async () => {

@@ -1,11 +1,16 @@
 import { extractErrorMessage, qualifyAccessRuleId } from "@checkstack/common";
 import {
   opaqueBearerToken,
+  toInputJsonSchema,
   type AuthService,
   type AuthUser,
 } from "@checkstack/backend-api";
 import type { AiSkill } from "@checkstack/ai-common";
-import { aiAccess, pluginMetadata } from "@checkstack/ai-common";
+import {
+  aiAccess,
+  FindToolsOutputSchema,
+  pluginMetadata,
+} from "@checkstack/ai-common";
 import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
 import { hashToolArgs } from "../propose-apply/args-hash";
 import { ToolValidationError } from "../propose-apply/validation-error";
@@ -32,9 +37,18 @@ import {
   renderSkillPrompt,
 } from "./skill-prompts";
 import {
-  describeMcpTool,
-  hasStructuredOutput,
-} from "./tool-descriptor";
+  CALL_TOOL_NAME,
+  CALL_WRITE_TOOL_NAME,
+  CallToolInputSchema,
+  describeGatewayTools,
+  describeGetGuidanceTool,
+  GET_GUIDANCE_TOOL_NAME,
+  GetGuidanceInputSchema,
+  resolveMcpToolset,
+  type McpToolset,
+} from "./meta-tools";
+import { describeMcpTool, type McpToolDescriptor } from "./tool-descriptor";
+import { FIND_TOOLS_TOOL_NAME } from "../tools/find-tools";
 import {
   describePolicyRefusal,
   isEffectPermittedByPolicy,
@@ -132,35 +146,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The `structuredContent` that accompanies an advertised `outputSchema`.
- *
- * Whenever `tools/list` advertises an `outputSchema` (see
- * {@link hasStructuredOutput}), every successful `tools/call` MUST carry
- * schema-conformant `structuredContent`: strict clients (the official MCP SDK,
- * Claude Code) reject the result outright otherwise. So this is the FULL,
- * unclamped tool output, even when the text `content` block was trimmed by the
- * model-output clamp. That is safe because `hasStructuredOutput` already
- * excludes tools with a `projectResult` (whose full output may hold data the
- * model must never see); the clamp only bounds size, it never redacts.
- *
- * The clamped text (with its `_truncated` hint) stays in `content`: the spec
- * makes the text block the backwards-compatible, model-facing rendering and
- * `structuredContent` the machine-readable result validated against the
- * schema. Mirrors {@link describeMcpTool}'s advertising rule exactly.
- */
-function structuredContentFor({
-  tool,
-  output,
-}: {
-  tool: RegisteredAiTool;
-  output: unknown;
-}): { structuredContent?: Record<string, unknown> } {
-  return hasStructuredOutput({ tool }) && isPlainObject(output)
-    ? { structuredContent: output }
-    : {};
-}
-
-/**
  * Negotiate the protocol version from the client's `initialize` params: echo a
  * version we support, otherwise answer with our own. A non-string or unknown
  * value falls back to {@link MCP_PROTOCOL_VERSION} (we never fail initialize on
@@ -248,6 +233,31 @@ function stringArguments({
     if (typeof entry === "string") out[key] = entry;
   }
   return out;
+}
+
+/**
+ * In the compact toolset the client cannot see a found tool's descriptor, so
+ * `ai_findTools` results carry each tool's `inputSchema` (the same JSON schema
+ * `tools/list` would advertise) for the model to shape the gateway call.
+ */
+function withInputSchemas({
+  output,
+  registry,
+}: {
+  output: unknown;
+  registry: AiToolRegistry;
+}): unknown {
+  const parsed = FindToolsOutputSchema.safeParse(output);
+  if (!parsed.success) return output;
+  return {
+    ...parsed.data,
+    tools: parsed.data.tools.map((found) => {
+      const tool = registry.getTool(found.name);
+      return tool
+        ? { ...found, inputSchema: toInputJsonSchema(tool.input) }
+        : found;
+    }),
+  };
 }
 
 export interface McpRequestHandlerOptions {
@@ -360,6 +370,46 @@ export function createMcpRequestHandler({
           (tool.effect === "read" || tool.dryRun !== undefined),
       );
 
+  const guidanceFor = ({
+    principalTools,
+  }: {
+    principalTools: readonly RegisteredAiTool[];
+  }): ResolvedGuidanceSection[] =>
+    getGuidanceSections?.({ principalTools }) ?? [];
+
+  /**
+   * The `tools/list` entries for a toolset. `full`: every listable tool.
+   * `compact`: only the core tools, plus the gateway that calls the rest. Both
+   * list `ai_getGuidance` when the principal has a guide to read.
+   */
+  const listedDescriptors = ({
+    principal,
+    policy,
+    toolset,
+  }: {
+    principal: AuthUser;
+    policy: McpWriteToolsPolicy;
+    toolset: McpToolset;
+  }): McpToolDescriptor[] => {
+    const listable = listableTools({ principal, policy });
+    const guidance =
+      guidanceFor({ principalTools: listable }).length > 0
+        ? [describeGetGuidanceTool()]
+        : [];
+    if (toolset === "full") {
+      return [...listable.map((tool) => describeMcpTool({ tool })), ...guidance];
+    }
+    return [
+      ...listable
+        .filter((tool) => tool.core)
+        .map((tool) => describeMcpTool({ tool })),
+      ...guidance,
+      ...describeGatewayTools({
+        includeWrite: listable.some((tool) => tool.effect !== "read"),
+      }),
+    ];
+  };
+
   /** Chat-target skills, for a principal holding `ai.skill.read`. */
   const visibleSkills = async ({
     principal,
@@ -381,22 +431,175 @@ export function createMcpRequestHandler({
     params: Record<string, unknown> | undefined;
   }) => paginate({ items, getKey, cursor: params?.cursor, pageSize });
 
+  /** `ai_getGuidance`: one guide, from the sections the principal may see. */
+  const handleGetGuidance = async ({
+    id,
+    args,
+    principal,
+  }: {
+    id: JsonRpcId;
+    args: Record<string, unknown>;
+    principal: AuthUser;
+  }): Promise<Response> => {
+    const validated = validateToolInput({
+      schema: GetGuidanceInputSchema,
+      input: args,
+    });
+    if (!validated.success) {
+      return jsonResponse(
+        rpcResult(
+          id,
+          toolError({
+            text: formatIssues({
+              toolName: GET_GUIDANCE_TOOL_NAME,
+              issues: validated.issues,
+            }),
+          }),
+        ),
+      );
+    }
+    // Re-parse for the typed value (validateToolInput returns `unknown`).
+    const { topic } = GetGuidanceInputSchema.parse(validated.data);
+    const policy = await readPolicy();
+    const sections = guidanceFor({
+      principalTools: listableTools({ principal, policy }),
+    });
+    const section = sections.find(
+      (candidate) => candidate.id === topic,
+    );
+    if (!section) {
+      const ids = sections.map((candidate) => candidate.id).join(", ");
+      return jsonResponse(
+        rpcResult(
+          id,
+          toolError({
+            text: `Unknown guide "${topic}". Available guides: ${ids || "none"}.`,
+          }),
+        ),
+      );
+    }
+    return jsonResponse(
+      rpcResult(id, {
+        content: [
+          { type: "text", text: `## ${section.title}\n${section.body}` },
+        ],
+        isError: false,
+      }),
+    );
+  };
+
+  /**
+   * `ai_callTool` / `ai_callWriteTool`: unwrap the target and re-enter the
+   * normal `tools/call` path for it, so every gate applies exactly as for a
+   * direct call. Each gateway only calls tools of its own kind, so a client
+   * that auto-approves the read gateway can never apply a change through it.
+   */
+  const handleGatewayCall = async ({
+    id,
+    gateway,
+    args,
+    principal,
+    bearerToken,
+    toolset,
+  }: {
+    id: JsonRpcId;
+    gateway: typeof CALL_TOOL_NAME | typeof CALL_WRITE_TOOL_NAME;
+    args: Record<string, unknown>;
+    principal: AuthUser;
+    bearerToken: string;
+    toolset: McpToolset;
+  }): Promise<Response> => {
+    const validated = validateToolInput({
+      schema: CallToolInputSchema,
+      input: args,
+    });
+    if (!validated.success) {
+      return jsonResponse(
+        rpcResult(
+          id,
+          toolError({
+            text: formatIssues({ toolName: gateway, issues: validated.issues }),
+          }),
+        ),
+      );
+    }
+    // Re-parse for the typed value (validateToolInput returns `unknown`).
+    const call = CallToolInputSchema.parse(validated.data);
+    const targetName = registry.resolveName(call.name) ?? call.name;
+    const target = registry.getTool(targetName);
+    if (!target) {
+      return jsonResponse(
+        rpcResult(
+          id,
+          toolError({
+            text: `Unknown tool "${call.name}". Find the right tool with ${FIND_TOOLS_TOOL_NAME} and pass its exact name.`,
+          }),
+        ),
+      );
+    }
+    const isRead = target.effect === "read";
+    if (gateway === CALL_TOOL_NAME && !isRead) {
+      return jsonResponse(
+        rpcResult(
+          id,
+          toolError({
+            text: `"${targetName}" changes data. Call it through ${CALL_WRITE_TOOL_NAME}.`,
+          }),
+        ),
+      );
+    }
+    if (gateway === CALL_WRITE_TOOL_NAME && isRead) {
+      return jsonResponse(
+        rpcResult(
+          id,
+          toolError({
+            text: `"${targetName}" only reads data. Call it through ${CALL_TOOL_NAME}.`,
+          }),
+        ),
+      );
+    }
+    return handleToolsCall({
+      id,
+      params: { name: targetName, arguments: call.arguments },
+      principal,
+      bearerToken,
+      toolset,
+    });
+  };
+
   const handleToolsCall = async ({
     id,
     params,
     principal,
     bearerToken,
+    toolset,
   }: {
     id: JsonRpcId;
     params: Record<string, unknown> | undefined;
     principal: AuthUser;
     bearerToken: string;
+    toolset: McpToolset;
   }): Promise<Response> => {
     const name = params?.name;
     if (typeof name !== "string") {
       return jsonResponse(
         rpcError(id, RPC_INVALID_PARAMS, "Invalid params: missing tool name"),
       );
+    }
+    // MCP-only meta tools, answered by the server itself (see meta-tools.ts).
+    const metaArgs = isPlainObject(params?.arguments) ? params.arguments : {};
+    if (name === GET_GUIDANCE_TOOL_NAME) {
+      return handleGetGuidance({ id, args: metaArgs, principal });
+    }
+    if (name === CALL_TOOL_NAME || name === CALL_WRITE_TOOL_NAME) {
+      return handleGatewayCall({
+        id,
+        gateway: name,
+        args: metaArgs,
+        principal,
+        bearerToken,
+        toolset,
+      });
     }
     const tool = registry.getTool(name);
     if (!tool) {
@@ -457,7 +660,7 @@ export function createMcpRequestHandler({
 
     try {
       if (tool.effect === "read") {
-        const { output, modelOutput } = await executor.execute({
+        const { modelOutput } = await executor.execute({
           tool,
           input: args,
           principal,
@@ -478,10 +681,15 @@ export function createMcpRequestHandler({
             content: [
               {
                 type: "text",
-                text: wrapUntrustedData({ source: name, data: modelOutput }),
+                text: wrapUntrustedData({
+                  source: name,
+                  data:
+                    toolset === "compact" && name === FIND_TOOLS_TOOL_NAME
+                      ? withInputSchemas({ output: modelOutput, registry })
+                      : modelOutput,
+                }),
               },
             ],
-            ...structuredContentFor({ tool, output }),
             isError: false,
           }),
         );
@@ -519,7 +727,6 @@ export function createMcpRequestHandler({
                 wrapUntrustedData({ source: name, data: clamped }),
             },
           ],
-          ...structuredContentFor({ tool, output: applied.result }),
           isError: false,
         }),
       );
@@ -557,6 +764,7 @@ export function createMcpRequestHandler({
     }
 
     const bearerToken = opaqueBearerToken(req);
+    const toolset = resolveMcpToolset({ url: req.url });
     const principal: AuthUser | undefined = await auth.authenticate(req);
 
     let payload: JsonRpcRequest;
@@ -586,10 +794,10 @@ export function createMcpRequestHandler({
         const principalTools = listableTools({ principal, policy });
         const instructions = buildMcpInstructions({
           availableNames: new Set(principalTools.map((tool) => tool.name)),
-          guidanceSections:
-            getGuidanceSections?.({ principalTools }) ?? [],
+          guidanceSections: guidanceFor({ principalTools }),
           resolveName: (name) => registry.resolveName(name),
           writeTools: policy,
+          toolset,
         });
         return jsonResponse(
           rpcResult(id, {
@@ -615,13 +823,13 @@ export function createMcpRequestHandler({
         const policy = await readPolicy();
         try {
           const { page, nextCursor } = paginated({
-            items: listableTools({ principal, policy }),
-            getKey: (tool) => tool.name,
+            items: listedDescriptors({ principal, policy, toolset }),
+            getKey: (descriptor) => descriptor.name,
             params,
           });
           return jsonResponse(
             rpcResult(id, {
-              tools: page.map((tool) => describeMcpTool({ tool })),
+              tools: page,
               ...(nextCursor ? { nextCursor } : {}),
             }),
           );
@@ -637,7 +845,13 @@ export function createMcpRequestHandler({
 
       case "tools/call": {
         if (!bearerToken) return unauthorized(id);
-        return handleToolsCall({ id, params, principal, bearerToken });
+        return handleToolsCall({
+          id,
+          params,
+          principal,
+          bearerToken,
+          toolset,
+        });
       }
 
       case "prompts/list": {

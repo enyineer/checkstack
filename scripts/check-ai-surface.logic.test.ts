@@ -8,6 +8,8 @@ import {
   checkDefaultAliases,
   checkPlaceholders,
   checkProviderSafeNames,
+  checkReservedNames,
+  checkInstructionsLength,
   checkSchemaDescriptions,
   collectSchemaDescriptions,
   checkToolSchemas,
@@ -21,6 +23,41 @@ const known = new Map([
   ["healthcheck.getConfigurations", "healthcheck_status"],
 ]);
 const resolveName = (name: string) => known.get(name);
+
+describe("checkInstructionsLength", () => {
+  test("flags instructions over the client cutoff", () => {
+    const problems = checkInstructionsLength({
+      source: "MCP instructions",
+      text: "x".repeat(11),
+      maxChars: 10,
+    });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.kind).toBe("instructions-length");
+  });
+
+  test("passes at or under the cutoff", () => {
+    expect(
+      checkInstructionsLength({ source: "s", text: "x".repeat(10), maxChars: 10 }),
+    ).toEqual([]);
+  });
+});
+
+describe("checkReservedNames", () => {
+  test("flags a tool or alias that takes a reserved MCP meta-tool name", () => {
+    const problems = checkReservedNames({
+      names: ["incident_list", "ai_callTool"],
+      reserved: ["ai_callTool", "ai_getGuidance"],
+    });
+    expect(problems.map((p) => p.subject)).toEqual(["ai_callTool"]);
+    expect(problems[0]?.kind).toBe("tool-name");
+  });
+
+  test("passes when no name is reserved", () => {
+    expect(
+      checkReservedNames({ names: ["incident_list"], reserved: ["ai_callTool"] }),
+    ).toEqual([]);
+  });
+});
 
 describe("checkProviderSafeNames", () => {
   test("accepts safe unique names", () => {
