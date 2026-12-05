@@ -100,11 +100,12 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
         <Breadcrumb items={breadcrumbs} onNavigate={onBreadcrumbNavigate} />
       )}
       <AuroraIconGradientDefs />
-      <div className="flex flex-col items-center justify-between gap-3 md:flex-row">
-        {/* `md:min-w-0 md:flex-1` lets a long subtitle WRAP inside the available
-            width instead of running under the actions; the actions get
-            `shrink-0` so they keep their size beside it. */}
-        <div className="space-y-1 md:min-w-0 md:flex-1">
+      <div className="flex flex-col items-center justify-between gap-3 md:flex-row md:flex-wrap">
+        {/* The title block grows into the free width but keeps at least 16rem,
+            so a long subtitle wraps inside it instead of running under the
+            actions. When the actions do not fit beside that, the row wraps and
+            they move to their own line rather than squeezing the title. */}
+        <div className="space-y-1 md:min-w-64 md:flex-1">
           <div className="flex items-center gap-3">
             {/* Signature aurora moment: the page icon's strokes ride the
                 teal->violet->magenta gradient (see AuroraIconGradientDefs),
@@ -115,7 +116,11 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
           {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
         </div>
         {actions && (
-          <div className="flex shrink-0 items-center space-x-2">{actions}</div>
+          // `max-w-full` + `flex-wrap`: a toolbar wider than the page wraps
+          // its buttons instead of overflowing.
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
+            {actions}
+          </div>
         )}
       </div>
       {/* Aurora hairline anchors the header band and adds quiet depth. */}
