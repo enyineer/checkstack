@@ -1,4 +1,4 @@
-import { createRoutes } from "@checkstack/common";
+import { createRoutes, resolveRoute } from "@checkstack/common";
 
 /**
  * Route definitions for the auth plugin.
@@ -23,3 +23,20 @@ export const authRoutes = createRoutes("auth", {
    */
   oauthConsent: "/oauth-consent",
 });
+
+/**
+ * Query parameter of the sign-in page naming the same-origin path to open after
+ * signing in, e.g. `/auth/login?returnTo=/dashboards/abc`.
+ */
+export const AUTH_RETURN_TO_PARAM = "returnTo";
+
+/** The sign-in page path that returns to `returnPath` after signing in. */
+export function signInPathReturningTo({
+  returnPath,
+}: {
+  returnPath: string;
+}): string {
+  return `${resolveRoute(authRoutes.routes.login)}?${new URLSearchParams({
+    [AUTH_RETURN_TO_PARAM]: returnPath,
+  })}`;
+}

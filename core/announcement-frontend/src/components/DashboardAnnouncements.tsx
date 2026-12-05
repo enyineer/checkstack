@@ -58,7 +58,7 @@ function AnnouncementCard({ announcement }: { announcement: Announcement }) {
   return (
     <div
       className={cn(
-        "group relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
+        "group relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 @container bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
         !isLowPower &&
           "transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl",
       )}
@@ -81,7 +81,7 @@ function AnnouncementCard({ announcement }: { announcement: Announcement }) {
         </span>
         <span
           className={cn(
-            "hidden shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium sm:inline-flex",
+            "hidden shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium @sm:inline-flex",
             styles.pill,
           )}
         >

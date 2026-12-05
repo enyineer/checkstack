@@ -1,0 +1,65 @@
+import type { AiGuidanceSection } from "@checkstack/ai-backend";
+
+/**
+ * How to build a good dashboard: the discover -> draft -> propose tool chain
+ * and the layout conventions the UI follows. Contributed through
+ * `aiGuidanceExtensionPoint`, so it is in the chat / headless prompt and the
+ * MCP instructions only for principals who can use the dashboard tools.
+ */
+export const DASHBOARD_BUILDING_INSTRUCTION =
+  "To build or change a dashboard, discover first, then draft, then propose. " +
+  "1) Discover: call {{tool:dashboards.getBuildingBlocks}} for the panel types, " +
+  "data sources (with their query fields and example queries) and widgets. " +
+  "Resolve the system with {{tool:catalog.listSystems}}, then find what it " +
+  "actually has: checks via {{tool:healthcheck.listSystemChecks}}, metric " +
+  "streams via {{tool:metricstream.listStreamsForSystem}} and metric names via " +
+  "{{tool:metricstream.listMetricNames}}, log streams via " +
+  "{{tool:logstream.listStreamsForSystem}}, trace streams via " +
+  "{{tool:tracestream.listStreamsForSystem}}, and SLOs via " +
+  "{{tool:slo.getObjectivesForSystem}}. Only chart what exists; never invent " +
+  "ids or metric names. " +
+  "2) Draft a layout a person can scan top to bottom: a row of 3-4 Stat panels " +
+  "(w 6, h 5) with the headline numbers first (status, availability, latency, " +
+  "error count), then the trends as Time series panels in pairs (w 12, h 8), " +
+  "then details such as logs (w 24) or tables. Group related panels under a " +
+  'Section header panel ("dashboards.section", w 24, h 2, the title is the ' +
+  "heading). Give every panel a short title that says what it shows, set " +
+  'units (ms, percent) and use style "bars" for counts and "line" for ' +
+  "measurements. Prefer fewer, meaningful panels over one per metric. Panels " +
+  "sit on a 24-column grid, must not overlap and must fit (x + w <= 24). " +
+  "3) Propose with {{tool:dashboards.propose}}. It validates the draft and " +
+  "returns every problem at once; fix them all and propose again. The " +
+  "operator reviews a layout picture and approves. " +
+  "4) Check your work. The applied result (and {{tool:dashboards.inspect}} for any " +
+  "dashboard) has a text picture of the layout and the URL to open it. If you have " +
+  "browser tools and can see images, open the URL, take a screenshot once the " +
+  "panels have loaded and fix what looks wrong: empty or erroring panels, unreadable " +
+  "or cramped panels, ragged rows. When the browser is not signed in, open the " +
+  "returned signInUrl and ask the user to sign in there themselves; never ask for or " +
+  "type their password. " +
+  "To edit a dashboard, find it with {{tool:dashboards.listDashboards}}, read " +
+  "it with {{tool:dashboards.getDashboard}}, change the panel list and pass " +
+  "dashboardId with the complete new panel list, keeping the ids of panels you " +
+  "did not change. A system dashboard sets systemId once; a global or home " +
+  "dashboard omits it and sets systemId on each query, and may use widgets " +
+  "(type dashboards.widget). To make a dashboard the start page use " +
+  "{{tool:dashboards.setMyHomeDashboard}} (just for the operator) or " +
+  "{{tool:dashboards.setGlobalHomeDashboard}} (for everyone).";
+
+/** The tools whose availability makes the dashboard playbook relevant. */
+export const DASHBOARD_BUILDING_TOOLS = [
+  "dashboards.propose",
+  "dashboards.getBuildingBlocks",
+];
+
+/** Guidance sections the dashboards plugin contributes. */
+export function buildDashboardsGuidance(): AiGuidanceSection[] {
+  return [
+    {
+      id: "building-dashboards",
+      title: "Building dashboards",
+      body: DASHBOARD_BUILDING_INSTRUCTION,
+      tools: DASHBOARD_BUILDING_TOOLS,
+    },
+  ];
+}

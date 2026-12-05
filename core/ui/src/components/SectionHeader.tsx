@@ -20,16 +20,18 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 mb-6",
+        // Wraps the actions under the title when space runs out (e.g. a
+        // narrow dashboard widget) instead of squeezing the title.
+        "flex flex-wrap items-center gap-x-3 gap-y-1 mb-6",
         actions && "justify-between",
         className,
       )}
       {...props}
     >
-      <div className="flex items-center gap-2">
-        {icon && <div className="text-primary">{icon}</div>}
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+      <div className="flex min-w-0 items-center gap-2">
+        {icon && <div className="shrink-0 text-primary">{icon}</div>}
+        <div className="min-w-0">
+          <h2 className="truncate text-xl font-semibold tracking-tight text-foreground">
             {title}
           </h2>
           {description && (

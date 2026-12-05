@@ -63,6 +63,12 @@ interface PageHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
   title: string;
   subtitle?: string;
   icon: LucideIcon;
+  /**
+   * Shown in place of the icon when set, e.g. a user's avatar on their
+   * profile. Keep it about the icon's size (2.5rem at most) so the title row
+   * keeps its height. `icon` is still required as the fallback.
+   */
+  leading?: React.ReactNode;
   actions?: React.ReactNode;
   /**
    * Optional breadcrumb trail rendered above the title. Opt-in: pages without
@@ -81,6 +87,7 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
       title,
       subtitle,
       icon: Icon,
+      leading,
       actions,
       breadcrumbs,
       onBreadcrumbNavigate,
@@ -100,22 +107,30 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
         <Breadcrumb items={breadcrumbs} onNavigate={onBreadcrumbNavigate} />
       )}
       <AuroraIconGradientDefs />
-      <div className="flex flex-col items-center justify-between gap-3 md:flex-row">
-        {/* `md:min-w-0 md:flex-1` lets a long subtitle WRAP inside the available
-            width instead of running under the actions; the actions get
-            `shrink-0` so they keep their size beside it. */}
-        <div className="space-y-1 md:min-w-0 md:flex-1">
+      <div className="flex flex-col items-start justify-between gap-3 md:flex-row md:flex-wrap md:items-center">
+        {/* The title block grows into the free width but keeps at least 16rem,
+            so a long subtitle wraps inside it instead of running under the
+            actions. When the actions do not fit beside that, the row wraps and
+            they move to their own line rather than squeezing the title. */}
+        <div className="space-y-1 md:min-w-64 md:flex-1">
           <div className="flex items-center gap-3">
             {/* Signature aurora moment: the page icon's strokes ride the
                 teal->violet->magenta gradient (see AuroraIconGradientDefs),
                 with no chip behind it. */}
-            <Icon className="aurora-icon-stroke size-7 shrink-0" />
-            <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+            {leading ?? <Icon className="aurora-icon-stroke size-7 shrink-0" />}
+            <h2 className="min-w-0 break-words text-2xl font-bold tracking-tight">{title}</h2>
           </div>
           {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
         </div>
         {actions && (
-          <div className="flex shrink-0 items-center space-x-2">{actions}</div>
+          // `max-w-full` + `flex-wrap`: a toolbar wider than the page wraps
+          // its buttons instead of overflowing. Pages usually pass their
+          // buttons inside their own `<div className="flex ...">`; the
+          // `[&>div]:flex-wrap` makes that wrapper wrap too, so no page has
+          // to remember it for the header to work on a phone.
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 [&>div]:flex-wrap">
+            {actions}
+          </div>
         )}
       </div>
       {/* Aurora hairline anchors the header band and adds quiet depth. */}

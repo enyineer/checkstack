@@ -1,3 +1,4 @@
+import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
 import {
   createBackendPlugin,
   coreServices,
@@ -15,6 +16,7 @@ import { aiToolExtensionPoint } from "@checkstack/ai-backend";
 import {
   pluginMetadata,
   logstreamAccessRules,
+  logsDataSourceSpec,
 } from "@checkstack/logstream-common";
 import { createSetPatternMutedTool } from "./ai/set-pattern-muted-tool";
 import { eq, inArray } from "drizzle-orm";
@@ -41,6 +43,10 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Describe this plugin's dashboard building blocks to AI agents.
+    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
+    dashboardBlocks.registerDataSource(logsDataSourceSpec, pluginMetadata);
+
     env.registerAccessRules(logstreamAccessRules);
 
     // Contribute the SYSLOG listener source type to the telemetry platform

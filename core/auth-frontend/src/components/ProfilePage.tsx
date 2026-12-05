@@ -29,18 +29,25 @@ import {
   usePerformance,
   cn,
   useInitOnceForKey,
+  PageLayout,
 } from "@checkstack/ui";
 import { deriveInitial } from "./identity.logic";
 import { useSessionContext } from "../lib/SessionProvider";
 import { MySessionsCard } from "./sessions/MySessionsCard";
 import { ConnectAiAgentCard } from "./ConnectAiAgentCard";
 
+/** The shared page header; the loaded page swaps the icon for the avatar. */
+const PAGE_HEADER = {
+  title: "Profile",
+  subtitle: "Manage your account settings",
+  icon: User,
+} as const;
+
 /**
  * One column for the whole page: a header, then every section as a plain card
  * of the same width and header style (account details, connect an AI agent,
  * sessions). Top-aligned so the stack scrolls normally however tall it grows.
  */
-const PAGE_CLASS = "mx-auto flex w-full max-w-2xl flex-col gap-6 py-8";
 
 export const ProfilePage = () => {
   const navigate = useNavigate();
@@ -131,7 +138,7 @@ export const ProfilePage = () => {
   // guest before the login redirect above kicks in).
   if (sessionPending || !isAuthenticated || loadingProfile) {
     return (
-      <div className={PAGE_CLASS}>
+      <PageLayout {...PAGE_HEADER} maxWidth="2xl">
         <Card className="w-full bg-card">
           <CardContent className="pt-6">
             <div className="space-y-4">
@@ -156,26 +163,23 @@ export const ProfilePage = () => {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </PageLayout>
     );
   }
 
   return (
-    <div className={PAGE_CLASS}>
-      <header className="flex items-center gap-4">
+    <PageLayout
+      {...PAGE_HEADER}
+      maxWidth="2xl"
+      leading={
         <span
-          className="grid size-12 shrink-0 place-items-center rounded-full bg-surface-inset text-base font-semibold text-muted-foreground"
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-inset text-base font-semibold text-muted-foreground"
           aria-hidden
         >
           {deriveInitial({ name, email })}
         </span>
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight">Profile</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage your account settings
-          </p>
-        </div>
-      </header>
+      }
+    >
       <Card className="w-full bg-card">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -277,6 +281,6 @@ export const ProfilePage = () => {
       </Card>
       <ConnectAiAgentCard />
       <MySessionsCard />
-    </div>
+    </PageLayout>
   );
 };

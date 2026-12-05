@@ -54,7 +54,7 @@ export const TipBanner: React.FC<TipBannerProps> = ({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 p-[var(--d-pad)] transition-colors hover:border-warning/40",
+        "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 p-[var(--d-pad)] transition-colors hover:border-warning/40 @container",
         isLowPower
           ? "bg-surface-2"
           : "bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
@@ -68,10 +68,10 @@ export const TipBanner: React.FC<TipBannerProps> = ({
         className="absolute inset-y-0 left-0 w-1 bg-warning"
       />
       <div className="flex items-start gap-3 pl-2">
-        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-warning/10 text-warning">
+        <span className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-warning/10 text-warning @xs:inline-flex">
           {icon ?? <Lightbulb className="size-5" />}
         </span>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">{title}</p>
           {description && (
             <div className="mt-1 text-sm leading-relaxed text-muted-foreground">
@@ -95,7 +95,7 @@ export const TipBanner: React.FC<TipBannerProps> = ({
                 <span />
               )}
               {actionHint && (
-                <div className="ml-auto text-xs text-muted-foreground sm:text-right">
+                <div className="text-xs text-muted-foreground @md:ml-auto @md:text-right">
                   {actionHint}
                 </div>
               )}

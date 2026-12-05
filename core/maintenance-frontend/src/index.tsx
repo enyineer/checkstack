@@ -7,7 +7,7 @@ import {
   NavbarRightSlot,
   NavGroups,
 } from "@checkstack/frontend-api";
-import { Wrench } from "lucide-react";
+import { CalendarClock, Wrench } from "lucide-react";
 import {
   maintenanceRoutes,
   pluginMetadata,
@@ -124,7 +124,13 @@ export default createFrontendPlugin({
       // bundle; renders nothing when there is nothing upcoming.
       id: "maintenance.dashboard.upcoming",
       slot: DashboardSlot,
-      metadata: { priority: 20 },
+      metadata: {
+        priority: 20,
+        title: "Upcoming maintenance",
+        description: "Scheduled maintenance windows coming up",
+        icon: CalendarClock,
+        defaultSize: { w: 24, h: 6 },
+      },
       load: () =>
         import("./components/DashboardUpcomingMaintenances").then((m) => ({
           default:

@@ -36,6 +36,7 @@
     "@checkstack/cache-utils": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/dashboards-backend": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/ingest-utils": "workspace:*",
     "@checkstack/logstream-common": "workspace:*",

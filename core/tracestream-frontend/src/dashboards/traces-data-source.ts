@@ -1,0 +1,25 @@
+import { Waypoints } from "lucide-react";
+import { tracesDataSourceSpec } from "@checkstack/tracestream-common";
+import { defineDashboardDataSource } from "@checkstack/dashboards-common";
+import {
+  defaultTracesQuery,
+  describeTracesQuery,
+  type TracesQuery,
+} from "./traces-data-source.logic";
+import { useTracesQueryData } from "./useTracesQueryData";
+
+/**
+ * `tracestream.traces` - span throughput, errors, error rate, latency and the
+ * trace list of a trace stream linked to the dashboard's system.
+ */
+export const tracesDashboardDataSource = defineDashboardDataSource<TracesQuery>({
+  spec: tracesDataSourceSpec,
+  icon: Waypoints,
+  defaultQuery: () => defaultTracesQuery(),
+  describeQuery: (query) => describeTracesQuery({ query }),
+  useQueryData: useTracesQueryData,
+  loadEditor: () =>
+    import("./TracesQueryEditor").then((m) => ({
+      default: m.TracesQueryEditor,
+    })),
+});

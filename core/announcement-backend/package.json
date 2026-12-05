@@ -14,18 +14,19 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@checkstack/announcement-common": "workspace:*",
+    "@checkstack/auth-backend": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",
-    "@checkstack/announcement-common": "workspace:*",
-    "@checkstack/auth-backend": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/dashboards-backend": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/status-page-backend": "workspace:*",
+    "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",
-    "zod": "^4.2.1",
-    "@orpc/server": "1.15.0"
+    "zod": "^4.2.1"
   },
   "devDependencies": {
     "@checkstack/drizzle-helper": "workspace:*",

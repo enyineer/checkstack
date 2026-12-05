@@ -6,6 +6,10 @@ export * from "./sessions";
 export * from "./plugin-metadata";
 export * from "./schemas";
 export * from "./bind-authority";
-export { authRoutes } from "./routes";
+export {
+  authRoutes,
+  AUTH_RETURN_TO_PARAM,
+  signInPathReturningTo,
+} from "./routes";
 export * from "./automation-options-resolvers";
 export * from "./ai-projections";

@@ -17,6 +17,9 @@
       "path": "../dashboard-frontend"
     },
     {
+      "path": "../dashboards-common"
+    },
+    {
       "path": "../dependency-common"
     },
     {

@@ -1,0 +1,261 @@
+---
+title: Dashboard data sources and visualizations
+description: How the dashboards plugin is built and how your plugin contributes a data source, visualization or widget to dashboards.
+---
+
+Dashboards are extended entirely through two frontend slots in `@checkstack/dashboards-common`: a **data source** slot (where panel data comes from) and a **visualization** slot (how a panel draws it). The dashboards plugin owns neither your data nor your charts, so a domain plugin adds both without the dashboards plugin importing it, keeping dependencies pointed from the specific plugin to the general one (see [packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/)).
+
+## Architecture
+
+- `@checkstack/dashboards-backend` stores dashboard **layouts only** (`plugin_dashboards.dashboards`: title, tags, panels, settings and visibility). It never queries domain data. Home-dashboard choices live in `plugin_dashboards.home_dashboards`, keyed `global` or `user:<id>`, and cascade when a dashboard is deleted.
+- Panel data is fetched **in the browser**, by the contributing plugin's own RPC client. Queries therefore run with the viewing user's permissions, through the same authorization as the plugin's own pages.
+- Built-in visualizations (time series, stat, gauge, bar gauge, table, logs, status, text) register through the same slot third-party plugins use.
+- A dashboard either belongs to a catalog system or is **global** (`systemId: null`). The backend deletes a system's dashboards when the system is deleted (an `onEntityChanged` subscription on the catalog system entity).
+- On a global dashboard each query names its own system (`PanelQuery.systemId`). The panel resolves the query context's `systemId` from the query first, then the dashboard, so data sources keep receiving one system id.
+- The start page is a dashboard too: the plugin fills `HomePageSlot` and renders the caller's home dashboard, or the built-in layout made of widgets (see below).
+
+## Widgets
+
+Every `DashboardSlot` section (the start page's welcome, system health, announcements, upcoming maintenance, recent activity, and any section your plugin adds) is also a **widget**: a panel of type `dashboards.widget` with `options.widgetId` set to the slot extension id. Widgets take no queries and load their own data. Describe your section with `title`, `description`, `icon` and `defaultSize` in its `DashboardSlot` metadata to label it in the widget picker (see [extension points](/checkstack/developer-guide/frontend/extension-points/)).
+
+In view mode a widget is chromeless. Its height is `options.height`: `auto` (the default) sizes the cell to the content, keeping side-by-side panels aligned row by row, and a widget that renders nothing takes no space; `fixed` keeps the height the user resized it to and scrolls inside. Resizing a widget's height in edit mode switches it to `fixed`; the **Fit** / **Fixed** toggle in its edit header switches back. In edit mode it is a dashed card with a drag handle at its stored size. Widgets can be resized down to 4 of the 24 columns.
+
+### Make your widget responsive
+
+A widget can be placed at any width, from the full page down to a sixth of it, so lay it out for **its own width, not the window's**. The widget cell is a CSS size container, and the [`@tailwindcss/container-queries`](https://github.com/tailwindlabs/tailwindcss-container-queries) plugin is part of the shared Tailwind preset. Use container variants (`@sm:`, `@md:`, `@2xl:`, ...) instead of viewport breakpoints (`sm:`, `md:`). Mark your section's root as a container too, so it also adapts outside a dashboard:
+
+```tsx
+export const MySection: React.FC = () => (
+  <section className="@container">
+    <SectionHeader title="Queues" />
+    {/* One column in a narrow widget, two from 42rem of widget width. */}
+    <div className="grid gap-[var(--d-gap)] @2xl:grid-cols-2">{cards}</div>
+  </section>
+);
+```
+
+Let long titles truncate (`min-w-0 truncate`), let action rows wrap (`flex-wrap`), and hide decorative icons below a container size (`hidden @[16rem]:flex`). `SectionHeader` and `TerminalFeed` from `@checkstack/ui` already do this.
+
+## Who can view a dashboard
+
+Visibility is decided by one pure function, `canViewDashboard`, pinned by `read-access.test.ts`:
+
+| `visibility` | Who can view, besides teams with a grant and global managers |
+|--------------|-------------------------------------------------------------|
+| `team` | Nobody else |
+| `authenticated` | Signed-in users with `dashboards.dashboard.read` |
+| `roles` | Signed-in users with the read rule and one of `visibleRoleIds` |
+| `public` | Everyone above, plus visitors who are not signed in (needs `dashboards.published.read` on the anonymous role, granted by default) |
+
+`filterDashboardsForCaller` applies it to every read (`listDashboards`, `listDashboardsForSystem`, `getDashboard`, `getHomeDashboard`) and additionally requires read access to the dashboard's system, if it has one. Public dashboards are served to anonymous visitors by `getPublishedDashboard` at `/dashboards/public/<id>`, without the app chrome. Panels still load with the viewer's own permissions, so an anonymous visitor only sees panel data the anonymous role may read.
+
+## Data frames
+
+Data sources return **frames**, and visualizations consume them. There are three frame kinds:
+
+```ts
+interface TimeSeriesFrame {
+  kind: "timeseries";
+  series: Array<{
+    id: string;
+    name: string;
+    unit?: DashboardUnit; // "ms", "percent", "bytes", "reqps", ...
+    points: Array<{ t: number; v: number | null }>; // epoch ms; null = gap
+  }>;
+}
+
+interface TableFrame {
+  kind: "table";
+  columns: Array<{ key: string; label: string; type: "string" | "number" | "time" | "status"; unit?: DashboardUnit }>;
+  rows: Array<Record<string, string | number | null>>;
+}
+
+interface LogsFrame {
+  kind: "logs";
+  entries: Array<{ id: string; ts: number; level: LogLevel; message: string; attributes?: Record<string, string>; traceId?: string }>;
+}
+```
+
+A `status` column holds `"healthy" | "degraded" | "unhealthy" | "unknown" | "maintenance"`; the Status visualization renders it as health tiles. Pure helpers such as `reduceSeries`, `framesToTable` and `applyLegend` are exported for reuse.
+
+## Contributing a data source
+
+A data source has two halves:
+
+- A **spec** in your `*-common` package: id, label, description, the frames it produces, the zod query schema and an AI guide. The frontend renders from it, and your backend registers the same object so AI agents can discover and validate it (see [AI agents](#ai-agents)).
+- The **frontend part**: a React hook that runs the query and a query editor.
+
+```ts
+// foo-common/src/dashboard-data-source.ts
+import { z } from "zod";
+import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
+import { pluginMetadata } from "./plugin-metadata";
+
+export const FooQuerySchema = z.object({
+  queueId: z.string().default(""),
+  metric: z.enum(["depth", "age"]).default("depth"),
+});
+export type FooQuery = z.infer<typeof FooQuerySchema>;
+
+export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
+  pluginMetadata,
+  id: "queues", // stored as "foo.queues"
+  label: "Queues",
+  description: "Queue depth and message age",
+  produces: ["timeseries"],
+  querySchema: FooQuerySchema,
+  requiredFields: ["queueId"],
+  ai: {
+    useFor: "Backlog of a message queue over time.",
+    howToFill: "queueId: from {{tool:foo.listQueues}}. metric: depth (messages) or age (seconds).",
+    exampleQuery: { queueId: "<queue id>", metric: "depth" },
+    visualizations: ["dashboards.timeseries", "dashboards.stat"],
+  },
+});
+```
+
+Put the result of `defineDashboardDataSource` in your frontend plugin's `extensions`:
+
+```ts
+import { defineDashboardDataSource } from "@checkstack/dashboards-common";
+import { fooDataSourceSpec, type FooQuery } from "@checkstack/foo-common";
+
+// Pass `FooQuery` explicitly: a schema with .default()s does not infer it.
+export const fooDataSource = defineDashboardDataSource<FooQuery>({
+  spec: fooDataSourceSpec,
+  icon: ListOrdered,
+  defaultQuery: () => ({ queueId: "", metric: "depth" }),
+  describeQuery: (q) => `${q.metric} of ${q.queueId || "all queues"}`,
+  useQueryData: useFooQueryData,
+  loadEditor: () => import("./FooQueryEditor").then((m) => ({ default: m.FooQueryEditor })),
+});
+```
+
+The hook receives the parsed query, a context and an `enabled` flag:
+
+```ts
+import { keepPreviousData } from "@tanstack/react-query";
+import { usePluginClient } from "@checkstack/frontend-api";
+import type { DataSourceUseQueryDataArgs, DataSourceQueryResult } from "@checkstack/dashboards-common";
+
+export function useFooQueryData({ query, context, enabled }: DataSourceUseQueryDataArgs<FooQuery>): DataSourceQueryResult {
+  const client = usePluginClient(FooApi);
+  const { data, isLoading, error } = client.getQueueHistory.useQuery(
+    {
+      systemId: context.systemId,
+      queueId: query.queueId,
+      from: context.timeRange.from,
+      to: context.timeRange.to,
+      maxPoints: context.maxDataPoints,
+    },
+    { enabled: enabled && query.queueId !== "", placeholderData: keepPreviousData },
+  );
+  return {
+    frames: data ? [toFrame({ data, metric: query.metric })] : [],
+    isLoading,
+    error: error?.message ?? null,
+  };
+}
+```
+
+Rules for data sources:
+
+- **Always use your plugin's own client** (`usePluginClient`). Never call a privileged or service path: the panel must show only what the viewer may read.
+- **Respect `enabled`.** It is false for hidden queries and for panels not yet scrolled into view.
+- **Use the context.** `timeRange` is shared by every panel and changes on refresh; `maxDataPoints` scales with panel width, so pick your bucket size from it.
+- **Keep transforms pure** (a `*.logic.ts` with tests) and the hook thin.
+- **Scope pickers to `systemId`.** The query editor receives `{ systemId, query, onChange }`; offer only the streams or checks linked to that system.
+- For fan-out (one call per selected item), use `useQueries` with a query key under your plugin id, for example `[["foo"], "dashboards", ...]`, so your plugin's mutations still invalidate it.
+
+## Contributing a visualization
+
+A visualization is a component that receives frames, its options, and its pixel size:
+
+```tsx
+import { defineDashboardVisualization } from "@checkstack/dashboards-common";
+import { Network } from "lucide-react";
+
+export const topologyVisualization = defineDashboardVisualization({
+  pluginMetadata,
+  id: "topology", // panel type "foo.topology"
+  label: "Topology",
+  description: "Queues and consumers as a graph",
+  icon: Network,
+  acceptsQueries: true,
+  accepts: ["table"],
+  defaultOptions: { direction: "LR" },
+  defaultSize: { w: 12, h: 10 },
+  OptionsEditor: TopologyOptionsEditor, // { options, onChange }
+  load: () => import("./TopologyViz").then((m) => ({ default: m.TopologyViz })),
+});
+```
+
+The component gets `VisualizationProps`: `{ frames, options, width, height, timeRange, onTimeRangeChange?, title?, description? }`. `title` and `description` are the panel's own, for visualizations that draw them themselves.
+
+Two optional metadata fields shape the panel around it:
+
+- `minSize: { w, h }`: the smallest grid size it can be resized to (default 2 x 2).
+- `chrome: "none"`: render without the bordered card and title header, straight onto the dashboard. Use it for layout elements; the built-in **Section header** (`dashboards.section`) and **Divider** (`dashboards.divider`) do, drawing the panel title themselves. In edit mode a chromeless panel gets a dashed outline and is dragged by its whole body. The panel editor only swaps a chromeless visualization with other chromeless ones. Call `onTimeRangeChange` to let the user zoom the dashboard from your chart. Parse `options` with a zod schema whose fields all have defaults, so old or partial panels keep rendering.
+
+Visualizations must follow the [performance rules](/checkstack/developer-guide/frontend/performance/): check `usePerformance().isLowPower` and drop animations and transitions when it is true. Use the theme tokens (`hsl(var(--chart-1))` and friends) rather than fixed colors.
+
+## AI agents
+
+The chat assistant and MCP clients build dashboards with the same building blocks as the UI, through three pieces dashboards-backend owns:
+
+- `dashboards.getBuildingBlocks` (read) returns the grid rules, every visualization with its options as JSON Schema, every registered data source with its query JSON Schema, example query and how to find its ids, and the widgets.
+- `dashboards.propose` (mutate) takes a whole draft. Its dry run validates panel types, options, queries (required fields, unknown fields), widget ids, the 24-column grid and overlaps, and returns every problem at once; a valid draft comes back with a text picture of the layout for the confirm card. With `dashboardId` it edits that dashboard and returns a per-panel diff. `createDashboard` and `updateDashboard` are `coveredBy` it, so agents always go through validation.
+- `dashboards.inspect` (read) returns a text picture of a dashboard's layout, its `viewUrl`, a `signInUrl` and, for public dashboards, a `publicUrl`. The applied result of `dashboards.propose` carries the same links, so an agent with browser tools and vision can open the dashboard, screenshot it and fix what looks wrong. There is no server-side rendering.
+- A "Building dashboards" guidance section with the discover, draft, propose, check chain and layout conventions.
+
+Links are built from `BASE_URL`. `signInUrl` is `/auth/login?returnTo=<dashboard path>`: the user signs in in the agent's browser themselves and lands on the dashboard. The sign-in page only follows a same-origin path (`safeReturnPath`), so `returnTo` cannot be used as an open redirect. Agents are told never to ask for or type a password.
+
+Register your data source spec and any widget from your backend's `register()`:
+
+```ts
+import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import { fooDataSourceSpec } from "@checkstack/foo-common";
+
+register(env) {
+  const blocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
+  blocks.registerDataSource(fooDataSourceSpec, pluginMetadata);
+  blocks.registerWidget(
+    { widgetId: "foo.dashboard.queues", title: "Queues", description: "Backlog of every queue", defaultSize: { w: 24, h: 6 } },
+    pluginMetadata,
+  );
+}
+```
+
+Registration rejects a spec whose example query does not parse or leaves a required field empty, or that recommends an unknown visualization. Test your spec with `checkDataSourceSpec({ spec })` from `@checkstack/dashboards-common`. Write `howToFill` with `{{tool:...}}` placeholders; they are rendered to the tool names clients call.
+
+## Contracts and access
+
+The backend contract (`DashboardsApi`) exposes `listDashboards`, `listDashboardsForSystem`, `getDashboard`, `getPublishedDashboard`, `createDashboard`, `updateDashboard`, `deleteDashboard`, and the home procedures `getHomeDashboard`, `setMyHomeDashboard`, `resetMyHomeDashboard` and `setGlobalHomeDashboard`. Access rules:
+
+| Rule | Default | Grants |
+|------|---------|--------|
+| `dashboards.dashboard.read` | Yes | View dashboards shared with signed-in users or your roles |
+| `dashboards.dashboard.manage` | No | Create, edit and delete any dashboard; set everyone's home dashboard |
+| `dashboards.published.read` | Yes (also anonymous) | View public dashboards without signing in |
+
+`createDashboard` is parent-gated on `catalog.system`: a team that manages the system may create a dashboard for it, and the chosen team becomes the owner. A global dashboard (no `systemId`) needs the global manage rule or a dashboards create grant. `updateDashboard` and `deleteDashboard` use `idParam`, so a team grant on the dashboard is enough.
+
+`getHomeDashboard` resolves the caller's own choice, else the organization-wide one, else `null` (the built-in layout), skipping any choice the caller cannot view (`resolveHomeDashboard`). `setGlobalHomeDashboard` is deliberately global-only.
+
+```ts
+createDashboard: proc({
+  operationType: "mutation",
+  access: [dashboardsAccess.dashboard.manage],
+  instanceAccess: {
+    create: {
+      teamIdParam: "teamId",
+      idField: "id",
+      parent: { resourceType: catalogResourceTypes.system, idParam: "systemId" },
+    },
+  },
+})
+```
+
+## Export format
+
+`toDashboardExport` produces a portable document (`schemaVersion: 1`, title, description, tags, panels, settings) with no system or owner ids. `DashboardExportSchema` validates it on import.

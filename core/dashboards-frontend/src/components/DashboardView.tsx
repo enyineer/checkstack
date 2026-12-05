@@ -1,0 +1,573 @@
+import React, { useCallback, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { useIsFetching } from "@tanstack/react-query";
+import {
+  LayoutDashboard,
+  Pencil,
+  Plus,
+  Save,
+  Settings2,
+  X,
+} from "lucide-react";
+import { usePluginClient } from "@checkstack/frontend-api";
+import { resolveRoute } from "@checkstack/common";
+import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
+import {
+  DASHBOARD_MAX_PANELS,
+  DASHBOARD_WIDGET_PANEL_TYPE,
+  dashboardsRoutes,
+  type Dashboard,
+  type Panel,
+} from "@checkstack/dashboards-common";
+import {
+  Badge,
+  Button,
+  ConfirmationModal,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  EmptyState,
+  PageLayout,
+  Tooltip,
+  useUnsavedChanges,
+} from "@checkstack/ui";
+import { useDataSources, useVisualizations } from "../hooks/registries";
+import { useDashboardWidgets } from "../hooks/widgets";
+import { useDashboardTime } from "../hooks/useDashboardTime";
+import {
+  addPanel,
+  duplicatePanel,
+  newPanelId,
+  replacePanel,
+} from "../lib/layout";
+import { widgetPanel } from "../lib/home";
+import { readUrlState } from "../lib/url-state";
+import {
+  BUILTIN_VISUALIZATION_IDS,
+  suggestVisualization,
+} from "../visualizations/builtins";
+import { DashboardGrid } from "./DashboardGrid";
+import { DashboardPanel } from "./DashboardPanel";
+import { PanelEditor } from "./PanelEditor";
+import { RefreshPicker, TimeRangePicker } from "./TimeControls";
+import {
+  DashboardSettingsDialog,
+  type DashboardMeta,
+} from "./DashboardSettingsDialog";
+import { WidgetPickerDialog } from "./WidgetPickerDialog";
+import { AddMenu } from "./AddMenu";
+
+export interface DashboardViewProps {
+  dashboard: Dashboard;
+  systemName?: string;
+  /**
+   * `page`: the dashboard's own page (breadcrumbs, full chrome).
+   * `home`: the start page (compact header, no breadcrumbs).
+   * `public`: read-only, for visitors of a public dashboard.
+   */
+  variant: "page" | "home" | "public";
+  canEdit: boolean;
+  saving: boolean;
+  /** Persist the draft; resolving leaves edit mode. */
+  onSave: (draft: Dashboard) => Promise<void>;
+  /** Present when the caller may delete it; called after confirmation. */
+  onDelete?: () => void;
+  deleting?: boolean;
+  /** Extra toolbar actions (e.g. the home menu). */
+  extraActions?: React.ReactNode;
+  /** Shown next to the title on the home variant. */
+  titleBadge?: React.ReactNode;
+}
+
+/** The full dashboard: toolbar, grid, panel/widget editors and viewer. */
+export const DashboardView: React.FC<DashboardViewProps> = ({
+  dashboard,
+  systemName,
+  variant,
+  canEdit: canEditProp,
+  saving,
+  onSave,
+  onDelete,
+  deleting,
+  extraActions,
+  titleBadge,
+}) => {
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const dataSources = useDataSources();
+  const visualizations = useVisualizations();
+  const widgets = useDashboardWidgets();
+  const time = useDashboardTime({ defaults: dashboard.settings });
+  const fetching = useIsFetching() > 0;
+  const canEdit = canEditProp && variant !== "public";
+
+  // Edit mode works on a draft copy; view mode renders the saved dashboard.
+  const [draft, setDraft] = useState<Dashboard | null>(() =>
+    params.get("edit") === "1" && canEdit ? dashboard : null,
+  );
+  const editing = draft !== null && canEdit;
+  const current = editing ? draft : dashboard;
+  const dirty = editing && draft !== dashboard;
+  useUnsavedChanges({ isDirty: dirty });
+
+  // A global dashboard's queries each pick a system: offer the readable ones.
+  const catalogClient = usePluginClient(CatalogApi);
+  const { data: systemsData } = catalogClient.getSystems.useQuery(
+    {},
+    { enabled: editing && dashboard.systemId === null },
+  );
+  const systems = useMemo(
+    () =>
+      (systemsData?.systems ?? [])
+        .map((s) => ({ id: s.id, name: s.name }))
+        .toSorted((a, b) => a.name.localeCompare(b.name)),
+    [systemsData],
+  );
+
+  const [editingPanelId, setEditingPanelId] = useState<string | null>(null);
+  /** A panel added but not yet applied: discarding the editor removes it. */
+  const [pendingNewPanelId, setPendingNewPanelId] = useState<string | null>(
+    null,
+  );
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [widgetPickerOpen, setWidgetPickerOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const viewPanelId = readUrlState({ params }).viewPanel;
+  const viewPanel =
+    current.panels.find(
+      (p) => p.id === viewPanelId && p.type !== DASHBOARD_WIDGET_PANEL_TYPE,
+    ) ?? null;
+  const editingPanel = editing
+    ? (current.panels.find((p) => p.id === editingPanelId) ?? null)
+    : null;
+  const hasQueryPanels = current.panels.some(
+    (p) => p.type !== DASHBOARD_WIDGET_PANEL_TYPE,
+  );
+
+  const setPanels = useCallback(
+    (panels: Panel[]) => setDraft((d) => (d ? { ...d, panels } : d)),
+    [],
+  );
+
+  const startEditing = () => setDraft(dashboard);
+  const exitEditing = () => {
+    setDraft(null);
+    setEditingPanelId(null);
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("edit");
+        return next;
+      },
+      { replace: true },
+    );
+  };
+  const save = () => {
+    if (!draft) return;
+    void onSave(draft).then(() => exitEditing());
+  };
+
+  const openViewer = (panelId: string | null) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (panelId) next.set("viewPanel", panelId);
+      else next.delete("viewPanel");
+      return next;
+    });
+
+  const handleAddPanel = () => {
+    // Works from view mode too ("Add your first panel" enters edit mode).
+    const base = draft ?? dashboard;
+    const firstDataSource = [...dataSources.values()][0];
+    const type = firstDataSource
+      ? suggestVisualization({ produces: firstDataSource.metadata.produces })
+      : BUILTIN_VISUALIZATION_IDS.text;
+    const visualization = visualizations.get(type);
+    const id = newPanelId({ existing: base.panels.map((p) => p.id) });
+    const panels = addPanel({
+      panels: base.panels,
+      panel: {
+        id,
+        type,
+        title: "New panel",
+        gridPos: visualization?.metadata.defaultSize ?? { w: 12, h: 8 },
+        queries:
+          firstDataSource && visualization?.metadata.acceptsQueries !== false
+            ? [
+                {
+                  refId: "A",
+                  dataSourceId: firstDataSource.metadata.dataSourceId,
+                  query: firstDataSource.metadata.defaultQuery({
+                    systemId: dashboard.systemId ?? "",
+                  }),
+                  hidden: false,
+                },
+              ]
+            : [],
+        options: { ...visualization?.metadata.defaultOptions },
+      },
+    });
+    setDraft({ ...base, panels });
+    setPendingNewPanelId(id);
+    setEditingPanelId(id);
+  };
+
+  const handleAddWidget = (widgetId: string) => {
+    const widget = widgets.get(widgetId);
+    if (!widget) return;
+    const base = draft ?? dashboard;
+    const id = newPanelId({ existing: base.panels.map((p) => p.id) });
+    const panel = widgetPanel({
+      widget,
+      id,
+      gridPos: { x: 0, y: 0, ...widget.defaultSize },
+    });
+    setDraft({ ...base, panels: addPanel({ panels: base.panels, panel }) });
+    setWidgetPickerOpen(false);
+  };
+
+  // Section headers open the editor to name them; dividers just drop in.
+  const handleAddLayout = (type: string) => {
+    const visualization = visualizations.get(type);
+    if (!visualization) return;
+    const base = draft ?? dashboard;
+    const id = newPanelId({ existing: base.panels.map((p) => p.id) });
+    const section = type === BUILTIN_VISUALIZATION_IDS.section;
+    const panel: Panel = {
+      id,
+      type,
+      title: section ? "New section" : "",
+      gridPos: { x: 0, y: 0, ...visualization.metadata.defaultSize },
+      queries: [],
+      options: { ...visualization.metadata.defaultOptions },
+    };
+    setDraft({ ...base, panels: addPanel({ panels: base.panels, panel }) });
+    if (section) {
+      setPendingNewPanelId(id);
+      setEditingPanelId(id);
+    }
+  };
+
+  const closePanelEditor = () => {
+    if (draft && pendingNewPanelId) {
+      setPanels(draft.panels.filter((p) => p.id !== pendingNewPanelId));
+    }
+    setPendingNewPanelId(null);
+    setEditingPanelId(null);
+  };
+
+  const applyMeta = (meta: DashboardMeta) =>
+    setDraft((d) => (d ? { ...d, ...meta } : d));
+  const full = current.panels.length >= DASHBOARD_MAX_PANELS;
+
+  // Two groups that wrap as whole units, so a narrow screen gets one clean
+  // row of time controls and one of edit actions instead of a ragged mix.
+  const timeControls = (hasQueryPanels || editing) && (
+    <div className="flex items-center gap-2">
+      <TimeRangePicker
+        range={time.range}
+        resolved={time.resolved}
+        onChange={time.setRange}
+      />
+      <RefreshPicker
+        refreshSeconds={time.refreshSeconds}
+        onChange={time.setRefreshSeconds}
+        onRefresh={time.refresh}
+        fetching={fetching}
+      />
+    </div>
+  );
+  const editActions = editing ? (
+    <div className="flex items-center gap-2">
+      <AddMenu
+        disabled={full}
+        onAddPanel={handleAddPanel}
+        onAddWidget={
+          widgets.size > 0 ? () => setWidgetPickerOpen(true) : undefined
+        }
+        onAddSection={() => handleAddLayout(BUILTIN_VISUALIZATION_IDS.section)}
+        onAddDivider={() => handleAddLayout(BUILTIN_VISUALIZATION_IDS.divider)}
+      />
+      <Tooltip content="Dashboard settings">
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          aria-label="Settings"
+          onClick={() => setSettingsOpen(true)}
+        >
+          <Settings2 className="h-4 w-4" />
+          <span className="hidden sm:inline">Settings</span>
+        </Button>
+      </Tooltip>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="gap-1.5"
+        onClick={() => (dirty ? setConfirmDiscard(true) : exitEditing())}
+      >
+        <X className="h-4 w-4" />
+        {dirty ? "Discard" : "Done"}
+      </Button>
+      <Button
+        size="sm"
+        className="gap-1.5"
+        onClick={save}
+        disabled={!dirty || saving}
+      >
+        <Save className="h-4 w-4" />
+        {saving ? "Saving…" : "Save"}
+      </Button>
+    </div>
+  ) : (
+    <div className="flex items-center gap-2">
+      {extraActions}
+      {canEdit && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          onClick={startEditing}
+        >
+          <Pencil className="h-4 w-4" />
+          {variant === "home" ? "Customize" : "Edit"}
+        </Button>
+      )}
+    </div>
+  );
+  const actions = (
+    <div className="flex flex-wrap items-center gap-2">
+      {timeControls}
+      {editActions}
+    </div>
+  );
+
+  const body = (
+    <>
+      {variant !== "home" && current.tags.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          {current.tags.map((tag) => (
+            <Badge key={tag} variant="secondary">
+              {tag}
+            </Badge>
+          ))}
+        </div>
+      )}
+
+      {current.panels.length === 0 ? (
+        <EmptyState
+          icon={<LayoutDashboard className="h-10 w-10" />}
+          title="This dashboard is empty"
+          description={
+            canEdit
+              ? "Add a panel to chart health checks, metrics, logs, traces and more, or a widget from the start page."
+              : "Nobody has added panels yet."
+          }
+          actions={
+            canEdit ? (
+              <Button className="gap-1.5" onClick={handleAddPanel}>
+                <Plus className="h-4 w-4" />
+                Add your first panel
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <DashboardGrid
+          panels={current.panels}
+          systemId={dashboard.systemId}
+          timeRange={time.resolved}
+          onTimeRangeChange={time.setRange}
+          dataSources={dataSources}
+          visualizations={visualizations}
+          widgets={widgets}
+          editing={editing}
+          onPanelsChange={setPanels}
+          onView={openViewer}
+          onEdit={
+            canEdit
+              ? (panelId) => {
+                  if (!editing) startEditing();
+                  setEditingPanelId(panelId);
+                }
+              : undefined
+          }
+          onDuplicate={
+            editing
+              ? (panelId) =>
+                  setPanels(duplicatePanel({ panels: current.panels, panelId }))
+              : undefined
+          }
+          onRemove={
+            editing
+              ? (panelId) =>
+                  setPanels(current.panels.filter((p) => p.id !== panelId))
+              : undefined
+          }
+        />
+      )}
+
+      {/* Full-screen panel viewer (?viewPanel=<id>, shareable). */}
+      <Dialog
+        open={viewPanel !== null}
+        onOpenChange={(open) => !open && openViewer(null)}
+      >
+        <DialogContent
+          size="full"
+          className="flex h-[85dvh] max-h-[85dvh] w-[94vw] max-w-[94vw] flex-col overflow-hidden p-3"
+        >
+          <DialogTitle className="sr-only">
+            {viewPanel?.title ?? "Panel"}
+          </DialogTitle>
+          {viewPanel && (
+            // The panel measures its own box: give it the dialog's full height.
+            <div className="min-h-0 flex-1">
+              <DashboardPanel
+                panel={viewPanel}
+                systemId={dashboard.systemId}
+                timeRange={time.resolved}
+                onTimeRangeChange={time.setRange}
+                dataSources={dataSources}
+                visualizations={visualizations}
+                eager
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {canEdit && (
+        <>
+          <PanelEditor
+            panel={
+              editingPanel?.type === DASHBOARD_WIDGET_PANEL_TYPE
+                ? null
+                : editingPanel
+            }
+            systemId={dashboard.systemId}
+            systems={systems}
+            timeRange={time.resolved}
+            dataSources={dataSources}
+            visualizations={visualizations}
+            onClose={closePanelEditor}
+            onApply={(panel) => {
+              if (draft)
+                setPanels(replacePanel({ panels: draft.panels, panel }));
+              setPendingNewPanelId(null);
+              setEditingPanelId(null);
+            }}
+          />
+          <WidgetPickerDialog
+            open={widgetPickerOpen}
+            onOpenChange={setWidgetPickerOpen}
+            widgets={widgets}
+            placedWidgetIds={current.panels
+              .filter((p) => p.type === DASHBOARD_WIDGET_PANEL_TYPE)
+              .map((p) => String(p.options.widgetId ?? ""))}
+            onPick={handleAddWidget}
+          />
+        </>
+      )}
+
+      {draft && (
+        <DashboardSettingsDialog
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          dashboard={draft}
+          onApply={applyMeta}
+          onDelete={
+            onDelete
+              ? () => {
+                  setSettingsOpen(false);
+                  setConfirmDelete(true);
+                }
+              : undefined
+          }
+        />
+      )}
+
+      <ConfirmationModal
+        isOpen={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => onDelete?.()}
+        title="Delete dashboard?"
+        message={`"${dashboard.title}" and all its panels will be deleted. This cannot be undone.`}
+        confirmText="Delete"
+        variant="danger"
+        isLoading={deleting}
+      />
+      <ConfirmationModal
+        isOpen={confirmDiscard}
+        onClose={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          exitEditing();
+        }}
+        title="Discard changes?"
+        message="Your unsaved changes to this dashboard will be lost."
+        confirmText="Discard"
+        variant="warning"
+      />
+    </>
+  );
+
+  if (variant === "home") {
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-lg font-semibold text-foreground">
+              {current.title}
+            </h1>
+            {titleBadge}
+          </div>
+          {actions}
+        </div>
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <PageLayout
+      title={current.title}
+      subtitle={
+        current.description ??
+        (systemName
+          ? `Dashboard for ${systemName}`
+          : dashboard.systemId === null
+            ? "Global dashboard"
+            : undefined)
+      }
+      icon={LayoutDashboard}
+      maxWidth="full"
+      breadcrumbs={
+        variant === "public"
+          ? undefined
+          : [
+              {
+                label: "Dashboards",
+                to: resolveRoute(dashboardsRoutes.routes.list, {}),
+              },
+              ...(systemName && dashboard.systemId
+                ? [
+                    {
+                      label: systemName,
+                      to: resolveRoute(catalogRoutes.routes.systemDetail, {
+                        systemId: dashboard.systemId,
+                      }),
+                    },
+                  ]
+                : []),
+              { label: current.title },
+            ]
+      }
+      onBreadcrumbNavigate={(to) => navigate(to)}
+      actions={actions}
+    >
+      {body}
+    </PageLayout>
+  );
+};

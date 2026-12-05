@@ -41,6 +41,7 @@ import { getAuthClientLazy } from "../lib/auth-client";
 import { SocialProviderButton } from "./SocialProviderButton";
 import { AuthLandingCard } from "./AuthLandingCard";
 import { useEffect } from "react";
+import { safeReturnPath } from "./return-to.logic";
 
 export const LoginPage = () => {
   const [activeStrategy, setActiveStrategy] = useState<
@@ -87,7 +88,9 @@ export const LoginPage = () => {
       if (error) {
         setError(error.message);
       } else {
-        globalThis.location.href = "/";
+        globalThis.location.href = safeReturnPath({
+          search: globalThis.location.search,
+        });
       }
     } finally {
       setLoading(false);
@@ -143,7 +146,9 @@ export const LoginPage = () => {
       if (response.ok) {
         const data = await response.json().catch(() => ({ success: true }));
         if (data.success) {
-          globalThis.location.href = "/";
+          globalThis.location.href = safeReturnPath({
+            search: globalThis.location.search,
+          });
           return;
         }
         setError(data.error?.message || "Authentication failed");

@@ -21,6 +21,7 @@ import {
 } from "@checkstack/logstream-common";
 import { buildLogstreamOptionsResolvers } from "./health-options-resolvers";
 import { CorrelatedLogs } from "./components/CorrelatedLogs";
+import { logsDashboardDataSource } from "./dashboards/logs-data-source";
 
 /**
  * Log stream frontend plugin. Phase-1 skeleton: the two routes and the
@@ -75,6 +76,9 @@ export default createFrontendPlugin({
           default: m.LogSignalsFiller,
         })),
     }),
+    // System dashboards data source (`logstream.logs`): log lines, severity
+    // volume and top-pattern volume. The query editor is lazy.
+    logsDashboardDataSource,
   ],
   routes: [
     {

@@ -50,6 +50,7 @@ The full rules live in [`.claude/rules/`](.claude/rules/). They apply to every a
 | [`optimization.md`](.claude/rules/optimization.md) | speed up a read path (fix the query first, then the shared cache) |
 | [`performance.md`](.claude/rules/performance.md) | add animations, blurs or per-row slot fillers (`usePerformance`, `isLowPower`) |
 | [`healthcheck-collectors.md`](.claude/rules/healthcheck-collectors.md) | write a health-check collector (only transport failures set `error`) |
+| [`ai-parity.md`](.claude/rules/ai-parity.md) | add or change a UI surface (agents must be able to discover, understand, propose and edit it over chat and MCP) |
 | [`architecture.md`](.claude/rules/architecture.md) | change a public API, contract or package (update docs in the same PR) |
 | [`docs-style.md`](.claude/rules/docs-style.md) | write docs (frontmatter, sentence case, no em-dashes) |
 | [`docs-index.md`](.claude/rules/docs-index.md) | edit anything under `docs/src/content/docs/` (`bun run generate:docs-index`) |
@@ -62,3 +63,4 @@ The full rules live in [`.claude/rules/`](.claude/rules/). They apply to every a
 2. New or changed behavior has tests, and `bun run test` passes.
 3. Docs under `docs/src/content/docs/` are updated for any public surface change, and the docs index is regenerated.
 4. A changeset is added for any package behavior change.
+5. Any new or changed UI surface is usable by AI agents too (discoverable, understandable, proposable, editable).

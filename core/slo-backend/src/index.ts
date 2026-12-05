@@ -1,3 +1,4 @@
+import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { z } from "zod";
@@ -12,6 +13,7 @@ import {
   sloContract,
   sloRoutes,
   AchievementTypeSchema,
+  sloObjectivesDataSourceSpec,
 } from "@checkstack/slo-common";
 import {
   createBackendPlugin,
@@ -127,6 +129,10 @@ let sloEntityEngineRef: SloEngine | undefined;
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Describe this plugin's dashboard building blocks to AI agents.
+    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
+    dashboardBlocks.registerDataSource(sloObjectivesDataSourceSpec, pluginMetadata);
+
     env.registerAccessRules(sloAccessRules);
 
     // Register hooks as automation triggers
