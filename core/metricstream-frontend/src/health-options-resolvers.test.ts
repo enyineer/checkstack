@@ -6,7 +6,10 @@ import {
   readSelectedStreamId,
   readCollectorMetricName,
   readRowLabelKey,
+  readDenominatorMetricName,
+  buildMetricstreamOptionsResolvers,
 } from "./health-options-resolvers";
+import type { ConfigOptionsResolverContext } from "@checkstack/healthcheck-frontend";
 
 describe("option mappers", () => {
   it("maps a stream to value=id, label=name", () => {
@@ -55,5 +58,59 @@ describe("form-value readers", () => {
     expect(readCollectorMetricName(rowScoped)).toBe("m");
     expect(readRowLabelKey(rowScoped)).toBe("method");
     expect(readRowLabelKey({ metricName: "m" })).toBeUndefined();
+  });
+});
+
+describe("denominator (ratio) pickers", () => {
+  it("reads the denominator metric name, not the numerator's", () => {
+    const rowScoped = {
+      metricName: "errors_total",
+      denominatorMetricName: "requests_total",
+      key: "code",
+    };
+    expect(readDenominatorMetricName(rowScoped)).toBe("requests_total");
+    expect(readDenominatorMetricName({ metricName: "m" })).toBeUndefined();
+    expect(readDenominatorMetricName({ denominatorMetricName: "" })).toBeUndefined();
+  });
+
+  it("lists the DENOMINATOR metric's label keys and values", async () => {
+    const calls: Array<{ method: string; input: Record<string, unknown> }> = [];
+    const client = {
+      listLabelKeys: async (input: Record<string, unknown>) => {
+        calls.push({ method: "listLabelKeys", input });
+        return { keys: ["code"] };
+      },
+      listLabelValues: async (input: Record<string, unknown>) => {
+        calls.push({ method: "listLabelValues", input });
+        return { values: ["200", "502"] };
+      },
+    };
+    const context = {
+      rpcApi: { forPlugin: () => client },
+      strategyConfig: { streamId: "s1" },
+    } as unknown as ConfigOptionsResolverContext;
+    const resolvers = buildMetricstreamOptionsResolvers(context);
+    const formValues = {
+      metricName: "errors_total",
+      denominatorMetricName: "requests_total",
+      key: "code",
+    };
+
+    expect(
+      await resolvers.metricstreamDenominatorLabelKey(formValues),
+    ).toEqual([{ value: "code", label: "code" }]);
+    expect(
+      await resolvers.metricstreamDenominatorLabelValue(formValues),
+    ).toEqual([
+      { value: "200", label: "200" },
+      { value: "502", label: "502" },
+    ]);
+    expect(calls.map((call) => call.input.metricName)).toEqual([
+      "requests_total",
+      "requests_total",
+    ]);
+    // The numerator pickers keep reading `metricName`.
+    await resolvers.metricstreamLabelKey(formValues);
+    expect(calls.at(-1)?.input.metricName).toBe("errors_total");
   });
 });

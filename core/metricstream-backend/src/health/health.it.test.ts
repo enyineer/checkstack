@@ -106,10 +106,15 @@ describe.skipIf(!isIntegrationEnabled())("metricstream health (integration)", ()
       .insert(schema.metricMinuteBuckets)
       .values([bucket(0, 100), bucket(1, 130), bucket(2, 40)]);
 
-    const collector = new MetricWindowCollector(() => NOW);
+    const collector = new MetricWindowCollector({ now: () => NOW });
     const client = await buildClient(db);
     const { result, error } = await collector.execute({
-      config: { metricName: name, labelFilters: [], windowSeconds: 300 },
+      config: {
+        metricName: name,
+        labelFilters: [],
+        windowSeconds: 300,
+        denominatorLabelFilters: [],
+      },
       client,
       pluginId: "metricstream",
     });
@@ -187,10 +192,15 @@ describe.skipIf(!isIntegrationEnabled())("metricstream health (integration)", ()
       bucket(floorToMinute(new Date(NOW.getTime() - HOUR)), 90),
     ]);
 
-    const collector = new MetricWindowCollector(() => NOW);
+    const collector = new MetricWindowCollector({ now: () => NOW });
     const client = await buildClient(db);
     const { result, error } = await collector.execute({
-      config: { metricName: name, labelFilters: [], windowSeconds: 86_400 },
+      config: {
+        metricName: name,
+        labelFilters: [],
+        windowSeconds: 86_400,
+        denominatorLabelFilters: [],
+      },
       client,
       pluginId: "metricstream",
     });
@@ -271,13 +281,14 @@ describe.skipIf(!isIntegrationEnabled())("metricstream health (integration)", ()
       .insert(schema.metricMinuteBuckets)
       .values([mk(seriesA, 10), mk(seriesB, 999)]);
 
-    const collector = new MetricWindowCollector(() => NOW);
+    const collector = new MetricWindowCollector({ now: () => NOW });
     const client = await buildClient(db);
     const { result } = await collector.execute({
       config: {
         metricName: name,
         labelFilters: [{ key: "region", value: "eu" }],
         windowSeconds: 300,
+        denominatorLabelFilters: [],
       },
       client,
       pluginId: "metricstream",

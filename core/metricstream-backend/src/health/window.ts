@@ -11,6 +11,7 @@ import type {
   CounterKind,
   MetricType,
   MetricWindowResult,
+  RatioOperandField,
 } from "@checkstack/metricstream-common";
 import { computeSecondsSinceLast } from "@checkstack/healthcheck-common";
 import type {
@@ -133,6 +134,63 @@ export function buildMetricWindowResult({
       streamCreatedAt,
     }),
   };
+}
+
+/** The ratio fields a ratio-enabled `metric-window` result carries. */
+export interface MetricWindowRatioFields {
+  ratio: number;
+  ratioEvaluated: boolean;
+  denominatorValue: number;
+  denominatorSampleCount: number;
+}
+
+/**
+ * Divide the numerator selection's `numeratorField` by the denominator
+ * selection's `denominatorField`. Both results were built over the SAME
+ * whole-minute window, so counter increases line up, and both went through the
+ * reset-aware counter math.
+ *
+ * The ratio is SKIPPED (`ratioEvaluated: false`, `ratio: 0`) when the
+ * denominator selection had no samples, when its value is not positive, or when
+ * it is below `minDenominator`. That keeps "1 error out of 1 request at night"
+ * from reading as a 100% error rate. A numerator with no data is NOT a skip:
+ * zero errors out of N requests is a real ratio of 0.
+ *
+ * Rounded to 6 decimals: an error rate of 3 / 50,000 (0.00006) must not
+ * round to 0 or 0.0001.
+ */
+export function computeRatio({
+  numerator,
+  denominator,
+  numeratorField,
+  denominatorField,
+  minDenominator,
+}: {
+  numerator: MetricWindowResult;
+  denominator: MetricWindowResult;
+  numeratorField: RatioOperandField;
+  denominatorField: RatioOperandField;
+  minDenominator?: number;
+}): MetricWindowRatioFields {
+  const denominatorValue = denominator[denominatorField];
+  const denominatorSampleCount = denominator.sampleCount;
+  const evaluated =
+    denominatorSampleCount > 0 &&
+    denominatorValue > 0 &&
+    denominatorValue >= (minDenominator ?? 0);
+  return {
+    ratio: evaluated
+      ? round6(numerator[numeratorField] / denominatorValue)
+      : 0,
+    ratioEvaluated: evaluated,
+    denominatorValue,
+    denominatorSampleCount,
+  };
+}
+
+/** Round to 6 decimals (small error rates stay distinguishable from 0). */
+function round6(value: number): number {
+  return Math.round(value * 1_000_000) / 1_000_000;
 }
 
 /** Round to 4 decimals to keep rate metrics tidy for charts/assertions. */

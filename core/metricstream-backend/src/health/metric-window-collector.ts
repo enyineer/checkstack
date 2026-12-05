@@ -8,11 +8,16 @@
  * by the executor to a transport failure. A zero count, a stale metric, or a
  * huge value are METRICS - assertions decide health, never the collector.
  *
- * Anomaly detection is DISABLED on every field: a metric stream carries
+ * Anomaly detection is DISABLED on every value field: a metric stream carries
  * arbitrary user domains (bytes, ms, request counts, temperatures, ...), so no
  * single good-direction can be assumed. Users assert against thresholds they
  * know for their metric; the platform anomaly engine is not given a direction
- * it cannot infer.
+ * it cannot infer. The one exception is `ratio`: ratios are overwhelmingly
+ * error rates and saturation, where lower is better.
+ *
+ * RATIO MODE: setting `denominatorMetricName` adds a second selection over the
+ * SAME window. The plain fields keep describing the numerator; `ratio` divides
+ * one aggregate of each side (see `computeRatio`).
  */
 
 import {
@@ -25,6 +30,7 @@ import {
   mergeMinMax,
   configString,
   configNumber,
+  withConfigMeta,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -33,6 +39,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
+  healthResultBoolean,
   healthResultSchema,
   computeWindowBounds,
   MIN_WINDOW_SECONDS,
@@ -45,10 +52,21 @@ import {
   METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER,
   METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER,
   METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER,
+  METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER,
+  METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER,
+  RatioOperandFieldSchema,
+  collectRatioConfigIssues,
+  collectRatioTypeIssues,
+  isRatioEnabled,
+  type LabelFilter,
+  type MetricType,
   type MetricWindowCollectorConfig,
+  type MetricWindowResult,
 } from "@checkstack/metricstream-common";
+import type { CollectorConfigIssue } from "@checkstack/backend-api";
 import type { MetricStreamHealthClient } from "./strategy";
-import { buildMetricWindowResult } from "./window";
+import type { MetricStreamHealthReader } from "./reader";
+import { buildMetricWindowResult, computeRatio } from "./window";
 import { METRIC_WINDOW_COLLECTOR_ID } from "./constants";
 
 // ============================================================================
@@ -78,6 +96,33 @@ const labelFilterConfigSchema = z.object({
     .describe("Label value the key must equal."),
 });
 
+/**
+ * A denominator label filter row. Same shape as the numerator's, but its pickers
+ * read `denominatorMetricName` instead of `metricName`.
+ */
+const denominatorLabelFilterConfigSchema = z.object({
+  key: configString({
+    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER,
+    "x-depends-on": ["denominatorMetricName"],
+  })
+    .min(1)
+    .max(MAX_LABEL_CHARS)
+    .describe("Label key to match exactly."),
+  value: configString({
+    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER,
+    "x-depends-on": ["denominatorMetricName", "key"],
+  })
+    .max(MAX_LABEL_CHARS)
+    .describe("Label value the key must equal."),
+});
+
+/** Ratio sub-fields stay hidden in the editor until a denominator is chosen. */
+const HIDDEN_WITHOUT_DENOMINATOR = { denominatorMetricName: [""] };
+
+const operandDescription =
+  "increase / ratePerSecond for counters (reset-aware, summed over every " +
+  "matching series); lastValue / avgValue / maxValue / minValue for gauges.";
+
 const metricWindowConfigSchema = z.object({
   metricName: configString({
     "x-options-resolver": METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER,
@@ -106,6 +151,53 @@ const metricWindowConfigSchema = z.object({
     .describe(
       "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
     ),
+  denominatorMetricName: configString({
+    "x-options-resolver": METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER,
+    "x-searchable": true,
+  })
+    .max(MAX_METRIC_NAME_CHARS)
+    .optional()
+    .describe(
+      "Optional. Set it to turn this into a RATIO check: `ratio` = numerator " +
+        "field / denominator field over the same window (e.g. 5xx requests / " +
+        "all requests). May be the same metric as above with different label " +
+        "filters. Leave empty for a plain value check.",
+    ),
+  denominatorLabelFilters: withConfigMeta(
+    z.array(denominatorLabelFilterConfigSchema).max(MAX_LABEL_FILTERS),
+    { "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR },
+  )
+    .default([])
+    .describe(
+      "Exact-match label filters for the denominator selection. Leave empty to " +
+        "divide by all series of the denominator metric.",
+    ),
+  numeratorField: withConfigMeta(RatioOperandFieldSchema, {
+    "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR,
+  })
+    .optional()
+    .describe(
+      `Which aggregate of the numerator selection to divide. Required for a ratio. ${operandDescription}`,
+    ),
+  denominatorField: withConfigMeta(RatioOperandFieldSchema, {
+    "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR,
+  })
+    .optional()
+    .describe(
+      `Which aggregate of the denominator selection to divide by. Required for a ratio. ${operandDescription}`,
+    ),
+  minDenominator: configNumber({ "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR })
+    .min(0)
+    .optional()
+    .describe(
+      "Skip the ratio while the denominator is below this value (e.g. 20 " +
+        "requests), so 1 error out of 1 request at night is not a 100% error " +
+        "rate. A skipped ratio reports ratio 0 and ratioEvaluated false.",
+    ),
+}).superRefine((config, ctx) => {
+  for (const issue of collectRatioConfigIssues(config)) {
+    ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
+  }
 });
 
 /** The parsed collector config matches the FROZEN common shape by construction. */
@@ -196,6 +288,54 @@ const metricWindowResultSchema = healthResultSchema({
       "creation when the selection has never been seen (not a sentinel), so an " +
       "absence assertion like `secondsSinceLastSample < 600` is meaningful from creation.",
   ),
+  ratio: healthResultNumber({
+    "x-chart-type": "line",
+    "x-chart-label": "Ratio",
+    "x-chart-priority": 5,
+    "x-chart-good-direction": "down",
+    "x-anomaly-enabled": true,
+    "x-anomaly-direction": "lower-is-better",
+    "x-anomaly-min-absolute-delta": 0.01,
+  })
+    .optional()
+    .describe(
+      "Ratio checks only (`denominatorMetricName` set): numerator field / " +
+        "denominator field over the window, e.g. 0.02 = 2%. Reports 0 when the " +
+        "ratio was skipped (see `ratioEvaluated`), so `ratio < 0.05` PASSES at " +
+        "low traffic by design. For a `greaterThan` assertion (e.g. free memory " +
+        "/ total > 0.1), also assert `ratioEvaluated isTrue` so missing data fails.",
+    ),
+  ratioEvaluated: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "Ratio evaluated",
+    "x-chart-priority": 6,
+    "x-anomaly-enabled": false,
+  })
+    .optional()
+    .describe(
+      "Ratio checks only: false when the ratio was skipped because the " +
+        "denominator had no samples, was 0, or was below `minDenominator`.",
+    ),
+  denominatorValue: healthResultNumber({
+    "x-chart-type": "line",
+    "x-chart-label": "Denominator",
+    "x-chart-priority": 7,
+    "x-anomaly-enabled": false,
+  })
+    .optional()
+    .describe(
+      "Ratio checks only: the denominator aggregate the ratio divided by (0 when the denominator had no samples).",
+    ),
+  denominatorSampleCount: healthResultNumber({
+    "x-chart-type": "counter",
+    "x-chart-label": "Denominator samples",
+    "x-chart-priority": 65,
+    "x-anomaly-enabled": false,
+  })
+    .optional()
+    .describe(
+      "Ratio checks only: samples the denominator selection covered over the window.",
+    ),
 });
 
 export type MetricWindowResultShape = z.infer<typeof metricWindowResultSchema>;
@@ -252,6 +392,14 @@ const metricWindowAggregatedFields = {
     "x-chart-priority": 50,
     "x-anomaly-enabled": false,
   }),
+  // Only evaluated ratios are averaged: a skipped ratio's 0 is a placeholder,
+  // not a reading.
+  avgRatio: aggregatedAverage({
+    "x-chart-type": "line",
+    "x-chart-label": "Avg ratio",
+    "x-chart-priority": 5,
+    "x-anomaly-enabled": false,
+  }),
 };
 
 export type MetricWindowAggregatedResult = InferAggregatedResult<
@@ -261,6 +409,100 @@ export type MetricWindowAggregatedResult = InferAggregatedResult<
 // ============================================================================
 // COLLECTOR
 // ============================================================================
+
+/**
+ * Look up a metric's type in a stream's name registry; `null` when the stream
+ * has not seen the metric yet. Used by semantic config validation.
+ */
+export type LookupMetricType = (args: {
+  streamId: string;
+  metricName: string;
+}) => Promise<MetricType | null>;
+
+/** Evaluate ONE `(metricName, labelFilters)` selection over a window. */
+async function evaluateSelection({
+  reader,
+  metricName,
+  labelFilters,
+  from,
+  readTo,
+  windowMinutes,
+  now,
+}: {
+  reader: MetricStreamHealthReader;
+  metricName: string;
+  labelFilters: LabelFilter[];
+  from: Date;
+  readTo: Date;
+  windowMinutes: number;
+  now: Date;
+}): Promise<{ result: MetricWindowResult; metricType: MetricType | null }> {
+  // Any REJECTION below propagates as a transport failure (the DB could not
+  // answer); an empty selection / zero samples is a metric, never an error.
+  const selection = await reader.resolveSelection({ metricName, labelFilters });
+
+  if (selection.seriesIds.length === 0) {
+    // Never-seen selection: zeroed values, staleness counted from stream age.
+    const result = buildMetricWindowResult({
+      aggregate: {
+        sampleCount: 0,
+        sum: 0,
+        min: null,
+        max: null,
+        last: null,
+        lastTs: null,
+        deltaSum: 0,
+        seriesCount: 0,
+      },
+      metricType: selection.metricType,
+      counterKind: selection.counterKind,
+      cumulativePoints: [],
+      windowMinutes,
+      now,
+      lastSampleAt: null,
+      streamCreatedAt: reader.streamCreatedAt,
+    });
+    return { result, metricType: selection.metricType };
+  }
+
+  const needsCumulative =
+    selection.metricType === "counter" && selection.counterKind !== "delta";
+
+  const [aggregate, cumulativePoints] = await Promise.all([
+    reader.readWindowAggregate({
+      seriesIds: selection.seriesIds,
+      from,
+      to: readTo,
+    }),
+    needsCumulative
+      ? reader.readCumulativePoints({
+          seriesIds: selection.seriesIds,
+          from,
+          to: readTo,
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const result = buildMetricWindowResult({
+    aggregate,
+    metricType: selection.metricType,
+    counterKind: selection.counterKind,
+    cumulativePoints,
+    windowMinutes,
+    now,
+    lastSampleAt: selection.lastSampleAt,
+    streamCreatedAt: reader.streamCreatedAt,
+  });
+  return { result, metricType: selection.metricType };
+}
+
+/** Read `streamId` from a raw strategy config record. */
+function readStreamId(
+  strategyConfig: Record<string, unknown>,
+): string | undefined {
+  const value = strategyConfig.streamId;
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
 
 export class MetricWindowCollector
   implements
@@ -274,7 +516,9 @@ export class MetricWindowCollector
   id = METRIC_WINDOW_COLLECTOR_ID;
   displayName = "Metric Window";
   description =
-    "Windowed metric values for a stream selection, aggregated and assertable";
+    "Windowed metric values for a stream selection, aggregated and assertable. " +
+    "Optionally divides by a second (denominator) selection for error rates, " +
+    "saturation and mean latency from histogram _sum/_count";
 
   supportedPlugins = [pluginMetadata];
   allowMultiple = true;
@@ -286,8 +530,49 @@ export class MetricWindowCollector
     fields: metricWindowAggregatedFields,
   });
 
-  /** Injectable clock so the complete-minute window is deterministic in tests. */
-  constructor(private readonly now: () => Date = () => new Date()) {}
+  private readonly now: () => Date;
+  private readonly lookupMetricType: LookupMetricType | undefined;
+
+  /**
+   * @param now - injectable clock so the complete-minute window is
+   *   deterministic in tests.
+   * @param lookupMetricType - name-registry lookup for semantic validation;
+   *   without it `validateConfig` only applies the structural rules.
+   */
+  constructor({
+    now = () => new Date(),
+    lookupMetricType,
+  }: {
+    now?: () => Date;
+    lookupMetricType?: LookupMetricType;
+  } = {}) {
+    this.now = now;
+    this.lookupMetricType = lookupMetricType;
+  }
+
+  async validateConfig({
+    config,
+    strategyConfig,
+  }: {
+    config: MetricWindowConfig;
+    strategyConfig: Record<string, unknown>;
+  }): Promise<CollectorConfigIssue[]> {
+    const streamId = readStreamId(strategyConfig);
+    const lookup = this.lookupMetricType;
+    const ratio = isRatioEnabled(config);
+    // Without a stream or a lookup we can still flag leftover ratio fields.
+    const [numeratorType, denominatorType] =
+      streamId && lookup && ratio
+        ? await Promise.all([
+            lookup({ streamId, metricName: config.metricName }),
+            lookup({
+              streamId,
+              metricName: config.denominatorMetricName ?? "",
+            }),
+          ])
+        : [null, null];
+    return collectRatioTypeIssues({ config, numeratorType, denominatorType });
+  }
 
   async execute({
     config,
@@ -307,67 +592,58 @@ export class MetricWindowCollector
       windowSeconds: config.windowSeconds,
       intervalSeconds,
     });
-
     const { reader } = client;
-    // Any REJECTION below propagates as a transport failure (the DB could not
-    // answer); an empty selection / zero samples is a metric, never an error.
-    const selection = await reader.resolveSelection({
-      metricName: config.metricName,
-      labelFilters: config.labelFilters,
-    });
+    const window = { reader, from, readTo, windowMinutes, now };
 
-    if (selection.seriesIds.length === 0) {
-      // Never-seen selection: zeroed values, staleness counted from stream age.
-      const result = buildMetricWindowResult({
-        aggregate: {
-          sampleCount: 0,
-          sum: 0,
-          min: null,
-          max: null,
-          last: null,
-          lastTs: null,
-          deltaSum: 0,
-          seriesCount: 0,
-        },
-        metricType: selection.metricType,
-        counterKind: selection.counterKind,
-        cumulativePoints: [],
-        windowMinutes,
-        now,
-        lastSampleAt: null,
-        streamCreatedAt: reader.streamCreatedAt,
+    const denominatorMetricName = config.denominatorMetricName?.trim();
+    if (!denominatorMetricName) {
+      const { result } = await evaluateSelection({
+        ...window,
+        metricName: config.metricName,
+        labelFilters: config.labelFilters,
       });
       return { result };
     }
 
-    const needsCumulative =
-      selection.metricType === "counter" && selection.counterKind !== "delta";
-
-    const [aggregate, cumulativePoints] = await Promise.all([
-      reader.readWindowAggregate({
-        seriesIds: selection.seriesIds,
-        from,
-        to: readTo,
+    // Ratio: both selections over the IDENTICAL window.
+    const [numerator, denominator] = await Promise.all([
+      evaluateSelection({
+        ...window,
+        metricName: config.metricName,
+        labelFilters: config.labelFilters,
       }),
-      needsCumulative
-        ? reader.readCumulativePoints({
-            seriesIds: selection.seriesIds,
-            from,
-            to: readTo,
-          })
-        : Promise.resolve([]),
+      evaluateSelection({
+        ...window,
+        metricName: denominatorMetricName,
+        labelFilters: config.denominatorLabelFilters,
+      }),
     ]);
-
-    const result = buildMetricWindowResult({
-      aggregate,
-      metricType: selection.metricType,
-      counterKind: selection.counterKind,
-      cumulativePoints,
-      windowMinutes,
-      now,
-      lastSampleAt: selection.lastSampleAt,
-      streamCreatedAt: reader.streamCreatedAt,
+    // The schema refine guarantees both fields when a denominator is set.
+    const numeratorField = config.numeratorField ?? "increase";
+    const denominatorField = config.denominatorField ?? "increase";
+    const ratioFields = computeRatio({
+      numerator: numerator.result,
+      denominator: denominator.result,
+      numeratorField,
+      denominatorField,
+      minDenominator: config.minDenominator,
     });
+    const result = { ...numerator.result, ...ratioFields };
+
+    // A counter-only operand on a metric that turned out to be a gauge can
+    // never produce a ratio: that is a CONFIG error that stops the probe from
+    // meaning anything, not an application result, so it is surfaced as one.
+    const typeIssues = collectRatioTypeIssues({
+      config,
+      numeratorType: numerator.metricType,
+      denominatorType: denominator.metricType,
+    });
+    if (typeIssues.length > 0) {
+      return {
+        result,
+        error: typeIssues.map((issue) => issue.message).join(" "),
+      };
+    }
     return { result };
   }
 
@@ -389,6 +665,10 @@ export class MetricWindowCollector
       secondsSinceLastSample: mergeMinMax(
         existing?.secondsSinceLastSample,
         m?.secondsSinceLastSample,
+      ),
+      avgRatio: mergeAverage(
+        existing?.avgRatio,
+        m?.ratioEvaluated ? m.ratio : undefined,
       ),
     };
   }

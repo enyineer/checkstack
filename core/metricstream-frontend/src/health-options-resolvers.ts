@@ -6,6 +6,8 @@ import {
   METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER,
   METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER,
   METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER,
+  METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER,
+  METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER,
   type StreamForPicker,
   type MetricNameInfo,
 } from "@checkstack/metricstream-common";
@@ -62,6 +64,20 @@ export function readCollectorMetricName(
 }
 
 /**
+ * Read the `denominatorMetricName` chosen in the SAME collector form (a ratio
+ * check's denominator). The denominator label-key/value resolvers read it so
+ * their filter rows list the DENOMINATOR metric's labels, not the numerator's.
+ */
+export function readDenominatorMetricName(
+  formValues: Record<string, unknown>,
+): string | undefined {
+  const metricName = formValues.denominatorMetricName;
+  return typeof metricName === "string" && metricName.length > 0
+    ? metricName
+    : undefined;
+}
+
+/**
  * Read a `labelFilters` ROW's own `key`. The label-VALUE resolver needs the key
  * of the array item it belongs to, which requires the DynamicForm row-scoped
  * formValues capability (an array item's resolver sees its own row's siblings
@@ -89,6 +105,10 @@ export function readRowLabelKey(
  * - `metricstreamLabelValue` lists the DISTINCT values for the metric AND the
  *   filter row's own `key`. It reads `metricName` from the collector form and
  *   `key` from ITS ROW (row-scoped formValues); `[]` until both are chosen.
+ * - `metricstreamDenominatorLabelKey` / `metricstreamDenominatorLabelValue` are
+ *   the same pickers for a ratio check's `denominatorLabelFilters`, keyed on
+ *   `denominatorMetricName`. (The denominator metric picker reuses
+ *   `metricstreamMetricName`: it only depends on the stream.)
  */
 export function buildMetricstreamOptionsResolvers({
   rpcApi,
@@ -111,36 +131,49 @@ export function buildMetricstreamOptionsResolvers({
     return names.map((metric) => metricNameToOption(metric));
   };
 
-  const labelKeyResolver: OptionsResolver = async (formValues) => {
-    const streamId = readSelectedStreamId(strategyConfig);
-    const metricName = readCollectorMetricName(formValues);
-    if (!streamId || !metricName) return [];
-    const { keys } = await client.listLabelKeys({
-      streamId,
-      metricName,
-      limit: PICKER_LIMIT,
-    });
-    return keys.map((key) => stringToOption(key));
-  };
+  const labelKeyResolverFor =
+    (readMetricName: (formValues: Record<string, unknown>) => string | undefined): OptionsResolver =>
+    async (formValues) => {
+      const streamId = readSelectedStreamId(strategyConfig);
+      const metricName = readMetricName(formValues);
+      if (!streamId || !metricName) return [];
+      const { keys } = await client.listLabelKeys({
+        streamId,
+        metricName,
+        limit: PICKER_LIMIT,
+      });
+      return keys.map((key) => stringToOption(key));
+    };
 
-  const labelValueResolver: OptionsResolver = async (formValues) => {
-    const streamId = readSelectedStreamId(strategyConfig);
-    const metricName = readCollectorMetricName(formValues);
-    const key = readRowLabelKey(formValues);
-    if (!streamId || !metricName || !key) return [];
-    const { values } = await client.listLabelValues({
-      streamId,
-      metricName,
-      key,
-      limit: PICKER_LIMIT,
-    });
-    return values.map((value) => stringToOption(value));
-  };
+  const labelValueResolverFor =
+    (readMetricName: (formValues: Record<string, unknown>) => string | undefined): OptionsResolver =>
+    async (formValues) => {
+      const streamId = readSelectedStreamId(strategyConfig);
+      const metricName = readMetricName(formValues);
+      const key = readRowLabelKey(formValues);
+      if (!streamId || !metricName || !key) return [];
+      const { values } = await client.listLabelValues({
+        streamId,
+        metricName,
+        key,
+        limit: PICKER_LIMIT,
+      });
+      return values.map((value) => stringToOption(value));
+    };
 
   return {
     [METRICSTREAM_STREAM_OPTIONS_RESOLVER]: streamIdResolver,
     [METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER]: metricNameResolver,
-    [METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER]: labelKeyResolver,
-    [METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER]: labelValueResolver,
+    [METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER]: labelKeyResolverFor(
+      readCollectorMetricName,
+    ),
+    [METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER]: labelValueResolverFor(
+      readCollectorMetricName,
+    ),
+    [METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER]: labelKeyResolverFor(
+      readDenominatorMetricName,
+    ),
+    [METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER]:
+      labelValueResolverFor(readDenominatorMetricName),
   };
 }

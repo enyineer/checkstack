@@ -1,4 +1,5 @@
 import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import {
   createBackendPlugin,
   coreServices,
@@ -34,6 +35,7 @@ import { registerIngest } from "./ingest/setup";
 import { registerHealthIntegration } from "./health/setup";
 import { registerMaintenance } from "./health/maintenance";
 import { registerApi } from "./api/setup";
+import { buildMetricstreamGuidance } from "./ai/guidance";
 
 /**
  * Metric stream backend plugin. Thin orchestration: it builds the shared
@@ -56,6 +58,12 @@ export default createBackendPlugin({
     // Describe this plugin's dashboard building blocks to AI agents.
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerDataSource(metricDataSourceSpec, pluginMetadata);
+
+    // How to build a metric health check well (ratios, the no-data trap).
+    const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+    for (const section of buildMetricstreamGuidance()) {
+      aiGuidance.contribute(section, pluginMetadata);
+    }
 
     env.registerAccessRules(metricstreamAccessRules);
 

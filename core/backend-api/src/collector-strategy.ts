@@ -43,6 +43,15 @@ export interface CollectorRunContext {
 }
 
 /**
+ * A semantic config problem found by {@link CollectorStrategy.validateConfig}.
+ * `path` is relative to the collector's own config (e.g. `["numeratorField"]`).
+ */
+export interface CollectorConfigIssue {
+  path: Array<string | number>;
+  message: string;
+}
+
+/**
  * Generic collector strategy interface.
  *
  * Collectors extend health check strategies by providing additional metrics
@@ -121,6 +130,22 @@ export interface CollectorStrategy<
      */
     signal?: AbortSignal;
   }): Promise<CollectorResult<TResult>>;
+
+  /**
+   * Optional SEMANTIC validation that a zod schema cannot express because it
+   * needs live data (e.g. "this metric is a gauge, so `increase` is always 0").
+   * Called by the health-check `validateConfiguration` path (and so by the AI
+   * `propose` dry run) AFTER the config passed its strict schema parse.
+   *
+   * Return every issue at once; an empty array means valid. The strategy
+   * config is passed raw (it may itself be invalid), so read it defensively.
+   * A THROW (e.g. the lookup's database is unreachable) is not a verdict on the
+   * config: the caller ignores it rather than rejecting a possibly valid draft.
+   */
+  validateConfig?(params: {
+    config: TConfig;
+    strategyConfig: Record<string, unknown>;
+  }): Promise<CollectorConfigIssue[]>;
 
   /**
    * Incrementally merge new run data into an existing aggregate.

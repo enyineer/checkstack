@@ -129,6 +129,31 @@ export async function loadStreamHandle({
 }
 
 /**
+ * A metric's type from a stream's name registry (single indexed PK lookup), or
+ * `null` when the stream has not seen the metric. Backs the collector's
+ * semantic config validation (`increase` on a gauge is rejected).
+ */
+export async function loadMetricType({
+  db,
+  streamId,
+  metricName,
+}: {
+  db: SafeDatabase<typeof schema>;
+  streamId: string;
+  metricName: string;
+}): Promise<MetricType | null> {
+  if (metricName.length === 0) return null;
+  const [row] = await db
+    .select({ type: metricNames.type })
+    .from(metricNames)
+    .where(
+      and(eq(metricNames.streamId, streamId), eq(metricNames.name, metricName)),
+    )
+    .limit(1);
+  return row?.type ?? null;
+}
+
+/**
  * Build the JSONB-containment object for a set of exact-match label filters.
  * A series matches when it carries EVERY `key=value` pair (extra labels are
  * ignored - Postgres `@>` is subset containment). Duplicate keys collapse to
