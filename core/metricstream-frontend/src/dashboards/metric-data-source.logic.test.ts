@@ -37,6 +37,7 @@ function bucket(
     last: 6,
     lastTs: new Date(at + 30_000),
     deltaSum: 0,
+    increase: 0,
     ...rest,
   };
 }
@@ -284,52 +285,67 @@ describe("computeRates", () => {
     expect(rates[0].v).toBe(1);
   });
 
-  it("differences cumulative last values over the sample gap, reset-aware", () => {
+  it("divides the server's per-series increase by the bucket width for cumulative counters", () => {
     const rates = computeRates({
       // Unsorted on purpose.
       points: [
-        bucket({ at: T0 + MIN, last: 160, lastTs: new Date(T0 + MIN + 30_000) }),
-        bucket({ at: T0, last: 100, lastTs: new Date(T0 + 30_000) }),
-        // Reset: 30 after 160 -> the post-reset value is the increase.
-        bucket({
-          at: T0 + 2 * MIN,
-          last: 30,
-          lastTs: new Date(T0 + 2 * MIN + 30_000),
-        }),
+        bucket({ at: T0 + MIN, increase: 30 }),
+        bucket({ at: T0, increase: 120 }),
       ],
       grain: "minute",
       kind: { type: "counter", counterKind: "cumulative" },
     });
     expect(rates).toEqual([
-      { t: T0, v: null },
-      { t: T0 + MIN, v: 1 },
-      { t: T0 + 2 * MIN, v: 0.5 },
+      { t: T0, v: 2 },
+      { t: T0 + MIN, v: 0.5 },
     ]);
   });
 
-  it("skips empty buckets without breaking the baseline and falls back to bucket starts", () => {
+  it("ignores the cross-series bucket `last` (regression: several series in one selection)", () => {
+    // Two counters (e.g. GET and POST with code=200) at ~85000 and ~3000 share a
+    // selection; the bucket `last` alternates between them. Differencing it read
+    // a bogus "reset" and charted a whole counter value as one minute's
+    // increase (~1400/s). The real traffic is the summed per-series increase.
     const rates = computeRates({
       points: [
-        bucket({ at: T0, last: 0, lastTs: null }),
-        bucket({ at: T0 + MIN, last: null, lastTs: null, count: 0 }),
-        bucket({ at: T0 + 2 * MIN, last: 240, lastTs: null }),
+        bucket({ at: T0, last: 85_000, increase: 6 }),
+        bucket({ at: T0 + MIN, last: 3_000, increase: 3 }),
+        bucket({ at: T0 + 2 * MIN, last: 85_010, increase: 12 }),
+      ],
+      grain: "minute",
+      kind: { type: "counter", counterKind: "cumulative" },
+    });
+    expect(rates.map((r) => r.v)).toEqual([0.1, 0.05, 0.2]);
+  });
+
+  it("yields null for an empty bucket (a gap, not zero)", () => {
+    const rates = computeRates({
+      points: [
+        bucket({ at: T0, increase: 60 }),
+        bucket({ at: T0 + MIN, count: 0, last: null, lastTs: null, increase: 0 }),
       ],
       grain: "minute",
       kind: { type: "counter", counterKind: null },
     });
-    expect(rates.map((r) => r.v)).toEqual([null, null, 2]);
+    expect(rates.map((r) => r.v)).toEqual([1, null]);
   });
 
   it("treats an unknown metric type like a cumulative counter", () => {
     const rates = computeRates({
-      points: [
-        bucket({ at: T0, last: 0, lastTs: new Date(T0) }),
-        bucket({ at: T0 + MIN, last: 60, lastTs: new Date(T0 + MIN) }),
-      ],
+      points: [bucket({ at: T0, increase: 60 })],
       grain: "minute",
       kind: { type: null, counterKind: null },
     });
-    expect(rates[1].v).toBe(1);
+    expect(rates[0].v).toBe(1);
+  });
+
+  it("uses hour-wide buckets for cumulative increases at hour grain", () => {
+    const rates = computeRates({
+      points: [bucket({ at: T0, increase: 7200 })],
+      grain: "hour",
+      kind: { type: "counter", counterKind: "cumulative" },
+    });
+    expect(rates[0].v).toBe(2);
   });
 
   it("yields null for gauges (rate is counters-only)", () => {
@@ -341,17 +357,6 @@ describe("computeRates", () => {
     expect(rates.every((r) => r.v === null)).toBe(true);
   });
 
-  it("guards against a zero elapsed time", () => {
-    const rates = computeRates({
-      points: [
-        bucket({ at: T0, last: 1, lastTs: new Date(T0) }),
-        bucket({ at: T0 + MIN, last: 5, lastTs: new Date(T0) }),
-      ],
-      grain: "minute",
-      kind: { type: "counter", counterKind: "cumulative" },
-    });
-    expect(rates[1].v).toBeNull();
-  });
 });
 
 describe("bucketValues", () => {

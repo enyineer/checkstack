@@ -81,6 +81,7 @@ const point = (bucketMs: number, over: Partial<MetricBucketPoint> = {}): MetricB
   last: 10,
   lastTs: new Date(bucketMs),
   deltaSum: 0,
+  increase: 0,
   ...over,
 });
 
@@ -99,6 +100,14 @@ describe("foldMetricPointsByHour", () => {
     // last = the sample with the greatest lastTs (minute 1 -> 11).
     expect(p.last).toBe(11);
   });
+
+  it("sums the per-series counter increase of the folded minutes", () => {
+    const folded = foldMetricPointsByHour([
+      point(0, { increase: 40 }),
+      point(60_000, { increase: 2 }),
+    ]);
+    expect(folded[0].increase).toBe(42);
+  });
 });
 
 describe("mergeMetricPoints", () => {
@@ -110,5 +119,13 @@ describe("mergeMetricPoints", () => {
     expect(merged.map((p) => p.bucketStart.getTime())).toEqual([HOUR, 2 * HOUR]);
     expect(merged[0].count).toBe(5);
     expect(merged[0].sum).toBe(50);
+  });
+
+  it("sums the counter increase of identical bucketStarts", () => {
+    const merged = mergeMetricPoints(
+      [point(HOUR, { increase: 5 })],
+      [point(HOUR, { increase: 7 })],
+    );
+    expect(merged[0].increase).toBe(12);
   });
 });
