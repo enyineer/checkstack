@@ -1,0 +1,215 @@
+import { describe, expect, it } from "bun:test";
+import type { AuthUser, RpcClient } from "@checkstack/backend-api";
+import type { Dashboard } from "@checkstack/dashboards-common";
+import { ToolValidationError } from "@checkstack/ai-backend";
+import { createBuildingBlocksRegistry } from "../building-blocks";
+import { describeBuildingBlocks } from "./building-blocks-tool";
+import { createDashboardsProposeTool, type DashboardsProposeInput } from "./propose-tool";
+import { buildDashboardsGuidance } from "./guidance";
+import { createInspectDashboardTool } from "./inspect-tool";
+import { appBaseUrl } from "./view-links";
+import { metricPanel, testRegistry } from "./test-fixtures";
+
+const principal = { type: "user", id: "u1" } as unknown as AuthUser;
+
+function clientWith({
+  dashboard,
+  calls = [],
+}: {
+  dashboard?: Dashboard | null;
+  calls?: Array<{ method: string; input: unknown }>;
+}): RpcClient {
+  const api = {
+    getDashboard: async () => dashboard ?? null,
+    createDashboard: async (input: unknown) => {
+      calls.push({ method: "createDashboard", input });
+      return dashboard;
+    },
+    updateDashboard: async (input: unknown) => {
+      calls.push({ method: "updateDashboard", input });
+      return dashboard;
+    },
+  };
+  return { forPlugin: () => api } as unknown as RpcClient;
+}
+
+const existing: Dashboard = {
+  id: "d1",
+  systemId: "sys-1",
+  title: "API",
+  description: null,
+  tags: [],
+  visibility: "authenticated",
+  visibleRoleIds: [],
+  createdBy: null,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+  panels: [metricPanel({ id: "a" })],
+  settings: { timeRange: { from: "now-6h", to: "now" }, refreshSeconds: 0 },
+};
+
+describe("describeBuildingBlocks", () => {
+  it("lists visualizations, data sources with JSON schemas and widgets", () => {
+    const blocks = describeBuildingBlocks({ registry: testRegistry() });
+    expect(blocks.grid?.columns).toBe(24);
+    const types = blocks.visualizations?.map((v) => v.type) ?? [];
+    expect(types).toContain("dashboards.timeseries");
+    expect(types).toContain("dashboards.section");
+    const [source] = blocks.dataSources;
+    expect(source.dataSourceId).toBe("metricstream.metric");
+    expect(source.querySchema).toMatchObject({ type: "object" });
+    // Placeholders render to the names chat and MCP clients call.
+    expect(source.howToFill).toContain("metricstream_listStreamsForSystem");
+    expect(source.howToFill).not.toContain("{{tool:");
+    expect(blocks.widgets?.available.map((w) => w.widgetId)).toContain(
+      "dashboard.system-health",
+    );
+  });
+
+  it("narrows to one data source", () => {
+    const blocks = describeBuildingBlocks({ registry: testRegistry(), dataSourceId: "metricstream.metric" });
+    expect(Object.keys(blocks)).toEqual(["dataSources"]);
+  });
+});
+
+describe("building blocks registry", () => {
+  it("rejects a data source whose example does not fill its required fields", () => {
+    const registry = createBuildingBlocksRegistry();
+    const [source] = testRegistry().dataSources();
+    expect(() =>
+      registry.registerDataSource({ ...source, ai: { ...source.ai, exampleQuery: {} } }),
+    ).toThrow(/streamId/);
+  });
+});
+
+describe("dashboards.propose", () => {
+  const tool = createDashboardsProposeTool({ registry: testRegistry() });
+  const dryRun = (input: DashboardsProposeInput, dashboard?: Dashboard) => {
+    if (!tool.dryRun) throw new Error("dryRun missing");
+    return tool.dryRun({ input, principal, rpcClient: clientWith({ dashboard }) });
+  };
+
+  it("is a mutate tool gated on the manage rule", () => {
+    expect(tool.effect).toBe("mutate");
+    expect(tool.requiredAccessRules).toEqual(["dashboards.dashboard.manage"]);
+  });
+
+  it("previews a new dashboard with its layout", async () => {
+    const preview = await dryRun({ title: "API", systemId: "sys-1", panels: [metricPanel({ id: "a" })] });
+    expect(preview.summary).toBe('Create dashboard "API" for its system with 1 panel.');
+    expect(preview.payload).toMatchObject({ layoutPreview: expect.stringContaining("A = CPU") });
+  });
+
+  it("rejects an invalid draft with every issue", async () => {
+    const promise = dryRun({
+      title: "API",
+      systemId: "sys-1",
+      panels: [metricPanel({ id: "a", query: {} }), metricPanel({ id: "b" })],
+    });
+    await expect(promise).rejects.toThrow(/metricName[\s\S]*overlaps/);
+    // A ToolValidationError, so chat and MCP hand the issues back to the model.
+    const error = await promise.catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ToolValidationError);
+    expect((error as ToolValidationError).issues.map((i) => i.path)).toEqual([
+      ["panels[0].queries[0].query"],
+      ["panels[1].gridPos"],
+    ]);
+  });
+
+  it("requires a title for a new dashboard", async () => {
+    await expect(dryRun({ panels: [] })).rejects.toThrow(/needs a title/);
+  });
+
+  it("summarizes an edit with a panel diff", async () => {
+    const preview = await dryRun(
+      {
+        dashboardId: "d1",
+        title: "API overview",
+        panels: [
+          { ...metricPanel({ id: "a" }), title: "CPU load" },
+          metricPanel({ id: "b", gridPos: { x: 12, y: 0, w: 12, h: 8 } }),
+        ],
+      },
+      existing,
+    );
+    expect(preview.summary).toBe('Update dashboard "API": add 1 panel, change 1 panel, set title.');
+    expect(preview.diff?.map((d) => d.path)).toEqual(["title", "panels.b", "panels.a"]);
+  });
+
+  it("refuses to move a dashboard to another system", async () => {
+    await expect(dryRun({ dashboardId: "d1", systemId: "sys-2" }, existing)).rejects.toThrow(/cannot be changed/);
+  });
+
+  it("applies through the contract procedures and returns where to look at it", async () => {
+    const calls: Array<{ method: string; input: unknown }> = [];
+    const rpcClient = clientWith({ dashboard: existing, calls });
+    const linked = createDashboardsProposeTool({
+      registry: testRegistry(),
+      baseUrl: () => "https://ops.example",
+    });
+    const result = await linked.execute({ input: { dashboardId: "d1", title: "New" }, principal, rpcClient });
+    expect(result.links).toEqual({
+      viewUrl: "https://ops.example/dashboards/d1",
+      signInUrl: "https://ops.example/auth/login?returnTo=%2Fdashboards%2Fd1",
+    });
+    expect(result.layoutPreview).toContain("A = CPU");
+    expect(result.visualInspection).toContain("never ask for");
+    await tool.execute({ input: { title: "Fresh", systemId: "sys-1", teamId: "t1" }, principal, rpcClient });
+    expect(calls).toEqual([
+      { method: "updateDashboard", input: { id: "d1", title: "New" } },
+      {
+        method: "createDashboard",
+        input: { title: "Fresh", description: undefined, systemId: "sys-1", teamId: "t1" },
+      },
+    ]);
+  });
+});
+
+describe("dashboards.inspect", () => {
+  const tool = createInspectDashboardTool({ baseUrl: () => "https://ops.example" });
+
+  it("returns links, the layout and the inspection steps", async () => {
+    const result = await tool.execute({
+      input: { dashboardId: "d1" },
+      principal,
+      rpcClient: clientWith({ dashboard: { ...existing, visibility: "public" } }),
+    });
+    expect(tool.effect).toBe("read");
+    expect(result.links).toEqual({
+      viewUrl: "https://ops.example/dashboards/d1",
+      signInUrl: "https://ops.example/auth/login?returnTo=%2Fdashboards%2Fd1",
+      publicUrl: "https://ops.example/dashboards/public/d1",
+    });
+    expect(result.layoutPreview).toContain("A = CPU");
+  });
+
+  it("fails for a dashboard the user cannot view", async () => {
+    await expect(
+      tool.execute({ input: { dashboardId: "nope" }, principal, rpcClient: clientWith({ dashboard: null }) }),
+    ).rejects.toThrow(/not found/);
+  });
+});
+
+describe("appBaseUrl", () => {
+  it("uses BASE_URL without a trailing slash", () => {
+    expect(appBaseUrl({ env: { BASE_URL: "https://ops.example/" } })).toBe("https://ops.example");
+    expect(appBaseUrl({ env: {} })).toBe("http://localhost:3000");
+  });
+});
+
+describe("dashboards guidance", () => {
+  it("is offered with the dashboard tools and names the discovery chain", () => {
+    const [section] = buildDashboardsGuidance();
+    expect(section.tools).toEqual(["dashboards.propose", "dashboards.getBuildingBlocks"]);
+    for (const tool of [
+      "dashboards.getBuildingBlocks",
+      "dashboards.propose",
+      "catalog.listSystems",
+      "metricstream.listMetricNames",
+      "dashboards.getDashboard",
+      "dashboards.inspect",
+    ]) {
+      expect(section.body).toContain(`{{tool:${tool}}}`);
+    }
+  });
+});

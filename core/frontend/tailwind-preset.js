@@ -1,4 +1,5 @@
 import tailwindcssAnimate from "tailwindcss-animate";
+import containerQueries from "@tailwindcss/container-queries";
 
 /**
  * Shared Checkstack Tailwind preset: the platform's design tokens (colors
@@ -120,5 +121,7 @@ export default {
       },
     },
   },
-  plugins: [tailwindcssAnimate],
+  // container-queries: dashboard widgets adapt to their cell (`@container`,
+  // `@md:...`), not the viewport.
+  plugins: [tailwindcssAnimate, containerQueries],
 };

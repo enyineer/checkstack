@@ -478,6 +478,29 @@ import {
 } from "@checkstack/frontend-api";
 ```
 
+##### Start-page sections are dashboard widgets
+
+A `DashboardSlot` extension is a section of the start page. The dashboards plugin also offers every such section as a **widget** that users place on any dashboard, including their home dashboard. Describe the section in its metadata so the widget picker can label it; all fields are optional:
+
+```typescript
+{
+  id: "myplugin.dashboard.queues",
+  slot: DashboardSlot,
+  metadata: {
+    priority: 25, // position in the built-in home layout
+    title: "Queue backlog",
+    description: "Queues with messages waiting",
+    icon: ListOrdered,
+    defaultSize: { w: 24, h: 8 }, // 24-column grid, 30px rows
+  },
+  load: () => import("./QueueBacklogSection").then((m) => ({ default: m.QueueBacklogSection })),
+}
+```
+
+A widget is sized to its content on view, so render nothing (return `null`) when there is nothing to show and it takes no space.
+
+`HomePageSlot` replaces the start page itself: the first extension renders `/`. The dashboards plugin fills it with the configurable home dashboard; without a filler, `/` renders the `DashboardSlot` sections stacked by priority.
+
 #### Plugin-Defined Slots
 
 Plugins can expose their own slots using the `createSlot` utility from `@checkstack/frontend-api`. This allows other plugins to extend specific areas of your plugin's UI.

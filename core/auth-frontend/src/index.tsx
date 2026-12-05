@@ -51,6 +51,7 @@ import { IncidentAccessMeta } from "./components/IncidentAccessMeta";
 import { MaintenanceAccessMeta } from "./components/MaintenanceAccessMeta";
 import { HealthCheckConfigAccessMeta } from "./components/HealthCheckConfigAccessMeta";
 import { OnboardingCheck } from "./components/OnboardingCheck";
+import { safeReturnPath } from "./components/return-to.logic";
 
 /**
  * BetterAuthApi wraps only better-auth client methods.
@@ -85,9 +86,13 @@ class BetterAuthApi implements AuthApi {
   async signInWithSocial(provider: string) {
     // Use current origin as callback URL (works in dev and production)
     const frontendUrl = globalThis.location?.origin;
+    // Land on the page the sign-in link named (`?returnTo=`), if any.
+    const returnPath = safeReturnPath({
+      search: globalThis.location?.search ?? "",
+    });
     await getAuthClientLazy().signIn.social({
       provider,
-      callbackURL: frontendUrl,
+      callbackURL: `${frontendUrl}${returnPath === "/" ? "" : returnPath}`,
       errorCallbackURL: `${frontendUrl}${resolveRoute(
         authRoutes.routes.error,
       )}`,

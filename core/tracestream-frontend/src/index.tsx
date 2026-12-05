@@ -19,6 +19,7 @@ import {
 import { buildTracestreamOptionsResolvers } from "./health-options-resolvers";
 import { ViewTraceForLogEvent } from "./components/ViewTraceForLogEvent";
 import { ViewTraceForRun } from "./components/ViewTraceForRun";
+import { tracesDashboardDataSource } from "./dashboards/traces-data-source";
 
 /**
  * Trace stream frontend plugin. Wires the list + detail routes under the
@@ -82,6 +83,9 @@ export default createFrontendPlugin({
           default: m.TraceSignalsFiller,
         })),
     }),
+    // System dashboards data source (`tracestream.traces`): throughput, errors,
+    // error rate, latency and trace lists. The query editor is lazy.
+    tracesDashboardDataSource,
   ],
   routes: [
     {

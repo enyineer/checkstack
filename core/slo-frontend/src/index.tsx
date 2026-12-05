@@ -12,6 +12,7 @@ import {
 import { SystemSloPanel } from "./components/SystemSloPanel";
 import { SystemSloBadge } from "./components/SystemSloBadge";
 import { CatalogBrowseSloDataFiller } from "./components/CatalogBrowseSloDataFiller";
+import { sloObjectivesDataSource } from "./dashboards/extensions";
 import {
   SystemDetailsSlot,
   SystemStateBadgesSlot,
@@ -67,6 +68,8 @@ export default createFrontendPlugin({
   ],
   apis: [],
   extensions: [
+    // System dashboard data source (dashboards plugin slot).
+    sloObjectivesDataSource,
     createSlotExtension(SystemStateBadgesSlot, {
       id: "slo.system-state-badge",
       component: SystemSloBadge,

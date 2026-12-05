@@ -19,7 +19,7 @@ export const DashboardAllClear: React.FC<{
   return (
     <Card
       className={cn(
-        "relative overflow-hidden rounded-[var(--d-card-r)] border border-status-ok/30 bg-gradient-to-b from-surface-2 to-surface",
+        "relative overflow-hidden rounded-[var(--d-card-r)] border border-status-ok/30 bg-gradient-to-b from-surface-2 to-surface @container",
         !isLowPower &&
           "shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
       )}
@@ -34,8 +34,8 @@ export const DashboardAllClear: React.FC<{
         )}
         aria-hidden="true"
       />
-      <CardContent className="relative flex flex-col items-center py-14 text-center">
-        <div className="mb-5 flex size-14 items-center justify-center rounded-full bg-status-ok/10 text-status-ok">
+      <CardContent className="relative flex flex-col items-center px-4 py-6 text-center @sm:px-6 @md:py-14">
+        <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-status-ok/10 text-status-ok @md:mb-5 @md:size-14">
           <DynamicIcon name="ShieldCheck" className="h-7 w-7" />
         </div>
         {/* Number-led hero: how many systems are healthy is the dominant figure. */}

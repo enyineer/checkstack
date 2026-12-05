@@ -1,0 +1,2 @@
+ALTER TABLE "dashboards" ADD COLUMN "visibility" text DEFAULT 'authenticated' NOT NULL;--> statement-breakpoint
+ALTER TABLE "dashboards" ADD COLUMN "visible_role_ids" jsonb DEFAULT '[]'::jsonb NOT NULL;

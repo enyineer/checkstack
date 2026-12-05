@@ -1,3 +1,4 @@
+import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
 import {
   createBackendPlugin,
   coreServices,
@@ -6,6 +7,7 @@ import {
 import {
   tracestreamAccessRules,
   pluginMetadata,
+  tracesDataSourceSpec,
 } from "@checkstack/tracestream-common";
 import {
   telemetrySinkExtensionPoint,
@@ -39,6 +41,10 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Describe this plugin's dashboard building blocks to AI agents.
+    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
+    dashboardBlocks.registerDataSource(tracesDataSourceSpec, pluginMetadata);
+
     env.registerAccessRules(tracestreamAccessRules);
 
     // The traces SINK for the telemetry platform (registration is buffered

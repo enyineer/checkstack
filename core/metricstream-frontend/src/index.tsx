@@ -18,6 +18,7 @@ import {
   METRICSTREAM_IMPORTANT_EVENT,
 } from "@checkstack/metricstream-common";
 import { buildMetricstreamOptionsResolvers } from "./health-options-resolvers";
+import { metricDashboardDataSource } from "./dashboards/metric-data-source";
 
 /**
  * Metric stream frontend plugin. Phase B2 skeleton: the two routes and the
@@ -66,6 +67,8 @@ export default createFrontendPlugin({
           default: m.MetricSignalsFiller,
         })),
     }),
+    // `metricstream.metric` data source for system dashboards (editor lazy).
+    metricDashboardDataSource,
   ],
   routes: [
     {

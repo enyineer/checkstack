@@ -1,3 +1,4 @@
+import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
   pluginMetadata,
@@ -21,6 +22,19 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Describe this plugin's dashboard building blocks to AI agents.
+    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
+    dashboardBlocks.registerWidget(
+      {
+        widgetId: "announcement.dashboard.cards",
+        title: "Announcements",
+        description:
+          "Active announcements for the organization. Renders nothing when there are none, so it suits the top of a home dashboard.",
+        defaultSize: { w: 24, h: 4 },
+      },
+      pluginMetadata,
+    );
+
     // Register access rules
     env.registerAccessRules(announcementAccessRules);
 

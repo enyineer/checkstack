@@ -1,0 +1,13 @@
+---
+"@checkstack/dashboards-common": minor
+"@checkstack/dashboards-backend": minor
+"@checkstack/dashboards-frontend": minor
+---
+
+Add system dashboards: Grafana-style dashboards built per catalog system. A 24-column drag-and-resize grid of panels, each fed by one or more queries against pluggable data sources and drawn by a pluggable visualization (time series with drag-to-zoom and legend stats, stat, gauge, bar gauge, table, logs, status and markdown text). Dashboards share a URL-driven time range (`?from=now-6h&to=now&refresh=30`) with quick ranges, custom ranges, zoom out and auto refresh, open panels full screen via `?viewPanel`, and export to and import from portable JSON. A "Service overview" starter template and a Dashboards card on the system page help you get started.
+
+Extensibility: `@checkstack/dashboards-common` defines the `DashboardDataSourceSlot` / `defineDashboardDataSource` and `DashboardVisualizationSlot` / `defineDashboardVisualization` contracts plus the time-series, table and logs data-frame model. Panel data is fetched in the browser by each contributing plugin's own client, so it is always authorized as the viewing user. The backend stores only layouts (`plugin_dashboards.dashboards`), filters every read to dashboards the caller may read on systems the caller may read, gates creation on managing the parent system (with team ownership), and deletes a system's dashboards when the system is deleted.
+
+Dashboards can also be **global** (no system): each query then picks its own system (`PanelQuery.systemId`). The start page becomes a configurable **home dashboard**: every start-page section is a **widget** (`dashboards.widget` panels, sized to their content) you can place on any dashboard, users pick their own home and admins set the organization-wide one (`getHomeDashboard`, `setMyHomeDashboard`, `resetMyHomeDashboard`, `setGlobalHomeDashboard`; stored in `plugin_dashboards.home_dashboards`), and customizing the built-in layout saves it as a global dashboard. Each dashboard has a **who can view** setting (`team`, `authenticated`, `roles` with `visibleRoleIds`, or `public`), enforced by the tested `canViewDashboard` on every read, with team ownership and grants managed from its settings. Public dashboards open at `/dashboards/public/<id>` without signing in via `getPublishedDashboard`, gated platform-wide by the new default-anonymous `dashboards.published.read` rule.
+
+In view mode, widgets size to their content row by row: panels side by side keep one shared height, empty widgets collapse, and nothing is re-packed out of the stored layout.

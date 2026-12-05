@@ -1,3 +1,5 @@
+import type React from "react";
+
 /**
  * A type-safe slot definition that can be exported from plugin common packages.
  *
@@ -53,10 +55,34 @@ export function createSlot<TContext = undefined, TMetadata = undefined>(
  * defaults to 0. This lets plugins position their dashboard contributions
  * relative to the platform-owned sections without a fixed slot per position.
  */
-export const DashboardSlot = createSlot<
-  undefined,
-  { priority?: number }
->("dashboard");
+export const DashboardSlot = createSlot<undefined, DashboardSectionMetadata>(
+  "dashboard",
+);
+
+/**
+ * Metadata of a {@link DashboardSlot} section. Besides its position, a section
+ * may describe itself so it can be offered as a **widget** on configurable
+ * (home) dashboards: `title` and `description` label it in the widget picker,
+ * `icon` decorates the picker tile, and `defaultSize` is its initial grid size
+ * (24 columns wide, 30px rows). Every field is optional; a section without a
+ * title is still placeable, labelled by its extension id.
+ */
+export interface DashboardSectionMetadata {
+  priority?: number;
+  title?: string;
+  description?: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  defaultSize?: { w: number; h: number };
+}
+
+/**
+ * Replaces the platform's home page (`/`). When a plugin fills this slot, the
+ * FIRST registered extension renders the home route instead of the stacked
+ * {@link DashboardSlot} sections - e.g. the dashboards plugin renders a
+ * configurable home dashboard composed of those same sections. With no
+ * filler, `/` keeps rendering the sections in priority order.
+ */
+export const HomePageSlot = createSlot("core.home-page");
 
 export const NavbarLeftSlot = createSlot("core.layout.navbar.left");
 export const NavbarCenterSlot = createSlot("core.layout.navbar.center");

@@ -1,3 +1,4 @@
+import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
 import {
   setupHealthCheckWorker,
   recomputeSystemRollupHealth,
@@ -16,6 +17,8 @@ import {
   healthcheckRoutes,
   healthcheckSystemSubscription,
   healthcheckGroupSubscription,
+  healthMetricsDataSourceSpec,
+  healthStatusDataSourceSpec,
 } from "@checkstack/healthcheck-common";
 import {
   NotificationApi,
@@ -106,6 +109,11 @@ let healthEntityService: HealthCheckService | undefined;
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Describe this plugin's dashboard building blocks to AI agents.
+    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
+    dashboardBlocks.registerDataSource(healthMetricsDataSourceSpec, pluginMetadata);
+    dashboardBlocks.registerDataSource(healthStatusDataSourceSpec, pluginMetadata);
+
     env.registerAccessRules(healthCheckAccessRules);
     env.registerSubscriptionSpecs([
       healthcheckSystemSubscription,

@@ -1,3 +1,4 @@
+import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -67,6 +68,19 @@ const WORKER_GROUP = "maintenance-status-worker";
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Describe this plugin's dashboard building blocks to AI agents.
+    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
+    dashboardBlocks.registerWidget(
+      {
+        widgetId: "maintenance.dashboard.upcoming",
+        title: "Upcoming maintenance",
+        description:
+          "Scheduled maintenance windows coming up. Renders nothing when none are scheduled.",
+        defaultSize: { w: 24, h: 6 },
+      },
+      pluginMetadata,
+    );
+
     env.registerAccessRules(maintenanceAccessRules);
     env.registerSubscriptionSpecs([
       maintenanceSystemSubscription,

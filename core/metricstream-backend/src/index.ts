@@ -1,3 +1,4 @@
+import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
 import {
   createBackendPlugin,
   coreServices,
@@ -11,6 +12,7 @@ import {
 import {
   pluginMetadata,
   metricstreamAccessRules,
+  metricDataSourceSpec,
 } from "@checkstack/metricstream-common";
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 import {
@@ -51,6 +53,10 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Describe this plugin's dashboard building blocks to AI agents.
+    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
+    dashboardBlocks.registerDataSource(metricDataSourceSpec, pluginMetadata);
+
     env.registerAccessRules(metricstreamAccessRules);
 
     // Bridges init() -> afterPluginsReady(): maintenance scheduling waits until

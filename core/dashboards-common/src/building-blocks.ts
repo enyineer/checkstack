@@ -1,0 +1,289 @@
+import type { z } from "zod";
+import type { PluginMetadata } from "@checkstack/common";
+import type { DataFrameKind } from "./data-frames";
+import {
+  BarGaugeOptionsSchema,
+  DividerOptionsSchema,
+  GaugeOptionsSchema,
+  LogsOptionsSchema,
+  SectionOptionsSchema,
+  StatOptionsSchema,
+  StatusOptionsSchema,
+  TableOptionsSchema,
+  TextOptionsSchema,
+  TimeSeriesOptionsSchema,
+} from "./visualization-options";
+import { WidgetPanelOptionsSchema } from "./schemas";
+
+/**
+ * The **building blocks** of a dashboard, described as plain data so both the
+ * frontend (which renders them) and the backend (which describes them to AI
+ * agents and validates AI-drafted dashboards) read ONE definition.
+ *
+ * - A **data source spec** lives in the owning plugin's `*-common` package. The
+ *   frontend hands it to `defineDashboardDataSource`; the backend registers it
+ *   with `dashboardBuildingBlocksExtensionPoint` (dashboards-backend).
+ * - The **built-in visualizations** are described below.
+ * - A **widget spec** describes a `DashboardSlot` section that can be placed on
+ *   a dashboard; the owning backend registers it.
+ */
+
+/** A query document: the opaque per-data-source config stored on a panel. */
+export type DataSourceQuery = Record<string, unknown>;
+
+/**
+ * Guidance for AI agents building dashboards with a data source. Refer to
+ * tools with `{{tool:<plugin>.<name>}}` placeholders; they are rendered to the
+ * provider-safe tool names when served.
+ */
+export interface DataSourceAiGuide {
+  /** When to pick this data source (one or two sentences). */
+  useFor: string;
+  /** How to fill each query field, naming the tools that discover the ids. */
+  howToFill: string;
+  /** A complete, valid example query (ids are placeholders). */
+  exampleQuery: DataSourceQuery;
+  /** Visualization ids that render this data source well, best first. */
+  visualizations: string[];
+}
+
+/** The shared, framework-agnostic description of a dashboard data source. */
+export interface DashboardDataSourceSpec<
+  Q extends DataSourceQuery = DataSourceQuery,
+> {
+  /** Qualified id, `${pluginId}.${id}` - stored in each panel query. */
+  dataSourceId: string;
+  label: string;
+  description: string;
+  /** Frame kinds this data source can emit (used to suggest visualizations). */
+  produces: DataFrameKind[];
+  /** Parses a stored query; every field should be defaulted. */
+  querySchema: z.ZodType<Q>;
+  /** Fields that must be non-empty for the query to return data. */
+  requiredFields: Array<keyof Q & string>;
+  ai: DataSourceAiGuide;
+}
+
+/**
+ * Declare a data source spec in your plugin's `*-common` package:
+ *
+ * ```ts
+ * export const metricDataSourceSpec = defineDashboardDataSourceSpec<MetricQuery>({
+ *   pluginMetadata,
+ *   id: "metric", // -> "metricstream.metric"
+ *   label: "Metrics",
+ *   description: "Time series from a metric stream",
+ *   produces: ["timeseries"],
+ *   querySchema: MetricQuerySchema,
+ *   requiredFields: ["streamId", "metricName"],
+ *   ai: { useFor: "...", howToFill: "...", exampleQuery: {...}, visualizations: [...] },
+ * });
+ * ```
+ */
+export function defineDashboardDataSourceSpec<Q extends DataSourceQuery>({
+  pluginMetadata,
+  id,
+  ...rest
+}: {
+  pluginMetadata: Pick<PluginMetadata, "pluginId">;
+  id: string;
+} & Omit<DashboardDataSourceSpec<Q>, "dataSourceId">): DashboardDataSourceSpec<Q> {
+  return { ...rest, dataSourceId: `${pluginMetadata.pluginId}.${id}` };
+}
+
+/** The shared description of a dashboard widget (a `DashboardSlot` section). */
+export interface DashboardWidgetSpec {
+  /** The `DashboardSlot` extension id, e.g. `dashboard.system-health`. */
+  widgetId: string;
+  title: string;
+  description: string;
+  /** Grid size a new widget panel gets. */
+  defaultSize: { w: number; h: number };
+}
+
+// =============================================================================
+// BUILT-IN VISUALIZATIONS
+// =============================================================================
+
+/** The shared description of a visualization (panel type). */
+export interface DashboardVisualizationSpec {
+  /** Short id within the dashboards plugin, e.g. `timeseries`. */
+  id: string;
+  /** Qualified id stored as the panel `type`, e.g. `dashboards.timeseries`. */
+  visualizationId: string;
+  label: string;
+  description: string;
+  /** False for static panels (text, section, divider): no queries. */
+  acceptsQueries: boolean;
+  /** Frame kinds it renders well. */
+  accepts: DataFrameKind[];
+  defaultSize: { w: number; h: number };
+  minSize?: { w: number; h: number };
+  /** `none` = drawn straight onto the dashboard (layout elements). */
+  chrome?: "card" | "none";
+  /** Validates `panel.options`; every field is defaulted. */
+  optionsSchema: z.ZodType<Record<string, unknown>>;
+  /** For AI agents: when to use it. */
+  useFor: string;
+}
+
+function builtinViz(
+  spec: Omit<DashboardVisualizationSpec, "visualizationId">,
+): DashboardVisualizationSpec {
+  return { ...spec, visualizationId: `dashboards.${spec.id}` };
+}
+
+/**
+ * The built-in visualizations. The frontend registers its renderers from these
+ * entries; the backend describes and validates against them.
+ */
+export const BUILTIN_VISUALIZATION_SPECS = {
+  timeseries: builtinViz({
+    id: "timeseries",
+    label: "Time series",
+    description: "Lines, areas or bars over time, with legend and drag-to-zoom",
+    acceptsQueries: true,
+    accepts: ["timeseries"],
+    defaultSize: { w: 12, h: 8 },
+    optionsSchema: TimeSeriesOptionsSchema,
+    useFor:
+      "Trends over the dashboard time range: latency, throughput, error counts. Use style 'bars' for counts (runs, failures, log volume), 'line' or 'area' for measurements.",
+  }),
+  stat: builtinViz({
+    id: "stat",
+    label: "Stat",
+    description: "One big number per series, colored by thresholds",
+    acceptsQueries: true,
+    accepts: ["timeseries"],
+    defaultSize: { w: 6, h: 5 },
+    optionsSchema: StatOptionsSchema,
+    useFor:
+      "A headline number (current latency, success rate, error count). Put 3-4 side by side at the top of a dashboard.",
+  }),
+  gauge: builtinViz({
+    id: "gauge",
+    label: "Gauge",
+    description: "Radial gauge against a min/max with threshold bands",
+    acceptsQueries: true,
+    accepts: ["timeseries"],
+    defaultSize: { w: 6, h: 7 },
+    optionsSchema: GaugeOptionsSchema,
+    useFor: "A bounded value against a known range, e.g. a percentage 0-100.",
+  }),
+  bargauge: builtinViz({
+    id: "bargauge",
+    label: "Bar gauge",
+    description: "Horizontal bars comparing series side by side",
+    acceptsQueries: true,
+    accepts: ["timeseries"],
+    defaultSize: { w: 8, h: 7 },
+    optionsSchema: BarGaugeOptionsSchema,
+    useFor: "Comparing one value across many series (per check, per label).",
+  }),
+  status: builtinViz({
+    id: "status",
+    label: "Status",
+    description: "Health tiles for anything with a status column",
+    acceptsQueries: true,
+    accepts: ["table"],
+    defaultSize: { w: 8, h: 6 },
+    optionsSchema: StatusOptionsSchema,
+    useFor: "Current health of checks or SLOs as colored tiles.",
+  }),
+  table: builtinViz({
+    id: "table",
+    label: "Table",
+    description: "Sortable rows; series are reduced to one value each",
+    acceptsQueries: true,
+    accepts: ["table", "timeseries"],
+    defaultSize: { w: 12, h: 8 },
+    optionsSchema: TableOptionsSchema,
+    useFor: "Lists (traces, SLO objectives) or many series reduced to one value each.",
+  }),
+  logs: builtinViz({
+    id: "logs",
+    label: "Logs",
+    description: "Log lines with severity, expandable attributes",
+    acceptsQueries: true,
+    accepts: ["logs"],
+    defaultSize: { w: 24, h: 10 },
+    optionsSchema: LogsOptionsSchema,
+    useFor: "Raw log lines (a logs query in 'events' mode). Give it full width.",
+  }),
+  text: builtinViz({
+    id: "text",
+    label: "Text",
+    description: "Markdown notes, runbook links and section headers",
+    acceptsQueries: false,
+    accepts: [],
+    defaultSize: { w: 8, h: 4 },
+    optionsSchema: TextOptionsSchema,
+    useFor: "Context for readers: what the dashboard is for, runbook links, owners.",
+  }),
+  section: builtinViz({
+    id: "section",
+    label: "Section header",
+    description: "A heading (the panel title) that labels the row below",
+    acceptsQueries: false,
+    accepts: [],
+    defaultSize: { w: 24, h: 2 },
+    minSize: { w: 3, h: 1 },
+    chrome: "none",
+    optionsSchema: SectionOptionsSchema,
+    useFor:
+      "Label a group of panels (e.g. 'Latency', 'Errors'). The panel title is the heading text.",
+  }),
+  divider: builtinViz({
+    id: "divider",
+    label: "Divider",
+    description: "A horizontal line, optionally labelled, between groups",
+    acceptsQueries: false,
+    accepts: [],
+    defaultSize: { w: 24, h: 1 },
+    minSize: { w: 2, h: 1 },
+    chrome: "none",
+    optionsSchema: DividerOptionsSchema,
+    useFor: "A quiet separator between groups when a heading would be too loud.",
+  }),
+};
+
+/** Spec of the widget panel type (`dashboards.widget`). */
+export const WIDGET_PANEL_SPEC = {
+  visualizationId: "dashboards.widget",
+  optionsSchema: WidgetPanelOptionsSchema,
+} as const;
+
+/**
+ * Problems with a data source spec's AI guide: an example query that does not
+ * parse or leaves a required field empty, or a recommended visualization that
+ * does not exist. Empty when the spec is consistent; the backend registry
+ * rejects an inconsistent spec, and each owning plugin tests its specs with it.
+ */
+export function checkDataSourceSpec<Q extends DataSourceQuery>({
+  spec,
+}: {
+  spec: DashboardDataSourceSpec<Q>;
+}): string[] {
+  const problems: string[] = [];
+  const parsed = spec.querySchema.safeParse(spec.ai.exampleQuery);
+  if (parsed.success) {
+    for (const field of spec.requiredFields) {
+      const value = parsed.data[field];
+      if (value === undefined || value === null || value === "") {
+        problems.push(`exampleQuery leaves required field "${field}" empty`);
+      }
+    }
+  } else {
+    problems.push(`exampleQuery does not parse: ${parsed.error.message}`);
+  }
+  const known = new Set(
+    Object.values(BUILTIN_VISUALIZATION_SPECS).map((v) => v.visualizationId),
+  );
+  for (const viz of spec.ai.visualizations) {
+    if (!known.has(viz)) problems.push(`unknown visualization "${viz}"`);
+  }
+  if (spec.ai.visualizations.length === 0) {
+    problems.push("recommend at least one visualization");
+  }
+  return problems;
+}

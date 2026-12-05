@@ -20,6 +20,11 @@ The dashboard is the landing page. It is built to show you the few systems that 
 
 Healthy systems are deliberately absent from the problem list; their absence is the signal that they are fine.
 
+> [!TIP]
+> For a deep, hand-built view of one system (latency charts, SLO budgets, metric, log and trace panels), build a [system dashboard](/checkstack/user-guide/concepts/system-dashboards/).
+>
+> The start page itself is a configurable dashboard: these sections are widgets you can rearrange, and you can make any dashboard your home page. See [your home dashboard](/checkstack/user-guide/concepts/system-dashboards/#your-home-dashboard).
+
 ## Signals
 
 A **signal** is one piece of "needs attention" state that a feature reports about a system. Signals are the common language the dashboard speaks: every monitoring feature contributes its own, and the dashboard merges them per system.

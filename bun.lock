@@ -135,6 +135,7 @@
         "@checkstack/cache-utils": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-backend": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/status-page-backend": "workspace:*",
         "@orpc/server": "1.15.0",
@@ -833,6 +834,81 @@
         "typescript": "^5.0.0",
       },
     },
+    "core/dashboards-backend": {
+      "name": "@checkstack/dashboards-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/ai-common": "workspace:*",
+        "@checkstack/auth-common": "workspace:*",
+        "@checkstack/automation-backend": "workspace:*",
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/catalog-backend": "workspace:*",
+        "@checkstack/catalog-common": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-common": "workspace:*",
+        "@orpc/contract": "^1.15.7",
+        "@orpc/server": "1.15.0",
+        "drizzle-orm": "^0.45.0",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/drizzle-helper": "workspace:*",
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.0.0",
+        "drizzle-kit": "^0.31.10",
+        "typescript": "^5.0.0",
+      },
+    },
+    "core/dashboards-common": {
+      "name": "@checkstack/dashboards-common",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/catalog-common": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@orpc/contract": "^1.15.7",
+        "react": "19.2.7",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.7.2",
+      },
+    },
+    "core/dashboards-frontend": {
+      "name": "@checkstack/dashboards-frontend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
+        "@checkstack/auth-frontend": "workspace:*",
+        "@checkstack/catalog-common": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "@tanstack/react-query": "^5.100.14",
+        "date-fns": "^4.4.0",
+        "lucide-react": "^1.17.0",
+        "react": "19.2.7",
+        "react-grid-layout": "2.3.0",
+        "react-router": "^8.5.1",
+        "recharts": "^3.8.1",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "core/dependency-backend": {
       "name": "@checkstack/dependency-backend",
       "version": "1.8.1",
@@ -989,6 +1065,7 @@
         "@module-federation/runtime": "2.7.0",
         "@module-federation/vite": "1.16.15",
         "@orpc/client": "1.15.0",
+        "@tailwindcss/container-queries": "^0.1.1",
         "@tanstack/react-query": "^5.100.14",
         "@tanstack/react-query-devtools": "^5.100.14",
         "autoprefixer": "^10.4.18",
@@ -1113,6 +1190,7 @@
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-backend": "workspace:*",
         "@checkstack/gitops-backend": "workspace:*",
         "@checkstack/gitops-common": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
@@ -1160,6 +1238,7 @@
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
@@ -1199,6 +1278,7 @@
         "@checkstack/catalog-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboard-frontend": "workspace:*",
+        "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/gitops-frontend": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
@@ -1208,6 +1288,7 @@
         "@checkstack/signal-frontend": "workspace:*",
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
+        "@tanstack/react-query": "^5.100.14",
         "ajv": "^8.18.0",
         "ajv-formats": "^3.0.1",
         "date-fns": "^4.4.0",
@@ -1445,6 +1526,7 @@
         "@checkstack/cache-utils": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-backend": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/ingest-utils": "workspace:*",
         "@checkstack/logstream-common": "workspace:*",
@@ -1473,6 +1555,7 @@
       "version": "0.5.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/otlp-wire": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
@@ -1493,6 +1576,7 @@
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/catalog-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/healthcheck-frontend": "workspace:*",
         "@checkstack/logstream-common": "workspace:*",
@@ -1505,6 +1589,7 @@
         "lucide-react": "^1.17.0",
         "react": "19.2.7",
         "react-router": "^8.5.1",
+        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -1529,6 +1614,7 @@
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-backend": "workspace:*",
         "@checkstack/maintenance-common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
@@ -1607,6 +1693,7 @@
         "@checkstack/cache-utils": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-backend": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/ingest-utils": "workspace:*",
         "@checkstack/metricstream-common": "workspace:*",
@@ -1638,6 +1725,7 @@
       "version": "0.3.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/otlp-wire": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
@@ -1657,6 +1745,7 @@
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/catalog-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/healthcheck-frontend": "workspace:*",
         "@checkstack/metricstream-common": "workspace:*",
@@ -1669,6 +1758,7 @@
         "lucide-react": "^1.17.0",
         "react": "19.2.7",
         "react-router": "^8.5.1",
+        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2111,7 +2201,7 @@
     },
     "core/sdk": {
       "name": "@checkstack/sdk",
-      "version": "0.144.0",
+      "version": "0.145.0",
       "dependencies": {
         "@checkstack/announcement-common": "workspace:*",
         "@checkstack/anomaly-common": "workspace:*",
@@ -2312,6 +2402,7 @@
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-backend": "workspace:*",
         "@checkstack/dependency-common": "workspace:*",
         "@checkstack/gitops-backend": "workspace:*",
         "@checkstack/gitops-common": "workspace:*",
@@ -2343,6 +2434,7 @@
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
@@ -2362,6 +2454,7 @@
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboard-frontend": "workspace:*",
+        "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/dependency-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
@@ -2369,11 +2462,13 @@
         "@checkstack/slo-common": "workspace:*",
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
+        "@tanstack/react-query": "^5.100.14",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.17.0",
         "react": "19.2.7",
         "react-router": "^8.5.1",
         "recharts": "^3.8.1",
+        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2697,6 +2792,7 @@
         "@checkstack/cache-utils": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-backend": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/ingest-utils": "workspace:*",
         "@checkstack/queue-api": "workspace:*",
@@ -2725,6 +2821,7 @@
       "version": "0.2.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/otlp-wire": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
@@ -2745,6 +2842,7 @@
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/catalog-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/healthcheck-frontend": "workspace:*",
@@ -2758,6 +2856,7 @@
         "react": "19.2.7",
         "react-dom": "19.2.7",
         "react-router": "^8.5.1",
+        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/dev-server": "workspace:*",
@@ -2833,6 +2932,7 @@
         "@storybook/addon-themes": "^10.5.9",
         "@storybook/react": "^10.5.9",
         "@storybook/react-vite": "^10.5.9",
+        "@tailwindcss/container-queries": "^0.1.1",
         "@testing-library/react": "^16.0.0",
         "@types/bun": "^1.3.14",
         "@types/node": "^26.2.0",
@@ -3911,6 +4011,12 @@
 
     "@checkstack/dashboard-frontend": ["@checkstack/dashboard-frontend@workspace:core/dashboard-frontend"],
 
+    "@checkstack/dashboards-backend": ["@checkstack/dashboards-backend@workspace:core/dashboards-backend"],
+
+    "@checkstack/dashboards-common": ["@checkstack/dashboards-common@workspace:core/dashboards-common"],
+
+    "@checkstack/dashboards-frontend": ["@checkstack/dashboards-frontend@workspace:core/dashboards-frontend"],
+
     "@checkstack/dependency-backend": ["@checkstack/dependency-backend@workspace:core/dependency-backend"],
 
     "@checkstack/dependency-common": ["@checkstack/dependency-common@workspace:core/dependency-common"],
@@ -4907,6 +5013,8 @@
 
     "@tabby_ai/hijri-converter": ["@tabby_ai/hijri-converter@1.0.5", "", {}, "sha512-r5bClKrcIusDoo049dSL8CawnHR6mRdDwhlQuIgZRNty68q0x8k3Lf1BtPAMxRf/GgnHBnIO4ujd3+GQdLWzxQ=="],
 
+    "@tailwindcss/container-queries": ["@tailwindcss/container-queries@0.1.1", "", { "peerDependencies": { "tailwindcss": ">=3.2.0" } }, "sha512-p18dswChx6WnTSaJCSGx6lTmrGzNNvm2FtXmiO6AuA1V4U5REyoqwmT6kgAsIMdjo07QdAfYXHJ4hnMtfHzWgA=="],
+
     "@tanstack/query-core": ["@tanstack/query-core@5.102.0", "", {}, "sha512-tvBzr11Q7StuMCEsIJdqX8TAWt6WZIzfw/yrSAjObZDerwTTPeCxeLXN2R8ZSn4ZxFpQV819Xn8QmoO+vtnDvw=="],
 
     "@tanstack/query-devtools": ["@tanstack/query-devtools@5.102.0", "", {}, "sha512-Ll0lWGwTMK5LEctjcUFMCC6fXln8wxg9UnoqGPI3YdMkhwTL4Gh26YQ8daoBW11ZVIoJBf9okBkwrtm+JmbNAQ=="],
@@ -5663,6 +5771,8 @@
 
     "fast-deep-equal": ["fast-deep-equal@3.1.3", "", {}, "sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q=="],
 
+    "fast-equals": ["fast-equals@4.0.3", "", {}, "sha512-G3BSX9cfKttjr+2o1O22tYMLq0DPluZnYtq1rXumE1SpL/F/SLIfHx08WYQoWSIpeMYf8sRbJ8++71+v6Pnxfg=="],
+
     "fast-fifo": ["fast-fifo@1.3.2", "", {}, "sha512-/d9sfos4yxzpwkDkuN7k2SqFKtYNmCTzgfEpz82x34IM9/zc8KGxQoXg1liNC/izpRM/MBdt44Nmx41ZWqk+FQ=="],
 
     "fast-glob": ["fast-glob@3.3.3", "", { "dependencies": { "@nodelib/fs.stat": "^2.0.2", "@nodelib/fs.walk": "^1.2.3", "glob-parent": "^5.1.2", "merge2": "^1.3.0", "micromatch": "^4.0.8" } }, "sha512-7MptL8U0cqcFdzIzwOTHoilX9x5BrNqye7Z/LuC7kCMRio1EMSyqRK3BEAUD7sXRq4iT4AzTVuZdhgQ2TCvYLg=="],
@@ -6014,6 +6124,8 @@
     "long-timeout": ["long-timeout@0.1.1", "", {}, "sha512-BFRuQUqc7x2NWxfJBCyUrN8iYUYznzL9JROmRz1gZ6KlOIgmoD+njPVbb+VNn2nGMKggMsK79iUNErillsrx7w=="],
 
     "longest-streak": ["longest-streak@3.1.0", "", {}, "sha512-9Ri+o0JYgehTaVBBDoMqIl8GXtbWg711O3srftcHhZ0dqnETqLaoIK0x17fUw9rFSlK/0NlsKe0Ahhyl5pXE2g=="],
+
+    "loose-envify": ["loose-envify@1.4.0", "", { "dependencies": { "js-tokens": "^3.0.0 || ^4.0.0" }, "bin": { "loose-envify": "cli.js" } }, "sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q=="],
 
     "loupe": ["loupe@3.2.1", "", {}, "sha512-CdzqowRJCeLU72bHvWqwRBBlLcMEtIvGrlvef74kMnV2AolS9Y8xUv1I0U/MNAWMhBlKIoyuEgoJ0t/bbwHbLQ=="],
 
@@ -6377,6 +6489,8 @@
 
     "process-nextick-args": ["process-nextick-args@2.0.1", "", {}, "sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag=="],
 
+    "prop-types": ["prop-types@15.8.1", "", { "dependencies": { "loose-envify": "^1.4.0", "object-assign": "^4.1.1", "react-is": "^16.13.1" } }, "sha512-oj87CgZICdulUohogVAR7AjlC0327U4el4L6eAvOqCeudMDVU0NThNaV+b9Df4dXgSP1gXMTnPdhfe/2qDH5cg=="],
+
     "proper-lockfile": ["proper-lockfile@4.1.2", "", { "dependencies": { "graceful-fs": "^4.2.4", "retry": "^0.12.0", "signal-exit": "^3.0.2" } }, "sha512-TjNPblN4BwAWMXU8s9AEz4JmQxnD1NNL7bNOY/AKUzyamc379FWASUhc/K1pL2noVb+XmZKLL68cjzLsiOAMaA=="],
 
     "properties-reader": ["properties-reader@3.0.1", "", { "dependencies": { "@kwsites/file-exists": "^1.1.1", "mkdirp": "^3.0.1" } }, "sha512-WPn+h9RGEExOKdu4bsF4HksG/uzd3cFq3MFtq8PsFeExPse5Ha/VOjQNyHhjboBFwGXGev6muJYTSPAOkROq2g=="],
@@ -6411,6 +6525,10 @@
 
     "react-dom": ["react-dom@19.2.7", "", { "dependencies": { "scheduler": "^0.27.0" }, "peerDependencies": { "react": "^19.2.7" } }, "sha512-t0BRVXvbiE/o20Hfw669rLbMCDWtYZLvmJigy2f0MxsXF+71pxhR3xOkspmsO8h3ZlNzyibAmtCa3l4lYKk6gQ=="],
 
+    "react-draggable": ["react-draggable@4.7.2", "", { "dependencies": { "clsx": "^2.1.1", "prop-types": "^15.8.1" }, "peerDependencies": { "react": ">= 16.3.0", "react-dom": ">= 16.3.0" } }, "sha512-pmqDx72EqhMGoJe/x42ZO2wJ9TIz7qJ5OPnFu6lVWWznEuJumlSjR+J0V4tNyDFhUo6dVvv56FeiTqN+arTgnw=="],
+
+    "react-grid-layout": ["react-grid-layout@2.3.0", "", { "dependencies": { "clsx": "^2.1.1", "fast-equals": "^4.0.3", "prop-types": "^15.8.1", "react-draggable": "^4.4.6", "react-resizable": "^3.2.0", "resize-observer-polyfill": "^1.5.1" }, "peerDependencies": { "react": ">= 16.3.0", "react-dom": ">= 16.3.0" } }, "sha512-4ofzuR/MlYchp+ixDUVBxH6ybaw+JH51M+rpf675ik/++4Dn0Kax/Vf2Gv/7Z++mV1ZC7mY9UV2sRRycjGjKXQ=="],
+
     "react-is": ["react-is@17.0.2", "", {}, "sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w=="],
 
     "react-markdown": ["react-markdown@10.1.0", "", { "dependencies": { "@types/hast": "^3.0.0", "@types/mdast": "^4.0.0", "devlop": "^1.0.0", "hast-util-to-jsx-runtime": "^2.0.0", "html-url-attributes": "^3.0.0", "mdast-util-to-hast": "^13.0.0", "remark-parse": "^11.0.0", "remark-rehype": "^11.0.0", "unified": "^11.0.0", "unist-util-visit": "^5.0.0", "vfile": "^6.0.0" }, "peerDependencies": { "@types/react": ">=18", "react": ">=18" } }, "sha512-qKxVopLT/TyA6BX3Ue5NwabOsAzm0Q7kAPwq6L+wWDwisYs7R8vZ0nRXqq6rkueboxpkjvLGU9fWifiX/ZZFxQ=="],
@@ -6422,6 +6540,8 @@
     "react-remove-scroll": ["react-remove-scroll@2.7.2", "", { "dependencies": { "react-remove-scroll-bar": "^2.3.7", "react-style-singleton": "^2.2.3", "tslib": "^2.1.0", "use-callback-ref": "^1.3.3", "use-sidecar": "^1.1.3" }, "peerDependencies": { "@types/react": "*", "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react"] }, "sha512-Iqb9NjCCTt6Hf+vOdNIZGdTiH1QSqr27H/Ek9sv/a97gfueI/5h1s3yRi1nngzMUaOOToin5dI1dXKdXiF+u0Q=="],
 
     "react-remove-scroll-bar": ["react-remove-scroll-bar@2.3.8", "", { "dependencies": { "react-style-singleton": "^2.2.2", "tslib": "^2.0.0" }, "peerDependencies": { "@types/react": "*", "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react"] }, "sha512-9r+yi9+mgU33AKcj6IbT9oRCO78WriSj6t/cF8DWBZJ9aOGPOTEDvdUDz1FwKim7QXWwmHqtdHnRJfhAxEG46Q=="],
+
+    "react-resizable": ["react-resizable@3.2.0", "", { "dependencies": { "prop-types": "15.x", "react-draggable": "^4.5.0" }, "peerDependencies": { "react": ">= 16.3", "react-dom": ">= 16.3" } }, "sha512-3NKQ0SLZV7rs3LQHeXlOzDSRQfFrkX6TVet77/Qk03zqiZyee37b7N8/gwDJAA8UUjRz7PdWCCy49hcso45SMQ=="],
 
     "react-router": ["react-router@8.5.3", "", { "dependencies": { "@remix-run/route-pattern": "^0.22.1", "cookie-es": "^3.1.1" }, "peerDependencies": { "@types/react": ">=19.2.0", "@types/react-dom": ">=19.2.0", "react": ">=19.2.7", "react-dom": ">=19.2.7" }, "optionalPeers": ["@types/react", "@types/react-dom", "react-dom"] }, "sha512-oPYDMFH4CFeJ8n2dKvKHPAByYQhEikuvUf6OruNMuxgrq2hvZn7jz0cO/IdFW//EH1a/Vcwi84v405B2Q/gxTw=="],
 
@@ -6516,6 +6636,8 @@
     "require-from-string": ["require-from-string@2.0.2", "", {}, "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw=="],
 
     "reselect": ["reselect@5.2.0", "", {}, "sha512-AgZ3UOZm3YndfrJ4OYjgrT7bmCm/1iqkjvEfH/oYjzh6PD2qw4QuT3jjnXIrpdt4MTpMXclMT3lXbmRY+XRakw=="],
+
+    "resize-observer-polyfill": ["resize-observer-polyfill@1.5.1", "", {}, "sha512-LwZrotdHOo12nQuZlHEmtuXdqGoOD0OhaxopaNFxWzInpEgaLWoVuAMbTzixuosCx2nEG58ngzW3vxdWoxIgdg=="],
 
     "resolve": ["resolve@1.22.13", "", { "dependencies": { "es-errors": "^1.3.0", "is-core-module": "^2.17.0", "path-parse": "^1.0.7", "supports-preserve-symlinks-flag": "^1.0.0" }, "bin": { "resolve": "bin/resolve" } }, "sha512-Dj/cW9zBV2aRj6XzCxuGIs3ESZKv02jixne3q6jFZYZ3/Tg09gHHviSMDL4kObh9pqSahdRHEnDoaP2gn8YLhA=="],
 
@@ -7254,6 +7376,8 @@
     "pretty-format/ansi-regex": ["ansi-regex@5.0.1", "", {}, "sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ=="],
 
     "pretty-format/ansi-styles": ["ansi-styles@5.2.0", "", {}, "sha512-Cxwpt2SfTzTtXcfOlzGEee8O+c+MmUgGrNiBcXnuWxuFJHe6a5Hz7qwhwe5OgaSYI0IJvkLqWX1ASG+cJOkEiA=="],
+
+    "prop-types/react-is": ["react-is@16.13.1", "", {}, "sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ=="],
 
     "proper-lockfile/signal-exit": ["signal-exit@3.0.7", "", {}, "sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ=="],
 

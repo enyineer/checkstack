@@ -180,7 +180,7 @@ export const DashboardSystemHealthSection: React.FC = () => {
       return (
         <div className="space-y-[var(--d-gap)]">
           <Skeleton variant="chart" />
-          <div className="grid gap-[var(--d-gap)] md:grid-cols-2">
+          <div className="grid gap-[var(--d-gap)] @2xl:grid-cols-2">
             {Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} variant="card" />
             ))}
@@ -254,7 +254,7 @@ export const DashboardSystemHealthSection: React.FC = () => {
             }
           />
         ) : (
-          <div className="grid gap-[var(--d-gap)] md:grid-cols-2">
+          <div className="grid gap-[var(--d-gap)] @2xl:grid-cols-2">
             {visibleProblems.map((problem) => {
               const system = systemMap.get(problem.systemId);
               if (!system) return null;
@@ -290,7 +290,7 @@ export const DashboardSystemHealthSection: React.FC = () => {
         }}
       />
 
-      <section>
+      <section className="@container">
         <SectionHeader
           title="System health"
           icon={<Activity className="h-5 w-5" />}
