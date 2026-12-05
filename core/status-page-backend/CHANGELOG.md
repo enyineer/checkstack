@@ -1,5 +1,12 @@
 # @checkstack/status-page-backend
 
+## 0.7.8
+
+### Patch Changes
+
+- Updated dependencies [698bd63]
+  - @checkstack/notification-backend@1.8.15
+
 ## 0.7.7
 
 ### Patch Changes

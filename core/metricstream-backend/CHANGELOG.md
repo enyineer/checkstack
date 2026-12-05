@@ -1,5 +1,12 @@
 # @checkstack/metricstream-backend
 
+## 0.3.1
+
+### Patch Changes
+
+- @checkstack/satellite-backend@0.10.8
+- @checkstack/telemetry-backend@0.2.8
+
 ## 0.3.0
 
 ### Minor Changes

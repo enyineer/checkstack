@@ -1,5 +1,11 @@
 # @checkstack/satellite-backend
 
+## 0.10.8
+
+### Patch Changes
+
+- @checkstack/healthcheck-backend@1.24.1
+
 ## 0.10.7
 
 ### Patch Changes

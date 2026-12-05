@@ -1,5 +1,12 @@
 # @checkstack/dependency-backend
 
+## 1.8.1
+
+### Patch Changes
+
+- @checkstack/catalog-backend@1.12.1
+- @checkstack/healthcheck-backend@1.24.1
+
 ## 1.8.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @checkstack/notification-webhook-backend
 
+## 0.1.16
+
+### Patch Changes
+
+- Updated dependencies [698bd63]
+  - @checkstack/notification-backend@1.8.15
+
 ## 0.1.15
 
 ### Patch Changes
