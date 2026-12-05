@@ -45,7 +45,7 @@ Tools are owned by the plugins whose domain they act on: each plugin registers i
 
 Trigger guidance for a tool, the "call this WHEN..." and "pass an id, not a name" rules, belongs in that tool's own `description`. It then travels with the tool across both transports and cannot drift from a separate prompt edit. The chat [system prompt](/checkstack/developer-guide/ai/chat/) carries only cross-tool strategy that no single tool can own (for example "do not answer a health question from one source; fan out across these tools, and do not stop at the first hit") and the universal id-discipline rule.
 
-The conversation's permission mode is stated once, by the system prompt's permission-mode line, never by mutating tool descriptions at wire time. A tool's `description` is therefore identical in `approve` and `auto` mode, so tool identity stays decoupled from conversation state. Do not append a per-mode note ("(auto-applied...)", "(requires human confirmation...)") to a description.
+The conversation's permission mode is stated once, by the system prompt's permission-mode line, never by mutating tool descriptions at wire time. A tool's `description` is therefore identical in `approve` and `auto` mode, so tool identity stays decoupled from conversation state. Do not append a per-mode note ("(auto-applied...)", "(requires human confirmation...)") to a description, and do not claim who approves a change ("a person must approve", "never deletes directly"). Descriptions reach MCP clients verbatim, where a write applies directly once the client's own tool approval passes; state the effect plainly ("Deletes the group and its system memberships; this cannot be undone.") and leave the chat propose and confirm flow to the system prompt.
 
 ## Path 1: hand-authored composite tools
 
@@ -112,7 +112,8 @@ Providers and MCP require tool arguments to be a JSON object. A procedure whose 
 - a `{{tool:...}}` placeholder that resolves to nothing in a tool description, a guidance body or a chat, headless or MCP prompt, and a prompt section gated on a tool that does not exist;
 - a dotted tool name typed as plain text instead of a placeholder, and any placeholder or dotted tool name inside a schema field description (placeholders are not resolved there);
 - a `coveredBy` target that is not a registered hand-authored tool;
-- an input schema that `toJsonSchema` (the serializer MCP and chat use) does not turn into a JSON object schema, or an output schema it cannot convert;
+- an input schema that `toInputJsonSchema` (the serializer MCP and chat use) does not turn into a JSON object schema, or an output schema `toJsonSchema` cannot convert;
+- a tool description that claims who approves a write ("a person must approve", "never deletes directly", "confirmation card"), because descriptions are served to MCP clients where no confirmation card exists;
 - a backend package that registers hand-authored tools or guidance but is not instantiated by the guard. Add new registering packages to `HAND_AUTHORED_SOURCES` and `registerHandAuthored` in the script.
 
 The checks themselves are pure functions in `scripts/check-ai-surface.logic.ts` with unit tests.
@@ -191,7 +192,7 @@ This is the exact predicate `autoAuthMiddleware` applies to global rules, so the
 
 ## The serializer
 
-`serializeTool` turns a registered tool into its transport-facing descriptor. It wraps the platform `toJsonSchema()`, so a tool's input schema is the same JSON Schema substrate the OpenAPI generator emits for the source procedure. There is no second serializer to drift. The descriptor carries only JSON Schema and metadata, never an executor closure or any secret value.
+`serializeTool` turns a registered tool into its transport-facing descriptor. It wraps the platform `toInputJsonSchema()` for the input and `toJsonSchema()` for the output, the same JSON Schema substrate the OpenAPI generator uses. The input schema is generated in zod's input mode, so a field with a `.default()` (for example `offset`) is optional in the advertised schema instead of listed under `required`; a strict MCP client that validates arguments client-side would otherwise reject a call that omits it. There is no second serializer to drift. The descriptor carries only JSON Schema and metadata, never an executor closure or any secret value.
 
 ```ts
 import { serializeTool } from "@checkstack/ai-backend";

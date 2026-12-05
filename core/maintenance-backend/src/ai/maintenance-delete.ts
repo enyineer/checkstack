@@ -59,7 +59,7 @@ export function createMaintenanceDeleteTool(): RegisteredAiTool<
   return {
     name: "maintenance.delete",
     description:
-      "Delete a maintenance window by id. Destructive and cannot be undone: it also removes the maintenance's updates and links. Never deletes directly; a person must approve the confirmation. Find the id with the maintenance read tools first.",
+      "Delete a maintenance window by id. Destructive and cannot be undone: it also removes the maintenance's updates and links. Find the id with the maintenance read tools first.",
     effect: "destructive",
     input: MaintenanceDeleteInputSchema,
     requiredAccessRules: [

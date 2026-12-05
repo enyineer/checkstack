@@ -1,4 +1,4 @@
-import { toJsonSchema } from "@checkstack/backend-api";
+import { toInputJsonSchema, toJsonSchema } from "@checkstack/backend-api";
 import type { RegisteredAiTool } from "../tool-registry";
 
 /** MCP tool annotations (spec 2025-06-18 `ToolAnnotations`). */
@@ -90,7 +90,7 @@ export function describeMcpTool({
     name: tool.name,
     title,
     description: tool.description,
-    inputSchema: toJsonSchema(tool.input),
+    inputSchema: toInputJsonSchema(tool.input),
     // MCP requires an OBJECT schema here; the official SDK rejects the whole
     // tools/list response otherwise.
     ...(hasStructuredOutput({ tool }) && tool.output

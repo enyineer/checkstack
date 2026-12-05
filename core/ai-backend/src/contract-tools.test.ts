@@ -3,6 +3,8 @@ import { z } from "zod";
 import { access, proc } from "@checkstack/common";
 import { createAiToolRegistry, type RegisteredAiTool } from "./tool-registry";
 import { createContractToolSync } from "./contract-tools";
+import { serializeTool } from "./serializer";
+import { describeMcpTool } from "./mcp/tool-descriptor";
 
 const incidentRead = access("incident", "read", "View incidents", {
   pluginId: "incident",
@@ -54,6 +56,44 @@ function setup(initial: Record<string, Record<string, unknown>>) {
   });
   return { contracts, registry, sync, errors };
 }
+
+const listRuns = proc({
+  operationType: "query",
+  userType: "authenticated",
+  access: [incidentRead],
+  ai: { effect: "read", description: "List runs." },
+})
+  .input(
+    z.object({
+      automationId: z.string().optional(),
+      limit: z.number().int().default(50),
+      offset: z.number().int().default(0),
+    }),
+  )
+  .output(z.object({ total: z.number(), offset: z.number().default(0) }));
+
+describe("projected tool input schemas", () => {
+  test("do not advertise defaulted fields as required (strict MCP clients)", () => {
+    const { registry, sync } = setup({ incident: { listRuns } });
+    sync.sync();
+    const tool = registry.getTool("incident_listRuns");
+    expect(tool).toBeDefined();
+    if (!tool) return;
+    // Both transports' descriptors: the serializer and the MCP tools/list entry.
+    for (const inputSchema of [
+      serializeTool({ tool }).inputSchema,
+      describeMcpTool({ tool }).inputSchema,
+    ]) {
+      const schema = inputSchema as { required?: string[] };
+      expect(schema.required ?? []).toEqual([]);
+    }
+    // Output schemas stay in output mode: a parsed result always has the default.
+    const output = serializeTool({ tool }).outputSchema as {
+      required?: string[];
+    };
+    expect(output.required).toEqual(["total", "offset"]);
+  });
+});
 
 describe("createContractToolSync", () => {
   test("registers a tool for every procedure with ai.effect", () => {

@@ -73,7 +73,7 @@ export function createMaintenanceCreateTool(): RegisteredAiTool<
   return {
     name: "maintenance.create",
     description:
-      "Schedule a new maintenance window over one or more systems with a start and end time. Provide startAt/endAt as ISO 8601 timestamps; endAt must be after startAt. Never creates directly; a person must approve unless the conversation is in auto mode. Find system ids with the catalog read tools first.",
+      "Schedule a new maintenance window over one or more systems with a start and end time. Provide startAt/endAt as ISO 8601 timestamps; endAt must be after startAt. Find system ids with the catalog read tools first.",
     effect: "mutate",
     input: MaintenanceCreateInputSchema,
     requiredAccessRules: [

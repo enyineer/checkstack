@@ -21,7 +21,8 @@ export type SurfaceProblemKind =
   | "missing-alias"
   | "uncovered-source"
   | "input-schema"
-  | "output-schema";
+  | "output-schema"
+  | "approval-claim";
 
 export interface SurfaceProblem {
   kind: SurfaceProblemKind;
@@ -244,15 +245,19 @@ function describeError(error: unknown): string {
  */
 export function checkToolSchemas<TSchema>({
   tools,
+  toInputJsonSchema,
   toJsonSchema,
 }: {
   tools: readonly SurfaceSchemaTool<TSchema>[];
+  /** Request-side serializer (zod INPUT mode), as MCP and chat advertise inputs. */
+  toInputJsonSchema: (schema: TSchema) => unknown;
+  /** Response-side serializer (zod OUTPUT mode). */
   toJsonSchema: (schema: TSchema) => unknown;
 }): SurfaceProblem[] {
   const problems: SurfaceProblem[] = [];
   for (const tool of tools) {
     try {
-      const input = toJsonSchema(tool.input);
+      const input = toInputJsonSchema(tool.input);
       if (!isObjectSchema(input)) {
         problems.push({
           kind: "input-schema",
@@ -322,23 +327,25 @@ export function collectSchemaDescriptions({
  */
 export function checkSchemaDescriptions<TSchema>({
   tools,
+  toInputJsonSchema,
   toJsonSchema,
   resolveName,
 }: {
   tools: readonly SurfaceSchemaTool<TSchema>[];
+  toInputJsonSchema: (schema: TSchema) => unknown;
   toJsonSchema: (schema: TSchema) => unknown;
   resolveName: (name: string) => string | undefined;
 }): SurfaceProblem[] {
   const problems: SurfaceProblem[] = [];
   for (const tool of tools) {
-    for (const [label, schema] of [
-      ["input", tool.input],
-      ["output", tool.output],
+    for (const [label, schema, convert] of [
+      ["input", tool.input, toInputJsonSchema],
+      ["output", tool.output, toJsonSchema],
     ] as const) {
       if (schema === undefined) continue;
       let converted: unknown;
       try {
-        converted = toJsonSchema(schema);
+        converted = convert(schema);
       } catch {
         continue; // reported by checkToolSchemas
       }
@@ -428,4 +435,55 @@ export function formatProblems({
     }
   }
   return lines.join("\n");
+}
+
+/**
+ * Phrases that describe the in-app chat's propose/confirm flow. A tool
+ * description reaches EVERY transport verbatim (chat, the headless agent and
+ * external MCP clients), but only the chat has a confirmation card: over MCP a
+ * write applies directly once the client's own tool approval passes. A claim
+ * about who approves is therefore wrong on most transports and belongs in the
+ * chat prompt sections, never in a tool description. Matched case-insensitively.
+ */
+export const APPROVAL_FLOW_PHRASES: readonly string[] = [
+  "must approve",
+  "never deletes directly",
+  "never applies directly",
+  "never writes directly",
+  "confirmation card",
+  "confirm card",
+  "approval card",
+  "awaits approval",
+  "requires approval",
+  "requires confirmation",
+  "after the user confirms",
+  "until the user confirms",
+  "user must confirm",
+  "person must confirm",
+  "proposes the change",
+  "propose the change",
+];
+
+/**
+ * Tool descriptions (and guidance) must state the effect plainly and make no
+ * claim about who approves it; see {@link APPROVAL_FLOW_PHRASES}.
+ */
+export function checkApprovalClaims({
+  texts,
+}: {
+  texts: readonly SurfaceText[];
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const { source, text } of texts) {
+    const lower = text.toLowerCase();
+    for (const phrase of APPROVAL_FLOW_PHRASES) {
+      if (!lower.includes(phrase)) continue;
+      problems.push({
+        kind: "approval-claim",
+        subject: source,
+        message: `mentions "${phrase}": tool text is served to MCP clients too, where no confirmation card exists; state the effect plainly and keep approval wording in the chat prompt sections`,
+      });
+    }
+  }
+  return problems;
 }

@@ -50,7 +50,7 @@ export function createIncidentAddUpdateTool(): RegisteredAiTool<
   return {
     name: "incident.addUpdate",
     description:
-      "Post a status update (timeline entry) to an incident, optionally changing its status (investigating/identified/fixing/monitoring/resolved). Never posts directly; a person must approve unless the conversation is in auto mode. Find the incidentId with the incident read tools first.",
+      "Post a status update (timeline entry) to an incident, optionally changing its status (investigating/identified/fixing/monitoring/resolved). Find the incidentId with the incident read tools first.",
     effect: "mutate",
     input: AddIncidentUpdateInputSchema,
     requiredAccessRules: [

@@ -105,7 +105,7 @@ export function createHealthcheckUpdateTool(): RegisteredAiTool<
   return {
     name: "healthcheck.update",
     description:
-      "Update an existing health-check configuration by id with a partial body (only provided fields change). The merged result is validated like create (use {{tool:healthcheck.getCapabilitySchema}} for exact config fields and assertable result fields + operators). Never updates directly; a person must approve unless the conversation is in auto mode. Find the id with the health-check read tools first.",
+      "Update an existing health-check configuration by id with a partial body (only provided fields change). The merged result is validated like create (use {{tool:healthcheck.getCapabilitySchema}} for exact config fields and assertable result fields + operators). Find the id with the health-check read tools first.",
     effect: "mutate",
     input: HealthcheckUpdateInputSchema,
     requiredAccessRules: [

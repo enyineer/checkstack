@@ -49,7 +49,7 @@ export function createIncidentCreateTool(): RegisteredAiTool<
   return {
     name: "incident.create",
     description:
-      "Open a new incident affecting one or more systems. Provide a title, severity (minor/major/critical), and the affected systemIds. Never creates directly; a person must approve unless the conversation is in auto mode. Find systemIds with the catalog read tools first.",
+      "Open a new incident affecting one or more systems. Provide a title, severity (minor/major/critical), and the affected systemIds. Find systemIds with the catalog read tools first.",
     effect: "mutate",
     input: CreateIncidentInputSchema,
     requiredAccessRules: [

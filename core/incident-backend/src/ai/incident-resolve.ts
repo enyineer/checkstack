@@ -53,7 +53,7 @@ export function createIncidentResolveTool(): RegisteredAiTool<
   return {
     name: "incident.resolve",
     description:
-      "Mark an incident resolved by id, optionally with a final status-update message. Never resolves directly; a person must approve unless the conversation is in auto mode. Find the id with the incident read tools first.",
+      "Mark an incident resolved by id, optionally with a final status-update message. Find the id with the incident read tools first.",
     effect: "mutate",
     input: IncidentResolveInputSchema,
     requiredAccessRules: [

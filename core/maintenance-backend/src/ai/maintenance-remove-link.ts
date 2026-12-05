@@ -54,7 +54,7 @@ export function createMaintenanceRemoveLinkTool(): RegisteredAiTool<
   return {
     name: "maintenance.removeLink",
     description:
-      "Remove a hotlink from a maintenance window by link id and its owning maintenanceId. Destructive and cannot be undone. Never removes directly; a person must approve the confirmation. Find the link id and maintenanceId with the maintenance read tools first.",
+      "Remove a hotlink from a maintenance window by link id and its owning maintenanceId. Destructive and cannot be undone. Find the link id and maintenanceId with the maintenance read tools first.",
     effect: "destructive",
     input: MaintenanceRemoveLinkInputSchema,
     requiredAccessRules: [

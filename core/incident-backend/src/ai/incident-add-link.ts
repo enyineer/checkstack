@@ -47,7 +47,7 @@ export function createIncidentAddLinkTool(): RegisteredAiTool<
   return {
     name: "incident.addLink",
     description:
-      "Attach a hotlink (e.g. Jira ticket, runbook, status page) to an incident with an optional label and a URL. Never adds directly; a person must approve unless the conversation is in auto mode. Find the incidentId with the incident read tools first.",
+      "Attach a hotlink (e.g. Jira ticket, runbook, status page) to an incident with an optional label and a URL. Find the incidentId with the incident read tools first.",
     effect: "mutate",
     input: AddIncidentLinkInputSchema,
     requiredAccessRules: [

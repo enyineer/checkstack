@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { toJsonSchema, configString } from "@checkstack/backend-api";
+import { toInputJsonSchema, toJsonSchema, configString } from "@checkstack/backend-api";
 import type { RegisteredAiTool } from "./tool-registry";
 import { serializeTool, serializeTools } from "./serializer";
 
@@ -15,11 +15,34 @@ describe("serializeTool", () => {
     execute: () => Promise.resolve({}),
   };
 
-  test("produces the SAME JSON Schema as toJsonSchema (no second serializer drift)", () => {
+  test("produces the SAME JSON Schema as toInputJsonSchema (no second serializer drift)", () => {
     const descriptor = serializeTool({ tool });
-    // The serializer must wrap the platform's toJsonSchema verbatim, so a tool
-    // input schema and the same schema run through the OpenAPI substrate agree.
-    expect(descriptor.inputSchema).toEqual(toJsonSchema(inputSchema));
+    // The serializer must wrap the platform's input-mode serializer verbatim.
+    expect(descriptor.inputSchema).toEqual(toInputJsonSchema(inputSchema));
+  });
+
+  test("does not list defaulted input fields as required, but keeps them in output schemas", () => {
+    // Strict MCP clients validate arguments against this schema client-side, so
+    // a field the server defaults must not be advertised as required.
+    const shape = z.object({
+      automationId: z.string(),
+      limit: z.number().default(50),
+      offset: z.number().default(0),
+    });
+    const defaulted: RegisteredAiTool = {
+      ...tool,
+      input: shape,
+      output: shape,
+    };
+    const descriptor = serializeTool({ tool: defaulted });
+    expect((descriptor.inputSchema as { required?: string[] }).required).toEqual([
+      "automationId",
+    ]);
+    // Output mode is unchanged: a parsed result always carries the defaults.
+    expect(
+      (descriptor.outputSchema as { required?: string[] }).required,
+    ).toEqual(["automationId", "limit", "offset"]);
+    expect(descriptor.outputSchema).toEqual(toJsonSchema(shape));
   });
 
   test("carries name, description, effect, and requiredAccessRules", () => {

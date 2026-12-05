@@ -54,7 +54,7 @@ export function createIncidentDeleteUpdateTool(): RegisteredAiTool<
   return {
     name: "incident.deleteUpdate",
     description:
-      "Delete a published status update from an incident by update id and its owning incidentId. Destructive and cannot be undone. Never deletes directly; a person must approve the confirmation. Find the update id and incidentId by reading the incident's details first.",
+      "Delete a published status update from an incident by update id and its owning incidentId. Destructive and cannot be undone. Find the update id and incidentId by reading the incident's details first.",
     effect: "destructive",
     input: IncidentDeleteUpdateInputSchema,
     requiredAccessRules: [

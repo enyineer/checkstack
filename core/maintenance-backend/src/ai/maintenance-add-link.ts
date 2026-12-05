@@ -45,7 +45,7 @@ export function createMaintenanceAddLinkTool(): RegisteredAiTool<
   return {
     name: "maintenance.addLink",
     description:
-      "Attach a hotlink (e.g. a change ticket or runbook URL, with an optional label) to an existing maintenance window. Never adds directly; a person must approve unless the conversation is in auto mode. Find the maintenance id with the maintenance read tools first.",
+      "Attach a hotlink (e.g. a change ticket or runbook URL, with an optional label) to an existing maintenance window. Find the maintenance id with the maintenance read tools first.",
     effect: "mutate",
     input: AddMaintenanceLinkInputSchema,
     requiredAccessRules: [

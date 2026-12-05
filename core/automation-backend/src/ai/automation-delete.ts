@@ -57,7 +57,7 @@ export function createAutomationDeleteTool(): RegisteredAiTool<
   return {
     name: "automation.delete",
     description:
-      "Delete an automation by id. Destructive and cannot be undone. Never deletes directly; a person must approve the confirmation. Find the id with the automation read tools first.",
+      "Delete an automation by id. Destructive and cannot be undone. Find the id with the automation read tools first.",
     effect: "destructive",
     input: AutomationDeleteInputSchema,
     requiredAccessRules: [

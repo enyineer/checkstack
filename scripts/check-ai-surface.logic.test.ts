@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import {
   checkAliases,
+  checkApprovalClaims,
   checkBareToolReferences,
   checkCoveredSources,
   checkDefaultAliases,
@@ -143,6 +144,8 @@ describe("checkBareToolReferences", () => {
 describe("checkSchemaDescriptions", () => {
   const toJsonSchema = (schema: z.ZodType) =>
     z.toJSONSchema(schema, { unrepresentable: "any" });
+  const toInputJsonSchema = (schema: z.ZodType) =>
+    z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
 
   test("collects descriptions with their property path", () => {
     const found = collectSchemaDescriptions({
@@ -171,6 +174,7 @@ describe("checkSchemaDescriptions", () => {
           }),
         },
       ],
+      toInputJsonSchema,
       toJsonSchema,
       resolveName,
     });
@@ -184,6 +188,8 @@ describe("checkSchemaDescriptions", () => {
 describe("checkToolSchemas", () => {
   const toJsonSchema = (schema: z.ZodType) =>
     z.toJSONSchema(schema, { unrepresentable: "any" });
+  const toInputJsonSchema = (schema: z.ZodType) =>
+    z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
 
   test("accepts object inputs and any convertible output", () => {
     expect(
@@ -195,6 +201,7 @@ describe("checkToolSchemas", () => {
             output: z.array(z.string()),
           },
         ],
+        toInputJsonSchema,
         toJsonSchema,
       }),
     ).toEqual([]);
@@ -203,6 +210,7 @@ describe("checkToolSchemas", () => {
   test("flags a non-object input schema", () => {
     const problems = checkToolSchemas({
       tools: [{ name: "a", input: z.string() }],
+      toInputJsonSchema,
       toJsonSchema,
     });
     expect(problems).toHaveLength(1);
@@ -212,6 +220,9 @@ describe("checkToolSchemas", () => {
   test("flags a converter that throws, for input and output", () => {
     const problems = checkToolSchemas({
       tools: [{ name: "a", input: z.object({}), output: z.object({}) }],
+      toInputJsonSchema: () => {
+        throw new Error("boom");
+      },
       toJsonSchema: () => {
         throw new Error("boom");
       },
@@ -222,6 +233,7 @@ describe("checkToolSchemas", () => {
     ]);
     const outputOnly = checkToolSchemas({
       tools: [{ name: "a", input: z.object({}), output: z.date() }],
+      toInputJsonSchema,
       toJsonSchema: (schema) => {
         if (schema instanceof z.ZodDate) throw new Error("date");
         return { type: "object" };
@@ -250,5 +262,37 @@ describe("problemsFromSyncReport / formatProblems", () => {
     const text = formatProblems({ problems });
     expect(text).toContain("dangling-covered-by (1)");
     expect(text).toContain("p.c:");
+  });
+});
+
+describe("checkApprovalClaims", () => {
+  test("flags chat-only approval wording in a tool description", () => {
+    const problems = checkApprovalClaims({
+      texts: [
+        {
+          source: "tool a",
+          text: "Delete a group. Never deletes directly; a person must approve the confirmation.",
+        },
+        { source: "tool b", text: "Notify subscribers. Requires confirmation." },
+        { source: "tool c", text: "Shows a Confirmation Card to the operator." },
+      ],
+    });
+    expect(problems.every((p) => p.kind === "approval-claim")).toBe(true);
+    expect(new Set(problems.map((p) => p.subject))).toEqual(
+      new Set(["tool a", "tool b", "tool c"]),
+    );
+  });
+
+  test("accepts a plain statement of the effect", () => {
+    expect(
+      checkApprovalClaims({
+        texts: [
+          {
+            source: "tool a",
+            text: "Deletes the group and its system memberships; this cannot be undone.",
+          },
+        ],
+      }),
+    ).toEqual([]);
   });
 });

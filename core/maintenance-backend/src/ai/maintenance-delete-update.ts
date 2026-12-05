@@ -53,7 +53,7 @@ export function createMaintenanceDeleteUpdateTool(): RegisteredAiTool<
   return {
     name: "maintenance.deleteUpdate",
     description:
-      "Delete a published status update from a maintenance window by update id and its owning maintenanceId. Destructive and cannot be undone. Never deletes directly; a person must approve the confirmation. Find the update id and maintenanceId with the maintenance read tools first.",
+      "Delete a published status update from a maintenance window by update id and its owning maintenanceId. Destructive and cannot be undone. Find the update id and maintenanceId with the maintenance read tools first.",
     effect: "destructive",
     input: MaintenanceDeleteUpdateInputSchema,
     requiredAccessRules: [

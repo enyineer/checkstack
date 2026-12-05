@@ -70,7 +70,7 @@ export function createCatalogCreateSystemTool(): RegisteredAiTool<
   return {
     name: "catalog.createSystem",
     description:
-      "Create a new system (a service or resource) in the catalog with a name, optional description, and optional free-form metadata custom fields (which surface in health-check config templates as {{ system.metadata.<key> }}; set them only when the user names specific key/value pairs). A system usually pairs 1-1 with a single health check (create and assign it with {{tool:healthcheck.propose}} and assignToSystemId). To monitor the same system across deployment stages, attach environments ({{tool:catalog.createEnvironment}} and {{tool:catalog.setSystemEnvironments}}) instead of creating a separate system per environment. Never creates directly; a person must approve unless the conversation is in auto mode.",
+      "Create a new system (a service or resource) in the catalog with a name, optional description, and optional free-form metadata custom fields (which surface in health-check config templates as {{ system.metadata.<key> }}; set them only when the user names specific key/value pairs). A system usually pairs 1-1 with a single health check (create and assign it with {{tool:healthcheck.propose}} and assignToSystemId). To monitor the same system across deployment stages, attach environments ({{tool:catalog.createEnvironment}} and {{tool:catalog.setSystemEnvironments}}) instead of creating a separate system per environment.",
     effect: "mutate",
     input: CatalogCreateSystemInputSchema,
     requiredAccessRules: [

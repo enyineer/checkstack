@@ -102,7 +102,7 @@ export function createNotifySystemSubscribersTool(): RegisteredAiTool<
   return {
     name: "healthcheck.notifySystemSubscribers",
     description:
-      "Notify everyone subscribed to a system's health status. Requires confirmation before it sends (unless in auto mode). Provide the system id (and ideally its name).",
+      "Notify everyone subscribed to a system's health status. Sends immediately to every subscriber and cannot be recalled. Provide the system id (and ideally its name).",
     effect: "mutate",
     input: NotifySystemSubscribersInputSchema,
     requiredAccessRules: [NOTIFICATION_SEND_RULE],
@@ -149,7 +149,7 @@ export function createNotifySystemGroupSubscribersTool(): RegisteredAiTool<
   return {
     name: "healthcheck.notifySystemGroupSubscribers",
     description:
-      "Notify everyone subscribed to a system group's health status. Requires confirmation before it sends (unless in auto mode). Provide the group id (and ideally its name).",
+      "Notify everyone subscribed to a system group's health status. Sends immediately to every subscriber and cannot be recalled. Provide the group id (and ideally its name).",
     effect: "mutate",
     input: NotifyGroupSubscribersInputSchema,
     requiredAccessRules: [NOTIFICATION_SEND_RULE],

@@ -87,7 +87,7 @@ export function createCatalogUpdateSystemTool(): RegisteredAiTool<
   return {
     name: "catalog.updateSystem",
     description:
-      "Update an existing system by id with a partial body (only provided fields change). Never updates directly; a person must approve unless the conversation is in auto mode. Find the id with the catalog read tools first.",
+      "Update an existing system by id with a partial body (only provided fields change). Find the id with the catalog read tools first.",
     effect: "mutate",
     input: CatalogUpdateSystemInputSchema,
     requiredAccessRules: [

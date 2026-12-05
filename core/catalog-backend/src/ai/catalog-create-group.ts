@@ -55,7 +55,7 @@ export function createCatalogCreateGroupTool(): RegisteredAiTool<
   return {
     name: "catalog.createGroup",
     description:
-      "Create a new system group in the catalog with a name and optional metadata. Never creates directly; a person must approve unless the conversation is in auto mode.",
+      "Create a new system group in the catalog with a name and optional metadata.",
     effect: "mutate",
     input: CatalogCreateGroupInputSchema,
     requiredAccessRules: [

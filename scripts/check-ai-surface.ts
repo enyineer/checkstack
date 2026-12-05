@@ -18,15 +18,17 @@
  *    chat / headless / MCP prompts resolves, and no prose names a tool as bare
  *    dotted text;
  *  - every `coveredBy` target exists;
- *  - every tool input converts with `toJsonSchema` (the serializer MCP and chat
- *    use) to a JSON OBJECT schema and every output schema converts.
+ *  - every tool input converts with `toInputJsonSchema` (the serializer MCP and
+ *    chat use) to a JSON OBJECT schema and every output schema converts;
+ *  - no tool description claims who approves a write (that is chat-only and
+ *    belongs in the chat prompt sections).
  *
  * Root scripts import workspace code via relative SOURCE paths. Exit 0 = clean,
  * 1 = problems. Run: `bun run check:ai-surface`.
  */
 
 import { Glob } from "bun";
-import { toJsonSchema } from "../core/backend-api/src/schema-utils.ts";
+import { toInputJsonSchema, toJsonSchema } from "../core/backend-api/src/schema-utils.ts";
 import type { PluginMetadata } from "../core/common/src/index.ts";
 import {
   createAiToolRegistry,
@@ -75,6 +77,7 @@ import {
 import { createSetPatternMutedTool } from "../core/logstream-backend/src/ai/set-pattern-muted-tool.ts";
 import {
   checkAliases,
+  checkApprovalClaims,
   checkBareToolReferences,
   checkCoveredSources,
   checkDefaultAliases,
@@ -432,6 +435,12 @@ async function main(): Promise<void> {
     });
   }
   problems.push(
+    ...checkApprovalClaims({
+      texts: tools.map((tool) => ({
+        source: `tool ${tool.name}`,
+        text: tool.description,
+      })),
+    }),
     ...checkBareToolReferences({
       texts: [
         ...tools.map((tool) => ({
@@ -451,9 +460,10 @@ async function main(): Promise<void> {
     output: tool.output,
   }));
   problems.push(
-    ...checkToolSchemas({ tools: schemaTools, toJsonSchema }),
+    ...checkToolSchemas({ tools: schemaTools, toInputJsonSchema, toJsonSchema }),
     ...checkSchemaDescriptions({
       tools: schemaTools,
+      toInputJsonSchema,
       toJsonSchema,
       resolveName,
     }),

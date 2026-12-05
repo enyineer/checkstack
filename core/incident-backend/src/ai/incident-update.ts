@@ -78,7 +78,7 @@ export function createIncidentUpdateTool(): RegisteredAiTool<
   return {
     name: "incident.update",
     description:
-      "Update an existing incident by id with the provided fields (title, description, severity, suppressNotifications, systemIds). Only provided fields change. Never updates directly; a person must approve unless the conversation is in auto mode. Find the id with the incident read tools first.",
+      "Update an existing incident by id with the provided fields (title, description, severity, suppressNotifications, systemIds). Only provided fields change. Find the id with the incident read tools first.",
     effect: "mutate",
     input: UpdateIncidentInputSchema,
     requiredAccessRules: [
