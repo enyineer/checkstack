@@ -1,5 +1,14 @@
 # @checkstack/integration-teams-backend
 
+## 0.2.37
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/automation-backend@0.13.3
+  - @checkstack/integration-backend@0.7.18
+
 ## 0.2.36
 
 ### Patch Changes

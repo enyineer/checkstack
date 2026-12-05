@@ -1,5 +1,13 @@
 # @checkstack/k8s-events-backend
 
+## 0.1.13
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/telemetry-backend@0.2.11
+
 ## 0.1.12
 
 ### Patch Changes

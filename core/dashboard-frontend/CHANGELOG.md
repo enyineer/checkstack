@@ -1,5 +1,16 @@
 # @checkstack/dashboard-frontend
 
+## 0.13.1
+
+### Patch Changes
+
+- @checkstack/catalog-frontend@0.24.1
+- @checkstack/tips-frontend@0.5.14
+- @checkstack/catalog-common@2.10.2
+- @checkstack/healthcheck-common@1.22.1
+- @checkstack/incident-common@1.13.2
+- @checkstack/maintenance-common@1.13.2
+
 ## 0.13.0
 
 ### Minor Changes

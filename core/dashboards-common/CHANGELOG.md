@@ -1,5 +1,11 @@
 # @checkstack/dashboards-common
 
+## 0.1.1
+
+### Patch Changes
+
+- @checkstack/catalog-common@2.10.2
+
 ## 0.1.0
 
 ### Minor Changes

@@ -1,5 +1,26 @@
 # @checkstack/catalog-backend
 
+## 1.12.4
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [664bcd2]
+- Updated dependencies [664bcd2]
+- Updated dependencies [8b8bc53]
+  - @checkstack/ai-backend@0.13.0
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/automation-backend@0.13.3
+  - @checkstack/auth-backend@0.16.2
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/notification-backend@1.8.18
+  - @checkstack/command-backend@0.3.8
+  - @checkstack/gitops-backend@0.5.36
+
 ## 1.12.3
 
 ### Patch Changes

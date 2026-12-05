@@ -1,5 +1,30 @@
 # @checkstack/dependency-backend
 
+## 1.8.4
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [664bcd2]
+- Updated dependencies [664bcd2]
+- Updated dependencies [8b8bc53]
+  - @checkstack/ai-backend@0.13.0
+  - @checkstack/healthcheck-backend@1.26.0
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/automation-backend@0.13.3
+  - @checkstack/catalog-backend@1.12.4
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/command-backend@0.3.8
+  - @checkstack/gitops-backend@0.5.36
+  - @checkstack/dependency-common@1.9.2
+  - @checkstack/healthcheck-common@1.22.1
+  - @checkstack/incident-common@1.13.2
+  - @checkstack/maintenance-common@1.13.2
+
 ## 1.8.3
 
 ### Patch Changes

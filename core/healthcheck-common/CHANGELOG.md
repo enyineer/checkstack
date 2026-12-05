@@ -1,5 +1,12 @@
 # @checkstack/healthcheck-common
 
+## 1.22.1
+
+### Patch Changes
+
+- @checkstack/catalog-common@2.10.2
+- @checkstack/dashboards-common@0.1.1
+
 ## 1.22.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @checkstack/incident-common
 
+## 1.13.2
+
+### Patch Changes
+
+- @checkstack/catalog-common@2.10.2
+
 ## 1.13.1
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @checkstack/dashboards-frontend
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-frontend@0.20.0
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/dashboards-common@0.1.1
+
 ## 0.1.0
 
 ### Minor Changes

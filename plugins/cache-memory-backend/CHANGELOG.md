@@ -1,5 +1,12 @@
 # @checkstack/cache-memory-backend
 
+## 0.3.45
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+
 ## 0.3.44
 
 ### Patch Changes

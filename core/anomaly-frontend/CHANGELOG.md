@@ -1,5 +1,15 @@
 # @checkstack/anomaly-frontend
 
+## 0.7.9
+
+### Patch Changes
+
+- @checkstack/healthcheck-frontend@0.42.1
+- @checkstack/notification-frontend@0.10.8
+- @checkstack/catalog-common@2.10.2
+- @checkstack/anomaly-common@1.9.2
+- @checkstack/healthcheck-common@1.22.1
+
 ## 0.7.8
 
 ### Patch Changes

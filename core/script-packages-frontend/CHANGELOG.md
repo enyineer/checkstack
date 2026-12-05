@@ -1,5 +1,11 @@
 # @checkstack/script-packages-frontend
 
+## 0.5.9
+
+### Patch Changes
+
+- @checkstack/sdk@0.147.1
+
 ## 0.5.8
 
 ### Patch Changes

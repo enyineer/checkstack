@@ -1,5 +1,17 @@
 # @checkstack/catalog-frontend
 
+## 0.24.1
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-frontend@0.20.0
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/notification-frontend@0.10.8
+  - @checkstack/tips-frontend@0.5.14
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/gitops-frontend@0.8.8
+
 ## 0.24.0
 
 ### Minor Changes

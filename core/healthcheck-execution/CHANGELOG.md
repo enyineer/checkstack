@@ -1,5 +1,12 @@
 # @checkstack/healthcheck-execution
 
+## 0.35.9
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+
 ## 0.35.8
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @checkstack/theme-frontend
 
+## 0.4.8
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-frontend@0.20.0
+
 ## 0.4.7
 
 ### Patch Changes

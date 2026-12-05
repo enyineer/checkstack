@@ -1,5 +1,14 @@
 # @checkstack/healthcheck-script-backend
 
+## 0.10.11
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/script-packages-backend@0.4.15
+  - @checkstack/healthcheck-common@1.22.1
+
 ## 0.10.10
 
 ### Patch Changes

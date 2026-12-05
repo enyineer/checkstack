@@ -1,5 +1,45 @@
 # @checkstack/healthcheck-backend
 
+## 1.26.0
+
+### Minor Changes
+
+- 8b8bc53: `healthcheck.propose` now accepts optional `stateThresholds` and `notificationPolicy` next to `assignToSystemId`, so an agent can create a health check, assign it to a system and give the assignment custom thresholds in ONE approval instead of a follow-up `healthcheck.associateSystem` call per check. Both use the same schemas as `associateSystem`. The dry run validates them together with the configuration and reports every issue at once with a path and a fix: options without `assignToSystemId`, malformed shapes, and unreachable thresholds (degraded above unhealthy, or a window failure count above `windowSize`) are rejected. The confirm card and summary show the thresholds and policy. The health-check AI guidance mentions the new fields.
+- 8b8bc53: Add ratio checks to the Metric Window collector. Set an optional `denominatorMetricName` (with `denominatorLabelFilters`, `numeratorField`, `denominatorField` and `minDenominator`) to divide one selection by another over the same whole-minute window, for error rates (5xx / all requests), saturation (backends / max connections) and mean latency (histogram `_sum` / `_count`). Counter increases stay reset-aware on both sides. New result fields: `ratio` (anomaly-enabled, lower is better), `ratioEvaluated`, `denominatorValue` and `denominatorSampleCount`. A ratio whose denominator has no samples, is 0, or is below `minDenominator` is skipped (`ratio` 0, `ratioEvaluated` false), so low traffic does not page.
+
+  Collectors can now implement an optional `validateConfig` hook for rules that need live data. `validateConfiguration` (and so `healthcheck.propose`) runs it after the schema parse; the Metric Window collector uses it to reject `increase` / `ratePerSecond` on a gauge with a clear fix. The check editor offers the denominator with the same searchable metric and label pickers as the numerator, and the metric-stream plugin contributes AI guidance on building ratio checks and on the "no data reads as 0" trap.
+
+  BREAKING CHANGE: `MetricWindowCollector`'s constructor takes an options object (`new MetricWindowCollector({ now, lookupMetricType })`) instead of a positional clock.
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [664bcd2]
+- Updated dependencies [664bcd2]
+- Updated dependencies [8b8bc53]
+  - @checkstack/ai-backend@0.13.0
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/automation-backend@0.13.3
+  - @checkstack/catalog-backend@1.12.4
+  - @checkstack/dashboards-backend@0.1.2
+  - @checkstack/incident-backend@1.15.4
+  - @checkstack/satellite-backend@0.10.11
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/script-packages-backend@0.4.15
+  - @checkstack/sdk@0.147.1
+  - @checkstack/command-backend@0.3.8
+  - @checkstack/gitops-backend@0.5.36
+  - @checkstack/healthcheck-execution@0.35.9
+  - @checkstack/secrets-backend@0.3.18
+  - @checkstack/status-page-backend@0.7.11
+  - @checkstack/healthcheck-common@1.22.1
+  - @checkstack/incident-common@1.13.2
+  - @checkstack/maintenance-common@1.13.2
+  - @checkstack/satellite-common@0.13.2
+
 ## 1.25.1
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @checkstack/dependency-frontend
 
+## 0.10.3
+
+### Patch Changes
+
+- @checkstack/catalog-common@2.10.2
+- @checkstack/dashboard-frontend@0.13.1
+- @checkstack/gitops-frontend@0.8.8
+- @checkstack/dependency-common@1.9.2
+- @checkstack/healthcheck-common@1.22.1
+
 ## 0.10.2
 
 ### Patch Changes

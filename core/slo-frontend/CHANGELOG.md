@@ -1,5 +1,19 @@
 # @checkstack/slo-frontend
 
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-frontend@0.20.0
+  - @checkstack/tips-frontend@0.5.14
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/dashboard-frontend@0.13.1
+  - @checkstack/dashboards-common@0.1.1
+  - @checkstack/dependency-common@1.9.2
+  - @checkstack/healthcheck-common@1.22.1
+  - @checkstack/slo-common@0.11.1
+
 ## 0.13.0
 
 ### Minor Changes

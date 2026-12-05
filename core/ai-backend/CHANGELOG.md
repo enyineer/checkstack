@@ -1,5 +1,34 @@
 # @checkstack/ai-backend
 
+## 0.13.0
+
+### Minor Changes
+
+- 664bcd2: Make the MCP server much cheaper on an AI client's context window.
+
+  - **Compact toolset.** Connect with `/api/ai/mcp?toolset=compact` to list only the core tools plus two gateway tools, `ai_callTool` (reads, `readOnlyHint`) and `ai_callWriteTool` (changes, `destructiveHint`). The agent finds the rest with `ai_findTools`, whose results then include each tool's `inputSchema`. A gateway call goes through exactly the same authorization, write policy, budget, propose/apply and audit as a direct call. Use it for clients that load every listed tool into context up front (Claude on the web and desktop): the full list is several hundred tools and tens of thousands of tokens.
+  - **Guides on demand.** `initialize.instructions` now lists the domain guides by id and title instead of inlining them (Claude Code truncated the long instructions mid-guide). The model reads a guide with the new MCP-only `ai_getGuidance` tool.
+  - **Bounded results.** Tool results are sent only as the clamped, untrusted-data-wrapped text block, as compact JSON. Chat and headless results are compact JSON too, which cuts their size by roughly a third.
+
+  BREAKING CHANGES: `tools/list` no longer advertises `outputSchema` and `tools/call` no longer returns `structuredContent`. Clients such as Claude Code showed the full, unclamped `structuredContent` to the model, bypassing the per-result size clamp and the untrusted-data wrapper, and the output schemas were the largest part of `tools/list`. Read the result from the text content block instead.
+
+  Also regenerates the AI docs index for the updated "MCP server" and "Connect an MCP client" pages.
+
+### Patch Changes
+
+- 8b8bc53: Regenerate the docs index: the error-rate guide has a new "Alert on the worst group" section for `groupBy` ratios, and the metric stream developer guide documents how grouped ratios are read and evaluated.
+- 8b8bc53: Regenerate the docs index: a new guide explains how to alert on an error rate from Prometheus counters with a Metric Window ratio check, the metric streams concept page covers ratios and the "no data reads as 0" trap, and the collector developer guide documents the optional `validateConfig` hook.
+- 8b8bc53: Regenerate the docs index for the new "Alert on a message that has not happened yet" section of the log streams guide and the updated log stream developer guide.
+- 8b8bc53: Regenerated the AI docs index to include the `healthcheck.propose` "Create, assign and tune in one approval" section (per-assignment `stateThresholds` and `notificationPolicy`).
+- 664bcd2: Show the compact MCP endpoint in the UI. The **MCP Server** settings tab lists both the full endpoint and the compact endpoint (`?toolset=compact`), and the **Connect an AI agent** setup gives each client the right one: Claude Code keeps the full endpoint (it loads tool definitions on demand), while opencode, Codex, VS Code, Claude on the web and desktop, and other clients get the compact endpoint so connecting Checkstack does not fill their context window. Each client's setup says which toolset it uses and why. `@checkstack/auth-common` now exports the shared `mcpToolsetSchema`, `McpToolset` and `MCP_TOOLSET_PARAM`, which the MCP server uses too.
+- Updated dependencies [664bcd2]
+- Updated dependencies [8b8bc53]
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/sdk@0.147.1
+  - @checkstack/integration-backend@0.7.18
+
 ## 0.12.2
 
 ### Patch Changes

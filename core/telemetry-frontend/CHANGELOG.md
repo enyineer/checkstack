@@ -1,5 +1,13 @@
 # @checkstack/telemetry-frontend
 
+## 0.2.8
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-frontend@0.20.0
+  - @checkstack/satellite-common@0.13.2
+
 ## 0.2.7
 
 ### Patch Changes

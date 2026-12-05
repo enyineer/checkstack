@@ -1,5 +1,13 @@
 # @checkstack/status-page-frontend
 
+## 0.10.6
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-frontend@0.20.0
+  - @checkstack/catalog-common@2.10.2
+
 ## 0.10.5
 
 ### Patch Changes

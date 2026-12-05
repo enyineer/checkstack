@@ -1,5 +1,21 @@
 # @checkstack/tracestream-frontend
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+- Updated dependencies [664bcd2]
+  - @checkstack/logstream-common@0.6.1
+  - @checkstack/auth-frontend@0.20.0
+  - @checkstack/catalog-frontend@0.24.1
+  - @checkstack/healthcheck-frontend@0.42.1
+  - @checkstack/telemetry-frontend@0.2.8
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/dashboards-common@0.1.1
+  - @checkstack/healthcheck-common@1.22.1
+  - @checkstack/tracestream-common@0.3.1
+
 ## 0.3.0
 
 ### Minor Changes

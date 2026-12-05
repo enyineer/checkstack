@@ -1,5 +1,12 @@
 # @checkstack/tips-frontend
 
+## 0.5.14
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-frontend@0.20.0
+
 ## 0.5.13
 
 ### Patch Changes

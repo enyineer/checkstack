@@ -1,5 +1,13 @@
 # @checkstack/announcement-frontend
 
+## 0.12.1
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-frontend@0.20.0
+  - @checkstack/tips-frontend@0.5.14
+
 ## 0.12.0
 
 ### Minor Changes

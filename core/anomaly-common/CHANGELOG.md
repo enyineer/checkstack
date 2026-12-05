@@ -1,5 +1,12 @@
 # @checkstack/anomaly-common
 
+## 1.9.2
+
+### Patch Changes
+
+- @checkstack/catalog-common@2.10.2
+- @checkstack/healthcheck-common@1.22.1
+
 ## 1.9.1
 
 ### Patch Changes

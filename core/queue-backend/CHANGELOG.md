@@ -1,5 +1,12 @@
 # @checkstack/queue-backend
 
+## 0.4.36
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+
 ## 0.4.35
 
 ### Patch Changes

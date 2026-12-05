@@ -1,5 +1,15 @@
 # @checkstack/integration-script-backend
 
+## 0.6.47
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/automation-backend@0.13.3
+  - @checkstack/script-packages-backend@0.4.15
+  - @checkstack/secrets-backend@0.3.18
+
 ## 0.6.46
 
 ### Patch Changes

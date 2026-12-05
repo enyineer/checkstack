@@ -1,5 +1,17 @@
 # @checkstack/notification-backend
 
+## 1.8.18
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+- Updated dependencies [8b8bc53]
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/automation-backend@0.13.3
+  - @checkstack/auth-backend@0.16.2
+  - @checkstack/command-backend@0.3.8
+
 ## 1.8.17
 
 ### Patch Changes

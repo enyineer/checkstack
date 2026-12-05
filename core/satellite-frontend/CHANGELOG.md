@@ -1,5 +1,13 @@
 # @checkstack/satellite-frontend
 
+## 0.9.8
+
+### Patch Changes
+
+- @checkstack/tips-frontend@0.5.14
+- @checkstack/gitops-frontend@0.8.8
+- @checkstack/satellite-common@0.13.2
+
 ## 0.9.7
 
 ### Patch Changes

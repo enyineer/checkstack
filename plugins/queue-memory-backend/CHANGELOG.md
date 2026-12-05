@@ -1,5 +1,12 @@
 # @checkstack/queue-memory-backend
 
+## 0.4.45
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+
 ## 0.4.44
 
 ### Patch Changes
