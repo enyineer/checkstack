@@ -8,6 +8,7 @@ import {
   NavbarRightSlot,
   UserMenuItemsSlot,
   NavbarLeftSlot,
+  NavGroups,
 } from "@checkstack/frontend-api";
 import {
   LoginPage,
@@ -220,7 +221,8 @@ export const authPlugin = createFrontendPlugin({
       route: authRoutes.routes.settings,
       element: <AuthSettingsPage />,
       nav: {
-        group: "Settings",
+        group: NavGroups.settings,
+        order: 3,
         icon: Settings2,
         label: "Auth Settings",
         accessRule: authAccess.strategies,
@@ -235,7 +237,8 @@ export const authPlugin = createFrontendPlugin({
       route: authRoutes.routes.teams,
       element: <TeamsPage />,
       nav: {
-        group: "Settings",
+        group: NavGroups.settings,
+        order: 2,
         icon: Users2,
         label: "Teams",
         isVisible: ({ accessRules, isInAnyTeam }) =>

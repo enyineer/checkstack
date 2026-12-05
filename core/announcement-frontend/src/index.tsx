@@ -1,6 +1,7 @@
 import {
   createFrontendPlugin,
   DashboardSlot,
+  NavGroups,
 } from "@checkstack/frontend-api";
 import {
   announcementRoutes,
@@ -24,7 +25,7 @@ export default createFrontendPlugin({
         })),
       title: "Manage Announcements",
       accessRule: announcementAccess.manage,
-      nav: { group: "Workspace", icon: Megaphone, label: "Announcements" },
+      nav: { group: NavGroups.response, order: 3, icon: Megaphone, label: "Announcements" },
     },
   ],
   apis: [],

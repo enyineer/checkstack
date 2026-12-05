@@ -3,7 +3,7 @@ title: Ship metrics to a stream
 description: Send OTLP metrics, add a Prometheus scrape source, or push JSON datapoints into a Checkstack metric stream.
 ---
 
-This walkthrough gets metrics flowing into a [metric stream](/checkstack/user-guide/concepts/metric-streams/). Create the stream first (Metric Streams in the sidebar, under Reliability), then pick the source that fits each producer - a stream can use all of them at once.
+This walkthrough gets metrics flowing into a [metric stream](/checkstack/user-guide/concepts/metric-streams/). Create the stream first (Metric Streams in the sidebar, under Telemetry), then pick the source that fits each producer - a stream can use all of them at once.
 
 ## Push with a source token
 

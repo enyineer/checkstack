@@ -1,8 +1,17 @@
 import React, { useMemo } from "react";
-import { usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  useApi,
+  usePluginClient,
+  wrapInSuspense,
+} from "@checkstack/frontend-api";
 import { SloApi } from "../api";
-import { sloRoutes } from "@checkstack/slo-common";
-import { CatalogApi } from "@checkstack/catalog-common";
+import {
+  sloAccess,
+  sloResourceTypes,
+  sloRoutes,
+} from "@checkstack/slo-common";
+import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import { SloObjectiveCard } from "../components/SloObjectiveCard";
 import { MilestoneFeed } from "../components/MilestoneFeed";
 import {
@@ -15,9 +24,27 @@ import { Target, ArrowRight } from "lucide-react";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 
+/** Link into SLO management, shown only to users who can reach it. */
+const ManageSlosLink: React.FC<{ className: string }> = ({ className }) => (
+  <Link to={resolveRoute(sloRoutes.routes.config)} className={className}>
+    Manage SLOs
+    <ArrowRight className="w-4 h-4" />
+  </Link>
+);
+
 const SloOverviewPageContent: React.FC = () => {
   const sloClient = usePluginClient(SloApi);
   const catalogClient = usePluginClient(CatalogApi);
+  const accessApi = useApi(accessApiRef);
+
+  // The sidebar has a single "SLOs" entry (this page); management is reached
+  // from here. Same surface check as the management route guard, so the link
+  // only appears for users who can actually open it.
+  const { allowed: canManage } = accessApi.useCanAccessType({
+    accessRule: sloAccess.slo.manage,
+    objectType: sloResourceTypes.slo,
+    parentType: catalogResourceTypes.system,
+  });
 
   const objectivesQuery = sloClient.listObjectives.useQuery({});
   const systemsQuery = catalogClient.getSystems.useQuery({});
@@ -43,13 +70,9 @@ const SloOverviewPageContent: React.FC = () => {
       subtitle="Service Level Objective performance across all systems"
       icon={Target}
       actions={
-        <Link
-          to={resolveRoute(sloRoutes.routes.config)}
-          className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
-        >
-          Manage SLOs
-          <ArrowRight className="w-4 h-4" />
-        </Link>
+        canManage ? (
+          <ManageSlosLink className="inline-flex items-center gap-2 text-sm text-primary hover:underline" />
+        ) : undefined
       }
     >
       {isLoading ? (
@@ -76,13 +99,9 @@ const SloOverviewPageContent: React.FC = () => {
             "Come back here for an at-a-glance view of every SLO and its remaining error budget.",
           ]}
           actions={
-            <Link
-              to={resolveRoute(sloRoutes.routes.config)}
-              className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
-            >
-              Manage SLOs
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+            canManage ? (
+              <ManageSlosLink className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline" />
+            ) : undefined
           }
         />
       ) : (

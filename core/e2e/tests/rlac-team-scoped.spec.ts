@@ -9,9 +9,9 @@ import type { Page } from "@playwright/test";
  * on ONLY that system - the behaviour the platform's capability gating and
  * picker filtering are supposed to deliver:
  *
- *  - before any grant, the member is blocked from `/catalog/config` and has no
- *    "Manage Incidents" nav (route/nav capability gating; the read-gated public
- *    "Incidents" overview stays visible to everyone);
+ *  - before any grant, the member is blocked from `/catalog/config` and
+ *    `/incident/config`, and the single "Incidents" entry opens the read-only
+ *    overview (no "Report Incident" action) - route capability gating;
  *  - after the grant, the member can reach catalog management and the incidents
  *    surface (`useCanAccessType` / `manageCapability`);
  *  - the incident "Affected Systems" picker offers ONLY the granted system, not
@@ -104,16 +104,24 @@ test("a team member manages only the systems their team is granted", async ({
   try {
     await registerMember(memberPage);
 
-    // Baseline: with no grant, the member cannot reach catalog management and
-    // has no incident-management nav entry. (The read-gated public "Incidents"
-    // overview is intentionally visible to everyone, so gate on the
-    // manageCapability-gated "Manage Incidents" nav instead.)
+    // Baseline: with no grant, the member cannot reach catalog or incident
+    // management. The single "Incidents" sidebar entry is read-gated and
+    // visible to everyone, but for a non-manager it renders the read-only
+    // overview, which offers no "Report Incident" action.
     await memberPage.goto("/catalog/config", { timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toBeVisible({
       timeout: NAV,
     });
+    await memberPage.goto("/incident/config", { timeout: NAV });
+    await expect(memberPage.getByText("Access Denied")).toBeVisible({
+      timeout: NAV,
+    });
+    await memberPage.goto("/incident/", { timeout: NAV });
     await expect(
-      memberPage.getByRole("link", { name: "Manage Incidents", exact: true }),
+      memberPage.getByRole("heading", { name: "Incidents", exact: true }),
+    ).toBeVisible({ timeout: NAV });
+    await expect(
+      memberPage.getByRole("button", { name: "Report Incident" }),
     ).toHaveCount(0);
 
     // --- ADMIN: create a team, add the member, grant MANAGE on SYS_MANAGED --

@@ -45,12 +45,14 @@ test.describe("navigation, sidebar & access", () => {
     const sidebar = page.getByRole("navigation", { name: "Primary" });
     await expect(sidebar).toBeVisible({ timeout: 15_000 });
 
-    // Section headers (collapsible group buttons) for the admin (sees all).
+    // Section headers (collapsible group buttons) for the admin (sees all),
+    // organised by task: Monitoring / Response / Telemetry / ... / Platform.
     await expect(
-      sidebar.getByRole("button", { name: "Reliability" }),
+      sidebar.getByRole("button", { name: "Monitoring", exact: true }),
     ).toBeVisible();
-    // The former "Configuration" group was split into Settings / Platform /
-    // Developer; assert the new section headers.
+    await expect(
+      sidebar.getByRole("button", { name: "Response", exact: true }),
+    ).toBeVisible();
     await expect(
       sidebar.getByRole("button", { name: "Settings", exact: true }),
     ).toBeVisible();
@@ -80,10 +82,10 @@ test.describe("navigation, sidebar & access", () => {
     // Account actions live here now.
     await expect(page.getByText("Logout")).toBeVisible();
     // The old grouped feature nav is gone from the menu (it moved to the
-    // sidebar). The menu must NOT render section headers like "Reliability"
+    // sidebar). The menu must NOT render section headers like "Monitoring"
     // as menu labels - assert the menu contains no such grouping.
     const menu = page.getByRole("menu");
-    await expect(menu.getByText("Reliability")).toHaveCount(0);
+    await expect(menu.getByText("Monitoring")).toHaveCount(0);
   });
 
   test("the Automations sidebar entry navigates to the automation list", async ({
@@ -129,6 +131,32 @@ test.describe("navigation, sidebar & access", () => {
     await expect(
       page.getByRole("heading", { name: "Route not found" }),
     ).toHaveCount(0);
+  });
+
+  test("Incidents is a single sidebar entry that opens management for a manager", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const sidebar = page.getByRole("navigation", { name: "Primary" });
+
+    // The former separate view / manage entries are merged.
+    await expect(
+      sidebar.getByRole("link", { name: "Manage Incidents" }),
+    ).toHaveCount(0);
+    await expect(
+      sidebar.getByRole("link", { name: "Manage Maintenances" }),
+    ).toHaveCount(0);
+
+    await sidebar.getByRole("link", { name: "Incidents", exact: true }).click();
+    await expect(page).toHaveURL(/\/incident\/?$/, { timeout: 15_000 });
+    // The admin can manage, so the merged page shows the management action.
+    await expect(
+      page.getByRole("button", { name: "Report Incident" }).first(),
+    ).toBeVisible({ timeout: 15_000 });
+    // The entry stays highlighted on its own page.
+    await expect(
+      sidebar.getByRole("link", { name: "Incidents", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
   });
 
   test("an unknown route renders the NotFound page", async ({ page }) => {
