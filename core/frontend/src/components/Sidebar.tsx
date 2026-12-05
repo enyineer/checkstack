@@ -203,9 +203,13 @@ function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactEleme
     setOverrides(next);
   };
 
-  // Only headed (non-flat) groups can be collapsed, so only offer "expand all"
-  // when at least one such group is currently collapsed.
-  const hasCollapsedGroup = groups.some((g) => !g.flat && collapsedFor(g.group));
+  // Offer "expand all" only when the user has EXPLICITLY collapsed a headed
+  // group. Groups collapsed by default (Platform / Developer) are the intended
+  // resting state, not something to recover from, so they don't trigger it -
+  // otherwise the button would be permanent chrome.
+  const hasCollapsedGroup = groups.some(
+    (g) => !g.flat && overrides[g.group] === true,
+  );
 
   return (
     <nav className="flex flex-col gap-1 p-3" aria-label="Primary">
