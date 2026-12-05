@@ -11,7 +11,9 @@ import { rootLogger } from "./logger";
 const connectionString = process.env.DATABASE_URL;
 
 if (!connectionString) {
-  throw new Error("DATABASE_URL is not defined");
+  throw new Error(
+    "DATABASE_URL is not defined. Set it to a PostgreSQL connection string, e.g. postgres://user:password@host:5432/checkstack",
+  );
 }
 
 /** Parse a positive-integer env var, falling back to `fallback` when unset/invalid. */
