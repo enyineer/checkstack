@@ -4,6 +4,8 @@ import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   HealthCheckApi,
   CreateHealthCheckConfigurationSchema,
+  NotificationPolicySchema,
+  StateThresholdsSchema,
   healthCheckAccess,
   pluginMetadata as healthcheckPluginMetadata,
   type HealthCheckConfiguration,
@@ -14,6 +16,11 @@ import { z } from "zod";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 import { validateCollectorAssertions } from "./assertion-validation";
+import {
+  describeNotificationPolicy,
+  describeStateThresholds,
+  validateAssignmentOptions,
+} from "./assignment-options-validation";
 
 /**
  * Input for the `healthcheck.propose` composite tool (plan OQ-6, Phase 5) - the
@@ -42,6 +49,18 @@ export const HealthcheckProposeInputSchema =
      * belongs to (the default fan-out) - this is almost always what you want.
      */
     environmentIds: z.array(z.string()).nullable().optional(),
+    /**
+     * Optional custom state thresholds for the NEW assignment, only valid with
+     * `assignToSystemId` (the same schema `associateSystem` uses). Omit for the
+     * defaults (consecutive: degraded after 2 failures, unhealthy after 5).
+     * Setting them here avoids a separate `associateSystem` call per check.
+     */
+    stateThresholds: StateThresholdsSchema.optional(),
+    /**
+     * Optional notification policy for the NEW assignment, only valid with
+     * `assignToSystemId` (the same schema `associateSystem` uses).
+     */
+    notificationPolicy: NotificationPolicySchema.optional(),
   });
 
 export type HealthcheckProposeInput = z.infer<
@@ -228,12 +247,40 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
     principal: AuthUser;
     rpcClient: RpcClient;
   }): Promise<AiProposalPreview<HealthcheckProposeInput>> => {
+    // Per-assignment options (thresholds, notification policy) are checked
+    // locally first so their issues can be reported TOGETHER with any
+    // configuration issues: the model fixes everything in one round.
+    const assignmentIssues = validateAssignmentOptions({
+      assignToSystemId: input.assignToSystemId,
+      stateThresholds: input.stateThresholds,
+      notificationPolicy: input.notificationPolicy,
+    });
+
     // Validate the draft against the live strategy/collector registries WITHOUT
     // creating anything (the same registries the UI pickers read).
-    const { strategy, collectors } = await validateHealthcheckDraft({
-      input,
-      rpcClient,
-    });
+    let resolved: Awaited<ReturnType<typeof validateHealthcheckDraft>>;
+    try {
+      resolved = await validateHealthcheckDraft({ input, rpcClient });
+    } catch (error) {
+      if (
+        error instanceof HealthcheckProposeValidationError &&
+        assignmentIssues.length > 0
+      ) {
+        const issues = [...error.issues, ...assignmentIssues];
+        throw new HealthcheckProposeValidationError(
+          `The drafted health check is invalid: ${formatIssues(issues)}`,
+          issues,
+        );
+      }
+      throw error;
+    }
+    if (assignmentIssues.length > 0) {
+      throw new HealthcheckProposeValidationError(
+        `The drafted health check assignment is invalid: ${formatIssues(assignmentIssues)}`,
+        assignmentIssues,
+      );
+    }
+    const { strategy, collectors } = resolved;
 
     const scriptCollectors = (input.collectors ?? []).filter((entry) =>
       extractCollectorScriptSource(entry.config),
@@ -266,6 +313,18 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
             }
           : {}),
       },
+      ...(input.assignToSystemId
+        ? {
+            assignment: {
+              systemId: input.assignToSystemId,
+              ...(input.environmentIds === undefined
+                ? {}
+                : { environmentIds: input.environmentIds }),
+              stateThresholds: input.stateThresholds ?? "default",
+              notificationPolicy: input.notificationPolicy ?? "default",
+            },
+          }
+        : {}),
     });
 
     const collectorCount = input.collectors?.length ?? 0;
@@ -273,8 +332,14 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
       scriptCollectors.length > 0
         ? ` (includes ${scriptCollectors.length} script collector${scriptCollectors.length === 1 ? "" : "s"})`
         : "";
+    const thresholdsNote = input.stateThresholds
+      ? ` State thresholds: ${describeStateThresholds({ stateThresholds: input.stateThresholds })}.`
+      : "";
+    const policyNote = input.notificationPolicy
+      ? ` Notifications: ${describeNotificationPolicy({ notificationPolicy: input.notificationPolicy })}.`
+      : "";
     const assignmentNote = input.assignToSystemId
-      ? " Then assign it to the selected system and start it immediately - it runs once per environment the system belongs to."
+      ? ` Then assign it to the selected system and start it immediately - it runs once per environment the system belongs to.${thresholdsNote}${policyNote}`
       : ` ${UNASSIGNED_GUIDANCE}`;
     const summary = `Create health check "${input.name}" using strategy "${strategy.displayName}" with ${collectorCount} collector(s), running every ${input.intervalSeconds}s${scriptNote}.${assignmentNote}`;
 
@@ -289,7 +354,7 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
   return {
     name: "healthcheck.propose",
     description:
-      'Create a health check from a drafted configuration (strategy, collectors, interval, and any inline script source). The draft is validated first and an invalid one is rejected with the reasons. Prefer the HTTP strategy for anything reachable over HTTP(S): for a plain URL, use strategyId "http" with the "healthcheck-http.request" collector (config { url }) and assert on statusCode. Author a script health check only when the user asks for a script or no built-in strategy fits the target. To make the check actually run, pass assignToSystemId so it is created and assigned in one step (resolve the system\'s id with {{tool:catalog.listSystems}} first; create the system with {{tool:catalog.createSystem}} if it does not exist). Most systems have exactly one check. If you do not know what an endpoint returns, call {{tool:ai.probeUrl}} first to inspect its status code and body, then assert on the real response. For a script health check, test it with {{tool:healthcheck.testScript}} first. Use {{tool:healthcheck.getCapabilitySchema}} to get exact collector config fields AND the assertable result fields + valid operators before drafting assertions (assertion field must be a result-schema field like statusCode, operator must be a full word like equals/greaterThan, never an abbreviation).',
+      'Create a health check from a drafted configuration (strategy, collectors, interval, and any inline script source). The draft is validated first and an invalid one is rejected with the reasons. Prefer the HTTP strategy for anything reachable over HTTP(S): for a plain URL, use strategyId "http" with the "healthcheck-http.request" collector (config { url }) and assert on statusCode. Author a script health check only when the user asks for a script or no built-in strategy fits the target. To make the check actually run, pass assignToSystemId so it is created and assigned in one step (resolve the system\'s id with {{tool:catalog.listSystems}} first; create the system with {{tool:catalog.createSystem}} if it does not exist). With assignToSystemId you can also pass stateThresholds (when the check counts as degraded or unhealthy) and notificationPolicy for that new assignment in the same call, so no separate {{tool:healthcheck.associateSystem}} call is needed; omit them for the defaults. Most systems have exactly one check. If you do not know what an endpoint returns, call {{tool:ai.probeUrl}} first to inspect its status code and body, then assert on the real response. For a script health check, test it with {{tool:healthcheck.testScript}} first. Use {{tool:healthcheck.getCapabilitySchema}} to get exact collector config fields AND the assertable result fields + valid operators before drafting assertions (assertion field must be a result-schema field like statusCode, operator must be a full word like equals/greaterThan, never an abbreviation).',
     effect: "mutate",
     input: HealthcheckProposeInputSchema,
     requiredAccessRules: [
@@ -321,6 +386,8 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
           configuration: configurationInput,
           systemId: input.assignToSystemId,
           environmentIds: input.environmentIds,
+          stateThresholds: input.stateThresholds,
+          notificationPolicy: input.notificationPolicy,
         });
         return { configuration };
       }

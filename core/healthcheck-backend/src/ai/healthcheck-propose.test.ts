@@ -354,4 +354,169 @@ describe("healthcheck.propose composite tool", () => {
     expect(captured.configuration?.strategyId).toBe("healthcheck-http.http");
     expect(result.configuration.id).toBe("hc2");
   });
+
+  describe("per-assignment stateThresholds + notificationPolicy", () => {
+    const customThresholds = {
+      mode: "consecutive" as const,
+      healthy: { minSuccessCount: 2 },
+      degraded: { minFailureCount: 3 },
+      unhealthy: { minFailureCount: 4 },
+    };
+
+    function okClient({
+      createAndAssign,
+      validateConfiguration,
+    }: {
+      createAndAssign?: ReturnType<typeof mock>;
+      validateConfiguration?: ReturnType<typeof mock>;
+    } = {}) {
+      return fakeRpcClient({
+        getStrategies: mock(() => Promise.resolve([httpStrategy])),
+        getCollectors: mock(() => Promise.resolve([])),
+        createConfiguration: mock(),
+        createAndAssign,
+        validateConfiguration,
+      });
+    }
+
+    test("the input schema accepts thresholds + policy next to assignToSystemId", () => {
+      const tool = createHealthcheckProposeTool();
+      const parsed = tool.input.safeParse({
+        ...validInput,
+        assignToSystemId: "sys1",
+        stateThresholds: customThresholds,
+        notificationPolicy: { suppressDeEscalations: true },
+      });
+      expect(parsed.success).toBe(true);
+    });
+
+    test("dryRun shows the thresholds and policy on the confirm card", async () => {
+      const tool = createHealthcheckProposeTool();
+      const preview = await tool.dryRun!({
+        input: {
+          ...validInput,
+          assignToSystemId: "sys1",
+          stateThresholds: customThresholds,
+          notificationPolicy: { suppressDeEscalations: true },
+        },
+        principal,
+        rpcClient: okClient(),
+      });
+      expect(preview.summary).toContain("degraded after 3 failure(s)");
+      expect(preview.summary).toContain("unhealthy after 4");
+      expect(preview.summary).toContain("de-escalations");
+      const payload = preview.payload as { yaml: string };
+      expect(payload.yaml).toContain("assignment:");
+      expect(payload.yaml).toContain("stateThresholds:");
+      expect(payload.yaml).toContain("suppressDeEscalations: true");
+    });
+
+    test("execute (apply) passes the thresholds + policy to the new assignment", async () => {
+      let captured: Record<string, unknown> = {};
+      const createAndAssign = mock((arg: Record<string, unknown>) => {
+        captured = arg;
+        return Promise.resolve({ id: "hc3" });
+      });
+      const tool = createHealthcheckProposeTool();
+      await tool.execute({
+        input: {
+          ...validInput,
+          assignToSystemId: "sys1",
+          stateThresholds: customThresholds,
+          notificationPolicy: { suppressDeEscalations: true },
+        },
+        principal,
+        rpcClient: okClient({ createAndAssign }),
+      });
+      expect(createAndAssign).toHaveBeenCalledTimes(1);
+      expect(captured.systemId).toBe("sys1");
+      expect(captured.stateThresholds).toEqual(customThresholds);
+      expect(captured.notificationPolicy).toEqual({
+        suppressDeEscalations: true,
+      });
+    });
+
+    test("dryRun rejects unreachable thresholds with every issue, path and fix", async () => {
+      const tool = createHealthcheckProposeTool();
+      const run = tool.dryRun!({
+        input: {
+          ...validInput,
+          assignToSystemId: "sys1",
+          stateThresholds: {
+            mode: "window",
+            windowSize: 5,
+            degraded: { minFailureCount: 8 },
+            unhealthy: { minFailureCount: 6 },
+          },
+        },
+        principal,
+        rpcClient: okClient(),
+      });
+      await expect(run).rejects.toThrow(
+        /stateThresholds\.degraded\.minFailureCount: .*above unhealthy/,
+      );
+      await expect(run).rejects.toThrow(
+        /stateThresholds\.unhealthy\.minFailureCount: .*above windowSize .*Fix:/,
+      );
+    });
+
+    test("dryRun rejects a malformed thresholds shape with its path", async () => {
+      const tool = createHealthcheckProposeTool();
+      const run = tool.dryRun!({
+        input: {
+          ...validInput,
+          assignToSystemId: "sys1",
+          stateThresholds: {
+            mode: "consecutive",
+            healthy: { minSuccessCount: 1 },
+            degraded: { minFailureCount: 0 },
+            unhealthy: { minFailureCount: 5 },
+          },
+        },
+        principal,
+        rpcClient: okClient(),
+      });
+      await expect(run).rejects.toThrow(
+        /stateThresholds\.degraded\.minFailureCount: .*Fix:/,
+      );
+    });
+
+    test("dryRun rejects thresholds or policy without assignToSystemId", async () => {
+      const createAndAssign = mock();
+      const tool = createHealthcheckProposeTool();
+      const run = tool.dryRun!({
+        input: {
+          ...validInput,
+          stateThresholds: customThresholds,
+          notificationPolicy: { suppressDeEscalations: true },
+        },
+        principal,
+        rpcClient: okClient({ createAndAssign }),
+      });
+      await expect(run).rejects.toThrow(
+        /stateThresholds: .*assignToSystemId is not set/,
+      );
+      await expect(run).rejects.toThrow(
+        /notificationPolicy: .*assignToSystemId is not set/,
+      );
+      expect(createAndAssign).not.toHaveBeenCalled();
+    });
+
+    test("assignment issues are reported together with configuration issues", async () => {
+      const validateConfiguration = mock(() =>
+        Promise.resolve({
+          valid: false,
+          errors: [{ path: ["config", "url"], message: "Required" }],
+        }),
+      );
+      const tool = createHealthcheckProposeTool();
+      const run = tool.dryRun!({
+        input: { ...validInput, stateThresholds: customThresholds },
+        principal,
+        rpcClient: okClient({ validateConfiguration }),
+      });
+      await expect(run).rejects.toThrow(/config\.url: Required/);
+      await expect(run).rejects.toThrow(/stateThresholds: /);
+    });
+  });
 });
