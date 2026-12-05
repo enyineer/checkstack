@@ -73,7 +73,6 @@
     "@orpc/contract": "^1.15.7"
   },
   "overrides": {
-    "cross-spawn": "^7.1.0",
     "glob": "^14.0.6",
     "drizzle-orm": "^0.45.0",
     "drizzle-kit": ">=0.31.0 <1.0.0",
@@ -99,7 +98,6 @@
     "@better-auth/oauth-provider": "1.7.29"
   },
   "resolutions": {
-    "cross-spawn": "^7.1.0",
     "glob": "^14.0.6",
     "drizzle-orm": "^0.45.0",
     "drizzle-kit": ">=0.31.0 <1.0.0",
