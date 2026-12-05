@@ -63,6 +63,12 @@ interface PageHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
   title: string;
   subtitle?: string;
   icon: LucideIcon;
+  /**
+   * Shown in place of the icon when set, e.g. a user's avatar on their
+   * profile. Keep it about the icon's size (2.5rem at most) so the title row
+   * keeps its height. `icon` is still required as the fallback.
+   */
+  leading?: React.ReactNode;
   actions?: React.ReactNode;
   /**
    * Optional breadcrumb trail rendered above the title. Opt-in: pages without
@@ -81,6 +87,7 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
       title,
       subtitle,
       icon: Icon,
+      leading,
       actions,
       breadcrumbs,
       onBreadcrumbNavigate,
@@ -110,7 +117,7 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
             {/* Signature aurora moment: the page icon's strokes ride the
                 teal->violet->magenta gradient (see AuroraIconGradientDefs),
                 with no chip behind it. */}
-            <Icon className="aurora-icon-stroke size-7 shrink-0" />
+            {leading ?? <Icon className="aurora-icon-stroke size-7 shrink-0" />}
             <h2 className="min-w-0 break-words text-2xl font-bold tracking-tight">{title}</h2>
           </div>
           {subtitle && <p className="text-muted-foreground">{subtitle}</p>}

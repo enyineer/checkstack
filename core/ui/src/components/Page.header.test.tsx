@@ -59,3 +59,22 @@ describe("PageHeader responsive layout", () => {
     }
   });
 });
+
+describe("PageHeader leading slot", () => {
+  it("shows the leading element in place of the icon", () => {
+    const { container, getByTestId } = render(
+      <PageHeader
+        title="Profile"
+        icon={Activity}
+        leading={<span data-testid="avatar">N</span>}
+      />,
+    );
+    expect(getByTestId("avatar").textContent).toBe("N");
+    expect(container.querySelector("svg.aurora-icon-stroke")).toBeNull();
+  });
+
+  it("falls back to the icon without one", () => {
+    const { container } = render(<PageHeader title="Health" icon={Activity} />);
+    expect(container.querySelector("svg.aurora-icon-stroke")).not.toBeNull();
+  });
+});
