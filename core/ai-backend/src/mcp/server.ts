@@ -132,6 +132,35 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * The `structuredContent` that accompanies an advertised `outputSchema`.
+ *
+ * Whenever `tools/list` advertises an `outputSchema` (see
+ * {@link hasStructuredOutput}), every successful `tools/call` MUST carry
+ * schema-conformant `structuredContent`: strict clients (the official MCP SDK,
+ * Claude Code) reject the result outright otherwise. So this is the FULL,
+ * unclamped tool output, even when the text `content` block was trimmed by the
+ * model-output clamp. That is safe because `hasStructuredOutput` already
+ * excludes tools with a `projectResult` (whose full output may hold data the
+ * model must never see); the clamp only bounds size, it never redacts.
+ *
+ * The clamped text (with its `_truncated` hint) stays in `content`: the spec
+ * makes the text block the backwards-compatible, model-facing rendering and
+ * `structuredContent` the machine-readable result validated against the
+ * schema. Mirrors {@link describeMcpTool}'s advertising rule exactly.
+ */
+function structuredContentFor({
+  tool,
+  output,
+}: {
+  tool: RegisteredAiTool;
+  output: unknown;
+}): { structuredContent?: Record<string, unknown> } {
+  return hasStructuredOutput({ tool }) && isPlainObject(output)
+    ? { structuredContent: output }
+    : {};
+}
+
+/**
  * Negotiate the protocol version from the client's `initialize` params: echo a
  * version we support, otherwise answer with our own. A non-string or unknown
  * value falls back to {@link MCP_PROTOCOL_VERSION} (we never fail initialize on
@@ -452,13 +481,7 @@ export function createMcpRequestHandler({
                 text: wrapUntrustedData({ source: name, data: modelOutput }),
               },
             ],
-            // `structuredContent` accompanies the advertised `outputSchema`:
-            // only for a plain-object result that was not trimmed.
-            ...(hasStructuredOutput({ tool }) &&
-            modelOutput === output &&
-            isPlainObject(output)
-              ? { structuredContent: output }
-              : {}),
+            ...structuredContentFor({ tool, output }),
             isError: false,
           }),
         );
@@ -496,11 +519,7 @@ export function createMcpRequestHandler({
                 wrapUntrustedData({ source: name, data: clamped }),
             },
           ],
-          ...(hasStructuredOutput({ tool }) &&
-          clamped === applied.result &&
-          isPlainObject(applied.result)
-            ? { structuredContent: applied.result }
-            : {}),
+          ...structuredContentFor({ tool, output: applied.result }),
           isError: false,
         }),
       );
