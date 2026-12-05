@@ -13,6 +13,14 @@
  * A leaf's clusters are matched by sequence similarity; the best cluster above
  * the threshold absorbs the line (merging differing positions to `<*>`).
  *
+ * STABLE IDS: a cluster's pattern id is fixed when the cluster is BORN
+ * (`computePatternId` of its first template) and kept through refinement. The
+ * id used to be re-derived from the CURRENT template, so generalizing
+ * `tRPC BAD_REQUEST partyRouter.getHistory` to `tRPC BAD_REQUEST <*>` minted a
+ * new id: the old row was orphaned with its counts, and mutes, hides,
+ * severity overrides and health checks pinned to it silently stopped matching.
+ * Persisted rows carry their id back in through {@link DrainCore.seed}.
+ *
  * PROTECTED clusters (user-authored patterns, and mined patterns referenced by a
  * healthcheck) live in the same leaves but are special: they are matched FIRST
  * by exact equality (with wildcards), never template-refined, and never evicted
@@ -41,11 +49,10 @@ export interface DrainCoreOptions {
   /** Called when a whole stream tree is evicted (so the engine re-hydrates). */
   onStreamEvicted?: (streamId: string) => void;
   /**
-   * Derive a cluster's stable pattern id from its (streamId, space-joined
-   * template). Supplied by the engine so the core can decide whether a resident
-   * mined cluster is in a stream's healthcheck-referenced protected set. When
-   * omitted, referenced-id protection is inert (user-origin protection still
-   * works, as it carries an explicit id).
+   * Derive a NEW cluster's pattern id from its (streamId, space-joined birth
+   * template). Supplied by the engine; the id is then fixed for the cluster's
+   * lifetime (see the module doc). When omitted, ids fall back to
+   * `streamId + " " + template` (enough for core-only tests).
    */
   computePatternId?: (input: { streamId: string; template: string }) => string;
 }
@@ -59,6 +66,11 @@ const DEFAULTS = {
 } as const;
 
 interface Cluster {
+  /**
+   * The pattern id, fixed at birth (or carried in by a seed) and never changed
+   * by refinement. A user cluster reports its `userPatternId` instead.
+   */
+  id: string;
   /** The template token sequence; positions that vary hold {@link WILDCARD}. */
   template: string[];
   /** Monotonic tick of the last match/create - the LRU key. */
@@ -106,6 +118,8 @@ interface StreamTree {
 
 /** The outcome of matching one token sequence. */
 export interface MatchResult {
+  /** The matched cluster's STABLE pattern id (unchanged by refinement). */
+  patternId: string;
   /** The cluster's template AFTER any merge (live array - snapshot immediately). */
   template: string[];
   /** True when this call created a brand-new cluster (not a merge/refine). */
@@ -161,10 +175,19 @@ export interface DrainCore {
   match(input: { streamId: string; tokens: string[] }): MatchResult;
   /**
    * Insert a persisted template as a seed cluster (hydration). Does NOT report
-   * as a new cluster to callers - it is a re-load of a known pattern. A seed
-   * whose id is in the stream's referenced set is pinned as protected.
+   * as a new cluster to callers - it is a re-load of a known pattern. `patternId`
+   * is the persisted row id, which the cluster keeps (defaults to the id derived
+   * from `tokens`). A seed whose id is in the stream's referenced set is pinned
+   * as protected.
+   *
+   * A non-protected seed SUBSUMED by a resident non-protected cluster (the
+   * resident template matches it exactly, wildcards included) is skipped, and a
+   * seed that subsumes resident ones replaces them. Such pairs are leftovers of
+   * the old re-derived-id scheme (an orphaned pre-refinement row next to its
+   * generalization); seeding both let the stale, more specific row keep winning
+   * exact matches and split the counts forever.
    */
-  seed(input: { streamId: string; tokens: string[] }): void;
+  seed(input: { streamId: string; tokens: string[]; patternId?: string }): void;
   /**
    * Install (or promote an existing cluster to) a protected USER cluster for
    * `templateTokens`. Matched first, exact-only, never refined or evicted.
@@ -235,11 +258,44 @@ export function createDrainCore(options: DrainCoreOptions = {}): DrainCore {
     return stream;
   }
 
-  /** Whether a mined cluster of `template` is in `streamId`'s referenced set. */
-  function computeRefProtected(streamId: string, template: string[]): boolean {
+  /** The birth id for a new cluster of `tokens`. */
+  function birthId(streamId: string, tokens: readonly string[]): string {
+    const template = tokens.join(" ");
+    return computePatternId
+      ? computePatternId({ streamId, template })
+      : `${streamId} ${template}`;
+  }
+
+  /** Whether a mined cluster with pattern `id` is in `streamId`'s referenced set. */
+  function computeRefProtected(streamId: string, id: string): boolean {
     const set = referencedIds.get(streamId);
-    if (!set || set.size === 0 || !computePatternId) return false;
-    return set.has(computePatternId({ streamId, template: template.join(" ") }));
+    if (!set || set.size === 0) return false;
+    return set.has(id);
+  }
+
+  /**
+   * Drop every NON-protected cluster in `leaf` (other than `keep`) whose
+   * template `general` subsumes. Such a cluster can never be the right home for
+   * a line again - `general` accepts all of its lines - so keeping it would only
+   * split counts between two rows for the same lines.
+   */
+  function dropSubsumed(
+    leaf: Cluster[],
+    stream: StreamTree,
+    general: readonly string[],
+    keep: Cluster,
+  ): void {
+    for (let i = leaf.length - 1; i >= 0; i--) {
+      const cluster = leaf[i];
+      if (cluster === keep || isProtected(cluster)) continue;
+      if (
+        matchesTemplate({ templateTokens: general, lineTokens: cluster.template })
+      ) {
+        leaf.splice(i, 1);
+        stream.clusterCount--;
+        total--;
+      }
+    }
   }
 
   /**
@@ -399,9 +455,11 @@ export function createDrainCore(options: DrainCoreOptions = {}): DrainCore {
     leaf: Cluster[],
     tokens: string[],
     streamId: string,
+    id: string = birthId(streamId, tokens),
   ): Cluster {
-    const refProtected = computeRefProtected(streamId, tokens);
+    const refProtected = computeRefProtected(streamId, id);
     const cluster: Cluster = {
+      id,
       template: [...tokens],
       lastUpdate: tick,
       userPatternId: null,
@@ -447,6 +505,7 @@ export function createDrainCore(options: DrainCoreOptions = {}): DrainCore {
         ) {
           cluster.lastUpdate = tick;
           return {
+            patternId: cluster.userPatternId ?? cluster.id,
             template: cluster.template,
             isNewCluster: false,
             templateChanged: false,
@@ -459,7 +518,11 @@ export function createDrainCore(options: DrainCoreOptions = {}): DrainCore {
       if (matched) {
         const templateChanged = mergeTemplate(matched.template, tokens);
         matched.lastUpdate = tick;
+        // A generalized template may now cover a sibling cluster outright; fold
+        // it away so one set of lines never splits across two ids.
+        if (templateChanged) dropSubsumed(leaf, stream, matched.template, matched);
         return {
+          patternId: matched.id,
           template: matched.template,
           isNewCluster: false,
           templateChanged,
@@ -468,17 +531,19 @@ export function createDrainCore(options: DrainCoreOptions = {}): DrainCore {
 
       const created = addCluster(stream, leaf, tokens, streamId);
       return {
+        patternId: created.id,
         template: created.template,
         isNewCluster: true,
         templateChanged: false,
       };
     },
 
-    seed({ streamId, tokens }) {
+    seed({ streamId, tokens, patternId }) {
       tick++;
       const stream = getStream(streamId);
       const leafNode = leafFor(stream.root, tokens, true);
       const leaf = leafNode!.clusters!;
+      const id = patternId ?? birthId(streamId, tokens);
       // A seed re-loads a known template verbatim; if an identical template is
       // already resident (e.g. re-seeded), skip to avoid duplicate clusters.
       for (const cluster of leaf) {
@@ -487,7 +552,19 @@ export function createDrainCore(options: DrainCoreOptions = {}): DrainCore {
           return;
         }
       }
-      addCluster(stream, leaf, tokens, streamId);
+      const willProtect = computeRefProtected(streamId, id);
+      if (!willProtect) {
+        for (const cluster of leaf) {
+          if (isProtected(cluster)) continue;
+          if (
+            matchesTemplate({ templateTokens: cluster.template, lineTokens: tokens })
+          ) {
+            return; // a resident generalization already covers this seed
+          }
+        }
+      }
+      const created = addCluster(stream, leaf, tokens, streamId, id);
+      if (!isProtected(created)) dropSubsumed(leaf, stream, created.template, created);
     },
 
     installProtectedCluster({ streamId, templateTokens, patternId }) {
@@ -505,6 +582,7 @@ export function createDrainCore(options: DrainCoreOptions = {}): DrainCore {
         }
       }
       const cluster: Cluster = {
+        id: patternId,
         template: [...templateTokens],
         lastUpdate: tick,
         userPatternId: patternId,
@@ -542,15 +620,10 @@ export function createDrainCore(options: DrainCoreOptions = {}): DrainCore {
       else referencedIds.set(streamId, set);
 
       const stream = streams.get(streamId);
-      if (!stream || !computePatternId) return;
+      if (!stream) return;
       forEachLeaf(stream.root, (leaf) => {
         for (const cluster of leaf) {
-          const shouldProtect = set.has(
-            computePatternId({
-              streamId,
-              template: cluster.template.join(" "),
-            }),
-          );
+          const shouldProtect = set.has(cluster.id);
           if (shouldProtect === cluster.refProtected) continue;
           const wasProtected = isProtected(cluster);
           cluster.refProtected = shouldProtect;

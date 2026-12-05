@@ -5,13 +5,16 @@ import {
   GetDocOutputSchema,
   ListDocsOutputSchema,
 } from "@checkstack/ai-common";
-import type { DocsIndexEntry } from "../generated/docs-index";
+import { DOCS_INDEX, type DocsIndexEntry } from "../generated/docs-index";
+import { clampToolResult } from "../chat/result-clamp.logic";
 import { createAiToolRegistry } from "../tool-registry";
 import { createAiToolResolver } from "../resolver";
 import { createRegistryExtensionPoints } from "../registry-wiring";
 import { pluginMetadata as aiPluginMetadata } from "@checkstack/ai-common";
 import {
   createDocsTools,
+  cutDocChunk,
+  GET_DOC_RESULT_MAX_CHARS,
   createGetDocTool,
   createListDocsTool,
   createSearchDocsTool,
@@ -267,5 +270,89 @@ describe("docs tools registration + resolution", () => {
       rpcClient,
     });
     expect(out.hits.length).toBeGreaterThan(0);
+  });
+});
+
+describe("ai.getDoc paging (every generated docs page)", () => {
+  const tool = createGetDocTool();
+
+  /** Read a page to the end, asserting each chunk's invariants on the way. */
+  async function readAll(slug: string): Promise<{ content: string; calls: number }> {
+    let offset: number | undefined = 0;
+    let content = "";
+    let calls = 0;
+    while (offset !== undefined) {
+      const out = await tool.execute({ input: { slug, offset }, principal: PRINCIPAL, rpcClient });
+      calls += 1;
+      expect(() => GetDocOutputSchema.parse(out)).not.toThrow();
+      expect(out.offset).toBe(offset);
+      // Fits the per-result budget, so the transport never clamps it - a
+      // clamped result loses its MCP structuredContent (the original bug).
+      expect(JSON.stringify(out).length).toBeLessThanOrEqual(GET_DOC_RESULT_MAX_CHARS);
+      expect(clampToolResult({ result: out }).clamped).toBe(false);
+      if (out.nextOffset !== undefined) {
+        expect(out.nextOffset).toBeGreaterThan(offset);
+      }
+      content += out.content;
+      offset = out.nextOffset;
+    }
+    return { content, calls };
+  }
+
+  test("covers every page in the generated index", () => {
+    expect(DOCS_INDEX.length).toBeGreaterThan(100);
+  });
+
+  for (const entry of DOCS_INDEX) {
+    test(`${entry.slug || "(root)"} pages to its exact content under budget`, async () => {
+      const { content } = await readAll(entry.slug);
+      expect(content).toBe(entry.content);
+    });
+  }
+
+  test("user-guide/concepts/log-streams (the reported page) spans several chunks", async () => {
+    const entry = DOCS_INDEX.find((e) => e.slug === "user-guide/concepts/log-streams");
+    expect(entry).toBeDefined();
+    const { calls } = await readAll(entry!.slug);
+    expect(calls).toBeGreaterThan(1);
+  });
+
+  test("an offset past the end is a clear error", async () => {
+    await expect(
+      tool.execute({
+        input: { slug: "user-guide/concepts/log-streams", offset: 10_000_000 },
+        principal: PRINCIPAL,
+        rpcClient,
+      }),
+    ).rejects.toThrow(/past the end/);
+  });
+});
+
+describe("cutDocChunk", () => {
+  const measure = (chunk: string) => chunk.length;
+
+  test("returns the remainder when it fits", () => {
+    expect(cutDocChunk({ content: "abcdef", offset: 2, maxChars: 10, measure })).toEqual({
+      chunk: "cdef",
+      end: 6,
+    });
+  });
+
+  test("ends on a line break when one keeps at least half the chunk", () => {
+    const content = "line one\nline two\nline three";
+    const { chunk, end } = cutDocChunk({ content, offset: 0, maxChars: 22, measure });
+    expect(chunk).toBe("line one\nline two\n");
+    expect(end).toBe(18);
+  });
+
+  test("never splits a surrogate pair", () => {
+    const content = "ab\u{1F525}cd"; // a, b, high, low, c, d
+    const { chunk } = cutDocChunk({ content, offset: 0, maxChars: 3, measure });
+    expect(chunk).toBe("ab");
+  });
+
+  test("always makes progress, even when one char exceeds the budget", () => {
+    const { end } = cutDocChunk({ content: "xyz", offset: 0, maxChars: 0, measure });
+    expect(end).toBe(1);
   });
 });

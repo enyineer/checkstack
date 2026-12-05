@@ -192,6 +192,14 @@ export const LogStreamConfigSchema = z.object({
     .max(10_000_000)
     .default(60_000),
   /**
+   * Which part of a line's body Drain mines into patterns. `firstLine` (the
+   * default) mines only the first non-blank line - the message of a stack trace
+   * or a multi-line object dump - while the full body is still stored and
+   * shown. A body whose first line is only an opening bracket (pretty-printed
+   * JSON) is mined in full. `fullBody` mines every line.
+   */
+  patternMiningScope: z.enum(["firstLine", "fullBody"]).default("firstLine"),
+  /**
    * Optional per-stream severity remapping (value map + pattern overrides).
    * Omitted by default; stored in the same `config` jsonb (no column change).
    */
