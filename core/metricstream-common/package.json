@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
+    "@checkstack/dashboards-common": "workspace:*",
     "@checkstack/otlp-wire": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*",

@@ -129,6 +129,23 @@ global list, ask whether the model will also need it sliced per system - and if
 so, project both, with the description pointing at `catalog.listSystems` for id
 resolution.
 
+## Make every UI surface usable by agents
+
+Anything a user can build or change in the UI, an agent must be able to do as well, over chat and MCP, with the same permissions and validation. For each new surface:
+
+- **Discoverable:** every procedure it calls declares `ai`; a surface built from pluggable parts gets a read tool that lists the parts registered on this instance.
+- **Understandable:** each configurable part is described as data (a zod schema served as JSON Schema, an example, and which tools find the ids it needs), plus a guidance section on how to do the task well.
+- **Proposable and editable:** creating and changing it goes through a `mutate` tool whose `dryRun` validates the whole draft and returns every problem at once, with a before -> after `diff` for edits.
+
+Keep one definition for UI and AI: put the schema and its AI guide in your `*-common` package so the frontend renders from it and the backend registers it. The dashboards plugin is the reference: `dashboards.getBuildingBlocks`, `dashboards.propose` and the data source specs described in [System dashboards](/checkstack/developer-guide/frontend/dashboards/#ai-agents).
+
+```ts
+// dashboards-backend register(): discovery + validated proposals + guidance
+aiToolExt.registerTool(createGetBuildingBlocksTool({ registry }), pluginMetadata);
+aiToolExt.registerTool(createDashboardsProposeTool({ registry }), pluginMetadata);
+for (const section of buildDashboardsGuidance()) aiGuidanceExt.contribute(section, pluginMetadata);
+```
+
 ## Why ai-backend stays plugin-agnostic
 
 `ai-backend` is the AI platform: the tool registry + resolver, the projection mechanism, the chat agent loop, the MCP server, propose/apply, and a few genuinely cross-plugin tools (docs grounding, URL probe). It imports no capability plugin's `*-common`. Pure, shareable helpers a tool author needs - `computeFieldDiff`, the capability-summary helpers, `ScriptContextKind` - live in `@checkstack/ai-common`; `resolveScriptContext` and `buildProjectedTool` are exported from `@checkstack/ai-backend`. So a third-party plugin can author rich AI tools (including assertion diffs and script-context grounding) using only the platform packages, and adding or removing a plugin never touches `ai-backend`.

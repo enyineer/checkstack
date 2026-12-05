@@ -26,6 +26,9 @@ import {
   getLazyContribution,
   pluginRegistry,
   DashboardSlot,
+  HomePageSlot,
+  ExtensionComponent,
+  useSlotExtensions,
   NavbarRightSlot,
   NavbarLeftSlot,
   NavbarCenterSlot,
@@ -419,11 +422,7 @@ function AppContent() {
         <Route element={<AppShellLayout />}>
           <Route
             path="/"
-            element={
-              <div className="space-y-8 animate-in fade-in duration-500">
-                <ExtensionSlot slot={DashboardSlot} />
-              </div>
-            }
+            element={<HomeRoute pluginsInitializing={pluginsInitializing} />}
           />
           {/* Plugin Routes — code-split via `load` (Suspense + error boundary). */}
           {shellRoutes.map((route) => (
@@ -450,6 +449,24 @@ function AppContent() {
         </Route>
       </Routes>
     </BrowserRouter>
+  );
+}
+
+/**
+ * The home route. A plugin that fills {@link HomePageSlot} (the dashboards
+ * plugin's configurable home dashboard) owns `/`; without one, the
+ * {@link DashboardSlot} sections render stacked in priority order. While
+ * plugins are still registering, a skeleton avoids flashing the fallback
+ * before the home-page plugin arrives.
+ */
+function HomeRoute({ pluginsInitializing }: { pluginsInitializing: boolean }) {
+  const [homePage] = useSlotExtensions(HomePageSlot);
+  if (homePage) return <ExtensionComponent extension={homePage} />;
+  if (pluginsInitializing) return <PageSkeleton />;
+  return (
+    <div className="space-y-8 animate-in fade-in duration-500">
+      <ExtensionSlot slot={DashboardSlot} />
+    </div>
   );
 }
 

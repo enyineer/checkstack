@@ -44,3 +44,4 @@ export {
   type TracestreamContract,
 } from "./rpc-contract";
 export * from "./ai-projections";
+export * from "./dashboard-data-source";

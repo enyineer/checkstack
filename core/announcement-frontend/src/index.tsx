@@ -33,7 +33,13 @@ export default createFrontendPlugin({
     {
       id: "announcement.dashboard.cards",
       slot: DashboardSlot,
-      metadata: { priority: 5 },
+      metadata: {
+        priority: 5,
+        title: "Announcements",
+        description: "Active announcements for your organization",
+        icon: Megaphone,
+        defaultSize: { w: 24, h: 4 },
+      },
       component:
         DashboardAnnouncements as React.ComponentType<unknown>,
     },

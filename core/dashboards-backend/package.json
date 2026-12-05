@@ -1,0 +1,42 @@
+{
+  "name": "@checkstack/dashboards-backend",
+  "version": "0.0.0",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "checkstack": {
+    "type": "backend"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "generate": "drizzle-kit generate",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@checkstack/ai-backend": "workspace:*",
+    "@checkstack/ai-common": "workspace:*",
+    "@checkstack/auth-common": "workspace:*",
+    "@checkstack/automation-backend": "workspace:*",
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/catalog-backend": "workspace:*",
+    "@checkstack/catalog-common": "workspace:*",
+    "@checkstack/command-backend": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/dashboards-common": "workspace:*",
+    "@orpc/contract": "^1.15.7",
+    "@orpc/server": "1.15.0",
+    "drizzle-orm": "^0.45.0",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/drizzle-helper": "workspace:*",
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.0.0",
+    "drizzle-kit": "^0.31.10",
+    "typescript": "^5.0.0"
+  }
+}

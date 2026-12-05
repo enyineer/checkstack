@@ -1,0 +1,286 @@
+import React from "react";
+import type { PluginMetadata } from "@checkstack/common";
+import { createSlot, createSlotExtension } from "@checkstack/frontend-api";
+import type { DataFrame, DataFrameKind } from "./data-frames";
+import type { DashboardDataSourceSpec } from "./building-blocks";
+import type { TimeRange } from "./schemas";
+import type { ResolvedTimeRange } from "./time-range";
+
+/** A query document as stored in a panel (opaque to the platform). */
+export type QueryDocument = Record<string, unknown>;
+
+/** Small icon component (lucide icons fit). */
+export type DashboardIcon = React.ComponentType<{ className?: string }>;
+
+// =============================================================================
+// DATA SOURCES
+// =============================================================================
+
+/** Props of a data source's query editor (the slot component). */
+export interface DataSourceQueryEditorProps {
+  /** The system the dashboard belongs to - editors scope pickers to it. */
+  systemId: string;
+  query: QueryDocument;
+  onChange: (query: QueryDocument) => void;
+}
+
+/** What a data source query is evaluated against. */
+export interface DataSourceQueryContext {
+  systemId: string;
+  timeRange: ResolvedTimeRange;
+  /** Upper bound on points per series the panel can usefully draw. */
+  maxDataPoints: number;
+}
+
+export interface DataSourceQueryResult {
+  frames: DataFrame[];
+  isLoading: boolean;
+  /** Human-readable error (shown in the panel's error badge). */
+  error?: string | null;
+}
+
+export interface DataSourceUseQueryDataArgs<Q extends QueryDocument = QueryDocument> {
+  query: Q;
+  context: DataSourceQueryContext;
+  /** False for hidden queries / panels outside the viewport. */
+  enabled: boolean;
+}
+
+/**
+ * Metadata of a contributed data source. Built by
+ * {@link defineDashboardDataSource}; consumers only see the erased
+ * (`QueryDocument`) shape.
+ */
+export interface DashboardDataSourceMetadata {
+  /** Qualified id, `${pluginId}.${id}` - stored in each panel query. */
+  dataSourceId: string;
+  label: string;
+  description: string;
+  icon?: DashboardIcon;
+  /** Frame kinds this data source can emit (used to suggest visualizations). */
+  produces: DataFrameKind[];
+  /** A fresh query for a new panel on `systemId`. */
+  defaultQuery: (args: { systemId: string }) => QueryDocument;
+  /** Apply defaults to a stored (possibly older / partial) query. */
+  normalizeQuery: (query: QueryDocument) => QueryDocument;
+  /** One-line summary for collapsed query rows. */
+  describeQuery: (query: QueryDocument) => string;
+  /**
+   * React hook running the query. Called once per panel query component; the
+   * platform remounts that component when the data source changes, so the hook
+   * order is stable. MUST be authorized as the viewing user - use your plugin's
+   * own `usePluginClient` queries, never a privileged path.
+   */
+  useQueryData: (args: DataSourceUseQueryDataArgs) => DataSourceQueryResult;
+}
+
+/**
+ * Data sources plugins contribute to system dashboards. The slot COMPONENT is
+ * the data source's query editor; the metadata carries the query runner.
+ */
+export const DashboardDataSourceSlot = createSlot<
+  DataSourceQueryEditorProps,
+  DashboardDataSourceMetadata
+>("dashboards.dataSource");
+
+/** Typed props of a data source's own query editor. */
+export interface TypedQueryEditorProps<Q extends QueryDocument> {
+  systemId: string;
+  query: Q;
+  onChange: (query: Q) => void;
+}
+
+type EditorImpl<Q extends QueryDocument> =
+  | { editor: React.ComponentType<TypedQueryEditorProps<Q>>; loadEditor?: never }
+  | {
+      loadEditor: () => Promise<{
+        default: React.ComponentType<TypedQueryEditorProps<Q>>;
+      }>;
+      editor?: never;
+    };
+
+/**
+ * Declare a dashboard data source. Put the result in your frontend plugin's
+ * `extensions: [...]`. The `spec` (id, label, description, produced frames,
+ * query schema, AI guide) lives in your `*-common` package - see
+ * `defineDashboardDataSourceSpec` - so the backend can register the SAME spec
+ * for AI agents.
+ *
+ * ```tsx
+ * // Pass `Q` explicitly: a zod schema with `.default()`s does not infer it.
+ * defineDashboardDataSource<MetricQuery>({
+ *   spec: metricDataSourceSpec, // from @checkstack/metricstream-common
+ *   icon: LineChart,
+ *   defaultQuery: () => ({ streamId: "", metricName: "" }),
+ *   describeQuery: (q) => q.metricName,
+ *   useQueryData: useMetricQueryData,
+ *   loadEditor: () => import("./MetricQueryEditor").then((m) => ({ default: m.MetricQueryEditor })),
+ * });
+ * ```
+ *
+ * The stored query is parsed with the spec's `querySchema` (apply
+ * `.default()`s there) before it reaches your editor or hook, so both always
+ * see a typed `Q`.
+ */
+export function defineDashboardDataSource<Q extends QueryDocument>(
+  props: {
+    spec: DashboardDataSourceSpec<Q>;
+    icon?: DashboardIcon;
+    defaultQuery: (args: { systemId: string }) => Q;
+    describeQuery: (query: Q) => string;
+    useQueryData: (args: DataSourceUseQueryDataArgs<Q>) => DataSourceQueryResult;
+  } & EditorImpl<Q>,
+) {
+  const { spec } = props;
+  const input = { ...props, ...spec };
+  const dataSourceId = spec.dataSourceId;
+  // Stored query documents are referentially stable (they live in panel
+  // state), so caching the parse per document gives hooks + editors a stable
+  // typed query across renders (safe to use in memo/query keys).
+  const parsed = new WeakMap<QueryDocument, Q>();
+  const parse = (raw: QueryDocument): Q => {
+    const cached = parsed.get(raw);
+    if (cached) return cached;
+    const result = input.querySchema.safeParse(raw);
+    const value = result.success ? result.data : input.defaultQuery({ systemId: "" });
+    parsed.set(raw, value);
+    return value;
+  };
+  const wrapEditor = (
+    Editor: React.ComponentType<TypedQueryEditorProps<Q>>,
+  ): React.ComponentType<DataSourceQueryEditorProps> => {
+    const Wrapped = (props: DataSourceQueryEditorProps) =>
+      React.createElement(Editor, {
+        systemId: props.systemId,
+        query: parse(props.query),
+        onChange: (q: Q) => props.onChange(q),
+      });
+    Wrapped.displayName = `DataSourceEditor(${dataSourceId})`;
+    return Wrapped;
+  };
+  const { useQueryData } = input;
+  const metadata: DashboardDataSourceMetadata = {
+    dataSourceId,
+    label: input.label,
+    description: input.description,
+    icon: input.icon,
+    produces: input.produces,
+    defaultQuery: (args) => input.defaultQuery(args),
+    normalizeQuery: (query) => parse(query),
+    describeQuery: (query) => input.describeQuery(parse(query)),
+    useQueryData: (args) =>
+      useQueryData({ ...args, query: parse(args.query) }),
+  };
+  const id = `${dataSourceId}.dataSource`;
+  if (input.editor) {
+    return createSlotExtension(DashboardDataSourceSlot, {
+      id,
+      metadata,
+      component: wrapEditor(input.editor),
+    });
+  }
+  const load = input.loadEditor;
+  return createSlotExtension(DashboardDataSourceSlot, {
+    id,
+    metadata,
+    load: () => load().then((m) => ({ default: wrapEditor(m.default) })),
+  });
+}
+
+// =============================================================================
+// VISUALIZATIONS
+// =============================================================================
+
+/** Props every visualization (panel renderer) receives. */
+export interface VisualizationProps {
+  frames: DataFrame[];
+  options: Record<string, unknown>;
+  /** Content box of the panel in px (excludes the header). */
+  width: number;
+  height: number;
+  timeRange: ResolvedTimeRange;
+  /** Set when the panel may change the dashboard time range (drag-to-zoom). */
+  onTimeRangeChange?: (range: TimeRange) => void;
+  /**
+   * The panel's title and description, for visualizations that draw their own
+   * (e.g. a chromeless section header). Card panels show them in the header.
+   */
+  title?: string;
+  description?: string;
+}
+
+export interface VisualizationOptionsEditorProps {
+  options: Record<string, unknown>;
+  onChange: (options: Record<string, unknown>) => void;
+}
+
+export interface DashboardVisualizationMetadata {
+  /** Qualified id, `${pluginId}.${id}` - stored as the panel `type`. */
+  visualizationId: string;
+  label: string;
+  description: string;
+  icon?: DashboardIcon;
+  /** False for static panels (text) - hides the query editor. */
+  acceptsQueries: boolean;
+  /** Frame kinds this visualization renders well (used for suggestions). */
+  accepts: DataFrameKind[];
+  defaultOptions: Record<string, unknown>;
+  /** Default grid size for a new panel. */
+  defaultSize: { w: number; h: number };
+  /** Smallest grid size it stays readable at (default 2 x 2). */
+  minSize?: { w: number; h: number };
+  /**
+   * `card` (default) wraps the panel in a bordered card with a title header.
+   * `none` renders the visualization straight onto the dashboard - for layout
+   * elements like section headers and dividers, which draw their own title.
+   */
+  chrome?: "card" | "none";
+  OptionsEditor?: React.ComponentType<VisualizationOptionsEditorProps>;
+  /** Sort position in the picker (lower first). */
+  order?: number;
+}
+
+/**
+ * Panel visualizations. The slot COMPONENT renders the panel body; built-ins
+ * (time series, stat, gauge, bar gauge, table, logs, status, text) are
+ * registered by the dashboards frontend itself through this same slot.
+ */
+export const DashboardVisualizationSlot = createSlot<
+  VisualizationProps,
+  DashboardVisualizationMetadata
+>("dashboards.visualization");
+
+/** Declare a dashboard visualization; see {@link DashboardVisualizationSlot}. */
+export function defineDashboardVisualization(
+  input: {
+    pluginMetadata: PluginMetadata;
+    id: string;
+  } & Omit<DashboardVisualizationMetadata, "visualizationId"> &
+    (
+      | { component: React.ComponentType<VisualizationProps>; load?: never }
+      | {
+          load: () => Promise<{
+            default: React.ComponentType<VisualizationProps>;
+          }>;
+          component?: never;
+        }
+    ),
+) {
+  const { pluginMetadata, id, component, load, ...rest } = input;
+  const visualizationId = `${pluginMetadata.pluginId}.${id}`;
+  const metadata: DashboardVisualizationMetadata = { ...rest, visualizationId };
+  const extId = `${visualizationId}.visualization`;
+  if (component) {
+    return createSlotExtension(DashboardVisualizationSlot, {
+      id: extId,
+      metadata,
+      component,
+    });
+  }
+  if (!load) throw new Error(`Visualization ${visualizationId} needs a component or load`);
+  return createSlotExtension(DashboardVisualizationSlot, {
+    id: extId,
+    metadata,
+    load,
+  });
+}

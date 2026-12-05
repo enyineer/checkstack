@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796473337226,
+      "tag": "0000_ancient_abomination",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796475533595,
+      "tag": "0001_vengeful_lenny_balinger",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796475748476,
+      "tag": "0002_flat_hex",
+      "breakpoints": true
+    }
+  ]
+}

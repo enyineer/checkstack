@@ -57,6 +57,12 @@ import {
 } from "../core/ai-backend/src/chat/system-prompt.ts";
 import { buildMcpInstructions } from "../core/ai-backend/src/mcp/instructions.ts";
 import { pluginMetadata as aiMetadata } from "../core/ai-common/src/plugin-metadata.ts";
+import { pluginMetadata as dashboardsMetadata } from "../core/dashboards-common/src/plugin-metadata.ts";
+import { createBuildingBlocksRegistry } from "../core/dashboards-backend/src/building-blocks.ts";
+import { createGetBuildingBlocksTool } from "../core/dashboards-backend/src/ai/building-blocks-tool.ts";
+import { createDashboardsProposeTool } from "../core/dashboards-backend/src/ai/propose-tool.ts";
+import { createInspectDashboardTool } from "../core/dashboards-backend/src/ai/inspect-tool.ts";
+import { buildDashboardsGuidance } from "../core/dashboards-backend/src/ai/guidance.ts";
 import { pluginMetadata as catalogMetadata } from "../core/catalog-common/src/plugin-metadata.ts";
 import { pluginMetadata as incidentMetadata } from "../core/incident-common/src/plugin-metadata.ts";
 import { pluginMetadata as maintenanceMetadata } from "../core/maintenance-common/src/plugin-metadata.ts";
@@ -109,6 +115,7 @@ const HAND_AUTHORED_SOURCES = new Set([
   "automation-backend",
   "healthcheck-backend",
   "logstream-backend",
+  "dashboards-backend",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -254,11 +261,21 @@ function registerHandAuthored({
     tools: [createSetPatternMutedTool()],
     metadata: logstreamMetadata,
   });
+  const dashboardBlocks = createBuildingBlocksRegistry();
+  registerTools({
+    tools: [
+      createGetBuildingBlocksTool({ registry: dashboardBlocks }),
+      createDashboardsProposeTool({ registry: dashboardBlocks }),
+      createInspectDashboardTool({ baseUrl: () => "http://localhost:3000" }),
+    ],
+    metadata: dashboardsMetadata,
+  });
 
   // Guidance owned by the plugins.
   for (const [sections, metadata] of [
     [buildHealthcheckGuidance(), healthcheckMetadata],
     [buildAutomationGuidance(), automationMetadata],
+    [buildDashboardsGuidance(), dashboardsMetadata],
   ] as const) {
     for (const section of sections) {
       try {

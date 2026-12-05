@@ -112,6 +112,15 @@
       "path": "./core/dashboard-frontend"
     },
     {
+      "path": "./core/dashboards-backend"
+    },
+    {
+      "path": "./core/dashboards-common"
+    },
+    {
+      "path": "./core/dashboards-frontend"
+    },
+    {
       "path": "./core/dependency-backend"
     },
     {

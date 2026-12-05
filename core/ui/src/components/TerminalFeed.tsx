@@ -75,7 +75,7 @@ export const TerminalFeed: React.FC<TerminalFeedProps> = ({
   return (
     <div
       className={cn(
-        "rounded-lg overflow-hidden border border-border/50",
+        "rounded-lg overflow-hidden border border-border/50 @container",
         "bg-[#0d1117] shadow-xl",
         className
       )}
@@ -83,19 +83,21 @@ export const TerminalFeed: React.FC<TerminalFeedProps> = ({
       {/* Terminal header */}
       <div className="flex items-center gap-2 px-4 py-2 bg-[#161b22] border-b border-border/30">
         {/* Window controls */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <div className="w-3 h-3 rounded-full bg-red-500/80" />
           <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
           <div className="w-3 h-3 rounded-full bg-green-500/80" />
         </div>
         {/* Title */}
-        <span className="ml-2 text-xs text-gray-400 font-mono">$ {title}</span>
+        <span className="ml-2 min-w-0 truncate text-xs text-gray-400 font-mono" title={title}>
+          $ {title}
+        </span>
       </div>
 
       {/* Terminal content */}
       <div
         ref={contentRef}
-        className="p-4 font-mono text-sm space-y-1 min-h-[200px] overflow-y-auto"
+        className="p-3 font-mono text-xs space-y-1 min-h-[200px] overflow-y-auto @md:p-4 @md:text-sm"
         style={maxHeight ? { maxHeight } : undefined}
         onMouseEnter={() => setIsHovering(true)}
         onMouseLeave={() => setIsHovering(false)}

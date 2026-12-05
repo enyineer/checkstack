@@ -1,5 +1,6 @@
 # Project rules
 
+@.claude/rules/ai-parity.md
 @.claude/rules/architecture.md
 @.claude/rules/changesets.md
 @.claude/rules/code-style-guide.md

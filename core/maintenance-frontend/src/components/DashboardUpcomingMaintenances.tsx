@@ -75,7 +75,7 @@ export const DashboardUpcomingMaintenances: React.FC = () => {
 
   return (
     <section
-      className={cn(!isLowPower && "animate-in fade-in duration-300")}
+      className={cn("@container", !isLowPower && "animate-in fade-in duration-300")}
       aria-label="Planned maintenances"
     >
       <SectionHeader

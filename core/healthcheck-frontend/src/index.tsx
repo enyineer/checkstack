@@ -11,6 +11,10 @@ import { CatalogBrowseHealthCheckDataFiller } from "./components/CatalogBrowseHe
 import { SystemHealthBadge } from "./components/SystemHealthBadge";
 import { healthCheckAccess } from "@checkstack/healthcheck-common";
 import { autoChartExtension } from "./auto-charts/extension";
+import {
+  healthMetricsDataSource,
+  healthStatusDataSource,
+} from "./dashboards/extensions";
 
 import {
   SystemDetailsSlot,
@@ -168,6 +172,9 @@ export default createFrontendPlugin({
   // No APIs needed - components use usePluginClient() directly
   apis: [],
   extensions: [
+    // System dashboard data sources (dashboards plugin slot).
+    healthMetricsDataSource,
+    healthStatusDataSource,
     createSlotExtension(AutomationOptionsResolverSlot, {
       id: "healthcheck.automation-options-resolvers",
       component: () => null,

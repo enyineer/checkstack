@@ -1,0 +1,112 @@
+---
+title: System dashboards
+description: Build Grafana-style dashboards from health checks, SLOs, metric, log and trace streams, share them, and make one your home page.
+---
+
+A system dashboard is a grid of panels that charts everything Checkstack knows about one system: health-check latency and success rate, SLO budgets, metric streams, log volume, trace throughput, and anything a plugin contributes. Where the home [overview](/checkstack/user-guide/concepts/catalog-and-dashboards/) shows only what needs attention, a system dashboard is the deep view you build yourself for the services you care about.
+
+## Dashboards, panels and queries
+
+- A **dashboard** belongs to one system, or is **global** and spans systems. Open the **Dashboards** page in the sidebar to see every dashboard you can view, grouped by system with global dashboards first, or use the **Dashboards** card on a system's page.
+- A **panel** is one tile on the 24-column grid. It has a title, an optional description, a **visualization** (how it draws) and one or more **queries** (what it draws).
+- A **query** asks one **data source** for data. Each query has a letter (`A`, `B`, ...), an optional **legend** override (`{{name}}` inserts the original series name), and can be hidden without deleting it.
+
+Data sources return one of three kinds of data, and each visualization prefers a kind:
+
+| Data kind | Built-in visualizations |
+|-----------|-------------------------|
+| Time series | Time series, Stat, Gauge, Bar gauge, Table |
+| Table | Table, Status |
+| Logs | Logs |
+
+The **Text** visualization needs no query and renders markdown, which is handy for runbook links and section headers. A panel with an empty title drops its header row.
+
+**Widgets** are the ready-made sections of the start page (welcome, system health, announcements, upcoming maintenance, recent activity, and any a plugin adds). In edit mode, click **Add widget** to place one on any dashboard. A widget loads its own data and grows or shrinks with its content.
+
+## Built-in data sources
+
+| Data source | What it returns |
+|-------------|-----------------|
+| Health check metrics | Latency (avg, p95, min, max), success rate, run count or failures per check over time. |
+| Health check status | One row per check with its current status, last run and failing slices. |
+| SLOs | Objective status, availability over time, or remaining error budget. |
+| Metric streams | A metric series with label filters, an aggregation (avg, sum, min, max, last, count, rate) and an optional group-by label. |
+| Log streams | Recent log events, log volume by severity, or pattern counts. |
+| Trace streams | Throughput, errors, error rate, latency (avg, p95, max) or recent traces. |
+
+Each data source only offers streams and checks linked to the query's system. On a system dashboard that is the dashboard's system; on a global dashboard you pick a system per query, next to the data source. Plugins can add more; see [Dashboard data sources and visualizations](/checkstack/developer-guide/frontend/dashboards/).
+
+## Time range and refresh
+
+Every panel shares the dashboard's time range. Pick a quick range (last 5 minutes up to last 30 days), type a custom one such as `now-12h` to `now` or an ISO timestamp, or **zoom out** to double the range. Drag across a time-series chart to zoom into that window.
+
+The time range and auto-refresh interval live in the URL (`?from=now-6h&to=now&refresh=30`), so a copied link shows exactly what you see. Opening a panel with **View** adds `?viewPanel=<id>`, which you can share too. Auto-refresh only runs for ranges that end at `now`.
+
+Each dashboard stores a default time range and refresh interval in its settings, used when the URL has none.
+
+## Building a dashboard
+
+1. Click **New dashboard**, choose the system and a title, and start from **Blank**, the **Service overview** template, or **Import JSON**.
+2. The dashboard opens in edit mode. Open **Add** and pick **Panel** (a chart, stat, table or logs), **Widget** (a ready-made section such as System health), **Section header** or **Divider**. To change an existing panel, choose **Edit** in its menu.
+3. In the panel editor, add queries, pick a visualization on the right and tune its options: unit, decimals, thresholds, legend, stacking and more. The preview updates live.
+4. Click **Apply**, drag panels by their header and resize them from the corner, then **Save**.
+
+### Layout and sizing
+
+The grid has 24 columns, so a panel can span the full width, half (12), a third (8), a quarter (6) or a sixth (4), or anything in between. Widgets adapt their content to the width you give them.
+
+- **Widget height**: by default a widget grows and shrinks with its content (**Fit**), and widgets side by side share one row height. Drag a widget's bottom edge to give it a fixed height instead; it then scrolls inside. Click **Fixed** in its edit header to go back to **Fit**.
+- **Section headers** label the row below them with the panel title and an optional subtitle. Pick small, medium or large text, left or centered, with or without a line.
+- **Dividers** draw a solid, dashed or dotted line between groups. Give one a title to show a label in the middle.
+
+Thresholds color values (green, amber, red, blue, primary or muted) from a base color upward through your steps; time-series panels can draw them as lines or bands.
+
+> [!TIP]
+> **Settings** > **Copy JSON** or **Download** exports a dashboard without its system, so you can import it into another system to reuse a layout.
+
+## Build dashboards with the AI assistant
+
+You can ask the built-in assistant, or any AI client connected over MCP, to build or change a dashboard, for example "build a dashboard for the checkout service with latency, errors and its logs". The assistant looks up what the system actually has (health checks, metric, log and trace streams, SLOs), drafts the panels, and shows you a summary with a picture of the layout. Nothing is saved until you approve it. To change a dashboard, name it and say what to add, remove or rearrange; the confirm card lists the panels that change.
+
+If the assistant or your AI client also has a browser and can read images, it can look at what it built: it opens the dashboard's link and checks a screenshot. When that browser is not signed in, the assistant gives you a sign-in link. Sign in there yourself and you land straight on the dashboard; the assistant never needs your password.
+
+## Global dashboards
+
+Choose **No system (global dashboard)** when you create a dashboard to build one view across systems, for example a team overview or a wall display. Creating a global dashboard needs the global dashboard manage permission (or a team create grant for dashboards).
+
+## Your home dashboard
+
+The start page is a dashboard too. Out of the box it shows the built-in layout of widgets. Use the **Home** menu on any dashboard to:
+
+- **Use as my home**: show this dashboard on your start page.
+- **Use as home for everyone**: make it the organization-wide start page (needs the global dashboard manage permission).
+- **Choose home dashboard**: pick any dashboard you can view, for you or for everyone.
+- **Reset my home** or **Reset everyone to the built-in home**.
+
+Your own choice wins over the organization-wide one. If you lose access to a chosen dashboard, the start page falls back to the next level. Admins can click **Customize** on the built-in layout to rearrange, remove or add widgets and panels; saving stores it as a global dashboard and makes it everyone's home.
+
+## Who can view a dashboard
+
+Open **Settings** while editing to choose who can view it. The teams with access to the dashboard can always view and, depending on their grant, edit it:
+
+| Who can view | Meaning |
+|--------------|---------|
+| Only its teams | Private to the teams with a grant. |
+| Everyone signed in | Any signed-in user with the **View dashboards** permission (the default). |
+| Specific roles | Signed-in users holding one of the roles you pick. |
+| Public | Anyone with the link, without signing in. **Copy link** gives you the public address. |
+
+Add teams under **Team access** in the same section. Admins can switch off public dashboards for the whole platform by removing **View public dashboards without signing in** from the anonymous role.
+
+> [!IMPORTANT]
+> Panels always load with the viewer's own permissions. On a public dashboard, visitors only see the panel data the anonymous role may read, so check a public dashboard while signed out before you share it.
+
+## Access
+
+- Viewing a dashboard follows its **Who can view** setting, and a system dashboard also needs read access to its system. Dashboards of systems you cannot see are hidden.
+- Creating a dashboard needs manage access to the system, either through the global dashboard manage permission or a team that manages the system. Pick the owning team when you create it.
+- Editing or deleting a dashboard needs manage access to that dashboard.
+
+Panels fetch their data with your own permissions, so two people looking at the same dashboard may see different data if their access differs.
+
+Deleting a system deletes its dashboards.

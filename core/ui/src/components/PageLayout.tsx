@@ -14,6 +14,8 @@ interface PageLayoutProps {
   title: string;
   subtitle?: string;
   icon: LucideIcon;
+  /** Shown in place of the icon when set (see `PageHeader`'s `leading`). */
+  leading?: React.ReactNode;
   actions?: React.ReactNode;
   loading?: boolean;
   allowed?: boolean;
@@ -52,6 +54,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   title,
   subtitle,
   icon,
+  leading,
   actions,
   loading,
   allowed,
@@ -67,17 +70,24 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   const isLoading =
     loading === true || (loading === undefined && allowed === false);
 
+  // One header for every state, so loading / denied / loaded pages can never
+  // render it differently.
+  const header = (
+    <PageHeader
+      title={title}
+      subtitle={subtitle}
+      icon={icon}
+      leading={leading}
+      actions={actions}
+      breadcrumbs={breadcrumbs}
+      onBreadcrumbNavigate={onBreadcrumbNavigate}
+    />
+  );
+
   if (isLoading) {
     return (
       <Page>
-        <PageHeader
-          title={title}
-          subtitle={subtitle}
-          icon={icon}
-          actions={actions}
-          breadcrumbs={breadcrumbs}
-          onBreadcrumbNavigate={onBreadcrumbNavigate}
-        />
+        {header}
         <PageContent>
           <div className="flex justify-center py-12">
             <LoadingSpinner />
@@ -91,14 +101,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   if (allowed === false) {
     return (
       <Page>
-        <PageHeader
-          title={title}
-          subtitle={subtitle}
-          icon={icon}
-          actions={actions}
-          breadcrumbs={breadcrumbs}
-          onBreadcrumbNavigate={onBreadcrumbNavigate}
-        />
+        {header}
         <PageContent>
           <AccessDenied />
         </PageContent>
@@ -108,14 +111,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
 
   return (
     <Page className={fillHeight ? "min-h-0" : undefined}>
-      <PageHeader
-        title={title}
-        subtitle={subtitle}
-        icon={icon}
-        actions={actions}
-        breadcrumbs={breadcrumbs}
-        onBreadcrumbNavigate={onBreadcrumbNavigate}
-      />
+      {header}
       <PageContent
         className={fillHeight ? "flex min-h-0 flex-col" : undefined}
       >

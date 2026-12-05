@@ -1,0 +1,21 @@
+/* Theme react-grid-layout to the app (overrides its default red placeholder). */
+.dashboard-grid .react-grid-item.react-grid-placeholder {
+  background: hsl(var(--primary) / 0.12);
+  border: 1px dashed hsl(var(--primary) / 0.6);
+  border-radius: 0.5rem;
+  opacity: 1;
+}
+
+.dashboard-grid .react-grid-item > .react-resizable-handle::after {
+  border-right-color: hsl(var(--muted-foreground));
+  border-bottom-color: hsl(var(--muted-foreground));
+}
+
+.dashboard-grid.dashboard-grid--static .react-grid-item,
+.dashboard-grid.dashboard-grid--static {
+  transition: none;
+}
+
+.dashboard-grid .react-grid-item.react-draggable-dragging > * {
+  box-shadow: 0 12px 32px -12px hsl(var(--foreground) / 0.35);
+}

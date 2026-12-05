@@ -116,20 +116,22 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
   return (
     <Card
       className={cn(
-        "overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface",
+        // A size container: the header lays out for its own width, so it reads
+        // well as a narrow dashboard widget too.
+        "overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface @container",
         !isLowPower &&
           "shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
       )}
     >
-      <CardContent className="flex flex-col gap-4 p-6">
+      <CardContent className="flex flex-col gap-3 p-4 @sm:gap-4 @sm:p-6">
         {/* Headline: the actionable figure (or all-clear), severity-toned. */}
         {problemsCount === 0 ? (
           <div className="flex items-center gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-status-ok/10 text-status-ok">
+            <span className="hidden size-11 shrink-0 items-center justify-center rounded-full bg-status-ok/10 text-status-ok @[16rem]:flex">
               <DynamicIcon name="ShieldCheck" className="h-6 w-6" />
             </span>
             <div className="min-w-0">
-              <p className="text-lg font-semibold text-foreground">
+              <p className="text-base font-semibold leading-tight text-foreground @sm:text-lg">
                 All systems healthy
               </p>
               <p className="text-xs text-muted-foreground">
@@ -142,7 +144,7 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
           <div className="flex items-baseline gap-3">
             <span
               className={cn(
-                "text-4xl font-bold leading-none tabular-nums",
+                "text-3xl font-bold leading-none tabular-nums @sm:text-4xl",
                 toneText[tone],
               )}
             >
@@ -192,7 +194,7 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
                 aria-pressed={active}
                 onClick={() => onToneSelect(active ? null : f.tone)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring @sm:px-3",
                   !isLowPower && "transition-colors",
                   active
                     ? f.activeClass
@@ -207,7 +209,7 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
               </button>
             );
           })}
-          <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm text-muted-foreground @sm:px-3">
             <span className="size-2 rounded-full bg-status-ok" aria-hidden />
             <span className="font-semibold tabular-nums text-foreground">
               {healthyCount}
