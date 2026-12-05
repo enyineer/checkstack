@@ -140,6 +140,30 @@ function logGatingDrift(params: {
   );
 }
 
+/**
+ * Whether a calling service plugin passes a procedure's `serviceScope`
+ * allowlist. No (or an empty) scope admits every service. A pattern ending in
+ * `*` is a prefix match (`auth-*`), anything else must equal the plugin id.
+ *
+ * Exported so a plugin that calls a scoped procedure can pin, in a test, that
+ * it is actually on the allowlist: mocked RPC clients bypass this middleware,
+ * so without such a test a missing entry only surfaces at runtime.
+ */
+export function isServiceAllowedByScope({
+  pluginId,
+  serviceScope,
+}: {
+  pluginId: string;
+  serviceScope: readonly string[] | undefined;
+}): boolean {
+  if (!serviceScope || serviceScope.length === 0) return true;
+  return serviceScope.some((allowedPattern) =>
+    allowedPattern.endsWith("*")
+      ? pluginId.startsWith(allowedPattern.slice(0, -1))
+      : allowedPattern === pluginId,
+  );
+}
+
 // =============================================================================
 // UNIFIED AUTH MIDDLEWARE
 // =============================================================================
@@ -313,21 +337,15 @@ export const autoAuthMiddleware = os.middleware(
     // 5. Skip remaining checks for services - they are trusted
     if (user?.type === "service") {
       // SECURITY: Check service-level scope restrictions
-      const serviceScope = meta?.serviceScope;
-      if (serviceScope && serviceScope.length > 0) {
-        const isAllowed = serviceScope.some((allowedPattern) => {
-          if (allowedPattern.endsWith("*")) {
-            const prefix = allowedPattern.slice(0, -1);
-            return user.pluginId.startsWith(prefix);
-          }
-          return allowedPattern === user.pluginId;
+      if (
+        !isServiceAllowedByScope({
+          pluginId: user.pluginId,
+          serviceScope: meta?.serviceScope,
+        })
+      ) {
+        throw new ORPCError("FORBIDDEN", {
+          message: `Service '${user.pluginId}' is not allowed to call this endpoint`,
         });
-
-        if (!isAllowed) {
-          throw new ORPCError("FORBIDDEN", {
-            message: `Service '${user.pluginId}' is not allowed to call this endpoint`,
-          });
-        }
       }
       return next({});
     }
@@ -1480,6 +1498,23 @@ export interface RpcService {
   registerHttpHandler(
     handler: (req: Request) => Promise<Response>,
     path?: string,
+  ): void;
+
+  /**
+   * Registers a raw HTTP handler at the instance ROOT, under `/.well-known/`.
+   * Unlike {@link registerHttpHandler} the path is NOT prefixed with the
+   * plugin id: it serves `/.well-known/{path}` and its path-suffixed variants
+   * (`/.well-known/{path}/...`), which is where standards-mandated discovery
+   * documents must live (RFC 8414 OAuth AS metadata, RFC 9728 protected
+   * resource metadata, OIDC discovery). The handler receives the original
+   * request (unmodified URL). Never served on custom public-domain hosts.
+   * Use ONLY for such discovery documents.
+   * @param handler - The HTTP request handler
+   * @param path - Path relative to `/.well-known/`, e.g. `"oauth-protected-resource"`
+   */
+  registerWellKnownHandler(
+    handler: (req: Request) => Promise<Response>,
+    path: string,
   ): void;
 }
 

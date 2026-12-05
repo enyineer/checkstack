@@ -35,7 +35,10 @@ import { buildCompositeTools } from "./tools/composite-tools";
 import { createSystemIssuesTool } from "./tools/system-issues";
 import { createOpenAiCompatibleProvider } from "./openai-provider";
 import { createAiRouter } from "./router";
-import { createMcpRequestHandler } from "./mcp/server";
+import {
+  buildMcpResourceMetadataUrl,
+  createMcpRequestHandler,
+} from "./mcp/server";
 import type { McpExecutableTool } from "./mcp/server";
 import { createMcpToolInvoker } from "./mcp/tool-invoker";
 import { createMcpConnectionRegistry } from "./mcp/connection-registry";
@@ -309,6 +312,9 @@ export default createBackendPlugin({
           auth,
           connections: mcpConnections,
           enforceBudget,
+          resourceMetadataUrl: process.env.BASE_URL
+            ? buildMcpResourceMetadataUrl({ baseUrl: process.env.BASE_URL })
+            : undefined,
           recordExecuted: async ({ principal, toolName, argsHash }) => {
             await store.recordExecuted({
               principal,

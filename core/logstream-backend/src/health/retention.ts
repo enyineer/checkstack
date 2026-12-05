@@ -77,6 +77,8 @@ export interface SeverityBucketRow {
   bucketStart: Date;
   band: SeverityBand;
   count: number;
+  /** Subset of `count` from muted patterns (omitted = 0). */
+  mutedCount?: number;
 }
 
 export interface PatternBucketRow {
@@ -96,8 +98,14 @@ export function rollupSeverityToHourly(
     const existing = groups.get(key);
     if (existing) {
       existing.count += row.count;
+      existing.mutedCount = (existing.mutedCount ?? 0) + (row.mutedCount ?? 0);
     } else {
-      groups.set(key, { bucketStart: hour, band: row.band, count: row.count });
+      groups.set(key, {
+        bucketStart: hour,
+        band: row.band,
+        count: row.count,
+        mutedCount: row.mutedCount ?? 0,
+      });
     }
   }
   return [...groups.values()];
@@ -204,6 +212,7 @@ export async function rollupSeverityBuckets({
           bucketStart: logSeverityBuckets.bucketStart,
           band: logSeverityBuckets.band,
           count: logSeverityBuckets.count,
+          mutedCount: logSeverityBuckets.mutedCount,
         })
         .from(logSeverityBuckets)
         .where(
@@ -218,6 +227,7 @@ export async function rollupSeverityBuckets({
           bucketStart: r.bucketStart,
           band: r.band,
           count: Number(r.count),
+          mutedCount: Number(r.mutedCount),
         })),
       );
       for (const part of chunk({ items: hourly, size: STORAGE_CHUNK_SIZE })) {
@@ -232,6 +242,7 @@ export async function rollupSeverityBuckets({
             ],
             set: {
               count: sql`${logSeverityHourly.count} + excluded."count"`,
+              mutedCount: sql`${logSeverityHourly.mutedCount} + excluded."muted_count"`,
             },
           });
       }

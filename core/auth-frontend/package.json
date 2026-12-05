@@ -33,7 +33,9 @@
     "lucide-react": "^1.17.0",
     "better-auth": "^1.7.7",
     "@checkstack/auth-common": "workspace:*",
-    "@checkstack/automation-common": "workspace:*"
+    "@checkstack/automation-common": "workspace:*",
+    "@better-auth/oauth-provider": "^1.7.7",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

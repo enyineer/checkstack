@@ -18,6 +18,7 @@ import type {
   ImportantEventType,
   PatternOrigin,
 } from "@checkstack/logstream-common";
+import type { Actor } from "@checkstack/common";
 
 /**
  * Log stream definition. Team-scoped resource (RLAC keys grants on
@@ -107,6 +108,15 @@ export const logPatterns = pgTable(
     // protected: never LRU-evicted, refined, or removed by stale retention.
     // Defaulted so the migration backfills every existing row as 'mined'.
     origin: text("origin").$type<PatternOrigin>().notNull().default("mined"),
+    // Alerting mute. A muted pattern is still stored, counted and listed; its
+    // lines are tallied into the severity buckets' `muted_count` so alerting
+    // reads can subtract them. `muted_at` non-null = a mute is recorded; it is
+    // ACTIVE while `muted_until` is null or in the future. Nullable columns with
+    // no default, so the migration leaves every existing pattern unmuted.
+    mutedAt: timestamp("muted_at", { withTimezone: true }),
+    mutedBy: jsonb("muted_by").$type<Actor>(),
+    mutedReason: text("muted_reason"),
+    mutedUntil: timestamp("muted_until", { withTimezone: true }),
   },
   (t) => [
     index("log_patterns_stream_last_seen_idx").on(
@@ -176,6 +186,10 @@ export const logSeverityBuckets = pgTable(
     bucketStart: timestamp("bucket_start", { withTimezone: true }).notNull(),
     band: text("band").$type<SeverityBand>().notNull(),
     count: bigint("count", { mode: "number" }).notNull().default(0),
+    // The subset of `count` whose lines matched a pattern that was MUTED at
+    // ingest time. Alerting reads use `count - muted_count`; volume reads use
+    // `count`. Defaulted to 0, so existing rows read as "nothing muted".
+    mutedCount: bigint("muted_count", { mode: "number" }).notNull().default(0),
   },
   (t) => [
     primaryKey({ columns: [t.streamId, t.bucketStart, t.band] }),
@@ -206,6 +220,10 @@ export const logSeverityHourly = pgTable(
     bucketStart: timestamp("bucket_start", { withTimezone: true }).notNull(),
     band: text("band").$type<SeverityBand>().notNull(),
     count: bigint("count", { mode: "number" }).notNull().default(0),
+    // The subset of `count` whose lines matched a pattern that was MUTED at
+    // ingest time. Alerting reads use `count - muted_count`; volume reads use
+    // `count`. Defaulted to 0, so existing rows read as "nothing muted".
+    mutedCount: bigint("muted_count", { mode: "number" }).notNull().default(0),
   },
   (t) => [
     primaryKey({ columns: [t.streamId, t.bucketStart, t.band] }),

@@ -25,6 +25,11 @@ export interface SeverityBucketDelta {
   bucketStart: Date;
   band: SeverityBand;
   count: number;
+  /**
+   * The subset of `count` whose lines matched a pattern MUTED at ingest time.
+   * Omitted = 0 (nothing muted).
+   */
+  mutedCount?: number;
 }
 
 export interface PatternBucketDelta {
@@ -62,6 +67,7 @@ export async function upsertSeverityBuckets({
         ],
         set: {
           count: sql`${logSeverityBuckets.count} + excluded."count"`,
+          mutedCount: sql`${logSeverityBuckets.mutedCount} + excluded."muted_count"`,
         },
       });
   }
@@ -225,6 +231,10 @@ const ZERO_TOTALS: StreamSeverityTotals = {
  * the health collector and the overview page read. Returns all six bands,
  * zero-filled. (Cross-tier windows are composed by the caller summing both
  * tiers over their respective sub-ranges.)
+ *
+ * `excludeMuted` subtracts the lines that matched a muted pattern at ingest
+ * time - set it on every ALERTING read (health collector, spike detection) and
+ * leave it off for VOLUME reads (overview, charts), which count every line.
  */
 export async function sumSeverityBands({
   runner,
@@ -232,18 +242,23 @@ export async function sumSeverityBands({
   from,
   to,
   grain,
+  excludeMuted = false,
 }: {
   runner: Runner;
   streamId: string;
   from: Date;
   to: Date;
   grain: BucketGrain;
+  excludeMuted?: boolean;
 }): Promise<StreamSeverityTotals> {
   const table = severityTable(grain);
+  const total = excludeMuted
+    ? sql<string>`sum(${table.count} - ${table.mutedCount})`
+    : sql<string>`sum(${table.count})`;
   const rows = await runner
     .select({
       band: table.band,
-      total: sql<string>`sum(${table.count})`,
+      total,
     })
     .from(table)
     .where(

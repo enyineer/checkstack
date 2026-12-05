@@ -585,6 +585,16 @@ rpc.registerRouter(router);  // Plugin ID auto-detected from metadata
 
 > **Critical**: The registration name must match the plugin ID exactly for frontend clients to work correctly.
 
+Raw HTTP handlers (for libraries that bring their own handler) mount the same way with `rpc.registerHttpHandler(handler, path)`, at `/api/<pluginId><path>`.
+
+Standards-mandated discovery documents must live at the origin ROOT, outside any plugin prefix. Register those with `rpc.registerWellKnownHandler(handler, path)`: it serves `/.well-known/<path>` and its path-suffixed variants (`/.well-known/<path>/...`, as RFC 8414 and RFC 9728 require) and passes the original request through unchanged. Core's own well-known routes win, an unmatched `/.well-known/*` path is a JSON `404`, and custom public-domain hosts never serve these paths. Use it only for discovery documents.
+
+```typescript
+// auth-backend: OAuth / MCP discovery for MCP clients
+rpc.registerWellKnownHandler((req) => auth.handler(req), "oauth-protected-resource");
+// GET /.well-known/oauth-protected-resource/api/ai/mcp -> auth.handler(req)
+```
+
 ### `coreServices.logger`
 
 Structured logging service.

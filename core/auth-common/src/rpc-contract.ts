@@ -5,6 +5,7 @@ import {
 } from "@checkstack/common";
 import { z } from "zod";
 import { authAccess } from "./access";
+import { mcpOAuthSettingsSchema } from "./mcp-oauth-settings";
 import { pluginMetadata } from "./plugin-metadata";
 
 // Zod schemas for return types
@@ -81,12 +82,7 @@ const RegistrationStatusSchema = z.object({
 });
 
 /** AI platform OAuth AS + MCP server settings (admin-managed). */
-const McpOAuthSettingsSchema = z.object({
-  enabled: z.boolean(),
-  allowDynamicClientRegistration: z.boolean(),
-  dcrRateLimitMax: z.number().int().positive(),
-  dcrRateLimitWindowSeconds: z.number().int().positive(),
-});
+const McpOAuthSettingsSchema = mcpOAuthSettingsSchema;
 
 // Service-to-service schemas
 const FindUserByEmailInputSchema = z.object({
@@ -510,8 +506,10 @@ export const authContract = {
     userType: "service",
     access: [],
     // Exactly the plugins that resolve user contact details today (auth
-    // strategies, catalog contacts, incident / maintenance notifications).
-    serviceScope: ["auth-*", "catalog", "incident", "maintenance"],
+    // strategies, catalog contacts, incident / maintenance notifications, and
+    // notification itself, which resolves the recipient before every external
+    // delivery). Guarded by notification-backend's get-user-scope test.
+    serviceScope: ["auth-*", "catalog", "incident", "maintenance", "notification"],
   })
     .input(z.object({ userId: z.string() }))
     .output(

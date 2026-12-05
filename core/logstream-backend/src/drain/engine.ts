@@ -37,6 +37,20 @@ export interface DrainClassification {
    * aggregate delta for the line but skips persisting it as a raw event row.
    */
   hidden: boolean;
+  /**
+   * True when the matched pattern has an ACTIVE alerting mute at classify time
+   * (server clock). The flush still stores and counts the line, but tallies it
+   * into the severity buckets' `mutedCount` so alerting reads can exclude it.
+   */
+  muted: boolean;
+}
+
+/**
+ * An alerting mute as the engine needs it: only the expiry matters (who/why is
+ * the API's concern). `untilMs: null` = muted until explicitly unmuted.
+ */
+export interface EngineMute {
+  untilMs: number | null;
 }
 
 /**
@@ -120,6 +134,20 @@ export interface DrainEngine {
     patternId: string;
     hidden: boolean;
   }): void;
+
+  /**
+   * Set (or clear, with `mute: null`) a pattern's alerting mute on this pod's
+   * engine so classifications flag matched lines as muted while the mute is
+   * active. Same propagation as {@link setPatternHidden}: called by
+   * `setPatternMuted` on the owning pod and by the patterns-changed consumer
+   * elsewhere; hydration seeds it from the `muted_*` columns. Idempotent. An
+   * expiry is honored at classify time, so no event is needed when it passes.
+   */
+  setPatternMute(input: {
+    streamId: string;
+    patternId: string;
+    mute: EngineMute | null;
+  }): void;
 }
 
 /** Max chars kept as a pattern's `sampleBody` (a display sample, not the raw store). */
@@ -202,6 +230,10 @@ export interface DrainPatternRow {
   origin: string;
   /** Seeds the engine's hidden set (raw-line persistence skip). */
   hidden: boolean;
+  /** A mute is recorded on the row (`muted_at` set). Omitted = not muted. */
+  muted?: boolean;
+  /** The recorded mute's expiry (epoch ms), or null for indefinite. */
+  mutedUntilMs?: number | null;
 }
 
 /**
@@ -234,7 +266,13 @@ export function createDrainEngine({
   cacheManager: _cacheManager,
   instanceRuntime: _instanceRuntime,
   logger,
+  now = Date.now,
 }: {
+  /**
+   * Server clock (epoch ms) used to decide whether a mute with an expiry is
+   * still active. Injectable for tests.
+   */
+  now?: () => number;
   /** Required unless {@link loadPatternRows} is supplied (the worker path). */
   storage?: Storage;
   /** Injected hydration loader; defaults to the `storage`-backed DB query. */
@@ -267,11 +305,14 @@ export function createDrainEngine({
           template: logPatterns.template,
           origin: logPatterns.origin,
           hidden: logPatterns.hidden,
+          mutedAt: logPatterns.mutedAt,
+          mutedUntil: logPatterns.mutedUntil,
         })
         .from(logPatterns)
         .where(eq(logPatterns.streamId, streamId))
         .orderBy(desc(logPatterns.lastSeenAt))
-        .limit(HYDRATION_ROW_LIMIT);
+        .limit(HYDRATION_ROW_LIMIT)
+        .then((rows) => rows.map((row) => toDrainPatternRow(row)));
     });
   const hydrated = new Set<string>();
   // In-flight hydrations, so concurrent first-lines for one stream await a
@@ -284,6 +325,20 @@ export function createDrainEngine({
   // hydration as the convergence backstop). A refined template gets a NEW
   // pattern id, which starts visible - hiding is per-identity, by design.
   const hiddenIds = new Map<string, Set<string>>();
+  // Per-stream muted pattern ids -> expiry (epoch ms, null = indefinite).
+  // Same lifecycle as `hiddenIds`. An expired entry is simply ignored at
+  // classify time (and dropped lazily), so expiry needs no propagation.
+  const mutedIds = new Map<string, Map<string, number | null>>();
+
+  function isMuted(streamId: string, patternId: string): boolean {
+    const streamMutes = mutedIds.get(streamId);
+    if (!streamMutes) return false;
+    const untilMs = streamMutes.get(patternId);
+    if (untilMs === undefined) return false;
+    if (untilMs === null || untilMs > now()) return true;
+    streamMutes.delete(patternId);
+    return false;
+  }
   // Pattern-row deltas accumulated since the last pendingPatternUpserts() drain,
   // keyed by patternId. `totalCount` here is the DELTA for this flush.
   const pending = new Map<string, PatternUpsert>();
@@ -293,6 +348,7 @@ export function createDrainEngine({
       hydrated.delete(streamId);
       // Drop the hidden set with the stream; re-hydration re-seeds it.
       hiddenIds.delete(streamId);
+      mutedIds.delete(streamId);
     },
     // Lets the core decide whether a resident mined cluster is in a stream's
     // healthcheck-referenced protected set (same id derivation as classify).
@@ -371,6 +427,7 @@ export function createDrainEngine({
           treeTokens: tokens,
         }),
         hidden: hiddenIds.get(streamId)?.has(patternId) ?? false,
+        muted: isMuted(streamId, patternId),
       };
     },
 
@@ -406,6 +463,16 @@ export function createDrainEngine({
       set?.delete(patternId);
     },
 
+    setPatternMute({ streamId, patternId, mute }) {
+      const streamMutes = mutedIds.get(streamId);
+      if (mute) {
+        if (streamMutes) streamMutes.set(patternId, mute.untilMs);
+        else mutedIds.set(streamId, new Map([[patternId, mute.untilMs]]));
+        return;
+      }
+      streamMutes?.delete(patternId);
+    },
+
     pendingPatternUpserts() {
       const rows = [...pending.values()];
       pending.clear();
@@ -425,9 +492,15 @@ export function createDrainEngine({
           );
         }
         const hidden = new Set<string>();
+        const muted = new Map<string, number | null>();
+        const nowMs = now();
         for (const row of rows) {
           const tokens = templateToTokens(row.template);
           if (row.hidden) hidden.add(row.id);
+          const untilMs = row.mutedUntilMs ?? null;
+          if (row.muted && (untilMs === null || untilMs > nowMs)) {
+            muted.set(row.id, untilMs);
+          }
           if (row.origin === "user") {
             // User patterns re-seed as protected clusters so their precedence,
             // exact-match and no-eviction guarantees survive a re-hydration.
@@ -443,11 +516,37 @@ export function createDrainEngine({
         // Replace (not merge) so an unhide that happened while the stream was
         // out of memory is honored on re-hydration.
         hiddenIds.set(streamId, hidden);
+        mutedIds.set(streamId, muted);
         hydrated.add(streamId);
       })().finally(() => hydrating.delete(streamId));
 
       hydrating.set(streamId, load);
       return load;
     },
+  };
+}
+
+/**
+ * Map a selected `log_patterns` row to the hydration shape. Shared by the
+ * in-process loader and the worker pool's main-thread loader so the two cannot
+ * drift on how a mute is read.
+ */
+export function toDrainPatternRow(row: {
+  id: string;
+  template: string;
+  origin: string;
+  hidden: boolean;
+  mutedAt: Date | null;
+  mutedUntil: Date | null;
+}): DrainPatternRow {
+  return {
+    id: row.id,
+    template: row.template,
+    origin: row.origin,
+    hidden: row.hidden,
+    // Truthiness (not `!== null`) so a row selected without the mute columns
+    // (e.g. a test fake) reads as unmuted.
+    muted: Boolean(row.mutedAt),
+    mutedUntilMs: row.mutedUntil ? row.mutedUntil.getTime() : null,
   };
 }

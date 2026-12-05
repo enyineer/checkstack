@@ -551,3 +551,76 @@ describe("DrainEngine hidden patterns", () => {
     expect(b.hidden).toBe(false);
   });
 });
+
+describe("DrainEngine muted patterns", () => {
+  const NOW = Date.parse("2026-12-05T12:00:00Z");
+
+  it("setPatternMute flags matched lines until unmuted", () => {
+    const e = createDrainEngine({
+      loadPatternRows: async () => [],
+      now: () => NOW,
+    });
+    const first = e.classify({ streamId: "s", body: "retry 1 failed", severityNumber: 17, at: AT });
+    expect(first.muted).toBe(false);
+
+    e.setPatternMute({ streamId: "s", patternId: first.patternId, mute: { untilMs: null } });
+    const second = e.classify({ streamId: "s", body: "retry 2 failed", severityNumber: 17, at: AT });
+    expect(second.patternId).toBe(first.patternId);
+    expect(second.muted).toBe(true);
+    // Muting is independent of hiding: the raw line is still persisted.
+    expect(second.hidden).toBe(false);
+
+    e.setPatternMute({ streamId: "s", patternId: first.patternId, mute: null });
+    const third = e.classify({ streamId: "s", body: "retry 3 failed", severityNumber: 17, at: AT });
+    expect(third.muted).toBe(false);
+  });
+
+  it("an expired mute stops flagging lines without an unmute", () => {
+    let now = NOW;
+    const e = createDrainEngine({ loadPatternRows: async () => [], now: () => now });
+    const first = e.classify({ streamId: "s", body: "retry 1 failed", severityNumber: 17, at: AT });
+    e.setPatternMute({
+      streamId: "s",
+      patternId: first.patternId,
+      mute: { untilMs: NOW + 60_000 },
+    });
+    expect(
+      e.classify({ streamId: "s", body: "retry 2 failed", severityNumber: 17, at: AT }).muted,
+    ).toBe(true);
+    now = NOW + 60_000;
+    expect(
+      e.classify({ streamId: "s", body: "retry 3 failed", severityNumber: 17, at: AT }).muted,
+    ).toBe(false);
+  });
+
+  it("hydration seeds active mutes from the persisted rows", async () => {
+    const probe = makeEngine();
+    const learned = probe.classify({ streamId: "s", body: "cache miss key 42", severityNumber: 13, at: AT });
+    const other = probe.classify({ streamId: "s", body: "disk full on vol 3 now", severityNumber: 17, at: AT });
+
+    const engine = createDrainEngine({
+      loadPatternRows: async () => [
+        { id: learned.patternId, template: learned.template, origin: "mined", hidden: false, mutedUntilMs: null, muted: true },
+        // An expired mute row must NOT flag lines.
+        { id: other.patternId, template: other.template, origin: "mined", hidden: false, mutedUntilMs: NOW - 1, muted: true },
+      ],
+      now: () => NOW,
+    });
+    await engine.hydrateStream({ streamId: "s" });
+
+    expect(
+      engine.classify({ streamId: "s", body: "cache miss key 77", severityNumber: 13, at: AT }).muted,
+    ).toBe(true);
+    expect(
+      engine.classify({ streamId: "s", body: "disk full on vol 9 now", severityNumber: 17, at: AT }).muted,
+    ).toBe(false);
+  });
+
+  it("muting on one stream never leaks to another stream", () => {
+    const e = makeEngine();
+    const a = e.classify({ streamId: "a", body: "job 1 done", severityNumber: 9, at: AT });
+    e.setPatternMute({ streamId: "a", patternId: a.patternId, mute: { untilMs: null } });
+    const b = e.classify({ streamId: "b", body: "job 1 done", severityNumber: 9, at: AT });
+    expect(b.muted).toBe(false);
+  });
+});

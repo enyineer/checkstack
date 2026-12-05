@@ -46,6 +46,7 @@ const unusedFallback: FlushExecutor = {
   removeUserPattern: () => {},
   setProtectedPatterns: () => {},
   setPatternHidden: () => {},
+  setPatternMute: () => {},
   protectionEpoch: () => 0,
   stop: async () => {},
 };

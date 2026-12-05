@@ -115,6 +115,14 @@ port.on("message", (msg: MainToWorkerMessage) => {
       });
       return;
     }
+    case "set-pattern-mute": {
+      drain.setPatternMute({
+        streamId: msg.streamId,
+        patternId: msg.patternId,
+        mute: msg.mute,
+      });
+      return;
+    }
     case "hydrate-response": {
       const pending = pendingHydrations.get(msg.requestId);
       if (pending) {

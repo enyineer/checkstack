@@ -14,11 +14,21 @@ import {
   AccessRuleEntry,
 } from "../api";
 import { authAccess, AuthApi } from "@checkstack/auth-common";
-import { Shield, Settings2, Users, Key } from "lucide-react";
+import { Shield, Settings2, Users, Key, Bot } from "lucide-react";
 import { UsersTab } from "./UsersTab";
 import { RolesTab } from "./RolesTab";
 import { StrategiesTab } from "./StrategiesTab";
 import { ApplicationsTab } from "./ApplicationsTab";
+import { McpServerTab } from "./McpServerTab";
+
+const AUTH_SETTINGS_TABS = [
+  "users",
+  "roles",
+  "strategies",
+  "mcp",
+  "applications",
+] as const;
+type AuthSettingsTabId = (typeof AUTH_SETTINGS_TABS)[number];
 
 export const AuthSettingsPage: React.FC = () => {
   const authApi = useApi(authApiRef);
@@ -29,7 +39,7 @@ export const AuthSettingsPage: React.FC = () => {
   const session = authApi.useSession();
 
   const [activeTab, setActiveTab] = useState<
-    "users" | "roles" | "strategies" | "applications"
+    AuthSettingsTabId
   >("users");
 
   const canReadUsers = accessApi.useAccess(authAccess.users.read);
@@ -40,10 +50,10 @@ export const AuthSettingsPage: React.FC = () => {
 
     if (
       tab &&
-      ["users", "roles", "strategies", "applications"].includes(tab)
+      (AUTH_SETTINGS_TABS as readonly string[]).includes(tab)
     ) {
       setActiveTab(
-        tab as "users" | "roles" | "strategies" | "applications",
+        tab as AuthSettingsTabId,
       );
     }
 
@@ -116,7 +126,7 @@ export const AuthSettingsPage: React.FC = () => {
   // Compute visible tabs based on access rules
   const visibleTabs = useMemo(() => {
     const tabs: Array<{
-      id: "users" | "roles" | "strategies" | "applications";
+      id: AuthSettingsTabId;
       label: string;
       icon: React.ReactNode;
     }> = [];
@@ -137,6 +147,14 @@ export const AuthSettingsPage: React.FC = () => {
         id: "strategies",
         label: "Auth Strategies",
         icon: <Settings2 size={18} />,
+      });
+    // The MCP / OAuth AS settings RPCs are gated by the same rule as the
+    // strategies, so the tab follows it exactly.
+    if (canManageStrategies.allowed)
+      tabs.push({
+        id: "mcp",
+        label: "MCP Server",
+        icon: <Bot size={18} />,
       });
     if (canManageApplications.allowed)
       tabs.push({
@@ -189,7 +207,7 @@ export const AuthSettingsPage: React.FC = () => {
         activeTab={activeTab}
         onTabChange={(tabId) =>
           setActiveTab(
-            tabId as "users" | "roles" | "strategies" | "applications",
+            tabId as AuthSettingsTabId,
           )
         }
         className="mb-6"
@@ -229,6 +247,12 @@ export const AuthSettingsPage: React.FC = () => {
           canManageRegistration={canManageRegistration.allowed}
           onDataChange={handleDataChange}
         />
+      </TabPanel>
+
+      <TabPanel id="mcp" activeTab={activeTab}>
+        {activeTab === "mcp" && (
+          <McpServerTab canManage={canManageStrategies.allowed} />
+        )}
       </TabPanel>
 
       <TabPanel id="applications" activeTab={activeTab}>

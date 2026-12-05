@@ -23,6 +23,9 @@ export * from "./token";
 // Schemas and inferred types
 export * from "./schemas";
 
+// Pattern muting (alerting exclusion) schemas + pure helpers
+export * from "./pattern-mute";
+
 // Dashboard signal event-type set (shared by the backend status query + the
 // frontend signals deriver so they cannot drift).
 export * from "./signal-event-types";

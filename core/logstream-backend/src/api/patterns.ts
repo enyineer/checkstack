@@ -24,6 +24,8 @@ import {
   type CreatePattern,
   type DeletePattern,
   type SetPatternHidden,
+  type SetPatternMuted,
+  type SetPatternMutedResult,
   type LogPattern,
   type TestPattern,
   type TestPatternResult,
@@ -55,6 +57,8 @@ import {
   type LogstreamPatternsChangedPayload,
 } from "../events/bus-hooks";
 import type { FindReferencingChecks } from "../health/pattern-references";
+import type { Actor } from "@checkstack/common";
+import { mapPatternMute, planPatternMute } from "./pattern-mute";
 
 type Db = SafeDatabase<typeof schema>;
 type Tx = ScopedTransaction<typeof schema>;
@@ -126,6 +130,15 @@ export interface PatternOperations {
   createPattern(input: CreatePattern): Promise<LogPattern>;
   deletePattern(input: DeletePattern): Promise<void>;
   setPatternHidden(input: SetPatternHidden): Promise<LogPattern>;
+  /**
+   * Mute/unmute a pattern for alerting, recording `actor` as who muted it.
+   * Reports the health checks that watch this exact pattern: they keep
+   * evaluating (see `SetPatternMutedResultSchema.referencingChecks`).
+   */
+  setPatternMuted(
+    input: SetPatternMuted,
+    ctx: { actor: Actor },
+  ): Promise<SetPatternMutedResult>;
   testPattern(input: TestPattern): Promise<TestPatternResult>;
   maskLine(input: MaskLine): Promise<MaskLineResult>;
   listPatternVariables(
@@ -253,7 +266,7 @@ export function createPatternOperations({
         action: "upserted",
       });
 
-      return mapPatternRow(row);
+      return mapPatternRow(row, now());
     },
 
     async deletePattern({ streamId, patternId }) {
@@ -349,7 +362,62 @@ export function createPatternOperations({
         hidden,
       });
 
-      return mapPatternRow(row);
+      return mapPatternRow(row, now());
+    },
+
+    async setPatternMuted({ streamId, patternId, muted, reason, until }, { actor }) {
+      const plan = planPatternMute({
+        input: { muted, reason, until },
+        actor,
+        now: now(),
+      });
+      if (!plan.ok) {
+        throw new ORPCError("BAD_REQUEST", { message: plan.message });
+      }
+      // Both mined and user patterns can be muted (like hiding). Forward-only:
+      // only the row's mute record changes - no already-recorded bucket count is
+      // rewritten, so muting affects lines ingested from now on.
+      const [row] = await db
+        .update(logPatterns)
+        .set(plan.columns)
+        .where(
+          and(
+            eq(logPatterns.id, patternId),
+            eq(logPatterns.streamId, streamId),
+          ),
+        )
+        .returning();
+      if (!row) {
+        throw new ORPCError("NOT_FOUND", { message: "Pattern not found" });
+      }
+
+      // Post-commit: tell every pod's engine (in-process or worker tree) so
+      // classification flips immediately; hydration is the convergence backstop.
+      await emitPatternsChanged({
+        streamId,
+        patternId,
+        template: row.template,
+        action: "muted-changed",
+        mute: plan.engineMute,
+      });
+
+      // Best-effort: a lookup failure must not fail an already-committed mute.
+      let referencingChecks: string[] = [];
+      if (muted) {
+        try {
+          referencingChecks = await findReferencingChecks({ streamId, patternId });
+        } catch (error) {
+          logger.warn(
+            `logstream: could not resolve checks referencing pattern ${patternId}: ${String(error)}`,
+          );
+        }
+      }
+
+      return {
+        patternId,
+        mute: mapPatternMute({ row, now: now() }),
+        referencingChecks,
+      };
     },
 
     async testPattern({ streamId, template, sampleLimit }) {
@@ -694,8 +762,14 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** Map a persisted pattern row to the `LogPattern` DTO. */
-function mapPatternRow(row: typeof logPatterns.$inferSelect): LogPattern {
+/**
+ * Map a persisted pattern row to the `LogPattern` DTO. `now` decides whether a
+ * recorded mute is still active (an expired mute maps to `mute: null`).
+ */
+export function mapPatternRow(
+  row: typeof logPatterns.$inferSelect,
+  now: Date,
+): LogPattern {
   return {
     id: row.id,
     streamId: row.streamId,
@@ -709,5 +783,6 @@ function mapPatternRow(row: typeof logPatterns.$inferSelect): LogPattern {
     band: bandFromSeverityNumber(row.severityMax),
     origin: row.origin,
     hidden: row.hidden,
+    mute: mapPatternMute({ row, now }),
   };
 }

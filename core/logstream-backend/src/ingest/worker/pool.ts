@@ -359,6 +359,15 @@ export function createWorkerFlushExecutor({
       });
     },
 
+    setPatternMute({ streamId, patternId, mute }) {
+      const slot = slotFor(streamId);
+      if (slot.dead) {
+        fallback.setPatternMute({ streamId, patternId, mute });
+        return;
+      }
+      slot.transport.post({ type: "set-pattern-mute", streamId, patternId, mute });
+    },
+
     protectionEpoch({ streamId }) {
       // The owning slot's epoch even when dead: it was bumped on the transition
       // to dead, so the pipeline re-pushes the referenced set to the fallback.

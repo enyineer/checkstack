@@ -15,8 +15,16 @@ import { applyPatternsChanged } from "./setup";
 function recordingExecutor(): {
   executor: Pick<
     FlushExecutor,
-    "upsertUserPattern" | "removeUserPattern" | "setPatternHidden"
+    | "upsertUserPattern"
+    | "removeUserPattern"
+    | "setPatternHidden"
+    | "setPatternMute"
   >;
+  mutes: Array<{
+    streamId: string;
+    patternId: string;
+    mute: { untilMs: number | null } | null;
+  }>;
   upserts: Array<{ streamId: string; template: string }>;
   removals: Array<{ streamId: string; patternId: string }>;
   hiddenToggles: Array<{ streamId: string; patternId: string; hidden: boolean }>;
@@ -28,9 +36,17 @@ function recordingExecutor(): {
     patternId: string;
     hidden: boolean;
   }> = [];
+  const mutes: Array<{
+    streamId: string;
+    patternId: string;
+    mute: { untilMs: number | null } | null;
+  }> = [];
   const executor: Pick<
     FlushExecutor,
-    "upsertUserPattern" | "removeUserPattern" | "setPatternHidden"
+    | "upsertUserPattern"
+    | "removeUserPattern"
+    | "setPatternHidden"
+    | "setPatternMute"
   > = {
     upsertUserPattern: (input) => {
       upserts.push(input);
@@ -41,8 +57,11 @@ function recordingExecutor(): {
     setPatternHidden: (input) => {
       hiddenToggles.push(input);
     },
+    setPatternMute: (input) => {
+      mutes.push(input);
+    },
   };
-  return { executor, upserts, removals, hiddenToggles };
+  return { executor, upserts, removals, hiddenToggles, mutes };
 }
 
 describe("applyPatternsChanged", () => {
@@ -93,6 +112,35 @@ describe("applyPatternsChanged", () => {
     ]);
     expect(upserts).toEqual([]);
     expect(removals).toEqual([]);
+  });
+
+  it("muted-changed: sets and clears the pattern's mute via setPatternMute", () => {
+    const { executor, mutes, hiddenToggles } = recordingExecutor();
+    applyPatternsChanged({
+      payload: {
+        streamId: "s1",
+        patternId: "p:abc",
+        template: "retry <*> failed",
+        action: "muted-changed",
+        mute: { untilMs: 1_000 },
+      },
+      executor,
+    });
+    applyPatternsChanged({
+      payload: {
+        streamId: "s1",
+        patternId: "p:abc",
+        template: "retry <*> failed",
+        action: "muted-changed",
+        mute: null,
+      },
+      executor,
+    });
+    expect(mutes).toEqual([
+      { streamId: "s1", patternId: "p:abc", mute: { untilMs: 1_000 } },
+      { streamId: "s1", patternId: "p:abc", mute: null },
+    ]);
+    expect(hiddenToggles).toEqual([]);
   });
 });
 

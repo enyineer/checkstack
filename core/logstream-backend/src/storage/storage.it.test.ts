@@ -92,6 +92,26 @@ describe.skipIf(!isIntegrationEnabled())("logstream storage (integration)", () =
     expect(points).toEqual([{ bucketStart, band: "error", count: 7 }]);
   });
 
+  it("tracks the muted subset: alerting sums exclude it, volume sums keep it", async () => {
+    const runner = test.db;
+    const bucketStart = floorToMinute(new Date());
+    const delta = { streamId: "s-mute", bucketStart, band: "error" as const };
+    await upsertSeverityBuckets({ runner, deltas: [{ ...delta, count: 5, mutedCount: 3 }] });
+    await upsertSeverityBuckets({ runner, deltas: [{ ...delta, count: 2, mutedCount: 1 }] });
+    // A delta without mutedCount (e.g. nothing muted) adds 0 muted lines.
+    await upsertSeverityBuckets({ runner, deltas: [{ ...delta, count: 1 }] });
+
+    const window = {
+      runner,
+      streamId: "s-mute",
+      from: new Date(bucketStart.getTime() - 1),
+      to: new Date(bucketStart.getTime() + 60_000),
+      grain: "minute" as const,
+    };
+    expect((await sumSeverityBands(window)).error).toBe(8);
+    expect((await sumSeverityBands({ ...window, excludeMuted: true })).error).toBe(4);
+  });
+
   it("accumulates pattern buckets and pattern totals on conflict", async () => {
     const runner = test.db;
     const bucketStart = floorToMinute(new Date());
