@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
+import {
+  qualifyAccessRuleId,
+  replaceAiToolPlaceholders,
+} from "@checkstack/common";
 import type {
   AccessRule,
   AiProcedureExposure,
@@ -229,8 +232,10 @@ export function unwrapProjectedInput({
 
 /** First sentence of a description, for the generic dry-run summary. */
 function firstSentence(description: string): string {
-  const flattened = description
-    .replaceAll(/\{\{tool:([^}\s]+)\}\}/g, "$1")
+  const flattened = replaceAiToolPlaceholders({
+    text: description,
+    replace: ({ name }) => name,
+  })
     .replaceAll(/\s+/g, " ")
     .trim();
   const end = flattened.search(/[.!?](\s|$)/);

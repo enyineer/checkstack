@@ -5,6 +5,11 @@
  * the REAL tool set and feeds it in.
  */
 
+import {
+  extractAiToolPlaceholders,
+  replaceAiToolPlaceholders,
+} from "../core/common/src/ai-exposure.ts";
+
 export type SurfaceProblemKind =
   | "tool-name"
   | "alias-clash"
@@ -27,7 +32,6 @@ export interface SurfaceProblem {
 
 /** Provider tool-name constraint (letters, digits, "_" and "-"). */
 const PROVIDER_SAFE = /^[a-zA-Z0-9_-]+$/;
-const PLACEHOLDER = /\{\{tool:([^}\s]+)\}\}/g;
 /** A dotted `plugin.name` token as it would be written for a tool reference. */
 const DOTTED_TOKEN = /(?<![\w.<{])[a-z][a-zA-Z0-9]*\.[a-zA-Z][a-zA-Z0-9]*(?![\w.>}(])/g;
 
@@ -167,8 +171,7 @@ export function checkPlaceholders({
   const problems: SurfaceProblem[] = [];
   for (const { source, text } of texts) {
     const reported = new Set<string>();
-    for (const match of text.matchAll(PLACEHOLDER)) {
-      const reference = match[1];
+    for (const reference of extractAiToolPlaceholders({ text })) {
       if (resolveName(reference) !== undefined || reported.has(reference)) {
         continue;
       }
@@ -200,7 +203,7 @@ export function checkBareToolReferences({
   const problems: SurfaceProblem[] = [];
   for (const { source, text } of texts) {
     const reported = new Set<string>();
-    const stripped = text.replaceAll(PLACEHOLDER, " ");
+    const stripped = replaceAiToolPlaceholders({ text, replace: () => " " });
     for (const match of stripped.matchAll(DOTTED_TOKEN)) {
       const token = match[0];
       if (reported.has(token) || resolveName(token) === undefined) continue;

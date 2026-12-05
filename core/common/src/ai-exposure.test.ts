@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   extractAiToolPlaceholders,
   isAiExposureRequired,
+  replaceAiToolPlaceholders,
   resolveAiToolPlaceholders,
 } from "./ai-exposure";
 
@@ -56,5 +57,38 @@ describe("isAiExposureRequired", () => {
     for (const userType of ["service", "anonymous"] as const) {
       expect(isAiExposureRequired({ userType })).toBe(false);
     }
+  });
+});
+
+describe("placeholder matching on adversarial input", () => {
+  // CodeQL js/polynomial-redos: a name pattern that allowed `{` / `:` let
+  // overlapping `{{tool:` candidates backtrack into each other (quadratic).
+  const hostile = "{{tool:" + "{{tool:!".repeat(50_000);
+
+  it("stays linear and finds nothing in overlapping candidates", () => {
+    const started = performance.now();
+    expect(extractAiToolPlaceholders({ text: hostile })).toEqual([]);
+    expect(
+      replaceAiToolPlaceholders({ text: hostile, replace: () => "X" }),
+    ).toBe(hostile);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("still matches a valid placeholder after a broken one", () => {
+    expect(
+      extractAiToolPlaceholders({ text: "{{tool:{{tool:incident.list}}" }),
+    ).toEqual(["incident.list"]);
+  });
+
+  it("rejects names with characters outside the tool-name alphabet", () => {
+    expect(
+      extractAiToolPlaceholders({ text: "{{tool:a b}} {{tool:a}b}} {{tool:}}" }),
+    ).toEqual([]);
+  });
+
+  it("matches hyphenated and underscored names", () => {
+    expect(
+      extractAiToolPlaceholders({ text: "{{tool:my-plugin.do_it}}" }),
+    ).toEqual(["my-plugin.do_it"]);
   });
 });
