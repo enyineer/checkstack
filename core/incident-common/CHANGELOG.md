@@ -1,5 +1,28 @@
 # @checkstack/incident-common
 
+## 1.13.0
+
+### Minor Changes
+
+- 49cf0c7: The 24 existing AI read-tool projections move into their contracts' `ai` metadata (same tool names, calmer descriptions with `{{tool:...}}` placeholders, no "Read-only." suffix). `catalog.listSystems`, `incident.list`, `healthcheck.status`, `slo.listObjectives`, `anomaly.list` and `maintenance.list` are marked `core`. The lean result projections (`projectRunHistoryForModel`, `projectLogEventsForModel`, `projectStreamListForModel`, `projectSearchTracesForModel`, `projectGetTraceForModel`) move from the backend packages into the matching `*-common` packages and are exported from there.
+
+  BREAKING CHANGES: the backends no longer call `aiToolProjectionExtensionPoint.expose(...)`; `@checkstack/tracestream-backend` no longer exports `registerTracestreamAiProjections`, and the logstream, metricstream and tracestream backends drop their `@checkstack/ai-backend` dependency.
+
+- 49cf0c7: Incident and maintenance procedures now declare AI exposure. The existing hand-authored tools are referenced with `coveredBy`; the rest (system/bulk reads, `editUpdate`, `updateLink`, bulk resolve/close, bulk delete as destructive) are exposed as tools, and the mention-plumbing `resolve*Refs` procedures are excluded. `listIncidents` and `listMaintenances` gained optional `query` (case-insensitive title ILIKE in SQL) and `limit` (SQL `ORDER BY ... LIMIT`) inputs, backwards compatible; searches bypass the shared list cache.
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/catalog-common@2.10.0
+  - @checkstack/notification-common@1.10.0
+  - @checkstack/frontend-api@0.19.2
+  - @checkstack/signal-common@0.3.4
+
 ## 1.12.0
 
 ### Minor Changes

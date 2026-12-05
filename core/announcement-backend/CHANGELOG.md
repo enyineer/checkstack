@@ -1,5 +1,30 @@
 # @checkstack/announcement-backend
 
+## 0.6.15
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [4a4dce4]
+- Updated dependencies [9a881b7]
+  - @checkstack/auth-backend@0.16.0
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/announcement-common@0.7.5
+  - @checkstack/cache-api@0.3.23
+  - @checkstack/command-backend@0.3.6
+  - @checkstack/signal-common@0.3.4
+  - @checkstack/status-page-backend@0.7.7
+  - @checkstack/cache-utils@0.3.4
+
 ## 0.6.14
 
 ### Patch Changes

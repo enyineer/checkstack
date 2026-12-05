@@ -1,5 +1,24 @@
 # @checkstack/satellite-frontend
 
+## 0.9.6
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/satellite-common@0.13.0
+  - @checkstack/gitops-common@0.8.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/frontend-api@0.19.2
+  - @checkstack/gitops-frontend@0.8.6
+  - @checkstack/tips-frontend@0.5.12
+  - @checkstack/signal-frontend@0.3.10
+
 ## 0.9.5
 
 ### Patch Changes

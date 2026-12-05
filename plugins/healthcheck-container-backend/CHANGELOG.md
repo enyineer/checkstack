@@ -1,5 +1,22 @@
 # @checkstack/healthcheck-container-backend
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [4a4dce4]
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/healthcheck-common@1.21.0
+  - @checkstack/healthcheck-container-common@0.1.5
+
 ## 0.3.0
 
 ### Minor Changes

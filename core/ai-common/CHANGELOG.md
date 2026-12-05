@@ -1,5 +1,35 @@
 # @checkstack/ai-common
 
+## 0.7.0
+
+### Minor Changes
+
+- 49cf0c7: Calmer, platform-wide assistant prompts; tool results are untrusted data; domain prose moves to the plugins.
+
+  BREAKING CHANGES (ai-backend): `buildChatSystemPrompt` no longer takes `automationTools`, `onboardingTools` or `modelFamily` (the "Calibration" section is gone), and the chat prompt no longer carries the automation-building and onboarding playbooks. `AUTOMATION_BUILDING_INSTRUCTION` and `ONBOARDING_INSTRUCTION` moved out of `chat/system-prompt.ts` into `@checkstack/automation-backend` and `@checkstack/healthcheck-backend`, which contribute them through `aiGuidanceExtensionPoint`. `buildHeadlessSystemPrompt` takes optional `availableNames` and no longer embeds the date line (the runner adds a "Current time" section).
+
+  - Every tool result the chat loop and the headless agent feed back to the model is wrapped as an `<untrusted_data source="<tool>">` block through the SDK `toModelOutput` hook; the raw value still reaches the UI, audit and persisted history, and confirm cards, applied results and duplicate notices keep their structure. The chat prompt now includes `UNTRUSTED_DATA_INSTRUCTION`.
+  - The prompts were rewritten in calm prose with the reason behind each rule and no all-caps emphasis. The scope line covers the whole platform, the prompt explains tool discovery (`ai.findTools`), and every tool reference is a `{{tool:...}}` placeholder resolved against the available tools; sections drop out when the tools they rely on are unavailable.
+  - New `prompt-sections.ts` exports the generic sections (access scope, untrusted data, discovery, investigation, ids, dates) so the MCP server can build its instructions from the same text.
+  - Hand-authored tool descriptions across ai, automation, catalog, healthcheck, incident and maintenance use placeholders, drop all-caps shouting, and disambiguate the health-check and automation `listCapabilities` / `getCapabilitySchema` / `getScriptContext` / `testScript` pairs. The `automation-author` builtin skill no longer duplicates the playbook.
+  - ai-common: the ai contract exposes `listSkills`, `createSkill`, `updateSkill`, `deleteSkill`, `listMemories` and `setMemoryAlwaysInject` as tools, covers `deleteMemory` with `ai.deleteMemory`, and gives every remaining exclusion a specific reason.
+
+- 49cf0c7: AI tools are now auto-projected from contract `ai` metadata and run through one transport-agnostic executor.
+
+  BREAKING CHANGES (ai-backend): `aiToolProjectionExtensionPoint`, `deferredProjectionExecute` and `ProjectToolInput.execute` were removed, together with the exposedProjections routing, the chat `ChatReadInvoker` and the MCP `McpToolInvoker`. Declare `ai: { effect, description }` (or `exclude` / `coveredBy`) on the contract procedure instead. `createChatService` no longer takes `readInvoker` / `readRouting`; the MCP request handler now takes `registry`, `resolver` and an `executor`.
+
+  - `executeTool` is the single executor for chat reads, propose/apply, auto-apply, the headless agent runner and MCP. It always runs as the user. Projected mutate/destructive tools get a generic zod-validating `dryRun`.
+  - `RegisteredAiTool` gained `transports?` and `core?`; `resolveTools` / `isAllowed` accept a `transport` filter. `ai.askOperator` is chat-only; the docs tools, `system.issues` and `ai.searchMemory` are core.
+  - New core read tool `ai.findTools`. Chat and headless runs start with core tools only and activate discovered tools via `prepareStep` / `activeTools`; activation is persisted on the conversation (new migration `0010_robust_wildside` adds `ai_conversations.activated_tools`).
+  - New `aiGuidanceExtensionPoint.contribute({ id, title, body, tools })` and `buildGuidanceSections({ principalTools })`. `{{tool:...}}` placeholders resolve in guidance and tool descriptions; an unresolvable placeholder is a validation error.
+  - ai-common: `AiTool` / `AiToolDescriptor` gained `transports` and `core`, new `find-tools` schemas, and the ai contract now declares `ai` exclusions.
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+
 ## 0.6.9
 
 ### Patch Changes

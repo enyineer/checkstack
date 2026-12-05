@@ -1,5 +1,89 @@
 # @checkstack/logstream-backend
 
+## 0.5.0
+
+### Minor Changes
+
+- 49cf0c7: The 24 existing AI read-tool projections move into their contracts' `ai` metadata (same tool names, calmer descriptions with `{{tool:...}}` placeholders, no "Read-only." suffix). `catalog.listSystems`, `incident.list`, `healthcheck.status`, `slo.listObjectives`, `anomaly.list` and `maintenance.list` are marked `core`. The lean result projections (`projectRunHistoryForModel`, `projectLogEventsForModel`, `projectStreamListForModel`, `projectSearchTracesForModel`, `projectGetTraceForModel`) move from the backend packages into the matching `*-common` packages and are exported from there.
+
+  BREAKING CHANGES: the backends no longer call `aiToolProjectionExtensionPoint.expose(...)`; `@checkstack/tracestream-backend` no longer exports `registerTracestreamAiProjections`, and the logstream, metricstream and tracestream backends drop their `@checkstack/ai-backend` dependency.
+
+- 712a51d: Mute a log pattern from alerting while still storing it.
+
+  A muted pattern (mined or user-authored) keeps its raw lines stored and searchable, keeps counting in volume, charts and its own pattern counters, and stays listed with a **Muted** badge. Its lines stop counting toward alerting: the `window-metrics` collector's severity counts and `errorRatePerMinute` (and therefore assertions and anomaly detection on them), error-spike important events, and the error-triggered health fast-path. A mute records who muted it, when, an optional reason and an optional expiry ("mute for 7 days"); it is reversible and forward-only (unmuting restores alerting from that moment; no recorded count is rewritten). Health checks pinned to the exact pattern (`pattern-occurrence`, `pattern-metric`) keep evaluating and alerting; the mute response names them and the UI warns.
+
+  - New contract procedure `setPatternMuted` (`manage` on the stream, `idParam: "streamId"`, the same gate as `setPatternHidden`) returning `{ patternId, mute, referencingChecks }`.
+  - `LogPattern` gains `mute: { mutedAt, mutedBy, reason, until } | null` (active mutes only).
+  - Patterns tab: mute/unmute action, mute dialog (reason + duration), Muted badge with details.
+  - AI: `logstream.listPatterns` (read projection) and `logstream.setPatternMuted` (`mutate`, propose/apply).
+  - Migration `0007` is additive only: nullable `muted_*` columns on `log_patterns` and `muted_count bigint DEFAULT 0` on `log_severity_buckets` / `log_severity_hourly`. No data is rewritten.
+
+  BREAKING CHANGES (TypeScript only, no wire break): `LogPattern` has a new required `mute` field, so code that constructs `LogPattern` objects (fakes, fixtures) must add `mute: null`. Inside logstream-backend, `DrainEngine` / `FlushExecutor` gain `setPatternMute`, `DrainClassification` gains `muted`, and `FlushPlan` gains `alertWorstBand`.
+
+  State and scale:
+
+  1. **Where does the state live?** The mute record is on the `log_patterns` row (Postgres). The alerting exclusion is the `muted_count` column of the shared severity bucket tables, tallied at ingest. Each pod's Drain engine holds a pod-local copy of the active mutes (seeded from `log_patterns` at hydration, updated by the `logstream.patterns.changed` broadcast), used only to classify lines; it is never read as the source of truth.
+  2. **Does a read return the same answer on every pod?** Yes. `LogPattern.mute` and every alerting read (`count - muted_count`) resolve from shared tables. Expiry is evaluated against the clock at read/classify time, so it needs no cross-pod event. A pod that misses a broadcast classifies a few lines with the stale mute state until its next hydration, the same at-least-once convergence the existing hide toggle uses; the durable row wins.
+  3. **Is anything duplicated?** Only the per-pod engine copy described above (bookkeeping for classification, same pattern as hidden ids). `muted_count` is not derivable after the fact (which lines were muted at ingest is not recoverable), so it is stored, not recomputed.
+
+### Patch Changes
+
+- 49cf0c7: Rewrite hand-authored AI tool descriptions transport-neutrally: they no longer say "a person must approve" or "never deletes directly" (true only in the in-app chat; over MCP a write applies directly once the client's own approval passes). Descriptions now state the effect plainly.
+- 49cf0c7: Hardening of the AI tool surface.
+
+  - Every contract-projected tool answers to `<pluginId>.<procedureKey>` (kept as an alias when `ai.name` overrides the name), and the `<pluginId>.<procedureKey>` of a `coveredBy` procedure is an alias of its hand-authored tool, so `{{tool:...}}` placeholders resolve in either form. `resolveName` now prefers a real tool name over an alias. The registry gained `addAlias`, `removeAlias` and `listAliases`.
+  - A procedure whose input is a bare value (`deleteRole(id)`) or `z.void()` is exposed with an object schema (`{ value }` / `{}`) and unwrapped before the call, so every tool input is a JSON object schema as providers and MCP require. This fixes the `auth` delete tools and `pluginmanager.list`.
+  - `projectResult` now applies to mutate and destructive results as well (executor, headless runner, MCP mutator and the chat auto-apply result the model sees), so a write result can redact one-time secrets. The UI and audit keep the raw result. New exported `shapeResultForModel`.
+  - New `bun run check:ai-surface` drift guard (also in the PR checks) that builds the real tool set and fails on unresolved placeholders, dangling `coveredBy`, unsafe or duplicate names and non-object input schemas.
+  - `logstream.setPatternMuted` and `system.issues` no longer name tools in plain text or placeholders inside schema field descriptions.
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [16015f0]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [4a4dce4]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [712a51d]
+- Updated dependencies [712a51d]
+- Updated dependencies [114acf5]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [4a4dce4]
+- Updated dependencies [9a881b7]
+- Updated dependencies [9a881b7]
+  - @checkstack/auth-common@0.19.0
+  - @checkstack/ai-backend@0.12.0
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/catalog-common@2.10.0
+  - @checkstack/healthcheck-common@1.21.0
+  - @checkstack/logstream-common@0.5.0
+  - @checkstack/telemetry-common@0.3.0
+  - @checkstack/telemetry-backend@0.2.7
+  - @checkstack/cache-api@0.3.23
+  - @checkstack/queue-api@0.4.3
+  - @checkstack/satellite-backend@0.10.7
+  - @checkstack/signal-common@0.3.4
+  - @checkstack/cache-utils@0.3.4
+  - @checkstack/ingest-utils@0.2.3
+
 ## 0.4.8
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @checkstack/cache-utils
 
+## 0.3.4
+
+### Patch Changes
+
+- @checkstack/cache-api@0.3.23
+
 ## 0.3.3
 
 ### Patch Changes

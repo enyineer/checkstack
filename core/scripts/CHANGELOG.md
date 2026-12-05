@@ -1,5 +1,13 @@
 # @checkstack/scripts
 
+## 0.7.9
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+
 ## 0.7.8
 
 ### Patch Changes

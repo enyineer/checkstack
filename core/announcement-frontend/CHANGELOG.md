@@ -1,5 +1,25 @@
 # @checkstack/announcement-frontend
 
+## 0.11.6
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [9a881b7]
+  - @checkstack/common@0.25.0
+  - @checkstack/announcement-common@0.7.5
+  - @checkstack/status-page-common@0.7.3
+  - @checkstack/auth-frontend@0.18.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/frontend-api@0.19.2
+  - @checkstack/tips-frontend@0.5.12
+  - @checkstack/signal-frontend@0.3.10
+
 ## 0.11.5
 
 ### Patch Changes

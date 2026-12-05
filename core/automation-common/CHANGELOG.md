@@ -1,5 +1,20 @@
 # @checkstack/automation-common
 
+## 0.12.0
+
+### Minor Changes
+
+- 49cf0c7: Automation procedures now declare AI exposure: listing, reading, enabling/disabling and manually running automations, plus run listing, run detail and cancel, are available to AI agents as tools (`automation.listAutomations`, `automation.getRun`, ...). Create, update, delete, script test and the trigger/action/artifact catalogs are covered by the existing hand-authored tools. `listAutomations` gained an optional `query` input (case-insensitive name/description match in SQL, backwards compatible); `listAutomationTemplates` and `listMigrationFailures` return lean model-facing projections (the legacy provider config is never sent to a model).
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/frontend-api@0.19.2
+  - @checkstack/signal-common@0.3.4
+  - @checkstack/template-engine@0.5.1
+
 ## 0.11.0
 
 ### Minor Changes

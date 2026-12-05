@@ -1,5 +1,17 @@
 # @checkstack/api-docs-frontend
 
+## 0.7.4
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/api-docs-common@0.1.31
+  - @checkstack/frontend-api@0.19.2
+
 ## 0.7.3
 
 ### Patch Changes

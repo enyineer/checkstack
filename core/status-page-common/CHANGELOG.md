@@ -1,5 +1,15 @@
 # @checkstack/status-page-common
 
+## 0.7.3
+
+### Patch Changes
+
+- 49cf0c7: Announcement and status page procedures now declare AI exposure: announcement management and the full status page builder (create, update, publish, unpublish, delete, custom domain, subscribers, widget types, published views) are available as tools with correct effects. Anonymous visitor subscribe/verify/unsubscribe and the public mention resolver are explicitly excluded.
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/frontend-api@0.19.2
+
 ## 0.7.2
 
 ### Patch Changes

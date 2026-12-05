@@ -1,5 +1,20 @@
 # @checkstack/queue-frontend
 
+## 0.8.6
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/queue-common@0.7.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/frontend-api@0.19.2
+  - @checkstack/infrastructure-common@0.3.27
+  - @checkstack/signal-frontend@0.3.10
+
 ## 0.8.5
 
 ### Patch Changes

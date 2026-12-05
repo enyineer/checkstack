@@ -1,5 +1,13 @@
 # @checkstack/dev-server
 
+## 2.2.13
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+
 ## 2.2.12
 
 ### Patch Changes

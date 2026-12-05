@@ -1,5 +1,28 @@
 # @checkstack/integration-jira-backend
 
+## 0.8.1
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [4a4dce4]
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/automation-common@0.12.0
+  - @checkstack/automation-backend@0.13.0
+  - @checkstack/integration-common@0.10.0
+  - @checkstack/integration-backend@0.7.16
+  - @checkstack/queue-api@0.4.3
+  - @checkstack/integration-jira-common@0.2.13
+
 ## 0.8.0
 
 ### Minor Changes

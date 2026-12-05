@@ -1,5 +1,54 @@
 # @checkstack/backend
 
+## 0.28.0
+
+### Minor Changes
+
+- 49cf0c7: Contract-level AI exposure foundation. `@checkstack/common` adds `AiProcedureExposure` / `AiToolEffectKind` / `AiTransport`, the optional `ai` field on `ProcedureMetadata`, and the pure helpers `resolveAiToolPlaceholders`, `extractAiToolPlaceholders`, `isAiExposureRequired`, `auditProcedureAiExposure` and `auditContractAiExposure`. `@checkstack/backend-api` adds the `coreServices.contractRegistry` service (`getContracts()` returns the live plugin contract map, `onChange(listener)` returns an unsubscribe) which `@checkstack/backend` implements over the plugin manager's contract registry and notifies on runtime plugin registration and removal. A new CI guard `bun run check:ai-exposure` requires every public, authenticated or user procedure to declare `ai`.
+- 114acf5: MCP server: admin settings UI, and OAuth that works with real MCP clients (Claude Code, Claude Desktop, Cursor, the MCP SDK).
+
+  - **Admin UI.** New **Settings -> Authentication -> MCP Server** tab (shown only with `auth.strategies.manage`, the rule that gates `getMcpOAuthSettings` / `setMcpOAuthSettings`) to enable the MCP server and Dynamic Client Registration and tune the DCR rate limit. It shows the MCP endpoint URL with a copy button, a ready-made `claude mcp add` command, and a warning while DCR is open. Saving reflects the new state without a reload. Command palette entry "MCP Server Settings".
+  - **auth-common:** exports `mcpOAuthSettingsSchema`, `McpOAuthSettings`, and `MCP_OAUTH_SETTING_DESCRIPTIONS` (field help text, now shared with the persisted `ai.mcp-oauth` config schema so it cannot drift). The RPC wire shape is unchanged.
+  - **OAuth discovery at the origin root.** New `RpcService.registerWellKnownHandler(handler, path)` (backend-api) serves `/.well-known/<path>` and its path-suffixed variants. auth-backend uses it for `oauth-protected-resource`, `oauth-authorization-server` and `openid-configuration`, which MCP clients fetch from the root and previously fell through to the SPA (HTML) or 404. Unmatched `/.well-known/*` paths now return a JSON 404 instead of the SPA shell. BREAKING (for custom `RpcService` implementations only, e.g. test doubles): the interface has a new required method.
+  - **MCP 401 challenge.** Every unauthenticated MCP request, `initialize` included, now gets `401` with `WWW-Authenticate: Bearer resource_metadata="<BASE_URL>/.well-known/oauth-protected-resource/api/ai/mcp"`. Previously an anonymous `initialize` succeeded, and the challenge had no header, so clients could not start OAuth. BREAKING: `initialize` without a token is now refused.
+  - **DCR for CLI clients.** Loopback redirect URIs (`http://127.0.0.1:<port>/callback`) without `application_type` are now accepted (`clientRegistrationDefaultApplicationType: "infer"`); they were rejected under the OIDC `web` default.
+  - **Scopes.** Discovery advertises only the identity scopes and the `checkstack:read` / `checkstack:write` bundles, so clients no longer request (and the consent screen no longer lists) every access rule. Every rule id stays a valid scope.
+  - **Login and consent.** The login page now resumes a pending OAuth authorization after sign-in, and the consent page uses Better Auth 1.7's signed `oauth_query` (it still sent the pre-1.7 `consent_code` and could not complete). The consent page shows the client's registered name.
+  - **tools/list with the MCP SDK.** Tools whose output is not an object no longer advertise an `outputSchema` (or `structuredContent`); MCP requires object schemas and the SDK rejected the whole tool list.
+  - **Disabling MCP cuts off issued tokens.** While the MCP server is disabled, OAuth bearer tokens authenticate nothing.
+
+  State and scale: the MCP settings live in the shared `ai.mcp-oauth` config row (Postgres). Each pod derives its "MCP enabled" flag and the Better Auth plugins from that row on every auth rebuild, which already propagates cross-pod (reload notification plus the one-minute reconcile), so every pod answers the same once the reload lands. Nothing is duplicated; no new pod-local source of truth.
+
+### Patch Changes
+
+- 7182c52: Security: auto-remediated fixable vulnerabilities flagged by the daily scan.
+
+  - `dompurify` 3.4.17 → 3.5.0 (CVE-2026-140391, CVE-2026-144292)
+
+- 16015f0: Startup failures now log the real reason instead of only a wrapper message. When Checkstack Core init fails, the log shows the full `Caused by:` chain (including the per-address errors of an otherwise empty `AggregateError`, e.g. `localhost` refusing on both `::1` and `127.0.0.1`) plus a `Hint:` for common misconfigurations: unreachable or unresolvable database host, wrong credentials, missing database, missing privileges, too many connections, connection timeouts and SSL mismatches. The `DATABASE_URL` is shown with its password masked, and the HTTP 503 body still only carries the top-level message. A missing `DATABASE_URL` now also explains the expected format.
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [4a4dce4]
+- Updated dependencies [9a881b7]
+  - @checkstack/auth-common@0.19.0
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/pluginmanager-common@0.4.0
+  - @checkstack/api-docs-common@0.1.31
+  - @checkstack/cache-api@0.3.23
+  - @checkstack/queue-api@0.4.3
+  - @checkstack/signal-backend@0.3.34
+  - @checkstack/signal-common@0.3.4
+
 ## 0.27.3
 
 ### Patch Changes

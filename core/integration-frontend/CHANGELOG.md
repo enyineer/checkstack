@@ -1,5 +1,20 @@
 # @checkstack/integration-frontend
 
+## 0.9.6
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/integration-common@0.10.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/frontend-api@0.19.2
+  - @checkstack/tips-frontend@0.5.12
+  - @checkstack/signal-frontend@0.3.10
+
 ## 0.9.5
 
 ### Patch Changes

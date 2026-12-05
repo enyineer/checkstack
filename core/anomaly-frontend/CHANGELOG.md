@@ -1,5 +1,28 @@
 # @checkstack/anomaly-frontend
 
+## 0.7.7
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/catalog-common@2.10.0
+  - @checkstack/anomaly-common@1.9.0
+  - @checkstack/healthcheck-common@1.21.0
+  - @checkstack/notification-common@1.10.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/frontend-api@0.19.2
+  - @checkstack/healthcheck-frontend@0.41.1
+  - @checkstack/notification-frontend@0.10.6
+  - @checkstack/signal-frontend@0.3.10
+
 ## 0.7.6
 
 ### Patch Changes

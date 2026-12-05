@@ -1,5 +1,19 @@
 # @checkstack/notification-backstage-backend
 
+## 0.2.15
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [4a4dce4]
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/notification-backend@1.8.14
+
 ## 0.2.14
 
 ### Patch Changes
