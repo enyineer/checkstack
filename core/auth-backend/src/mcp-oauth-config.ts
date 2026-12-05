@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MCP_OAUTH_SETTING_DESCRIPTIONS } from "@checkstack/auth-common";
 
 /**
  * Platform-level configuration for the AI platform OAuth Authorization Server
@@ -14,9 +15,7 @@ export const mcpOAuthConfigV1 = z.object({
   enabled: z
     .boolean()
     .default(false)
-    .describe(
-      "When enabled, Checkstack acts as an OAuth Authorization Server and serves the MCP endpoint.",
-    ),
+    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.enabled),
   /**
    * Whether Dynamic Client Registration (`POST /oauth2/register`) is open. When
    * false, MCP clients must be registered out-of-band by an admin.
@@ -24,9 +23,7 @@ export const mcpOAuthConfigV1 = z.object({
   allowDynamicClientRegistration: z
     .boolean()
     .default(false)
-    .describe(
-      "When enabled, MCP clients may self-register via Dynamic Client Registration.",
-    ),
+    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.allowDynamicClientRegistration),
   /**
    * Max DCR registrations allowed per client IP within the fixed window.
    * Enforced by a shared-Postgres counter (never in-memory) so the cap holds
@@ -37,14 +34,14 @@ export const mcpOAuthConfigV1 = z.object({
     .int()
     .positive()
     .default(5)
-    .describe("Maximum DCR registrations per IP per window."),
+    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitMax),
   /** DCR rate-limit window length, in seconds. */
   dcrRateLimitWindowSeconds: z
     .number()
     .int()
     .positive()
     .default(3600)
-    .describe("DCR rate-limit fixed-window length in seconds."),
+    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds),
 });
 
 export type McpOAuthConfig = z.infer<typeof mcpOAuthConfigV1>;

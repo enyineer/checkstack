@@ -11,6 +11,10 @@ import {
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
 import {
+  hasSignedOAuthQuery,
+  resolveOAuthRedirect,
+} from "../lib/oauth-flow.logic";
+import {
   Button,
   Input,
   Label,
@@ -66,6 +70,19 @@ export const LoginPage = () => {
     setLoading(true);
     setError(undefined);
     try {
+      // Login step of an MCP client's OAuth flow: the auth client's
+      // `oauthProviderClient()` plugin attaches the signed query, and the
+      // server answers the sign-in with the next step of the authorization
+      // (consent screen or the client's redirect URI) instead of a session.
+      if (hasSignedOAuthQuery(globalThis.location.search)) {
+        const res = await getAuthClientLazy().signIn.email({ email, password });
+        if (res.error) {
+          setError(res.error.message || res.error.statusText);
+          return;
+        }
+        globalThis.location.href = resolveOAuthRedirect(res.data) ?? "/";
+        return;
+      }
       const { error } = await authApi.signIn(email, password);
       if (error) {
         setError(error.message);

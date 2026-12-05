@@ -5,6 +5,7 @@ import {
 } from "@checkstack/common";
 import { z } from "zod";
 import { authAccess } from "./access";
+import { mcpOAuthSettingsSchema } from "./mcp-oauth-settings";
 import { pluginMetadata } from "./plugin-metadata";
 
 // Zod schemas for return types
@@ -81,12 +82,7 @@ const RegistrationStatusSchema = z.object({
 });
 
 /** AI platform OAuth AS + MCP server settings (admin-managed). */
-const McpOAuthSettingsSchema = z.object({
-  enabled: z.boolean(),
-  allowDynamicClientRegistration: z.boolean(),
-  dcrRateLimitMax: z.number().int().positive(),
-  dcrRateLimitWindowSeconds: z.number().int().positive(),
-});
+const McpOAuthSettingsSchema = mcpOAuthSettingsSchema;
 
 // Service-to-service schemas
 const FindUserByEmailInputSchema = z.object({

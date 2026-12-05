@@ -492,6 +492,18 @@ app.get("/.well-known/jwks.json", async (c) => {
   return c.json(jwks);
 });
 
+// Plugin-contributed discovery documents (`RpcService.registerWellKnownHandler`),
+// e.g. the OAuth AS / MCP protected-resource metadata that MCP clients fetch
+// from the ORIGIN root. Registered after the core well-known routes above (so
+// those win) and BEFORE the SPA fallback: an unknown `/.well-known/*` path is a
+// clean 404, never the SPA's index.html (a discovery client would otherwise get
+// a 200 HTML page it cannot parse instead of a "not supported" signal).
+app.all("/.well-known/*", async (c) => {
+  const handler = pluginManager.getWellKnownHandler(c.req.path);
+  if (!handler) return c.json({ error: "Not Found" }, 404);
+  return handler(c.req.raw);
+});
+
 // Serve the in-app user guide: the SAME Astro Starlight static build deployed
 // to GitHub Pages, mounted same-origin at `/checkstack/*` (the docs build has
 // `base: "/checkstack"` and all cross-links are `/checkstack/...`, so it works

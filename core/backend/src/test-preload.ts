@@ -128,6 +128,7 @@ mock.module(coreServicesPath, () => ({
         pluginContractRegistry?.set(metadata.pluginId, contract);
       },
       registerHttpHandler: () => {},
+      registerWellKnownHandler: () => {},
     }));
 
     // Register mock config factory

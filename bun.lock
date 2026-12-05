@@ -355,6 +355,7 @@
       "name": "@checkstack/auth-frontend",
       "version": "0.17.0",
       "dependencies": {
+        "@better-auth/oauth-provider": "^1.7.7",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
@@ -368,6 +369,7 @@
         "lucide-react": "^1.17.0",
         "react": "19.2.7",
         "react-router": "^8.5.1",
+        "zod": "^4.0.0",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2110,7 +2112,7 @@
     },
     "core/sdk": {
       "name": "@checkstack/sdk",
-      "version": "0.142.1",
+      "version": "0.143.0",
       "dependencies": {
         "@checkstack/announcement-common": "workspace:*",
         "@checkstack/anomaly-common": "workspace:*",
