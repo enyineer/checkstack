@@ -64,6 +64,11 @@ export default defineConfig(({ command }) => {
     "/assets/plugins": backendUrl,
     // Platform endpoints (probes etc.) under /.checkstack/*.
     "/.checkstack": backendUrl,
+    // OAuth discovery for MCP clients (RFC 9728 protected-resource and RFC 8414
+    // authorization-server metadata). The backend's 401 advertises them on
+    // BASE_URL (this origin in dev), so without the proxy the SPA fallback
+    // answers with index.html and every OAuth MCP client fails discovery.
+    "/.well-known": backendUrl,
     // In-app user guide served by the backend at /checkstack/* (distinct from
     // /.checkstack above). Requires `bun run --filter @checkstack/docs build`.
     "/checkstack": backendUrl,
