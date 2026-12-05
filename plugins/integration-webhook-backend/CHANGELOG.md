@@ -1,5 +1,13 @@
 # @checkstack/integration-webhook-backend
 
+## 0.1.50
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/automation-backend@0.13.3
+
 ## 0.1.49
 
 ### Patch Changes

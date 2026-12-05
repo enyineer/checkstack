@@ -1,5 +1,13 @@
 # @checkstack/secrets-backend-vault
 
+## 0.1.38
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/secrets-backend@0.3.18
+
 ## 0.1.37
 
 ### Patch Changes

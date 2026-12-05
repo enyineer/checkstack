@@ -1,5 +1,20 @@
 # @checkstack/tracestream-backend
 
+## 0.3.2
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+- Updated dependencies [8b8bc53]
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/dashboards-backend@0.1.2
+  - @checkstack/satellite-backend@0.10.11
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/telemetry-backend@0.2.11
+  - @checkstack/healthcheck-common@1.22.1
+  - @checkstack/tracestream-common@0.3.1
+
 ## 0.3.1
 
 ### Patch Changes

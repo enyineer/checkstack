@@ -1,5 +1,27 @@
 # @checkstack/maintenance-backend
 
+## 1.14.2
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [8b8bc53]
+- Updated dependencies [664bcd2]
+- Updated dependencies [664bcd2]
+- Updated dependencies [8b8bc53]
+  - @checkstack/ai-backend@0.13.0
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/automation-backend@0.13.3
+  - @checkstack/catalog-backend@1.12.4
+  - @checkstack/dashboards-backend@0.1.2
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/command-backend@0.3.8
+  - @checkstack/status-page-backend@0.7.11
+  - @checkstack/maintenance-common@1.13.2
+
 ## 1.14.1
 
 ### Patch Changes

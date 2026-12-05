@@ -1,5 +1,11 @@
 # @checkstack/dependency-common
 
+## 1.9.2
+
+### Patch Changes
+
+- @checkstack/catalog-common@2.10.2
+
 ## 1.9.1
 
 ### Patch Changes

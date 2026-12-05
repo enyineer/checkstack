@@ -1,5 +1,15 @@
 # @checkstack/auth-backend
 
+## 0.16.2
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+- Updated dependencies [8b8bc53]
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/command-backend@0.3.8
+
 ## 0.16.1
 
 ### Patch Changes

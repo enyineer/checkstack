@@ -1,5 +1,17 @@
 # @checkstack/script-packages-backend
 
+## 0.4.15
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+- Updated dependencies [8b8bc53]
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/sdk@0.147.1
+  - @checkstack/command-backend@0.3.8
+  - @checkstack/secrets-backend@0.3.18
+
 ## 0.4.14
 
 ### Patch Changes

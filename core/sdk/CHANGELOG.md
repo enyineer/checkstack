@@ -1,5 +1,20 @@
 # @checkstack/sdk
 
+## 0.147.1
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/anomaly-common@1.9.2
+  - @checkstack/dependency-common@1.9.2
+  - @checkstack/healthcheck-common@1.22.1
+  - @checkstack/incident-common@1.13.2
+  - @checkstack/maintenance-common@1.13.2
+  - @checkstack/slo-common@0.11.1
+  - @checkstack/satellite-common@0.13.2
+
 ## 0.145.1
 
 ### Patch Changes

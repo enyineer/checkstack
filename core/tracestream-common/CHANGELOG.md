@@ -1,5 +1,11 @@
 # @checkstack/tracestream-common
 
+## 0.3.1
+
+### Patch Changes
+
+- @checkstack/dashboards-common@0.1.1
+
 ## 0.3.0
 
 ### Minor Changes

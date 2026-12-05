@@ -1,5 +1,12 @@
 # @checkstack/slo-common
 
+## 0.11.1
+
+### Patch Changes
+
+- @checkstack/catalog-common@2.10.2
+- @checkstack/dashboards-common@0.1.1
+
 ## 0.11.0
 
 ### Minor Changes

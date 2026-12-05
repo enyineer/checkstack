@@ -1,5 +1,12 @@
 # @checkstack/catalog-common
 
+## 2.10.2
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-common@0.21.0
+
 ## 2.10.1
 
 ### Patch Changes

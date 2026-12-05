@@ -1,5 +1,13 @@
 # @checkstack/healthcheck-redis-backend
 
+## 0.5.14
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/healthcheck-common@1.22.1
+
 ## 0.5.13
 
 ### Patch Changes

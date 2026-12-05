@@ -1,5 +1,20 @@
 # @checkstack/auth-frontend
 
+## 0.20.0
+
+### Minor Changes
+
+- 664bcd2: Show the compact MCP endpoint in the UI. The **MCP Server** settings tab lists both the full endpoint and the compact endpoint (`?toolset=compact`), and the **Connect an AI agent** setup gives each client the right one: Claude Code keeps the full endpoint (it loads tool definitions on demand), while opencode, Codex, VS Code, Claude on the web and desktop, and other clients get the compact endpoint so connecting Checkstack does not fill their context window. Each client's setup says which toolset it uses and why. `@checkstack/auth-common` now exports the shared `mcpToolsetSchema`, `McpToolset` and `MCP_TOOLSET_PARAM`, which the MCP server uses too.
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/healthcheck-common@1.22.1
+  - @checkstack/incident-common@1.13.2
+  - @checkstack/maintenance-common@1.13.2
+
 ## 0.19.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/notification-smtp-backend",
-  "version": "0.0.91",
+  "version": "0.0.92",
   "type": "module",
   "main": "src/index.ts",
   "checkstack": {

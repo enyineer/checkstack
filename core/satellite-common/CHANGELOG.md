@@ -1,5 +1,11 @@
 # @checkstack/satellite-common
 
+## 0.13.2
+
+### Patch Changes
+
+- @checkstack/healthcheck-common@1.22.1
+
 ## 0.13.1
 
 ### Patch Changes

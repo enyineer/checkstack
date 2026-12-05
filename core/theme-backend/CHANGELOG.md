@@ -1,5 +1,13 @@
 # @checkstack/theme-backend
 
+## 0.2.36
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/auth-backend@0.16.2
+
 ## 0.2.35
 
 ### Patch Changes

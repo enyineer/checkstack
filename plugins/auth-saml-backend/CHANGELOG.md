@@ -1,5 +1,15 @@
 # @checkstack/auth-saml-backend
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+- Updated dependencies [8b8bc53]
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/auth-backend@0.16.2
+
 ## 0.3.2
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @checkstack/integration-frontend
 
+## 0.9.8
+
+### Patch Changes
+
+- @checkstack/tips-frontend@0.5.14
+
 ## 0.9.7
 
 ### Patch Changes

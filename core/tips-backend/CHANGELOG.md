@@ -1,5 +1,13 @@
 # @checkstack/tips-backend
 
+## 0.3.36
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/auth-backend@0.16.2
+
 ## 0.3.35
 
 ### Patch Changes

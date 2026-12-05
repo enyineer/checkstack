@@ -1,5 +1,14 @@
 # @checkstack/notification-frontend
 
+## 0.10.8
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-frontend@0.20.0
+  - @checkstack/tips-frontend@0.5.14
+  - @checkstack/catalog-common@2.10.2
+
 ## 0.10.7
 
 ### Patch Changes

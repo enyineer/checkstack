@@ -1,5 +1,11 @@
 # @checkstack/pluginmanager-frontend
 
+## 0.7.9
+
+### Patch Changes
+
+- @checkstack/tips-frontend@0.5.14
+
 ## 0.7.8
 
 ### Patch Changes

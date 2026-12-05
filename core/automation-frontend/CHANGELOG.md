@@ -1,5 +1,16 @@
 # @checkstack/automation-frontend
 
+## 0.14.3
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-frontend@0.20.0
+  - @checkstack/auth-common@0.21.0
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/gitops-frontend@0.8.8
+  - @checkstack/script-packages-frontend@0.5.9
+
 ## 0.14.2
 
 ### Patch Changes

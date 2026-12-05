@@ -1,5 +1,13 @@
 # @checkstack/notification-slack-backend
 
+## 0.2.19
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/notification-backend@1.8.18
+
 ## 0.2.18
 
 ### Patch Changes

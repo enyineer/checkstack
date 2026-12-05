@@ -1,5 +1,13 @@
 # @checkstack/collector-hardware-backend
 
+## 0.1.75
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/healthcheck-common@1.22.1
+
 ## 0.1.74
 
 ### Patch Changes

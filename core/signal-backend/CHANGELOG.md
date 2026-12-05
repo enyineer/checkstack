@@ -1,5 +1,12 @@
 # @checkstack/signal-backend
 
+## 0.3.36
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+
 ## 0.3.35
 
 ### Patch Changes

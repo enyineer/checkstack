@@ -1,5 +1,22 @@
 # @checkstack/healthcheck-frontend
 
+## 0.42.1
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-frontend@0.20.0
+  - @checkstack/catalog-frontend@0.24.1
+  - @checkstack/tips-frontend@0.5.14
+  - @checkstack/catalog-common@2.10.2
+  - @checkstack/dashboard-frontend@0.13.1
+  - @checkstack/gitops-frontend@0.8.8
+  - @checkstack/anomaly-common@1.9.2
+  - @checkstack/dashboards-common@0.1.1
+  - @checkstack/healthcheck-common@1.22.1
+  - @checkstack/script-packages-frontend@0.5.9
+  - @checkstack/satellite-common@0.13.2
+
 ## 0.42.0
 
 ### Minor Changes

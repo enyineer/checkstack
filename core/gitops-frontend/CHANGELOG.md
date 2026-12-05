@@ -1,5 +1,11 @@
 # @checkstack/gitops-frontend
 
+## 0.8.8
+
+### Patch Changes
+
+- @checkstack/tips-frontend@0.5.14
+
 ## 0.8.7
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @checkstack/ai-frontend
 
+## 0.7.8
+
+### Patch Changes
+
+- @checkstack/catalog-common@2.10.2
+
 ## 0.7.7
 
 ### Patch Changes

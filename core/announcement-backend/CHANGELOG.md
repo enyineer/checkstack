@@ -1,5 +1,16 @@
 # @checkstack/announcement-backend
 
+## 0.7.2
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/dashboards-backend@0.1.2
+  - @checkstack/auth-backend@0.16.2
+  - @checkstack/command-backend@0.3.8
+  - @checkstack/status-page-backend@0.7.11
+
 ## 0.7.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/healthcheck-script-backend",
-  "version": "0.10.10",
+  "version": "0.10.11",
   "type": "module",
   "main": "src/index.ts",
   "checkstack": {

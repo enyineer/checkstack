@@ -1,5 +1,13 @@
 # @checkstack/healthcheck-postgres-backend
 
+## 0.6.3
+
+### Patch Changes
+
+- Updated dependencies [8b8bc53]
+  - @checkstack/backend-api@0.38.0
+  - @checkstack/healthcheck-common@1.22.1
+
 ## 0.6.2
 
 ### Patch Changes

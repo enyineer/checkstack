@@ -1,5 +1,16 @@
 # @checkstack/frontend
 
+## 0.18.1
+
+### Patch Changes
+
+- Updated dependencies [664bcd2]
+  - @checkstack/auth-frontend@0.20.0
+  - @checkstack/announcement-frontend@0.12.1
+  - @checkstack/catalog-frontend@0.24.1
+  - @checkstack/status-page-frontend@0.10.6
+  - @checkstack/dependency-frontend@0.10.3
+
 ## 0.18.0
 
 ### Minor Changes
