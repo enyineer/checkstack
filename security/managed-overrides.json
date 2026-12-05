@@ -26,7 +26,7 @@
       "removeWhen": "No dependency resolves postcss-selector-parser below 7.1.4 without this override."
     },
     "dompurify": {
-      "safeFloor": "3.4.13",
+      "safeFloor": "3.5.0",
       "severity": "MEDIUM",
       "advisory": "Added in #210 (extend Trivy scope to MEDIUM and bump vulnerable deps): DOMPurify sanitizer-bypass class.",
       "reason": "DOMPurify is the HTML sanitizer; 3.4.3 is the pinned fixed release. Confirm the exact advisory ID from #210 if refining.",
