@@ -57,6 +57,8 @@ export function createContractToolSync({
 }): ContractToolSync {
   /** Tools this sync owns, by provider-safe registry name. */
   const owned = new Map<string, ProjectedEntry>();
+  /** `<plugin>.<procedureKey>` aliases of `coveredBy` hand-authored tools. */
+  const coveredAliases = new Set<string>();
 
   return {
     sync(): ContractToolSyncReport {
@@ -145,11 +147,18 @@ export function createContractToolSync({
       }
 
       // `coveredBy` must name a registered, hand-authored (not projected) tool.
+      // The covered procedure's own `<plugin>.<procedureKey>` becomes an alias of
+      // that tool, so a description written against either spelling resolves.
+      for (const stale of coveredAliases) registry.removeAlias(stale);
+      coveredAliases.clear();
       for (const declaration of collected.coveredBy) {
         const target = registry.resolveName(declaration.coveredBy);
         if (target === undefined || owned.has(target)) {
           report.danglingCoveredBy.push(declaration);
+          continue;
         }
+        const alias = `${declaration.pluginId}.${declaration.procedureKey}`;
+        if (registry.addAlias({ alias, target })) coveredAliases.add(alias);
       }
 
       report.unresolvedPlaceholders = registry.finalizeDescriptions();

@@ -608,6 +608,42 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       expect(json.result.content[0].text).toContain("- connectionId: Unknown connection");
     });
 
+    test("a write result reaches the MCP client through the tool's projectResult", async () => {
+      const creating: RegisteredAiTool = {
+        ...writeTool({
+          name: "telemetry_createSource",
+          rule: "incident.incident.manage",
+          effect: "mutate",
+        }),
+        projectResult: (output) => ({
+          ...(output as Record<string, unknown>),
+          token: "[redacted]",
+        }),
+      };
+      const mutator: McpToolMutator = {
+        apply: () =>
+          Promise.resolve({
+            summary: "Created",
+            result: { id: "s1", token: "hunter2" },
+            toolCallId: "c1",
+          }),
+      };
+      const { handler } = buildHarness({
+        principal: managerPrincipal,
+        mutator,
+        extraTools: [creating],
+      });
+      const { json } = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "telemetry_createSource", arguments: { id: "i1" } },
+      });
+      const text = json.result.content[0].text as string;
+      expect(text).toContain("[redacted]");
+      expect(text).not.toContain("hunter2");
+      expect(json.result.structuredContent).toBeUndefined();
+    });
+
     test("writeTools=none lists only reads and refuses writes", async () => {
       const { handler, applied } = buildHarness({
         principal: managerPrincipal,

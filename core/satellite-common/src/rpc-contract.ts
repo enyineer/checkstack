@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createClientDefinition, proc } from "@checkstack/common";
 import { satelliteAccess } from "./access";
+import { projectCreatedSatelliteForModel } from "./ai-projections";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   SatelliteWithStatusSchema,
@@ -48,8 +49,10 @@ export const satelliteContract = {
    */
   createSatellite: proc({
     ai: {
-      exclude:
-        "Returns the satellite's plaintext connection token, which is shown once and is credential material; satellites are created in the UI where the token can be copied.",
+      effect: "mutate",
+      description:
+        "Create a satellite, a remote location that runs health checks. The connection token is redacted from the result; the operator rotates and copies it in the UI. Find existing satellites with {{tool:satellite.listSatellites}}.",
+      projectResult: projectCreatedSatelliteForModel,
     },
     operationType: "mutation",
     userType: "authenticated",

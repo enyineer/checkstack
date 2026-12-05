@@ -256,14 +256,83 @@ describe("executeTool", () => {
     ).rejects.toBeInstanceOf(ToolValidationError);
   });
 
-  test("a mutate result is returned unshaped", async () => {
+  test("z.coerce.date() inputs accept the model's ISO string and reach the router as a Date", async () => {
+    const coerceProc = proc({
+      operationType: "query",
+      userType: "authenticated",
+      access: [incidentRead],
+      ai: { effect: "read", description: "Daily trend." },
+    }).input(
+      z.object({ startDate: z.coerce.date(), endDate: z.coerce.date() }),
+    ) as unknown as AnyContractProcedure;
+    const tool = buildProjectedTool({
+      procedure: coerceProc,
+      pluginId: "incident",
+      procedureKey: "trend",
+      exposure: { effect: "read", description: "Daily trend." },
+    });
+    const calls: Call[] = [];
+    await executeTool({
+      tool,
+      input: {
+        startDate: "2026-07-01T00:00:00Z",
+        endDate: "2026-07-02T00:00:00+02:00",
+      },
+      principal: user,
+      transport: "mcp",
+      rpcClient: taggedClient({ clientId: "c", calls, result: {} }),
+      resolver: resolverFor([tool]),
+    });
+    const sent = calls[0]?.input as { startDate: Date; endDate: Date };
+    expect(sent.startDate).toBeInstanceOf(Date);
+    expect(sent.endDate.toISOString()).toBe("2026-07-01T22:00:00.000Z");
+
+    // A zone-less string is rejected with a model-readable issue, not
+    // interpreted in the pod's local timezone.
+    await expect(
+      executeTool({
+        tool,
+        input: { startDate: "2026-07-01T00:00:00", endDate: "2026-07-02T00:00:00Z" },
+        principal: user,
+        transport: "mcp",
+        rpcClient: taggedClient({ clientId: "c", calls, result: {} }),
+        resolver: resolverFor([tool]),
+      }),
+    ).rejects.toBeInstanceOf(ToolValidationError);
+  });
+
+  test("a mutate result goes through projectResult for the model; the raw output is kept", async () => {
+    const mutate: RegisteredAiTool = {
+      name: "telemetry.createSource",
+      description: "Create a source.",
+      effect: "mutate",
+      input: z.object({}),
+      requiredAccessRules: [],
+      projectResult: (output) => ({
+        ...(output as Record<string, unknown>),
+        secret: "[redacted]",
+      }),
+      execute: () => Promise.resolve({ id: "s1", secret: "hunter2" }),
+    };
+    const result = await executeTool({
+      tool: mutate,
+      input: {},
+      principal: user,
+      transport: "automation",
+      rpcClient: taggedClient({ clientId: "c", calls: [], result: {} }),
+      resolver: resolverFor([mutate]),
+    });
+    expect(result.modelOutput).toEqual({ id: "s1", secret: "[redacted]" });
+    expect(result.output).toEqual({ id: "s1", secret: "hunter2" });
+  });
+
+  test("a mutate result without projectResult is returned as is", async () => {
     const mutate: RegisteredAiTool = {
       name: "incident.resolve",
       description: "Resolve.",
       effect: "mutate",
       input: z.object({}),
       requiredAccessRules: [],
-      projectResult: () => "SHOULD NOT BE APPLIED",
       execute: () => Promise.resolve({ ok: true }),
     };
     const result = await executeTool({

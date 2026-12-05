@@ -15,7 +15,7 @@ import { principalSatisfiesRules } from "../resolver";
 import type { AiToolRegistry, RegisteredAiTool } from "../tool-registry";
 import type { ToolExecutionResult } from "../tool-executor";
 import { validateToolInput } from "../tool-input";
-import { clampToolResult } from "../chat/result-clamp.logic";
+import { shapeResultForModel } from "../tool-executor";
 import type { ResolvedGuidanceSection } from "../guidance";
 import { wrapUntrustedData } from "../untrusted-data";
 import type { DocsIndexEntry } from "../generated/docs-index";
@@ -483,7 +483,9 @@ export function createMcpRequestHandler({
         principal,
         bearerToken,
       });
-      const clamped = clampToolResult({ result: applied.result }).value;
+      // The same secret-safe projection and clamp as a read result: a write can
+      // return one-time secrets the model must never see.
+      const clamped = shapeResultForModel({ tool, output: applied.result });
       return jsonResponse(
         rpcResult(id, {
           content: [

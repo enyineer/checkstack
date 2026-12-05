@@ -12,10 +12,11 @@ const procedures: ProcedureMap = satelliteContract;
 
 const EXPECTED_EFFECTS: Record<string, "read" | "mutate" | "destructive"> = {
   "listSatellites": "read",
+  "createSatellite": "mutate",
   "updateSatellite": "mutate",
   "deleteSatellite": "destructive"
 };
-const EXPECTED_EXCLUDED: string[] = ["createSatellite","rotateSatelliteToken"];
+const EXPECTED_EXCLUDED: string[] = ["rotateSatelliteToken"];
 
 const exposableKeys = Object.keys(procedures).filter((key) =>
   isAiExposureRequired({ userType: procedures[key]["~orpc"].meta.userType }),
@@ -69,6 +70,18 @@ describe("satellite-common AI exposure", () => {
         if (ref.startsWith("satellite.")) expect(known.has(ref)).toBe(true);
       }
     }
+  });
+
+  it("createSatellite is exposed but its token never reaches the model", () => {
+    const ai = aiOf("createSatellite");
+    const projectResult =
+      ai && "effect" in ai ? ai.projectResult : undefined;
+    expect(typeof projectResult).toBe("function");
+    const shaped = projectResult?.({
+      satellite: { id: "s1" },
+      token: "hunter2",
+    });
+    expect(JSON.stringify(shaped)).not.toContain("hunter2");
   });
 
   it("no procedure uses coveredBy (no hand-authored tools in this plugin)", () => {

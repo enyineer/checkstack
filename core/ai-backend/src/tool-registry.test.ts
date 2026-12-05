@@ -40,6 +40,39 @@ describe("createAiToolRegistry", () => {
     expect(registry.resolveName("incident.nope")).toBeUndefined();
   });
 
+  test("a real tool name outranks an alias spelled the same", () => {
+    const registry = createAiToolRegistry();
+    // Registered alias first, the real tool afterwards: order must not matter.
+    registry.register(tool({ name: "logstream.listStreamDetails" }), {
+      aliases: ["logstream.listStreams"],
+    });
+    registry.register(tool({ name: "logstream.listStreams" }));
+    expect(registry.resolveName("logstream.listStreams")).toBe(
+      "logstream_listStreams",
+    );
+    expect(registry.resolveName("logstream.listStreamDetails")).toBe(
+      "logstream_listStreamDetails",
+    );
+  });
+
+  test("addAlias adds a spelling for a tool but never over a real name", () => {
+    const registry = createAiToolRegistry();
+    registry.register(tool({ name: "automation.propose" }));
+    registry.register(tool({ name: "automation.other" }));
+    expect(
+      registry.addAlias({ alias: "automation.createAutomation", target: "automation.propose" }),
+    ).toBe(true);
+    expect(registry.resolveName("automation.createAutomation")).toBe(
+      "automation_propose",
+    );
+    expect(
+      registry.addAlias({ alias: "automation.other", target: "automation.propose" }),
+    ).toBe(false);
+    expect(registry.addAlias({ alias: "x.y", target: "ghost.tool" })).toBe(false);
+    registry.removeAlias("automation.createAutomation");
+    expect(registry.resolveName("automation.createAutomation")).toBeUndefined();
+  });
+
   test("finalizeDescriptions resolves placeholders and reports unresolved ones", () => {
     const registry = createAiToolRegistry();
     registry.register(tool({ name: "incident.list" }));

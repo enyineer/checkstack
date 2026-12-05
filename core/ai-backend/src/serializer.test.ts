@@ -63,6 +63,31 @@ describe("serializeTool", () => {
     expect(out.properties.createdAt?.format).toBe("date-time");
   });
 
+  test("serializes z.date() and z.coerce.date() INPUT fields as date-time strings", () => {
+    // slo.getDailySnapshots-style inputs: the same serializer MCP tools/list uses.
+    const tool: RegisteredAiTool = {
+      name: "slo.getDailySnapshots",
+      description: "Daily trend.",
+      effect: "read",
+      input: z.object({
+        startDate: z.coerce.date(),
+        endDate: z.date(),
+        since: z.coerce.date().optional(),
+      }),
+      requiredAccessRules: [],
+      execute: () => Promise.resolve({}),
+    };
+    const input = serializeTool({ tool }).inputSchema as {
+      type: string;
+      properties: Record<string, Record<string, unknown>>;
+    };
+    expect(input.type).toBe("object");
+    for (const key of ["startDate", "endDate", "since"]) {
+      expect(input.properties[key]?.type).toBe("string");
+      expect(input.properties[key]?.format).toBe("date-time");
+    }
+  });
+
   test("never emits a secret VALUE into the descriptor", () => {
     // A tool whose input has an x-secret field: the schema describes the field
     // but the descriptor must never contain a concrete secret value.

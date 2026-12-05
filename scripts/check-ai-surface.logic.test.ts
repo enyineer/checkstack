@@ -1,0 +1,254 @@
+import { describe, expect, test } from "bun:test";
+import { z } from "zod";
+import {
+  checkAliases,
+  checkBareToolReferences,
+  checkCoveredSources,
+  checkDefaultAliases,
+  checkPlaceholders,
+  checkProviderSafeNames,
+  checkSchemaDescriptions,
+  collectSchemaDescriptions,
+  checkToolSchemas,
+  formatProblems,
+  problemsFromSyncReport,
+} from "./check-ai-surface.logic";
+
+const known = new Map([
+  ["incident.list", "incident_list"],
+  ["incident_list", "incident_list"],
+  ["healthcheck.getConfigurations", "healthcheck_status"],
+]);
+const resolveName = (name: string) => known.get(name);
+
+describe("checkProviderSafeNames", () => {
+  test("accepts safe unique names", () => {
+    expect(checkProviderSafeNames({ names: ["incident_list", "a-b_1"] })).toEqual(
+      [],
+    );
+  });
+
+  test("flags unsafe characters and duplicates", () => {
+    const problems = checkProviderSafeNames({
+      names: ["incident.list", "x_y", "x_y"],
+    });
+    expect(problems.map((p) => p.subject)).toEqual(["incident.list", "x_y"]);
+  });
+});
+
+describe("checkAliases", () => {
+  test("accepts an alias spelled like another real tool (the real name wins)", () => {
+    expect(
+      checkAliases({
+        aliases: new Map([["a.b", "c_d"]]),
+        toolNames: new Set(["a_b", "c_d"]),
+      }),
+    ).toEqual([]);
+  });
+
+  test("accepts an alias to its own tool and flags a dangling target", () => {
+    expect(
+      checkAliases({
+        aliases: new Map([["a.b", "a_b"]]),
+        toolNames: new Set(["a_b"]),
+      }),
+    ).toEqual([]);
+    expect(
+      checkAliases({
+        aliases: new Map([["a.b", "gone"]]),
+        toolNames: new Set(["a_b"]),
+      }),
+    ).toHaveLength(1);
+  });
+});
+
+describe("checkDefaultAliases", () => {
+  test("flags a missing or mis-targeted alias", () => {
+    const problems = checkDefaultAliases({
+      expectations: [
+        { alias: "healthcheck.getConfigurations", expectedTarget: "healthcheck_status" },
+        { alias: "incident.list", expectedTarget: "other" },
+        { alias: "ghost.proc" },
+      ],
+      resolveName,
+    });
+    expect(problems.map((p) => p.subject)).toEqual(["incident.list", "ghost.proc"]);
+  });
+});
+
+describe("checkCoveredSources", () => {
+  test("flags a package the guard does not instantiate", () => {
+    const problems = checkCoveredSources({
+      found: ["catalog-backend", "new-backend"],
+      covered: new Set(["catalog-backend"]),
+    });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.subject).toBe("new-backend");
+  });
+});
+
+describe("checkPlaceholders", () => {
+  test("accepts dotted names, provider-safe names and aliases", () => {
+    const problems = checkPlaceholders({
+      texts: [
+        {
+          source: "tool x",
+          text: "{{tool:incident.list}} {{tool:incident_list}} {{tool:healthcheck.getConfigurations}}",
+        },
+      ],
+      resolveName,
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test("reports each unresolved reference once", () => {
+    const problems = checkPlaceholders({
+      texts: [
+        { source: "tool x", text: "{{tool:ghost.tool}} and {{tool:ghost.tool}}" },
+      ],
+      resolveName,
+    });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({
+      kind: "unresolved-placeholder",
+      subject: "tool x",
+    });
+  });
+});
+
+describe("checkBareToolReferences", () => {
+  test("flags a hand-typed dotted tool name", () => {
+    const problems = checkBareToolReferences({
+      texts: [{ source: "tool x", text: "Find ids with incident.list first." }],
+      resolveName,
+    });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.message).toContain("{{tool:incident.list}}");
+  });
+
+  test("ignores placeholders, resolved names and non-tool dotted text", () => {
+    const problems = checkBareToolReferences({
+      texts: [
+        {
+          source: "tool x",
+          text: "Use {{tool:incident.list}} then incident_list; see artifacts.foo and e.g. v1.2.",
+        },
+      ],
+      resolveName,
+    });
+    expect(problems).toEqual([]);
+  });
+});
+
+describe("checkSchemaDescriptions", () => {
+  const toJsonSchema = (schema: z.ZodType) =>
+    z.toJSONSchema(schema, { unrepresentable: "any" });
+
+  test("collects descriptions with their property path", () => {
+    const found = collectSchemaDescriptions({
+      schema: toJsonSchema(
+        z.object({
+          id: z.string().describe("The id."),
+          nested: z.object({ n: z.number().describe("A count.") }),
+        }),
+      ),
+    });
+    expect(found).toEqual([
+      { path: "properties.id", text: "The id." },
+      { path: "properties.nested.properties.n", text: "A count." },
+    ]);
+  });
+
+  test("flags a placeholder and a bare tool name in a field description", () => {
+    const problems = checkSchemaDescriptions({
+      tools: [
+        {
+          name: "a",
+          input: z.object({
+            x: z.string().describe("see incident.list"),
+            y: z.string().describe("see {{tool:incident.list}}"),
+            z: z.string().describe("a plain description"),
+          }),
+        },
+      ],
+      toJsonSchema,
+      resolveName,
+    });
+    expect(problems.map((p) => p.kind).toSorted()).toEqual([
+      "bare-tool-reference",
+      "unresolved-placeholder",
+    ]);
+  });
+});
+
+describe("checkToolSchemas", () => {
+  const toJsonSchema = (schema: z.ZodType) =>
+    z.toJSONSchema(schema, { unrepresentable: "any" });
+
+  test("accepts object inputs and any convertible output", () => {
+    expect(
+      checkToolSchemas({
+        tools: [
+          {
+            name: "a",
+            input: z.object({ id: z.string() }),
+            output: z.array(z.string()),
+          },
+        ],
+        toJsonSchema,
+      }),
+    ).toEqual([]);
+  });
+
+  test("flags a non-object input schema", () => {
+    const problems = checkToolSchemas({
+      tools: [{ name: "a", input: z.string() }],
+      toJsonSchema,
+    });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.kind).toBe("input-schema");
+  });
+
+  test("flags a converter that throws, for input and output", () => {
+    const problems = checkToolSchemas({
+      tools: [{ name: "a", input: z.object({}), output: z.object({}) }],
+      toJsonSchema: () => {
+        throw new Error("boom");
+      },
+    });
+    expect(problems.map((p) => p.kind)).toEqual([
+      "input-schema",
+      "output-schema",
+    ]);
+    const outputOnly = checkToolSchemas({
+      tools: [{ name: "a", input: z.object({}), output: z.date() }],
+      toJsonSchema: (schema) => {
+        if (schema instanceof z.ZodDate) throw new Error("date");
+        return { type: "object" };
+      },
+    });
+    expect(outputOnly.map((p) => p.kind)).toEqual(["output-schema"]);
+  });
+});
+
+describe("problemsFromSyncReport / formatProblems", () => {
+  test("maps every report section and groups by kind", () => {
+    const problems = problemsFromSyncReport({
+      report: {
+        invalid: [{ pluginId: "p", procedureKey: "k", reason: "clash" }],
+        danglingCoveredBy: [
+          { pluginId: "p", procedureKey: "c", coveredBy: "p.ghost" },
+        ],
+        unresolvedPlaceholders: [{ toolName: "p_k", reference: "x.y" }],
+      },
+    });
+    expect(problems.map((p) => p.kind).toSorted()).toEqual([
+      "dangling-covered-by",
+      "invalid-exposure",
+      "unresolved-placeholder",
+    ]);
+    const text = formatProblems({ problems });
+    expect(text).toContain("dangling-covered-by (1)");
+    expect(text).toContain("p.c:");
+  });
+});

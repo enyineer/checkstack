@@ -46,6 +46,16 @@ export interface AiToolRegistry {
    * name).
    */
   register(tool: RegisteredAiTool, options?: { aliases?: string[] }): void;
+  /**
+   * Point an extra dotted name at an already-registered tool. A no-op when the
+   * name already resolves (a real tool or alias always wins) or the target is
+   * unknown. Returns whether the alias was added.
+   */
+  addAlias(args: { alias: string; target: string }): boolean;
+  /** Drop one alias added by {@link AiToolRegistry.addAlias} or `register`. */
+  removeAlias(alias: string): void;
+  /** Every alias and the canonical tool name it points at (for the surface guard). */
+  listAliases(): ReadonlyMap<string, string>;
   /** Remove a tool (by provider-safe name). Returns whether it existed. */
   unregister(name: string): boolean;
   getTools(): RegisteredAiTool[];
@@ -71,10 +81,14 @@ export function createAiToolRegistry(): AiToolRegistry {
   const aliases = new Map<string, string>();
 
   const resolveName = (name: string): string | undefined => {
-    const aliased = aliases.get(name);
-    if (aliased !== undefined && tools.has(aliased)) return aliased;
+    // A real tool name always outranks an alias: a procedure's default
+    // `<plugin>.<key>` spelling must never hijack the tool an author explicitly
+    // named that (e.g. `logstream.listStreams` is the picker tool even though
+    // the `listStreams` procedure carries another name).
     const normalized = name.replaceAll(".", "_");
-    return tools.has(normalized) ? normalized : undefined;
+    if (tools.has(normalized)) return normalized;
+    const aliased = aliases.get(name);
+    return aliased !== undefined && tools.has(aliased) ? aliased : undefined;
   };
 
   return {
@@ -93,6 +107,23 @@ export function createAiToolRegistry(): AiToolRegistry {
       for (const alias of options?.aliases ?? []) {
         aliases.set(alias, name);
       }
+    },
+
+    addAlias({ alias, target }): boolean {
+      const canonical = resolveName(target);
+      if (canonical === undefined || resolveName(alias) !== undefined) {
+        return false;
+      }
+      aliases.set(alias, canonical);
+      return true;
+    },
+
+    removeAlias(alias: string): void {
+      aliases.delete(alias);
+    },
+
+    listAliases(): ReadonlyMap<string, string> {
+      return new Map(aliases);
     },
 
     unregister(name: string): boolean {

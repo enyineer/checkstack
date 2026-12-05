@@ -5,6 +5,7 @@ import {
 } from "@checkstack/common";
 import { z } from "zod";
 import { authAccess } from "./access";
+import { projectCreatedApplicationForModel } from "./ai-projections";
 import {
   mcpOAuthSettingsSchema,
   mcpWriteToolsPolicySchema,
@@ -701,8 +702,10 @@ export const authContract = {
 
   createApplication: proc({
     ai: {
-      exclude:
-        "Returns the application's secret in plain text in its result, which would place credential material in the model transcript. Create applications in the admin UI.",
+      effect: "mutate",
+      description:
+        "Create an application (a service account with its own roles). The generated secret is redacted from the result; the operator reveals or regenerates it in the admin UI. Give the roles afterwards with {{tool:auth.updateApplication}}; find existing ones with {{tool:auth.getApplications}}.",
+      projectResult: projectCreatedApplicationForModel,
     },
     operationType: "mutation",
     userType: "user",

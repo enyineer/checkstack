@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import type { RpcClient } from "@checkstack/backend-api";
+import { toJsonSchema, type RpcClient } from "@checkstack/backend-api";
 import { access, proc } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
 import {
   buildProjectedTool,
   collectContractExposures,
+  planProjectedInput,
+  unwrapProjectedInput,
   type AiToolExposure,
 } from "./projection";
 import { ToolValidationError } from "./propose-apply/validation-error";
@@ -148,6 +150,67 @@ describe("buildProjectedTool", () => {
         input: { status: "open" },
       },
     ]);
+  });
+
+  test("a bare-string input is exposed as an object and unwrapped for the call", async () => {
+    const deleteRole = proc({
+      operationType: "mutation",
+      userType: "authenticated",
+      access: [],
+      ai: { effect: "destructive", description: "Delete a role." },
+    }).input(z.string()) as unknown as AnyContractProcedure;
+    const tool = buildProjectedTool({
+      procedure: deleteRole,
+      pluginId: "auth",
+      procedureKey: "deleteRole",
+      exposure: exposure({ effect: "destructive", description: "Delete a role." }),
+    });
+    expect(toJsonSchema(tool.input)).toMatchObject({
+      type: "object",
+      required: ["value"],
+    });
+    expect(tool.input.safeParse({ value: "r1" }).success).toBe(true);
+    const { client, calls } = recordingClient(undefined);
+    await tool.execute({
+      input: { value: "r1" },
+      principal: { type: "user", id: "u1", accessRules: [] },
+      rpcClient: client,
+    });
+    expect(calls[0]?.input).toBe("r1");
+  });
+
+  test("a void input is exposed as an empty object and called with undefined", async () => {
+    const list = proc({
+      operationType: "query",
+      userType: "authenticated",
+      access: [],
+      ai: { effect: "read", description: "List." },
+    }).input(z.void()) as unknown as AnyContractProcedure;
+    const tool = buildProjectedTool({
+      procedure: list,
+      pluginId: "pluginmanager",
+      procedureKey: "list",
+      exposure: exposure({ description: "List." }),
+    });
+    expect(toJsonSchema(tool.input)).toMatchObject({ type: "object" });
+    expect(tool.input.safeParse({}).success).toBe(true);
+    const { client, calls } = recordingClient({ plugins: [] });
+    await tool.execute({
+      input: {},
+      principal: { type: "user", id: "u1", accessRules: [] },
+      rpcClient: client,
+    });
+    expect(calls[0]?.input).toBeUndefined();
+  });
+
+  test("an object input is passed through untouched", () => {
+    const plan = planProjectedInput({
+      schema: z.object({ id: z.string() }),
+    });
+    expect(plan.kind).toBe("object");
+    expect(unwrapProjectedInput({ plan, input: { id: "x" } })).toEqual({
+      id: "x",
+    });
   });
 
   test("read tools have no dryRun; mutate tools get a validating one", async () => {

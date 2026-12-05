@@ -178,6 +178,43 @@ describe("createContractToolSync", () => {
     );
   });
 
+  test("a covered procedure's <plugin>.<key> resolves to its hand-authored tool", () => {
+    const covered = proc({
+      access: [],
+      operationType: "mutation",
+      userType: "authenticated",
+      ai: { coveredBy: "automation.propose" },
+    });
+    const user = proc({
+      access: [],
+      operationType: "query",
+      userType: "authenticated",
+      ai: {
+        effect: "read",
+        description: "Use {{tool:automation.createAutomation}} to write.",
+      },
+    });
+    const { contracts, registry, sync } = setup({
+      automation: { createAutomation: covered, user },
+    });
+    registry.register(handAuthored("automation.propose"));
+
+    const report = sync.sync();
+
+    expect(report.unresolvedPlaceholders).toEqual([]);
+    expect(registry.resolveName("automation.createAutomation")).toBe(
+      "automation_propose",
+    );
+    expect(registry.getTool("automation_user")?.description).toBe(
+      "Use automation_propose to write.",
+    );
+
+    // The alias goes away with the declaration.
+    contracts.set("automation", { user });
+    sync.sync();
+    expect(registry.resolveName("automation.createAutomation")).toBeUndefined();
+  });
+
   test("a projected tool cannot satisfy coveredBy (it must be hand-authored)", () => {
     const covered = proc({
     access: [],

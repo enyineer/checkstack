@@ -154,6 +154,79 @@ export function collectContractExposures({
   return out;
 }
 
+/** Name of the single field a wrapped (non-object) procedure input travels in. */
+export const WRAPPED_INPUT_FIELD = "value";
+
+/**
+ * How a procedure's input is exposed to a model.
+ *
+ * Providers and MCP require a tool's arguments to be a JSON OBJECT. Most
+ * procedures take an object, but some take a bare string (`deleteRole(id)`) or
+ * nothing at all (`z.void()`), which would serialize as a non-object schema.
+ * Those are wrapped: a bare value travels as `{ value }` and is unwrapped
+ * before the call; a void input becomes an empty object and the call gets
+ * `undefined`. An object input is used as is.
+ */
+export type ProjectedInputPlan =
+  | { kind: "object"; schema: z.ZodType<unknown> }
+  | { kind: "wrapped"; schema: z.ZodType<unknown> }
+  | { kind: "void"; schema: z.ZodType<unknown> };
+
+function jsonSchemaType(schema: z.ZodType<unknown>): unknown {
+  try {
+    return (
+      z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as {
+        type?: unknown;
+      }
+    ).type;
+  } catch {
+    return undefined;
+  }
+}
+
+export function planProjectedInput({
+  schema,
+}: {
+  schema: z.ZodType<unknown> | undefined;
+}): ProjectedInputPlan {
+  if (schema === undefined) {
+    return { kind: "void", schema: z.object({}) as z.ZodType<unknown> };
+  }
+  const type = jsonSchemaType(schema);
+  if (type === "object") return { kind: "object", schema };
+  let nothing: unknown;
+  const acceptsNothing = schema.safeParse(nothing).success;
+  if (type === undefined && acceptsNothing) {
+    return { kind: "void", schema: z.object({}) as z.ZodType<unknown> };
+  }
+  return {
+    kind: "wrapped",
+    schema: z.object({
+      [WRAPPED_INPUT_FIELD]: schema.describe(
+        schema.description ??
+          "The single value this operation takes (for example the id).",
+      ),
+    }) as z.ZodType<unknown>,
+  };
+}
+
+/** The value to hand to the procedure for the (already validated) tool input. */
+export function unwrapProjectedInput({
+  plan,
+  input,
+}: {
+  plan: ProjectedInputPlan;
+  input: unknown;
+}): unknown {
+  if (plan.kind === "void") return undefined;
+  if (plan.kind === "wrapped") {
+    return (input as Record<string, unknown> | undefined)?.[
+      WRAPPED_INPUT_FIELD
+    ];
+  }
+  return input;
+}
+
 /** First sentence of a description, for the generic dry-run summary. */
 function firstSentence(description: string): string {
   const flattened = description
@@ -199,8 +272,8 @@ export function buildProjectedTool({
   const requiredAccessRules = accessRules.map((rule) =>
     qualifyAccessRuleId({ pluginId }, rule),
   );
-  const input: z.ZodType<unknown> =
-    def.inputSchema ?? (z.object({}) as z.ZodType<unknown>);
+  const plan = planProjectedInput({ schema: def.inputSchema });
+  const input = plan.schema;
 
   const tool: RegisteredAiTool = {
     name: projectedToolName({ pluginId, procedureKey, exposure }),
@@ -217,7 +290,7 @@ export function buildProjectedTool({
         rpcClient,
         pluginId,
         procedureKey,
-        input: toolInput,
+        input: unwrapProjectedInput({ plan, input: toolInput }),
       }),
   };
 

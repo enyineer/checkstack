@@ -26,7 +26,6 @@ const exposableKeys = Object.keys(procedures).filter((key) =>
 );
 
 const EXCLUDED = [
-  "createApplication",
   "regenerateApplicationSecret",
   "createCredentialUser",
   "reloadAuth",
@@ -39,6 +38,7 @@ const EFFECTS: Record<string, string> = {
   listObjectRelations: "read",
   canManageObjectAccess: "read",
   createTeam: "mutate",
+  createApplication: "mutate",
   updateUserRoles: "mutate",
   writeRelation: "mutate",
   setCreateGrant: "mutate",
@@ -88,6 +88,18 @@ describe("auth-common AI exposure", () => {
         expect(names.has(ref)).toBe(true);
       }
     }
+  });
+
+  it("createApplication is exposed but its secret never reaches the model", () => {
+    const ai = metaOf("createApplication").ai as {
+      projectResult?: (output: unknown) => unknown;
+    };
+    expect(typeof ai.projectResult).toBe("function");
+    const shaped = ai.projectResult?.({
+      application: { id: "a1" },
+      secret: "hunter2",
+    });
+    expect(JSON.stringify(shaped)).not.toContain("hunter2");
   });
 
   it("keeps the core set small", () => {

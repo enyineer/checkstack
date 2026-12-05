@@ -388,4 +388,32 @@ describe("buildAgentSdkTools - untrusted tool results", () => {
     expect(value.note).toBe("applied");
     expect(String(value.result)).toContain("<untrusted_data");
   });
+
+  test("an auto-applied write is shown to the model through the tool's projectResult", async () => {
+    // Like telemetry.createSource: the create result carries a one-time secret.
+    const redacting: RegisteredAiTool = {
+      ...tool("t.create", "mutate"),
+      projectResult: (output) => ({
+        ...(output as Record<string, unknown>),
+        secret: "[redacted]",
+      }),
+    };
+    const sdk = buildAgentSdkTools({
+      tools: [redacting],
+      principal,
+      mode: "auto",
+      callbacks: callbacks(),
+    });
+    const raw = { __applied: true, note: "applied", result: { id: "s1", secret: "hunter2" } };
+    const out = await sdk["t.create"]?.toModelOutput?.({
+      toolCallId: "t1",
+      input: {},
+      output: raw,
+    });
+    const value = (out as { value: Record<string, unknown> }).value;
+    expect(String(value.result)).toContain("[redacted]");
+    expect(JSON.stringify(out)).not.toContain("hunter2");
+    // The UI/persisted execute value is untouched.
+    expect(raw.result.secret).toBe("hunter2");
+  });
 });

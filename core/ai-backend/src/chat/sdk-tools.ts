@@ -6,6 +6,7 @@ import type { ToolValidationIssue } from "../propose-apply/validation-error";
 import { decideToolDisposition } from "./permission-mode.logic";
 import { toModelSchema } from "./model-schema";
 import { toUntrustedModelOutput } from "../untrusted-data";
+import { shapeResultForModel } from "../tool-executor";
 
 /**
  * Result a mutate/destructive tool's `execute` returns to the model in APPROVE
@@ -253,11 +254,42 @@ export function buildAgentSdkTools({
       // `toUntrustedModelOutput`); the execute value above stays raw for the UI
       // (confirm cards, applied cards) and the persisted history.
       toModelOutput: ({ output }) =>
-        toUntrustedModelOutput({ toolName: t.name, output }),
+        toUntrustedModelOutput({
+          toolName: t.name,
+          output: shapeAppliedResult({ tool: t, output }),
+        }),
     });
   }
 
   return sdkTools;
+}
+
+/**
+ * An auto-applied write carries the tool's RAW result for the UI's applied card
+ * (and the audit trail). The model must only see the tool's secret-safe
+ * projection of it, so a one-time secret a create returns never enters its
+ * context or the replayed history. Read results are already shaped by the
+ * executor and every other envelope passes through untouched.
+ */
+export function shapeAppliedResult({
+  tool,
+  output,
+}: {
+  tool: Pick<RegisteredAiTool, "projectResult">;
+  output: unknown;
+}): unknown {
+  if (
+    typeof output !== "object" ||
+    output === null ||
+    (output as { __applied?: unknown }).__applied !== true
+  ) {
+    return output;
+  }
+  const applied = output as AutoAppliedResult;
+  return {
+    ...applied,
+    result: shapeResultForModel({ tool, output: applied.result }),
+  };
 }
 
 /** Type guard: a value is a {@link ValidationFeedbackResult}. */

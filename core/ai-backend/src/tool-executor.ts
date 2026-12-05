@@ -65,10 +65,32 @@ export interface ToolExecutionResult {
   /** The tool's full output, exactly as it ran (audit, `structuredContent`). */
   output: unknown;
   /**
-   * What belongs in a model's context: `projectResult` applied, then clamped.
-   * Only read tools are shaped; a mutate/destructive result is returned as is.
+   * What belongs in a model's context: the tool's `projectResult` applied, then
+   * clamped. This holds for EVERY effect: a write result can carry one-time
+   * secrets (a created token) that `projectResult` redacts, so the model never
+   * sees the raw value. UI and audit keep `output`.
    */
   modelOutput: unknown;
+}
+
+/**
+ * Shape a tool result for a model's context: the tool's own `projectResult`
+ * (lean, secret-safe view), then the size clamp. The one function every path
+ * that shows a result to a model goes through (read results, auto-applied and
+ * headless writes, the MCP mutator), so a write result is as safe as a read.
+ */
+export function shapeResultForModel({
+  tool,
+  output,
+  resultCharBudget,
+}: {
+  tool: Pick<RegisteredAiTool, "projectResult">;
+  output: unknown;
+  resultCharBudget?: number;
+}): unknown {
+  const projected = tool.projectResult ? tool.projectResult(output) : output;
+  return clampToolResult({ result: projected, maxChars: resultCharBudget })
+    .value;
 }
 
 /**
@@ -126,14 +148,10 @@ export async function executeTool({
     rpcClient,
     transport,
   });
-  if (tool.effect !== "read") return { output, modelOutput: output };
-
-  const projected = tool.projectResult ? tool.projectResult(output) : output;
-  const modelOutput = clampToolResult({
-    result: projected,
-    maxChars: resultCharBudget,
-  }).value;
-  return { output, modelOutput };
+  return {
+    output,
+    modelOutput: shapeResultForModel({ tool, output, resultCharBudget }),
+  };
 }
 
 /**

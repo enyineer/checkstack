@@ -23,12 +23,12 @@ export const SystemIssuesInputSchema = z.object({
       z
         .string()
         .describe(
-          "A system UUID exactly as returned by {{tool:catalog.listSystems}}, never a system name.",
+          "A system UUID exactly as returned by the catalog system list, never a system name.",
         ),
     )
     .optional()
     .describe(
-      "Optional system UUIDs (from {{tool:catalog.listSystems}}) to narrow the answer. If the operator names a system, resolve the name to its id first; omit to cover all systems you can see.",
+      "Optional system UUIDs (from the catalog system list) to narrow the answer. If the operator names a system, resolve the name to its id first; omit to cover all systems you can see.",
     ),
 });
 export type SystemIssuesInput = z.infer<typeof SystemIssuesInputSchema>;

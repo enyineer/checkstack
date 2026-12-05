@@ -1,0 +1,495 @@
+#!/usr/bin/env bun
+/**
+ * Whole-surface AI tool drift guard (CI).
+ *
+ * `check-ai-exposure` proves every contract procedure DECLARES its AI exposure.
+ * This guard builds the REAL tool set the platform serves to chat, MCP and the
+ * headless agent, and fails on anything a model would trip over:
+ *
+ *  - contract-projected tools: synced from every contract exactly as ai-backend
+ *    does at boot (`createContractToolSync`), with the default
+ *    `<pluginId>.<procedureKey>` alias of every projected and `coveredBy`
+ *    procedure resolving;
+ *  - hand-authored tools and guidance: every plugin's own factories are
+ *    instantiated (services stubbed - only names, descriptions and schemas are
+ *    read) and registered through the production extension-point wiring;
+ *  - provider-safe, unique tool names, and no alias shadowing a real tool;
+ *  - every `{{tool:...}}` placeholder in tool descriptions, guidance and the
+ *    chat / headless / MCP prompts resolves, and no prose names a tool as bare
+ *    dotted text;
+ *  - every `coveredBy` target exists;
+ *  - every tool input converts with `toJsonSchema` (the serializer MCP and chat
+ *    use) to a JSON OBJECT schema and every output schema converts.
+ *
+ * Root scripts import workspace code via relative SOURCE paths. Exit 0 = clean,
+ * 1 = problems. Run: `bun run check:ai-surface`.
+ */
+
+import { Glob } from "bun";
+import { toJsonSchema } from "../core/backend-api/src/schema-utils.ts";
+import type { PluginMetadata } from "../core/common/src/index.ts";
+import {
+  createAiToolRegistry,
+  type RegisteredAiTool,
+} from "../core/ai-backend/src/tool-registry.ts";
+import { createContractToolSync } from "../core/ai-backend/src/contract-tools.ts";
+import { collectContractExposures } from "../core/ai-backend/src/projection.ts";
+import { createGuidanceRegistry } from "../core/ai-backend/src/guidance.ts";
+import {
+  createGuidanceExtensionPoint,
+  createRegistryExtensionPoints,
+} from "../core/ai-backend/src/registry-wiring.ts";
+import { buildCompositeTools } from "../core/ai-backend/src/tools/composite-tools.ts";
+import { createMemoryTools } from "../core/ai-backend/src/tools/memory-tools.ts";
+import { createSystemIssuesTool } from "../core/ai-backend/src/tools/system-issues.ts";
+import { createFindToolsTool } from "../core/ai-backend/src/tools/find-tools.ts";
+import {
+  GENERIC_PROMPT_SECTIONS,
+  type PromptSection,
+} from "../core/ai-backend/src/prompt-sections.ts";
+import {
+  buildChatSystemPrompt,
+  buildHeadlessSystemPrompt,
+  CHAT_PROMPT_SECTIONS,
+  HEADLESS_PROMPT_SECTIONS,
+} from "../core/ai-backend/src/chat/system-prompt.ts";
+import { buildMcpInstructions } from "../core/ai-backend/src/mcp/instructions.ts";
+import { pluginMetadata as aiMetadata } from "../core/ai-common/src/plugin-metadata.ts";
+import { pluginMetadata as catalogMetadata } from "../core/catalog-common/src/plugin-metadata.ts";
+import { pluginMetadata as incidentMetadata } from "../core/incident-common/src/plugin-metadata.ts";
+import { pluginMetadata as maintenanceMetadata } from "../core/maintenance-common/src/plugin-metadata.ts";
+import { pluginMetadata as automationMetadata } from "../core/automation-common/src/plugin-metadata.ts";
+import { pluginMetadata as healthcheckMetadata } from "../core/healthcheck-common/src/plugin-metadata.ts";
+import { pluginMetadata as logstreamMetadata } from "../core/logstream-common/src/plugin-metadata.ts";
+import { buildCatalogAiTools } from "../core/catalog-backend/src/ai/register-ai-tools.ts";
+import { buildIncidentAiTools } from "../core/incident-backend/src/ai/register-ai-tools.ts";
+import { buildMaintenanceAiTools } from "../core/maintenance-backend/src/ai/register-ai-tools.ts";
+import {
+  buildAutomationAiTools,
+  buildAutomationGuidance,
+} from "../core/automation-backend/src/ai/register-ai-tools.ts";
+import {
+  buildHealthcheckAiTools,
+  buildHealthcheckGuidance,
+} from "../core/healthcheck-backend/src/ai/register-ai-tools.ts";
+import { createSetPatternMutedTool } from "../core/logstream-backend/src/ai/set-pattern-muted-tool.ts";
+import {
+  checkAliases,
+  checkBareToolReferences,
+  checkCoveredSources,
+  checkDefaultAliases,
+  checkPlaceholders,
+  checkProviderSafeNames,
+  checkSchemaDescriptions,
+  checkToolSchemas,
+  formatProblems,
+  problemsFromSyncReport,
+  type AliasExpectation,
+  type SurfaceProblem,
+  type SurfaceText,
+} from "./check-ai-surface.logic.ts";
+
+const CONTRACT_GLOBS = [
+  "core/*-common/src/rpc-contract.ts",
+  "plugins/*-common/src/rpc-contract.ts",
+];
+
+/**
+ * Backend packages that register hand-authored AI tools or guidance, and are
+ * instantiated below. A package that starts registering either must be added
+ * here AND wired into `registerHandAuthored`, or `checkCoveredSources` fails.
+ */
+const HAND_AUTHORED_SOURCES = new Set([
+  "catalog-backend",
+  "incident-backend",
+  "maintenance-backend",
+  "automation-backend",
+  "healthcheck-backend",
+  "logstream-backend",
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function hasProcedureMeta(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const orpc = value["~orpc"];
+  return isRecord(orpc) && isRecord(orpc.meta);
+}
+
+/** The top-level procedures of every contract export of one `rpc-contract.ts`. */
+function topLevelProcedures(mod: Record<string, unknown>): Record<string, unknown> {
+  const merged: Record<string, unknown> = {};
+  for (const exported of Object.values(mod)) {
+    if (!isRecord(exported)) continue;
+    for (const [key, value] of Object.entries(exported)) {
+      if (hasProcedureMeta(value) && !(key in merged)) merged[key] = value;
+    }
+  }
+  return merged;
+}
+
+/** Plugin id from `core/<name>-common/...`, via its `plugin-metadata.ts`. */
+async function pluginIdFor(file: string): Promise<string> {
+  const metadataFile = file.replace("rpc-contract.ts", "plugin-metadata.ts");
+  try {
+    const mod = (await import(`../${metadataFile}`)) as {
+      pluginMetadata?: { pluginId?: string };
+    };
+    if (mod.pluginMetadata?.pluginId) return mod.pluginMetadata.pluginId;
+  } catch {
+    // fall through to the directory name
+  }
+  return /\/([^/]+)-common\//.exec(file)?.[1] ?? file;
+}
+
+async function loadContracts(): Promise<{
+  contracts: Map<string, unknown>;
+  problems: SurfaceProblem[];
+}> {
+  const files: string[] = [];
+  for (const pattern of CONTRACT_GLOBS) {
+    for await (const file of new Glob(pattern).scan(".")) files.push(file);
+  }
+  files.sort();
+  const contracts = new Map<string, unknown>();
+  const problems: SurfaceProblem[] = [];
+  for (const file of files) {
+    try {
+      const mod = (await import(`../${file}`)) as Record<string, unknown>;
+      const procedures = topLevelProcedures(mod);
+      if (Object.keys(procedures).length === 0) continue;
+      contracts.set(await pluginIdFor(file), procedures);
+    } catch (error) {
+      problems.push({
+        kind: "registration",
+        subject: file,
+        message: `contract could not be imported: ${(error as Error).message.split("\n")[0]}`,
+      });
+    }
+  }
+  return { contracts, problems };
+}
+
+/** Stub of a service a factory needs only to be CONSTRUCTED (never called). */
+function stub<T>(): T {
+  return {} as unknown as T;
+}
+
+/**
+ * Register every plugin's hand-authored tools and guidance through the same
+ * extension-point wiring production uses (`registerTool` qualifies the name).
+ */
+function registerHandAuthored({
+  registry,
+  guidance,
+  problems,
+}: {
+  registry: ReturnType<typeof createAiToolRegistry>;
+  guidance: ReturnType<typeof createGuidanceRegistry>;
+  problems: SurfaceProblem[];
+}): void {
+  const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
+  const guidanceExt = createGuidanceExtensionPoint({ guidance });
+
+  const registerTools = ({
+    tools,
+    metadata,
+  }: {
+    tools: readonly RegisteredAiTool[];
+    metadata: PluginMetadata;
+  }): void => {
+    for (const tool of tools) {
+      try {
+        toolExtensionPoint.registerTool(tool, metadata);
+      } catch (error) {
+        problems.push({
+          kind: "registration",
+          subject: `${metadata.pluginId}.${tool.name}`,
+          message: (error as Error).message,
+        });
+      }
+    }
+  };
+
+  // ai-backend's own tools. Only names, descriptions and schemas are read, so
+  // the services the factories close over are stubs.
+  registerTools({ tools: buildCompositeTools(), metadata: aiMetadata });
+  registerTools({
+    tools: createMemoryTools({
+      store: stub<Parameters<typeof createMemoryTools>[0]["store"]>(),
+      resolver: stub<Parameters<typeof createMemoryTools>[0]["resolver"]>(),
+    }),
+    metadata: aiMetadata,
+  });
+  registerTools({
+    tools: [createSystemIssuesTool({ contributors: [] })],
+    metadata: aiMetadata,
+  });
+  registerTools({
+    tools: [createFindToolsTool({ getCandidates: () => [] })],
+    metadata: aiMetadata,
+  });
+
+  // Plugins that own hand-authored tools.
+  registerTools({ tools: buildCatalogAiTools(), metadata: catalogMetadata });
+  registerTools({ tools: buildIncidentAiTools(), metadata: incidentMetadata });
+  registerTools({
+    tools: buildMaintenanceAiTools(),
+    metadata: maintenanceMetadata,
+  });
+  registerTools({
+    tools: buildAutomationAiTools(),
+    metadata: automationMetadata,
+  });
+  registerTools({
+    tools: buildHealthcheckAiTools(),
+    metadata: healthcheckMetadata,
+  });
+  registerTools({
+    tools: [createSetPatternMutedTool()],
+    metadata: logstreamMetadata,
+  });
+
+  // Guidance owned by the plugins.
+  for (const [sections, metadata] of [
+    [buildHealthcheckGuidance(), healthcheckMetadata],
+    [buildAutomationGuidance(), automationMetadata],
+  ] as const) {
+    for (const section of sections) {
+      try {
+        guidanceExt.contribute(section, metadata);
+      } catch (error) {
+        problems.push({
+          kind: "registration",
+          subject: `guidance ${metadata.pluginId}.${section.id}`,
+          message: (error as Error).message,
+        });
+      }
+    }
+  }
+}
+
+/** Backend packages whose source registers AI tools or guidance. */
+async function findRegisteringPackages(): Promise<string[]> {
+  const found = new Set<string>();
+  for (const pattern of [
+    "core/*-backend/src/**/*.ts",
+    "plugins/*-backend/src/**/*.ts",
+  ]) {
+    for await (const file of new Glob(pattern).scan(".")) {
+      if (file.endsWith(".test.ts") || file.includes("/generated/")) continue;
+      const pkg = /^(?:core|plugins)\/([^/]+)\//.exec(file)?.[1];
+      // ai-backend DEFINES the extension points; it is instantiated above.
+      if (!pkg || pkg === "ai-backend") continue;
+      const text = await Bun.file(file).text();
+      const registersTool =
+        text.includes("aiToolExtensionPoint") && text.includes("registerTool(");
+      const registersGuidance =
+        text.includes("aiGuidanceExtensionPoint") && text.includes("contribute(");
+      if (registersTool || registersGuidance) found.add(pkg);
+    }
+  }
+  return [...found].toSorted();
+}
+
+/** Prose sections: every referenced tool name and placeholder must resolve. */
+function promptSectionTexts({
+  label,
+  sections,
+}: {
+  label: string;
+  sections: readonly PromptSection[];
+}): SurfaceText[] {
+  return sections.map((section) => ({
+    source: `${label} section ${section.id}`,
+    text: section.body,
+  }));
+}
+
+async function main(): Promise<void> {
+  const problems: SurfaceProblem[] = [];
+
+  // 1. Real tool set: hand-authored first, then the contract projection.
+  const registry = createAiToolRegistry();
+  const guidance = createGuidanceRegistry({
+    resolveName: (name) => registry.resolveName(name),
+  });
+  registerHandAuthored({ registry, guidance, problems });
+  const handAuthoredCount = registry.getTools().length;
+
+  const { contracts, problems: contractProblems } = await loadContracts();
+  problems.push(...contractProblems);
+  const sync = createContractToolSync({
+    registry,
+    getContracts: () => contracts,
+  });
+  const report = sync.sync();
+  problems.push(...problemsFromSyncReport({ report }));
+
+  const tools = registry.getTools();
+  const toolNames = new Set(tools.map((tool) => tool.name));
+  const resolveName = (name: string) => registry.resolveName(name);
+
+  // 2. Names and aliases.
+  problems.push(
+    ...checkProviderSafeNames({ names: tools.map((tool) => tool.name) }),
+    ...checkAliases({ aliases: registry.listAliases(), toolNames }),
+  );
+  const collected = collectContractExposures({ contracts });
+  const expectations: AliasExpectation[] = [
+    ...collected.projections.map((spec) => ({
+      alias: `${spec.pluginId}.${spec.procedureKey}`,
+    })),
+    ...collected.coveredBy.map((declaration) => ({
+      alias: `${declaration.pluginId}.${declaration.procedureKey}`,
+      expectedTarget: resolveName(declaration.coveredBy),
+    })),
+  ];
+  problems.push(...checkDefaultAliases({ expectations, resolveName }));
+
+  // 3. Prose: tool descriptions, guidance, prompts.
+  const placeholderTexts: SurfaceText[] = [
+    ...guidance.getSections().map((section) => ({
+      source: `guidance ${section.id}`,
+      text: section.body,
+    })),
+    ...promptSectionTexts({ label: "generic prompt", sections: GENERIC_PROMPT_SECTIONS }),
+    ...promptSectionTexts({ label: "chat prompt", sections: CHAT_PROMPT_SECTIONS }),
+    ...promptSectionTexts({ label: "headless prompt", sections: HEADLESS_PROMPT_SECTIONS }),
+  ];
+  problems.push(
+    ...checkPlaceholders({ texts: placeholderTexts, resolveName }),
+    ...problemsFromGuidance(guidance.validate()),
+  );
+
+  // Tool names that prompt sections gate on must exist.
+  for (const [label, sections] of [
+    ["generic prompt", GENERIC_PROMPT_SECTIONS],
+    ["chat prompt", CHAT_PROMPT_SECTIONS],
+    ["headless prompt", HEADLESS_PROMPT_SECTIONS],
+  ] as const) {
+    for (const section of sections) {
+      for (const toolName of section.tools ?? []) {
+        if (resolveName(toolName) === undefined) {
+          problems.push({
+            kind: "unresolved-placeholder",
+            subject: `${label} section ${section.id}`,
+            message: `gates on tool "${toolName}", which is not registered`,
+          });
+        }
+      }
+    }
+  }
+
+  // The prompts as the model receives them, with every tool available. A
+  // recording resolver catches placeholders in any builder-internal text.
+  const unresolvedInBuilders = new Set<string>();
+  const recordingResolve = (name: string): string | undefined => {
+    const resolved = resolveName(name);
+    if (resolved === undefined) unresolvedInBuilders.add(name);
+    return resolved;
+  };
+  const availableNames = new Set(toolNames);
+  const rendered: SurfaceText[] = [];
+  for (const mode of ["approve", "auto", "readonly"] as const) {
+    rendered.push({
+      source: `chat system prompt (${mode})`,
+      text: buildChatSystemPrompt({
+        mode: mode as Parameters<typeof buildChatSystemPrompt>[0]["mode"],
+        availableNames,
+        resolveToolName: recordingResolve,
+      }),
+    });
+  }
+  rendered.push({
+    source: "headless system prompt",
+    text: buildHeadlessSystemPrompt({
+      availableNames,
+      resolveToolName: recordingResolve,
+    }),
+  });
+  const guidanceForPrincipal = guidance.buildGuidanceSections({
+    principalTools: tools,
+  });
+  for (const writeTools of ["all", "non-destructive", "none"] as const) {
+    rendered.push({
+      source: `MCP instructions (writeTools ${writeTools})`,
+      text: buildMcpInstructions({
+        availableNames,
+        guidanceSections: guidanceForPrincipal,
+        resolveName: recordingResolve,
+        writeTools,
+      }),
+    });
+  }
+  for (const name of unresolvedInBuilders) {
+    problems.push({
+      kind: "unresolved-placeholder",
+      subject: "rendered prompts",
+      message: `{{tool:${name}}} does not resolve to any registered tool or alias`,
+    });
+  }
+  problems.push(
+    ...checkBareToolReferences({
+      texts: [
+        ...tools.map((tool) => ({
+          source: `tool ${tool.name}`,
+          text: tool.description,
+        })),
+        ...rendered,
+      ],
+      resolveName,
+    }),
+  );
+
+  // 4. Schemas, converted with the serializer MCP and chat use.
+  const schemaTools = tools.map((tool) => ({
+    name: tool.name,
+    input: tool.input,
+    output: tool.output,
+  }));
+  problems.push(
+    ...checkToolSchemas({ tools: schemaTools, toJsonSchema }),
+    ...checkSchemaDescriptions({
+      tools: schemaTools,
+      toJsonSchema,
+      resolveName,
+    }),
+    // 5. The guard itself must know every registering package.
+    ...checkCoveredSources({
+      found: await findRegisteringPackages(),
+      covered: HAND_AUTHORED_SOURCES,
+    }),
+  );
+
+  if (problems.length === 0) {
+    console.log(
+      `AI tool surface is consistent (${tools.length} tools: ${handAuthoredCount} hand-authored, ${report.registered.length} projected; ` +
+        `${registry.listAliases().size} aliases, ${guidance.getSections().length} guidance sections, ${rendered.length} rendered prompts).`,
+    );
+    return;
+  }
+  console.error(
+    `Found ${problems.length} AI tool surface problem(s):${formatProblems({ problems })}`,
+  );
+  process.exit(1);
+}
+
+function problemsFromGuidance(
+  problems: ReturnType<ReturnType<typeof createGuidanceRegistry>["validate"]>,
+): SurfaceProblem[] {
+  return problems.map(
+    (problem): SurfaceProblem => ({
+      kind: "unresolved-placeholder",
+      subject: `guidance ${problem.sectionId}`,
+      message:
+        problem.kind === "unknown-tool"
+          ? `gates on tool "${problem.reference}", which is not registered`
+          : `{{tool:${problem.reference}}} does not resolve to any registered tool or alias`,
+    }),
+  );
+}
+
+await main();

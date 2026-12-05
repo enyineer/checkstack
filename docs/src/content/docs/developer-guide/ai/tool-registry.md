@@ -89,6 +89,34 @@ listIncidents: proc({
 
 Three variants exist: `{ effect, description, name?, transports?, core?, projectResult? }`, `{ exclude: "reason" }` and `{ coveredBy: "<tool name>" }`. A dangling `coveredBy`, an invalid block or a name clash with a hand-authored tool is reported at startup and logged as an error.
 
+### Tool names and aliases
+
+A projected tool is named `<pluginId>.<procedureKey>` unless `ai.name` overrides it. Descriptions may refer to a tool as `{{tool:<pluginId>.<procedureKey>}}` or by its overridden name, and both resolve: the registry registers `<pluginId>.<procedureKey>` as an alias of every projected tool, and the `<pluginId>.<procedureKey>` of a procedure that declares `coveredBy` as an alias of the hand-authored tool that covers it. `resolveName` always prefers a real tool name over an alias, so an explicit `ai.name` is never hijacked by another procedure's default spelling.
+
+```ts
+registry.register(tool, { aliases: ["healthcheck.getConfigurations"] }); // extra spelling
+registry.addAlias({ alias: "automation.createAutomation", target: "automation.propose" });
+registry.resolveName("healthcheck.getConfigurations"); // -> "healthcheck_status"
+```
+
+### Non-object inputs
+
+Providers and MCP require tool arguments to be a JSON object. A procedure whose input is a bare value (for example `deleteRole(id: string)`) is exposed with the input `{ value }` and unwrapped before the call. A procedure with a `z.void()` input is exposed with an empty object and called with no input. An object input is used unchanged.
+
+### The whole-surface drift guard
+
+`bun run check:ai-exposure` proves every procedure declares its exposure. `bun run check:ai-surface` (`scripts/check-ai-surface.ts`, wired into the PR checks) builds the real tool set the platform serves: every contract projection, plus every plugin's hand-authored tools and guidance instantiated with stubbed services, registered through the production extension-point wiring. It fails on:
+
+- a tool name that is not provider-safe or is registered twice, and an alias that points at no tool;
+- a `<pluginId>.<procedureKey>` of a projected or `coveredBy` procedure that does not resolve;
+- a `{{tool:...}}` placeholder that resolves to nothing in a tool description, a guidance body or a chat, headless or MCP prompt, and a prompt section gated on a tool that does not exist;
+- a dotted tool name typed as plain text instead of a placeholder, and any placeholder or dotted tool name inside a schema field description (placeholders are not resolved there);
+- a `coveredBy` target that is not a registered hand-authored tool;
+- an input schema that `toJsonSchema` (the serializer MCP and chat use) does not turn into a JSON object schema, or an output schema it cannot convert;
+- a backend package that registers hand-authored tools or guidance but is not instantiated by the guard. Add new registering packages to `HAND_AUTHORED_SOURCES` and `registerHandAuthored` in the script.
+
+The checks themselves are pure functions in `scripts/check-ai-surface.logic.ts` with unit tests.
+
 ## Transports and core tools
 
 `RegisteredAiTool` carries two optional fields. `transports` restricts a tool to `chat`, `mcp` or `automation` (default: all); `ai.askOperator` is chat-only. `core: true` marks the small set offered to chat and headless agents without discovery (the docs tools, `system.issues`, `ai.searchMemory`, `ai.findTools`). `resolveTools(principal, { transport })` filters by transport.
@@ -99,7 +127,7 @@ Chat and headless runs start with only the core tools active. The model calls `a
 
 ## One executor
 
-`executeTool` is the single transport-agnostic executor used by chat reads, propose/apply, auto-apply, the headless agent runner and MCP. It always runs as the user, refuses service principals, transport mismatches and forbidden tools, validates the input, runs `execute`, and returns `{ output, modelOutput }` where `modelOutput` is `projectResult` followed by the result clamp.
+`executeTool` is the single transport-agnostic executor used by chat reads, propose/apply, auto-apply, the headless agent runner and MCP. It always runs as the user, refuses service principals, transport mismatches and forbidden tools, validates the input, runs `execute`, and returns `{ output, modelOutput }` where `modelOutput` is `projectResult` followed by the result clamp. This applies to every effect: a mutate or destructive result is projected too, so a create that returns a one-time secret can redact it. The raw `output` stays available to the UI and the audit trail. The same `shapeResultForModel` runs for the headless agent runner, the MCP mutator and the chat auto-apply card (the model sees the projected `result`, the applied card in the UI keeps the raw one). A result the operator applies by hand in chat never reaches the model at all; it only gets the proposal summary.
 
 ```ts
 const { output, modelOutput } = await executeTool({

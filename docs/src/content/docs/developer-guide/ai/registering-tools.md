@@ -95,6 +95,21 @@ ai: {
 
 Keep `projectResult` defensive (return the input unchanged on an unexpected shape): the generic [result clamp](/checkstack/developer-guide/ai/chat/) is the backstop, so a mismatch never crashes the read. For broad "how often / how much over a period" questions, prefer exposing an AGGREGATE procedure (counts/percentiles) over a row-returning one - far cheaper than leaning thousands of rows. `healthcheck.runStats` is the reference example; `healthcheck.runHistory` keeps a `projectResult` for the small-window case.
 
+### Expose a create that returns a secret
+
+A create that mints a credential (an application secret, a satellite token, a source webhook secret) can still be exposed: declare it `mutate` and give it a `projectResult` that redacts the secret. The executor applies `projectResult` to write results as well, in every transport, so the model confirms the change without the secret ever entering its context, while the UI keeps the full result. Say in the description that the operator reveals or rotates the secret in the UI. Procedures that rotate a secret, or that take a password as input, stay `exclude`d because their whole purpose is the credential.
+
+```ts
+createApplication: proc({
+  ai: {
+    effect: "mutate",
+    description: "Create an application. The secret is redacted; the operator reveals it in the admin UI.",
+    projectResult: (out) => ({ ...(out as object), secret: "[redacted]" }),
+  },
+  // ...
+}),
+```
+
 ### Project a system-scoped read so the model can attribute data
 
 A global "list everything" read is convenient, but if its rows carry no system
