@@ -388,6 +388,49 @@ describe("StrategyService", () => {
   // Strategy Cleanup
   // ─────────────────────────────────────────────────────────────────────────
 
+  describe("getStrategyConfig", () => {
+    it("returns undefined when nothing is stored and the schema requires fields", async () => {
+      const config = await strategyService.getStrategyConfig(
+        "test-plugin.smtp"
+      );
+      expect(config).toBeUndefined();
+    });
+
+    it("falls back to schema defaults when nothing is stored and no admin config is required", async () => {
+      // e.g. Discord: users supply their own webhook, admin config is `{}`
+      registry.strategies.set("test-plugin.discord", {
+        id: "discord",
+        qualifiedId: "test-plugin.discord",
+        ownerPluginId: "test-plugin",
+        accessRuleId: "test-plugin.strategy.discord.manage",
+        displayName: "Discord",
+        description: "Discord webhooks",
+        contactResolution: { type: "user-config", field: "webhookUrl" },
+        config: new Versioned({
+          version: 1,
+          schema: z.object({ username: z.string().default("Checkstack") }),
+        }),
+        send: async () => ({ success: true }),
+      } as RegisteredNotificationStrategy<unknown, unknown>);
+
+      const config = await strategyService.getStrategyConfig(
+        "test-plugin.discord"
+      );
+      expect(config).toEqual({ username: "Checkstack" });
+    });
+
+    it("prefers the stored config over schema defaults", async () => {
+      await strategyService.setStrategyConfig("test-plugin.smtp", {
+        smtpHost: "mail.example.com",
+        smtpPort: 587,
+      });
+      const config = await strategyService.getStrategyConfig(
+        "test-plugin.smtp"
+      );
+      expect(config).toEqual({ smtpHost: "mail.example.com", smtpPort: 587 });
+    });
+  });
+
   describe("deleteStrategyConfig", () => {
     it("deletes admin config for a strategy", async () => {
       // Set config first
