@@ -103,8 +103,9 @@ export const TimeRangePicker: React.FC<{
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-[30rem] p-0">
-          <div className="grid grid-cols-[1fr_11rem] divide-x divide-border">
+        <PopoverContent align="end" className="w-[min(30rem,calc(100vw-2rem))] p-0">
+          {/* Stacked on phones (presets under the custom range), side by side from sm. */}
+          <div className="grid divide-y divide-border sm:grid-cols-[1fr_11rem] sm:divide-x sm:divide-y-0">
             <div className="p-4">
               {/* Remount on open so the form starts from the current range. */}
               <CustomRangeForm key={`${range.from}|${range.to}`} range={range} onApply={apply} />

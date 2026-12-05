@@ -2,9 +2,13 @@
 "@checkstack/ui": patch
 ---
 
-`PageHeader` (and so `PageLayout`) no longer squeezes the title when the
-actions are wide. The title block keeps at least 16rem; when the actions do not
-fit beside it they move to their own line, and a toolbar wider than the page
-wraps its buttons instead of overflowing. This fixes the dashboard editor's
-header on mid-size screens, where the title broke one word per line and the
-description ran under the toolbar.
+`PageHeader` (and so every `PageLayout` page) now lays out cleanly at every
+width:
+
+- The title block keeps at least 16rem; when the actions do not fit beside it
+  they move to their own line instead of squeezing the title to one word per
+  line with the subtitle running under the buttons.
+- A toolbar wider than the page wraps its buttons, including a page's own
+  `<div className="flex ...">` actions wrapper, so no page has to opt in.
+- On phones the title is left-aligned with the breadcrumbs and actions instead
+  of centred.

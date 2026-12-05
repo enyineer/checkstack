@@ -42,9 +42,11 @@ export const AddMenu: React.FC<{
           size="sm"
           className="gap-1.5"
           disabled={disabled}
+          aria-label="Add"
         >
           <Plus className="h-4 w-4" />
-          Add
+          {/* Icon-only on phones so the edit toolbar fits one row. */}
+          <span className="hidden sm:inline">Add</span>
           <ChevronDown className="h-3.5 w-3.5 opacity-60" />
         </Button>
       </PopoverTrigger>

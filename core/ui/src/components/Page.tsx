@@ -100,7 +100,7 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
         <Breadcrumb items={breadcrumbs} onNavigate={onBreadcrumbNavigate} />
       )}
       <AuroraIconGradientDefs />
-      <div className="flex flex-col items-center justify-between gap-3 md:flex-row md:flex-wrap">
+      <div className="flex flex-col items-start justify-between gap-3 md:flex-row md:flex-wrap md:items-center">
         {/* The title block grows into the free width but keeps at least 16rem,
             so a long subtitle wraps inside it instead of running under the
             actions. When the actions do not fit beside that, the row wraps and
@@ -111,14 +111,17 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
                 teal->violet->magenta gradient (see AuroraIconGradientDefs),
                 with no chip behind it. */}
             <Icon className="aurora-icon-stroke size-7 shrink-0" />
-            <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+            <h2 className="min-w-0 break-words text-2xl font-bold tracking-tight">{title}</h2>
           </div>
           {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
         </div>
         {actions && (
           // `max-w-full` + `flex-wrap`: a toolbar wider than the page wraps
-          // its buttons instead of overflowing.
-          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
+          // its buttons instead of overflowing. Pages usually pass their
+          // buttons inside their own `<div className="flex ...">`; the
+          // `[&>div]:flex-wrap` makes that wrapper wrap too, so no page has
+          // to remember it for the header to work on a phone.
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 [&>div]:flex-wrap">
             {actions}
           </div>
         )}

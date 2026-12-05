@@ -28,6 +28,7 @@ import {
   DialogTitle,
   EmptyState,
   PageLayout,
+  Tooltip,
   useUnsavedChanges,
 } from "@checkstack/ui";
 import { useDataSources, useVisualizations } from "../hooks/registries";
@@ -261,86 +262,85 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setDraft((d) => (d ? { ...d, ...meta } : d));
   const full = current.panels.length >= DASHBOARD_MAX_PANELS;
 
+  // Two groups that wrap as whole units, so a narrow screen gets one clean
+  // row of time controls and one of edit actions instead of a ragged mix.
+  const timeControls = (hasQueryPanels || editing) && (
+    <div className="flex items-center gap-2">
+      <TimeRangePicker
+        range={time.range}
+        resolved={time.resolved}
+        onChange={time.setRange}
+      />
+      <RefreshPicker
+        refreshSeconds={time.refreshSeconds}
+        onChange={time.setRefreshSeconds}
+        onRefresh={time.refresh}
+        fetching={fetching}
+      />
+    </div>
+  );
+  const editActions = editing ? (
+    <div className="flex items-center gap-2">
+      <AddMenu
+        disabled={full}
+        onAddPanel={handleAddPanel}
+        onAddWidget={
+          widgets.size > 0 ? () => setWidgetPickerOpen(true) : undefined
+        }
+        onAddSection={() => handleAddLayout(BUILTIN_VISUALIZATION_IDS.section)}
+        onAddDivider={() => handleAddLayout(BUILTIN_VISUALIZATION_IDS.divider)}
+      />
+      <Tooltip content="Dashboard settings">
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          aria-label="Settings"
+          onClick={() => setSettingsOpen(true)}
+        >
+          <Settings2 className="h-4 w-4" />
+          <span className="hidden sm:inline">Settings</span>
+        </Button>
+      </Tooltip>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="gap-1.5"
+        onClick={() => (dirty ? setConfirmDiscard(true) : exitEditing())}
+      >
+        <X className="h-4 w-4" />
+        {dirty ? "Discard" : "Done"}
+      </Button>
+      <Button
+        size="sm"
+        className="gap-1.5"
+        onClick={save}
+        disabled={!dirty || saving}
+      >
+        <Save className="h-4 w-4" />
+        {saving ? "Saving…" : "Save"}
+      </Button>
+    </div>
+  ) : (
+    <div className="flex items-center gap-2">
+      {extraActions}
+      {canEdit && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          onClick={startEditing}
+        >
+          <Pencil className="h-4 w-4" />
+          {variant === "home" ? "Customize" : "Edit"}
+        </Button>
+      )}
+    </div>
+  );
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
-      {editing && (
-        <>
-          <AddMenu
-            disabled={full}
-            onAddPanel={handleAddPanel}
-            onAddWidget={
-              widgets.size > 0 ? () => setWidgetPickerOpen(true) : undefined
-            }
-            onAddSection={() =>
-              handleAddLayout(BUILTIN_VISUALIZATION_IDS.section)
-            }
-            onAddDivider={() =>
-              handleAddLayout(BUILTIN_VISUALIZATION_IDS.divider)
-            }
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <Settings2 className="h-4 w-4" />
-            Settings
-          </Button>
-        </>
-      )}
-      {(hasQueryPanels || editing) && (
-        <>
-          <TimeRangePicker
-            range={time.range}
-            resolved={time.resolved}
-            onChange={time.setRange}
-          />
-          <RefreshPicker
-            refreshSeconds={time.refreshSeconds}
-            onChange={time.setRefreshSeconds}
-            onRefresh={time.refresh}
-            fetching={fetching}
-          />
-        </>
-      )}
-      {editing ? (
-        <>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => (dirty ? setConfirmDiscard(true) : exitEditing())}
-          >
-            <X className="h-4 w-4" />
-            {dirty ? "Discard" : "Done"}
-          </Button>
-          <Button
-            size="sm"
-            className="gap-1.5"
-            onClick={save}
-            disabled={!dirty || saving}
-          >
-            <Save className="h-4 w-4" />
-            {saving ? "Saving…" : "Save"}
-          </Button>
-        </>
-      ) : (
-        <>
-          {extraActions}
-          {canEdit && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={startEditing}
-            >
-              <Pencil className="h-4 w-4" />
-              {variant === "home" ? "Customize" : "Edit"}
-            </Button>
-          )}
-        </>
-      )}
+      {timeControls}
+      {editActions}
     </div>
   );
 
