@@ -123,3 +123,89 @@ export function selectNavGroups<R extends { nav?: NavLike }>({
       return { group, items: sorted, flat: sorted.length === 1 };
     });
 }
+
+/** Drop a trailing slash (except for the root) so `/incident/` matches `/incident`. */
+function normalizePath(path: string): string {
+  return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+}
+
+/**
+ * The ONE nav path that should be highlighted for `pathname`: the longest nav
+ * path that equals it or is a path-segment prefix of it. Longest-match keeps a
+ * plugin's section entry (e.g. `/incident/`) highlighted on its sub-pages
+ * (`/incident/config`, `/incident/:id`) while a more specific sibling entry
+ * (`/ai/memories` vs `/ai/`) wins on its own page. Returns undefined when no
+ * entry matches. Pure.
+ */
+export function selectActiveNavPath({
+  pathname,
+  navPaths,
+}: {
+  pathname: string;
+  navPaths: readonly string[];
+}): string | undefined {
+  const current = normalizePath(pathname);
+  let best: string | undefined;
+  let bestLength = -1;
+  for (const path of navPaths) {
+    const candidate = normalizePath(path);
+    const matches =
+      current === candidate ||
+      (candidate !== "/" && current.startsWith(`${candidate}/`));
+    if (matches && candidate.length > bestLength) {
+      best = path;
+      bestLength = candidate.length;
+    }
+  }
+  return best;
+}
+
+/**
+ * Persisted per-group collapse choices: `true` = the user collapsed it,
+ * `false` = the user expanded it. Groups absent from the map follow their
+ * default (see `isGroupCollapsed`).
+ */
+export type GroupCollapseOverrides = Record<string, boolean>;
+
+/** Parse persisted overrides defensively (bad JSON / wrong shape -> empty). */
+export function parseGroupCollapseOverrides(
+  raw: string | null | undefined,
+): GroupCollapseOverrides {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return {};
+    }
+    const result: GroupCollapseOverrides = {};
+    for (const [group, value] of Object.entries(parsed)) {
+      if (typeof value === "boolean") result[group] = value;
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Whether a headed group renders collapsed. An explicit user choice always
+ * wins. Without one, the group containing the active page is expanded (so the
+ * highlighted entry is visible), and otherwise the group follows its default
+ * (admin sections start collapsed).
+ */
+export function isGroupCollapsed({
+  group,
+  overrides,
+  collapsedByDefault,
+  activeGroup,
+}: {
+  group: string;
+  overrides: GroupCollapseOverrides;
+  collapsedByDefault: ReadonlySet<string>;
+  activeGroup: string | undefined;
+}): boolean {
+  const explicit = overrides[group];
+  if (explicit !== undefined) return explicit;
+  if (group === activeGroup) return false;
+  return collapsedByDefault.has(group);
+}

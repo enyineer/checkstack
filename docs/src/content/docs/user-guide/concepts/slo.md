@@ -80,8 +80,8 @@ you can tell them apart in the downtime history.
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Reliability -> SLO overview** | See every objective at a glance with its error-budget bar and burn rate. |
-| **Reliability -> Manage SLOs** | Create, edit, and delete objectives. Requires the SLO manage permission. |
+| **Monitoring -> SLOs** | See every objective at a glance with its error-budget bar and burn rate. |
+| **Monitoring -> SLOs -> Manage SLOs** | Create, edit, and delete objectives. The link appears only when you hold the SLO manage permission (or manage a system via a team). |
 | **An objective's detail page** | Drill into one objective: trend, downtime timeline, attribution, streaks. |
 
 SLOs can also be declared in Git as a `SLO` entity kind, so you can manage them alongside the rest of your platform configuration. See the [GitOps entity kinds reference](/checkstack/user-guide/reference/gitops-kinds/).

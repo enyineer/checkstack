@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { resourceType, type AccessRule } from "@checkstack/common";
-import { selectNavGroups, type NavLike } from "./Sidebar.logic";
+import {
+  isGroupCollapsed,
+  parseGroupCollapseOverrides,
+  selectActiveNavPath,
+  selectNavGroups,
+  type NavLike,
+} from "./Sidebar.logic";
 
 const GROUP_ORDER = ["Workspace", "Configuration", "Documentation"] as const;
 
@@ -246,5 +252,64 @@ describe("selectNavGroups", () => {
     });
     expect(groups.find((g) => g.group === "Workspace")?.flat).toBe(true);
     expect(groups.find((g) => g.group === "Configuration")?.flat).toBe(false);
+  });
+});
+
+describe("selectActiveNavPath", () => {
+  const navPaths = ["/incident/", "/slo/", "/ai/", "/ai/memories", "/healthcheck/config"];
+
+  test("matches a section root with or without its trailing slash", () => {
+    expect(selectActiveNavPath({ pathname: "/incident", navPaths })).toBe("/incident/");
+    expect(selectActiveNavPath({ pathname: "/incident/", navPaths })).toBe("/incident/");
+  });
+
+  test("keeps the section entry active on its sub-pages (merged view/manage)", () => {
+    expect(selectActiveNavPath({ pathname: "/incident/config", navPaths })).toBe("/incident/");
+    expect(selectActiveNavPath({ pathname: "/slo/config/abc", navPaths })).toBe("/slo/");
+  });
+
+  test("prefers the most specific matching entry", () => {
+    expect(selectActiveNavPath({ pathname: "/ai/memories", navPaths })).toBe("/ai/memories");
+    expect(selectActiveNavPath({ pathname: "/ai/chat/1", navPaths })).toBe("/ai/");
+  });
+
+  test("does not match a mere string prefix across segments", () => {
+    expect(selectActiveNavPath({ pathname: "/incidents-x", navPaths })).toBeUndefined();
+    expect(selectActiveNavPath({ pathname: "/healthcheck/configure", navPaths })).toBeUndefined();
+  });
+
+  test("returns undefined when nothing matches", () => {
+    expect(selectActiveNavPath({ pathname: "/", navPaths })).toBeUndefined();
+  });
+});
+
+describe("parseGroupCollapseOverrides", () => {
+  test("keeps only boolean entries", () => {
+    expect(parseGroupCollapseOverrides('{"A":true,"B":false,"C":1}')).toEqual({ A: true, B: false });
+  });
+
+  test("tolerates missing, malformed and wrong-shaped input", () => {
+    expect(parseGroupCollapseOverrides(null)).toEqual({});
+    expect(parseGroupCollapseOverrides("not json")).toEqual({});
+    expect(parseGroupCollapseOverrides('["A"]')).toEqual({});
+  });
+});
+
+describe("isGroupCollapsed", () => {
+  const collapsedByDefault = new Set(["Platform"]);
+
+  test("follows the default when the user made no choice", () => {
+    expect(isGroupCollapsed({ group: "Platform", overrides: {}, collapsedByDefault, activeGroup: undefined })).toBe(true);
+    expect(isGroupCollapsed({ group: "Monitoring", overrides: {}, collapsedByDefault, activeGroup: undefined })).toBe(false);
+  });
+
+  test("expands a default-collapsed group while one of its pages is open", () => {
+    expect(isGroupCollapsed({ group: "Platform", overrides: {}, collapsedByDefault, activeGroup: "Platform" })).toBe(false);
+  });
+
+  test("an explicit user choice always wins", () => {
+    expect(isGroupCollapsed({ group: "Platform", overrides: { Platform: false }, collapsedByDefault, activeGroup: undefined })).toBe(false);
+    expect(isGroupCollapsed({ group: "Platform", overrides: { Platform: true }, collapsedByDefault, activeGroup: "Platform" })).toBe(true);
+    expect(isGroupCollapsed({ group: "Monitoring", overrides: { Monitoring: true }, collapsedByDefault, activeGroup: undefined })).toBe(true);
   });
 });

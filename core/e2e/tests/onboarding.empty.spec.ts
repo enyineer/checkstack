@@ -74,7 +74,7 @@ test.describe("Incidents (empty state)", () => {
     await page.goto("/incident/config", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Incident Management" }),
+      page.getByRole("heading", { name: "Incidents", exact: true }),
     ).toBeVisible();
 
     // Empty state from IncidentConfigPage (EmptyState renders the title as a
@@ -360,7 +360,7 @@ test.describe("Maintenance windows (empty state)", () => {
     await page.goto("/maintenance/config", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Planned Maintenances" }),
+      page.getByRole("heading", { name: "Maintenances", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     await expect(page.getByText("No planned maintenances")).toBeVisible();

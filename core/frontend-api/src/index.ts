@@ -17,3 +17,4 @@ export * from "./mentions";
 export * from "./mention-resolution.logic";
 export * from "./mention-search.logic";
 export * from "./use-mentions";
+export * from "./nav-groups";

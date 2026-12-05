@@ -453,7 +453,7 @@ const MaintenanceConfigPageContent: React.FC = () => {
 
   return (
     <PageLayout
-      title="Planned Maintenances"
+      title="Maintenances"
       subtitle="Manage scheduled maintenance windows for systems"
       icon={Wrench}
       loading={accessLoading || surfaceLoading}

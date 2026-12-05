@@ -133,7 +133,10 @@ export interface ManageCapability {
  * detail pages) but are not listed in the sidebar.
  */
 export interface NavEntry {
-  /** Sidebar section heading, e.g. "Workspace" / "Reliability" / "Configuration". */
+  /**
+   * Sidebar section heading. Use a `NavGroups` constant (e.g.
+   * `NavGroups.monitoring`); a custom string creates a plugin-specific section.
+   */
   group: string;
   /** Icon component for the entry (lucide-react icons satisfy this shape). */
   icon: React.ComponentType<{ className?: string }>;

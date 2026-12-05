@@ -138,7 +138,7 @@ test.describe("maintenance windows", () => {
     await page.goto("/maintenance/config", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Planned Maintenances" }),
+      page.getByRole("heading", { name: "Maintenances", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     // Open the editor from the always-present toolbar action (the shared DB may
@@ -199,7 +199,7 @@ test.describe("maintenance windows", () => {
     await page.goto("/maintenance/config", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Planned Maintenances" }),
+      page.getByRole("heading", { name: "Maintenances", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole("button", { name: "Create Maintenance" }).click();
@@ -266,7 +266,7 @@ test.describe("maintenance windows", () => {
     await page.goto("/maintenance/config", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Planned Maintenances" }),
+      page.getByRole("heading", { name: "Maintenances", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     const row = page.getByRole("row", { name: new RegExp(WINDOW_TITLE) });
@@ -294,7 +294,7 @@ test.describe("maintenance windows", () => {
     await page.goto("/maintenance/config", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Planned Maintenances" }),
+      page.getByRole("heading", { name: "Maintenances", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     const row = page.getByRole("row", { name: WINDOW_TITLE_EDITED });

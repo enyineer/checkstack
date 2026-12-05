@@ -1,4 +1,4 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
 import { Puzzle } from "lucide-react";
 import {
   pluginMetadata,
@@ -18,7 +18,8 @@ export default createFrontendPlugin({
       title: "Plugin Manager",
       accessRule: pluginManagerAccess.view,
       nav: {
-        group: "Platform",
+        group: NavGroups.platform,
+        order: 3,
         icon: Puzzle,
       },
     },

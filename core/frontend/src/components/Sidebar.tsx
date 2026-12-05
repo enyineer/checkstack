@@ -1,17 +1,26 @@
 import React, { useMemo, useState } from "react";
 import { NavLink, useLocation } from "react-router";
-import { pluginRegistry } from "@checkstack/frontend-api";
+import {
+  pluginRegistry,
+  NAV_GROUP_ORDER,
+  NAV_GROUPS_COLLAPSED_BY_DEFAULT,
+} from "@checkstack/frontend-api";
 import { useAccessRules, useManageableTypes } from "@checkstack/auth-frontend";
 import { openSearchPalette } from "@checkstack/command-frontend";
 import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
-import { selectNavGroups } from "./Sidebar.logic";
+import {
+  isGroupCollapsed,
+  parseGroupCollapseOverrides,
+  selectActiveNavPath,
+  selectNavGroups,
+  type GroupCollapseOverrides,
+} from "./Sidebar.logic";
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
   cn,
-  isNavRouteActive,
   usePerformance,
 } from "@checkstack/ui";
 import {
@@ -23,25 +32,16 @@ import {
   Search,
 } from "lucide-react";
 
-const DOCUMENTATION_GROUP = "Documentation";
-
 /**
- * Fixed display order for the known nav sections. Unknown groups (e.g. from a
- * third-party plugin) are appended after these, alphabetically. The former
- * single "Configuration" group is split into Settings / Platform / Developer
- * so admin, platform, and dev-tooling entries are scannable separately.
+ * Persisted per-group collapse choices (`{ [group]: collapsed }`). Versioned key:
+ * the earlier array-of-collapsed-groups format referred to the old section
+ * names, so it is intentionally not migrated.
  */
-const GROUP_ORDER = [
-  "Workspace",
-  "Reliability",
-  "Automation",
-  "Settings",
-  "Platform",
-  "Developer",
-  "Documentation",
-] as const;
+const GROUP_STATE_KEY = "checkstack.sidebar.groupState.v2";
 
-const COLLAPSED_GROUPS_KEY = "checkstack.sidebar.collapsedGroups";
+const COLLAPSED_BY_DEFAULT: ReadonlySet<string> = new Set(
+  NAV_GROUPS_COLLAPSED_BY_DEFAULT,
+);
 
 type AppRoute = ReturnType<typeof pluginRegistry.getAllRoutes>[number];
 type NavRoute = AppRoute & { nav: NonNullable<AppRoute["nav"]> };
@@ -73,7 +73,7 @@ function useNavGroups(): NavGroup[] {
         routes,
         accessRules,
         isAuthenticated,
-        groupOrder: GROUP_ORDER,
+        groupOrder: NAV_GROUP_ORDER,
         manageableTypes: new Set(manageableTypeList),
         isInAnyTeam,
       }) as NavGroup[],
@@ -81,13 +81,21 @@ function useNavGroups(): NavGroup[] {
   );
 }
 
-function loadCollapsedGroups(): Set<string> {
+function loadGroupOverrides(): GroupCollapseOverrides {
   try {
-    const raw = globalThis.localStorage?.getItem(COLLAPSED_GROUPS_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(parsed) ? parsed.filter((g) => typeof g === "string") : []);
+    return parseGroupCollapseOverrides(
+      globalThis.localStorage?.getItem(GROUP_STATE_KEY),
+    );
   } catch {
-    return new Set();
+    return {};
+  }
+}
+
+function persistGroupOverrides(next: GroupCollapseOverrides): void {
+  try {
+    globalThis.localStorage?.setItem(GROUP_STATE_KEY, JSON.stringify(next));
+  } catch {
+    // localStorage unavailable (private mode) - in-memory state is enough.
   }
 }
 
@@ -102,18 +110,20 @@ function navItemClass(isActive: boolean): string {
 
 interface NavLeafProps {
   route: NavRoute;
-  pathname: string;
+  /** The single highlighted nav path (longest match), see Sidebar.logic. */
+  activePath: string | undefined;
   onNavigate?: () => void;
 }
 
 /** A single in-app nav link. Shared by flat groups and grouped sections. */
-function NavLeaf({ route, pathname, onNavigate }: NavLeafProps): React.ReactElement {
+function NavLeaf({ route, activePath, onNavigate }: NavLeafProps): React.ReactElement {
   const Icon = route.nav.icon;
-  const active = isNavRouteActive({ pathname, to: route.path });
+  const active = route.path === activePath;
   return (
     <NavLink
       to={route.path}
       className={navItemClass(active)}
+      aria-current={active ? "page" : undefined}
       onClick={onNavigate}
     >
       <Icon className="h-4 w-4 shrink-0" />
@@ -138,73 +148,64 @@ function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactEleme
   const groups = useNavGroups();
   const location = useLocation();
 
-  // The in-app user guide is a shell-owned external entry (the backend serves
-  // the static Astro docs at /checkstack/* same-origin), so it lives under the
-  // Documentation group here rather than as a navbar link. Ensure the group
-  // renders even when no plugin route contributes to it.
-  const groupsToRender = useMemo(
+  // Exactly one entry is highlighted: the longest nav path matching the URL,
+  // so a section entry (e.g. Incidents) stays active on its sub-pages.
+  const activePath = useMemo(
     () =>
-      groups.some((g) => g.group === DOCUMENTATION_GROUP)
-        ? groups
-        : [...groups, { group: DOCUMENTATION_GROUP, items: [], flat: false }],
-    [groups],
+      selectActiveNavPath({
+        pathname: location.pathname,
+        navPaths: groups.flatMap((g) => g.items.map((route) => route.path)),
+      }),
+    [groups, location.pathname],
   );
 
-  // The group whose section root matches the current route, so the mobile
-  // drawer can reveal it on open even if the user collapsed it on desktop.
   const activeGroup = useMemo(
     () =>
-      groupsToRender.find((g) =>
-        g.items.some((route) =>
-          isNavRouteActive({ pathname: location.pathname, to: route.path }),
-        ),
-      )?.group,
-    [groupsToRender, location.pathname],
+      groups.find((g) => g.items.some((route) => route.path === activePath))
+        ?.group,
+    [groups, activePath],
   );
 
-  // The mobile drawer remounts on each open, so seeding the initial collapsed
-  // set with the active group removed auto-expands it on open (#01-11) without
-  // an effect and without persisting the change to desktop's localStorage.
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => {
-    const persisted = loadCollapsedGroups();
-    if (mobile && activeGroup) persisted.delete(activeGroup);
+  // The mobile drawer remounts on each open; seeding its state without an
+  // explicit "collapsed" choice for the active group reveals the current page
+  // on open (#01-11) without persisting that change for desktop.
+  const [overrides, setOverrides] = useState<GroupCollapseOverrides>(() => {
+    const persisted = loadGroupOverrides();
+    if (mobile && activeGroup && persisted[activeGroup] === true) {
+      const rest = { ...persisted };
+      delete rest[activeGroup];
+      return rest;
+    }
     return persisted;
   });
 
-  const persistCollapsed = (next: Set<string>): void => {
-    try {
-      globalThis.localStorage?.setItem(
-        COLLAPSED_GROUPS_KEY,
-        JSON.stringify([...next]),
-      );
-    } catch {
-      // localStorage unavailable (private mode) - in-memory state is enough.
-    }
-  };
+  const collapsedFor = (group: string): boolean =>
+    isGroupCollapsed({
+      group,
+      overrides,
+      collapsedByDefault: COLLAPSED_BY_DEFAULT,
+      activeGroup,
+    });
 
   const toggleGroup = (group: string): void => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(group)) next.delete(group);
-      else next.add(group);
-      persistCollapsed(next);
-      return next;
-    });
+    const next = { ...overrides, [group]: !collapsedFor(group) };
+    persistGroupOverrides(next);
+    setOverrides(next);
   };
 
-  // Recovery affordance (#01-9): clear every collapsed group at once so a user
-  // who collapsed the whole rail is not stuck clicking each header.
+  // Recovery affordance (#01-9): expand every headed group at once.
   const expandAll = (): void => {
-    const empty = new Set<string>();
-    persistCollapsed(empty);
-    setCollapsed(empty);
+    const next: GroupCollapseOverrides = { ...overrides };
+    for (const { group, flat } of groups) {
+      if (!flat) next[group] = false;
+    }
+    persistGroupOverrides(next);
+    setOverrides(next);
   };
 
   // Only headed (non-flat) groups can be collapsed, so only offer "expand all"
   // when at least one such group is currently collapsed.
-  const hasCollapsedGroup = groupsToRender.some(
-    (g) => !g.flat && collapsed.has(g.group),
-  );
+  const hasCollapsedGroup = groups.some((g) => !g.flat && collapsedFor(g.group));
 
   return (
     <nav className="flex flex-col gap-1 p-3" aria-label="Primary">
@@ -240,20 +241,16 @@ function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactEleme
         </button>
       )}
 
-      {groupsToRender.map(({ group, items, flat }) => {
-        const isDocumentation = group === DOCUMENTATION_GROUP;
-
+      {groups.map(({ group, items, flat }) => {
         // Single-entry groups render flat (no header) to cut chrome (#01-12).
-        // The Documentation group keeps its header because it also hosts the
-        // external Docs link below its in-app routes.
-        if (flat && !isDocumentation) {
+        if (flat) {
           return (
             <div key={group} className="mt-1 flex flex-col gap-0.5">
               {items.map((route) => (
                 <NavLeaf
                   key={route.path}
                   route={route}
-                  pathname={location.pathname}
+                  activePath={activePath}
                   onNavigate={onNavigate}
                 />
               ))}
@@ -261,7 +258,7 @@ function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactEleme
           );
         }
 
-        const isCollapsed = collapsed.has(group);
+        const isCollapsed = collapsedFor(group);
         return (
           <div key={group} className="mt-2">
             <button
@@ -286,34 +283,35 @@ function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactEleme
                   <NavLeaf
                     key={route.path}
                     route={route}
-                    pathname={location.pathname}
+                    activePath={activePath}
                     onNavigate={onNavigate}
                   />
                 ))}
-                {isDocumentation && (
-                  <a
-                    href={docsPath(APP_DOC_SLUGS.userGuideHome)}
-                    target="_blank"
-                    rel="noreferrer"
-                    title="Open the user guide (opens in a new tab)"
-                    className={navItemClass(false)}
-                    onClick={onNavigate}
-                  >
-                    <BookOpen className="h-4 w-4 shrink-0" />
-                    <span className="truncate">Docs</span>
-                    {/* External-link marker (#01-8): signals this entry leaves
-                        the app, distinguishing it from in-app reference routes. */}
-                    <ExternalLink
-                      className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground/60"
-                      aria-hidden="true"
-                    />
-                  </a>
-                )}
               </div>
             )}
           </div>
         );
       })}
+
+      {/* The in-app user guide is a shell-owned external entry (the backend
+          serves the static Astro docs at /checkstack/* same-origin). It sits
+          below every section so it is always one click away. */}
+      <a
+        href={docsPath(APP_DOC_SLUGS.userGuideHome)}
+        target="_blank"
+        rel="noreferrer"
+        title="Open the user guide (opens in a new tab)"
+        className={cn(navItemClass(false), "mt-3")}
+        onClick={onNavigate}
+      >
+        <BookOpen className="h-4 w-4 shrink-0" />
+        <span className="truncate">Docs</span>
+        {/* External-link marker (#01-8): signals this entry leaves the app. */}
+        <ExternalLink
+          className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground/60"
+          aria-hidden="true"
+        />
+      </a>
     </nav>
   );
 }
