@@ -68,7 +68,7 @@ export const ConnectAiAgentCard: React.FC = () => {
   if (!data?.enabled) return;
 
   return (
-    <Card className="bg-card">
+    <Card className="w-full max-w-2xl bg-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Bot className="h-5 w-5" />

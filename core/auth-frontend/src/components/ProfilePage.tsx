@@ -13,6 +13,7 @@ import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
 import {
   Button,
+  Card,
   Input,
   Label,
   CardHeader,
@@ -29,11 +30,17 @@ import {
   cn,
   useInitOnceForKey,
 } from "@checkstack/ui";
-import { AuthLandingCard } from "./AuthLandingCard";
 import { deriveInitial } from "./identity.logic";
 import { useSessionContext } from "../lib/SessionProvider";
 import { MySessionsCard } from "./sessions/MySessionsCard";
 import { ConnectAiAgentCard } from "./ConnectAiAgentCard";
+
+/**
+ * One column for the whole page: a header, then every section as a plain card
+ * of the same width and header style (account details, connect an AI agent,
+ * sessions). Top-aligned so the stack scrolls normally however tall it grows.
+ */
+const PAGE_CLASS = "mx-auto flex w-full max-w-2xl flex-col gap-6 py-8";
 
 export const ProfilePage = () => {
   const navigate = useNavigate();
@@ -124,8 +131,8 @@ export const ProfilePage = () => {
   // guest before the login redirect above kicks in).
   if (sessionPending || !isAuthenticated || loadingProfile) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
-        <AuthLandingCard>
+      <div className={PAGE_CLASS}>
+        <Card className="w-full bg-card">
           <CardContent className="pt-6">
             <div className="space-y-4">
               <div
@@ -148,32 +155,36 @@ export const ProfilePage = () => {
               />
             </div>
           </CardContent>
-        </AuthLandingCard>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div className="min-h-[80vh] flex flex-col items-center justify-center gap-6 py-8">
-      <AuthLandingCard>
-        <CardHeader className="space-y-1">
-          <div className="flex items-center gap-3">
-            <span
-              className="grid size-12 shrink-0 place-items-center rounded-full bg-surface-inset text-base font-semibold text-muted-foreground"
-              aria-hidden
-            >
-              {deriveInitial({ name, email })}
-            </span>
-            <div className="min-w-0">
-              <CardTitle className="text-2xl font-bold">Profile</CardTitle>
-              {email && (
-                <p className="truncate text-xs text-muted-foreground">
-                  {email}
-                </p>
-              )}
-            </div>
-          </div>
-          <CardDescription>Manage your account settings</CardDescription>
+    <div className={PAGE_CLASS}>
+      <header className="flex items-center gap-4">
+        <span
+          className="grid size-12 shrink-0 place-items-center rounded-full bg-surface-inset text-base font-semibold text-muted-foreground"
+          aria-hidden
+        >
+          {deriveInitial({ name, email })}
+        </span>
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight">Profile</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage your account settings
+          </p>
+        </div>
+      </header>
+      <Card className="w-full bg-card">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <User className="h-5 w-5" />
+            Account details
+          </CardTitle>
+          <CardDescription>
+            {email ? `Signed in as ${email}.` : "Your name and email."}
+          </CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
@@ -253,25 +264,17 @@ export const ProfilePage = () => {
               </div>
             )}
           </CardContent>
-          <CardFooter className="flex flex-col gap-4">
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={loading || !hasChanges}
-            >
+          <CardFooter className="flex justify-between gap-2">
+            <Button type="button" variant="ghost" onClick={() => navigate(-1)}>
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Go Back
+            </Button>
+            <Button type="submit" disabled={loading || !hasChanges}>
               {loading ? "Saving..." : "Save Changes"}
             </Button>
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Go Back
-            </button>
           </CardFooter>
         </form>
-      </AuthLandingCard>
+      </Card>
       <ConnectAiAgentCard />
       <MySessionsCard />
     </div>
