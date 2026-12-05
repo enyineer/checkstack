@@ -26,7 +26,12 @@ export const ONBOARDING_INSTRUCTION =
   "{{tool:catalog.listSystems}} (create it with {{tool:catalog.createSystem}} " +
   "when it does not exist), then pass assignToSystemId to " +
   "{{tool:healthcheck.propose}} so the check is created, assigned and started " +
-  "in one approval. Most systems have exactly one check. " +
+  "in one approval. When the operator wants custom alerting sensitivity " +
+  "(for example unhealthy after 3 failures instead of 5), pass " +
+  "stateThresholds (and notificationPolicy if needed) in the same " +
+  "{{tool:healthcheck.propose}} call instead of a separate " +
+  "{{tool:healthcheck.associateSystem}} call per check; they only apply " +
+  "together with assignToSystemId. Most systems have exactly one check. " +
   "Model prod, staging and dev as environments of one system, not as one " +
   "system each. A system belongs to many environments and a single " +
   "assignment runs the check once per environment, so use " +
