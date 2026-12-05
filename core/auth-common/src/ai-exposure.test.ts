@@ -29,6 +29,16 @@ const EXCLUDED = [
   "regenerateApplicationSecret",
   "createCredentialUser",
   "reloadAuth",
+  // Sessions & connected apps: IP/device data and credential revocation stay
+  // out of model transcripts and out of agent reach.
+  "listMySessions",
+  "revokeMySession",
+  "revokeAllMyOtherSessions",
+  "listUserSessions",
+  "revokeUserSession",
+  "revokeAllUserSessions",
+  "listOAuthClients",
+  "deleteOAuthClient",
 ];
 
 const EFFECTS: Record<string, string> = {

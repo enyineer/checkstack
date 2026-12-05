@@ -1,0 +1,138 @@
+import React from "react";
+import { Badge, Button, LoadingSpinner } from "@checkstack/ui";
+import { Monitor, Plug } from "lucide-react";
+import type { AccountSession } from "@checkstack/auth-common";
+import {
+  describeSessionExpiry,
+  formatRelativeTime,
+  groupAccountSessions,
+} from "./sessions.logic";
+
+export interface SessionListProps {
+  sessions: AccountSession[] | undefined;
+  isLoading: boolean;
+  /** Ask to revoke one sign-in (the caller shows the confirmation). */
+  onRevoke: (session: AccountSession) => void;
+  /** The sign-in whose revocation is in flight, if any. */
+  revokingId?: string;
+  /** Whose sessions these are, for empty-state copy ("You" vs a user). */
+  subject?: "self" | "user";
+}
+
+const SessionRow: React.FC<{
+  session: AccountSession;
+  onRevoke: (session: AccountSession) => void;
+  revoking: boolean;
+}> = ({ session, onRevoke, revoking }) => {
+  const Icon = session.kind === "browser" ? Monitor : Plug;
+  const details = [
+    session.ipAddress,
+    `Active ${formatRelativeTime({ date: session.lastActiveAt })}`,
+    describeSessionExpiry({ session }),
+  ].filter(Boolean);
+
+  return (
+    <li className="flex items-start justify-between gap-3 p-3">
+      <div className="flex min-w-0 items-start gap-3">
+        <span
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-inset text-muted-foreground"
+          aria-hidden
+        >
+          <Icon className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="truncate text-sm font-medium">
+              {session.label}
+            </span>
+            {session.current && <Badge variant="success">This browser</Badge>}
+            {session.offlineAccess && (
+              <Badge variant="info">Offline access</Badge>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>
+          {session.kind === "oauth-client" && session.scopes.length > 0 && (
+            <p className="break-words text-xs text-muted-foreground">
+              Scopes: {session.scopes.join(", ")}
+            </p>
+          )}
+        </div>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => onRevoke(session)}
+        disabled={revoking}
+        aria-label={`Revoke ${session.label}`}
+      >
+        {revoking ? "Revoking..." : session.current ? "Sign out" : "Revoke"}
+      </Button>
+    </li>
+  );
+};
+
+const SessionGroup: React.FC<{
+  title: string;
+  empty: string;
+  sessions: AccountSession[];
+  onRevoke: (session: AccountSession) => void;
+  revokingId?: string;
+}> = ({ title, empty, sessions, onRevoke, revokingId }) => (
+  <section className="space-y-2">
+    <h3 className="text-sm font-semibold">{title}</h3>
+    {sessions.length === 0 ? (
+      <p className="text-sm text-muted-foreground">{empty}</p>
+    ) : (
+      <ul className="divide-y divide-border/60 rounded-md border border-border/70 bg-card">
+        {sessions.map((session) => (
+          <SessionRow
+            key={`${session.kind}:${session.id}`}
+            session={session}
+            onRevoke={onRevoke}
+            revoking={revokingId === session.id}
+          />
+        ))}
+      </ul>
+    )}
+  </section>
+);
+
+/**
+ * Browser sessions and connected OAuth / MCP apps of one account, each with a
+ * Revoke action. Shared by the profile page and the admin user view.
+ */
+export const SessionList: React.FC<SessionListProps> = ({
+  sessions,
+  isLoading,
+  onRevoke,
+  revokingId,
+  subject = "self",
+}) => {
+  if (isLoading || !sessions) {
+    return (
+      <div className="flex justify-center py-6">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+  const { browser, oauthClients } = groupAccountSessions({ sessions });
+  const who = subject === "self" ? "You are" : "This user is";
+  return (
+    <div className="space-y-6">
+      <SessionGroup
+        title="Browser sessions"
+        empty={`${who} not signed in to any browser.`}
+        sessions={browser}
+        onRevoke={onRevoke}
+        revokingId={revokingId}
+      />
+      <SessionGroup
+        title="Connected apps"
+        empty="No OAuth or MCP clients are connected."
+        sessions={oauthClients}
+        onRevoke={onRevoke}
+        revokingId={revokingId}
+      />
+    </div>
+  );
+};

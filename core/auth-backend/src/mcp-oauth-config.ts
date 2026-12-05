@@ -3,6 +3,9 @@ import {
   DEFAULT_MCP_WRITE_TOOLS_POLICY,
   MCP_OAUTH_SETTING_DESCRIPTIONS,
   mcpWriteToolsPolicySchema,
+  OAUTH_TOKEN_TTL_BOUNDS,
+  accessTokenTtlSecondsSchema,
+  refreshTokenTtlSecondsSchema,
 } from "@checkstack/auth-common";
 
 /**
@@ -54,6 +57,17 @@ export const mcpOAuthConfigV1 = z.object({
   writeTools: mcpWriteToolsPolicySchema
     .default(DEFAULT_MCP_WRITE_TOOLS_POLICY)
     .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.writeTools),
+  /**
+   * OAuth access / refresh token lifetimes. Added with defaults (1h / 30d,
+   * Better Auth's own defaults), so configs stored before they existed parse
+   * unchanged and keep the previous behavior.
+   */
+  accessTokenTtlSeconds: accessTokenTtlSecondsSchema.default(
+    OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
+  ),
+  refreshTokenTtlSeconds: refreshTokenTtlSecondsSchema.default(
+    OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
+  ),
 });
 
 export type McpOAuthConfig = z.infer<typeof mcpOAuthConfigV1>;

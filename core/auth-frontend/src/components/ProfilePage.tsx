@@ -32,6 +32,7 @@ import {
 import { AuthLandingCard } from "./AuthLandingCard";
 import { deriveInitial } from "./identity.logic";
 import { useSessionContext } from "../lib/SessionProvider";
+import { MySessionsCard } from "./sessions/MySessionsCard";
 
 export const ProfilePage = () => {
   const navigate = useNavigate();
@@ -152,7 +153,7 @@ export const ProfilePage = () => {
   }
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center">
+    <div className="min-h-[80vh] flex flex-col items-center justify-center gap-6 py-8">
       <AuthLandingCard>
         <CardHeader className="space-y-1">
           <div className="flex items-center gap-3">
@@ -270,6 +271,7 @@ export const ProfilePage = () => {
           </CardFooter>
         </form>
       </AuthLandingCard>
+      <MySessionsCard />
     </div>
   );
 };

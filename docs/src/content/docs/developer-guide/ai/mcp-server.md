@@ -128,9 +128,33 @@ curl -X POST https://your-checkstack/api/ai/mcp \
   -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"incident_list","arguments":{}}}'
 ```
 
+## Token lifetimes and revocation
+
+Lifetimes come from the `ai.mcp-oauth` config (`accessTokenTtlSeconds`, default 3600, bounds 300 to 86400; `refreshTokenTtlSeconds`, default 2592000, bounds 3600 to 31536000) and are passed to Better Auth's provider by `buildMcpProviderOptions` as `accessTokenExpiresIn` / `refreshTokenExpiresIn`. Refresh tokens rotate, so the refresh lifetime is sliding.
+
+Better Auth's `/oauth2/delete-consent` only deletes the consent row: issued access and refresh tokens keep working, and the refresh grant does not re-check consent. Revocation therefore goes through the auth plugin's session procedures, which delete the consent AND the client's tokens in one transaction:
+
+```ts
+// core/auth-common: self-service, always scoped to the caller
+listMySessions: proc({ operationType: "query", userType: "user", access: [] })
+revokeMySession: proc({ ... }).input(z.object({
+  kind: z.enum(["browser", "oauth-client"]),
+  id: z.string(), // session id or OAuth client_id
+}))
+revokeAllMyOtherSessions: proc({ ... }).input(z.object({
+  includeOAuthClients: z.boolean().default(true),
+}))
+// admin: listUserSessions / revokeUserSession / revokeAllUserSessions
+// (auth.users.manage), listOAuthClients / deleteOAuthClient (auth.strategies.manage)
+```
+
+Revoking a browser session also deletes the OAuth tokens bound to it, mirroring Better Auth's own sign-out cleanup (which only runs when Better Auth deletes the session itself): every access token issued in the session and every refresh token without `offline_access`. An `offline_access` grant outlives the session by design and stays listed as a connected app; "sign out everywhere" revokes it too.
+
 ## State and scale
 
-The server holds no state of its own. A principal's rights are re-derived from the durable OAuth token on every request, the write policy is read from shared config, and the rate-limit counters, token state and audit rows live in shared Postgres. So any pod answers the same way for the same token.
+The server holds no state of its own. A principal's rights are re-derived from the durable OAuth token on every request, the write policy is read from shared config, and the rate-limit counters, token state and audit rows live in shared Postgres. So any pod answers the same way for the same token. A revoked token is a deleted row, so the next introspection on any pod fails.
+
+Browser sessions are the one cached path: Better Auth serves a session from a signed cookie cache for up to 5 minutes without reading the database. Revoking a browser session therefore also writes a `revoked-session:<id>` marker to the shared auth cache (TTL: cookie-cache lifetime plus a minute), and request authentication rejects a session that carries one. Cross-pod correctness of that marker relies on a distributed cache backend (Redis), like every other auth cache entry; on the in-memory backend a cookie-cached session can survive revocation on another pod for at most 5 minutes. The behaviour is pinned by `core/auth-backend/src/account-sessions.it.test.ts`, which simulates two pods against one Postgres and runs Better Auth's real refresh grant.
 
 ## Related
 

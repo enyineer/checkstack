@@ -17,11 +17,12 @@ import {
   useToast,
   toastError,
 } from "@checkstack/ui";
-import { Plus, Trash2 } from "lucide-react";
+import { MonitorSmartphone, Plus, Trash2 } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { AuthUser, Role, AuthStrategy } from "../api";
 import { CreateUserDialog } from "./CreateUserDialog";
+import { UserSessionsDialog } from "./sessions/UserSessionsDialog";
 import { deriveInitial } from "./identity.logic";
 
 type UserRow = AuthUser & { roles: string[] };
@@ -53,6 +54,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   const toast = useToast();
 
   const [userToDelete, setUserToDelete] = useState<string>();
+  const [sessionsUser, setSessionsUser] = useState<UserRow>();
   const [createUserDialogOpen, setCreateUserDialogOpen] = useState(false);
 
   const hasCredentialStrategy = strategies.some(
@@ -175,17 +177,14 @@ export const UsersTab: React.FC<UsersTabProps> = ({
       header: "Actions",
       headClassName: "text-right",
       cellClassName: "text-right",
-      cell: (user) =>
-        canManageUsers && user.email !== "admin@checkstack.com" ? (
-          <RowActions>
-            <RowAction
-              icon={Trash2}
-              label={`Delete ${user.name || user.email}`}
-              tone="destructive"
-              onClick={() => setUserToDelete(user.id)}
-            />
-          </RowActions>
-        ) : null,
+      cell: (user) => (
+        <UserRowActions
+          user={user}
+          canManageUsers={canManageUsers}
+          onSessions={setSessionsUser}
+          onDelete={setUserToDelete}
+        />
+      ),
     },
   ];
 
@@ -249,17 +248,12 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                           </span>
                         </div>
                       </div>
-                      {canManageUsers &&
-                        user.email !== "admin@checkstack.com" && (
-                          <RowActions>
-                            <RowAction
-                              icon={Trash2}
-                              label={`Delete ${user.name || user.email}`}
-                              tone="destructive"
-                              onClick={() => setUserToDelete(user.id)}
-                            />
-                          </RowActions>
-                        )}
+                      <UserRowActions
+                        user={user}
+                        canManageUsers={canManageUsers}
+                        onSessions={setSessionsUser}
+                        onDelete={setUserToDelete}
+                      />
                     </div>
                     <div className="mt-3 border-t border-border/60 pt-3">
                       <p className="mb-2 text-xs font-medium text-muted-foreground">
@@ -293,6 +287,11 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         message="Are you sure you want to delete this user? This action cannot be undone."
       />
 
+      <UserSessionsDialog
+        user={sessionsUser}
+        onClose={() => setSessionsUser(undefined)}
+      />
+
       <CreateUserDialog
         open={createUserDialogOpen}
         onOpenChange={setCreateUserDialogOpen}
@@ -300,6 +299,39 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         onSubmit={handleCreateUser}
       />
     </>
+  );
+};
+
+/**
+ * Per-user actions, shared by the table cell and the mobile card. Both are
+ * gated on `auth.users.manage` - the rule the session procedures and
+ * `deleteUser` require. The built-in admin account cannot be deleted, but its
+ * sessions can still be reviewed and revoked.
+ */
+const UserRowActions: React.FC<{
+  user: UserRow;
+  canManageUsers: boolean;
+  onSessions: (user: UserRow) => void;
+  onDelete: (userId: string) => void;
+}> = ({ user, canManageUsers, onSessions, onDelete }) => {
+  if (!canManageUsers) return null;
+  const name = user.name || user.email;
+  return (
+    <RowActions>
+      <RowAction
+        icon={MonitorSmartphone}
+        label={`Sessions of ${name}`}
+        onClick={() => onSessions(user)}
+      />
+      {user.email !== "admin@checkstack.com" && (
+        <RowAction
+          icon={Trash2}
+          label={`Delete ${name}`}
+          tone="destructive"
+          onClick={() => onDelete(user.id)}
+        />
+      )}
+    </RowActions>
   );
 };
 

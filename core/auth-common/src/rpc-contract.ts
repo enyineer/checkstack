@@ -11,6 +11,14 @@ import {
   mcpWriteToolsPolicySchema,
 } from "./mcp-oauth-settings";
 import { pluginMetadata } from "./plugin-metadata";
+import {
+  accountSessionListSchema,
+  revokeSessionInputSchema,
+  revokeSessionOutputSchema,
+  revokeAllSessionsOptionsSchema,
+  revokeAllSessionsOutputSchema,
+  oauthClientSummarySchema,
+} from "./sessions";
 
 // Zod schemas for return types
 const UserDtoSchema = z.object({
@@ -253,6 +261,73 @@ export const authContract = {
     .output(z.void()),
 
   // ==========================================================================
+  // SESSIONS & CONNECTED APPS (self-service, always scoped to the caller)
+  // ==========================================================================
+
+  /**
+   * Every way the caller's account is signed in: browser sessions and the
+   * OAuth / MCP clients they authorized. The caller's own browser session is
+   * marked `current`.
+   */
+  listMySessions: proc({
+    ai: {
+      exclude:
+        "Lists the caller's browser sessions with IP addresses and device details, which should not enter a model transcript. Users review their sign-ins on the Sessions page.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "any signed-in user; the handler scopes the result to the caller's own " +
+        "account (never another user's).",
+    },
+  }).output(accountSessionListSchema),
+
+  /**
+   * Revoke one of the caller's sign-ins. A browser session is deleted (and its
+   * session-bound OAuth tokens with it); an OAuth client loses its consent AND
+   * every access / refresh token it holds for the caller.
+   */
+  revokeMySession: proc({
+    ai: {
+      exclude:
+        "Revokes sign-ins, possibly the very session or OAuth token the agent is running on. Users revoke sessions themselves on the Sessions page.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "any signed-in user, for their OWN sessions only: an id belonging to " +
+        "another account matches nothing and reports `revoked: false`.",
+    },
+  })
+    .input(revokeSessionInputSchema)
+    .output(revokeSessionOutputSchema),
+
+  /**
+   * "Sign out everywhere": revoke every browser session of the caller except
+   * the one making the request, and (by default) every OAuth client grant.
+   */
+  revokeAllMyOtherSessions: proc({
+    ai: {
+      exclude:
+        "Revokes sign-ins, possibly the very session or OAuth token the agent is running on. Users revoke sessions themselves on the Sessions page.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "any signed-in user, for their OWN account only; the session making " +
+        "the request is kept.",
+    },
+  })
+    .input(revokeAllSessionsOptionsSchema)
+    .output(revokeAllSessionsOutputSchema),
+
+  // ==========================================================================
   // USER MANAGEMENT (userType: "user" with access)
   // ==========================================================================
 
@@ -402,6 +477,49 @@ export const authContract = {
     .route({ method: "PATCH" })
     .input(z.object({ userId: z.string(), roles: z.array(z.string()) }))
     .output(z.void()),
+
+  /**
+   * Admin: every sign-in of one user (browser sessions + OAuth clients).
+   * Gated on `users.manage`: sessions expose IP addresses and devices, and the
+   * revoke counterparts below are account-level actions on another user.
+   */
+  listUserSessions: proc({
+    ai: {
+      exclude:
+        "Lists another user's sessions with IP addresses and device details, which should not enter a model transcript. Admins review them in the user management UI.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [authAccess.users.manage],
+  })
+    .input(z.object({ userId: z.string().min(1) }))
+    .output(accountSessionListSchema),
+
+  /** Admin: revoke one browser session or OAuth client of any user. */
+  revokeUserSession: proc({
+    ai: {
+      exclude:
+        "Signs another user out (account security action). Admins revoke sessions in the user management UI.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [authAccess.users.manage],
+  })
+    .input(revokeSessionInputSchema.extend({ userId: z.string().min(1) }))
+    .output(revokeSessionOutputSchema),
+
+  /** Admin: sign a user out everywhere (all browser sessions, optionally all OAuth clients). */
+  revokeAllUserSessions: proc({
+    ai: {
+      exclude:
+        "Signs another user out (account security action). Admins revoke sessions in the user management UI.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [authAccess.users.manage],
+  })
+    .input(revokeAllSessionsOptionsSchema.extend({ userId: z.string().min(1) }))
+    .output(revokeAllSessionsOutputSchema),
 
   // ==========================================================================
   // ROLE MANAGEMENT (userType: "user" with access)
@@ -586,6 +704,34 @@ export const authContract = {
     .input(McpOAuthSettingsSchema)
     .output(z.object({ success: z.boolean() })),
 
+  /** Admin: every OAuth client registered with the Authorization Server. */
+  listOAuthClients: proc({
+    ai: {
+      exclude:
+        "Admin security surface for OAuth client registrations. Admins review connected clients in the MCP server settings.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [authAccess.strategies],
+  }).output(z.object({ clients: z.array(oauthClientSummarySchema) })),
+
+  /**
+   * Admin: delete an OAuth client entirely - every user's consents and tokens,
+   * then the registration. The client must register again to reconnect.
+   */
+  deleteOAuthClient: proc({
+    ai: {
+      exclude:
+        "Deletes an OAuth client and every token it holds, which could cut off the agent's own connection. Admins delete clients in the MCP server settings.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [authAccess.strategies],
+  })
+    .route({ method: "DELETE" })
+    .input(z.object({ clientId: z.string().min(1) }))
+    .output(z.object({ deleted: z.boolean() })),
+
   // ==========================================================================
   // INTERNAL SERVICE ENDPOINTS (userType: "service")
   // ==========================================================================
@@ -647,7 +793,13 @@ export const authContract = {
     // strategies, catalog contacts, incident / maintenance notifications, and
     // notification itself, which resolves the recipient before every external
     // delivery). Guarded by notification-backend's get-user-scope test.
-    serviceScope: ["auth-*", "catalog", "incident", "maintenance", "notification"],
+    serviceScope: [
+      "auth-*",
+      "catalog",
+      "incident",
+      "maintenance",
+      "notification",
+    ],
   })
     .input(z.object({ userId: z.string() }))
     .output(

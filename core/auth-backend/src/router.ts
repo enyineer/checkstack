@@ -16,6 +16,7 @@ import {
   pluginMetadata,
   isApplicationBindable,
   DEFAULT_MCP_WRITE_TOOLS_POLICY,
+  OAUTH_TOKEN_TTL_BOUNDS,
 } from "@checkstack/auth-common";
 import { qualifyAccessRuleId, isAccessRuleSatisfied } from "@checkstack/common";
 import { hashPassword } from "better-auth/crypto";
@@ -49,6 +50,11 @@ import {
 } from "./login-throttle";
 import { consumeOneTimeId as consumeOneTimeIdRow } from "./one-time-id-store";
 import { resolvableResourceIds } from "./resource-name-scope";
+import {
+  createAccountSessionService,
+  type AccountSessionService,
+} from "./account-sessions";
+import { revokeAccountSession, signOutEverywhere } from "./session-revocation";
 
 /**
  * Type guard to check if user is a RealUser (not a service).
@@ -240,6 +246,19 @@ async function assertTeamManagementAccess({
   });
 }
 
+/** The authenticated real user, or 401 (services never own sessions). */
+function requireRealUser(user: AuthUser | undefined): RealUser {
+  if (!isRealUser(user)) {
+    throw new ORPCError("UNAUTHORIZED", { message: "Not authenticated" });
+  }
+  return user;
+}
+
+/** Default when no session resolver is wired (tests): no current session. */
+async function noCurrentSession(): Promise<string | undefined> {
+  return;
+}
+
 const DEFAULT_LOGGER = {
   info: () => {},
   error: () => {},
@@ -289,7 +308,24 @@ export const createAuthRouter = (
    * production ALWAYS passes the real {@link createAuthCache}.
    */
   authCache: AuthCache = createNoopAuthCache(),
+  sessionDeps: {
+    /**
+     * The caller's own browser session id, read from the request cookie and
+     * verified against the database (not the cookie cache). Undefined for
+     * bearer-token callers and in tests that don't exercise it.
+     */
+    resolveCurrentSessionId?: (
+      headers: Headers | undefined,
+    ) => Promise<string | undefined>;
+    /** Session store; defaults to the real one on `internalDb`. */
+    accountSessions?: AccountSessionService;
+  } = {},
 ) => {
+  const accountSessions =
+    sessionDeps.accountSessions ??
+    createAccountSessionService({ db: internalDb });
+  const resolveCurrentSessionId =
+    sessionDeps.resolveCurrentSessionId ?? noCurrentSession;
   // The single sanctioned writer of role / role_access_rule / user_role. Every
   // mutation of those tables MUST go through this store so the write and its
   // shared-cache invalidation can never drift apart (enforced by the
@@ -943,6 +979,12 @@ export const createAuthRouter = (
       dcrRateLimitMax: cfg?.dcrRateLimitMax ?? 5,
       dcrRateLimitWindowSeconds: cfg?.dcrRateLimitWindowSeconds ?? 3600,
       writeTools: cfg?.writeTools ?? DEFAULT_MCP_WRITE_TOOLS_POLICY,
+      accessTokenTtlSeconds:
+        cfg?.accessTokenTtlSeconds ??
+        OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
+      refreshTokenTtlSeconds:
+        cfg?.refreshTokenTtlSeconds ??
+        OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
     };
   });
 
@@ -967,6 +1009,8 @@ export const createAuthRouter = (
           dcrRateLimitMax: input.dcrRateLimitMax,
           dcrRateLimitWindowSeconds: input.dcrRateLimitWindowSeconds,
           writeTools: input.writeTools,
+          accessTokenTtlSeconds: input.accessTokenTtlSeconds,
+          refreshTokenTtlSeconds: input.refreshTokenTtlSeconds,
         },
       );
       // Enabling/disabling the plugins requires re-initializing better-auth.
@@ -3037,7 +3081,121 @@ export const createAuthRouter = (
     },
   );
 
+  // ==========================================================================
+  // SESSIONS & CONNECTED APPS
+  // ==========================================================================
+
+  // Self-service: the subject is ALWAYS the caller (`context.user.id`), never
+  // an input field, so no input can reach another account.
+  const listMySessions = os.listMySessions.handler(async ({ context }) => {
+    const user = requireRealUser(context.user);
+    const currentSessionId = await resolveCurrentSessionId(
+      context.requestHeaders,
+    );
+    return {
+      sessions: await accountSessions.list({
+        userId: user.id,
+        currentSessionId,
+      }),
+    };
+  });
+
+  const revokeMySession = os.revokeMySession.handler(
+    async ({ input, context }) => {
+      const user = requireRealUser(context.user);
+      const revoked = await revokeAccountSession({
+        accountSessions,
+        authCache,
+        userId: user.id,
+        kind: input.kind,
+        id: input.id,
+      });
+      return { revoked };
+    },
+  );
+
+  const revokeAllMyOtherSessions = os.revokeAllMyOtherSessions.handler(
+    async ({ input, context }) => {
+      const user = requireRealUser(context.user);
+      const exceptSessionId = await resolveCurrentSessionId(
+        context.requestHeaders,
+      );
+      return signOutEverywhere({
+        accountSessions,
+        authCache,
+        userId: user.id,
+        exceptSessionId,
+        includeOAuthClients: input.includeOAuthClients,
+      });
+    },
+  );
+
+  // Admin (users.manage, enforced by the contract): the subject is the input.
+  const listUserSessions = os.listUserSessions.handler(
+    async ({ input, context }) => {
+      const currentSessionId = await resolveCurrentSessionId(
+        context.requestHeaders,
+      );
+      return {
+        sessions: await accountSessions.list({
+          userId: input.userId,
+          currentSessionId,
+        }),
+      };
+    },
+  );
+
+  const revokeUserSession = os.revokeUserSession.handler(async ({ input }) => {
+    const revoked = await revokeAccountSession({
+      accountSessions,
+      authCache,
+      userId: input.userId,
+      kind: input.kind,
+      id: input.id,
+    });
+    return { revoked };
+  });
+
+  const revokeAllUserSessions = os.revokeAllUserSessions.handler(
+    async ({ input, context }) => {
+      // An admin signing THEMSELVES out everywhere keeps the session they
+      // are using; for anyone else every session goes.
+      const caller = requireRealUser(context.user);
+      const exceptSessionId =
+        caller.id === input.userId
+          ? await resolveCurrentSessionId(context.requestHeaders)
+          : undefined;
+      return signOutEverywhere({
+        accountSessions,
+        authCache,
+        userId: input.userId,
+        exceptSessionId,
+        includeOAuthClients: input.includeOAuthClients,
+      });
+    },
+  );
+
+  const listOAuthClientsHandler = os.listOAuthClients.handler(async () => ({
+    clients: await accountSessions.listOAuthClients(),
+  }));
+
+  const deleteOAuthClientHandler = os.deleteOAuthClient.handler(
+    async ({ input }) => ({
+      deleted: await accountSessions.deleteOAuthClient({
+        clientId: input.clientId,
+      }),
+    }),
+  );
+
   return os.router({
+    listMySessions,
+    revokeMySession,
+    revokeAllMyOtherSessions,
+    listUserSessions,
+    revokeUserSession,
+    revokeAllUserSessions,
+    listOAuthClients: listOAuthClientsHandler,
+    deleteOAuthClient: deleteOAuthClientHandler,
     getEnabledStrategies,
     accessRules: accessRulesHandler,
     getUsers,

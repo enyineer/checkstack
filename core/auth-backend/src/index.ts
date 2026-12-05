@@ -37,6 +37,8 @@ import {
   readEnrichedUser,
 } from "./utils/user";
 import { createAuthRouter } from "./router";
+import { SESSION_COOKIE_CACHE_MAX_AGE_SECONDS } from "./account-sessions";
+import { resolveLiveBrowserSession } from "./browser-session-guard";
 import { validateStrategySchema } from "./utils/validate-schema";
 import { USERS_ROLE_ID } from "./role-ids";
 import { RoleMembershipStore } from "./role-membership-store";
@@ -356,10 +358,16 @@ export default createBackendPlugin({
           return; // Not initialized yet
         }
 
-        const session = await auth.api.getSession({
-          headers: request.headers,
+        const betterAuthInstance = auth;
+        const session = await resolveLiveBrowserSession({
+          getSession: () =>
+            betterAuthInstance.api.getSession({ headers: request.headers }),
+          // A session revoked on any pod is rejected even while Better Auth
+          // would still serve it from the signed cookie cache.
+          isSessionRevoked: (sessionId) =>
+            authCache?.isSessionRevoked(sessionId) ?? Promise.resolve(false),
         });
-        if (!session?.user) return;
+        if (!session) return;
         return enrichUserLocal(session.user);
       },
     });
@@ -654,6 +662,9 @@ export default createBackendPlugin({
                       .getAllAccessRules()
                       .map((rule) => rule.id),
                     hashToken: (token: string) => hashOAuthToken(token),
+                    accessTokenTtlSeconds: mcpOAuthConfig?.accessTokenTtlSeconds,
+                    refreshTokenTtlSeconds:
+                      mcpOAuthConfig?.refreshTokenTtlSeconds,
                   }),
                 ),
               ]
@@ -698,7 +709,10 @@ export default createBackendPlugin({
             session: {
               cookieCache: {
                 enabled: true,
-                maxAge: 5 * 60, // 5 minutes — session verified from signed cookie, not DB
+                // Session verified from the signed cookie, not the DB, for
+                // this long. Revocation closes the window via a shared-cache
+                // marker (see browser-session-guard.ts).
+                maxAge: SESSION_COOKIE_CACHE_MAX_AGE_SECONDS,
               },
             },
             emailAndPassword: {
@@ -883,6 +897,19 @@ export default createBackendPlugin({
           logger,
           resourceResolverRegistry,
           resolvedAuthCache,
+          {
+            // The caller's own browser session id (never the cookie-cached
+            // copy), so "sign out everywhere" can keep it and the list can
+            // mark it current. Undefined for bearer / service callers.
+            resolveCurrentSessionId: async (headers) => {
+              if (!auth || !headers) return;
+              const current = await auth.api.getSession({
+                headers,
+                query: { disableCookieCache: true },
+              });
+              return current?.session.id;
+            },
+          },
         );
         rpc.registerRouter(authRouter, authContract);
 

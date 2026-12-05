@@ -56,3 +56,24 @@ describe("buildMcpProviderOptions", () => {
     expect(build(true).storeTokens).toEqual({ hash: expect.any(Function) });
   });
 });
+
+describe("buildMcpProviderOptions token lifetimes", () => {
+  test("defaults to a 1h access token and a 30 day sliding refresh token", () => {
+    const opts = build(true);
+    expect(opts.accessTokenExpiresIn).toBe(3600);
+    expect(opts.refreshTokenExpiresIn).toBe(30 * 24 * 60 * 60);
+  });
+
+  test("applies the configured lifetimes", () => {
+    const opts = buildMcpProviderOptions({
+      baseUrl: "https://cs.example.com",
+      allowDynamicClientRegistration: false,
+      accessRuleIds: [],
+      hashToken: (t) => t,
+      accessTokenTtlSeconds: 900,
+      refreshTokenTtlSeconds: 7 * 24 * 60 * 60,
+    });
+    expect(opts.accessTokenExpiresIn).toBe(900);
+    expect(opts.refreshTokenExpiresIn).toBe(7 * 24 * 60 * 60);
+  });
+});

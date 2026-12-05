@@ -43,6 +43,21 @@ Other MCP clients that support OAuth and the Streamable HTTP transport connect t
 - The client also offers your AI skills as prompts and the documentation as resources.
 - Turning **Enable MCP server** off cuts off every connected client at once (their tokens stop working) and stops new sign-ins. Turning it back on restores clients whose tokens have not expired.
 
+## Token lifetimes
+
+A client holds a short-lived access token and a refresh token. By default the access token lasts 1 hour and the refresh token 30 days. The refresh token is sliding: each refresh issues a new one with a fresh lifetime, so a client you use regularly stays connected, and one left unused for the whole refresh lifetime must sign in again.
+
+A client that requested `offline_access` keeps its refresh token after you sign out of the browser you approved it in. Without `offline_access`, the client's tokens end with that browser session.
+
+To change the lifetimes, set **Access token lifetime (minutes)** (5 to 1440) and **Refresh token lifetime (days)** (up to 365) on the **MCP Server** tab and click **Save**. New lifetimes apply to tokens issued after saving.
+
+## Disconnect a client
+
+- **Yourself:** open your **Profile**, find the client under **Sessions & connected apps**, and click **Revoke**. Its access and refresh tokens stop working immediately.
+- **For everyone (admins):** delete the client in the **Connected clients** table on the **MCP Server** tab.
+
+See [Manage sessions and connected apps](/checkstack/user-guide/guides/manage-sessions-and-connected-apps/) for details.
+
 ## Troubleshooting
 
 - **The client says the server needs authentication but never opens a browser.** Check that the MCP server is enabled and that `BASE_URL` matches the address the client uses: the client discovers the sign-in server from `<BASE_URL>/.well-known/oauth-protected-resource/api/ai/mcp`.
