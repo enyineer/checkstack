@@ -1,4 +1,4 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
 import {
   integrationRoutes,
   pluginMetadata,
@@ -24,7 +24,8 @@ export const integrationPlugin = createFrontendPlugin({
         })),
       accessRule: integrationAccess.manage,
       nav: {
-        group: "Platform",
+        group: NavGroups.platform,
+        order: 1,
         icon: Webhook,
         label: "Integrations",
       },

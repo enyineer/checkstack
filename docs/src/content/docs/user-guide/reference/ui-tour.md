@@ -5,7 +5,25 @@ description: "Annotated walkthrough of every page in the Checkstack UI - what ea
 
 This page lists every top-level surface in the Checkstack UI and explains, in one paragraph each, what you do there. Treat it as the navigation glossary you reach for after a fresh install when something is "in the UI somewhere" but you cannot remember which menu.
 
-The exact names you see in the sidebar depend on which plugins are installed. Core pages are always present; plugin pages (Jenkins, Pushover, etc.) appear as their plugins are enabled.
+The exact names you see in the sidebar depend on which plugins are installed and on your permissions. Core pages are always present; plugin pages (Jenkins, Pushover, etc.) appear as their plugins are enabled.
+
+## Sidebar layout
+
+The sidebar groups pages by what you are doing:
+
+| Section | Pages |
+|---------|-------|
+| **Monitoring** | Catalog, Health Checks, SLOs, Dependency Map |
+| **Response** | Incidents, Maintenances, Status pages, Announcements |
+| **Telemetry** | Log Streams, Metric Streams, Trace Streams, Sources |
+| **Automation & AI** | Automations, AI assistant, Assistant memory, AI skills |
+| **Settings** | Your Subscriptions, Notification Settings, Teams, Auth Settings, Secrets |
+| **Platform** | Infrastructure, Integrations, GitOps, Plugin Manager, Satellites |
+| **Developer** | Script Packages, Script Sandbox, API Documentation, Kind Registry |
+
+**Platform** and **Developer** start collapsed; click a section heading to expand or collapse it, and Checkstack remembers your choice in this browser. The section holding the page you are on opens automatically. The **Docs** link at the bottom opens this user guide in a new tab, and the search box (`Cmd/Ctrl+K`) jumps to any page or command.
+
+Each feature has a single entry. **Incidents** and **Maintenances** show the full management view (create, edit, resolve, bulk actions) when you are allowed to manage them, and a read-only list otherwise. **SLOs** opens the SLO dashboard, with a **Manage SLOs** link when you can manage objectives.
 
 ## Status pages
 
@@ -52,21 +70,17 @@ A small page that lists every health check strategy registered by an installed p
 
 ### Incidents page
 
-Lists past and current incidents across all systems you have access to. Filter by status (open, resolved), severity, or affected system. New incidents are created from this page (or from the system detail sheet) - **Checkstack does not auto-open incidents from failing health checks**; they are explicit operator-reported events. See [Incidents are manual](/checkstack/user-guide/troubleshooting/faq/#are-incidents-auto-created) in the FAQ for the rationale.
+Lists past and current incidents across all systems you have access to. If you can manage incidents you see the management table with create, edit, resolve, and bulk actions; otherwise you see a read-only list. Filter by status (open, resolved), severity, or affected system. New incidents are created from this page (or from the system detail sheet) - **Checkstack does not auto-open incidents from failing health checks**; they are explicit operator-reported events. See [Incidents are manual](/checkstack/user-guide/troubleshooting/faq/#are-incidents-auto-created) in the FAQ for the rationale.
 
 ### Incident detail
 
 The page for a single incident. From here you write timeline updates, change status, attach affected systems, link to an integration ticket (Jira if installed), and resolve the incident. The `suppressNotifications` toggle on the detail page silences alert dispatch for the incident's lifetime - see [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
-### Incident config
-
-Admin-only configuration page for incident defaults: severity levels, default notification templates, and similar org-wide knobs.
-
 ## Maintenances
 
-### Maintenance config
+### Maintenances page
 
-Lists past and scheduled maintenance windows. Create a new window from here, with a start/end time, a set of affected systems, and optional `suppressNotifications` to keep the window quiet.
+Lists past and scheduled maintenance windows. If you can manage maintenances, create a new window from here, with a start/end time, a set of affected systems, and optional `suppressNotifications` to keep the window quiet.
 
 ### Maintenance detail
 

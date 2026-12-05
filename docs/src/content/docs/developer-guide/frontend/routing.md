@@ -77,6 +77,7 @@ account-only (profile, theme, logout). Routes without `nav` are still reachable
 
 ```tsx
 import { Activity } from "lucide-react";
+import { NavGroups } from "@checkstack/frontend-api";
 
 {
   route: yourPluginRoutes.routes.config,
@@ -84,7 +85,7 @@ import { Activity } from "lucide-react";
   title: "Health Checks",
   accessRule: yourPluginAccess.configuration.manage,
   nav: {
-    group: "Reliability",          // section heading (see canonical groups below)
+    group: NavGroups.monitoring,   // section heading (see canonical groups below)
     icon: Activity,                // any lucide-react icon (or ComponentType<{className?}>)
     // label defaults to the route `title`; set to override.
     // order defaults to 0 (lower sorts first within the group).
@@ -98,8 +99,44 @@ import { Activity } from "lucide-react";
 The sidebar filters entries by the user's access rules (via the same check as
 page guards, so nav visibility matches page accessibility), groups them, and
 highlights the active route. A group whose every entry is filtered out is not
-rendered. Canonical group order: **Workspace**, **Reliability**, **Automation**,
-**Configuration**, **Documentation**; unknown groups are appended alphabetically.
+rendered, and a group with a single visible entry renders flat (no header).
+
+### Canonical groups
+
+Sections are organised by what the user is doing, not by which plugin owns the
+page. Use a `NavGroups` constant from `@checkstack/frontend-api` rather than a
+string literal:
+
+| Constant | Heading | What belongs there |
+|----------|---------|--------------------|
+| `NavGroups.monitoring` | Monitoring | Catalog, health checks, SLOs, dependency map |
+| `NavGroups.response` | Response | Incidents, maintenances, status pages, announcements |
+| `NavGroups.telemetry` | Telemetry | Log / metric / trace streams and their sources |
+| `NavGroups.automation` | Automation & AI | Automations, the AI assistant, its memory and skills |
+| `NavGroups.settings` | Settings | Personal and access settings (notifications, teams, auth, secrets) |
+| `NavGroups.platform` | Platform | Platform administration (infrastructure, integrations, plugins, satellites) |
+| `NavGroups.developer` | Developer | Script tooling and developer reference (API docs, kind registry) |
+
+Groups render in that order (`NAV_GROUP_ORDER`); a custom string creates a
+plugin-specific section appended after them, alphabetically. Set `nav.order` to
+place your entry within its group (lower first, ties sorted by label).
+
+`Platform` and `Developer` start collapsed (`NAV_GROUPS_COLLAPSED_BY_DEFAULT`)
+so everyday sections are what a new user sees. An explicit expand/collapse by
+the user is persisted per browser and always wins; without one, the group that
+contains the current page is expanded automatically.
+
+### One entry per feature
+
+Give a feature ONE sidebar entry. Do not add a second "Manage X" entry next to a
+read-only "X" entry: register `nav` on the feature's landing route only, and let
+that page adapt to the caller. Incidents and maintenances do this by rendering
+the management table for users who pass the manage surface gate
+(`useCanAccessType`) and the read-only overview for everyone else; SLOs keep a
+dashboard landing page that shows a gated "Manage SLOs" link. Sub-routes without
+`nav` keep the parent entry highlighted, because the sidebar highlights the
+LONGEST nav path that prefixes the current URL (`/incident/` stays active on
+`/incident/config` and `/incident/:id`).
 
 For entries whose visibility cannot be expressed as one static `accessRule`, add
 a dynamic `nav.isVisible` predicate. It receives the user's `accessRules` (rule
@@ -109,7 +146,7 @@ state rather than a single rule:
 
 ```ts
 nav: {
-  group: "Configuration",
+  group: NavGroups.platform,
   icon: Server,
   // Show only when the user can read at least one tab contributed by other
   // plugins (the Infrastructure page aggregates them via a slot):

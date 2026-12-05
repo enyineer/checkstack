@@ -250,10 +250,16 @@ team - resolved once via `myManageableTypes`.
     objectType: incidentResourceTypes.incident,
     parentType: catalogResourceTypes.system,
   },
-  nav: { group: "Reliability", icon: AlertTriangle },
   load: () => import("./pages/IncidentConfigPage").then((m) => ({ default: m.IncidentConfigPage })),
 }
 ```
+
+The incident plugin's single sidebar entry lives on the read-gated landing route
+(`incidentRoutes.routes.overview`), which declares the SAME `manageCapability`
+so a team-scoped manager without the read rule still sees it. The landing page
+then renders the management table or the read-only overview based on
+`useCanAccessType` - see
+[One entry per feature](/checkstack/developer-guide/frontend/routing/#one-entry-per-feature).
 
 Gate the page's own `PageLayout allowed` on `useSurfaceAccess` (pass a
 representative procedure of the page) so it agrees with the route guard without

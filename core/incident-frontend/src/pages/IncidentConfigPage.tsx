@@ -520,7 +520,7 @@ const IncidentConfigPageContent: React.FC = () => {
 
   return (
     <PageLayout
-      title="Incident Management"
+      title="Incidents"
       subtitle="Track and manage incidents affecting your systems"
       icon={AlertTriangle}
       loading={accessLoading || surfaceLoading}

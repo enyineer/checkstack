@@ -1,8 +1,9 @@
 import {
   createFrontendPlugin,
   createSlotExtension,
+  NavGroups,
 } from "@checkstack/frontend-api";
-import { Target, Settings } from "lucide-react";
+import { Target } from "lucide-react";
 import {
   sloRoutes,
   pluginMetadata,
@@ -31,9 +32,14 @@ export default createFrontendPlugin({
           default: m.SloOverviewPage,
         })),
       title: "SLO Dashboard",
+      // The ONE sidebar destination for SLOs. Management (/slo/config) is
+      // reached from this page's "Manage SLOs" action; the entry stays
+      // highlighted there (longest-match active state in the sidebar).
       nav: {
-        group: "Reliability",
+        group: NavGroups.monitoring,
+        order: 2,
         icon: Target,
+        label: "SLOs",
       },
     },
     {
@@ -49,10 +55,6 @@ export default createFrontendPlugin({
       manageCapability: {
         objectType: sloResourceTypes.slo,
         parentType: catalogResourceTypes.system,
-      },
-      nav: {
-        group: "Reliability",
-        icon: Settings,
       },
     },
     {

@@ -5,7 +5,7 @@ import type {
   AuthUser,
   RpcClient,
 } from "@checkstack/backend-api";
-import type { AiSkill } from "@checkstack/ai-common";
+import { GetDocOutputSchema, type AiSkill } from "@checkstack/ai-common";
 import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
 import { buildMcpResourceMetadataUrl, createMcpRequestHandler } from "./server";
 import type { McpToolExecutor } from "./server";
@@ -17,8 +17,11 @@ import { createProposeApplyService } from "../propose-apply/service";
 import type { AiToolCallStore } from "../propose-apply/store";
 import type { AiToolCallRow } from "../schema";
 import { generateProposalNonce } from "../propose-apply/token";
-import type { DocsIndexEntry } from "../generated/docs-index";
+import { DOCS_INDEX, type DocsIndexEntry } from "../generated/docs-index";
+import { createGetDocTool } from "../tools/docs-tools";
+import { shapeResultForModel } from "../tool-executor";
 import { ToolValidationError } from "../propose-apply/validation-error";
+import { MAX_TOOL_RESULT_CHARS } from "../chat/result-clamp.logic";
 
 function readTool(name: string, rule: string): RegisteredAiTool {
   return {
@@ -205,8 +208,11 @@ function buildHarness({
   mutator,
   pageSize,
   extraTools = [],
+  executor,
 }: {
   principal: AuthUser | undefined;
+  /** Overrides the fake executor (e.g. to run the production result clamp). */
+  executor?: McpToolExecutor;
   resourceMetadataUrl?: string;
   invoke?: FakeInvoke;
   enforceBudget?: (p: { kind: string; id: string }) => Promise<void>;
@@ -260,7 +266,9 @@ function buildHarness({
   const handler = createMcpRequestHandler({
     registry,
     resolver,
-    executor: fakeExecutor(invoke ?? (() => Promise.resolve({ ok: true }))),
+    executor:
+      executor ??
+      fakeExecutor(invoke ?? (() => Promise.resolve({ ok: true }))),
     mutator:
       mutator ??
       createProposeApplyMutator({
@@ -866,6 +874,113 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         params: { name: "system_issues", arguments: {} },
       });
       expect(call.json.result.structuredContent).toEqual({ count: 3 });
+    });
+
+    test("an object result over the clamp still returns the FULL structuredContent; the text is clamped", async () => {
+      const rows = Array.from({ length: 2000 }, (_, i) => ({
+        id: `row-${i}`,
+        note: "x".repeat(20),
+      }));
+      const bigOutput = { total: rows.length, rows };
+      expect(JSON.stringify(bigOutput).length).toBeGreaterThan(
+        MAX_TOOL_RESULT_CHARS,
+      );
+      const bigTool: RegisteredAiTool = {
+        name: "incident_search",
+        description: "search (read-only)",
+        effect: "read",
+        input: z.object({}),
+        output: z.object({
+          total: z.number(),
+          rows: z.array(z.object({ id: z.string(), note: z.string() })),
+        }),
+        requiredAccessRules: ["incident.incident.read"],
+        execute: () => Promise.resolve(bigOutput),
+      };
+      // Like the real executor: the model sees the clamped shape.
+      const clampingExecutor: McpToolExecutor = {
+        execute: async ({ tool }) => ({
+          output: bigOutput,
+          modelOutput: shapeResultForModel({ tool, output: bigOutput }),
+        }),
+      };
+      const { handler } = buildHarness({
+        principal: limitedPrincipal,
+        extraTools: [bigTool],
+        executor: clampingExecutor,
+      });
+      const list = await rpc({ handler, method: "tools/list" });
+      const descriptor = list.json.result.tools.find(
+        (t: { name: string }) => t.name === "incident_search",
+      );
+      expect(descriptor.outputSchema.type).toBe("object");
+      const call = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "incident_search", arguments: {} },
+      });
+      expect(call.json.result.isError).toBe(false);
+      // Schema-conformant, complete structured result for strict clients.
+      expect(call.json.result.structuredContent).toEqual(bigOutput);
+      expect(
+        bigTool.output?.safeParse(call.json.result.structuredContent).success,
+      ).toBe(true);
+      // The model-facing text stays bounded and flags the truncation.
+      const text = call.json.result.content[0].text as string;
+      expect(text).toContain("_truncated");
+      expect(text.length).toBeLessThan(JSON.stringify(bigOutput).length);
+    });
+
+    test("ai_getDoc returns structuredContent for every docs page, through the production clamp", async () => {
+      // Regression: pages whose JSON result exceeded the 12k-char clamp (e.g.
+      // user-guide/concepts/log-streams) were clamped, so structuredContent
+      // was omitted while outputSchema was advertised, and MCP clients failed
+      // with "has an output schema but did not return structured content".
+      const getDoc: RegisteredAiTool = {
+        ...(createGetDocTool() as unknown as RegisteredAiTool),
+        name: "ai_getDoc",
+        requiredAccessRules: ["incident.incident.read"],
+      };
+      const clampingExecutor: McpToolExecutor = {
+        execute: async ({ tool, input }) => {
+          const output = await tool.execute({
+            input,
+            principal: limitedPrincipal,
+            rpcClient: rpcClientStub,
+          });
+          return { output, modelOutput: shapeResultForModel({ tool, output }) };
+        },
+      };
+      const { handler } = buildHarness({
+        principal: limitedPrincipal,
+        extraTools: [getDoc],
+        executor: clampingExecutor,
+      });
+      const list = await rpc({ handler, method: "tools/list" });
+      expect(
+        list.json.result.tools.find((t: { name: string }) => t.name === "ai_getDoc")
+          .outputSchema.type,
+      ).toBe("object");
+
+      for (const entry of DOCS_INDEX) {
+        let offset: number | undefined = 0;
+        let content = "";
+        while (offset !== undefined) {
+          const call = await rpc({
+            handler,
+            method: "tools/call",
+            params: { name: "ai_getDoc", arguments: { slug: entry.slug, offset } },
+          });
+          const structured = call.json.result.structuredContent;
+          if (structured === undefined) {
+            throw new Error(`no structuredContent for ${entry.slug} @ ${offset}`);
+          }
+          expect(() => GetDocOutputSchema.parse(structured)).not.toThrow();
+          content += structured.content;
+          offset = structured.nextOffset;
+        }
+        expect(content).toBe(entry.content);
+      }
     });
   });
 

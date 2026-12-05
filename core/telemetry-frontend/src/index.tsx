@@ -1,4 +1,4 @@
-import { createFrontendPlugin, createSlotExtension } from "@checkstack/frontend-api";
+import { createFrontendPlugin, createSlotExtension, NavGroups } from "@checkstack/frontend-api";
 import { Cable } from "lucide-react";
 import {
   pluginMetadata,
@@ -44,7 +44,8 @@ export default createFrontendPlugin({
         objectType: telemetryResourceTypes.source,
       },
       nav: {
-        group: "Reliability",
+        group: NavGroups.telemetry,
+        order: 3,
         icon: Cable,
         accessRule: telemetryAccess.read,
       },

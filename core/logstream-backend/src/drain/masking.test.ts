@@ -5,6 +5,7 @@ import {
   maskAndTokenizeAnnotated,
   WILDCARD,
   MAX_TOKENS,
+  selectMiningText,
 } from "./masking";
 
 const W = WILDCARD;
@@ -126,6 +127,84 @@ describe("maskLine", () => {
       name: "no maskables",
       input: "connection established successfully",
       expected: "connection established successfully",
+    },
+    // --- Identifier-like quoted values stay literal (they are names) ---
+    {
+      name: "quoted identifier kept (dotted procedure path)",
+      input: "tRPC error: { path: 'partyRouter.getHistory', code: 'BAD_REQUEST' }",
+      expected:
+        "tRPC error: { path: 'partyRouter.getHistory', code: 'BAD_REQUEST' }",
+    },
+    {
+      name: "double-quoted identifier kept (event name)",
+      input: 'emitted "user.created" to "audit-log"',
+      expected: 'emitted "user.created" to "audit-log"',
+    },
+    {
+      name: "quoted value with whitespace still masked",
+      input: "message: 'Party not found'",
+      expected: `message: ${W}`,
+    },
+    {
+      name: "quoted value with digit after a separator still masked",
+      input: "key 'party:123' and 'v-2'",
+      expected: `key ${W} and ${W}`,
+    },
+    {
+      name: "quoted value starting with a digit still masked",
+      input: "status '404'",
+      expected: `status ${W}`,
+    },
+    {
+      name: "over-long quoted identifier still masked",
+      input: `name '${"a".repeat(65)}'`,
+      expected: `name ${W}`,
+    },
+    {
+      name: "empty quoted string still masked",
+      input: "value '' empty",
+      expected: `value ${W} empty`,
+    },
+    {
+      name: "quoted id inside a kept quote is masked by the id rule",
+      input: "party 'cmx8strqu01nlnm01462pr2ph' joined",
+      expected: `party '${W}' joined`,
+    },
+    // --- Generated random ids (cuid / nanoid-style) ---
+    {
+      name: "prisma cuid attached via a separator",
+      input: "Publishing activity to party:cmx8strqu01nlnm01462pr2ph",
+      expected: `Publishing activity to party:${W}`,
+    },
+    {
+      name: "bare cuid",
+      input: "loaded user cl9ebqhxk00008eqf8nfq3v1p ok",
+      expected: `loaded user ${W} ok`,
+    },
+    {
+      name: "cuid2 (no leading c)",
+      input: "order tz4a98xxat96iws9zmbrgj3a created",
+      expected: `order ${W} created`,
+    },
+    {
+      name: "mixed-case base62 key",
+      input: "session=K3pZ9qLm2XvB7nRt4YwC8 issued",
+      expected: `session=${W} issued`,
+    },
+    {
+      name: "long identifier with a single digit run kept",
+      input: "using sha256WithRSAEncryption and TestEnvironment2Configuration",
+      expected: "using sha256WithRSAEncryption and TestEnvironment2Configuration",
+    },
+    {
+      name: "short alphanumeric token kept",
+      input: "region eu2west1 ready",
+      expected: "region eu2west1 ready",
+    },
+    {
+      name: "snake_case name with digits kept",
+      input: "job order_2024_q3_report_final done",
+      expected: `job order_${W}_q3_report_final done`,
     },
   ];
 
@@ -265,6 +344,10 @@ describe("maskAndTokenizeAnnotated", () => {
     "connect db-9 failed with code=500",
     '"quoted"42 adjacent digits after a masked span', // lookbehind at a segment boundary
     'auth eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N ok',
+    "tRPC error: { path: 'partyRouter.getHistory', code: 'BAD_REQUEST' }",
+    "Publishing activity to party:cmx8strqu01nlnm01462pr2ph",
+    "party 'cmx8strqu01nlnm01462pr2ph' joined",
+    "'a b'cmx8strqu01nlnm01462pr2ph adjacent to a masked span",
   ];
 
   for (const body of corpus) {
@@ -331,5 +414,58 @@ describe("maskAndTokenizeAnnotated", () => {
     const { tokens, raw } = maskAndTokenizeAnnotated({ body });
     expect(tokens).toHaveLength(MAX_TOKENS);
     expect(raw).toHaveLength(MAX_TOKENS);
+  });
+});
+
+describe("selectMiningText", () => {
+  const nodeErrorDump = [
+    "🔥 tRPC error: {",
+    "  path: 'partyRouter.getHistory',",
+    "  code: 'BAD_REQUEST',",
+    "  stack: 'TRPCError: Party not found\\n' +",
+    "    '    at getHistory (/app/src/party.ts:42:11)'",
+    "}",
+  ].join("\n");
+
+  it("fullBody returns the body unchanged", () => {
+    expect(selectMiningText({ body: nodeErrorDump, scope: "fullBody" })).toBe(
+      nodeErrorDump,
+    );
+  });
+
+  it("firstLine mines only the first line of a multi-line body", () => {
+    expect(selectMiningText({ body: nodeErrorDump, scope: "firstLine" })).toBe(
+      "🔥 tRPC error: {",
+    );
+  });
+
+  it("firstLine skips leading blank lines", () => {
+    expect(
+      selectMiningText({ body: "\n  \nError: boom\n    at x (a.js:1:1)", scope: "firstLine" }),
+    ).toBe("Error: boom");
+  });
+
+  it("firstLine leaves a single-line body untouched", () => {
+    expect(selectMiningText({ body: "user 42 logged in", scope: "firstLine" })).toBe(
+      "user 42 logged in",
+    );
+  });
+
+  it("firstLine falls back to the full body when line one is only an opener", () => {
+    const json = '{\n  "event": "user.created",\n  "id": 42\n}';
+    expect(selectMiningText({ body: json, scope: "firstLine" })).toBe(json);
+  });
+
+  it("stack traces of different depths mine to the same tokens", () => {
+    const shallow = "Error: boom\n    at a (a.js:1:1)";
+    const deep = "Error: boom\n    at a (a.js:1:1)\n    at b (b.js:2:2)\n    at c (c.js:3:3)";
+    const tokens = (body: string) =>
+      maskAndTokenize({ body: selectMiningText({ body, scope: "firstLine" }) });
+    expect(tokens(shallow)).toEqual(tokens(deep));
+    // Under fullBody the differing depth changes the token count, which the
+    // tree routes on - the fan-out firstLine exists to prevent.
+    expect(maskAndTokenize({ body: shallow }).length).not.toBe(
+      maskAndTokenize({ body: deep }).length,
+    );
   });
 });

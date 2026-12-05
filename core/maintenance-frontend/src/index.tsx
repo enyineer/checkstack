@@ -5,6 +5,7 @@ import {
   createSlotExtension,
   DashboardSlot,
   NavbarRightSlot,
+  NavGroups,
 } from "@checkstack/frontend-api";
 import { CalendarClock, Wrench } from "lucide-react";
 import {
@@ -33,17 +34,23 @@ export default createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
     {
-      // Public, read-gated overview. Anonymous holds `maintenance.read` by
-      // default, so this nav shows logged-out (Item 6). Managing/editing stays
-      // on the separate manage-gated config route below.
+      // The ONE sidebar destination for maintenances. Read-gated, so it shows
+      // logged-out (anonymous holds `maintenance.read` by default, Item 6); the
+      // page itself switches to the management table for users who can manage
+      // (see MaintenancesPage). The manageCapability lets a team-scoped manager
+      // without the read rule reach it too.
       route: maintenanceRoutes.routes.overview,
       load: () =>
-        import("./pages/MaintenanceOverviewPage").then((m) => ({
-          default: m.MaintenanceOverviewPage,
+        import("./pages/MaintenancesPage").then((m) => ({
+          default: m.MaintenancesPage,
         })),
       title: "Maintenances",
       accessRule: maintenanceAccess.maintenance.read,
-      nav: { group: "Reliability", icon: Wrench, isVisible: () => true },
+      manageCapability: {
+        objectType: maintenanceResourceTypes.maintenance,
+        parentType: catalogResourceTypes.system,
+      },
+      nav: { group: NavGroups.response, order: 1, icon: Wrench },
     },
     {
       route: maintenanceRoutes.routes.config,
@@ -51,14 +58,15 @@ export default createFrontendPlugin({
         import("./pages/MaintenanceConfigPage").then((m) => ({
           default: m.MaintenanceConfigPage,
         })),
-      title: "Manage Maintenances",
+      title: "Maintenances",
       accessRule: maintenanceAccess.maintenance.manage,
       // Team-scoped: managing a system unlocks the maintenance surface for it.
       manageCapability: {
         objectType: maintenanceResourceTypes.maintenance,
         parentType: catalogResourceTypes.system,
       },
-      nav: { group: "Reliability", icon: Wrench },
+      // No nav: the Maintenances entry above already lands managers here, and
+      // stays highlighted on this deep-linkable URL (?action=create, etc.).
     },
     {
       route: maintenanceRoutes.routes.systemHistory,

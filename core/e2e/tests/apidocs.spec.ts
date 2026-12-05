@@ -43,7 +43,7 @@ test.describe("API docs", () => {
     });
 
     // All five access filter buttons must be present.
-    await expect(page.getByRole("button", { name: "All" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "All", exact: true })).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Authenticated" }),
     ).toBeVisible();
@@ -63,7 +63,7 @@ test.describe("API docs", () => {
 
     // The default filter shows authenticated + public endpoints. Use "All" to
     // ensure endpoints are visible regardless of seeded data.
-    await page.getByRole("button", { name: "All" }).click();
+    await page.getByRole("button", { name: "All", exact: true }).click();
 
     // Each endpoint card shows a method badge whose DOM text is the raw
     // lowercase verb (e.g. "get"); the uppercasing is CSS-only, so match the
@@ -83,7 +83,7 @@ test.describe("API docs", () => {
       page.getByRole("heading", { name: "Authentication" }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole("button", { name: "All" }).click();
+    await page.getByRole("button", { name: "All", exact: true }).click();
 
     // Find the first endpoint card header by its method badge and click it to
     // expand. Endpoint headers are clickable rows; expanding reveals a
@@ -117,7 +117,7 @@ test.describe("API docs", () => {
     await page.getByRole("button", { name: "Public" }).click();
     await expect(page.locator("body")).not.toContainText("Route not found");
 
-    await page.getByRole("button", { name: "All" }).click();
+    await page.getByRole("button", { name: "All", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Authentication" }),
     ).toBeVisible();

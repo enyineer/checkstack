@@ -287,7 +287,7 @@ test.describe("incidents", () => {
     await page.goto("/incident/config", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Incident Management" }),
+      page.getByRole("heading", { name: "Incidents", exact: true }),
     ).toBeVisible();
 
     // Resolved incidents are filtered out by default. Scope to OUR namespaced

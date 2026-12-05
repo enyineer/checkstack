@@ -3,6 +3,7 @@ import { buildHealthCheckAutomationResolvers } from "./automation-options-resolv
 import {
   createFrontendPlugin,
   createSlotExtension,
+  NavGroups,
 } from "@checkstack/frontend-api";
 import { Activity } from "lucide-react";
 import { SystemHealthCheckAssignment } from "./components/SystemHealthCheckAssignment";
@@ -79,7 +80,8 @@ export default createFrontendPlugin({
         parentType: catalogResourceTypes.system,
       },
       nav: {
-        group: "Reliability",
+        group: NavGroups.monitoring,
+        order: 1,
         icon: Activity,
         // Visible to read-only users (the page itself still gates on manage).
         accessRule: healthCheckAccess.configuration.read,

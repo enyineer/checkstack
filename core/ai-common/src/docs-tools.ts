@@ -77,6 +77,11 @@ export type ListDocsOutput = z.infer<typeof ListDocsOutputSchema>;
 
 export const GetDocInputSchema = z.object({
   slug: z.string().min(1),
+  /**
+   * Character offset into the page content to read from. Omit for the start;
+   * pass a previous result's `nextOffset` to continue a long page.
+   */
+  offset: z.number().int().min(0).optional(),
 });
 export type GetDocInput = z.infer<typeof GetDocInputSchema>;
 
@@ -84,9 +89,19 @@ export const GetDocOutputSchema = z.object({
   slug: z.string(),
   title: z.string(),
   description: z.string().optional(),
-  /** Full page content (markdown, frontmatter stripped), bounded; see §3.4. */
+  /**
+   * One chunk of the page content (markdown, frontmatter stripped), starting at
+   * `offset`. A page longer than one tool result is returned in chunks; see
+   * `nextOffset`.
+   */
   content: z.string(),
-  /** True when content was truncated to the size budget. */
+  /** The character offset of `content` within the full page content. */
+  offset: z.number().int().min(0),
+  /** Present when more content follows: call again with this `offset`. */
+  nextOffset: z.number().int().min(0).optional(),
+  /** Length of the full page content in characters. */
+  totalChars: z.number().int().min(0),
+  /** True when the indexed page itself was cut at the docs-index size cap. */
   truncated: z.boolean(),
 });
 export type GetDocOutput = z.infer<typeof GetDocOutputSchema>;

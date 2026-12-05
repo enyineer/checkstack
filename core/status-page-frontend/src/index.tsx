@@ -1,4 +1,4 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
 import { MonitorCheck } from "lucide-react";
 import {
   pluginMetadata,
@@ -36,7 +36,7 @@ export default createFrontendPlugin({
         })),
       title: "Status pages",
       accessRule: statusPageAccess.page.read,
-      nav: { group: "Workspace", icon: MonitorCheck, label: "Status pages" },
+      nav: { group: NavGroups.response, order: 2, icon: MonitorCheck, label: "Status pages" },
     },
     {
       route: statusPageRoutes.routes.builder,

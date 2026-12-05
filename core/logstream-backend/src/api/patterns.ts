@@ -21,6 +21,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   bandFromSeverityNumber,
+  LogStreamConfigSchema,
   type CreatePattern,
   type DeletePattern,
   type SetPatternHidden,
@@ -40,12 +41,19 @@ import * as schema from "../schema";
 import {
   logEvents,
   logPatterns,
+  logStreams,
   logPatternBuckets,
   logPatternHourly,
   logPatternVariableBuckets,
   logPatternVariableHourly,
 } from "../schema";
-import { WILDCARD, MAX_TOKENS, maskAndTokenize } from "../drain/masking";
+import {
+  WILDCARD,
+  MAX_TOKENS,
+  maskAndTokenize,
+  selectMiningText,
+  type MiningScope,
+} from "../drain/masking";
 // The single source of truth for user-pattern matching (shared with the Drain
 // core, so classification and this dry-run preview agree by construction).
 import {
@@ -171,6 +179,19 @@ export function createPatternOperations({
         `logstream: failed to broadcast pattern change (${payload.action}): ${String(error)}`,
       );
     }
+  }
+
+  /**
+   * The stream's `patternMiningScope`, so previews mask exactly the portion of
+   * a body that ingest mines. A missing stream reads as the schema default.
+   */
+  async function miningScopeFor(streamId: string): Promise<MiningScope> {
+    const [row] = await db
+      .select({ config: logStreams.config })
+      .from(logStreams)
+      .where(eq(logStreams.id, streamId))
+      .limit(1);
+    return LogStreamConfigSchema.parse(row?.config ?? {}).patternMiningScope;
   }
 
   return {
@@ -422,6 +443,7 @@ export function createPatternOperations({
 
     async testPattern({ streamId, template, sampleLimit }) {
       const templateTokens = templateToTokens(template);
+      const scope = await miningScopeFor(streamId);
       const rows = await db
         .select({ id: logEvents.id, body: logEvents.body })
         .from(logEvents)
@@ -434,7 +456,9 @@ export function createPatternOperations({
       for (const row of rows) {
         // Mask+tokenize the raw line the SAME way ingest does before matching,
         // so the dry-run mirrors real classification.
-        const lineTokens = maskAndTokenize({ body: row.body });
+        const lineTokens = maskAndTokenize({
+          body: selectMiningText({ body: row.body, scope }),
+        });
         if (!matchesTemplate({ templateTokens, lineTokens })) continue;
         matchCount += 1;
         if (samples.length < 3) {
@@ -444,12 +468,15 @@ export function createPatternOperations({
       return { matchCount, samples };
     },
 
-    maskLine({ body }) {
-      // Pure masker call (streamId is only for RLAC gating): the builder seeds
-      // its chips from the SAME masked-token space ingest classifies in.
-      return Promise.resolve({
-        template: maskAndTokenize({ body }).join(" "),
-      });
+    async maskLine({ streamId, body }) {
+      // The builder seeds its chips from the SAME masked-token space ingest
+      // classifies in - including the stream's mining scope.
+      const scope = await miningScopeFor(streamId);
+      return {
+        template: maskAndTokenize({
+          body: selectMiningText({ body, scope }),
+        }).join(" "),
+      };
     },
 
     async listPatternVariables({ streamId, patternId }) {

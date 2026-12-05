@@ -1,4 +1,4 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
 import {
   gitopsRoutes,
   pluginMetadata,
@@ -15,7 +15,8 @@ export const gitopsPlugin = createFrontendPlugin({
       load: () => import("./pages/GitOpsPage").then((m) => ({ default: m.GitOpsPage })),
       accessRule: gitopsAccess.provider.read,
       nav: {
-        group: "Platform",
+        group: NavGroups.platform,
+        order: 2,
         icon: GitBranch,
         label: "GitOps",
       },
@@ -28,7 +29,8 @@ export const gitopsPlugin = createFrontendPlugin({
         })),
       accessRule: gitopsAccess.kinds.read,
       nav: {
-        group: "Documentation",
+        group: NavGroups.developer,
+        order: 3,
         icon: Blocks,
         label: "Kind Registry",
       },

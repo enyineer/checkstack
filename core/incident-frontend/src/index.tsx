@@ -4,6 +4,7 @@ import {
   createFrontendPlugin,
   createSlotExtension,
   NavbarRightSlot,
+  NavGroups,
 } from "@checkstack/frontend-api";
 import {
   incidentRoutes,
@@ -32,20 +33,26 @@ export default createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
     {
-      // Public, read-gated overview. Anonymous holds `incident.read` by default,
-      // so this nav shows logged-out (Item 6). Managing/editing stays on the
-      // separate manage-gated config route below.
+      // The ONE sidebar destination for incidents. Read-gated, so it shows
+      // logged-out (anonymous holds `incident.read` by default, Item 6); the
+      // page itself switches to the management table for users who can manage
+      // (see IncidentsPage). The manageCapability lets a team-scoped manager
+      // without the read rule reach it too.
       route: incidentRoutes.routes.overview,
       load: () =>
-        import("./pages/IncidentOverviewPage").then((m) => ({
-          default: m.IncidentOverviewPage,
+        import("./pages/IncidentsPage").then((m) => ({
+          default: m.IncidentsPage,
         })),
       title: "Incidents",
       accessRule: incidentAccess.incident.read,
+      manageCapability: {
+        objectType: incidentResourceTypes.incident,
+        parentType: catalogResourceTypes.system,
+      },
       nav: {
-        group: "Reliability",
+        group: NavGroups.response,
+        order: 0,
         icon: AlertTriangle,
-        isVisible: () => true,
       },
     },
     {
@@ -54,17 +61,15 @@ export default createFrontendPlugin({
         import("./pages/IncidentConfigPage").then((m) => ({
           default: m.IncidentConfigPage,
         })),
-      title: "Manage Incidents",
+      title: "Incidents",
       accessRule: incidentAccess.incident.manage,
       // Team-scoped: managing a system unlocks the incidents surface for it.
       manageCapability: {
         objectType: incidentResourceTypes.incident,
         parentType: catalogResourceTypes.system,
       },
-      nav: {
-        group: "Reliability",
-        icon: AlertTriangle,
-      },
+      // No nav: the Incidents entry above already lands managers here, and
+      // stays highlighted on this deep-linkable URL (?action=create, etc.).
     },
     {
       route: incidentRoutes.routes.detail,

@@ -18,6 +18,62 @@ import {
 import { DOCS_INDEX, type DocsIndexEntry } from "../generated/docs-index";
 import { rankDocs, isStrongTopHit, type RankedDocHit } from "./rank-docs";
 import type { RegisteredAiTool } from "../tool-registry";
+import { MAX_TOOL_RESULT_CHARS } from "../chat/result-clamp.logic";
+
+/**
+ * Hard cap on one `getDoc` result's SERIALIZED size. It must stay under the
+ * transport clamp ({@link MAX_TOOL_RESULT_CHARS}): a clamped result is replaced
+ * by a truncation envelope, and the MCP server then (correctly) omits
+ * `structuredContent`, which strict MCP clients reject for a tool that
+ * advertises an `outputSchema` ("has an output schema but did not return
+ * structured content"). That broke every page over ~12k chars of JSON, e.g.
+ * `user-guide/concepts/log-streams`. Long pages are paged instead, with
+ * headroom for the JSON envelope.
+ */
+export const GET_DOC_RESULT_MAX_CHARS = MAX_TOOL_RESULT_CHARS - 2000;
+
+/** A lone UTF-16 high surrogate (the first half of a split pair). */
+const HIGH_SURROGATE = /^[\uD800-\uDBFF]$/;
+
+/**
+ * Cut one chunk of `content` starting at `offset` such that `measure(chunk)`
+ * (the serialized size of the whole result carrying it) stays within
+ * `maxChars`. Prefers to end on a line break so markdown is not split
+ * mid-line, and never splits a UTF-16 surrogate pair. Always makes progress
+ * (at least one character) so paging terminates.
+ */
+export function cutDocChunk({
+  content,
+  offset,
+  maxChars,
+  measure,
+}: {
+  content: string;
+  offset: number;
+  maxChars: number;
+  measure: (chunk: string) => number;
+}): { chunk: string; end: number } {
+  if (measure(content.slice(offset)) <= maxChars) {
+    return { chunk: content.slice(offset), end: content.length };
+  }
+  // Largest `end` whose chunk fits (serialized size grows with `end`).
+  let lo = offset + 1;
+  let hi = content.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (measure(content.slice(offset, mid)) <= maxChars) lo = mid;
+    else hi = mid - 1;
+  }
+  let end = lo;
+  // Snap back to the last line break if that keeps at least half the chunk.
+  const newline = content.lastIndexOf("\n", end - 1);
+  if (newline >= offset && newline + 1 - offset >= (end - offset) / 2) {
+    end = newline + 1;
+  }
+  // Never leave a high surrogate dangling at the end of a chunk.
+  if (end - 1 > offset && HIGH_SURROGATE.test(content[end - 1] ?? "")) end -= 1;
+  return { chunk: content.slice(offset, end), end };
+}
 
 /** The first slug segment is the page's top-level section (""=root landing). */
 function sectionOf(slug: string): string {
@@ -142,9 +198,10 @@ export function createListDocsTool({
 }
 
 /**
- * Builds `ai.getDoc`: returns one documentation page's full (frontmatter-
- * stripped, byte-capped) content by slug. An unknown slug yields a clear error
- * the model can recover from (it can re-`searchDocs`).
+ * Builds `ai.getDoc`: returns one documentation page's (frontmatter-stripped,
+ * byte-capped) content by slug, paged so that every result fits within
+ * {@link GET_DOC_RESULT_MAX_CHARS}. An unknown slug yields a clear error the
+ * model can recover from (it can re-`searchDocs`).
  */
 export function createGetDocTool({
   index = DOCS_INDEX,
@@ -159,7 +216,8 @@ export function createGetDocTool({
       "result (for example \"user-guide/concepts/health-checks\"); a slug " +
       "guessed from the topic name will not resolve. Use this after " +
       "{{tool:ai.searchDocs}} or {{tool:ai.listDocs}} to ground an answer in " +
-      "the page's actual content.",
+      "the page's actual content. A long page comes back in chunks: when the " +
+      "result has a nextOffset, call again with that offset to read the rest.",
     effect: "read",
     core: true,
     input: GetDocInputSchema,
@@ -190,12 +248,39 @@ export function createGetDocTool({
             "this.",
         );
       }
-      return {
+      const offset = input.offset ?? 0;
+      if (offset > entry.content.length) {
+        throw new Error(
+          `Offset ${offset} is past the end of "${entry.slug}" ` +
+            `(${entry.content.length} characters). Use a nextOffset from a ` +
+            "previous getDoc result, or omit offset to read from the start.",
+        );
+      }
+      const base = {
         slug: entry.slug,
         title: entry.title,
         ...(entry.description ? { description: entry.description } : {}),
-        content: entry.content,
+        offset,
+        totalChars: entry.content.length,
         truncated: entry.truncated,
+      };
+      // Measure with a nextOffset present (the larger shape) so the final
+      // result is never over budget whichever shape it ends up as.
+      const { chunk, end } = cutDocChunk({
+        content: entry.content,
+        offset,
+        maxChars: GET_DOC_RESULT_MAX_CHARS,
+        measure: (candidate) =>
+          JSON.stringify({
+            ...base,
+            content: candidate,
+            nextOffset: entry.content.length,
+          }).length,
+      });
+      return {
+        ...base,
+        content: chunk,
+        ...(end < entry.content.length ? { nextOffset: end } : {}),
       };
     },
   };

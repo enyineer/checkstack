@@ -156,6 +156,7 @@ export async function prepareFlush({
       body: line.body,
       severityNumber: line.severityNumber,
       at: line.ts,
+      miningScope: config.patternMiningScope,
     });
     const bucketStart = floorToMinute(line.ts);
     const minuteEpoch = Math.floor(bucketStart.getTime() / 60_000);

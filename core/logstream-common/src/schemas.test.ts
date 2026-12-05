@@ -23,6 +23,7 @@ describe("LogStreamConfigSchema defaults", () => {
       maxRawPerMinute: 600,
       maxLineBytes: 32_768,
       softRateLimitPerMinute: 60_000,
+      patternMiningScope: "firstLine",
     });
   });
 
