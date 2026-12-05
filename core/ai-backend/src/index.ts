@@ -17,7 +17,7 @@ import type { IntegrationProvider } from "@checkstack/integration-backend";
 import type { OpenAiCompatibleConnection } from "@checkstack/ai-common";
 import {
   aiToolExtensionPoint,
-  aiToolProjectionExtensionPoint,
+  aiGuidanceExtensionPoint,
   aiSkillExtensionPoint,
   systemSignalsExtensionPoint,
 } from "./extension-points";
@@ -28,9 +28,18 @@ import { builtinAiSkills } from "./builtin-skills";
 import { createAiToolRegistry } from "./tool-registry";
 import { createAiToolResolver } from "./resolver";
 import {
+  createGuidanceExtensionPoint,
   createRegistryExtensionPoints,
   createSystemSignalsExtensionPoint,
 } from "./registry-wiring";
+import { createGuidanceRegistry } from "./guidance";
+import { createContractToolSync } from "./contract-tools";
+import type { ContractToolSync } from "./contract-tools";
+import {
+  createBearerToolExecutor,
+  createPrincipalRpcClients,
+} from "./tool-executor";
+import { createFindToolsTool } from "./tools/find-tools";
 import { buildCompositeTools } from "./tools/composite-tools";
 import { createSystemIssuesTool } from "./tools/system-issues";
 import { createOpenAiCompatibleProvider } from "./openai-provider";
@@ -39,9 +48,9 @@ import {
   buildMcpResourceMetadataUrl,
   createMcpRequestHandler,
 } from "./mcp/server";
-import type { McpExecutableTool } from "./mcp/server";
-import { createMcpToolInvoker } from "./mcp/tool-invoker";
-import { createMcpConnectionRegistry } from "./mcp/connection-registry";
+import { createProposeApplyMutator } from "./mcp/mutator";
+import { DOCS_INDEX } from "./generated/docs-index";
+import { AuthApi } from "@checkstack/auth-common";
 import { createAiToolCallStore } from "./propose-apply/store";
 import { hashToolArgs } from "./propose-apply/args-hash";
 import { createProposeApplyService } from "./propose-apply/service";
@@ -51,12 +60,8 @@ import { createAiMemoryStore } from "./memory-store";
 import { createMemoryTools } from "./tools/memory-tools";
 import { createSystemAccessResolver } from "./system-signals-contributor";
 import { createChatService } from "./chat/chat-service";
-import type {
-  ChatConnectionResolver,
-  ChatService,
-} from "./chat/chat-service";
+import type { ChatConnectionResolver } from "./chat/chat-service";
 import { createChatRequestHandler } from "./chat/chat-handler";
-import { createChatReadInvoker } from "./chat/read-invoker";
 import { enforceToolBudget } from "./rate-limit/tool-budget";
 import { OpenAiCompatibleConnectionSchema } from "./openai-provider";
 import * as schema from "./schema";
@@ -89,8 +94,13 @@ export default createBackendPlugin({
 
     env.registerAccessRules(aiAccessRules);
 
-    const { toolExtensionPoint, projectionExtensionPoint, exposedProjections } =
-      createRegistryExtensionPoints({ registry });
+    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
+
+    // Domain prompt sections contributed by the plugins that own each domain.
+    // Placeholders and tool references resolve against the live registry.
+    const guidance = createGuidanceRegistry({
+      resolveName: (name) => registry.resolveName(name),
+    });
 
     // System-signals contributors: each plugin that owns a kind of problem state
     // registers ONE contributor from its OWN init; the `system.issues` composite
@@ -101,12 +111,13 @@ export default createBackendPlugin({
 
     // Path 1 — hand-authored composite tools.
     env.registerExtensionPoint(aiToolExtensionPoint, toolExtensionPoint);
-    // Path 2 — opt-in projection of an existing oRPC procedure. Plugins call
-    // `expose(...)` from their OWN init; ai-backend collects the routing in
-    // afterPluginsReady (below) without importing any plugin's `*-common`.
+    // Contract-projected tools need no extension point: every procedure whose
+    // contract declares `ai` exposure is projected from the live contract map in
+    // afterPluginsReady (see `contractSync` below), so ai-backend imports no
+    // plugin's `*-common`.
     env.registerExtensionPoint(
-      aiToolProjectionExtensionPoint,
-      projectionExtensionPoint,
+      aiGuidanceExtensionPoint,
+      createGuidanceExtensionPoint({ guidance }),
     );
     env.registerExtensionPoint(systemSignalsExtensionPoint, systemSignalsExt);
 
@@ -122,17 +133,10 @@ export default createBackendPlugin({
       skillRegistry.register(skill, pluginMetadata);
     }
 
-    // Live MCP connection registry — the ONE allowed pod-local thing
-    // (declareNonReactiveState({ reason: "bookkeeping" }), decision 9). Created
-    // in register() and reused by the HTTP handler; never a source of truth.
-    const mcpConnections = createMcpConnectionRegistry();
-
-    // Shared, register-scope refs so BOTH init (which builds the MCP + chat
-    // handlers) and afterPluginsReady (which fills routing once every plugin has
-    // exposed its projections) reach the same instances. mcpExecutableTools is
-    // the SAME array the MCP handler holds (it reads it lazily on first request).
-    const mcpExecutableTools: McpExecutableTool[] = [];
-    let chatService: ChatService | undefined;
+    // Shared, register-scope ref so BOTH init (which builds the contract sync
+    // from the contract registry) and afterPluginsReady (which runs it once every
+    // plugin has registered its router) reach the same instance.
+    let contractSync: ContractToolSync | undefined;
 
     env.registerInit({
       schema,
@@ -142,14 +146,23 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         auth: coreServices.auth,
         eventBus: coreServices.eventBus,
+        contractRegistry: coreServices.contractRegistry,
       },
-      init: async ({ logger, database, rpc, rpcClient, auth, eventBus }) => {
+      init: async ({
+        logger,
+        database,
+        rpc,
+        rpcClient,
+        auth,
+        eventBus,
+        contractRegistry,
+      }) => {
         logger.debug("🔌 Initializing AI Backend...");
 
         const db = database as SafeDatabase<typeof schema>;
 
         // Loopback base URL for the user-scoped RPC clients (chat + router
-        // propose/apply) and the MCP/read invokers: they re-enter `/api` as the
+        // propose/apply) and the MCP executor: they re-enter `/api` as the
         // ORIGINATING user so handler authz + per-resource/team scope apply.
         const internalUrl = process.env.INTERNAL_URL || "http://localhost:3000";
 
@@ -242,6 +255,28 @@ export default createBackendPlugin({
           pluginMetadata,
         );
 
+        // Tool discovery: only core tools are offered to chat / headless agents
+        // at first; `ai.findTools` ranks the principal's allowed tools by keyword
+        // and the loops activate what it returns. It lists exactly what the
+        // resolver allows on the calling transport, so it can never disclose a
+        // tool the principal may not call.
+        toolExt.registerTool(
+          createFindToolsTool({
+            getCandidates: ({ principal, transport }) =>
+              resolver.resolveTools(principal, { transport }),
+          }),
+          pluginMetadata,
+        );
+
+        // Projects every procedure with `ai` exposure into the registry. Run in
+        // afterPluginsReady (all routers registered) and again whenever the
+        // contract map changes (runtime plugin install / removal).
+        contractSync = createContractToolSync({
+          registry,
+          getContracts: () => contractRegistry.getContracts(),
+          logger,
+        });
+
         // Operator-memory tools (searchMemory / saveMemory / deleteMemory).
         // Same extension point; offered to chat and (read + mutate only, the
         // runner filters `destructive`) the automation agent.
@@ -265,13 +300,6 @@ export default createBackendPlugin({
           }) as IntegrationProvider<unknown>,
           pluginMetadata,
         );
-
-        // Read-only PROJECTIONS are exposed by their OWNING plugins (incident /
-        // healthcheck / anomaly) via aiToolProjectionExtensionPoint from their
-        // own init. ai-backend collects their routing in afterPluginsReady once
-        // every plugin has registered (see below) - it imports no plugin commons.
-        // `mcpExecutableTools` (register-scope) is filled there; the MCP handler
-        // created below holds this same array and reads it lazily on first call.
 
         // Expose the AI introspection + propose/apply + conversation contract.
         rpc.registerRouter(
@@ -300,17 +328,31 @@ export default createBackendPlugin({
           await enforceToolBudget({ db, principal });
         };
 
-        // Mount the read-only Streamable-HTTP MCP endpoint at /api/ai/mcp.
+        // Mount the stateless Streamable-HTTP MCP endpoint at /api/ai/mcp.
         // Authn: the bearer OAuth token resolves to a narrowed principal via
         // the platform auth strategy; tools/call re-enters the live router so
         // handler authz holds. The endpoint is always mounted; whether a token
         // can be MINTED is gated by the auth-backend MCP/OAuth enable toggle.
         const mcpHandler = createMcpRequestHandler({
-          tools: mcpExecutableTools,
+          registry,
           resolver,
-          invoker: createMcpToolInvoker({ internalUrl }),
+          executor: createBearerToolExecutor({ resolver, internalUrl }),
           auth,
-          connections: mcpConnections,
+          mutator: createProposeApplyMutator({
+            proposeApply,
+            clients: createPrincipalRpcClients({ internalUrl }),
+          }),
+          // The admin cap on write tools lives in auth-backend's shared config.
+          getWriteToolsPolicy: async () => {
+            const { writeTools } = await rpcClient
+              .forPlugin(AuthApi)
+              .getMcpWriteToolsPolicy();
+            return writeTools;
+          },
+          getGuidanceSections: ({ principalTools }) =>
+            guidance.buildGuidanceSections({ principalTools }),
+          listSkills: () => skillResolver.list("chat"),
+          docs: DOCS_INDEX,
           enforceBudget,
           resourceMetadataUrl: process.env.BASE_URL
             ? buildMcpResourceMetadataUrl({ baseUrl: process.env.BASE_URL })
@@ -357,17 +399,7 @@ export default createBackendPlugin({
             resolver,
             resolveConnection: (connectionId) =>
               chatConnectionResolver.resolve({ connectionId }),
-            // Projected read tools route through the live router as the
-            // principal. `exposedProjections` is populated in afterPluginsReady,
-            // before any agent task can run, so this lookup is live at call time.
-            getProjectionRoute: (toolName) => {
-              const route = exposedProjections.find(
-                (r) => r.toolName === toolName,
-              );
-              return route
-                ? { pluginId: route.pluginId, procedureKey: route.procedureKey }
-                : undefined;
-            },
+            guidance,
             // Audit every AI-action tool call into the durable AI tool-call log
             // under the `automation` transport (best-effort).
             recordToolCall: async ({
@@ -408,7 +440,7 @@ export default createBackendPlugin({
             },
           }),
         );
-        chatService = createChatService({
+        const chatService = createChatService({
           resolver,
           proposeApply,
           conversations,
@@ -416,7 +448,7 @@ export default createBackendPlugin({
           systemAccessResolver,
           skillResolver,
           connections: chatConnectionResolver,
-          readInvoker: createChatReadInvoker({ internalUrl }),
+          guidance,
           recordExecuted: async ({
             principal,
             conversationId,
@@ -435,8 +467,6 @@ export default createBackendPlugin({
           logger,
           internalUrl,
         });
-        // Read-tool routing for the chat loop is seeded in afterPluginsReady
-        // (below), once every plugin has exposed its read projections.
         rpc.registerHttpHandler(
           createChatRequestHandler({ chatService, auth }),
           "/chat",
@@ -463,32 +493,30 @@ export default createBackendPlugin({
           `🤖 AI Backend init complete with ${registry.getTools().length} tools; MCP endpoint at /api/ai/mcp`,
         );
       },
-      // Phase 3: every plugin has now run init, so all read projections have been
-      // exposed via aiToolProjectionExtensionPoint. Collect their routing into
-      // the shared `mcpExecutableTools` array (read lazily by the MCP handler on
-      // first request) and seed the chat loop's read-tool routing. This is the
-      // ONLY place ai-backend learns which plugins projected read tools - it
-      // never imports a plugin's `*-common`.
-      afterPluginsReady: async ({ logger }) => {
-        for (const route of exposedProjections) {
-          const tool = registry.getTool(route.toolName);
-          if (!tool) continue;
-          mcpExecutableTools.push({
-            tool,
-            pluginId: route.pluginId,
-            procedureKey: route.procedureKey,
-          });
-          if (tool.effect === "read") {
-            chatService?.readRouting.set(tool.name, {
-              pluginId: route.pluginId,
-              procedureKey: route.procedureKey,
-              projectResult: route.projectResult,
-            });
+      // Every plugin has now run init and registered its router, so the contract
+      // map is complete: project every procedure with `ai` exposure into the
+      // registry, then validate the guidance sections against the full tool set.
+      // Later contract changes (a plugin installed or removed at runtime)
+      // re-run the same reconciliation.
+      afterPluginsReady: async ({ logger, contractRegistry }) => {
+        const reconcile = (): void => {
+          const report = contractSync?.sync();
+          // Production behaviour is to LOG a broken guidance section (the
+          // contributing plugin's tests assert it); a bad section must never
+          // take the platform down.
+          for (const problem of guidance.validate()) {
+            logger.error(
+              `[ai-backend] guidance section ${problem.sectionId} has an ${problem.kind}: "${problem.reference}"`,
+            );
           }
-        }
-        logger.debug(
-          `🤖 AI Backend wired ${mcpExecutableTools.length} projected read tool(s) from plugins: ${mcpExecutableTools.map((t) => t.tool.name).join(", ") || "(none)"}`,
-        );
+          if (report) {
+            logger.debug(
+              `AI Backend projected ${report.registered.length} tool(s) from plugin contracts (${registry.getTools().length} total)`,
+            );
+          }
+        };
+        reconcile();
+        contractRegistry.onChange(reconcile);
       },
     });
   },
@@ -497,14 +525,14 @@ export default createBackendPlugin({
 // ─── Re-exports (public backend surface) ────────────────────────────────
 export {
   aiToolExtensionPoint,
-  aiToolProjectionExtensionPoint,
+  aiGuidanceExtensionPoint,
   aiSkillExtensionPoint,
   systemSignalsExtensionPoint,
   principalGrantedRuleIds,
 } from "./extension-points";
 export type {
   AiToolExtensionPoint,
-  AiToolProjectionExtensionPoint,
+  AiGuidanceExtensionPoint,
   AiSkillExtensionPoint,
   SystemSignalsExtensionPoint,
   SystemSignalsContributor,
@@ -540,9 +568,39 @@ export {
 } from "./resolver";
 export {
   buildProjectedTool,
-  deferredProjectionExecute,
-  type ProjectToolInput,
+  collectContractExposures,
+  type AiToolExposure,
+  type ProjectedToolSpec,
 } from "./projection";
+export {
+  createContractToolSync,
+  type ContractToolSync,
+  type ContractToolSyncReport,
+} from "./contract-tools";
+export {
+  executeTool,
+  createBearerToolExecutor,
+  createPrincipalRpcClients,
+  ToolExecutionError,
+  type ExecuteToolArgs,
+  type ToolExecutionResult,
+  type ToolExecutionErrorCode,
+  type PrincipalRpcClients,
+} from "./tool-executor";
+export { validateToolInput, type ToolInputValidation } from "./tool-input";
+export {
+  createGuidanceRegistry,
+  renderGuidanceSections,
+  type AiGuidanceSection,
+  type GuidanceRegistry,
+  type GuidanceProblem,
+  type ResolvedGuidanceSection,
+} from "./guidance";
+export {
+  createFindToolsTool,
+  FIND_TOOLS_TOOL_NAME,
+} from "./tools/find-tools";
+export { rankTools } from "./tools/rank-tools";
 export {
   createAgentRunner,
   aiAgentRunnerRef,

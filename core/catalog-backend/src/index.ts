@@ -6,8 +6,6 @@ import { coreServices } from "@checkstack/backend-api";
 import { inArray, ilike } from "drizzle-orm";
 import {
   aiToolExtensionPoint,
-  aiToolProjectionExtensionPoint,
-  deferredProjectionExecute,
 } from "@checkstack/ai-backend";
 import { buildCatalogAiTools } from "./ai/register-ai-tools";
 import {
@@ -552,46 +550,6 @@ export default createBackendPlugin({
         for (const tool of buildCatalogAiTools()) {
           aiToolExt.registerTool(tool, pluginMetadata);
         }
-
-        // Expose this plugin's OWN read-only AI projections of the existing
-        // `getSystems` / `getGroups` queries via aiToolProjectionExtensionPoint
-        // - owned here, not in ai-backend. The projected read tools are routed
-        // by the transport (MCP / chat) AS the principal, so the procedures'
-        // own contract access rules gate them; `deferredProjectionExecute` is
-        // the fail-closed net if a transport ever forgot to route.
-        const aiProjectionExt = env.getExtensionPoint(
-          aiToolProjectionExtensionPoint,
-        );
-        aiProjectionExt.expose({
-          procedure: catalogContract.getSystems,
-          sourcePluginMetadata: pluginMetadata,
-          procedureKey: "getSystems",
-          name: "catalog.listSystems",
-          description:
-            "List all systems (services/resources) with their ids and names. Read-only. Use this to resolve a system name to its id.",
-          effect: "read",
-          execute: deferredProjectionExecute,
-        });
-        aiProjectionExt.expose({
-          procedure: catalogContract.getGroups,
-          sourcePluginMetadata: pluginMetadata,
-          procedureKey: "getGroups",
-          name: "catalog.listGroups",
-          description:
-            "List all system groups with ids and names. Read-only.",
-          effect: "read",
-          execute: deferredProjectionExecute,
-        });
-        aiProjectionExt.expose({
-          procedure: catalogContract.listEnvironments,
-          sourcePluginMetadata: pluginMetadata,
-          procedureKey: "listEnvironments",
-          name: "catalog.listEnvironments",
-          description:
-            "List all environments (e.g. production, staging) with their ids and names. Read-only. Use this to resolve an environment name to its id before calling catalog.setSystemEnvironments.",
-          effect: "read",
-          execute: deferredProjectionExecute,
-        });
 
         // Register catalog systems as searchable in the command palette
         registerSearchProvider({

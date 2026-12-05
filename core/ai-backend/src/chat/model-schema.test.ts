@@ -74,6 +74,25 @@ describe("dateSafeModelSchema", () => {
     expect(js.additionalProperties).toBe(false);
   });
 
+  test("renders z.coerce.date() inputs as date-time strings and accepts the string", async () => {
+    const schema = dateSafeModelSchema(
+      z.object({ startDate: z.coerce.date(), endDate: z.coerce.date().optional() }),
+    );
+    const js = (await schema.jsonSchema) as {
+      type: string;
+      properties: Record<string, Record<string, unknown>>;
+    };
+    expect(js.type).toBe("object");
+    expect(js.properties.startDate?.type).toBe("string");
+    expect(js.properties.startDate?.format).toBe("date-time");
+    expect(js.properties.endDate?.format).toBe("date-time");
+    const result = await schema.validate?.({ startDate: "2026-07-01T00:00:00Z" });
+    expect(result?.success).toBe(true);
+    if (result?.success) {
+      expect((result.value as { startDate: Date }).startDate).toBeInstanceOf(Date);
+    }
+  });
+
   test("validator coerces the model's ISO string into a Date", async () => {
     const schema = dateSafeModelSchema(z.object({ at: z.date() }));
     const result = await schema.validate?.({ at: "2026-01-02T03:04:05.000Z" });

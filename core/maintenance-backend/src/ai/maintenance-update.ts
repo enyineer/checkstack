@@ -87,7 +87,7 @@ export function createMaintenanceUpdateTool(): RegisteredAiTool<
   return {
     name: "maintenance.update",
     description:
-      "Update an existing maintenance window by id with a partial body (only provided fields change). Provide startAt/endAt as ISO 8601 timestamps if changing them. Never updates directly; a person must approve unless the conversation is in auto mode. Find the id with the maintenance read tools first.",
+      "Update an existing maintenance window by id with a partial body (only provided fields change). Provide startAt/endAt as ISO 8601 timestamps if changing them. Find the id with the maintenance read tools first.",
     effect: "mutate",
     input: MaintenanceUpdateInputSchema,
     requiredAccessRules: [

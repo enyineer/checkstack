@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createClientDefinition, proc } from "@checkstack/common";
 import { satelliteAccess } from "./access";
+import { projectCreatedSatelliteForModel } from "./ai-projections";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   SatelliteWithStatusSchema,
@@ -15,6 +16,11 @@ import {
 export const satelliteContract = {
   /** List all satellites with computed online/offline status */
   listSatellites: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List satellites (remote probe agents) with region, tags and computed online or offline status.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [satelliteAccess.satellite.read],
@@ -24,6 +30,11 @@ export const satelliteContract = {
 
   /** Get a single satellite by ID */
   getSatellite: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one satellite with its online status. Find ids with {{tool:satellite.listSatellites}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [satelliteAccess.satellite.read],
@@ -37,6 +48,12 @@ export const satelliteContract = {
    * The clientId is the satellite's UUID (satellite.id).
    */
   createSatellite: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a satellite, a remote location that runs health checks. The connection token is redacted from the result; the operator rotates and copies it in the UI. Find existing satellites with {{tool:satellite.listSatellites}}.",
+      projectResult: projectCreatedSatelliteForModel,
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [satelliteAccess.satellite.manage],
@@ -52,6 +69,11 @@ export const satelliteContract = {
 
   /** Delete a satellite by ID */
   deleteSatellite: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete a satellite. Health checks assigned to it stop running from that location. Find ids with {{tool:satellite.listSatellites}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [satelliteAccess.satellite.manage],
@@ -65,6 +87,11 @@ export const satelliteContract = {
    * `rotateSatelliteToken` to issue a new token.
    */
   updateSatellite: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Update a satellite's name, region, tags or offline tolerance. The token is unaffected. Find ids with {{tool:satellite.listSatellites}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [satelliteAccess.satellite.manage],
@@ -91,6 +118,10 @@ export const satelliteContract = {
    * shown once. The previous token is invalidated immediately.
    */
   rotateSatelliteToken: proc({
+    ai: {
+      exclude:
+        "Returns a newly issued plaintext satellite token (shown once) and invalidates the old one; this is credential material and is done in the UI.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [satelliteAccess.satellite.manage],

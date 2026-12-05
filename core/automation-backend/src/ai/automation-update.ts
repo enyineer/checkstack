@@ -90,7 +90,7 @@ export function createAutomationUpdateTool(): RegisteredAiTool<
   return {
     name: "automation.update",
     description:
-      "Update an existing automation by id with a partial body (name, description, group, status, or a new definition). When a definition is provided it is validated like create. Never updates directly; a person must approve unless the conversation is in auto mode. Find the id with the automation read tools first.",
+      "Update an existing automation by id with a partial body (name, description, group, status, or a new definition). When a definition is provided it is validated like create. Find the id with the automation read tools first.",
     effect: "mutate",
     input: UpdateAutomationInputSchema,
     requiredAccessRules: [

@@ -11,6 +11,11 @@ export const themeContract = {
   // Get current user's theme preference
   // User-only - each user reads their own theme
   getTheme: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the current user's theme preference (light, dark or system).",
+    },
     operationType: "query",
     userType: "user",
     access: [],
@@ -23,6 +28,11 @@ export const themeContract = {
   // Set current user's theme preference
   // User-only - each user sets their own theme
   setTheme: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Set the current user's theme preference to light, dark or system.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],

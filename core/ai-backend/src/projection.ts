@@ -1,19 +1,26 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
+import {
+  qualifyAccessRuleId,
+  replaceAiToolPlaceholders,
+} from "@checkstack/common";
 import type {
   AccessRule,
-  PluginMetadata,
+  AiProcedureExposure,
   ProcedureMetadata,
 } from "@checkstack/common";
 import { isContractProcedure } from "@orpc/contract";
 import type { AnyContractProcedure } from "@orpc/contract";
-import type { AuthUser } from "@checkstack/backend-api";
-import type { AiToolEffect } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "./tool-registry";
+import { callPluginProcedure } from "./rpc-call";
+import { validateToolInput } from "./tool-input";
+import { ToolValidationError } from "./propose-apply/validation-error";
+
+/** The `effect` variant of {@link AiProcedureExposure}: a procedure that becomes a tool. */
+export type AiToolExposure = Extract<AiProcedureExposure, { effect: unknown }>;
 
 /**
  * Subset of a contract procedure's `~orpc` def that the projection reads. The
- * full def is typed by oRPC; we only narrow what we touch so the projection
+ * full def is typed by oRPC; only what the projection touches is narrowed so it
  * never depends on undocumented internals.
  */
 interface ProjectableProcedureDef {
@@ -22,123 +29,290 @@ interface ProjectableProcedureDef {
   outputSchema?: z.ZodType<unknown>;
 }
 
+const AiEffectSchema = z.enum(["read", "mutate", "destructive"]);
+const AiTransportsSchema = z.array(z.enum(["chat", "mcp", "automation"]));
+const ProjectResultSchema = z.custom<(output: unknown) => unknown>(
+  (value) => typeof value === "function",
+  "projectResult must be a function",
+);
+
 /**
- * Input to {@link buildProjectedTool}. The `procedure` is an existing oRPC
- * contract procedure whose access rules and input schema are read verbatim —
- * nothing is duplicated (decision 2a).
+ * Runtime validation of a contract's `ai` metadata. The contract type already
+ * constrains it, but the registry walks contracts loaded from runtime-installed
+ * plugins, so the shape is verified (never trusted) before a tool is built.
  */
-export interface ProjectToolInput<TInput = unknown, TOutput = unknown> {
-  /** The contract procedure to project. */
-  procedure: AnyContractProcedure;
-  /**
-   * Plugin metadata that OWNS `procedure`. Used to qualify the procedure's
-   * (unqualified) access rules into the same `<plugin>.<resource>.<level>` IDs
-   * `autoAuthMiddleware` enforces. For a plugin projecting another plugin's
-   * procedure this MUST be the source plugin's metadata, otherwise the gate
-   * would check a wrong rule id.
-   */
-  sourcePluginMetadata: PluginMetadata;
-  /** Model-facing description (procedures often lack good model prose). */
-  description: string;
-  /** Effect classification — REQUIRED, never inferred from operationType. */
-  effect: AiToolEffect;
-  /** Optional override of the derived tool name (else `<sourcePlugin>.<key>`). */
-  name?: string;
-  /**
-   * Procedure key (e.g. "listIncidents"); used to derive the tool name when
-   * `name` is not given.
-   */
+export const AiExposureSchema = z.union([
+  z.object({
+    effect: AiEffectSchema,
+    description: z.string().trim().min(1),
+    name: z.string().min(1).optional(),
+    transports: AiTransportsSchema.optional(),
+    core: z.boolean().optional(),
+    projectResult: ProjectResultSchema.optional(),
+  }),
+  z.object({ exclude: z.string().trim().min(1) }),
+  z.object({ coveredBy: z.string().trim().min(1) }),
+]);
+
+/** One procedure that is projected into a tool. */
+export interface ProjectedToolSpec {
+  pluginId: string;
   procedureKey: string;
-  /** The executor — invokes the underlying procedure for the principal. */
-  execute(args: { input: TInput; principal: AuthUser }): Promise<TOutput>;
-  /** Optional dry-run for mutate / destructive projections (Phase 3). */
-  dryRun?: RegisteredAiTool<TInput, TOutput>["dryRun"];
-  /**
-   * Optional MODEL-FACING result projection (read tools only). The transport
-   * still re-enters the live router as the principal and gets the procedure's
-   * FULL output (so authz + the audit log are unchanged); this maps that output
-   * into a LEANER shape before it enters the model's context window. Use it to
-   * drop fields the model does not need (e.g. ids it merely echoes) so verbose
-   * rows don't blow the context. The UI / RPC callers are unaffected — only the
-   * chat/MCP read-loop applies it. Omit it to send the full output.
-   */
-  projectResult?: (output: TOutput) => unknown;
+  procedure: AnyContractProcedure;
+  exposure: AiToolExposure;
+}
+
+/** A `coveredBy` declaration awaiting validation against the registered tools. */
+export interface CoveredByDeclaration {
+  pluginId: string;
+  procedureKey: string;
+  /** The hand-authored tool name the contract says covers this procedure. */
+  coveredBy: string;
+}
+
+/** A procedure whose `ai` metadata could not be used. */
+export interface InvalidExposure {
+  pluginId: string;
+  procedureKey: string;
+  reason: string;
+}
+
+export interface CollectedExposures {
+  projections: ProjectedToolSpec[];
+  coveredBy: CoveredByDeclaration[];
+  invalid: InvalidExposure[];
+}
+
+/** The tool name a projected procedure registers under (before provider-safe mapping). */
+export function projectedToolName({
+  pluginId,
+  procedureKey,
+  exposure,
+}: {
+  pluginId: string;
+  procedureKey: string;
+  exposure: Pick<AiToolExposure, "name">;
+}): string {
+  return exposure.name ?? `${pluginId}.${procedureKey}`;
 }
 
 /**
- * The `execute` a plugin supplies when EXPOSING a read-only projection. A
- * projected read tool is never run via its own `execute`: the MCP transport and
- * the chat read-loop re-enter the live router AS the principal using the tool's
- * `{ pluginId, procedureKey }` routing (so handler-side authz holds). This is a
- * fail-closed safety net if a transport ever forgot to route - it rejects rather
- * than silently running as a trusted service principal.
+ * Walk every plugin contract and sort each procedure's `ai` metadata into the
+ * three outcomes: projected into a tool, covered by a hand-authored tool, or
+ * invalid (malformed metadata, or exposure declared on a procedure that is never
+ * exposed). `exclude` procedures and procedures without `ai` produce nothing.
  */
-export function deferredProjectionExecute(): Promise<never> {
-  return Promise.reject(
-    new Error(
-      "Projected read tool execution is routed by the transport (MCP / chat), " +
-        "not run via its own execute.",
-    ),
-  );
+export function collectContractExposures({
+  contracts,
+}: {
+  contracts: ReadonlyMap<string, unknown>;
+}): CollectedExposures {
+  const out: CollectedExposures = { projections: [], coveredBy: [], invalid: [] };
+  for (const [pluginId, contract] of contracts) {
+    if (typeof contract !== "object" || contract === null) continue;
+    for (const [procedureKey, procedure] of Object.entries(contract)) {
+      if (!isContractProcedure(procedure)) continue;
+      const meta = (
+        procedure as unknown as { "~orpc": ProjectableProcedureDef }
+      )["~orpc"].meta;
+      const rawAi = (meta as { ai?: unknown } | undefined)?.ai;
+      if (rawAi === undefined) continue;
+
+      const parsed = AiExposureSchema.safeParse(rawAi);
+      if (!parsed.success) {
+        out.invalid.push({
+          pluginId,
+          procedureKey,
+          reason: `malformed ai metadata: ${parsed.error.message}`,
+        });
+        continue;
+      }
+      const exposure = parsed.data;
+      if ("exclude" in exposure) continue;
+      if ("coveredBy" in exposure) {
+        out.coveredBy.push({
+          pluginId,
+          procedureKey,
+          coveredBy: exposure.coveredBy,
+        });
+        continue;
+      }
+      if (meta?.userType === "service" || meta?.userType === "anonymous") {
+        out.invalid.push({
+          pluginId,
+          procedureKey,
+          reason: `a ${meta.userType} procedure is never exposed as a tool`,
+        });
+        continue;
+      }
+      out.projections.push({
+        pluginId,
+        procedureKey,
+        procedure,
+        // The parsed value is the validated copy of the contract's own object.
+        exposure: exposure as AiToolExposure,
+      });
+    }
+  }
+  return out;
 }
 
+/** Name of the single field a wrapped (non-object) procedure input travels in. */
+export const WRAPPED_INPUT_FIELD = "value";
+
 /**
- * Build a {@link RegisteredAiTool} from an existing oRPC contract procedure.
+ * How a procedure's input is exposed to a model.
  *
- * - `requiredAccessRules` is the procedure's `~orpc.meta.access` rules,
- *   qualified against the source plugin id — exactly the IDs the resolver and
- *   `autoAuthMiddleware` compare against `principal.accessRules`.
- * - `input` is the procedure's `~orpc.inputSchema`; a procedure with no input
- *   projects to an empty-object schema.
- * - `effect` is mandatory: this throws if it is omitted (a `mutation`
- *   operationType is NOT the same as a destructive effect).
+ * Providers and MCP require a tool's arguments to be a JSON OBJECT. Most
+ * procedures take an object, but some take a bare string (`deleteRole(id)`) or
+ * nothing at all (`z.void()`), which would serialize as a non-object schema.
+ * Those are wrapped: a bare value travels as `{ value }` and is unwrapped
+ * before the call; a void input becomes an empty object and the call gets
+ * `undefined`. An object input is used as is.
  */
-export function buildProjectedTool<TInput = unknown, TOutput = unknown>(
-  input: ProjectToolInput<TInput, TOutput>,
-): RegisteredAiTool<TInput, TOutput> {
-  const {
-    procedure,
-    sourcePluginMetadata,
-    description,
-    effect,
-    name,
-    procedureKey,
-    execute,
-    dryRun,
-  } = input;
+export type ProjectedInputPlan =
+  | { kind: "object"; schema: z.ZodType<unknown> }
+  | { kind: "wrapped"; schema: z.ZodType<unknown> }
+  | { kind: "void"; schema: z.ZodType<unknown> };
 
+function jsonSchemaType(schema: z.ZodType<unknown>): unknown {
+  try {
+    return (
+      z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as {
+        type?: unknown;
+      }
+    ).type;
+  } catch {
+    return undefined;
+  }
+}
+
+export function planProjectedInput({
+  schema,
+}: {
+  schema: z.ZodType<unknown> | undefined;
+}): ProjectedInputPlan {
+  if (schema === undefined) {
+    return { kind: "void", schema: z.object({}) as z.ZodType<unknown> };
+  }
+  const type = jsonSchemaType(schema);
+  if (type === "object") return { kind: "object", schema };
+  let nothing: unknown;
+  const acceptsNothing = schema.safeParse(nothing).success;
+  if (type === undefined && acceptsNothing) {
+    return { kind: "void", schema: z.object({}) as z.ZodType<unknown> };
+  }
+  return {
+    kind: "wrapped",
+    schema: z.object({
+      [WRAPPED_INPUT_FIELD]: schema.describe(
+        schema.description ??
+          "The single value this operation takes (for example the id).",
+      ),
+    }) as z.ZodType<unknown>,
+  };
+}
+
+/** The value to hand to the procedure for the (already validated) tool input. */
+export function unwrapProjectedInput({
+  plan,
+  input,
+}: {
+  plan: ProjectedInputPlan;
+  input: unknown;
+}): unknown {
+  if (plan.kind === "void") return undefined;
+  if (plan.kind === "wrapped") {
+    return (input as Record<string, unknown> | undefined)?.[
+      WRAPPED_INPUT_FIELD
+    ];
+  }
+  return input;
+}
+
+/** First sentence of a description, for the generic dry-run summary. */
+function firstSentence(description: string): string {
+  const flattened = replaceAiToolPlaceholders({
+    text: description,
+    replace: ({ name }) => name,
+  })
+    .replaceAll(/\s+/g, " ")
+    .trim();
+  const end = flattened.search(/[.!?](\s|$)/);
+  return end === -1 ? flattened : flattened.slice(0, end + 1);
+}
+
+/**
+ * Build a {@link RegisteredAiTool} from a contract procedure and its `ai`
+ * exposure. Nothing is duplicated: the input and output schemas are the
+ * procedure's own zod schemas, and `requiredAccessRules` is its qualified
+ * `meta.access` - the same ids `autoAuthMiddleware` enforces.
+ *
+ * The tool's `execute` re-enters the live router through the USER-SCOPED client
+ * the executor supplies, so handler authz (including team scoping) always
+ * applies. Mutating and destructive tools get a generic `dryRun` that
+ * zod-validates the input and previews the validated payload; a plugin that
+ * wants a richer diff authors a hand-authored tool instead.
+ */
+export function buildProjectedTool({
+  procedure,
+  pluginId,
+  procedureKey,
+  exposure,
+}: {
+  procedure: AnyContractProcedure;
+  pluginId: string;
+  procedureKey: string;
+  exposure: AiToolExposure;
+}): RegisteredAiTool {
   if (!isContractProcedure(procedure)) {
     throw new Error(
-      `Cannot project ${procedureKey}: value is not an oRPC contract procedure.`,
+      `Cannot project ${pluginId}.${procedureKey}: value is not an oRPC contract procedure.`,
     );
   }
-  // `effect` is required by the type, but guard the runtime path for JS callers.
-  if (effect === undefined) {
-    throw new Error(
-      `Cannot project ${procedureKey}: 'effect' is required and is never inferred from the operation type.`,
-    );
-  }
-
-  const def = (procedure as { "~orpc": ProjectableProcedureDef })["~orpc"];
+  const def = (procedure as unknown as { "~orpc": ProjectableProcedureDef })[
+    "~orpc"
+  ];
   const accessRules: AccessRule[] = def.meta?.access ?? [];
   const requiredAccessRules = accessRules.map((rule) =>
-    qualifyAccessRuleId(sourcePluginMetadata, rule),
+    qualifyAccessRuleId({ pluginId }, rule),
   );
+  const plan = planProjectedInput({ schema: def.inputSchema });
+  const input = plan.schema;
 
-  const inputSchema: z.ZodType<TInput> =
-    (def.inputSchema as z.ZodType<TInput> | undefined) ??
-    (z.object({}) as unknown as z.ZodType<TInput>);
-
-  const toolName = name ?? `${sourcePluginMetadata.pluginId}.${procedureKey}`;
-
-  return {
-    name: toolName,
-    description,
-    effect,
-    input: inputSchema,
-    output: def.outputSchema as z.ZodType<TOutput> | undefined,
+  const tool: RegisteredAiTool = {
+    name: projectedToolName({ pluginId, procedureKey, exposure }),
+    description: exposure.description,
+    effect: exposure.effect,
+    input,
+    output: def.outputSchema,
     requiredAccessRules,
-    dryRun,
-    execute,
+    transports: exposure.transports,
+    core: exposure.core,
+    projectResult: exposure.projectResult,
+    execute: ({ input: toolInput, rpcClient }) =>
+      callPluginProcedure({
+        rpcClient,
+        pluginId,
+        procedureKey,
+        input: unwrapProjectedInput({ plan, input: toolInput }),
+      }),
   };
+
+  if (exposure.effect !== "read") {
+    tool.dryRun = ({ input: toolInput }) => {
+      const validated = validateToolInput({ schema: input, input: toolInput });
+      if (!validated.success) {
+        throw new ToolValidationError(
+          `Invalid input for ${pluginId}.${procedureKey}.`,
+          validated.issues,
+        );
+      }
+      return Promise.resolve({
+        summary: firstSentence(exposure.description),
+        payload: validated.data,
+      });
+    };
+  }
+  return tool;
 }

@@ -45,7 +45,7 @@ export function createMaintenanceAddUpdateTool(): RegisteredAiTool<
   return {
     name: "maintenance.addUpdate",
     description:
-      "Post a status update (a message, optionally changing the maintenance status) to an existing maintenance window. Never posts directly; a person must approve unless the conversation is in auto mode. Find the maintenance id with the maintenance read tools first.",
+      "Post a status update (a message, optionally changing the maintenance status) to an existing maintenance window. Find the maintenance id with the maintenance read tools first.",
     effect: "mutate",
     input: AddMaintenanceUpdateInputSchema,
     requiredAccessRules: [

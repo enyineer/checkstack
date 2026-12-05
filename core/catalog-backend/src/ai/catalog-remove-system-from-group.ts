@@ -54,7 +54,7 @@ export function createCatalogRemoveSystemFromGroupTool(): RegisteredAiTool<
   return {
     name: "catalog.removeSystemFromGroup",
     description:
-      "Remove a system from a group by their ids. This only removes the membership; the system and group are kept. Never changes membership directly; a person must approve unless the conversation is in auto mode. Find the ids with the catalog read tools first.",
+      "Remove a system from a group by their ids. This only removes the membership; the system and group are kept. Find the ids with the catalog read tools first.",
     effect: "mutate",
     input: CatalogRemoveSystemFromGroupInputSchema,
     requiredAccessRules: [

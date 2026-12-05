@@ -100,6 +100,10 @@ export type AiMessage = z.infer<typeof AiMessageSchema>;
 
 export const aiContract = {
   listTools: proc({
+    ai: {
+      exclude:
+        "Admin introspection of the tool registry. Agents discover the tools they may call through ai.findTools, which is scoped to the calling principal.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [aiAccess.toolsManage],
@@ -111,6 +115,10 @@ export const aiContract = {
    * by the propose/apply service against the tool's `requiredAccessRules`.
    */
   proposeTool: proc({
+    ai: {
+      exclude:
+        "AI propose/apply mechanism: it turns a tool call into a confirmation card. Tools propose through the executor, not through this endpoint.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.chatUse],
@@ -128,6 +136,10 @@ export const aiContract = {
    * second apply, an expired token, or a tampered nonce is rejected.
    */
   applyTool: proc({
+    ai: {
+      exclude:
+        "AI propose/apply mechanism: it commits a proposal the operator approved. The model never applies its own proposals.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.chatUse],
@@ -146,18 +158,30 @@ export const aiContract = {
    * UX metadata so a chat-only user can pick a provider + model.
    */
   listChatIntegrations: proc({
+    ai: {
+      exclude:
+        "Lists the AI provider connections for the chat UI model picker. An agent already runs on a configured connection and has nothing to choose.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [aiAccess.chatUse],
   }).output(z.object({ integrations: z.array(AiChatIntegrationSchema) })),
 
   listConversations: proc({
+    ai: {
+      exclude:
+        "Chat UI state: the operator's own conversation list. An agent works inside one conversation and does not browse or manage chat history.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [aiAccess.chatUse],
   }).output(z.object({ conversations: z.array(AiConversationSchema) })),
 
   createConversation: proc({
+    ai: {
+      exclude:
+        "Chat UI state: starts a new operator conversation. An agent works inside the conversation it was invoked from.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.chatUse],
@@ -173,6 +197,10 @@ export const aiContract = {
     .output(AiConversationSchema),
 
   getConversation: proc({
+    ai: {
+      exclude:
+        "Chat UI state: returns a persisted transcript, including tool-call parts that are not meant to be fed back to a model as tool output.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [aiAccess.chatUse],
@@ -186,6 +214,10 @@ export const aiContract = {
     ),
 
   updateConversation: proc({
+    ai: {
+      exclude:
+        "Chat UI state: renames a conversation or switches its permission mode. A model must not change the permission mode that governs its own tool calls.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.chatUse],
@@ -207,6 +239,10 @@ export const aiContract = {
    * server-side, gated identically to the other conversation mutations.
    */
   archiveConversation: proc({
+    ai: {
+      exclude:
+        "Chat UI state: archives an operator conversation from the sidebar. Not something an agent does on the operator's behalf.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.chatUse],
@@ -215,6 +251,10 @@ export const aiContract = {
     .output(z.object({ archived: z.boolean() })),
 
   deleteConversation: proc({
+    ai: {
+      exclude:
+        "Chat UI state: removes an operator conversation. Not something an agent does on the operator's behalf.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.chatUse],
@@ -229,6 +269,11 @@ export const aiContract = {
    * system-detail memory card (pass `systemId` to scope to one system).
    */
   listMemories: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the saved memories you can see: your own preferences plus memories about systems you can read, optionally narrowed to one system with systemId. Returns each memory's id, scope, recallHint, content and whether it is always injected into the prompt. Use {{tool:ai.searchMemory}} to recall memories relevant to a topic; use this to review or audit everything that is saved.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [aiAccess.memoryRead],
@@ -241,6 +286,7 @@ export const aiContract = {
    * memory, system-manage for a `system` memory.
    */
   deleteMemory: proc({
+    ai: { coveredBy: "ai.deleteMemory" },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.memoryManage],
@@ -254,6 +300,11 @@ export const aiContract = {
    * initial value; this lets the operator change it. Authorized like delete.
    */
   setMemoryAlwaysInject: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change whether a saved memory is always injected into the system prompt (an always-apply preference such as tone or formatting) or only recalled on demand. Find the memory id with {{tool:ai.listMemories}} or {{tool:ai.searchMemory}}. Needs the same permission as deleting the memory.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.memoryManage],
@@ -269,6 +320,11 @@ export const aiContract = {
    * the Skills settings page.
    */
   listSkills: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the AI skills (reusable prompt templates) you can use: built-in skills plus the global skills operators published. Optionally narrow by target surface. Returns each skill's id, name, description and prompt.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [aiAccess.skillRead],
@@ -278,6 +334,11 @@ export const aiContract = {
 
   /** Publish a new global user skill. Gated by the dedicated create permission. */
   createSkill: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Publish a new global skill, a reusable prompt template that appears in the chat skill picker and the AI analyze action. Check {{tool:ai.listSkills}} first so you do not duplicate an existing one.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.skillCreate],
@@ -287,6 +348,11 @@ export const aiContract = {
 
   /** Edit an existing user skill (author only; builtins are immutable). */
   updateSkill: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Edit a skill you authored, by id. Built-in skills cannot be changed. Find the id with {{tool:ai.listSkills}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.skillManage],
@@ -296,6 +362,11 @@ export const aiContract = {
 
   /** Delete a user skill (author only; builtins cannot be deleted). */
   deleteSkill: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete a skill you authored, by id. This cannot be undone and built-in skills cannot be deleted. Find the id with {{tool:ai.listSkills}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.skillManage],

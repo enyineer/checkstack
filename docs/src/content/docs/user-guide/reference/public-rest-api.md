@@ -67,6 +67,11 @@ Query-string values are always strings on the wire, but the REST surface coerces
 # query string, so this returns resolved incidents too.
 curl "https://your-checkstack-instance.com/rest/incident/listIncidents?includeResolved=true" \
   -H "Authorization: Bearer ck_YOUR_APP_ID_YOUR_SECRET"
+
+# query matches the title (case-insensitive substring) and limit caps the
+# result, newest first. `maintenance/listMaintenances` accepts the same two.
+curl "https://your-checkstack-instance.com/rest/incident/listIncidents?query=database&limit=10" \
+  -H "Authorization: Bearer ck_YOUR_APP_ID_YOUR_SECRET"
 ```
 
 > [!NOTE]
@@ -123,6 +128,9 @@ curl -X POST https://your-checkstack-instance.com/api/catalog/ \
   -H "Content-Type: application/json" \
   -d '{"getSystems": {}}'
 ```
+
+> [!TIP]
+> `catalog` list reads `getSystems`, `getGroups` and `listEnvironments` accept optional `query` (case-insensitive name substring) and `limit` (1-500) inputs, for example `{"getSystems": {"query": "payments", "limit": 5}}`. Omit both to list everything.
 
 ### JavaScript/TypeScript (fetch)
 

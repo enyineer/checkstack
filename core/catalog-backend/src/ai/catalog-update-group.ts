@@ -72,7 +72,7 @@ export function createCatalogUpdateGroupTool(): RegisteredAiTool<
   return {
     name: "catalog.updateGroup",
     description:
-      "Update an existing group by id with a partial body (only provided fields change). Never updates directly; a person must approve unless the conversation is in auto mode. Find the id with the catalog read tools first.",
+      "Update an existing group by id with a partial body (only provided fields change). Find the id with the catalog read tools first.",
     effect: "mutate",
     input: CatalogUpdateGroupInputSchema,
     requiredAccessRules: [

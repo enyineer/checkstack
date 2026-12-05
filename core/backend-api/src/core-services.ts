@@ -19,6 +19,7 @@ import type { ReadinessRegistry } from "./readiness-registry";
 import type { AdvisoryLockService } from "./advisory-lock";
 import type { ResourceResolverRegistry } from "./resource-resolver";
 import type { InstanceRuntime } from "./instance-runtime";
+import type { ContractRegistry } from "./contract-registry";
 
 export * from "./types";
 export * from "./resource-resolver";
@@ -47,6 +48,11 @@ export const coreServices = {
   resourceResolverRegistry: createServiceRef<ResourceResolverRegistry>(
     "core.resourceResolverRegistry",
   ),
+  /**
+   * Live, read-only view of every plugin's contract router, with change
+   * notifications for runtime plugin install/removal.
+   */
+  contractRegistry: createServiceRef<ContractRegistry>("core.contractRegistry"),
   /**
    * Per-source installer registry used by the runtime plugin system.
    * Indexed by `PluginSource["type"]` (npm, tarball, github, catalog).

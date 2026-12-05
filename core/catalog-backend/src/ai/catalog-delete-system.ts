@@ -61,7 +61,7 @@ export function createCatalogDeleteSystemTool(): RegisteredAiTool<
   return {
     name: "catalog.deleteSystem",
     description:
-      "Delete a system by id. DESTRUCTIVE and irreversible - it also removes the system's group memberships and associations. Never deletes directly; a person must approve the confirmation. Find the id with the catalog read tools first.",
+      "Delete a system by id. Destructive and cannot be undone: it also removes the system's group memberships and associations. Find the id with the catalog read tools first.",
     effect: "destructive",
     input: CatalogDeleteSystemInputSchema,
     requiredAccessRules: [

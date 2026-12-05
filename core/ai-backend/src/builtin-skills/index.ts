@@ -1,5 +1,4 @@
 import type { AiSkillDefinitionInput } from "@checkstack/ai-common";
-import { AUTOMATION_BUILDING_INSTRUCTION } from "../chat/system-prompt";
 
 /**
  * Builtin AI skills shipped by ai-backend. Reusable prompt templates surfaced
@@ -35,17 +34,16 @@ export const builtinAiSkills: AiSkillDefinitionInput[] = [
     description:
       "Help design a correct automation: pick the right trigger, wire actions and artifacts, and validate before proposing.",
     targets: ["chat"],
-    // Folds the full automation-building playbook (the detailed discovery /
-    // real-ids / artifact-wiring / validate-before-propose rules) into the
-    // skill, so it loads ON DEMAND when this skill is active rather than sitting
-    // in every turn's base prompt. The base chat prompt also injects the same
-    // text when an automation tool is in scope, so the guidance reaches the model
-    // either way without being always-on.
+    // The detailed automation-building rules (discovery, real ids, artifact
+    // wiring, validate before proposing) are contributed by the automation
+    // plugin as a guidance section, which the chat prompt includes whenever an
+    // automation tool is available. The skill only sets the working style.
     systemPrompt:
       "Help the operator design an automation. Prefer a small, correct " +
       "automation over a clever one, and explain what each step does in plain " +
-      "language.\n\n" +
-      AUTOMATION_BUILDING_INSTRUCTION,
+      "language. If you do not have the automation tools yet, search for them " +
+      "before drafting, and follow the automation-building guidance in your " +
+      "instructions.",
     promptTemplate:
       "Help me build an automation that: <describe the trigger and what should happen>.",
   },

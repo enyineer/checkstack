@@ -1,16 +1,20 @@
 ---
 title: Registering AI tools from a plugin
-description: How any plugin (first- or third-party) contributes AI assistant tools without ai-backend depending on it, via the tool and projection extension points.
+description: How any plugin (first- or third-party) contributes AI assistant tools without ai-backend depending on it, via the tool and guidance extension points, or by declaring `ai` metadata on a contract procedure.
 ---
 
 AI tools are owned by the plugins whose domain they act on, not by `ai-backend`. A plugin contributes tools by registering them through `ai-backend`'s extension points from its own `init` (or `register`). The dependency direction is always plugin -> `@checkstack/ai-backend`; `ai-backend` never depends on a capability plugin's `*-common`. This is the contract an external plugin author follows, and it is exactly how the first-party health-check and automation tools are wired.
 
-## The two extension points
+## How tools reach the registry
 
+- **Contract `ai` metadata (default).** Every `public` / `authenticated` / `user` procedure declares an `ai` block in its contract: `{ effect, description }` to expose it, `{ exclude: "reason" }` to keep it out, or `{ coveredBy: "<tool name>" }` when a hand-authored tool already covers it. `ai-backend` reads `coreServices.contractRegistry` and builds the tool for you, including a real `execute` that calls the procedure as the user and a generic zod-validating `dryRun` for mutate/destructive tools. It re-syncs on `onChange` and on unregister, so there is nothing to register by hand.
 - `aiToolExtensionPoint` - register a hand-authored tool (a `RegisteredAiTool` with its own `execute` / `dryRun`): propose/apply mutations, capability catalogs, script-context tools, URL probes, anything self-contained.
-- `aiToolProjectionExtensionPoint` - expose an existing oRPC read procedure as a read tool. The projected tool inherits the procedure's input schema and access rules verbatim; its execution is routed by the transport (MCP / chat) back through the live router as the principal, so handler-side authz holds.
+- `aiGuidanceExtensionPoint` - contribute a guidance section (`{ id, title, body, tools }`) that is rendered into the prompt only for principals who can use one of the listed tools.
 
-Both come from `@checkstack/ai-backend`. Because `ai-backend` registers the extension points in its `register()`, and your plugin depends on `@checkstack/ai-backend`, your plugin loads after it - so `env.getExtensionPoint(...)` resolves.
+> [!WARNING]
+> BREAKING: `aiToolProjectionExtensionPoint`, `deferredProjectionExecute` and `ProjectToolInput.execute` were removed. Move the exposure into the procedure's `ai` metadata. A `coveredBy` pointing at a tool that does not exist is reported at startup.
+
+Both extension points come from `@checkstack/ai-backend`. Because `ai-backend` registers them in its `register()`, and your plugin depends on `@checkstack/ai-backend`, your plugin loads after it - so `env.getExtensionPoint(...)` resolves.
 
 ## Register a hand-authored tool
 
@@ -55,45 +59,56 @@ An unqualified `name` is auto-qualified to `<pluginId>.<name>` on registration; 
 > user. A tool must not broaden what the user can access just because the
 > request arrived via a tool or MCP function.
 
-## Expose a read procedure as a projection
+## Expose a procedure through contract metadata
 
 ```ts
-import { aiToolProjectionExtensionPoint, deferredProjectionExecute } from "@checkstack/ai-backend";
-import { pluginMetadata, myContract } from "@checkstack/my-common";
+import { proc } from "@checkstack/backend-api";
 
-// in init (or register):
-env.getExtensionPoint(aiToolProjectionExtensionPoint).expose({
-  procedure: myContract.listThings,
-  sourcePluginMetadata: pluginMetadata,
-  procedureKey: "listThings",
-  name: "my.list",
-  description: "List things. Read-only.",
-  effect: "read",
-  execute: deferredProjectionExecute, // routed by the transport, never run directly
-});
+export const myContract = {
+  listThings: proc({
+    operationType: "query",
+    userType: "authenticated",
+    access: [myAccess.thing.read],
+    ai: {
+      effect: "read",
+      description:
+        "List things with their status. Use {{tool:catalog.listSystems}} first to resolve a system name to its id.",
+    },
+  }).output(ThingListSchema),
+};
 ```
 
-`ai-backend` collects each exposed projection's routing (`{ pluginId, procedureKey }`) in its `afterPluginsReady` phase - once every plugin has exposed - and wires it into the MCP transport and the chat read-loop. You never tell `ai-backend` your plugin exists; it discovers your projection through the extension point.
+The tool name defaults to `<pluginId>.<procedureKey>` (provider-safe form: `.` becomes `_`). `{{tool:<name>}}` placeholders in descriptions are resolved to the real provider-safe names; an unresolvable placeholder throws in a test-covered validation and is logged at startup.
 
 ### Lean the result for the model with `projectResult`
 
-A read procedure built for the UI often returns more than the model needs (opaque ids it only echoes, denormalized fields). Since the chat loop replays history verbatim every turn, verbose rows burn context repeatedly. An optional `projectResult` maps the procedure's FULL output into a leaner model-facing shape - applied only on the chat/MCP read path, after the transport re-enters the live router as the principal, so authorization and the audit log see the full result unchanged:
+A read procedure built for the UI often returns more than the model needs (opaque ids it only echoes, denormalized fields). Since the chat loop replays history verbatim every turn, verbose rows burn context repeatedly. An optional `projectResult` maps the procedure's FULL output into a leaner model-facing shape - applied by the shared executor after the procedure runs as the principal, so authorization and the audit log see the full result unchanged:
 
 ```ts
-env.getExtensionPoint(aiToolProjectionExtensionPoint).expose({
-  procedure: myContract.listThings,
-  sourcePluginMetadata: pluginMetadata,
-  procedureKey: "listThings",
-  name: "my.list",
-  description: "List things. Read-only.",
+ai: {
   effect: "read",
-  execute: deferredProjectionExecute,
+  description: "List things. Read-only.",
   // Drop fields the model doesn't need before they enter its context window.
   projectResult: (out) => ({ things: out.things.map((t) => ({ name: t.name, status: t.status })) }),
-});
+},
 ```
 
 Keep `projectResult` defensive (return the input unchanged on an unexpected shape): the generic [result clamp](/checkstack/developer-guide/ai/chat/) is the backstop, so a mismatch never crashes the read. For broad "how often / how much over a period" questions, prefer exposing an AGGREGATE procedure (counts/percentiles) over a row-returning one - far cheaper than leaning thousands of rows. `healthcheck.runStats` is the reference example; `healthcheck.runHistory` keeps a `projectResult` for the small-window case.
+
+### Expose a create that returns a secret
+
+A create that mints a credential (an application secret, a satellite token, a source webhook secret) can still be exposed: declare it `mutate` and give it a `projectResult` that redacts the secret. The executor applies `projectResult` to write results as well, in every transport, so the model confirms the change without the secret ever entering its context, while the UI keeps the full result. Say in the description that the operator reveals or rotates the secret in the UI. Procedures that rotate a secret, or that take a password as input, stay `exclude`d because their whole purpose is the credential.
+
+```ts
+createApplication: proc({
+  ai: {
+    effect: "mutate",
+    description: "Create an application. The secret is redacted; the operator reveals it in the admin UI.",
+    projectResult: (out) => ({ ...(out as object), secret: "[redacted]" }),
+  },
+  // ...
+}),
+```
 
 ### Project a system-scoped read so the model can attribute data
 

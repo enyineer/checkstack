@@ -228,12 +228,13 @@ export function createAutomationRouter(deps: RouterDeps) {
     // ─── Automations CRUD ────────────────────────────────────────────────
 
     listAutomations: os.listAutomations.handler(async ({ input }) => {
-      const { limit, offset, status, group } = input;
+      const { limit, offset, status, group, query } = input;
       const result = await automationStore.list({
         limit,
         offset,
         status,
         group,
+        query,
       });
       const lastRuns = await loadLastRuns({
         db,

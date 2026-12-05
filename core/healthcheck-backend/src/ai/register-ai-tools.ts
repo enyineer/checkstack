@@ -15,6 +15,8 @@ import {
   createNotifySystemGroupSubscribersTool,
 } from "./notify-subscribers";
 
+export { buildHealthcheckGuidance } from "./guidance";
+
 /**
  * The health-check plugin's AI tools, registered into the AI registry via
  * `aiToolExtensionPoint` from this plugin's own init - NOT centralized in

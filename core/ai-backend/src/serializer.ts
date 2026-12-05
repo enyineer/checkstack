@@ -1,4 +1,4 @@
-import { toJsonSchema } from "@checkstack/backend-api";
+import { toInputJsonSchema, toJsonSchema } from "@checkstack/backend-api";
 import type { AiTool, AiToolDescriptor } from "@checkstack/ai-common";
 
 /**
@@ -23,7 +23,7 @@ export function serializeTool({
     name: tool.name,
     description: tool.description,
     effect: tool.effect,
-    inputSchema: toJsonSchema(tool.input),
+    inputSchema: toInputJsonSchema(tool.input),
     outputSchema: tool.output ? toJsonSchema(tool.output) : undefined,
     requiredAccessRules: [...tool.requiredAccessRules],
   };

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
+  DEFAULT_MCP_WRITE_TOOLS_POLICY,
   MCP_OAUTH_SETTING_DESCRIPTIONS,
+  mcpWriteToolsPolicySchema,
   OAUTH_TOKEN_TTL_BOUNDS,
   accessTokenTtlSecondsSchema,
   refreshTokenTtlSecondsSchema,
@@ -47,6 +49,14 @@ export const mcpOAuthConfigV1 = z.object({
     .positive()
     .default(3600)
     .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds),
+  /**
+   * Cap on the tools that change data over MCP. Read by ai-backend's MCP
+   * handler on every list/call (through `getMcpWriteToolsPolicy`), so a change
+   * takes effect on every pod immediately.
+   */
+  writeTools: mcpWriteToolsPolicySchema
+    .default(DEFAULT_MCP_WRITE_TOOLS_POLICY)
+    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.writeTools),
   /**
    * OAuth access / refresh token lifetimes. Added with defaults (1h / 30d,
    * Better Auth's own defaults), so configs stored before they existed parse

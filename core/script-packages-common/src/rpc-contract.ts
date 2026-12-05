@@ -45,12 +45,22 @@ export const scriptPackagesContract = {
   // ─── Allowlist (manage) ────────────────────────────────────────────────
 
   listPackages: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the npm packages allowed for use in scripts, with pinned versions and enabled state.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   }).output(z.object({ items: z.array(PackageSpecSchema) })),
 
   addPackage: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Add an npm package at a pinned version to the script allowlist. It becomes available to scripts after {{tool:script-packages.installNow}} runs.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -61,6 +71,11 @@ export const scriptPackagesContract = {
     .output(PackageSpecSchema),
 
   removePackage: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Remove a package from the script allowlist. Scripts that import it will fail. Find names with {{tool:script-packages.listPackages}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -70,6 +85,11 @@ export const scriptPackagesContract = {
     .output(z.object({ success: z.boolean() })),
 
   setPackageEnabled: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Enable or disable an allowlisted package without removing it. Find names with {{tool:script-packages.listPackages}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -86,6 +106,11 @@ export const scriptPackagesContract = {
    * other registry endpoints.
    */
   searchPackages: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Search the configured npm registry for package names to add to the allowlist.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -99,6 +124,11 @@ export const scriptPackagesContract = {
    * `searchPackages`. The version list feeds the version field's suggestions.
    */
   getPackageVersions: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the published versions and dist-tags of a package from the configured registry, newest first. Use this to choose a version for {{tool:script-packages.addPackage}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -109,12 +139,22 @@ export const scriptPackagesContract = {
   // ─── Registry config (manage) ──────────────────────────────────────────
 
   getRegistryConfig: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the npm registry settings (URL, scoped registries, ignore-scripts). Reports only whether an auth token is set, never its value.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   }).output(RegistryConfigSchema),
 
   setRegistryConfig: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change the npm registry URL, scoped registries, ignore-scripts toggle or auth token (write-only). Read {{tool:script-packages.getRegistryConfig}} first.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -130,6 +170,11 @@ export const scriptPackagesContract = {
    * Blocked while a storage migration is in flight.
    */
   installNow: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Install the pinned allowlist now and publish the result to all hosts. Runs package resolution on the server and is refused while a storage migration is running.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -142,12 +187,22 @@ export const scriptPackagesContract = {
   ),
 
   getSizeCapConfig: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the size limits applied to installed script packages.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   }).output(SizeCapConfigSchema),
 
   setSizeCapConfig: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change the size limits applied to installed script packages. Read {{tool:script-packages.getSizeCapConfig}} first.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -158,6 +213,11 @@ export const scriptPackagesContract = {
   // ─── Storage (manage) ──────────────────────────────────────────────────
 
   getStorageConfig: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get which blob storage backend holds installed packages and its migration state.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -165,12 +225,22 @@ export const scriptPackagesContract = {
 
   /** Registered blob-store backend ids available as migration targets. */
   listStorageBackends: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the blob storage backends available as migration targets.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   }).output(z.object({ backends: z.array(z.string()) })),
 
   setStorageBackend: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Select the blob storage backend for installed packages without migrating existing blobs. Use {{tool:script-packages.migrateStorage}} to move existing data.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -179,6 +249,11 @@ export const scriptPackagesContract = {
     .output(StorageConfigSchema),
 
   migrateStorage: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Start migrating stored package blobs to another backend. Find target ids with {{tool:script-packages.listStorageBackends}}; check progress with {{tool:script-packages.getStorageMigrationState}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -187,6 +262,11 @@ export const scriptPackagesContract = {
     .output(z.object({ started: z.boolean(), reason: z.string().optional() })),
 
   getStorageMigrationState: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the progress and state of the package storage migration.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -202,6 +282,11 @@ export const scriptPackagesContract = {
    * Returns a summary (candidates, deleted, bytes reclaimed).
    */
   gcBlobs: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete package blobs that no retained install references and that are older than the grace window, and report what was reclaimed. Refused while an install or migration is running.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -209,6 +294,11 @@ export const scriptPackagesContract = {
 
   /** Last blob-GC run state (for the settings UI). */
   getBlobGcState: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the result of the last package blob garbage collection run.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -222,6 +312,11 @@ export const scriptPackagesContract = {
    * pod returns the same advisories regardless of which pod ran the audit.
    */
   getAuditState: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the current vulnerability findings for installed script packages and the last audit summary.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -236,6 +331,11 @@ export const scriptPackagesContract = {
    * `ran: false` with a `reason` means "retry later".
    */
   auditNow: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Run a vulnerability audit of the installed packages now. Stores the findings and may notify admins about new or escalated advisories.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -244,6 +344,11 @@ export const scriptPackagesContract = {
   // ─── Per-host status (manage) ──────────────────────────────────────────
 
   listSatelliteSyncState: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List which package lockfile each satellite has synced and whether it is pending, syncing, ready or in error.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -256,6 +361,10 @@ export const scriptPackagesContract = {
    * internal server-to-server call, not a user mutation of managed config.
    */
   reportSatelliteSyncState: proc({
+    ai: {
+      exclude:
+        "Internal server-to-server callback satellites use to report their reconcile state; it is not an operator action.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.read],
@@ -284,6 +393,11 @@ export const scriptPackagesContract = {
    * the necessary access.
    */
   getSandboxPolicy: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the global script sandbox policy (network egress, filesystem and privilege rules) that every script runner enforces.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptSandboxAccess.manage],
@@ -297,6 +411,11 @@ export const scriptPackagesContract = {
    * broadcasts the new policy to all connected satellites.
    */
   setSandboxPolicy: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change the global script sandbox policy. The input is merged over the safe default and the resolved policy is returned. Loosening it widens what scripts may do; read {{tool:script-packages.getSandboxPolicy}} first.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [scriptSandboxAccess.manage],
@@ -307,6 +426,11 @@ export const scriptPackagesContract = {
   // ─── Authoring / runtime (read) ────────────────────────────────────────
 
   getInstallState: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the installed script package inventory (names, versions and lockfile hash).",
+    },
     operationType: "query",
     userType: "authenticated",
     // Authoring utility: the script-collector editor reads the install state to
@@ -320,6 +444,11 @@ export const scriptPackagesContract = {
 
   /** Manifest for a given lockfile hash - used by reconcilers for delta diffing. */
   getManifest: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the package manifest entries for a lockfile hash. Mostly used by hosts reconciling their installed packages.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.read],
@@ -333,6 +462,10 @@ export const scriptPackagesContract = {
    * cold core pods pull missing blobs this way.
    */
   downloadBlob: proc({
+    ai: {
+      exclude:
+        "Returns raw base64 compressed package bytes used by hosts to sync; binary transport plumbing.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.read],

@@ -1,0 +1,489 @@
+/**
+ * Pure checks behind `scripts/check-ai-surface.ts`, the whole-surface AI tool
+ * drift guard. Everything here is a function of plain data (names, texts,
+ * schemas), so it is unit-tested without booting any plugin; the script builds
+ * the REAL tool set and feeds it in.
+ */
+
+import {
+  extractAiToolPlaceholders,
+  replaceAiToolPlaceholders,
+} from "../core/common/src/ai-exposure.ts";
+
+export type SurfaceProblemKind =
+  | "tool-name"
+  | "alias-clash"
+  | "unresolved-placeholder"
+  | "bare-tool-reference"
+  | "dangling-covered-by"
+  | "invalid-exposure"
+  | "registration"
+  | "missing-alias"
+  | "uncovered-source"
+  | "input-schema"
+  | "output-schema"
+  | "approval-claim";
+
+export interface SurfaceProblem {
+  kind: SurfaceProblemKind;
+  /** The tool, section or procedure the problem belongs to. */
+  subject: string;
+  message: string;
+}
+
+/** Provider tool-name constraint (letters, digits, "_" and "-"). */
+const PROVIDER_SAFE = /^[a-zA-Z0-9_-]+$/;
+/** A dotted `plugin.name` token as it would be written for a tool reference. */
+const DOTTED_TOKEN = /(?<![\w.<{])[a-z][a-zA-Z0-9]*\.[a-zA-Z][a-zA-Z0-9]*(?![\w.>}(])/g;
+
+/** Every registered tool name must be provider-safe and unique. */
+export function checkProviderSafeNames({
+  names,
+}: {
+  names: readonly string[];
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  const seen = new Set<string>();
+  for (const name of names) {
+    if (!PROVIDER_SAFE.test(name)) {
+      problems.push({
+        kind: "tool-name",
+        subject: name,
+        message: "tool name is not provider-safe (letters, digits, _ and - only)",
+      });
+    }
+    if (seen.has(name)) {
+      problems.push({
+        kind: "tool-name",
+        subject: name,
+        message: "tool name is registered more than once",
+      });
+    }
+    seen.add(name);
+  }
+  return problems;
+}
+
+/**
+ * Every alias must point at a registered tool. (An alias spelled like a
+ * DIFFERENT real tool is harmless: the registry resolves a real name before an
+ * alias, so the explicitly named tool wins.)
+ */
+export function checkAliases({
+  aliases,
+  toolNames,
+}: {
+  aliases: ReadonlyMap<string, string>;
+  toolNames: ReadonlySet<string>;
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const [alias, target] of aliases) {
+    if (!toolNames.has(target)) {
+      problems.push({
+        kind: "alias-clash",
+        subject: alias,
+        message: `alias points at "${target}", which is not a registered tool`,
+      });
+    }
+  }
+  return problems;
+}
+
+/** A `<pluginId>.<procedureKey>` spelling that must resolve to a given tool. */
+export interface AliasExpectation {
+  alias: string;
+  /** Provider-safe name of the tool the alias must resolve to, when known. */
+  expectedTarget?: string;
+}
+
+/**
+ * Every projected procedure (and every `coveredBy` procedure) must resolve by
+ * its `<pluginId>.<procedureKey>` spelling, whatever name the tool carries, so a
+ * description written against either form works.
+ */
+export function checkDefaultAliases({
+  expectations,
+  resolveName,
+}: {
+  expectations: readonly AliasExpectation[];
+  resolveName: (name: string) => string | undefined;
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const { alias, expectedTarget } of expectations) {
+    const resolved = resolveName(alias);
+    if (resolved === undefined) {
+      problems.push({
+        kind: "missing-alias",
+        subject: alias,
+        message: "does not resolve to any tool",
+      });
+    } else if (expectedTarget !== undefined && resolved !== expectedTarget) {
+      problems.push({
+        kind: "missing-alias",
+        subject: alias,
+        message: `resolves to "${resolved}" instead of "${expectedTarget}"`,
+      });
+    }
+  }
+  return problems;
+}
+
+/**
+ * Packages that register hand-authored tools or guidance must be instantiated
+ * by the guard; a package the guard does not know about would escape it.
+ */
+export function checkCoveredSources({
+  found,
+  covered,
+}: {
+  /** Packages whose source registers tools or guidance. */
+  found: readonly string[];
+  /** Packages the guard instantiates. */
+  covered: ReadonlySet<string>;
+}): SurfaceProblem[] {
+  return found
+    .filter((pkg) => !covered.has(pkg))
+    .map(
+      (pkg): SurfaceProblem => ({
+        kind: "uncovered-source",
+        subject: pkg,
+        message:
+          "registers AI tools or guidance but is not instantiated by scripts/check-ai-surface.ts; add it to HAND_AUTHORED_SOURCES",
+      }),
+    );
+}
+
+/** A piece of model-facing prose to audit. */
+export interface SurfaceText {
+  /** Where it came from, e.g. `tool incident_list` or `guidance healthcheck.onboarding`. */
+  source: string;
+  /** The text as written (placeholders still present). */
+  text: string;
+}
+
+/** Every `{{tool:...}}` placeholder in `texts` must resolve to a registered tool. */
+export function checkPlaceholders({
+  texts,
+  resolveName,
+}: {
+  texts: readonly SurfaceText[];
+  resolveName: (name: string) => string | undefined;
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const { source, text } of texts) {
+    const reported = new Set<string>();
+    for (const reference of extractAiToolPlaceholders({ text })) {
+      if (resolveName(reference) !== undefined || reported.has(reference)) {
+        continue;
+      }
+      reported.add(reference);
+      problems.push({
+        kind: "unresolved-placeholder",
+        subject: source,
+        message: `{{tool:${reference}}} does not resolve to any registered tool or alias`,
+      });
+    }
+  }
+  return problems;
+}
+
+/**
+ * A dotted tool name written in prose instead of a `{{tool:...}}` placeholder
+ * would drift from the provider-safe name the model actually sees. Placeholders
+ * are stripped first; any remaining `plugin.name` token that resolves to a
+ * registered tool is reported. `texts` are the RESOLVED prose (placeholders
+ * already replaced), so only hand-typed references remain.
+ */
+export function checkBareToolReferences({
+  texts,
+  resolveName,
+}: {
+  texts: readonly SurfaceText[];
+  resolveName: (name: string) => string | undefined;
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const { source, text } of texts) {
+    const reported = new Set<string>();
+    const stripped = replaceAiToolPlaceholders({ text, replace: () => " " });
+    for (const match of stripped.matchAll(DOTTED_TOKEN)) {
+      const token = match[0];
+      if (reported.has(token) || resolveName(token) === undefined) continue;
+      reported.add(token);
+      problems.push({
+        kind: "bare-tool-reference",
+        subject: source,
+        message: `"${token}" names a tool in plain text; write {{tool:${token}}} so it resolves to the name the model sees`,
+      });
+    }
+  }
+  return problems;
+}
+
+/** A tool's schemas, as the serializers read them. */
+export interface SurfaceSchemaTool<TSchema> {
+  name: string;
+  input: TSchema;
+  output?: TSchema;
+}
+
+function isObjectSchema(schema: unknown): boolean {
+  return (
+    typeof schema === "object" &&
+    schema !== null &&
+    (schema as { type?: unknown }).type === "object"
+  );
+}
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Convert every tool's schemas with the SAME serializer MCP and chat use. The
+ * input must come out as a JSON object schema (providers and MCP reject
+ * anything else) and neither conversion may throw.
+ */
+export function checkToolSchemas<TSchema>({
+  tools,
+  toInputJsonSchema,
+  toJsonSchema,
+}: {
+  tools: readonly SurfaceSchemaTool<TSchema>[];
+  /** Request-side serializer (zod INPUT mode), as MCP and chat advertise inputs. */
+  toInputJsonSchema: (schema: TSchema) => unknown;
+  /** Response-side serializer (zod OUTPUT mode). */
+  toJsonSchema: (schema: TSchema) => unknown;
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const tool of tools) {
+    try {
+      const input = toInputJsonSchema(tool.input);
+      if (!isObjectSchema(input)) {
+        problems.push({
+          kind: "input-schema",
+          subject: tool.name,
+          message: `input schema is not a JSON object schema (type: ${JSON.stringify(
+            (input as { type?: unknown } | undefined)?.type ?? null,
+          )})`,
+        });
+      }
+    } catch (error) {
+      problems.push({
+        kind: "input-schema",
+        subject: tool.name,
+        message: `input schema cannot be converted: ${describeError(error)}`,
+      });
+    }
+    if (tool.output === undefined) continue;
+    try {
+      toJsonSchema(tool.output);
+    } catch (error) {
+      problems.push({
+        kind: "output-schema",
+        subject: tool.name,
+        message: `output schema cannot be converted: ${describeError(error)}`,
+      });
+    }
+  }
+  return problems;
+}
+
+/** Every `description` string in a JSON schema, with the property path it sits on. */
+export function collectSchemaDescriptions({
+  schema,
+  path = "",
+}: {
+  schema: unknown;
+  path?: string;
+}): Array<{ path: string; text: string }> {
+  if (Array.isArray(schema)) {
+    return schema.flatMap((item, index) =>
+      collectSchemaDescriptions({ schema: item, path: `${path}[${index}]` }),
+    );
+  }
+  if (typeof schema !== "object" || schema === null) return [];
+  const out: Array<{ path: string; text: string }> = [];
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === "description" && typeof value === "string") {
+      out.push({ path, text: value });
+      continue;
+    }
+    // Property NAMES (the keys under `properties`) are not keywords.
+    out.push(
+      ...collectSchemaDescriptions({
+        schema: value,
+        path: path ? `${path}.${key}` : key,
+      }),
+    );
+  }
+  return out;
+}
+
+/**
+ * Field descriptions inside a tool's schemas are model-facing prose too, but
+ * nothing resolves `{{tool:...}}` placeholders there. So they may carry neither
+ * a placeholder (it would reach the model verbatim) nor a hand-typed dotted tool
+ * name (it would drift from the provider-safe name the model sees).
+ */
+export function checkSchemaDescriptions<TSchema>({
+  tools,
+  toInputJsonSchema,
+  toJsonSchema,
+  resolveName,
+}: {
+  tools: readonly SurfaceSchemaTool<TSchema>[];
+  toInputJsonSchema: (schema: TSchema) => unknown;
+  toJsonSchema: (schema: TSchema) => unknown;
+  resolveName: (name: string) => string | undefined;
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const tool of tools) {
+    for (const [label, schema, convert] of [
+      ["input", tool.input, toInputJsonSchema],
+      ["output", tool.output, toJsonSchema],
+    ] as const) {
+      if (schema === undefined) continue;
+      let converted: unknown;
+      try {
+        converted = convert(schema);
+      } catch {
+        continue; // reported by checkToolSchemas
+      }
+      const texts = collectSchemaDescriptions({ schema: converted }).map(
+        ({ path, text }): SurfaceText => ({
+          source: `tool ${tool.name} ${label} schema ${path || "(root)"}`,
+          text,
+        }),
+      );
+      for (const { source, text } of texts) {
+        if (text.includes("{{tool:")) {
+          problems.push({
+            kind: "unresolved-placeholder",
+            subject: source,
+            message:
+              "contains a {{tool:...}} placeholder, which is not resolved inside schema descriptions; describe the tool in prose instead",
+          });
+        }
+      }
+      problems.push(...checkBareToolReferences({ texts, resolveName }));
+    }
+  }
+  return problems;
+}
+
+/** The slice of a contract-tool sync report the guard turns into problems. */
+export interface SyncReportLike {
+  danglingCoveredBy: Array<{
+    pluginId: string;
+    procedureKey: string;
+    coveredBy: string;
+  }>;
+  invalid: Array<{ pluginId: string; procedureKey: string; reason: string }>;
+  unresolvedPlaceholders: Array<{ toolName: string; reference: string }>;
+}
+
+/** Turn a contract-tool sync report into guard problems. */
+export function problemsFromSyncReport({
+  report,
+}: {
+  report: SyncReportLike;
+}): SurfaceProblem[] {
+  return [
+    ...report.invalid.map(
+      (item): SurfaceProblem => ({
+        kind: "invalid-exposure",
+        subject: `${item.pluginId}.${item.procedureKey}`,
+        message: item.reason,
+      }),
+    ),
+    ...report.danglingCoveredBy.map(
+      (item): SurfaceProblem => ({
+        kind: "dangling-covered-by",
+        subject: `${item.pluginId}.${item.procedureKey}`,
+        message: `ai.coveredBy "${item.coveredBy}" names no registered hand-authored tool`,
+      }),
+    ),
+    ...report.unresolvedPlaceholders.map(
+      (item): SurfaceProblem => ({
+        kind: "unresolved-placeholder",
+        subject: `tool ${item.toolName}`,
+        message: `{{tool:${item.reference}}} does not resolve to any registered tool or alias`,
+      }),
+    ),
+  ];
+}
+
+/** Group problems for printing: one block per kind, sorted. */
+export function formatProblems({
+  problems,
+}: {
+  problems: readonly SurfaceProblem[];
+}): string {
+  const byKind = new Map<SurfaceProblemKind, SurfaceProblem[]>();
+  for (const problem of problems) {
+    byKind.set(problem.kind, [...(byKind.get(problem.kind) ?? []), problem]);
+  }
+  const lines: string[] = [];
+  for (const [kind, items] of [...byKind].toSorted(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
+    lines.push(`\n  ${kind} (${items.length}):`);
+    for (const item of items.toSorted((a, b) =>
+      a.subject.localeCompare(b.subject),
+    )) {
+      lines.push(`    - ${item.subject}: ${item.message}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+/**
+ * Phrases that describe the in-app chat's propose/confirm flow. A tool
+ * description reaches EVERY transport verbatim (chat, the headless agent and
+ * external MCP clients), but only the chat has a confirmation card: over MCP a
+ * write applies directly once the client's own tool approval passes. A claim
+ * about who approves is therefore wrong on most transports and belongs in the
+ * chat prompt sections, never in a tool description. Matched case-insensitively.
+ */
+export const APPROVAL_FLOW_PHRASES: readonly string[] = [
+  "must approve",
+  "never deletes directly",
+  "never applies directly",
+  "never writes directly",
+  "confirmation card",
+  "confirm card",
+  "approval card",
+  "awaits approval",
+  "requires approval",
+  "requires confirmation",
+  "after the user confirms",
+  "until the user confirms",
+  "user must confirm",
+  "person must confirm",
+  "proposes the change",
+  "propose the change",
+];
+
+/**
+ * Tool descriptions (and guidance) must state the effect plainly and make no
+ * claim about who approves it; see {@link APPROVAL_FLOW_PHRASES}.
+ */
+export function checkApprovalClaims({
+  texts,
+}: {
+  texts: readonly SurfaceText[];
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const { source, text } of texts) {
+    const lower = text.toLowerCase();
+    for (const phrase of APPROVAL_FLOW_PHRASES) {
+      if (!lower.includes(phrase)) continue;
+      problems.push({
+        kind: "approval-claim",
+        subject: source,
+        message: `mentions "${phrase}": tool text is served to MCP clients too, where no confirmation card exists; state the effect plainly and keep approval wording in the chat prompt sections`,
+      });
+    }
+  }
+  return problems;
+}

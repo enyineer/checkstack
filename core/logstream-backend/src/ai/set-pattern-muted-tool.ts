@@ -18,10 +18,10 @@ const MAX_MUTE_HOURS = 24 * 90;
  * conversion happens server-side against the real clock.
  */
 export const SetPatternMutedToolInputSchema = z.object({
-  streamId: z.string().describe("The log stream id (see logstream.listStreams)."),
+  streamId: z.string().describe("The log stream id, from the stream list."),
   patternId: z
     .string()
-    .describe("The pattern id (see logstream.listPatterns)."),
+    .describe("The pattern id, from the stream's pattern list."),
   muted: z.boolean().describe("true to mute the pattern, false to unmute it."),
   reason: z
     .string()
@@ -74,7 +74,7 @@ export function createSetPatternMutedTool({
   return {
     name: "logstream.setPatternMuted",
     description:
-      "Mute or unmute a log pattern for alerting. A muted pattern's lines are still stored, searchable and counted, but no longer count toward the stream's error metrics, error-rate health checks, anomaly detection or error-spike events. Health checks that watch this exact pattern keep alerting. Use muteForHours for a temporary mute. Never changes anything directly; a person must approve unless the conversation is in auto mode. Find the ids with logstream.listStreams and logstream.listPatterns first.",
+      "Mute or unmute a log pattern for alerting. A muted pattern's lines are still stored, searchable and counted, but no longer count toward the stream's error metrics, error-rate health checks, anomaly detection or error-spike events. Health checks that watch this exact pattern keep alerting. Use muteForHours for a temporary mute. Find the ids with {{tool:logstream.listStreams}} and {{tool:logstream.listPatterns}} first.",
     effect: "mutate",
     input: SetPatternMutedToolInputSchema,
     requiredAccessRules: [

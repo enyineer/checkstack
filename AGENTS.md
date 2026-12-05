@@ -6,6 +6,8 @@ Instructions for AI coding agents (Codex, Cursor, Copilot, Gemini CLI, Claude Co
 > This file is for **contributing to the code**. To **install or run** Checkstack, read
 > [llms.txt](https://enyineer.github.io/checkstack/llms.txt) and the
 > [installation guide](https://enyineer.github.io/checkstack/user-guide/installation/) instead.
+> To **use** a running Checkstack instance from an agent over MCP, follow
+> [Connect an AI client over MCP](https://enyineer.github.io/checkstack/user-guide/guides/connect-an-mcp-client/).
 
 ## Project overview
 

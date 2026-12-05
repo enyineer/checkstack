@@ -1,0 +1,58 @@
+import type { AiGuidanceSection } from "@checkstack/ai-backend";
+
+/**
+ * How to guide an operator through "monitor this for me": the common first
+ * system plus first check flow. Contributed through `aiGuidanceExtensionPoint`,
+ * so it is part of the chat / headless system prompt and the MCP instructions
+ * only when the principal can use one of the setup tools below, and read-only
+ * turns stay lean.
+ *
+ * The prose refers to tools through `{{tool:...}}` placeholders; they resolve to
+ * the provider-safe names the model sees.
+ */
+export const ONBOARDING_INSTRUCTION =
+  "When the operator wants to monitor something or set up a health check, " +
+  "guide them through it instead of guessing. Prefer the HTTP strategy for " +
+  "anything reachable over HTTP(S): it covers status codes, latency and " +
+  'response content with no code to maintain. Draft a check with strategyId ' +
+  '"http" and the "healthcheck-http.request" collector (config { url }), and ' +
+  "assert on statusCode. Use a script check only when the operator asks for " +
+  "one or no built-in strategy fits, because a script is code someone has to " +
+  "own. If you do not know what the endpoint returns, call " +
+  "{{tool:ai.probeUrl}} first and assert on the real response rather than a " +
+  "guess. " +
+  "A health check does not run until it is assigned to a system, so finish " +
+  "the job in the same flow: resolve the target system's id with " +
+  "{{tool:catalog.listSystems}} (create it with {{tool:catalog.createSystem}} " +
+  "when it does not exist), then pass assignToSystemId to " +
+  "{{tool:healthcheck.propose}} so the check is created, assigned and started " +
+  "in one approval. Most systems have exactly one check. " +
+  "Model prod, staging and dev as environments of one system, not as one " +
+  "system each. A system belongs to many environments and a single " +
+  "assignment runs the check once per environment, so use " +
+  "{{tool:catalog.createEnvironment}} and " +
+  "{{tool:catalog.setSystemEnvironments}} instead of cloning the system. " +
+  "If a critical detail is missing, ask before drafting. When the answer is " +
+  "a choice (which system, how often, which environment), use " +
+  "{{tool:ai.askOperator}} so the operator can click an option; ask in prose " +
+  "only for a free-form value such as the URL.";
+
+/** The setup tools whose availability makes the onboarding playbook relevant. */
+export const ONBOARDING_TOOLS = [
+  "healthcheck.propose",
+  "catalog.createSystem",
+  "catalog.createEnvironment",
+  "catalog.setSystemEnvironments",
+];
+
+/** Guidance sections the health-check plugin contributes. */
+export function buildHealthcheckGuidance(): AiGuidanceSection[] {
+  return [
+    {
+      id: "onboarding",
+      title: "Setting up monitoring",
+      body: ONBOARDING_INSTRUCTION,
+      tools: ONBOARDING_TOOLS,
+    },
+  ];
+}

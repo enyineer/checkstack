@@ -13,7 +13,7 @@ describe("ai.askOperator tool", () => {
     expect(tool.requiredAccessRules.length).toBeGreaterThan(0);
     expect(typeof tool.description).toBe("string");
     // The model must know this ends the turn.
-    expect(tool.description).toContain("ENDS your turn");
+    expect(tool.description).toContain("ends your turn");
   });
 
   test("execute returns a __question card with options normalized (value defaults to label)", async () => {

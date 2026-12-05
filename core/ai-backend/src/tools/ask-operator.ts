@@ -65,8 +65,11 @@ export function createAskOperatorTool(): RegisteredAiTool<
   return {
     name: "askOperator",
     description:
-      "Ask the operator a question with clickable answer options instead of a plaintext list. Provide a short question and 1-6 options (each a label, plus an optional value that is sent when clicked). Use this for ANY clarifying question that has discrete choices - which system, which protocol, how often, which environment - rather than asking in prose. Calling this ENDS your turn: the operator's choice arrives as their next message, so do NOT add more text or call other tools after it. For a genuinely free-form answer (e.g. a URL), either ask in prose or set allowFreeText so they can type one alongside the chips.",
+      "Ask the operator a question with clickable answer options instead of a plaintext list. Provide a short question and 1-6 options (each a label, plus an optional value that is sent when clicked). Use this for any clarifying question that has discrete choices - which system, which protocol, how often, which environment - rather than asking in prose. Calling this ends your turn: the operator's choice arrives as their next message, so do not add more text or call other tools after it. For a genuinely free-form answer (e.g. a URL), either ask in prose or set allowFreeText so they can type one alongside the chips.",
     effect: "read",
+    // The question card is a chat-UI affordance; it has no meaning over MCP or
+    // in an unattended run.
+    transports: ["chat"],
     input: AskOperatorInputSchema,
     requiredAccessRules: [
       qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse),

@@ -60,7 +60,7 @@ export function createIncidentDeleteTool(): RegisteredAiTool<
   return {
     name: "incident.delete",
     description:
-      "Delete an incident by id. DESTRUCTIVE and irreversible - it also removes the incident's updates, links, and system associations. Never deletes directly; a person must approve the confirmation. Find the id with the incident read tools first.",
+      "Delete an incident by id. Destructive and cannot be undone: it also removes the incident's updates, links, and system associations. Find the id with the incident read tools first.",
     effect: "destructive",
     input: IncidentDeleteInputSchema,
     requiredAccessRules: [

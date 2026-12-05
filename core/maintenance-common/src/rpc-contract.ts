@@ -23,6 +23,13 @@ import {
 export const maintenanceContract = {
   /** List all maintenances with optional status filter */
   listMaintenances: proc({
+    ai: {
+      effect: "read",
+      name: "maintenance.list",
+      description:
+        "List planned maintenance windows, optionally filtered by status, system or a title search (query), latest start first when limit is set. Use this to see what is scheduled or in progress or to find a maintenance id.",
+      core: true,
+    },
     operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
@@ -39,6 +46,10 @@ export const maintenanceContract = {
           status: MaintenanceStatusEnum.optional(),
           systemId: z.string().optional(),
           includeCompleted: z.boolean().optional().default(false),
+          /** Case-insensitive substring match on the maintenance title. */
+          query: z.string().trim().min(1).max(200).optional(),
+          /** Return at most this many maintenances, latest start first. */
+          limit: z.number().int().min(1).max(500).optional(),
         })
         .optional(),
     )
@@ -57,6 +68,10 @@ export const maintenanceContract = {
    * deleted one is indistinguishable from one that never existed.
    */
   resolveMaintenanceRefs: proc({
+    ai: {
+      exclude:
+        "UI plumbing for viewability-aware mention rendering; it only echoes back which of the given ids are readable, and maintenance.list already returns readable maintenances with their titles.",
+    },
     operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
@@ -68,6 +83,12 @@ export const maintenanceContract = {
     .output(z.object({ maintenances: z.array(z.object({ id: z.string() })) })),
 
   getMaintenance: proc({
+    ai: {
+      effect: "read",
+      name: "maintenance.get",
+      description:
+        "Get one maintenance window with its updates and links. Find the maintenance id with {{tool:maintenance.list}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
@@ -91,6 +112,11 @@ export const maintenanceContract = {
   // not applicable, but `parentScope` with `idParam` gates on the owning system
   // grant directly — no wrapper key required.
   getMaintenancesForSystem: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the maintenance windows that affect one system. Get the system id from {{tool:catalog.listSystems}}; use {{tool:maintenance.get}} for a window's full timeline.",
+    },
     operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
@@ -111,6 +137,11 @@ export const maintenanceContract = {
   // SYSTEM-scoped bulk: output `maintenances` is `Record<systemId, Maintenance[]>`,
   // so `parentScope` with `recordKey` gates on catalog.system access for each key.
   getBulkMaintenancesForSystems: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the active or upcoming maintenance windows for several systems in one call, keyed by system id. Get the system ids from {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
@@ -149,6 +180,11 @@ export const maintenanceContract = {
    * like `listMaintenances`' `listKey`. Maintenances with no updates are omitted.
    */
   getBulkMaintenanceUpdates: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the update timelines of several maintenances in one call, keyed by maintenance id. Find the ids with {{tool:maintenance.list}}; internal updates appear only for maintenances the caller can manage.",
+    },
     operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
@@ -181,6 +217,11 @@ export const maintenanceContract = {
    * (a trusted service-to-service loopback caller passes the gate).
    */
   getMaintenanceWindowsForRange: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the maintenance windows overlapping a time range for several systems, keyed by system id. Useful to check what was or will be under maintenance when investigating an outage. Get the system ids from {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
@@ -211,6 +252,7 @@ export const maintenanceContract = {
 
   /** Create a new maintenance */
   createMaintenance: proc({
+    ai: { coveredBy: "maintenance.create" },
     operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
@@ -235,6 +277,7 @@ export const maintenanceContract = {
 
   /** Update an existing maintenance */
   updateMaintenance: proc({
+    ai: { coveredBy: "maintenance.update" },
     operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
@@ -251,6 +294,7 @@ export const maintenanceContract = {
 
   /** Add a status update to a maintenance */
   addUpdate: proc({
+    ai: { coveredBy: "maintenance.addUpdate" },
     operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
@@ -267,6 +311,11 @@ export const maintenanceContract = {
    * the maintenance status. Sets `editedAt`.
    */
   editUpdate: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Edit the message or visibility of an existing maintenance update in place. Find the maintenance id with {{tool:maintenance.list}} and the update id with {{tool:maintenance.get}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
@@ -282,6 +331,7 @@ export const maintenanceContract = {
    * `maintenanceId`.
    */
   deleteUpdate: proc({
+    ai: { coveredBy: "maintenance.deleteUpdate" },
     operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
@@ -293,6 +343,7 @@ export const maintenanceContract = {
 
   /** Close a maintenance early (sets status to completed) */
   closeMaintenance: proc({
+    ai: { coveredBy: "maintenance.close" },
     operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
@@ -304,6 +355,7 @@ export const maintenanceContract = {
 
   /** Add a hotlink (e.g. change ticket, runbook) to a maintenance */
   addLink: proc({
+    ai: { coveredBy: "maintenance.addLink" },
     operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
@@ -321,6 +373,11 @@ export const maintenanceContract = {
    * paired with a foreign maintenance the caller happens to manage.
    */
   updateLink: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change the label or URL of a link on a maintenance. Find the maintenance id with {{tool:maintenance.list}} and the link id with {{tool:maintenance.get}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
@@ -332,6 +389,7 @@ export const maintenanceContract = {
 
   /** Remove a hotlink from a maintenance */
   removeLink: proc({
+    ai: { coveredBy: "maintenance.removeLink" },
     operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
@@ -348,6 +406,7 @@ export const maintenanceContract = {
 
   /** Delete a maintenance */
   deleteMaintenance: proc({
+    ai: { coveredBy: "maintenance.delete" },
     operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
@@ -366,6 +425,11 @@ export const maintenanceContract = {
    * Returns a per-id result for partial-success reporting.
    */
   bulkDeleteMaintenances: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Permanently delete several maintenances at once, including their updates and links. Returns a per-id result; ids the caller cannot manage are reported as forbidden. Find the ids with {{tool:maintenance.list}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
@@ -383,6 +447,11 @@ export const maintenanceContract = {
    * missing ids are reported, never fatal.
    */
   bulkCloseMaintenances: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Close several maintenances at once, optionally with a shared message. Returns a per-id result; already-closed or forbidden ids are reported, not fatal. Find the ids with {{tool:maintenance.list}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],

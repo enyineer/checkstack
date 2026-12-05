@@ -76,3 +76,4 @@ export {
   createSatelliteSubject,
   type SatelliteResource,
 } from "./notifications";
+export * from "./ai-projections";

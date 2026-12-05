@@ -71,6 +71,13 @@
       "when": 1781124791894,
       "tag": "0009_outgoing_thunderbolt",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796437792502,
+      "tag": "0010_robust_wildside",
+      "breakpoints": true
     }
   ]
 }

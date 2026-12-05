@@ -81,6 +81,11 @@ export const notificationContract = {
 
   // Get current user's notifications (paginated)
   getNotifications: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the current user's in-app notifications, newest first, with optional unread-only filtering and paging. Use this to see what the user has been notified about.",
+    },
     operationType: "query",
     userType: "user",
     access: [],
@@ -90,6 +95,11 @@ export const notificationContract = {
 
   // Get unread count for badge
   getUnreadCount: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get how many unread in-app notifications the current user has.",
+    },
     operationType: "query",
     userType: "user",
     access: [],
@@ -97,6 +107,11 @@ export const notificationContract = {
 
   // Mark notification(s) as read
   markAsRead: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Mark one notification as read, or all of the current user's notifications when no id is given. Find ids with {{tool:notification.getNotifications}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -110,6 +125,11 @@ export const notificationContract = {
 
   // Delete a notification
   deleteNotification: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete one of the current user's notifications. Find the id with {{tool:notification.getNotifications}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -124,6 +144,11 @@ export const notificationContract = {
 
   // Get all available notification groups
   getGroups: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the notification groups the user can see (for example per-system groups) with their ids and names. Use the group id with {{tool:notification.subscribe}} or {{tool:notification.unsubscribe}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -138,6 +163,11 @@ export const notificationContract = {
 
   // Get current user's subscriptions with group details
   getSubscriptions: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the current user's notification subscriptions with details of each subscribed group.",
+    },
     operationType: "query",
     userType: "user",
     access: [],
@@ -145,6 +175,11 @@ export const notificationContract = {
 
   // Subscribe to a notification group
   subscribe: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Subscribe the current user to a notification group so they receive its notifications. Find group ids with {{tool:notification.getGroups}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -160,6 +195,11 @@ export const notificationContract = {
 
   // Unsubscribe from a notification group
   unsubscribe: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Unsubscribe the current user from a notification group. Find subscribed group ids with {{tool:notification.getSubscriptions}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -176,6 +216,11 @@ export const notificationContract = {
    * call and receive a map back.
    */
   getMySubscriptionStatus: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check in one call whether the current user is subscribed to each of a list of group ids. Returns a map of group id to true or false.",
+    },
     operationType: "query",
     userType: "user",
     access: [],
@@ -190,6 +235,11 @@ export const notificationContract = {
 
   // Get retention schema for DynamicForm
   getRetentionSchema: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the form schema describing the notification retention settings. Rarely needed; use {{tool:notification.getRetentionSettings}} for the values.",
+    },
     operationType: "query",
     userType: "user",
     access: [notificationAccess.admin],
@@ -197,6 +247,11 @@ export const notificationContract = {
 
   // Get retention settings
   getRetentionSettings: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get how long notifications are retained before cleanup.",
+    },
     operationType: "query",
     userType: "user",
     access: [notificationAccess.admin],
@@ -204,6 +259,11 @@ export const notificationContract = {
 
   // Update retention settings
   setRetentionSettings: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change the notification retention settings. Read the current values with {{tool:notification.getRetentionSettings}} first.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [notificationAccess.admin],
@@ -228,6 +288,11 @@ export const notificationContract = {
    * the source event, fix the misconfigured channel, etc.).
    */
   getDeliveryAttempts: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List per-channel delivery attempts (email, chat, webhook and so on) with their success or failure outcome, newest first. Use this to find out why a notification did not arrive; optionally scope to one notification id.",
+    },
     operationType: "query",
     userType: "user",
     access: [notificationAccess.admin],
@@ -328,6 +393,11 @@ export const notificationContract = {
 
   /** Lists every registered target type — used by audit/settings UIs. */
   listNotificationTargets: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the registered notification target types (the kinds of resources notifications can be about, such as systems).",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -421,6 +491,11 @@ export const notificationContract = {
    * group provisioning.
    */
   listNotificationResources: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the known resources of one notification target type with their keys and labels. Find target type ids with {{tool:notification.listNotificationTargets}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -454,6 +529,11 @@ export const notificationContract = {
    * whose frontend isn't loaded.
    */
   listSubscriptionSpecs: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List every registered notification subscription spec with its display title and target type. Use this to see which kinds of notifications users can subscribe to.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -474,6 +554,11 @@ export const notificationContract = {
    * subscription.
    */
   resolveSubscriptionInheritance: proc({
+    ai: {
+      effect: "read",
+      description:
+        "For one resource of a target type, show which subscription groups apply and which parent groups a subscription is inherited from. Find target types with {{tool:notification.listNotificationTargets}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -495,6 +580,11 @@ export const notificationContract = {
    *   the spec's target — backend rejects unknown keys.
    */
   notifyForSubscription: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Send a notification to the subscribers of a registered subscription spec for one or more resources. This notifies real people through their enabled channels. Find spec ids with {{tool:notification.listSubscriptionSpecs}} and resource keys with {{tool:notification.listNotificationResources}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [notificationAccess.send],
@@ -577,6 +667,11 @@ export const notificationContract = {
   // (short-circuit), while a service-account principal (e.g. an automation's
   // `runAs`) must hold `notification.send`.
   sendTransactional: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Send a notification directly to one user through all of their enabled delivery channels. This reaches a real person immediately; use it only when asked to message a specific user.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [notificationAccess.send],
@@ -621,6 +716,11 @@ export const notificationContract = {
 
   // Get all registered delivery strategies with current config
   getDeliveryStrategies: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the notification delivery strategies (email, Slack, Teams and so on) with their enabled state and redacted configuration. Use this to find strategy ids for {{tool:notification.updateDeliveryStrategy}}.",
+    },
     operationType: "query",
     userType: "user",
     access: [notificationAccess.admin],
@@ -658,6 +758,11 @@ export const notificationContract = {
 
   // Update strategy enabled state and config
   updateDeliveryStrategy: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Enable or disable a delivery strategy and update its configuration. Find strategy ids with {{tool:notification.getDeliveryStrategies}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [notificationAccess.admin],
@@ -679,6 +784,11 @@ export const notificationContract = {
 
   // Get available delivery channels for current user
   getUserDeliveryChannels: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the delivery channels available to the current user with whether each is enabled and configured.",
+    },
     operationType: "query",
     userType: "user",
     access: [],
@@ -709,6 +819,11 @@ export const notificationContract = {
 
   // Update user's preference for a delivery channel
   setUserDeliveryPreference: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Enable or disable a delivery channel for the current user and optionally set the channel's per-user settings. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -724,6 +839,10 @@ export const notificationContract = {
 
   // Get OAuth link URL for a strategy (starts OAuth flow)
   getDeliveryOAuthUrl: proc({
+    ai: {
+      exclude:
+        "Returns an OAuth authorization URL that the user must open in a browser to link a channel; it is credential-bearing plumbing that an agent cannot complete.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -738,6 +857,11 @@ export const notificationContract = {
 
   // Unlink OAuth-connected delivery channel
   unlinkDeliveryChannel: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Unlink an OAuth-connected delivery channel for the current user. The user has to re-link it through the browser to receive notifications there again. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -747,6 +871,11 @@ export const notificationContract = {
 
   // Send a test notification to the current user via a specific strategy
   sendTestNotification: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Send a test notification to the current user through one delivery strategy to check that the channel works. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],

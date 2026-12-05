@@ -273,7 +273,7 @@ describe("healthcheck.propose composite tool", () => {
     const tool = createHealthcheckProposeTool();
     // The model picked a script for a plain URL; the description must now make
     // HTTP the default and call out the assign-in-one-step flow.
-    expect(tool.description).toContain("PREFER THE HTTP STRATEGY");
+    expect(tool.description).toContain("Prefer the HTTP strategy");
     expect(tool.description).toContain("healthcheck-http.request");
     expect(tool.description).toContain("assignToSystemId");
   });
@@ -287,7 +287,7 @@ describe("healthcheck.propose composite tool", () => {
     const tool = createHealthcheckProposeTool();
 
     const preview = await tool.dryRun!({ input: validInput, principal, rpcClient });
-    expect(preview.summary).toContain("NOT assigned");
+    expect(preview.summary).toContain("not assigned");
   });
 
   test("dryRun with a target system says it will assign + start the check", async () => {
@@ -304,7 +304,7 @@ describe("healthcheck.propose composite tool", () => {
       rpcClient,
     });
     expect(preview.summary).toMatch(/assign/i);
-    expect(preview.summary).not.toContain("NOT assigned");
+    expect(preview.summary).not.toContain("not assigned");
   });
 
   test("execute (apply) with assignToSystemId atomically creates AND assigns", async () => {

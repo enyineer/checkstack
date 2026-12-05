@@ -7,10 +7,10 @@ export interface AuthLandingCardProps {
 }
 
 /**
- * The premium shell shared by the two auth-landing surfaces (Login and
- * Profile): a layered-shadow, gradient card with a thin primary top accent so
- * the two screens read as a matched set and the first screen an operator sees
- * carries a quiet brand cue rather than a stock framework form. The top accent
+ * The premium shell of the auth-landing surface (Login): a layered-shadow,
+ * gradient card with a thin primary top accent so the first screen an operator
+ * sees carries a quiet brand cue rather than a stock framework form. (Profile
+ * uses plain cards so its sections match each other.) The top accent
  * is purely decorative (aria-hidden); all content lives in {children}.
  */
 export const AuthLandingCard: React.FC<AuthLandingCardProps> = ({

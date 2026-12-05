@@ -28,6 +28,11 @@ export const pluginManagerContract = {
    * List all installed plugins (local monorepo + runtime-installed).
    */
   list: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List all installed plugins, both built in and runtime-installed, with their versions and state.",
+    },
     operationType: "query",
     userType: "user",
     access: [pluginManagerAccess.view],
@@ -41,6 +46,11 @@ export const pluginManagerContract = {
    * typed-confirmation modal.
    */
   previewInstall: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Resolve a plugin source to its bundle metadata and compatibility issues without installing anything. Run this before {{tool:pluginmanager.install}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [pluginManagerAccess.manage],
@@ -54,6 +64,11 @@ export const pluginManagerContract = {
    * `plugin_artifacts` and broadcasts to all instances.
    */
   install: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Install a plugin or bundle from a source and load it on all instances. This runs third-party code on the platform and requires the typed confirmation phrase from the user; preview with {{tool:pluginmanager.previewInstall}} first.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [pluginManagerAccess.manage],
@@ -77,6 +92,11 @@ export const pluginManagerContract = {
    * data will be deleted. Used by the uninstall typed-confirmation modal.
    */
   previewUninstall: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Show what uninstalling a plugin would affect: bundle siblings, dependents and data that would be deleted. Run before {{tool:pluginmanager.uninstall}}.",
+    },
     operationType: "query",
     userType: "user",
     access: [pluginManagerAccess.manage],
@@ -89,6 +109,11 @@ export const pluginManagerContract = {
    * cleanup; receiving instances do in-process teardown only.
    */
   uninstall: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Uninstall a plugin and its bundle siblings, optionally deleting its database schema and configuration, and optionally cascading to dependents. Data deletion cannot be undone; preview with {{tool:pluginmanager.previewUninstall}} first.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [pluginManagerAccess.manage],
@@ -115,6 +140,11 @@ export const pluginManagerContract = {
    * etc.) for manual remediation.
    */
   events: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the plugin install and uninstall audit events, including partial failures, optionally for one plugin name. Use this to diagnose a failed install.",
+    },
     operationType: "query",
     userType: "user",
     access: [pluginManagerAccess.view],

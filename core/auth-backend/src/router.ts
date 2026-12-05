@@ -15,6 +15,7 @@ import {
   authAccess,
   pluginMetadata,
   isApplicationBindable,
+  DEFAULT_MCP_WRITE_TOOLS_POLICY,
   OAUTH_TOKEN_TTL_BOUNDS,
 } from "@checkstack/auth-common";
 import { qualifyAccessRuleId, isAccessRuleSatisfied } from "@checkstack/common";
@@ -92,7 +93,6 @@ import {
 function legacyLocalAccountIssuer(providerId: string): string {
   return `local:${providerId}`;
 }
-
 
 /**
  * Creates the auth router using contract-based implementation.
@@ -427,8 +427,19 @@ export const createAuthRouter = (
     return { accessRules: user.accessRules || [], isInAnyTeam };
   });
 
-  const getUsers = os.getUsers.handler(async () => {
-    const users = await internalDb.select().from(schema.user);
+  const getUsers = os.getUsers.handler(async ({ input }) => {
+    const q = input?.query?.trim();
+    const pattern = q ? `%${q}%` : undefined;
+    const baseQuery = internalDb.select().from(schema.user);
+    const filtered = pattern
+      ? baseQuery.where(
+          or(
+            ilike(schema.user.name, pattern),
+            ilike(schema.user.email, pattern),
+          ),
+        )
+      : baseQuery;
+    const users = await (input?.limit ? filtered.limit(input.limit) : filtered);
     if (users.length === 0) return [];
 
     const userRoles = await internalDb
@@ -967,6 +978,7 @@ export const createAuthRouter = (
         cfg?.allowDynamicClientRegistration ?? false,
       dcrRateLimitMax: cfg?.dcrRateLimitMax ?? 5,
       dcrRateLimitWindowSeconds: cfg?.dcrRateLimitWindowSeconds ?? 3600,
+      writeTools: cfg?.writeTools ?? DEFAULT_MCP_WRITE_TOOLS_POLICY,
       accessTokenTtlSeconds:
         cfg?.accessTokenTtlSeconds ??
         OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
@@ -974,6 +986,24 @@ export const createAuthRouter = (
         cfg?.refreshTokenTtlSeconds ??
         OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
     };
+  });
+
+  const getMcpWriteToolsPolicy = os.getMcpWriteToolsPolicy.handler(async () => {
+    const cfg = await configService.get(
+      MCP_OAUTH_CONFIG_ID,
+      mcpOAuthConfigV1,
+      MCP_OAUTH_CONFIG_VERSION,
+    );
+    return { writeTools: cfg?.writeTools ?? DEFAULT_MCP_WRITE_TOOLS_POLICY };
+  });
+
+  const getMcpConnectionInfo = os.getMcpConnectionInfo.handler(async () => {
+    const cfg = await configService.get(
+      MCP_OAUTH_CONFIG_ID,
+      mcpOAuthConfigV1,
+      MCP_OAUTH_CONFIG_VERSION,
+    );
+    return { enabled: cfg?.enabled ?? false };
   });
 
   const setMcpOAuthSettings = os.setMcpOAuthSettings.handler(
@@ -987,6 +1017,7 @@ export const createAuthRouter = (
           allowDynamicClientRegistration: input.allowDynamicClientRegistration,
           dcrRateLimitMax: input.dcrRateLimitMax,
           dcrRateLimitWindowSeconds: input.dcrRateLimitWindowSeconds,
+          writeTools: input.writeTools,
           accessTokenTtlSeconds: input.accessTokenTtlSeconds,
           refreshTokenTtlSeconds: input.refreshTokenTtlSeconds,
         },
@@ -3193,6 +3224,8 @@ export const createAuthRouter = (
     setRegistrationStatus,
     getMcpOAuthSettings,
     setMcpOAuthSettings,
+    getMcpWriteToolsPolicy,
+    getMcpConnectionInfo,
     getOnboardingStatus,
     completeOnboarding,
     validateResetToken,

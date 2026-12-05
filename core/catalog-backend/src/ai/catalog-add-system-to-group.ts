@@ -52,7 +52,7 @@ export function createCatalogAddSystemToGroupTool(): RegisteredAiTool<
   return {
     name: "catalog.addSystemToGroup",
     description:
-      "Add a system to a group by their ids. Never changes membership directly; a person must approve unless the conversation is in auto mode. Find the ids with the catalog read tools first.",
+      "Add a system to a group by their ids. Find the ids with the catalog read tools first.",
     effect: "mutate",
     input: CatalogAddSystemToGroupInputSchema,
     requiredAccessRules: [

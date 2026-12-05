@@ -60,7 +60,7 @@ export function createCatalogSetSystemEnvironmentsTool(): RegisteredAiTool<
   return {
     name: "catalog.setSystemEnvironments",
     description:
-      "Set the exact set of environments a system belongs to (adds missing links and removes ones not listed). Use this to put a system into production/staging/dev so its health-check assignment runs once per environment. Resolve environment ids with catalog.listEnvironments (create them with catalog.createEnvironment first). Never changes directly; a person must approve unless the conversation is in auto mode.",
+      "Set the exact set of environments a system belongs to (adds missing links and removes ones not listed). Use this to put a system into production/staging/dev so its health-check assignment runs once per environment. Resolve environment ids with {{tool:catalog.listEnvironments}} (create them with {{tool:catalog.createEnvironment}} first).",
     effect: "mutate",
     input: CatalogSetSystemEnvironmentsInputSchema,
     requiredAccessRules: [

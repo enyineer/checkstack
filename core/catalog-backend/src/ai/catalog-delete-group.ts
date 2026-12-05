@@ -61,7 +61,7 @@ export function createCatalogDeleteGroupTool(): RegisteredAiTool<
   return {
     name: "catalog.deleteGroup",
     description:
-      "Delete a group by id. DESTRUCTIVE and irreversible - it also removes the group's system memberships. Never deletes directly; a person must approve the confirmation. Find the id with the catalog read tools first.",
+      "Delete a group by id. Destructive and cannot be undone: it also removes the group's system memberships. Find the id with the catalog read tools first.",
     effect: "destructive",
     input: CatalogDeleteGroupInputSchema,
     requiredAccessRules: [

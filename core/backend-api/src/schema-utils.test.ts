@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { configString, withConfigMeta } from "./zod-config";
-import { toJsonSchema } from "./schema-utils";
+import { toInputJsonSchema, toJsonSchema } from "./schema-utils";
 
 describe("toJsonSchema x-* metadata", () => {
   test("propagates x-script-testable and x-editor-types onto the field", () => {
@@ -85,5 +85,31 @@ describe("toJsonSchema unrepresentable types", () => {
         ?.format,
     ).toBe("date-time");
     expect(json.properties.at?.format).toBe("date-time");
+  });
+});
+
+describe("toInputJsonSchema", () => {
+  const schema = z.object({
+    id: z.string(),
+    limit: z.number().default(50),
+    note: z.string().optional(),
+    secret: configString({ "x-secret": true }).default("x"),
+  });
+
+  test("leaves defaulted and optional fields out of required", () => {
+    const json = toInputJsonSchema(schema) as { required?: string[] };
+    expect(json.required).toEqual(["id"]);
+  });
+
+  test("toJsonSchema stays in output mode (defaults are required)", () => {
+    const json = toJsonSchema(schema) as { required?: string[] };
+    expect(json.required).toEqual(["id", "limit", "secret"]);
+  });
+
+  test("still stamps x-* metadata on defaulted fields", () => {
+    const json = toInputJsonSchema(schema) as {
+      properties: Record<string, Record<string, unknown>>;
+    };
+    expect(json.properties.secret?.["x-secret"]).toBe(true);
   });
 });

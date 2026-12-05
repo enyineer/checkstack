@@ -91,6 +91,11 @@ export type DismissedTip = z.infer<typeof DismissedTipSchema>;
 export const tipsContract = {
   /** List tip IDs the current user has dismissed. */
   listDismissed: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the onboarding tips the current user has dismissed.",
+    },
     operationType: "query",
     userType: "user",
     access: [],
@@ -102,6 +107,11 @@ export const tipsContract = {
 
   /** Mark a tip as dismissed for the current user. Idempotent. */
   dismiss: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Dismiss an onboarding tip for the current user. Tip ids look like pluginId.localTipId; see {{tool:tips.listDismissed}} for dismissed ones.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -120,6 +130,11 @@ export const tipsContract = {
    * (used by the "replay onboarding" affordance).
    */
   reset: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Bring back dismissed tips for the current user: the given tip ids, or all of them when none are given (replays onboarding).",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],

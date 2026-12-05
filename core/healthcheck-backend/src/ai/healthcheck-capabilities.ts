@@ -123,7 +123,7 @@ export type HealthcheckListCapabilitiesInput = z.infer<
  * `healthcheck.listCapabilities` - the broad, size-gated catalog of health-check
  * strategies + collectors. Sourced from the registry-introspection RPCs
  * (`getStrategies`/`getCollectors`). Each entry returns id, displayName, a short
- * description, and a COMPACT config summary (field names + types + required),
+ * description, and a compact config summary (field names + types + required),
  * gated so the broad catalog stays small. `effect: "read"`.
  *
  * This is a single-context (healthcheck-only) tool, so it is gated directly by
@@ -138,7 +138,7 @@ export function createHealthcheckListCapabilitiesTool(): RegisteredAiTool<
   return {
     name: "healthcheck.listCapabilities",
     description:
-      "List the available health-check capability kinds: strategies + collectors. Returns each kind's id, name, short description, and a COMPACT config summary (field names + types + required). The summary is omitted for large catalogs (truncated=true) - pull one kind's full schema with healthcheck.getCapabilitySchema before configuring it.",
+      "List the available health-check capability kinds: strategies and collectors. These are health-check capabilities, not automation ones ({{tool:automation.listCapabilities}} lists those). Returns each kind's id, name, short description, and a compact config summary (field names + types + required). The summary is omitted for large catalogs (truncated=true) - pull one kind's full schema with {{tool:healthcheck.getCapabilitySchema}} before configuring it.",
     effect: "read",
     input: HealthcheckListCapabilitiesInputSchema,
     output: ListCapabilitiesOutputSchema,
@@ -180,7 +180,7 @@ export function createHealthcheckGetCapabilitySchemaTool(): RegisteredAiTool<
   return {
     name: "healthcheck.getCapabilitySchema",
     description:
-      "Return the FULL config JSON Schema for ONE health-check capability kind (a strategy or collector), identified by the id from healthcheck.listCapabilities. Use this to get exact field shapes, types, required fields, and enums before drafting a config. For collectors it also returns the assertable result fields (resultSchema) and the valid assertion operators per type.",
+      "Return the full config JSON Schema for one health-check capability kind (a strategy or collector), identified by the id from {{tool:healthcheck.listCapabilities}}. For an automation trigger, action or artifact type use {{tool:automation.getCapabilitySchema}} instead. Use this to get exact field shapes, types, required fields, and enums before drafting a config. For collectors it also returns the assertable result fields (resultSchema) and the valid assertion operators per type.",
     effect: "read",
     input: HealthcheckGetCapabilitySchemaInputSchema,
     output: GetCapabilitySchemaOutputSchema,

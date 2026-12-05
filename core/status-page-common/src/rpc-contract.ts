@@ -28,6 +28,11 @@ export const statusPageContract = {
   // ----- Admin builder (authenticated, team-scoped) -----
 
   listStatusPages: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List status pages the caller can see, with title, slug, visibility and published state. Use this to find a status page id.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [statusPageAccess.page.read],
@@ -37,6 +42,11 @@ export const statusPageContract = {
     .output(z.object({ pages: z.array(StatusPageSummarySchema) })),
 
   getStatusPage: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one status page with its draft and published layout, theme, visibility, custom domain and subscription settings. Find the id with {{tool:statuspage.listStatusPages}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [statusPageAccess.page.read],
@@ -46,6 +56,11 @@ export const statusPageContract = {
     .output(StatusPageSchema.nullable()),
 
   createStatusPage: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a status page with a title and a unique slug, optionally owned by a team and limited to some catalog environments. The page starts unpublished; use {{tool:statuspage.publishStatusPage}} to make it live.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
@@ -66,6 +81,11 @@ export const statusPageContract = {
     .output(StatusPageSchema),
 
   updateStatusPage: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Update a status page's title, slug, visibility, theme, draft layout, subscription settings or published environments. Changes to the draft layout go live only after {{tool:statuspage.publishStatusPage}}. Find the id with {{tool:statuspage.listStatusPages}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
@@ -103,6 +123,11 @@ export const statusPageContract = {
    * see) and emits an audit event (the deliberate public-exposure record).
    */
   publishStatusPage: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Publish a status page by snapshotting its draft layout as the live layout, making it visible to its audience. Requires read access to every resource the page widgets bind. Find the id with {{tool:statuspage.listStatusPages}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
@@ -119,6 +144,11 @@ export const statusPageContract = {
     .output(StatusPageSchema),
 
   unpublishStatusPage: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Take a status page offline so visitors can no longer view it; its layout and settings are kept. Find the id with {{tool:statuspage.listStatusPages}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
@@ -128,6 +158,11 @@ export const statusPageContract = {
     .output(StatusPageSchema),
 
   deleteStatusPage: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Permanently delete a status page together with its layout and subscribers. Find the id with {{tool:statuspage.listStatusPages}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
@@ -145,6 +180,11 @@ export const statusPageContract = {
    * pages.
    */
   setCustomDomain: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Set or replace a status page's custom domain. This generates a DNS TXT verification token (returned on the page) and the domain does not route until {{tool:statuspage.verifyCustomDomain}} succeeds.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
@@ -159,6 +199,11 @@ export const statusPageContract = {
    * Idempotent; safe to call repeatedly while DNS propagates.
    */
   verifyCustomDomain: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Check the DNS TXT record for a status page's custom domain and mark the domain verified when it matches, which starts routing it. Safe to repeat while DNS propagates.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
@@ -169,6 +214,11 @@ export const statusPageContract = {
 
   /** Remove the page's custom domain (it stops routing immediately). */
   removeCustomDomain: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Remove a status page's custom domain; it stops routing immediately. Find the page id with {{tool:statuspage.listStatusPages}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
@@ -179,6 +229,11 @@ export const statusPageContract = {
 
   /** Widget catalogue for the builder (built-ins + plugin-contributed types). */
   listWidgetTypes: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the widget types available for status page layouts, including their configuration schemas. Use this before editing a page's draft layout.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [statusPageAccess.page.read],
@@ -197,6 +252,11 @@ export const statusPageContract = {
    * never a generic data API. Returns null when no published page matches.
    */
   getPublishedStatusPage: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get a published status page by slug as its visitors see it (resolved widgets and current statuses). Returns null when no published page matches.",
+    },
     operationType: "query",
     userType: "public",
     access: [statusPageAccess.published],
@@ -214,6 +274,11 @@ export const statusPageContract = {
    * `createdBy` / internal fields); null when the page does not expose the id.
    */
   getPublishedIncident: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the public-safe detail of one incident as shown on a published status page. Returns null unless that page surfaces the incident.",
+    },
     operationType: "query",
     userType: "public",
     access: [statusPageAccess.published],
@@ -224,6 +289,11 @@ export const statusPageContract = {
 
   /** Public-safe detail for a single maintenance item. See getPublishedIncident. */
   getPublishedMaintenance: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the public-safe detail of one maintenance as shown on a published status page. Returns null unless that page surfaces the maintenance.",
+    },
     operationType: "query",
     userType: "public",
     access: [statusPageAccess.published],
@@ -247,6 +317,10 @@ export const statusPageContract = {
    * simply absent, indistinguishable from one that never existed.
    */
   resolvePublicMentions: proc({
+    ai: {
+      exclude:
+        "UI plumbing for the public renderer, which only echoes which cross-references a published page surfaces so mentions become links.",
+    },
     operationType: "query",
     userType: "public",
     access: [statusPageAccess.published],
@@ -285,6 +359,10 @@ export const statusPageContract = {
    * all systems the page surfaces.
    */
   subscribeToStatusPage: proc({
+    ai: {
+      exclude:
+        "Anonymous visitor flow that sends a verification email to an arbitrary address and deliberately returns a constant response; an operator reviews or removes subscribers through the page admin tools instead.",
+    },
     operationType: "mutation",
     userType: "public",
     access: [statusPageAccess.published],
@@ -302,6 +380,10 @@ export const statusPageContract = {
 
   /** Confirm a subscription via its verification token. Constant-time response. */
   verifyStatusPageSubscription: proc({
+    ai: {
+      exclude:
+        "Consumes a one-time verification token delivered by email to the subscriber; the token is credential material that an operator never holds.",
+    },
     operationType: "mutation",
     userType: "public",
     access: [statusPageAccess.published],
@@ -312,6 +394,10 @@ export const statusPageContract = {
 
   /** Unsubscribe via the token embedded in every email. Constant-time response. */
   unsubscribeFromStatusPage: proc({
+    ai: {
+      exclude:
+        "Consumes the unsubscribe token embedded in subscriber emails (credential material); operators remove subscribers with {{tool:statuspage.deleteStatusPageSubscriber}}.",
+    },
     operationType: "mutation",
     userType: "public",
     access: [statusPageAccess.published],
@@ -324,6 +410,11 @@ export const statusPageContract = {
 
   /** List a page's email subscribers (admin). Team-scoped by MANAGE on the page. */
   listStatusPageSubscribers: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the email subscribers of a status page with their verification state and scope. Find the page id with {{tool:statuspage.listStatusPages}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
@@ -334,6 +425,11 @@ export const statusPageContract = {
 
   /** Remove a subscriber (admin). Team-scoped by MANAGE on the owning page. */
   deleteStatusPageSubscriber: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Remove an email subscriber from a status page so they stop receiving updates. Find the subscriber id with {{tool:statuspage.listStatusPageSubscribers}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],

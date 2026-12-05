@@ -118,6 +118,8 @@ function toJsonSchema(zodSchema: z.ZodTypeAny): Record<string, unknown> {
 }
 ```
 
+`toJsonSchema(schema, { io })` defaults to zod's output mode, which lists every field that has a `.default()` under `required`. For a schema that describes what a caller SENDS (an AI tool or MCP input), use `toInputJsonSchema(schema)` instead, so defaulted fields stay optional.
+
 ### Frontend: Specialized Field Rendering
 
 The `DynamicForm` component in [`DynamicForm.tsx`](/core/ui/src/components/DynamicForm.tsx) detects branded fields:

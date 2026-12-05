@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { AuthService } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import type { ChatService } from "./chat-service";
-import { forwardableAuthHeaders } from "./read-invoker";
+import { forwardableAuthHeadersFrom } from "@checkstack/backend-api";
 
 /** Body of a streaming chat turn POST (a new user message). */
 const ChatTurnBodySchema = z.object({
@@ -84,7 +84,7 @@ export function createChatRequestHandler({
       return Response.json({ error: "Invalid JSON body." }, { status: 400 });
     }
 
-    const forwardHeaders = forwardableAuthHeaders(req);
+    const forwardHeaders = forwardableAuthHeadersFrom(req.headers);
     try {
       // A decision turn (operator applied/declined a confirm card) vs a normal
       // user message turn. The union narrows on the presence of `decision`.

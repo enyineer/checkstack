@@ -11,7 +11,6 @@ import type { AuthUser, SafeDatabase, Logger } from "@checkstack/backend-api";
 import type {
   OpenAiCompatibleConnection,
   AiPermissionMode,
-  AiModelFamily,
 } from "@checkstack/ai-common";
 import type { AiToolResolver } from "../resolver";
 import type { ProposeApplyService } from "../propose-apply/service";
@@ -22,7 +21,7 @@ import {
   SpendCapExceededError,
 } from "../rate-limit/spend-ledger";
 import { hashToolArgs } from "../propose-apply/args-hash";
-import { resolveModelId, resolveModelFamily } from "./llm-provider";
+import { resolveModelId } from "./llm-provider";
 import * as schema from "../schema";
 import type { AiMessageRow } from "../schema";
 import type { AiConversationStore } from "./conversation-store";
@@ -45,15 +44,20 @@ import {
   type AgentToolCallbacks,
 } from "./sdk-tools";
 import { ToolValidationError } from "../propose-apply/validation-error";
-import { clampToolResult, toolResultCharBudget } from "./result-clamp.logic";
+import { toolResultCharBudget } from "./result-clamp.logic";
 import {
   estimateMessagesTokens,
   estimateTextTokens,
 } from "./token-estimate.logic";
 import { planCompaction } from "./compaction.logic";
 import { renderRowsForSummary, summarizeTurns } from "./summarize-turns";
-import { prepareFinalAnswerStep } from "../step-budget.logic";
-import type { ChatReadInvoker } from "./read-invoker";
+import { executeTool } from "../tool-executor";
+import type { GuidanceRegistry } from "../guidance";
+import { renderGuidanceSections } from "../guidance";
+import {
+  createActivationPrepareStep,
+  mergeActivatedToolNames,
+} from "../tools/activation.logic";
 import { buildChatSystemPrompt } from "./system-prompt";
 import { createUserScopedRpcClient } from "@checkstack/backend-api";
 import type { AiMemoryStore } from "../memory-store";
@@ -182,52 +186,6 @@ function usageTokens(usage: LanguageModelUsage): {
   };
 }
 
-/**
- * Routing for a projected read tool: which source procedure to re-enter, plus
- * the owning plugin's optional model-facing result projection (lean shape).
- */
-export interface ChatReadRoute {
-  pluginId: string;
-  procedureKey: string;
-  projectResult?: (output: unknown) => unknown;
-}
-
-/**
- * Whether a resolved tool is an automation-building tool, so the automation
- * playbook is injected into the prompt this turn. Registered names keep dots
- * (`automation.listCapabilities`); the provider-safe form uses underscores
- * (`automation_*`) — match either so the check is robust to where it is read.
- */
-function isAutomationToolName(name: string): boolean {
-  return name.startsWith("automation.") || name.startsWith("automation_");
-}
-
-/**
- * Monitoring-setup tools whose presence injects the onboarding playbook this
- * turn: creating a system, proposing a health check, or managing environments.
- * Deliberately NOT the catalog read tools (e.g. `catalog.listSystems`), so the
- * onboarding prose stays off pure read turns.
- */
-const ONBOARDING_TOOL_NAMES = [
-  "healthcheck.propose",
-  "catalog.createSystem",
-  "catalog.createEnvironment",
-  "catalog.setSystemEnvironments",
-];
-
-/**
- * Whether a resolved tool is a monitoring-setup tool, so the onboarding
- * playbook is injected into the prompt this turn. Registered names keep dots
- * (`catalog.createSystem`); the provider-safe form uses underscores
- * (`catalog_createSystem`) — match either so the check is robust to where it is
- * read.
- */
-function isOnboardingToolName(name: string): boolean {
-  return ONBOARDING_TOOL_NAMES.some(
-    (toolName) => name === toolName || name === toolName.replaceAll(".", "_"),
-  );
-}
-
 /** Per-turn dedupe key for a mutating tool call: `<tool>:<argsHash>`. */
 function turnKey({
   tool,
@@ -258,9 +216,9 @@ function toValidationFeedback({
     toolName,
     issues: error.issues,
     note:
-      "Your drafted input did not validate. Fix EVERY issue listed above, then " +
-      "call this tool again with the corrected input. Do NOT tell the operator " +
-      "the change is done - nothing has been proposed or applied yet. If an " +
+      "Your drafted input did not validate. Fix every issue listed above, then " +
+      "call this tool again with the corrected input. Nothing has been proposed " +
+      "or applied yet, so do not tell the operator the change is done. If an " +
       "issue is unclear or you are missing a value, ask the operator instead of " +
       "guessing.",
   };
@@ -360,9 +318,8 @@ const MAX_STEPS = 16;
  */
 export function buildChatToolCallbacks({
   proposeApply,
-  readInvoker,
+  resolver,
   recordExecuted,
-  readRouting,
   db,
   conversationId,
   forwardHeaders,
@@ -371,9 +328,9 @@ export function buildChatToolCallbacks({
   resultCharBudget,
 }: {
   proposeApply: ProposeApplyService;
-  readInvoker: ChatReadInvoker;
+  /** Gate for the shared tool executor (access rules + transport restriction). */
+  resolver: AiToolResolver;
   recordExecuted: ChatRecordExecuted;
-  readRouting: ReadonlyMap<string, ChatReadRoute>;
   db: AiDatabase;
   conversationId: string;
   forwardHeaders: Record<string, string>;
@@ -410,49 +367,36 @@ export function buildChatToolCallbacks({
       });
     },
     runRead: async ({ principal: readPrincipal, tool, input: toolInput }) => {
-      // Two kinds of read tool reach here:
-      //  1. PROJECTED read tools (one source oRPC procedure) carry routing and
-      //     re-enter the live router as the logged-in user (handler authz).
-      //  2. COMPOSITE read tools (e.g. `ai.searchDocs` / `ai.getDoc`,
-      //     `ai.getScriptContext` / `ai.testScript`) have no single source
-      //     procedure to route to, so they run their own `execute` directly.
-      //     The resolver gate (`requiredAccessRules`) gates the surface; a
-      //     composite tool that fans out via the trusted service client MUST
-      //     re-check the principal's per-context access in its own `execute`
-      //     (the service client is trusted and skips principal checks).
-      const executable = readRouting.get(tool.name);
-      const raw = executable
-        ? await readInvoker.invoke({
-            pluginId: executable.pluginId,
-            procedureKey: executable.procedureKey,
-            input: toolInput,
-            forwardHeaders,
-          })
-        : await tool.execute({
-            input: toolInput,
-            principal: readPrincipal,
-            rpcClient,
-          });
+      // Every read tool - contract-projected or hand-authored - runs through the
+      // ONE shared executor with the user-scoped client, so handler-side authz
+      // (access rules + per-resource/team scope) applies exactly as for a direct
+      // UI call. A hand-authored tool that fans out via the trusted service
+      // client MUST re-check the principal's per-context access in its own
+      // `execute` (the service client skips principal checks).
+      const { modelOutput } = await executeTool({
+        tool,
+        input: toolInput,
+        principal: readPrincipal,
+        transport: "chat",
+        rpcClient,
+        resolver,
+        // The AI SDK already validated the model's arguments.
+        validateInput: false,
+        resultCharBudget,
+      });
       // Audit-record the executed read (transport "chat"): keeps chat reads in
       // the audit log AND makes them count toward the per-principal rate-limit
-      // budget. Records the args hash, never the raw args. Recorded against the
-      // FULL result (the lean/clamp shaping below is a model-context concern, not
-      // an audit one).
+      // budget. Records the args hash, never the raw args.
       await recordExecuted({
         principal: chatAuditPrincipal(readPrincipal),
         conversationId,
         toolName: tool.name,
         argsHash: hashToolArgs(toolInput),
       });
-      // Shape the result for the MODEL's context window (never for authz/audit):
-      //  1. the owning plugin's optional lean projection (projected reads only),
-      //  2. a generic size clamp so one wide read can't blow the context — and,
-      //     since history is replayed verbatim every turn, keep blowing it.
-      const projected = executable?.projectResult
-        ? executable.projectResult(raw)
-        : raw;
-      return clampToolResult({ result: projected, maxChars: resultCharBudget })
-        .value;
+      // `modelOutput` is already shaped for the MODEL's context window (the
+      // tool's lean projection, then a size clamp so one wide read cannot blow
+      // the context - history is replayed verbatim every turn).
+      return modelOutput;
     },
     propose: async ({ principal: proposePrincipal, tool, input: toolInput }) => {
       const key = turnKey({ tool, input: toolInput });
@@ -462,8 +406,8 @@ export function buildChatToolCallbacks({
           toolName: tool.name,
           note:
             "You already proposed this exact change in this turn; a confirmation " +
-            "card is shown to the operator and is awaiting their decision. Do NOT " +
-            "propose it again - tell the operator you are waiting for them to " +
+            "card is shown to the operator and is awaiting their decision, so do " +
+            "not propose it again. Tell the operator you are waiting for them to " +
             "approve or decline.",
         };
         return duplicate;
@@ -502,9 +446,10 @@ export function buildChatToolCallbacks({
         expiresAt: proposal.expiresAt.toISOString(),
         note:
           "A confirmation card for this change has been shown to the operator. " +
-          "STOP here: do NOT call this tool again and do NOT say the change is " +
-          "applied yet. Briefly tell the operator you have proposed the change " +
-          "and are waiting for them to approve or decline.",
+          "Stop here: calling this tool again would duplicate the proposal, and " +
+          "the change is not applied until the operator approves. Briefly tell " +
+          "the operator you have proposed the change and are waiting for them " +
+          "to approve or decline.",
       };
       return card;
     },
@@ -525,8 +470,8 @@ export function buildChatToolCallbacks({
           __duplicate: true,
           toolName: tool.name,
           note:
-            "You already applied this exact change in this turn. Do NOT apply it " +
-            "again - just confirm to the operator what changed.",
+            "You already applied this exact change in this turn, so do not apply " +
+            "it again. Confirm to the operator what changed.",
         };
         return duplicate;
       }
@@ -565,8 +510,8 @@ export function buildChatToolCallbacks({
         result: applied.result,
         diff: proposal.diff,
         note:
-          "This change was applied. Do NOT call this tool again for the same " +
-          "change; briefly confirm to the operator what changed.",
+          "This change was applied, so there is no need to call this tool again " +
+          "for the same change. Briefly confirm to the operator what changed.",
       };
       return result;
     },
@@ -588,7 +533,7 @@ export function createChatService({
   systemAccessResolver,
   skillResolver,
   connections,
-  readInvoker,
+  guidance,
   recordExecuted,
   db,
   logger,
@@ -604,7 +549,11 @@ export function createChatService({
   /** Merged builtin + user skill catalogue (chat skill picker → system prompt). */
   skillResolver: AiSkillResolver;
   connections: ChatConnectionResolver;
-  readInvoker: ChatReadInvoker;
+  /**
+   * Domain guidance sections (contributed by plugins). A section is folded into
+   * the system prompt only when the principal can use one of its tools.
+   */
+  guidance?: GuidanceRegistry;
   /** Audit-record a directly-executed chat read tool (audit + budget count). */
   recordExecuted: ChatRecordExecuted;
   db: AiDatabase;
@@ -620,11 +569,6 @@ export function createChatService({
    */
   classifierGenerate?: ClassifierTextGenerator;
 }) {
-  // Read-tool name -> source routing. Populated by the plugin at init (the
-  // projected read tools' routing is only known then). Shared by reference with
-  // the closure below and the public property on the returned object.
-  const readRouting = new Map<string, ChatReadRoute>();
-
   /**
    * Resolve the per-turn model context shared by every model call in a turn:
    * the validated model id, the provider language model, and a best-effort
@@ -850,11 +794,14 @@ export function createChatService({
     skillPreamble,
     summaryPreamble,
     resultCharBudget,
-    modelFamily,
     staleSinceMs,
   }: {
     principal: AuthUser;
-    conversation: { permissionMode: AiPermissionMode };
+    conversation: {
+      permissionMode: AiPermissionMode;
+      /** Non-core tools already activated in earlier turns (durable). */
+      activatedTools?: string[] | null;
+    };
     conversationId: string;
     forwardHeaders: Record<string, string>;
     resolvedModel: string;
@@ -865,8 +812,6 @@ export function createChatService({
     timeZone?: string;
     /** Per-read result clamp budget derived from the connection's context window. */
     resultCharBudget?: number;
-    /** Declared model family; capable families get the lighter-touch calibration note. */
-    modelFamily?: AiModelFamily;
     /** Always-inject preference block prepended to the system prompt (may be ""). */
     memoryPreamble?: string;
     /** Active-skill guidance block prepended to the system prompt (may be ""). */
@@ -887,15 +832,22 @@ export function createChatService({
     // Build the SDK tools from the resolver-allowed set only. The model is never
     // offered a tool the principal cannot use. Tool callbacks (budget + audit +
     // propose) are built by the pure, unit-tested helper.
-    const allowed = resolver.resolveTools(principal);
-    // Inject the ~600-token automation-building playbook ONLY when an automation
-    // tool is in scope this turn (kept out of the always-on prompt on pure read
-    // turns — see buildChatSystemPrompt). Tool names are provider-safe ids, so an
-    // `automation.*` tool surfaces as `automation_*`.
-    const automationTools = allowed.some((t) => isAutomationToolName(t.name));
-    // Inject the onboarding playbook only when a monitoring-setup tool is in
-    // scope this turn (same gating rationale as the automation playbook).
-    const onboardingTools = allowed.some((t) => isOnboardingToolName(t.name));
+    const allowed = resolver.resolveTools(principal, { transport: "chat" });
+    // Only core tools are offered initially; tools the agent discovers through
+    // `ai.findTools` (or already used) are activated for the rest of the
+    // conversation. The SDK tool map holds every allowed tool so a discovered
+    // tool is executable the moment it is activated; `activeTools` (via
+    // `prepareStep`) decides which ones the model is OFFERED each step.
+    const availableNames = new Set(allowed.map((t) => t.name));
+    const coreNames = allowed.filter((t) => t.core).map((t) => t.name);
+    const persistedNames = conversation.activatedTools ?? [];
+    // Domain guidance (contributed by the plugins that own each domain) is
+    // included only when the principal has one of the section's tools.
+    const guidanceBlock = guidance
+      ? renderGuidanceSections({
+          sections: guidance.buildGuidanceSections({ principalTools: allowed }),
+        })
+      : "";
     const sdkTools = buildAgentSdkTools({
       tools: allowed,
       principal,
@@ -905,9 +857,8 @@ export function createChatService({
       mode: conversation.permissionMode,
       callbacks: buildChatToolCallbacks({
         proposeApply,
-        readInvoker,
+        resolver,
         recordExecuted,
-        readRouting,
         db,
         conversationId,
         forwardHeaders,
@@ -930,11 +881,10 @@ export function createChatService({
         buildChatSystemPrompt({
           timeZone,
           mode: conversation.permissionMode,
-          automationTools,
-          onboardingTools,
-          modelFamily,
           staleSinceMs,
+          availableNames,
         }),
+        guidanceBlock,
         memoryPreamble,
         skillPreamble,
         summaryPreamble,
@@ -945,15 +895,16 @@ export function createChatService({
       // REMOVE all tools (activeTools: []) so the model must synthesize text
       // from what it gathered instead of spending the last step on a tool call
       // and leaving the operator with a blank reply.
-      prepareStep: ({ stepNumber }) =>
-        prepareFinalAnswerStep({
-          stepNumber,
-          maxSteps: MAX_STEPS,
-          // Carry the active skill's voice/style into the forced final-answer
-          // step, which otherwise replaces the whole system prompt and would
-          // drop the skill on the one step that writes the user-visible reply.
-          persistentGuidance: skillPreamble,
-        }),
+      prepareStep: createActivationPrepareStep({
+        maxSteps: MAX_STEPS,
+        // Carry the active skill's voice/style into the forced final-answer
+        // step, which otherwise replaces the whole system prompt and would
+        // drop the skill on the one step that writes the user-visible reply.
+        persistentGuidance: skillPreamble,
+        coreNames,
+        persistedNames,
+        availableNames,
+      }),
       // Defensively normalize: drop empty-content rows and merge consecutive
       // same-role messages so a failed prior turn (which persists no assistant
       // reply, leaving consecutive `user` rows) cannot poison the history into a
@@ -986,6 +937,28 @@ export function createChatService({
           });
         } catch {
           // Best-effort persistence; a write failure must not crash the stream.
+        }
+        // Persist the tools this turn activated (found via `ai.findTools` or
+        // used) so later turns - on any pod - keep offering them.
+        try {
+          const activated = mergeActivatedToolNames({
+            coreNames,
+            persistedNames,
+            steps,
+            availableNames,
+          });
+          const changed =
+            activated.length !== persistedNames.length ||
+            activated.some((name) => !persistedNames.includes(name));
+          if (changed) {
+            await conversations.setActivatedTools({
+              id: conversationId,
+              userId: principal.type === "user" ? principal.id : "",
+              tools: activated,
+            });
+          }
+        } catch {
+          // Best-effort: a write failure only costs a re-discovery next turn.
         }
         // Record the turn's token usage into the shared spend ledger so the
         // per-integration cap is counted cross-pod (best-effort; see
@@ -1050,8 +1023,6 @@ export function createChatService({
   };
 
   return {
-    readRouting,
-
     /**
      * Stream a chat turn. Returns a `Response` whose body is the AI-SDK UI
      * message stream (SSE). Persists the user message up front and the
@@ -1232,7 +1203,6 @@ export function createChatService({
         resultCharBudget: toolResultCharBudget({
           contextWindowTokens: connection.contextWindowTokens,
         }),
-        modelFamily: resolveModelFamily({ connection }),
         staleSinceMs,
       });
     },
@@ -1358,7 +1328,6 @@ export function createChatService({
         resultCharBudget: toolResultCharBudget({
           contextWindowTokens: connection.contextWindowTokens,
         }),
-        modelFamily: resolveModelFamily({ connection }),
       });
     },
   };

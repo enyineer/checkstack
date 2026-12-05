@@ -8,10 +8,10 @@ describe("buildDecisionNote", () => {
       toolName: "healthcheck.propose",
       summary: 'Create health check "google-com-http" running every 60s',
     });
-    expect(note).toContain("APPLIED");
+    expect(note).toContain("applied successfully");
     expect(note).toContain("now live");
     expect(note).toContain('Create health check "google-com-http"');
-    expect(note).toContain("Do NOT propose it again");
+    expect(note).toContain("Do not propose it again");
   });
 
   test("decline note states nothing changed and asks what to adjust", () => {
@@ -20,10 +20,10 @@ describe("buildDecisionNote", () => {
       toolName: "healthcheck.propose",
       summary: "Create health check X",
     });
-    expect(note).toContain("DECLINED");
+    expect(note).toContain("declined your previous proposal");
     expect(note).toContain("Nothing was changed");
     expect(note).toContain("adjust");
-    expect(note).toContain("Do NOT re-propose");
+    expect(note).toContain("Do not re-propose");
   });
 
   test("falls back to the tool name when no summary is stored", () => {

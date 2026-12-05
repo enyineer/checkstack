@@ -33,6 +33,11 @@ export const integrationContract = {
 
   /** List all registered integration providers (connection-capable plugins) */
   listProviders: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the registered integration providers (Jira, webhook, Teams and so on) that can have connections. Use the provider id with {{tool:integration.listConnections}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [integrationAccess.manage],
@@ -40,6 +45,11 @@ export const integrationContract = {
 
   /** Test a provider connection with given config */
   testProviderConnection: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Try a provider connection config against the live provider without saving anything, and report whether it works. Find provider ids with {{tool:integration.listProviders}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [integrationAccess.manage],
@@ -58,6 +68,11 @@ export const integrationContract = {
 
   /** List all connections for a provider */
   listConnections: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the saved connections of one provider with a redacted config preview (secret fields removed). Find provider ids with {{tool:integration.listProviders}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [integrationAccess.manage],
@@ -74,6 +89,11 @@ export const integrationContract = {
    * action. Carries no config or secrets.
    */
   listConnectionSummaries: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List just the id and name of each connection of a provider, with no config. Use this to find the connectionId to wire into an integration action.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [integrationAccess.read],
@@ -83,6 +103,11 @@ export const integrationContract = {
 
   /** Get a single connection (redacted) */
   getConnection: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one saved connection with a redacted config preview (secret fields removed). Find connection ids with {{tool:integration.listConnections}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [integrationAccess.manage],
@@ -92,6 +117,11 @@ export const integrationContract = {
 
   /** Create a new provider connection */
   createConnection: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a provider connection from a config validated against the provider's schema. Find provider ids with {{tool:integration.listProviders}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [integrationAccess.manage],
@@ -101,6 +131,11 @@ export const integrationContract = {
 
   /** Update a provider connection */
   updateConnection: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Update a connection's name or config. Secret fields that are omitted keep their stored value. Find connection ids with {{tool:integration.listConnections}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [integrationAccess.manage],
@@ -111,6 +146,11 @@ export const integrationContract = {
 
   /** Delete a provider connection */
   deleteConnection: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete a provider connection. Automations that use it will stop working. Find connection ids with {{tool:integration.listConnections}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [integrationAccess.manage],
@@ -121,6 +161,11 @@ export const integrationContract = {
 
   /** Test a saved connection */
   testConnection: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Test a saved connection against the live provider and report success or the error. Persists nothing. Find connection ids with {{tool:integration.listConnections}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [integrationAccess.manage],
@@ -130,6 +175,11 @@ export const integrationContract = {
 
   /** Get dynamic options for cascading dropdowns (admin connection editor). */
   getConnectionOptions: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Resolve the dynamic options (for example Jira projects or issue types) for a connection config field, as the connection editor does. Persists nothing.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [integrationAccess.manage],
@@ -148,6 +198,11 @@ export const integrationContract = {
    * connection config or secrets.
    */
   resolveConnectionOptions: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Resolve the valid values for a dynamic config field (Jira projects, issue types and so on) from the live provider. Callable without integration admin rights; returns labels and values only.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [integrationAccess.read],

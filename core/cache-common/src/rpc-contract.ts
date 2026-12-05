@@ -18,12 +18,22 @@ import {
 export const cacheContract = {
   // Cache plugin queries - Read access
   getPlugins: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the available cache backends (in-memory, Redis) with their config schemas.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [cacheAccess.settings.read],
   }).output(z.array(CachePluginDtoSchema)),
 
   getConfiguration: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the active cache backend and its configuration, with secrets redacted.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [cacheAccess.settings.read],
@@ -31,6 +41,11 @@ export const cacheContract = {
 
   // Cache configuration updates - Manage access
   updateConfiguration: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Switch the cache backend or change its configuration. Read {{tool:cache.getConfiguration}} first.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [cacheAccess.settings.manage],
@@ -41,6 +56,11 @@ export const cacheContract = {
 
   // Cache runtime stats - Read access
   getRuntimeStats: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get cache runtime statistics such as hits, misses and entry counts.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [cacheAccess.settings.read],
@@ -49,6 +69,11 @@ export const cacheContract = {
   // List cache entries (without values) - Read access. Backends without an
   // affordable enumeration path return `supported: false`.
   listEntries: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List cache entries (keys and metadata, no values) when the backend supports enumeration; reports unsupported otherwise.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [cacheAccess.settings.read],

@@ -1,9 +1,7 @@
 import { createBackendPlugin, coreServices, type SafeDatabase } from "@checkstack/backend-api";
 import {
-  aiToolProjectionExtensionPoint,
   systemSignalsExtensionPoint,
   createSystemAccessResolver,
-  deferredProjectionExecute,
 } from "@checkstack/ai-backend";
 import { createAnomalySignalsContributor } from "./system-signals";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend";
@@ -20,7 +18,6 @@ import {
   anomalyAccessRules,
   anomalySystemSubscription,
   anomalyGroupSubscription,
-  pluginMetadata,
 } from "@checkstack/anomaly-common";
 import { specToRegistration } from "@checkstack/notification-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
@@ -54,26 +51,6 @@ export const plugin = createBackendPlugin({
     // Mutable ref populated during init(); the reconciler closure pulls
     // the service via the lazy accessor at sync time.
     let gitopsService: AnomalyService | undefined;
-    // Expose anomaly's own read-only AI projection so ai-backend never has
-    // to import @checkstack/anomaly-common. The projection re-uses the
-    // existing getAnomalies contract procedure (read-only, access-gated).
-    env.getExtensionPoint(aiToolProjectionExtensionPoint).expose({
-      procedure: anomalyContract.getAnomalies,
-      sourcePluginMetadata: pluginMetadata,
-      procedureKey: "getAnomalies",
-      name: "anomaly.list",
-      description:
-        "List detected anomalies (statistical spikes / drift). Read-only. " +
-        "All filters are OPTIONAL - call with no arguments to list every " +
-        "anomaly, or narrow with: systemId (a system UUID from the catalog " +
-        "tool, never a system name), state (one of: suspicious, anomaly, " +
-        "recovered), kind (one of: spike, drift), suppression (one of: " +
-        "active, suppressed, all). Each result includes the anomaly's id and " +
-        "systemId. There is no per-anomaly 'explain' call - read the returned " +
-        "rows directly.",
-      effect: "read",
-      execute: deferredProjectionExecute,
-    });
 
     const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
     registerAnomalyGitOpsKinds({

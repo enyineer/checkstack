@@ -62,7 +62,7 @@ export function createHealthcheckGetScriptContextTool(): RegisteredAiTool<
   return {
     name: "healthcheck.getScriptContext",
     description:
-      "Return the SDK symbols, imports, and type signatures available to a health-check script in a given context (healthcheck-script, healthcheck-shell). Use this before drafting or testing a script so you import the correct module and helper and match the runtime context shape.",
+      "Return the SDK symbols, imports and type signatures available to a health-check script in a given context (healthcheck-script, healthcheck-shell). This is the health-check counterpart of {{tool:automation.getScriptContext}}. Use it before drafting or testing a script so you import the correct module and helper and match the runtime context shape.",
     effect: "read",
     input: HealthcheckGetScriptContextInputSchema,
     output: GetScriptContextOutputSchema,
@@ -139,7 +139,7 @@ export function createHealthcheckTestScriptTool(): RegisteredAiTool<
   return {
     name: "healthcheck.testScript",
     description:
-      "Run a drafted health-check script in the secure fail-closed sandbox and return its result, stdout/stderr, and any error - WITHOUT creating any health check. Use this to validate a draft before proposing it. Never pass real secret values; the sandbox injects placeholders only.",
+      "Run a drafted health-check script in the secure fail-closed sandbox and return its result, stdout/stderr, and any error without creating any health check. This is the health-check counterpart of {{tool:automation.testScript}}. Use it to validate a draft before proposing it with {{tool:healthcheck.propose}}. Never pass real secret values; the sandbox injects placeholders only.",
     effect: "read",
     input: HealthcheckTestScriptInputSchema,
     output: TestScriptOutputSchema,

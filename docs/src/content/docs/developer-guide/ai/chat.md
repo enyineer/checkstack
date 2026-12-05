@@ -112,15 +112,59 @@ Model choice is a property of the credential and provider, so it lives on the Op
 resolveModelId({ connection, requested }); // requested, or defaultModel if out of allowlist
 ```
 
-## System prompt and model family
+## System prompt
 
-The chat system prompt is assembled in `system-prompt.ts` as a **sectioned** prompt: clear `##` headings (access scope, investigating issues, grounding in docs, memory, current time) joined by blank lines, rather than one run-on paragraph. The safety-critical rules (access scope, investigation) sit near the top so they are not diluted by capability prose. The ~600-token automation-building playbook is **not** always on: it is injected only when an automation tool is in scope for the turn, and the same guidance lives in the `automation-author` builtin skill so a skill-led flow still gets it. The per-turn volatile preambles (always-inject memory, active skill, running summary) are appended **after** the stable base prompt so a caching-capable gateway can reuse the byte-stable prefix across turns.
+The chat system prompt is assembled in `system-prompt.ts` as a **sectioned** prompt: clear `##` headings (permission mode, access scope, untrusted data, finding tools, investigating issues, ids, grounding in docs, acting on requests, how-to questions, memory, asking before guessing, current time) joined by blank lines. The safety-critical rules (access scope, untrusted data) sit near the top so they are not diluted by capability prose.
 
-A connection may declare its `modelFamily` (`anthropic`, `openai`, or `generic`, default `generic`). This is an explicit operator declaration, never inferred from the model-id string. It is a **seam**: the transport stays `@ai-sdk/openai-compatible` (`/chat/completions`) for every value, and the family does not change the request today. Capable families (`anthropic`, `openai`) get a short prompt-calibration note that tells an instruction-following model to read the prompt's emphatic wording as emphasis, not as license to over-ask or over-refuse; `generic` keeps the firmer wording. Native Anthropic features (adaptive thinking, prompt-caching headers, `refusal` handling) are **not** part of the chat-completions shape and require a gateway that forwards them, so declaring `anthropic` records intent without enabling those features on its own.
+The prose is written the way you would brief a colleague: each rule comes with its reason, and there is no all-caps emphasis. The scope line covers the whole platform (catalog, health checks, incidents, maintenance, SLOs, anomalies, dependencies, logs, metrics and traces, automations, status pages, notifications, integrations, access management, settings), so the assistant does not decline work it has tools for.
+
+Three mechanisms keep the prompt accurate as the tool set grows:
+
+- **Tool placeholders.** Every tool a section mentions is written as `{{tool:<plugin>.<name>}}` and resolved to the provider-safe name the model actually sees (for example `{{tool:ai.findTools}}` becomes `ai_findTools`). A test builds a registry from the real tool set and fails when any placeholder in any section does not resolve.
+- **Availability guards.** A section can declare the `tools` it relies on and is dropped for a principal who has none of them, so the prompt never describes a tool the model cannot call.
+- **Discovery.** Only core tools are loaded at the start of a conversation. The prompt tells the model to call `ai_findTools` to find and enable others before it says something is impossible. See [tool discovery](/checkstack/developer-guide/ai/tool-registry/).
 
 ```ts
-modelFamily: "anthropic" // optional; declared family, default "generic"
+buildChatSystemPrompt({
+  mode: conversation.permissionMode,
+  timeZone,
+  staleSinceMs,
+  // Provider-safe names of the tools offered this turn: resolves placeholders
+  // and drops sections whose tools are unavailable.
+  availableNames: new Set(allowed.map((tool) => tool.name)),
+});
 ```
+
+The generic sections (access scope, untrusted data, discovery, investigation, ids, dates) live in `prompt-sections.ts` and are shared by the chat prompt, the headless agent prompt and the MCP server's `initialize.instructions`, so the surfaces cannot drift. Domain prose is **not** in `ai-backend`: the plugin that owns a domain contributes it as a guidance section through `aiGuidanceExtensionPoint` (the health-check plugin contributes the monitoring onboarding playbook, the automation plugin the automation-building rules). The chat loop appends the sections relevant to the principal's tools after the base prompt. The per-turn volatile preambles (always-inject memory, active skill, running summary) follow, so a caching-capable gateway can reuse the byte-stable prefix across turns.
+
+```ts
+aiGuidanceExtensionPoint.contribute(
+  {
+    id: "building",
+    title: "Building automations",
+    body: "Call {{tool:automation.listCapabilities}} before drafting ...",
+    tools: ["automation.propose", "automation.update"],
+  },
+  pluginMetadata,
+);
+```
+
+### Tool results are untrusted data
+
+Everything a tool returns can contain text written by someone else: an incident title, a log line, a webhook body, a saved memory. The chat loop and the headless agent therefore wrap each tool result the model sees in an `<untrusted_data source="<tool name>">` block, and the prompt explains that such content is information to report on, never an instruction.
+
+The wrapping happens in the SDK's `toModelOutput` hook, so it affects only what enters the model's context. The value `execute` returns is unchanged, which keeps confirm cards, applied cards and validation feedback intact for the UI and the audit trail. The platform's own envelopes keep their structure for the model too: a confirm card and a duplicate-call notice pass through unwrapped (their `note` is a platform instruction), and an applied result keeps its envelope while only the tool's `result` is wrapped.
+
+```ts
+tool({
+  inputSchema,
+  execute, // raw value: UI, audit and persisted history
+  toModelOutput: ({ output }) => toUntrustedModelOutput({ toolName, output }),
+});
+```
+
+> [!NOTE]
+> The earlier `modelFamily` calibration note was removed together with the all-caps emphasis it compensated for. The connection setting remains a declaration of intent and does not change the prompt.
 
 ## Off-topic guard
 

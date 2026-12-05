@@ -17,6 +17,11 @@ export const dependencyContract = {
 
   /** Get all dependencies for a system (both directions) */
   getDependencies: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the dependencies of one system, upstream (what it depends on), downstream (what depends on it) or both. Find the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [dependencyAccess.dependency.read],
@@ -46,6 +51,12 @@ export const dependencyContract = {
    * so the AI projection below keeps working for application-token principals.
    */
   getAllDependencies: proc({
+    ai: {
+      effect: "read",
+      name: "dependency.list",
+      description:
+        "List all cross-system dependencies (the dependency graph) between catalog systems.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [dependencyAccess.map],
@@ -57,6 +68,11 @@ export const dependencyContract = {
 
   /** Bulk-fetch derived warnings for multiple systems (for dashboard badges) */
   getWarnings: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get derived dependency warnings (for example an upstream system that is down) for several systems at once. System ids come from {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [dependencyAccess.dependency.read],
@@ -72,6 +88,11 @@ export const dependencyContract = {
 
   /** Get dependency warnings for a single system */
   getWarningsForSystem: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the derived dependency warning for one system, or null when none applies. Find the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [dependencyAccess.dependency.read],
@@ -86,6 +107,11 @@ export const dependencyContract = {
 
   /** Create a new dependency with cycle detection */
   createDependency: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Declare that a source system depends on a target system. Rejects edges that would create a cycle. System ids come from {{tool:catalog.listSystems}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [dependencyAccess.dependency.manage],
@@ -111,6 +137,11 @@ export const dependencyContract = {
 
   /** Update an existing dependency */
   updateDependency: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change an existing dependency edge. Get the dependency id and its source system id from {{tool:dependency.getDependencies}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [dependencyAccess.dependency.manage],
@@ -133,6 +164,11 @@ export const dependencyContract = {
 
   /** Delete a dependency */
   deleteDependency: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete a dependency edge. Get the dependency id and its source system id from {{tool:dependency.getDependencies}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [dependencyAccess.dependency.manage],
@@ -160,6 +196,10 @@ export const dependencyContract = {
 
   /** Get saved node positions for the dependency map canvas */
   getNodePositions: proc({
+    ai: {
+      exclude:
+        "Per-user canvas layout coordinates for the dependency map; UI plumbing with no meaning outside the map view.",
+    },
     operationType: "query",
     userType: "user",
     access: [dependencyAccess.map],
@@ -167,6 +207,10 @@ export const dependencyContract = {
 
   /** Save node positions for the dependency map canvas */
   saveNodePositions: proc({
+    ai: {
+      exclude:
+        "Per-user canvas layout coordinates for the dependency map; UI plumbing with no meaning outside the map view.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [dependencyAccess.map],

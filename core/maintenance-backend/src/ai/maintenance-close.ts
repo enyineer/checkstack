@@ -54,7 +54,7 @@ export function createMaintenanceCloseTool(): RegisteredAiTool<
   return {
     name: "maintenance.close",
     description:
-      "Close a maintenance window early by id, setting its status to completed, with an optional closing message. Never closes directly; a person must approve unless the conversation is in auto mode. Find the id with the maintenance read tools first.",
+      "Close a maintenance window early by id, setting its status to completed, with an optional closing message. Find the id with the maintenance read tools first.",
     effect: "mutate",
     input: MaintenanceCloseInputSchema,
     requiredAccessRules: [

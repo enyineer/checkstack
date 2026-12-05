@@ -19,6 +19,11 @@ export const announcementContract = {
    * If the caller is authenticated, dismissed announcements are excluded.
    */
   getActiveAnnouncements: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the announcements currently shown to users (active and within their schedule). Dismissed ones are hidden unless includeDismissed is set.",
+    },
     operationType: "query",
     userType: "public",
     access: [],
@@ -42,6 +47,11 @@ export const announcementContract = {
    * Records a server-side dismissal so the announcement won't appear again.
    */
   dismissAnnouncement: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Dismiss an announcement for the calling user so it is no longer shown to them. Find the id with {{tool:announcement.getActiveAnnouncements}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -55,6 +65,11 @@ export const announcementContract = {
 
   /** List all announcements regardless of active/temporal state (admin view). */
   listAllAnnouncements: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List every announcement regardless of whether it is active or scheduled, including its display order. Use this to find an announcement id for editing or deleting.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [announcementAccess.manage],
@@ -62,6 +77,11 @@ export const announcementContract = {
 
   /** Create a new announcement. */
   createAnnouncement: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create an announcement that is shown to users, optionally scheduled and styled. It is visible to users once active.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [announcementAccess.manage],
@@ -71,6 +91,11 @@ export const announcementContract = {
 
   /** Update an existing announcement. */
   updateAnnouncement: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Update an existing announcement's content, style or schedule. Find the id with {{tool:announcement.listAllAnnouncements}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [announcementAccess.manage],
@@ -81,6 +106,11 @@ export const announcementContract = {
 
   /** Delete an announcement permanently. */
   deleteAnnouncement: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Permanently delete an announcement. Find the id with {{tool:announcement.listAllAnnouncements}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [announcementAccess.manage],
@@ -95,6 +125,11 @@ export const announcementContract = {
    * each announcement's position becomes its index in the array.
    */
   reorderAnnouncements: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Set the display order of announcements by passing the complete list of announcement ids in the desired order. Get the ids with {{tool:announcement.listAllAnnouncements}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [announcementAccess.manage],

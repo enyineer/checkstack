@@ -67,4 +67,23 @@ describe("ai-backend's own platform tool set", () => {
       expect(tool.requiredAccessRules).toContain(CHAT_READ_RULE);
     }
   });
+
+  test("askOperator is chat-only and the docs tools are core", () => {
+    const registry = buildOwnRegistry();
+    const byName = new Map(registry.getTools().map((t) => [t.name, t]));
+    expect(byName.get("ai_askOperator")?.transports).toEqual(["chat"]);
+    for (const core of ["ai_listDocs", "ai_searchDocs", "ai_getDoc"]) {
+      expect(byName.get(core)?.core).toBe(true);
+    }
+  });
+
+  test("askOperator is not offered to the mcp transport", () => {
+    const registry = buildOwnRegistry();
+    const resolver = createAiToolResolver({ registry });
+    const names = resolver
+      .resolveTools(adminPrincipal, { transport: "mcp" })
+      .map((t) => t.name);
+    expect(names).not.toContain("ai_askOperator");
+    expect(names).toContain("ai_searchDocs");
+  });
 });

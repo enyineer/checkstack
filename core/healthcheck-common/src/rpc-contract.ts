@@ -1,6 +1,7 @@
 import { createClientDefinition, proc } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
+import { projectRunHistoryForModel } from "./ai-projections";
 import { healthCheckAccess } from "./access";
 import {
   HealthCheckStrategyDtoSchema,
@@ -205,6 +206,7 @@ export const healthCheckContract = {
   // ==========================================================================
 
   getStrategies: proc({
+    ai: { coveredBy: "healthcheck.listCapabilities" },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
@@ -216,6 +218,7 @@ export const healthCheckContract = {
   }).output(z.array(HealthCheckStrategyDtoSchema)),
 
   getCollectors: proc({
+    ai: { coveredBy: "healthcheck.listCapabilities" },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
@@ -237,6 +240,7 @@ export const healthCheckContract = {
    * run is central-only and time-bounded.
    */
   testCollectorScript: proc({
+    ai: { coveredBy: "healthcheck.testScript" },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -261,6 +265,13 @@ export const healthCheckContract = {
   // ==========================================================================
 
   getConfigurations: proc({
+    ai: {
+      effect: "read",
+      name: "healthcheck.status",
+      description:
+        "List the health checks and their current status, including which are failing or unhealthy. Use this when asked what is down, failing or unhealthy.",
+      core: true,
+    },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
@@ -286,6 +297,11 @@ export const healthCheckContract = {
    * existence.
    */
   getConfiguration: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one health-check configuration by id with its strategy, interval, collectors, assertions and paused state. Secret values are redacted. Find the id with {{tool:healthcheck.status}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -294,6 +310,7 @@ export const healthCheckContract = {
     .output(HealthCheckConfigurationSchema.optional()),
 
   createConfiguration: proc({
+    ai: { coveredBy: "healthcheck.propose" },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -326,6 +343,11 @@ export const healthCheckContract = {
    * create form requires); the mirror of automation's `validateDefinition`.
    */
   validateConfiguration: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Validate a proposed health-check configuration against the live strategy and collector registries and return any errors. Persists nothing; pass existingConfigurationId when validating an edit of a stored check.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -350,6 +372,7 @@ export const healthCheckContract = {
     .output(ValidateConfigurationResultSchema),
 
   updateConfiguration: proc({
+    ai: { coveredBy: "healthcheck.update" },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -379,6 +402,7 @@ export const healthCheckContract = {
     .output(HealthCheckConfigurationSchema),
 
   deleteConfiguration: proc({
+    ai: { coveredBy: "healthcheck.delete" },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -391,6 +415,11 @@ export const healthCheckContract = {
     .output(z.void()),
 
   pauseConfiguration: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Pause a health check so it stops running on every system it is assigned to; its assignments are kept. Resume it with {{tool:healthcheck.resumeConfiguration}}. Find the id with {{tool:healthcheck.status}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -400,6 +429,11 @@ export const healthCheckContract = {
     .output(z.void()),
 
   resumeConfiguration: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Resume a paused health check so it runs again on its assigned systems. Find the id with {{tool:healthcheck.status}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -413,6 +447,12 @@ export const healthCheckContract = {
   // ==========================================================================
 
   getSystemConfigurations: proc({
+    ai: {
+      effect: "read",
+      name: "healthcheck.listSystemChecks",
+      description:
+        "List the health checks assigned to one system, given its systemId (resolve a system name to its id with {{tool:catalog.listSystems}}). Returns each assigned check's id, name, strategy, interval, collectors, assertions and paused state. Use this to answer which checks monitor a system, or to attribute a failing check to a system; {{tool:healthcheck.status}} lists all checks without the system mapping.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
@@ -423,6 +463,11 @@ export const healthCheckContract = {
     .output(z.array(HealthCheckConfigurationSchema)),
 
   getSystemAssociations: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the check assignments of one system, with each assignment's enabled flag, state thresholds, satellites, environments and notification policy. Resolve the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
@@ -474,6 +519,11 @@ export const healthCheckContract = {
    * team-scoped user only sees counts for systems they may read).
    */
   getBulkAssignedHealthCheckCounts: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Count the health checks assigned to each of several systems in one call, keyed by system id. Resolve system ids with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
@@ -509,6 +559,11 @@ export const healthCheckContract = {
    * `assignment-access.ts` (fail-closed).
    */
   getConfigurationAssignments: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the systems a health check is assigned to, with each assignment's settings (enabled flag, thresholds, satellites, environments, notification policy). Find the check id with {{tool:healthcheck.status}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -574,6 +629,11 @@ export const healthCheckContract = {
    * resolution failure collapses to a single env-less run.
    */
   resolveEnqueueEnvironments: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Resolve which environments a one-off run of a check on a system would execute for. Returns environment ids, or a single null for an environment-less run.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
@@ -583,6 +643,11 @@ export const healthCheckContract = {
     .output(z.object({ environmentIds: z.array(z.string().nullable()) })),
 
   associateSystem: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Assign an existing health check to a system, or update an existing assignment's settings, and schedule it. Find the check id with {{tool:healthcheck.status}} and the system id with {{tool:catalog.listSystems}}. To create and assign a new check in one step use {{tool:healthcheck.propose}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -621,6 +686,7 @@ export const healthCheckContract = {
    * by a specific team.
    */
   createAndAssign: proc({
+    ai: { coveredBy: "healthcheck.propose" },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -649,6 +715,11 @@ export const healthCheckContract = {
    * in any unset fields.
    */
   getPlatformNotificationDefaults: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the platform-wide default notification policy that assignments inherit when they carry no override of their own.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
@@ -667,6 +738,11 @@ export const healthCheckContract = {
    * up the new values on the next read.
    */
   setPlatformNotificationDefaults: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Replace the platform-wide default notification policy. This changes the notifications sent for every assignment that inherits the defaults, across all teams.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -677,6 +753,11 @@ export const healthCheckContract = {
     .output(z.void()),
 
   disassociateSystem: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Remove a health check's assignment from a system so the check no longer runs there. The check itself is kept. Find ids with {{tool:healthcheck.getSystemAssociations}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -696,6 +777,11 @@ export const healthCheckContract = {
   // ==========================================================================
 
   getRetentionConfig: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the run-data retention settings for one check on one system, or null when the defaults apply. Find the check id with {{tool:healthcheck.status}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
@@ -715,6 +801,11 @@ export const healthCheckContract = {
     ),
 
   updateRetentionConfig: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Set or clear the run-data retention settings for one check on one system. Shorter retention lets older run data be pruned; pass null to return to the defaults.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -736,6 +827,13 @@ export const healthCheckContract = {
   // ==========================================================================
 
   getHistory: proc({
+    ai: {
+      effect: "read",
+      name: "healthcheck.runHistory",
+      description:
+        "List individual historical health-check runs for a small window or a few specific failures. Filter by systemId, a startDate and endDate window, and statusFilter (for example unhealthy or degraded), and keep limit small because each run is a row. For a wide window or questions about how often, how much downtime or uptime over the last days, use {{tool:healthcheck.runStats}} instead, which returns counts and latency stats rather than thousands of rows. Use {{tool:healthcheck.status}} for the current state.",
+      projectResult: projectRunHistoryForModel,
+    },
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
@@ -782,6 +880,12 @@ export const healthCheckContract = {
     ),
 
   getRunStats: proc({
+    ai: {
+      effect: "read",
+      name: "healthcheck.runStats",
+      description:
+        "Summarize health-check runs over a window: total and per-bucket counts by status, uptime percentage and latency stats (average, min, max, p95). Prefer this over {{tool:healthcheck.runHistory}} for any question about how often, how much downtime, uptime or latency trend over the last hours or days, because it returns compact aggregates instead of raw rows. Filter by systemId, configurationId, startDate, endDate and statusFilter, and set maxBuckets for the time-series resolution (default 24).",
+    },
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
@@ -842,6 +946,11 @@ export const healthCheckContract = {
    * systems they may view.
    */
   getBulkRunStats: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get run statistics (counts, uptime percentage, latency, a small bucket series) for several systems over one window in a single call, keyed by system id. Resolve system ids with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
@@ -881,6 +990,11 @@ export const healthCheckContract = {
    * `history-access.ts` (fail-closed).
    */
   getDetailedHistory: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Page through the global run history with full run results, filtered by system, check, window, source, environment or status. Use it to inspect why specific runs failed; keep limit small because every run carries its raw result. For counts over a wide window use {{tool:healthcheck.runStats}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -930,6 +1044,11 @@ export const healthCheckContract = {
    * existence. `access` is deliberately empty; see `history-access.ts`.
    */
   getRunById: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one health-check run with its full raw result. Run ids come from {{tool:healthcheck.getDetailedHistory}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -942,6 +1061,11 @@ export const healthCheckContract = {
     .output(HealthCheckRunSchema.optional()),
 
   getAggregatedHistory: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get a bucketed time series of one check on one system over a window (status counts and latency per bucket). Keep targetPoints small; use it for trends instead of listing individual runs.",
+    },
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
@@ -985,6 +1109,11 @@ export const healthCheckContract = {
    * `history-access.ts`.
    */
   getDetailedAggregatedHistory: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get a bucketed time series with aggregated result data for one check on one system over a window, optionally for one source or environment. Keep targetPoints small.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -1016,6 +1145,11 @@ export const healthCheckContract = {
     ),
 
   getSystemHealthStatus: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the current rolled-up health status of one system and the status of each of its checks. Resolve the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
@@ -1026,6 +1160,11 @@ export const healthCheckContract = {
     .output(SystemHealthStatusResponseSchema),
 
   getBulkSystemHealthStatus: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the current health status of several systems in one call, keyed by system id. Resolve system ids with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
@@ -1040,6 +1179,11 @@ export const healthCheckContract = {
     ),
 
   getBulkSystemHealthMatrix: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the current health of several systems broken down per check and per environment, keyed by system id. Use it to see whether a failure is limited to one environment.",
+    },
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
@@ -1080,6 +1224,11 @@ export const healthCheckContract = {
     ),
 
   getSystemHealthOverview: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get an overview of one system's checks: each check's name, strategy, interval, enabled and paused state, and current status. Resolve the system id with {{tool:catalog.listSystems}}.",
+    },
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],

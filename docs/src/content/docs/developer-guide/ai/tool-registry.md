@@ -45,7 +45,7 @@ Tools are owned by the plugins whose domain they act on: each plugin registers i
 
 Trigger guidance for a tool, the "call this WHEN..." and "pass an id, not a name" rules, belongs in that tool's own `description`. It then travels with the tool across both transports and cannot drift from a separate prompt edit. The chat [system prompt](/checkstack/developer-guide/ai/chat/) carries only cross-tool strategy that no single tool can own (for example "do not answer a health question from one source; fan out across these tools, and do not stop at the first hit") and the universal id-discipline rule.
 
-The conversation's permission mode is stated once, by the system prompt's permission-mode line, never by mutating tool descriptions at wire time. A tool's `description` is therefore identical in `approve` and `auto` mode, so tool identity stays decoupled from conversation state. Do not append a per-mode note ("(auto-applied...)", "(requires human confirmation...)") to a description.
+The conversation's permission mode is stated once, by the system prompt's permission-mode line, never by mutating tool descriptions at wire time. A tool's `description` is therefore identical in `approve` and `auto` mode, so tool identity stays decoupled from conversation state. Do not append a per-mode note ("(auto-applied...)", "(requires human confirmation...)") to a description, and do not claim who approves a change ("a person must approve", "never deletes directly"). Descriptions reach MCP clients verbatim, where a write applies directly once the client's own tool approval passes; state the effect plainly ("Deletes the group and its system memberships; this cannot be undone.") and leave the chat propose and confirm flow to the system prompt.
 
 ## Path 1: hand-authored composite tools
 
@@ -71,33 +71,83 @@ env.getExtensionPoint(aiToolExtensionPoint).registerTool(
 );
 ```
 
-## Path 2: opt-in projection of an oRPC procedure
+## Path 2: contract-driven exposure
 
-Project an existing procedure with `aiToolProjectionExtensionPoint.expose`. The procedure's access rules and input schema are read verbatim, so nothing is duplicated. Pass the metadata of the plugin that owns the procedure, so its access rules qualify to the same `<plugin>.<resource>.<level>` ids `autoAuthMiddleware` enforces.
+Declare an `ai` block on the contract procedure. `ai-backend` auto-projects it from `coreServices.contractRegistry`: the input schema and access rules are read verbatim, so nothing is duplicated, and the generated `execute` calls the procedure through a user-scoped RPC client.
 
 ```ts
-import { aiToolProjectionExtensionPoint } from "@checkstack/ai-backend";
-import { incidentContract, pluginMetadata as incidentMeta } from "@checkstack/incident-common";
-
-env.getExtensionPoint(aiToolProjectionExtensionPoint).expose(
-  {
-    procedure: incidentContract.listIncidents,
-    sourcePluginMetadata: incidentMeta,
-    procedureKey: "listIncidents",
-    name: "incident.list",
-    description: "List incidents with optional status/system filters. Read-only.",
+listIncidents: proc({
+  operationType: "query",
+  userType: "authenticated",
+  access: [incidentAccess.incident.read],
+  ai: {
     effect: "read",
-    execute: async ({ input, principal }) => {
-      // Invoking the live procedure as the resolved principal is wired by the
-      // transport that runs the tool (MCP in Phase 2, chat in Phase 4).
-      throw new Error("not yet invocable");
-    },
+    description: "List incidents with optional status/system filters. Read-only.",
   },
-  pluginMetadata,
-);
+}),
 ```
 
-`expose` throws at registration if `effect` is omitted, or if the value passed as `procedure` is not an oRPC contract procedure.
+Three variants exist: `{ effect, description, name?, transports?, core?, projectResult? }`, `{ exclude: "reason" }` and `{ coveredBy: "<tool name>" }`. A dangling `coveredBy`, an invalid block or a name clash with a hand-authored tool is reported at startup and logged as an error.
+
+### Tool names and aliases
+
+A projected tool is named `<pluginId>.<procedureKey>` unless `ai.name` overrides it. Descriptions may refer to a tool as `{{tool:<pluginId>.<procedureKey>}}` or by its overridden name, and both resolve: the registry registers `<pluginId>.<procedureKey>` as an alias of every projected tool, and the `<pluginId>.<procedureKey>` of a procedure that declares `coveredBy` as an alias of the hand-authored tool that covers it. `resolveName` always prefers a real tool name over an alias, so an explicit `ai.name` is never hijacked by another procedure's default spelling.
+
+```ts
+registry.register(tool, { aliases: ["healthcheck.getConfigurations"] }); // extra spelling
+registry.addAlias({ alias: "automation.createAutomation", target: "automation.propose" });
+registry.resolveName("healthcheck.getConfigurations"); // -> "healthcheck_status"
+```
+
+### Non-object inputs
+
+Providers and MCP require tool arguments to be a JSON object. A procedure whose input is a bare value (for example `deleteRole(id: string)`) is exposed with the input `{ value }` and unwrapped before the call. A procedure with a `z.void()` input is exposed with an empty object and called with no input. An object input is used unchanged.
+
+### The whole-surface drift guard
+
+`bun run check:ai-exposure` proves every procedure declares its exposure. `bun run check:ai-surface` (`scripts/check-ai-surface.ts`, wired into the PR checks) builds the real tool set the platform serves: every contract projection, plus every plugin's hand-authored tools and guidance instantiated with stubbed services, registered through the production extension-point wiring. It fails on:
+
+- a tool name that is not provider-safe or is registered twice, and an alias that points at no tool;
+- a `<pluginId>.<procedureKey>` of a projected or `coveredBy` procedure that does not resolve;
+- a `{{tool:...}}` placeholder that resolves to nothing in a tool description, a guidance body or a chat, headless or MCP prompt, and a prompt section gated on a tool that does not exist;
+- a dotted tool name typed as plain text instead of a placeholder, and any placeholder or dotted tool name inside a schema field description (placeholders are not resolved there);
+- a `coveredBy` target that is not a registered hand-authored tool;
+- an input schema that `toInputJsonSchema` (the serializer MCP and chat use) does not turn into a JSON object schema, or an output schema `toJsonSchema` cannot convert;
+- a tool description that claims who approves a write ("a person must approve", "never deletes directly", "confirmation card"), because descriptions are served to MCP clients where no confirmation card exists;
+- a backend package that registers hand-authored tools or guidance but is not instantiated by the guard. Add new registering packages to `HAND_AUTHORED_SOURCES` and `registerHandAuthored` in the script.
+
+The checks themselves are pure functions in `scripts/check-ai-surface.logic.ts` with unit tests.
+
+## Transports and core tools
+
+`RegisteredAiTool` carries two optional fields. `transports` restricts a tool to `chat`, `mcp` or `automation` (default: all); `ai.askOperator` is chat-only. `core: true` marks the small set offered to chat and headless agents without discovery (the docs tools, `system.issues`, `ai.searchMemory`, `ai.findTools`). `resolveTools(principal, { transport })` filters by transport.
+
+## Discovering tools with `ai.findTools`
+
+Chat and headless runs start with only the core tools active. The model calls `ai.findTools({ query, limit })` to search the tools its principal may use; the matches are activated for the following steps via `prepareStep` / `activeTools`. Activation is persisted on the conversation (`ai_conversations.activated_tools`), so it survives across turns.
+
+## One executor
+
+`executeTool` is the single transport-agnostic executor used by chat reads, propose/apply, auto-apply, the headless agent runner and MCP. It always runs as the user, refuses service principals, transport mismatches and forbidden tools, validates the input, runs `execute`, and returns `{ output, modelOutput }` where `modelOutput` is `projectResult` followed by the result clamp. This applies to every effect: a mutate or destructive result is projected too, so a create that returns a one-time secret can redact it. The raw `output` stays available to the UI and the audit trail. The same `shapeResultForModel` runs for the headless agent runner, the MCP mutator and the chat auto-apply card (the model sees the projected `result`, the applied card in the UI keeps the raw one). A result the operator applies by hand in chat never reaches the model at all; it only gets the proposal summary.
+
+```ts
+const { output, modelOutput } = await executeTool({
+  tool, input, principal, transport: "chat", rpcClient, resolver,
+});
+```
+
+## Guidance sections
+
+```ts
+env.getExtensionPoint(aiGuidanceExtensionPoint).contribute({
+  id: "incidents",
+  title: "Working with incidents",
+  body: "Resolve the system with {{tool:catalog.listSystems}} before filing an incident.",
+  tools: ["incident.createIncident"],
+});
+```
+
+`buildGuidanceSections({ principalTools })` returns only the sections whose tools the principal holds. Ids are qualified with the contributing plugin id, and duplicate ids throw.
 
 ### Output slimming with `projectResult`
 
@@ -105,8 +155,8 @@ A projected read tool's raw output is often shaped for the UI, not for a
 model context. `projectResult` is the per-projection hook that maps the
 FULL router output to a lean, model-facing shape. Two rules govern it:
 
-- **It only affects the model.** The transport still re-enters the live
-  router and audits the FULL result; UI/RPC callers are untouched. Slimming
+- **It only affects the model.** The executor runs the live procedure as
+  the principal and audits the FULL result; UI/RPC callers are untouched. Slimming
   can therefore never hide anything from authorization or audit.
 - **Slim when the output is unbounded or echoes opaque data.** Drop
   unbounded records (attributes, labels, resource maps), clamp free-text
@@ -142,7 +192,7 @@ This is the exact predicate `autoAuthMiddleware` applies to global rules, so the
 
 ## The serializer
 
-`serializeTool` turns a registered tool into its transport-facing descriptor. It wraps the platform `toJsonSchema()`, so a tool's input schema is the same JSON Schema substrate the OpenAPI generator emits for the source procedure. There is no second serializer to drift. The descriptor carries only JSON Schema and metadata, never an executor closure or any secret value.
+`serializeTool` turns a registered tool into its transport-facing descriptor. It wraps the platform `toInputJsonSchema()` for the input and `toJsonSchema()` for the output, the same JSON Schema substrate the OpenAPI generator uses. The input schema is generated in zod's input mode, so a field with a `.default()` (for example `offset`) is optional in the advertised schema instead of listed under `required`; a strict MCP client that validates arguments client-side would otherwise reject a call that omits it. There is no second serializer to drift. The descriptor carries only JSON Schema and metadata, never an executor closure or any secret value.
 
 ```ts
 import { serializeTool } from "@checkstack/ai-backend";

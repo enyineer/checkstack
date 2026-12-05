@@ -29,7 +29,7 @@ function sectionOf(slug: string): string {
 function searchNote(hits: RankedDocHit[]): string {
   if (hits.length === 0) {
     return (
-      "No documentation matched. Do NOT retry with reworded queries - call " +
+      "No documentation matched. Do not retry with reworded queries; call " +
       "listDocs to see every page, and if no title fits, the docs do not cover " +
       "this: say so plainly rather than searching again."
     );
@@ -38,7 +38,7 @@ function searchNote(hits: RankedDocHit[]): string {
     return (
       "These are weak matches - they may just share a common word with your " +
       "query. If none of these titles/snippets actually address the question, do " +
-      "NOT re-search with different wording: call listDocs to confirm coverage, " +
+      "not re-search with different wording: call listDocs to confirm coverage, " +
       "or conclude the docs do not cover it and say so."
     );
   }
@@ -79,11 +79,12 @@ export function createSearchDocsTool({
       "Search Checkstack's own documentation by keyword and return the most " +
       "relevant pages with a short snippet and a relevance score from each, plus " +
       "a `note` telling you what to do next. Good for a targeted keyword lookup; " +
-      "for an overview of what topics exist, prefer listDocs. Then call getDoc to " +
-      "read a promising page in full. If the hits are weak/off-topic, do NOT " +
-      "re-search with reworded queries - use listDocs or conclude the docs do " +
-      "not cover it. Read-only.",
+      "for an overview of what topics exist, prefer {{tool:ai.listDocs}}. Then " +
+      "call {{tool:ai.getDoc}} to read a promising page in full. If the hits are " +
+      "weak or off-topic, do not re-search with reworded queries: use " +
+      "{{tool:ai.listDocs}} or conclude the docs do not cover it.",
     effect: "read",
+    core: true,
     input: SearchDocsInputSchema,
     output: SearchDocsOutputSchema,
     requiredAccessRules: [AI_CHAT_READ],
@@ -111,11 +112,12 @@ export function createListDocsTool({
     description:
       "List the Checkstack documentation sitemap - every page's slug, title, and " +
       "description (pass an optional `section` like \"user-guide\" or " +
-      "\"developer-guide\" to narrow). Use this to see what IS and ISN'T " +
-      "documented and pick the exact page to read with getDoc, instead of " +
-      "repeatedly searching. If no page covers the topic, the docs do not cover " +
-      "it - say so rather than searching again. Read-only.",
+      "\"developer-guide\" to narrow). Use this to see what is and is not " +
+      "documented and pick the exact page to read with {{tool:ai.getDoc}}, " +
+      "instead of repeatedly searching. If no page covers the topic, the docs " +
+      "do not cover it; say so rather than searching again.",
     effect: "read",
+    core: true,
     input: ListDocsInputSchema,
     output: ListDocsOutputSchema,
     requiredAccessRules: [AI_CHAT_READ],
@@ -152,13 +154,14 @@ export function createGetDocTool({
   return {
     name: "getDoc",
     description:
-      "Read one Checkstack documentation page in full by its slug. The slug MUST " +
-      "be copied verbatim from a searchDocs or listDocs result (e.g. " +
-      "\"user-guide/concepts/health-checks\") - do NOT guess or construct a slug " +
-      "from the topic name, as a made-up slug will not resolve. Use this after " +
-      "searchDocs/listDocs to ground an answer in the page's actual content. " +
-      "Read-only.",
+      "Read one Checkstack documentation page in full by its slug. Copy the " +
+      "slug verbatim from a {{tool:ai.searchDocs}} or {{tool:ai.listDocs}} " +
+      "result (for example \"user-guide/concepts/health-checks\"); a slug " +
+      "guessed from the topic name will not resolve. Use this after " +
+      "{{tool:ai.searchDocs}} or {{tool:ai.listDocs}} to ground an answer in " +
+      "the page's actual content.",
     effect: "read",
+    core: true,
     input: GetDocInputSchema,
     output: GetDocOutputSchema,
     requiredAccessRules: [AI_CHAT_READ],

@@ -120,6 +120,24 @@ describe("Auth Router", () => {
     expect(result[0].roles).toContain("admin");
   });
 
+  it("getUsers accepts optional query and limit filters", async () => {
+    const context = createMockRpcContext({ user: mockUser });
+    const chain = createChain([{ id: "1", email: "a@test.com", name: "Ann" }]);
+    mockDb.select.mockImplementationOnce(() => ({ from: mock(() => chain) }));
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ userId: "1", roleId: "admin" }])),
+    }));
+
+    const result = await call(
+      router.getUsers,
+      { query: "ann", limit: 5 },
+      { context },
+    );
+    expect(result).toHaveLength(1);
+    expect(chain.where).toHaveBeenCalledTimes(1);
+    expect(chain.limit).toHaveBeenCalledWith(5);
+  });
+
   it("deleteUser prevents deleting users with admin role", async () => {
     const context = createMockRpcContext({ user: mockUser });
 

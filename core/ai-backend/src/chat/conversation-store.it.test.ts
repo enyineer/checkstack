@@ -21,7 +21,10 @@
  * a freshly created, self-cleaning schema.
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "../schema";
@@ -35,6 +38,13 @@ const PG_URL =
   "postgres://postgres:postgres@localhost:5432/postgres";
 
 const SCHEMA = `it_ai_conv_${crypto.randomUUID().replace(/-/g, "")}`;
+
+const MIGRATIONS_FOLDER = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "drizzle",
+);
 
 interface Pod {
   pool: Pool;
@@ -60,34 +70,22 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
 
     beforeAll(async () => {
       admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      await admin.query(`
-        CREATE TABLE "${SCHEMA}".ai_conversations (
-          id text PRIMARY KEY,
-          user_id text NOT NULL,
-          title text,
-          integration_id text,
-          model text,
-          permission_mode text NOT NULL DEFAULT 'approve',
-          created_at timestamp NOT NULL DEFAULT now(),
-          updated_at timestamp NOT NULL DEFAULT now(),
-          archived_at timestamp,
-          summary text,
-          summarized_through_message_id text
-        )
-      `);
-      await admin.query(`
-        CREATE TABLE "${SCHEMA}".ai_messages (
-          id text PRIMARY KEY,
-          conversation_id text NOT NULL
-            REFERENCES "${SCHEMA}".ai_conversations(id) ON DELETE CASCADE,
-          role text NOT NULL,
-          content jsonb NOT NULL,
-          tool_calls jsonb,
-          model_messages jsonb,
-          created_at timestamp NOT NULL DEFAULT now()
-        )
-      `);
+      // Apply the package's REAL migration chain instead of hand-written DDL,
+      // so the table shape can never drift from production (a hand-written
+      // copy here once lacked `activated_tools` and failed every insert). The
+      // migrator runs on one pinned connection with the schema first on the
+      // search_path, mirroring runPluginMigrations() / withTestDb().
+      const migrationClient = await admin.connect();
+      try {
+        await migrationClient.query(`CREATE SCHEMA "${SCHEMA}"`);
+        await migrationClient.query(`SET search_path = "${SCHEMA}"`);
+        await migrate(drizzle(migrationClient), {
+          migrationsFolder: MIGRATIONS_FOLDER,
+          migrationsSchema: SCHEMA,
+        });
+      } finally {
+        migrationClient.release();
+      }
       podA = makePod();
       podB = makePod();
     });

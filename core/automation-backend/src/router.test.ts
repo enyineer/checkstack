@@ -171,7 +171,12 @@ function createInMemoryAutomationStore(): {
       const all = [...rows.values()].filter(
         (a) =>
           (!filter?.status || a.status === filter.status) &&
-          (!filter?.group || a.group === filter.group),
+          (!filter?.group || a.group === filter.group) &&
+          (!filter?.query ||
+            a.name.toLowerCase().includes(filter.query.toLowerCase()) ||
+            (a.description ?? "")
+              .toLowerCase()
+              .includes(filter.query.toLowerCase())),
       );
       return {
         items: all.slice(offset, offset + limit),
@@ -377,6 +382,28 @@ describe("Automation Router", () => {
       );
       expect(res.total).toBe(2);
       expect(res.items).toHaveLength(2);
+    });
+
+    it("filters by a case-insensitive query on name", async () => {
+      await h.automationStore.create({
+        name: "Page on-call",
+        status: "enabled",
+        definition: sampleDefinition,
+        runAs: "app-test",
+      });
+      await h.automationStore.create({
+        name: "Nightly cleanup",
+        status: "enabled",
+        definition: sampleDefinition,
+        runAs: "app-test",
+      });
+      const res = await call(
+        h.router.listAutomations,
+        { limit: 50, offset: 0, query: "ON-CALL" },
+        { context: h.context },
+      );
+      expect(res.total).toBe(1);
+      expect(res.items[0]?.name).toBe("Page on-call");
     });
 
     it("attaches each automation's most recent run (one batched query)", async () => {

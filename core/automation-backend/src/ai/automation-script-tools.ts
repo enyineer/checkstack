@@ -91,7 +91,7 @@ export function createAutomationGetScriptContextTool(): RegisteredAiTool<
   return {
     name: "automation.getScriptContext",
     description:
-      "Return the SDK symbols, imports, and type signatures available to an automation action script in a given context (automation-action-script for TypeScript, automation-action-shell for shell). Use this before drafting or testing a script so you import the correct module and helper and match the runtime context shape.",
+      "Return the SDK symbols, imports and type signatures available to an automation action script in a given context (automation-action-script for TypeScript, automation-action-shell for shell). This is the automation counterpart of {{tool:healthcheck.getScriptContext}}. Use it before drafting or testing a script so you import the correct module and helper and match the runtime context shape.",
     effect: "read",
     input: AutomationGetScriptContextInputSchema,
     output: GetScriptContextOutputSchema,
@@ -141,7 +141,7 @@ export function createAutomationTestScriptTool(): RegisteredAiTool<
   return {
     name: "automation.testScript",
     description:
-      "Run a drafted automation action script in the secure fail-closed sandbox and return its result, stdout/stderr, and any error - WITHOUT creating any automation. Use this to validate a draft before proposing it. Never pass real secret values; the sandbox injects placeholders only.",
+      "Run a drafted automation action script in the secure fail-closed sandbox and return its result, stdout/stderr, and any error without creating any automation. This is the automation counterpart of {{tool:healthcheck.testScript}}. Use it to validate a draft before proposing it with {{tool:automation.propose}}. Never pass real secret values; the sandbox injects placeholders only.",
     effect: "read",
     input: AutomationTestScriptInputSchema,
     output: TestScriptOutputSchema,

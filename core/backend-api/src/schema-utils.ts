@@ -118,7 +118,10 @@ function addSchemaMetadata(
  * specialized input fields (password for secrets, color picker for colors,
  * dropdowns for optionsResolver fields, hidden for auto-populated fields).
  */
-export function toJsonSchema(zodSchema: z.ZodTypeAny): Record<string, unknown> {
+export function toJsonSchema(
+  zodSchema: z.ZodTypeAny,
+  { io = "output" }: { io?: "input" | "output" } = {},
+): Record<string, unknown> {
   // Use Zod's native JSON Schema conversion.
   //
   // Zod v4 throws "Date cannot be represented in JSON Schema" for `z.date()`
@@ -130,6 +133,7 @@ export function toJsonSchema(zodSchema: z.ZodTypeAny): Record<string, unknown> {
   // represent them as `{ type: "string", format: "date-time" }` and let any
   // other unrepresentable type degrade to `{}` (any) rather than throw.
   const jsonSchema = z.toJSONSchema(zodSchema, {
+    io,
     unrepresentable: "any",
     override: (ctx) => {
       if (ctx.zodSchema instanceof z.ZodDate) {
@@ -140,4 +144,21 @@ export function toJsonSchema(zodSchema: z.ZodTypeAny): Record<string, unknown> {
   }) as Record<string, unknown>;
   addSchemaMetadata(zodSchema, jsonSchema);
   return jsonSchema;
+}
+
+/**
+ * JSON Schema for a schema that describes what a CALLER SENDS (a tool's or
+ * procedure's input), in zod's INPUT mode. Output mode lists every field that
+ * has a `.default()` under `required` (the parsed value always has it), so a
+ * strict client that validates arguments against the advertised schema would
+ * reject a call that omits a defaulted field the server would happily fill in.
+ * Input mode leaves defaulted and optional fields out of `required`.
+ *
+ * Use this for every request-side schema handed to a model or MCP client; use
+ * {@link toJsonSchema} (output mode) for response schemas.
+ */
+export function toInputJsonSchema(
+  zodSchema: z.ZodTypeAny,
+): Record<string, unknown> {
+  return toJsonSchema(zodSchema, { io: "input" });
 }

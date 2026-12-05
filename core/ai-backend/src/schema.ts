@@ -137,6 +137,17 @@ export const aiConversations = pgTable(
      * replayed verbatim. Null = no compaction has happened.
      */
     summarizedThroughMessageId: text("summarized_through_message_id"),
+    /**
+     * Provider-safe names of the non-core tools the agent has discovered (via
+     * `ai.findTools`) or used in this conversation. Only core tools are offered
+     * initially; everything listed here stays offered for the rest of the
+     * conversation, on whichever pod handles the next turn (durable, shared
+     * Postgres - state-and-scale: no pod-local activation state).
+     */
+    activatedTools: jsonb("activated_tools")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
   },
   (t) => ({
     userIdx: index("ai_conversations_user_idx").on(t.userId, t.updatedAt),

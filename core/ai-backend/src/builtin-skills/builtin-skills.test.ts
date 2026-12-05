@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
 import { AiSkillDefinitionInputSchema } from "@checkstack/ai-common";
-import { AUTOMATION_BUILDING_INSTRUCTION } from "../chat/system-prompt";
 import { builtinAiSkills } from "./index";
 
 describe("builtinAiSkills", () => {
@@ -16,12 +15,13 @@ describe("builtinAiSkills", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("the automation-author skill folds in the full automation-building playbook", () => {
-    // The detailed playbook lives in the skill (loads on demand) AND in the base
-    // prompt when an automation tool is in scope; the skill must carry it so a
-    // skill-led flow gets the guidance even with no automation tool resolved.
+  it("the automation-author skill relies on the plugin-contributed guidance, not a copy", () => {
+    // The detailed playbook is contributed by the automation plugin and included
+    // in the prompt whenever an automation tool is available; the skill only
+    // sets the working style and points at it.
     const skill = builtinAiSkills.find((s) => s.id === "automation-author");
-    expect(skill?.systemPrompt).toContain(AUTOMATION_BUILDING_INSTRUCTION);
+    expect(skill?.systemPrompt).toContain("automation-building guidance");
+    expect(skill?.systemPrompt).not.toContain("connectionId");
   });
 
   for (const skill of builtinAiSkills) {

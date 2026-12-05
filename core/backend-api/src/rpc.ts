@@ -83,6 +83,26 @@ export interface RpcContext {
     string,
     { authorizedIds: string[]; deniedIds: string[] }
   >;
+
+  /**
+   * Per-request read-visibility hook for each `listKey` rule, keyed by the
+   * rule's output key (e.g. `"incidents"`). `filterReadableIds` returns the
+   * subset of `ids` the caller may read, using EXACTLY the decision the
+   * `listKey` post-filter makes (global rule, team grant, private objects,
+   * anonymous visibility; fail-closed on auth errors).
+   *
+   * This is an OPTIMIZATION hook, never a substitute for the post-filter. A
+   * limited list handler can use it to keep fetching until it has `limit`
+   * READABLE rows (see `fillReadablePage`) instead of returning fewer rows
+   * because a SQL `LIMIT` ran before the filter. It only ever narrows; the
+   * post-filter still runs on the handler's final output, so a handler that
+   * ignores (or misuses) this hook can never return an unreadable item.
+   * Absent for endpoints with no `listKey` rule.
+   */
+  listAccess?: Record<
+    string,
+    { filterReadableIds: (params: { ids: string[] }) => Promise<string[]> }
+  >;
 }
 
 /** Context with authenticated real user */
@@ -755,12 +775,40 @@ export const autoAuthMiddleware = os.middleware(
       }
     }
 
+    // Pre-handler: list read-visibility hooks (optimization only). Lazy - no
+    // auth call happens unless the handler invokes `filterReadableIds`. The
+    // post-filter below remains the enforcement on the final output.
+    const listAccess: NonNullable<RpcContext["listAccess"]> = {};
+    for (const rule of listResourceRules) {
+      listAccess[rule.instanceAccess!.listKey!] = {
+        filterReadableIds: async ({ ids }) => {
+          const { readableIds } = await resolveReadableIdsForRule({
+            auth: context.auth,
+            rule,
+            userId,
+            userType,
+            userAccessRules,
+            ids,
+          });
+          return readableIds;
+        },
+      };
+    }
+
     // Execute handler. Partial-merge style (no `...context` spread) so the
-    // bulkAccess partition reaches the handler without widening the inferred
-    // context chain type (see correlationMiddleware for the rationale).
+    // bulkAccess partition / listAccess hooks reach the handler without
+    // widening the inferred context chain type (see correlationMiddleware for
+    // the rationale).
+    const hasBulk = Object.keys(bulkAccess).length > 0;
+    const hasList = Object.keys(listAccess).length > 0;
     const result =
-      Object.keys(bulkAccess).length > 0
-        ? await next({ context: { bulkAccess } })
+      hasBulk || hasList
+        ? await next({
+            context: {
+              ...(hasBulk ? { bulkAccess } : {}),
+              ...(hasList ? { listAccess } : {}),
+            },
+          })
         : await next({});
 
     // Post-grant: write the owning-team grant for newly-created resources, now
@@ -824,60 +872,33 @@ export const autoAuthMiddleware = os.middleware(
           });
         }
 
-        // If no user (anonymous), check if they have global access via anonymous role
-        if (!userId || !userType) {
-          // Anonymous users can't have team grants, but may have global access
-          const anonymousAccessRules =
-            await context.auth.getAnonymousAccessRules();
-          const hasGlobalAccess =
-            anonymousAccessRules.includes("*") ||
-            anonymousAccessRules.includes(rule.qualifiedId);
-
-          if (!hasGlobalAccess) {
-            // No global access and can't have team grants - return empty
-            mutableOutput[outputKey] = [];
-            continue;
-          }
-          // Global access via the anonymous role - every NON-private item.
-          const publicIds = new Set(
-            await filterPublicIdsForAnonymous({
-              auth: context.auth,
-              objectType: rule.qualifiedResourceType,
-              objectIds: items
-                .map((item) => (item as { id?: string }).id)
-                .filter((id): id is string => typeof id === "string"),
-            }),
-          );
-          mutableOutput[outputKey] = items.filter((item) => {
-            const id = (item as { id?: string }).id;
-            return id !== undefined && publicIds.has(id);
-          });
-          continue;
-        }
-
         const resourceIds = items
           .map((item) => (item as { id?: string }).id)
           .filter((id): id is string => typeof id === "string");
 
-        const hasGlobalAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(rule.qualifiedId);
-
-        const accessibleIds = await getAccessibleResourceIdsViaS2S({
-          auth: context.auth,
-          userId,
-          userType,
-          resourceType: rule.qualifiedResourceType,
-          resourceIds,
-          action: rule.level,
-          hasGlobalAccess,
-        });
-
-        const accessibleSet = new Set(accessibleIds);
+        const { readableIds, hasGlobalAccess } =
+          await resolveReadableIdsForRule({
+            auth: context.auth,
+            rule,
+            userId,
+            userType,
+            userAccessRules,
+            ids: resourceIds,
+          });
+        const readableSet = new Set(readableIds);
         const filtered = items.filter((item) => {
           const id = (item as { id?: string }).id;
-          return id && accessibleSet.has(id);
+          // Anonymous: any defined id; authenticated: a non-empty id (as before).
+          return !userId || !userType
+            ? id !== undefined && readableSet.has(id)
+            : Boolean(id) && readableSet.has(id as string);
         });
+
+        // Anonymous callers cannot hold team grants: no G11 disambiguation.
+        if (!userId || !userType) {
+          mutableOutput[outputKey] = filtered;
+          continue;
+        }
 
         // G11: an empty result for an authenticated caller with no global
         // access could mean "scoped to an empty subset" (200) OR "categorically
@@ -1268,6 +1289,68 @@ async function checkResourceAccessViaS2S({
     // SECURITY: Fail-Closed — deny access when S2S check fails
     return false;
   }
+}
+
+/**
+ * The single per-rule id-visibility decision behind `listKey`: which of `ids`
+ * may this caller read? Used by BOTH the post-filter (enforcement) and the
+ * pre-handler `context.listAccess` hook (optimization), so the two can never
+ * disagree.
+ *
+ * - Anonymous: no global anonymous-role rule => nothing; otherwise every
+ *   non-private id (`filterPublicIdsForAnonymous`, fail-closed).
+ * - Authenticated: global rule => all ids that pass the S2S check; otherwise
+ *   the ids covered by a team grant (`getAccessibleResourceIdsViaS2S`,
+ *   fail-closed).
+ *
+ * Returns the readable ids plus whether the caller holds the global rule (the
+ * post-filter needs it for the G11 categorical-403 decision).
+ */
+async function resolveReadableIdsForRule({
+  auth,
+  rule,
+  userId,
+  userType,
+  userAccessRules,
+  ids,
+}: {
+  auth: AuthService;
+  rule: { qualifiedId: string; qualifiedResourceType: string; level: "read" | "manage" };
+  userId: string | undefined;
+  userType: "user" | "application" | undefined;
+  userAccessRules: string[];
+  ids: string[];
+}): Promise<{ readableIds: string[]; hasGlobalAccess: boolean }> {
+  if (!userId || !userType) {
+    const anonymousAccessRules = await auth.getAnonymousAccessRules();
+    const hasGlobalAccess =
+      anonymousAccessRules.includes("*") ||
+      anonymousAccessRules.includes(rule.qualifiedId);
+    if (!hasGlobalAccess) return { readableIds: [], hasGlobalAccess };
+    return {
+      readableIds: await filterPublicIdsForAnonymous({
+        auth,
+        objectType: rule.qualifiedResourceType,
+        objectIds: ids,
+      }),
+      hasGlobalAccess,
+    };
+  }
+
+  const hasGlobalAccess =
+    userAccessRules.includes("*") || userAccessRules.includes(rule.qualifiedId);
+  return {
+    readableIds: await getAccessibleResourceIdsViaS2S({
+      auth,
+      userId,
+      userType,
+      resourceType: rule.qualifiedResourceType,
+      resourceIds: ids,
+      action: rule.level,
+      hasGlobalAccess,
+    }),
+    hasGlobalAccess,
+  };
 }
 
 /**

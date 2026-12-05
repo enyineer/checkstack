@@ -1,0 +1,1 @@
+ALTER TABLE "ai_conversations" ADD COLUMN "activated_tools" jsonb DEFAULT '[]'::jsonb NOT NULL;

@@ -27,6 +27,7 @@ import {
   createScopedCollectorRegistry,
 } from "../services/collector-registry";
 import { EventBus } from "../services/event-bus.js";
+import { createContractRegistry } from "../services/contract-registry";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import { createScopedDb } from "../utils/scoped-db.js";
 import {
@@ -562,6 +563,17 @@ export function registerCoreServices({
   registry.registerFactory(
     coreServices.resourceResolverRegistry,
     () => globalResourceResolverRegistry,
+  );
+
+  // 6d. Contract registry: live read-only view of every plugin's contract with
+  // change notifications (runtime install/removal). Consumed by ai-backend to
+  // project procedures into AI tools without importing any plugin's *-common.
+  const globalContractRegistry = createContractRegistry({
+    contracts: pluginContractRegistry,
+  });
+  registry.registerFactory(
+    coreServices.contractRegistry,
+    () => globalContractRegistry,
   );
 
   // 7. RPC Service (Scoped Factory - uses pluginId for path derivation)

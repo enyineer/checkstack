@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { AuthUser } from "@checkstack/backend-api";
 import type { RegisteredAiTool } from "../tool-registry";
 import type { ProposeApplyService } from "../propose-apply/service";
-import type { ChatReadInvoker } from "./read-invoker";
+import { createAiToolRegistry } from "../tool-registry";
+import { createAiToolResolver } from "../resolver";
 import {
   buildChatToolCallbacks,
   type ChatRecordExecuted,
@@ -23,13 +24,12 @@ const readTool: RegisteredAiTool = {
   effect: "read",
   input: z.object({ status: z.string().optional() }),
   requiredAccessRules: ["incident.incident.read"],
-  execute: () => Promise.resolve({ rows: [] }),
+  execute: () => Promise.resolve({ rows: [1, 2] }),
 };
 
 /**
- * A COMPOSITE read tool (no projection routing) — like `ai.searchDocs` /
- * `ai.getDoc`. It has no entry in `readRouting`, so `runRead` must invoke its
- * own `execute` rather than re-entering the live router.
+ * A hand-authored read tool - like `ai.searchDocs` / `ai.getDoc`. `runRead`
+ * runs it through the shared executor like every other tool.
  */
 const compositeReadTool: RegisteredAiTool = {
   name: "ai.searchDocs",
@@ -49,9 +49,14 @@ function budgetDb(used: number) {
   return { select } as never;
 }
 
+function resolverFor(tools: RegisteredAiTool[]) {
+  const registry = createAiToolRegistry();
+  for (const tool of tools) registry.register(tool);
+  return createAiToolResolver({ registry });
+}
+
 function deps(over?: {
   used?: number;
-  invoke?: ChatReadInvoker["invoke"];
   recordExecuted?: ChatRecordExecuted;
 }) {
   const recorded: Array<{
@@ -60,23 +65,16 @@ function deps(over?: {
     argsHash: string;
     conversationId: string;
   }> = [];
-  const readInvoker: ChatReadInvoker = {
-    invoke: over?.invoke ?? (() => Promise.resolve({ rows: [1, 2] })),
-  };
   const recordExecuted: ChatRecordExecuted =
     over?.recordExecuted ??
     (async ({ toolName, argsHash, conversationId }) => {
       recorded.push({ transport: "chat", toolName, argsHash, conversationId });
     });
   const proposeApply = {} as ProposeApplyService;
-  const readRouting = new Map([
-    ["incident.list", { pluginId: "incident", procedureKey: "listIncidents" }],
-  ]);
   const callbacks = buildChatToolCallbacks({
     proposeApply,
-    readInvoker,
+    resolver: resolverFor([readTool, compositeReadTool]),
     recordExecuted,
-    readRouting,
     db: budgetDb(over?.used ?? 0),
     conversationId: "conv-1",
     forwardHeaders: { cookie: "session=x" },
@@ -109,19 +107,11 @@ describe("chat read auditing + budget (P4 review item 2)", () => {
   });
 
   test("an over-budget chat read is rejected before it runs (budget counts chat reads)", async () => {
-    let invoked = false;
-    const { callbacks } = deps({
-      used: 999,
-      invoke: () => {
-        invoked = true;
-        return Promise.resolve({});
-      },
-    });
+    const { callbacks } = deps({ used: 999 });
     // The SDK tool calls enforceBudget BEFORE runRead; over budget -> throw.
     await expect(callbacks.enforceBudget(principal)).rejects.toBeInstanceOf(
       ToolBudgetExceededError,
     );
-    expect(invoked).toBe(false);
   });
 
   test("a read whose recordExecuted fails still surfaces (recording is awaited, audit-critical)", async () => {
@@ -136,32 +126,91 @@ describe("chat read auditing + budget (P4 review item 2)", () => {
   });
 });
 
-describe("runRead composite-read fallback (searchDocs/getDoc path)", () => {
-  test("a routing-less read tool runs its own execute (NOT the router)", async () => {
-    // The readInvoker must NOT be touched for a composite tool; if it were, the
-    // routing-less tool would error "has no routing" in the pre-fallback code.
-    const invoke = mock(() => Promise.reject(new Error("router should not run")));
-    const { callbacks, recorded } = deps({ invoke });
-
-    const docPrincipal: AuthUser = {
-      type: "user",
-      id: "u1",
-      accessRules: ["ai.chat.read"],
+describe("runRead uses the shared executor", () => {
+  test("a read tool runs its own execute with a user-scoped client", async () => {
+    let seenClient: unknown;
+    const tool: RegisteredAiTool = {
+      ...compositeReadTool,
+      execute: ({ input, rpcClient }) => {
+        seenClient = rpcClient;
+        return Promise.resolve({ echoed: (input as { query: string }).query });
+      },
     };
+    const recorded: string[] = [];
+    const callbacks = buildChatToolCallbacks({
+      proposeApply: {} as ProposeApplyService,
+      resolver: resolverFor([tool]),
+      recordExecuted: async ({ toolName }) => {
+        recorded.push(toolName);
+      },
+      db: budgetDb(0),
+      conversationId: "conv-1",
+      forwardHeaders: { cookie: "session=x" },
+      internalUrl: "http://localhost:3000",
+    });
+
     const result = await callbacks.runRead({
-      principal: docPrincipal,
-      tool: compositeReadTool,
+      principal: { type: "user", id: "u1", accessRules: ["ai.chat.read"] },
+      tool,
       input: { query: "health checks" },
     });
 
-    // The tool's own execute produced the result.
     expect(result).toEqual({ echoed: "health checks" });
-    // The live-router invoker was never called (no routing entry).
-    expect(invoke).not.toHaveBeenCalled();
-    // The composite read is still audit-recorded (audit + budget count).
-    expect(recorded).toHaveLength(1);
-    expect(recorded[0]?.toolName).toBe("ai.searchDocs");
-    expect(recorded[0]?.transport).toBe("chat");
+    // The client handed to the tool is a real user-scoped RpcClient.
+    expect(typeof (seenClient as { forPlugin: unknown }).forPlugin).toBe(
+      "function",
+    );
+    expect(recorded).toEqual(["ai.searchDocs"]);
+  });
+
+  test("applies the tool's lean projection before the result reaches the model", async () => {
+    const tool: RegisteredAiTool = {
+      ...readTool,
+      execute: () => Promise.resolve({ rows: [{ id: "a", noise: "n" }] }),
+      projectResult: (output) => ({
+        ids: (output as { rows: Array<{ id: string }> }).rows.map((r) => r.id),
+      }),
+    };
+    const callbacks = buildChatToolCallbacks({
+      proposeApply: {} as ProposeApplyService,
+      resolver: resolverFor([tool]),
+      recordExecuted: async () => {},
+      db: budgetDb(0),
+      conversationId: "conv-1",
+      forwardHeaders: {},
+      internalUrl: "http://localhost:3000",
+    });
+    expect(
+      await callbacks.runRead({ principal, tool, input: {} }),
+    ).toEqual({ ids: ["a"] });
+  });
+
+  test("a chat-forbidden principal never reaches the tool", async () => {
+    let ran = false;
+    const tool: RegisteredAiTool = {
+      ...readTool,
+      execute: () => {
+        ran = true;
+        return Promise.resolve({});
+      },
+    };
+    const callbacks = buildChatToolCallbacks({
+      proposeApply: {} as ProposeApplyService,
+      resolver: resolverFor([tool]),
+      recordExecuted: async () => {},
+      db: budgetDb(0),
+      conversationId: "conv-1",
+      forwardHeaders: {},
+      internalUrl: "http://localhost:3000",
+    });
+    await expect(
+      callbacks.runRead({
+        principal: { type: "user", id: "u2", accessRules: [] },
+        tool,
+        input: {},
+      }),
+    ).rejects.toThrow(/Forbidden/);
+    expect(ran).toBe(false);
   });
 });
 
@@ -190,9 +239,8 @@ function dedupeCallbacks(proposeMock: ReturnType<typeof mock>) {
   } as unknown as ProposeApplyService;
   return buildChatToolCallbacks({
     proposeApply,
-    readInvoker: { invoke: () => Promise.resolve({}) },
+    resolver: resolverFor([mutateTool]),
     recordExecuted: async () => {},
-    readRouting: new Map(),
     db: budgetDb(0),
     conversationId: "conv-1",
     forwardHeaders: {},
@@ -323,9 +371,8 @@ describe("propose validation feedback loop (model self-corrects)", () => {
     } as unknown as ProposeApplyService;
     const callbacks = buildChatToolCallbacks({
       proposeApply,
-      readInvoker: { invoke: () => Promise.resolve({}) },
+      resolver: resolverFor([mutateTool]),
       recordExecuted: async () => {},
-      readRouting: new Map(),
       db: budgetDb(0),
       conversationId: "conv-1",
       forwardHeaders: {},

@@ -40,6 +40,9 @@ mock.module(loggerPath, () => createMockLoggerModule());
  * Solution: Provide a mock version of registerCoreServices that registers
  * test-safe factories.
  */
+/** Test double: the contract map never changes after registration. */
+const noopUnsubscribe = (): void => {};
+
 mock.module(coreServicesPath, () => ({
   registerCoreServices: ({
     registry,
@@ -129,6 +132,12 @@ mock.module(coreServicesPath, () => ({
       },
       registerHttpHandler: () => {},
       registerWellKnownHandler: () => {},
+    }));
+
+    // Mirror the production contract registry over the shared contract map.
+    registry.registerFactory(coreServices.contractRegistry, () => ({
+      getContracts: () => pluginContractRegistry ?? new Map(),
+      onChange: () => noopUnsubscribe,
     }));
 
     // Register mock config factory

@@ -16,11 +16,25 @@ export const MCP_OAUTH_SETTING_DESCRIPTIONS = {
   dcrRateLimitMax: "Maximum DCR registrations per IP per window.",
   dcrRateLimitWindowSeconds:
     "DCR rate-limit fixed-window length in seconds.",
+  writeTools:
+    "Which tools that change data MCP clients may use. None: read-only. Non-destructive: creating and updating, but never deleting or revoking. All: everything the signed-in user and the token scope allow. The client's own tool approval is the consent for each change.",
   accessTokenTtlSeconds:
     "Lifetime of an OAuth access token in seconds. Clients refresh it silently when it expires.",
   refreshTokenTtlSeconds:
     "Lifetime of an OAuth refresh token in seconds. Sliding: every refresh issues a new token with a fresh lifetime.",
 } as const;
+
+/** What the MCP server lets clients do beyond reading. */
+export const MCP_WRITE_TOOLS_POLICIES = [
+  "none",
+  "non-destructive",
+  "all",
+] as const;
+export const mcpWriteToolsPolicySchema = z.enum(MCP_WRITE_TOOLS_POLICIES);
+export type McpWriteToolsPolicy = z.infer<typeof mcpWriteToolsPolicySchema>;
+
+/** Default when the admin never chose: everything the principal may do. */
+export const DEFAULT_MCP_WRITE_TOOLS_POLICY: McpWriteToolsPolicy = "all";
 
 /**
  * Bounds and defaults for the OAuth token lifetimes (seconds). Shared by the
@@ -71,6 +85,9 @@ export const mcpOAuthSettingsSchema = z.object({
     .int()
     .positive()
     .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds),
+  writeTools: mcpWriteToolsPolicySchema.describe(
+    MCP_OAUTH_SETTING_DESCRIPTIONS.writeTools,
+  ),
   accessTokenTtlSeconds: accessTokenTtlSecondsSchema,
   refreshTokenTtlSeconds: refreshTokenTtlSecondsSchema,
 });

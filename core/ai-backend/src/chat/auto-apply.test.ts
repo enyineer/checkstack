@@ -12,7 +12,6 @@ import { generateProposalNonce } from "../propose-apply/token";
 import type { AiToolCallStore } from "../propose-apply/store";
 import type { AiToolCallRow } from "../schema";
 import { buildChatToolCallbacks, type ChatRecordExecuted } from "./chat-service";
-import type { ChatReadInvoker } from "./read-invoker";
 
 /**
  * In-memory `AiToolCallStore` mirroring the atomic single-use consume (same as
@@ -168,15 +167,11 @@ function setup() {
   const resolver = createAiToolResolver({ registry });
   const store = createFakeStore(() => new Date());
   const proposeApply = createProposeApplyService({ registry, resolver, store });
-  const readInvoker: ChatReadInvoker = {
-    invoke: () => Promise.reject(new Error("read invoker should not run")),
-  };
   const recordExecuted: ChatRecordExecuted = async () => {};
   const callbacks = buildChatToolCallbacks({
     proposeApply,
-    readInvoker,
+    resolver,
     recordExecuted,
-    readRouting: new Map(),
     db: budgetDb(0),
     conversationId: "conv-1",
     forwardHeaders: {},

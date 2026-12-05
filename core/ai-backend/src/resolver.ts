@@ -1,4 +1,5 @@
 import type { AuthUser } from "@checkstack/backend-api";
+import type { AiTransport } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "./tool-registry";
 import type { AiToolRegistry } from "./tool-registry";
 
@@ -19,8 +20,37 @@ import type { AiToolRegistry } from "./tool-registry";
  * tool set matches exactly what the principal could invoke in the UI.
  */
 export interface AiToolResolver {
-  resolveTools(principal: AuthUser): RegisteredAiTool[];
-  isAllowed(args: { principal: AuthUser; tool: RegisteredAiTool }): boolean;
+  /**
+   * The tools `principal` may see. When `transport` is given, tools restricted
+   * to other transports are filtered out.
+   */
+  resolveTools(
+    principal: AuthUser,
+    options?: { transport?: AiTransport },
+  ): RegisteredAiTool[];
+  /**
+   * Whether `principal` may call `tool`. When `transport` is given, a tool
+   * restricted to other transports is refused.
+   */
+  isAllowed(args: {
+    principal: AuthUser;
+    tool: RegisteredAiTool;
+    transport?: AiTransport;
+  }): boolean;
+}
+
+/**
+ * Whether `tool` is offered over `transport`. A tool without a `transports`
+ * restriction is offered everywhere.
+ */
+export function isToolOnTransport({
+  tool,
+  transport,
+}: {
+  tool: Pick<RegisteredAiTool, "transports">;
+  transport: AiTransport;
+}): boolean {
+  return !tool.transports || tool.transports.includes(transport);
 }
 
 /**
@@ -50,10 +80,13 @@ export function principalSatisfiesRules({
 export function isToolAllowed({
   principal,
   tool,
+  transport,
 }: {
   principal: AuthUser;
   tool: RegisteredAiTool;
+  transport?: AiTransport;
 }): boolean {
+  if (transport && !isToolOnTransport({ tool, transport })) return false;
   const principalAccessRules =
     "accessRules" in principal ? (principal.accessRules ?? []) : [];
   return principalSatisfiesRules({
@@ -69,10 +102,12 @@ export function createAiToolResolver({
 }): AiToolResolver {
   return {
     isAllowed: isToolAllowed,
-    resolveTools(principal: AuthUser): RegisteredAiTool[] {
+    resolveTools(principal, options): RegisteredAiTool[] {
       return registry
         .getTools()
-        .filter((tool) => isToolAllowed({ principal, tool }));
+        .filter((tool) =>
+          isToolAllowed({ principal, tool, transport: options?.transport }),
+        );
     },
   };
 }

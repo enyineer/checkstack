@@ -5,7 +5,11 @@ import {
 } from "@checkstack/common";
 import { z } from "zod";
 import { authAccess } from "./access";
-import { mcpOAuthSettingsSchema } from "./mcp-oauth-settings";
+import { projectCreatedApplicationForModel } from "./ai-projections";
+import {
+  mcpOAuthSettingsSchema,
+  mcpWriteToolsPolicySchema,
+} from "./mcp-oauth-settings";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   accountSessionListSchema,
@@ -201,6 +205,11 @@ export const authContract = {
   // on these, so an anonymous visitor must see exactly what the anonymous role
   // is allowed - which an admin can change.
   accessRules: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the access rule ids the current caller holds, plus whether they belong to any team. Use this to check what the caller is allowed to do before attempting a change.",
+    },
     operationType: "query",
     userType: "public",
     access: [],
@@ -215,6 +224,11 @@ export const authContract = {
   ),
 
   getCurrentUserProfile: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the profile (id, name, email) of the user making this request.",
+    },
     operationType: "query",
     userType: "user",
     access: [],
@@ -228,6 +242,11 @@ export const authContract = {
   ),
 
   updateCurrentUser: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change the name or email of the user making this request. Only the caller's own profile can be changed; use {{tool:auth.updateUserRoles}} for other users' roles.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -251,6 +270,10 @@ export const authContract = {
    * marked `current`.
    */
   listMySessions: proc({
+    ai: {
+      exclude:
+        "Lists the caller's browser sessions with IP addresses and device details, which should not enter a model transcript. Users review their sign-ins on the Sessions page.",
+    },
     operationType: "query",
     userType: "user",
     access: [],
@@ -267,6 +290,10 @@ export const authContract = {
    * every access / refresh token it holds for the caller.
    */
   revokeMySession: proc({
+    ai: {
+      exclude:
+        "Revokes sign-ins, possibly the very session or OAuth token the agent is running on. Users revoke sessions themselves on the Sessions page.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -284,6 +311,10 @@ export const authContract = {
    * the one making the request, and (by default) every OAuth client grant.
    */
   revokeAllMyOtherSessions: proc({
+    ai: {
+      exclude:
+        "Revokes sign-ins, possibly the very session or OAuth token the agent is running on. Users revoke sessions themselves on the Sessions page.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [],
@@ -301,16 +332,38 @@ export const authContract = {
   // ==========================================================================
 
   getUsers: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List all users with their roles and account details. Use this to find a user id for {{tool:auth.updateUserRoles}}, {{tool:auth.deleteUser}} or team membership changes; needs the user-read permission.",
+      core: true,
+    },
     operationType: "query",
     userType: "user",
     access: [authAccess.users.read],
-  }).output(z.array(UserDtoSchema)),
+  })
+    .input(
+      z
+        .object({
+          /** Case-insensitive substring match on name or email. */
+          query: z.string().optional(),
+          /** Maximum users to return (default: all). */
+          limit: z.number().int().min(1).max(500).optional(),
+        })
+        .optional(),
+    )
+    .output(z.array(UserDtoSchema)),
 
   // Minimal user directory search for team management. Gated on `teams.read`
   // (NOT `users.read`) so a team manager — who needs to find users to add to
   // their team but is not a platform admin — can use it. Returns only
   // id/name/email, not full admin user data.
   searchUsers: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Search the user directory by name or email and return id, name and email. Use this to find a user id before adding them to a team with {{tool:auth.addUserToTeam}}; limited to team administrators.",
+    },
     operationType: "query",
     userType: "user",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -336,6 +389,11 @@ export const authContract = {
   // the owning plugin's registered resolver, so the Teams page can show a
   // team's grants by name instead of raw ids. Read-level (anyone viewing teams).
   resolveResourceNames: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Resolve resource ids of one type (for example grant targets from {{tool:auth.listSubjectRelations}}) to their display names.",
+    },
     operationType: "query",
     userType: "user",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -358,6 +416,11 @@ export const authContract = {
   // to a resource" picker on the Teams page. Gated on teams.manage — granting a
   // team access to a resource is an admin action.
   searchResources: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Search resources of a type by name to find the id for a team grant. Get valid resource types from {{tool:auth.getResourceKinds}}.",
+    },
     operationType: "query",
     userType: "user",
     access: [authAccess.teams.manage],
@@ -376,6 +439,11 @@ export const authContract = {
     ),
 
   deleteUser: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Permanently delete a user account and its memberships. Find the user id with {{tool:auth.getUsers}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.users.manage],
@@ -385,6 +453,10 @@ export const authContract = {
     .output(z.void()),
 
   createCredentialUser: proc({
+    ai: {
+      exclude:
+        "Takes a plaintext password as input, which would place credential material in the model transcript. Create password users in the admin UI; invite or manage existing users with the other auth tools.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.users.create],
@@ -393,6 +465,11 @@ export const authContract = {
     .output(CreateCredentialUserOutputSchema),
 
   updateUserRoles: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Replace the full set of roles assigned to a user. Pass every role id the user should have afterwards; list roles with {{tool:auth.getRoles}} and users with {{tool:auth.getUsers}}. Callers cannot hand out access they do not hold themselves.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.users.manage],
@@ -407,6 +484,10 @@ export const authContract = {
    * revoke counterparts below are account-level actions on another user.
    */
   listUserSessions: proc({
+    ai: {
+      exclude:
+        "Lists another user's sessions with IP addresses and device details, which should not enter a model transcript. Admins review them in the user management UI.",
+    },
     operationType: "query",
     userType: "user",
     access: [authAccess.users.manage],
@@ -416,6 +497,10 @@ export const authContract = {
 
   /** Admin: revoke one browser session or OAuth client of any user. */
   revokeUserSession: proc({
+    ai: {
+      exclude:
+        "Signs another user out (account security action). Admins revoke sessions in the user management UI.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.users.manage],
@@ -425,13 +510,15 @@ export const authContract = {
 
   /** Admin: sign a user out everywhere (all browser sessions, optionally all OAuth clients). */
   revokeAllUserSessions: proc({
+    ai: {
+      exclude:
+        "Signs another user out (account security action). Admins revoke sessions in the user management UI.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.users.manage],
   })
-    .input(
-      revokeAllSessionsOptionsSchema.extend({ userId: z.string().min(1) }),
-    )
+    .input(revokeAllSessionsOptionsSchema.extend({ userId: z.string().min(1) }))
     .output(revokeAllSessionsOutputSchema),
 
   // ==========================================================================
@@ -439,18 +526,33 @@ export const authContract = {
   // ==========================================================================
 
   getRoles: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List all roles with their descriptions and the access rules each grants. Use this to find role ids for {{tool:auth.updateUserRoles}} or {{tool:auth.updateRole}}.",
+    },
     operationType: "query",
     userType: "user",
     access: [authAccess.roles.read],
   }).output(z.array(RoleDtoSchema)),
 
   getAccessRules: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List every access rule that can be granted to a role, with descriptions. Use the ids when creating or updating a role.",
+    },
     operationType: "query",
     userType: "user",
     access: [authAccess.roles.read],
   }).output(z.array(AccessRuleDtoSchema)),
 
   createRole: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a role with a name, optional description and a list of access rule ids from {{tool:auth.getAccessRules}}. Callers cannot grant rules they do not hold themselves.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.roles.create],
@@ -465,6 +567,11 @@ export const authContract = {
     .output(z.void()),
 
   updateRole: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change a role's name, description or access rules. The accessRules list replaces the existing set, so read the role first with {{tool:auth.getRoles}}. Callers cannot grant rules they do not hold themselves.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.roles.update],
@@ -481,6 +588,11 @@ export const authContract = {
     .output(z.void()),
 
   deleteRole: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Permanently delete a role. Users holding it lose the access it granted. Find the role id with {{tool:auth.getRoles}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.roles.delete],
@@ -494,12 +606,22 @@ export const authContract = {
   // ==========================================================================
 
   getStrategies: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the authentication strategies (credential login, OAuth, LDAP, SAML and so on) with their enabled state, config schema and redacted config. Secret values are never returned.",
+    },
     operationType: "query",
     userType: "user",
     access: [authAccess.strategies],
   }).output(z.array(StrategyDtoSchema)),
 
   updateStrategy: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Enable or disable an authentication strategy and optionally replace its configuration. Read the current state and schema with {{tool:auth.getStrategies}} first; disabling the wrong strategy can lock users out.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.strategies],
@@ -515,6 +637,10 @@ export const authContract = {
     .output(z.object({ success: z.boolean() })),
 
   reloadAuth: proc({
+    ai: {
+      exclude:
+        "Pure plumbing that re-initializes the authentication stack; the settings and strategy updates already trigger a reload themselves, so there is nothing for an agent to decide.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.strategies],
@@ -525,12 +651,22 @@ export const authContract = {
   // ==========================================================================
 
   getRegistrationSchema: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the JSON schema describing the registration settings that can be set with {{tool:auth.setRegistrationStatus}}.",
+    },
     operationType: "query",
     userType: "user",
     access: [authAccess.registration],
   }).output(z.record(z.string(), z.unknown())),
 
   setRegistrationStatus: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change the platform registration settings, for example whether new users may sign up.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.registration],
@@ -544,6 +680,11 @@ export const authContract = {
 
   /** Current OAuth-AS / MCP server settings (enable, DCR toggle, rate-limit). */
   getMcpOAuthSettings: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the OAuth and MCP server settings: whether the MCP server is enabled, dynamic client registration and its rate limit.",
+    },
     operationType: "query",
     userType: "user",
     access: [authAccess.strategies],
@@ -551,6 +692,11 @@ export const authContract = {
 
   /** Update the OAuth-AS / MCP server settings; reloads better-auth to apply. */
   setMcpOAuthSettings: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Update the OAuth and MCP server settings and reload authentication to apply them. Read the current values with {{tool:auth.getMcpOAuthSettings}} first and send the complete settings object.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.strategies],
@@ -560,6 +706,10 @@ export const authContract = {
 
   /** Admin: every OAuth client registered with the Authorization Server. */
   listOAuthClients: proc({
+    ai: {
+      exclude:
+        "Admin security surface for OAuth client registrations. Admins review connected clients in the MCP server settings.",
+    },
     operationType: "query",
     userType: "user",
     access: [authAccess.strategies],
@@ -570,6 +720,10 @@ export const authContract = {
    * then the registration. The client must register again to reconnect.
    */
   deleteOAuthClient: proc({
+    ai: {
+      exclude:
+        "Deletes an OAuth client and every token it holds, which could cut off the agent's own connection. Admins delete clients in the MCP server settings.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.strategies],
@@ -578,9 +732,38 @@ export const authContract = {
     .input(z.object({ clientId: z.string().min(1) }))
     .output(z.object({ deleted: z.boolean() })),
 
+  /**
+   * Whether the MCP server is on, for ANY signed-in user. Backs the "Connect an
+   * AI agent" card on the profile page, so people who are not admins can find
+   * out whether (and how) to connect their own agent. Exposes nothing beyond the
+   * on/off switch: the admin-only settings stay behind `getMcpOAuthSettings`.
+   */
+  getMcpConnectionInfo: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check whether the Checkstack MCP server is enabled, so external agents such as Claude Code can connect to it. The user finds setup instructions under Profile, Connect an AI agent.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+  }).output(z.object({ enabled: z.boolean() })),
+
   // ==========================================================================
   // INTERNAL SERVICE ENDPOINTS (userType: "service")
   // ==========================================================================
+
+  /**
+   * The admin cap on write tools over MCP (the `writeTools` setting). Read by
+   * ai-backend's MCP handler on every tools/list and tools/call so the cap is
+   * enforced from the shared config on every pod.
+   */
+  getMcpWriteToolsPolicy: proc({
+    operationType: "query",
+    userType: "service",
+    access: [],
+    serviceScope: ["ai"],
+  }).output(z.object({ writeTools: mcpWriteToolsPolicySchema })),
 
   getAnonymousAccessRules: proc({
     operationType: "query",
@@ -615,7 +798,9 @@ export const authContract = {
     serviceScope: ["auth-*"],
   })
     .input(CreateSessionInputSchema)
-    .output(z.object({ sessionId: z.string(), setCookies: z.array(z.string()) })),
+    .output(
+      z.object({ sessionId: z.string(), setCookies: z.array(z.string()) }),
+    ),
 
   getUserById: proc({
     operationType: "query",
@@ -625,7 +810,13 @@ export const authContract = {
     // strategies, catalog contacts, incident / maintenance notifications, and
     // notification itself, which resolves the recipient before every external
     // delivery). Guarded by notification-backend's get-user-scope test.
-    serviceScope: ["auth-*", "catalog", "incident", "maintenance", "notification"],
+    serviceScope: [
+      "auth-*",
+      "catalog",
+      "incident",
+      "maintenance",
+      "notification",
+    ],
   })
     .input(z.object({ userId: z.string() }))
     .output(
@@ -656,6 +847,11 @@ export const authContract = {
   // ==========================================================================
 
   getApplications: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List service-account applications with their roles, creator and last-used time. Secrets are never returned. Use this to find an application id.",
+    },
     operationType: "query",
     userType: "user",
     access: [authAccess.applications],
@@ -674,6 +870,12 @@ export const authContract = {
   ),
 
   createApplication: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create an application (a service account with its own roles). The generated secret is redacted from the result; the operator reveals or regenerates it in the admin UI. Give the roles afterwards with {{tool:auth.updateApplication}}; find existing ones with {{tool:auth.getApplications}}.",
+      projectResult: projectCreatedApplicationForModel,
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.applications],
@@ -699,6 +901,11 @@ export const authContract = {
     ),
 
   updateApplication: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change an application's name, description or roles. Find the id with {{tool:auth.getApplications}}; the roles list replaces the existing set.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.applications],
@@ -715,6 +922,11 @@ export const authContract = {
     .output(z.void()),
 
   deleteApplication: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Permanently delete an application; automations and clients using its secret stop working. Find the id with {{tool:auth.getApplications}}.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.applications],
@@ -724,6 +936,10 @@ export const authContract = {
     .output(z.void()),
 
   regenerateApplicationSecret: proc({
+    ai: {
+      exclude:
+        "Returns a freshly generated application secret in plain text, which would place credential material in the model transcript. Rotate secrets in the admin UI.",
+    },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.applications],
@@ -764,6 +980,11 @@ export const authContract = {
    * application. Drives the "Run as" picker in the automation editor.
    */
   getBindableApplications: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the applications the caller may bind as an automation service account (those whose access is a subset of the caller's). Set includeAccessRules to also return each application's effective rules.",
+    },
     operationType: "query",
     userType: "user",
     access: [],
@@ -801,6 +1022,12 @@ export const authContract = {
   // ==========================================================================
 
   getTeams: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the teams the caller can see with member counts and whether the caller manages each. Use this to find team ids.",
+      core: true,
+    },
     operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -822,6 +1049,11 @@ export const authContract = {
   ),
 
   getTeam: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one team with its members and managers. Find the team id with {{tool:auth.getTeams}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -850,6 +1082,11 @@ export const authContract = {
     ),
 
   createTeam: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a team with a name and optional description and return its id. Add members with {{tool:auth.addUserToTeam}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
@@ -863,6 +1100,11 @@ export const authContract = {
     .output(z.object({ id: z.string() })),
 
   updateTeam: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change a team's name or description. Find the team id with {{tool:auth.getTeams}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -883,6 +1125,11 @@ export const authContract = {
     .output(z.void()),
 
   deleteTeam: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Permanently delete a team, including its members, managers and resource grants. Find the team id with {{tool:auth.getTeams}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
@@ -899,6 +1146,11 @@ export const authContract = {
   // handler runs, so a team manager could never manage their own team's
   // membership. Team CREATE/DELETE stay at `teams.manage` (admin-only).
   addUserToTeam: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Add a user to a team as a member. Find the user id with {{tool:auth.searchUsers}} and the team id with {{tool:auth.getTeams}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -912,6 +1164,11 @@ export const authContract = {
     .output(z.void()),
 
   removeUserFromTeam: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Remove a user from a team, revoking the access the team grants them. Find members with {{tool:auth.getTeam}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -926,6 +1183,11 @@ export const authContract = {
     .output(z.void()),
 
   addTeamManager: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Make a team member a manager of the team so they can administer it. Find ids with {{tool:auth.getTeam}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -939,6 +1201,11 @@ export const authContract = {
     .output(z.void()),
 
   removeTeamManager: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Remove a user's manager role on a team. Find managers with {{tool:auth.getTeam}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -962,6 +1229,11 @@ export const authContract = {
   // Who has access to an object + whether it is public (powers "Who can change
   // this"). Replaces getResourceTeamAccess + getResourceAccessSettings.
   listObjectRelations: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List which teams hold viewer, editor or owner access on one resource and whether it is public. Resource types come from {{tool:auth.getResourceKinds}}; the object id comes from the owning plugin's list tool.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -991,6 +1263,11 @@ export const authContract = {
   // objects of one type in a single call, so a table can render an owner
   // indicator per row without an N+1. Every requested id gets an entry back.
   listObjectRelationsBulk: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Like {{tool:auth.listObjectRelations}} but for many resources of one type in a single call. Use this to show owners across a list.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -1035,6 +1312,11 @@ export const authContract = {
   // rule on a non-private object, or a team editor/owner grant on it). A
   // viewer-only team cannot reach this and so cannot elevate any team's access.
   writeRelation: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Grant a team viewer or editor access on a resource, replacing any relation the team already has there. Teams come from {{tool:auth.getTeams}}; requires manage rights on the resource.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
@@ -1059,6 +1341,11 @@ export const authContract = {
   // Remove all of a team's access relations on an object. Same per-object
   // delegation authz as writeRelation, declared via `objectRef`.
   removeRelation: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Remove all of a team's access relations on a resource, revoking the team's access to it. Inspect current grants with {{tool:auth.listObjectRelations}}; requires manage rights on the resource.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
@@ -1083,6 +1370,11 @@ export const authContract = {
   // Toggle the public marker (privacy). Same per-object delegation authz as
   // writeRelation, declared via `objectRef`.
   setObjectPublic: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Mark a resource as public (visible by global permissions) or private (visible only to teams with a grant). Check the current state with {{tool:auth.listObjectRelations}}; requires manage rights on the resource.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
@@ -1108,6 +1400,11 @@ export const authContract = {
   // procedures so the editor shows write controls exactly when a write would be
   // accepted - no frontend/backend drift. access: [] - handler computes it.
   canManageObjectAccess: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check whether the caller may change the team access of a resource, that is whether {{tool:auth.writeRelation}} would be accepted.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -1118,6 +1415,10 @@ export const authContract = {
   // The teams the CALLER belongs to. No access rule: a caller may always read
   // their own memberships. Used by the create-form team-ownership picker.
   getMyTeams: proc({
+    ai: {
+      effect: "read",
+      description: "List the teams the caller belongs to.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -1131,6 +1432,11 @@ export const authContract = {
   // Drives the per-team grant list on the Teams page. objectId is opaque; the
   // UI resolves names via resolveResourceNames.
   listSubjectRelations: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List every resource grant a team holds, with object type, id and relation. Find the team with {{tool:auth.getTeams}}; resolve grant names with {{tool:auth.resolveResourceNames}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -1156,6 +1462,11 @@ export const authContract = {
   // The team-scopable resource kinds known to the platform (derived from
   // registered contracts). Drives the teams admin UI for create-capability.
   getResourceKinds: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the resource types that can be granted to teams, with labels and whether teams can hold a create capability for them.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -1177,6 +1488,11 @@ export const authContract = {
   // actually manage the selected parent(s) — e.g. for an incident, the teams
   // that manage every selected system. Empty resourceIds => no teams.
   getMyManagingTeams: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Given a resource type and ids, return the ids of the teams the caller manages that hold a grant on them.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -1198,6 +1514,11 @@ export const authContract = {
   // authority to CREATE resources of a type). Replaces grantResourceCreate +
   // revokeResourceCreate with one toggle.
   setCreateGrant: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Allow or forbid a team from creating resources of a type (the create capability). Types come from {{tool:auth.getResourceKinds}}; teams from {{tool:auth.getTeams}}.",
+    },
     operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
@@ -1214,6 +1535,11 @@ export const authContract = {
   // The resource types a given team is allowed to create. Drives the per-team
   // create-capability UI. (maps to the team's `creator` tuples.)
   listTeamCreateGrants: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the resource types a team may create. Find the team with {{tool:auth.getTeams}}.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -1240,6 +1566,11 @@ export const authContract = {
   // the backend would actually let them perform. Returns false for anonymous
   // callers and users with no teams.
   canCreate: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check whether the caller may create resources of a type, optionally under a parent type.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -1264,6 +1595,11 @@ export const authContract = {
   // surfaces they can actually use. The frontend ORs the global RBAC rule on top.
   // Anonymous callers and users with no teams get an empty list.
   myManageableTypes: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the resource types the caller can manage through team grants.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],
@@ -1278,6 +1614,11 @@ export const authContract = {
   // per-row edit/delete gating so a user managing system X never sees a manage
   // action for system Y they cannot touch. Empty input or no teams => empty.
   listMyAccessibleResources: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Given a resource type, ids and an action (read or manage), return which of those ids the caller can access.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [],

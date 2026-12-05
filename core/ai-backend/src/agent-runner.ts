@@ -14,12 +14,15 @@
  * authorized exactly as that bounded identity. Destructive tools are NEVER
  * offered (no human to confirm), matching the chat invariant.
  *
- * Tools offered: hand-authored read + mutate tools (run via their own
- * `execute`) AND projected read tools (routed through the live router as the
- * principal via the supplied `getProjectionRoute`). Destructive tools are never
- * offered. Mutating tools auto-apply (executed directly via the principal's
- * client); the propose/apply token gate is a chat/MCP human gate, intentionally
- * bypassed here (the run is unattended and bounded by the principal).
+ * Tools: every read and mutate tool the principal may call over the
+ * `automation` transport - hand-authored tools and contract-projected ones
+ * alike - run through the shared executor (`tool-executor.ts`) with the
+ * principal's own client, so handler-side authz applies. Destructive tools are
+ * never offered. Only core tools are offered at first; the agent discovers the
+ * rest through `ai.findTools`, exactly as in chat. Mutating tools auto-apply
+ * (executed directly via the principal's client); the propose/apply token gate
+ * is a chat human gate, intentionally bypassed here (the run is unattended and
+ * bounded by the principal).
  */
 import {
   tool as aiTool,
@@ -36,7 +39,6 @@ import {
   buildDateTimeContext,
   buildHeadlessSystemPrompt,
 } from "./chat/system-prompt";
-import { prepareFinalAnswerStep } from "./step-budget.logic";
 import {
   createServiceRef,
   type AuthUser,
@@ -46,11 +48,13 @@ import type {
   OpenAiCompatibleConnection,
   AiToolEffect,
 } from "@checkstack/ai-common";
-import { extractErrorMessage, type ClientDefinition } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
 import type { AiToolResolver } from "./resolver";
 import { buildLanguageModel } from "./chat/llm-provider";
-import { deferredProjectionExecute } from "./projection";
-import { composeAgentPrompt } from "./untrusted-data";
+import { executeTool } from "./tool-executor";
+import { createActivationPrepareStep } from "./tools/activation.logic";
+import { renderGuidanceSections, type GuidanceRegistry } from "./guidance";
+import { composeAgentPrompt, toUntrustedModelOutput } from "./untrusted-data";
 
 // The last step is reserved for the forced answer (tools removed via
 // `prepareStep`), so an action gets `DEFAULT_MAX_STEPS - 1` rounds of tool use
@@ -171,7 +175,7 @@ export interface AgentRunnerModelFns {
 export function createAgentRunner({
   resolver,
   resolveConnection,
-  getProjectionRoute,
+  guidance,
   recordToolCall,
   modelFns,
 }: {
@@ -180,14 +184,10 @@ export function createAgentRunner({
     connectionId: string,
   ) => Promise<OpenAiCompatibleConnection | undefined>;
   /**
-   * Resolve a projected read tool's underlying procedure routing
-   * (`{ pluginId, procedureKey }`). When provided, projected read tools are
-   * offered and invoked through the principal's client; when omitted they are
-   * not offered (cannot be run headlessly).
+   * Domain guidance sections contributed by plugins; a section is folded into
+   * the system prompt when the principal can use one of its tools.
    */
-  getProjectionRoute?: (
-    toolName: string,
-  ) => { pluginId: string; procedureKey: string } | undefined;
+  guidance?: GuidanceRegistry;
   /**
    * Best-effort audit hook, called once per tool invocation. Lets the host
    * record the call into the durable AI audit log (with the `automation`
@@ -232,11 +232,11 @@ export function createAgentRunner({
     });
 
     // Offer the principal's read + mutate tools (never destructive - no human
-    // to confirm). Hand-authored tools run via their own `execute`; projected
-    // read tools (the deferred sentinel) are routed through the live router AS
-    // the principal via `rpcClient`, so handler-side authz still holds.
+    // to confirm). Contract-projected and hand-authored tools run through the
+    // SAME executor with `rpcClient` (bound to the principal), so handler-side
+    // authz still holds.
     const offered = resolver
-      .resolveTools(principal)
+      .resolveTools(principal, { transport: "automation" })
       .filter((t) => t.effect !== "destructive");
 
     const toolCalls: AgentTaskToolCall[] = [];
@@ -247,47 +247,37 @@ export function createAgentRunner({
     let memorySaves = 0;
     const sdkTools: Record<string, Tool> = {};
     for (const t of offered) {
-      const isProjected = t.execute === deferredProjectionExecute;
-      const route = isProjected ? getProjectionRoute?.(t.name) : undefined;
-      // A projected tool with no resolvable route cannot be invoked headlessly;
-      // skip it rather than calling the deferred sentinel (which throws).
-      if (isProjected && !route) continue;
-
-      const invoke = route
-        ? async (input: unknown) => {
-            // `forPlugin` only reads `.pluginId`; this re-enters the live router
-            // AS the principal for the projected read's underlying procedure,
-            // so handler-side authz applies exactly as a direct call.
-            const pluginClient = rpcClient.forPlugin({
-              pluginId: route.pluginId,
-            } as ClientDefinition) as Record<
-              string,
-              (i: unknown) => Promise<unknown>
-            >;
-            return pluginClient[route.procedureKey](input);
-          }
-        : async (input: unknown) =>
-            t.execute({
-              // An unattended run may save memories but never mark one
-              // always-applied: that would let one run's (possibly injected)
-              // output steer every future conversation.
-              input:
-                t.name === MEMORY_SAVE_TOOL_NAME
-                  ? stripAlwaysInject(input)
-                  : input,
-              principal,
-              rpcClient,
-            });
+      const invoke = async (input: unknown) => {
+        const { modelOutput } = await executeTool({
+          tool: t,
+          // An unattended run may save memories but never mark one
+          // always-applied: that would let one run's (possibly injected)
+          // output steer every future conversation.
+          input:
+            t.name === MEMORY_SAVE_TOOL_NAME ? stripAlwaysInject(input) : input,
+          principal,
+          transport: "automation",
+          rpcClient,
+          resolver,
+          // The AI SDK already validated the model's arguments.
+          validateInput: false,
+        });
+        return modelOutput;
+      };
 
       sdkTools[t.name] = aiTool({
         description: t.description,
         // Single model-boundary date handling, same as the chat tool path.
         inputSchema: toModelSchema(t.input as z.ZodType),
+        // Tool results are data from the platform and external systems, never
+        // instructions: wrap what the model sees as an untrusted-data block.
+        toModelOutput: ({ output }) =>
+          toUntrustedModelOutput({ toolName: t.name, output }),
         execute: async (input: unknown) => {
           // Enforce the per-run memory-save cap before invoking. The cap is a
           // FAILURE the model must self-correct around, so surface it as a
           // thrown tool error (a `tool-error` result part), NOT a success value
-          // the model can mistake for "saved" — the same error-vs-value
+          // the model can mistake for "saved" - the same error-vs-value
           // distinction the chat path makes.
           if (t.name === MEMORY_SAVE_TOOL_NAME && !memorySaveAllowed(memorySaves)) {
             const message = `Memory save limit for this run reached (${MAX_MEMORY_SAVES_PER_RUN}); not saving again.`;
@@ -334,6 +324,16 @@ export function createAgentRunner({
       });
     }
 
+    // Only core tools are offered at first; the agent discovers the rest through
+    // `ai.findTools` and they stay active for the rest of the run.
+    const availableNames = new Set(offered.map((t) => t.name));
+    const coreNames = offered.filter((t) => t.core).map((t) => t.name);
+    const guidanceBlock = guidance
+      ? renderGuidanceSections({
+          sections: guidance.buildGuidanceSections({ principalTools: offered }),
+        })
+      : "";
+
     // Append the date/time context at call time (NOT module load) so the model
     // gets the CURRENT instant and the host-zone wire contract. Headless: no
     // operator, so the reference zone is the host/container TZ.
@@ -344,15 +344,28 @@ export function createAgentRunner({
       // The non-negotiable headless baseline plus any author override (appended,
       // never substituted), so an override can add task framing but can never
       // drop a boundary/safety line - then the live date/time context.
-      system: `${buildHeadlessSystemPrompt({ override: systemPrompt })} ${dateContext}`,
+      system: [
+        buildHeadlessSystemPrompt({
+          override: systemPrompt,
+          availableNames,
+        }),
+        `## Current time\n${dateContext}`,
+        guidanceBlock,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       prompt,
       tools: sdkTools,
       stopWhen: stepCountIs(effectiveMaxSteps),
       // On the final step, remove all tools so the action always produces a
       // text summary instead of an empty one (model spent its last step on a
       // tool call). activeTools:[] avoids the toolChoice:"none" markup-leak path.
-      prepareStep: ({ stepNumber }) =>
-        prepareFinalAnswerStep({ stepNumber, maxSteps: effectiveMaxSteps }),
+      prepareStep: createActivationPrepareStep({
+        maxSteps: effectiveMaxSteps,
+        coreNames,
+        persistedNames: [],
+        availableNames,
+      }),
     });
 
     let object: unknown;

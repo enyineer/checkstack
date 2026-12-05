@@ -8,13 +8,70 @@ import {
   MCP_ENDPOINT_PATH,
   accessTokenTtlUnit,
   refreshTokenTtlUnit,
+  buildMcpClientSetups,
+  MCP_SERVER_NAME,
 } from "./mcp-settings.logic";
+
+describe("buildMcpClientSetups", () => {
+  const url = "https://checkstack.example.com/api/ai/mcp";
+  const setups = buildMcpClientSetups({ url });
+  const byId = (id: string) => setups.find((s) => s.id === id);
+
+  test("covers the documented clients with unique ids", () => {
+    expect(setups.map((s) => s.id)).toEqual([
+      "claude-code",
+      "opencode",
+      "codex",
+      "vscode",
+      "claude-apps",
+      "other",
+    ]);
+  });
+
+  test("every client gets the endpoint and a sign-in hint", () => {
+    for (const setup of setups) {
+      // Exact token match (not a substring check): split each snippet into
+      // whitespace / quote-delimited tokens and require the endpoint as one.
+      const tokens = setup.snippets.flatMap((s) => s.value.split(/[\s"]+/));
+      expect(tokens).toContain(url);
+      expect(setup.signIn.length).toBeGreaterThan(20);
+    }
+  });
+
+  test("Claude Code uses the http transport one-liner", () => {
+    expect(byId("claude-code")?.snippets[0]?.value).toBe(
+      `claude mcp add --transport http ${MCP_SERVER_NAME} ${url}`,
+    );
+  });
+
+  test("opencode adds a remote server, then runs its OAuth sign-in", () => {
+    expect(byId("opencode")?.snippets.map((s) => s.value)).toEqual([
+      `opencode mcp add checkstack --url ${url}`,
+      "opencode mcp auth checkstack",
+    ]);
+  });
+
+  test("Codex config is valid TOML with a quoted url, plus the login command", () => {
+    expect(byId("codex")?.snippets.map((s) => s.value)).toEqual([
+      `[mcp_servers.checkstack]\nurl = "${url}"`,
+      "codex mcp login checkstack",
+    ]);
+  });
+
+  test("VS Code config is parseable JSON with an http server", () => {
+    const json = byId("vscode")?.snippets[0]?.value ?? "";
+    expect(JSON.parse(json)).toEqual({
+      mcpServers: { checkstack: { type: "http", url } },
+    });
+  });
+});
 
 const saved = {
   enabled: false,
   allowDynamicClientRegistration: false,
   dcrRateLimitMax: 5,
   dcrRateLimitWindowSeconds: 3600,
+  writeTools: "all" as const,
   accessTokenTtlSeconds: 3600,
   refreshTokenTtlSeconds: 30 * 86_400,
 };
@@ -57,6 +114,9 @@ describe("isMcpSettingsDirty", () => {
     expect(isMcpSettingsDirty({ saved, draft: { ...saved, enabled: true } })).toBe(true);
     expect(
       isMcpSettingsDirty({ saved, draft: { ...saved, dcrRateLimitMax: 6 } }),
+    ).toBe(true);
+    expect(
+      isMcpSettingsDirty({ saved, draft: { ...saved, writeTools: "none" } }),
     ).toBe(true);
     expect(
       isMcpSettingsDirty({

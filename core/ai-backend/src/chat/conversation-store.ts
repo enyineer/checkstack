@@ -91,6 +91,17 @@ export interface AiConversationStore {
   }): Promise<void>;
 
   /**
+   * Persist the set of non-core tool names the agent has activated in this
+   * conversation (see `activatedTools`). Owner-scoped; replaces the stored set.
+   * Does not bump `updatedAt` (housekeeping, not a user-visible edit).
+   */
+  setActivatedTools(args: {
+    id: string;
+    userId: string;
+    tools: string[];
+  }): Promise<void>;
+
+  /**
    * SOFT-DELETE (archive) a conversation IF it belongs to the user: stamps
    * `archivedAt = now` so the row + its messages are RETAINED (later abuse
    * introspection) but the chat disappears from `listConversations`. This is the
@@ -228,6 +239,18 @@ export function createAiConversationStore({
       await db
         .update(schema.aiConversations)
         .set({ summary, summarizedThroughMessageId })
+        .where(
+          and(
+            eq(schema.aiConversations.id, id),
+            eq(schema.aiConversations.userId, userId),
+          ),
+        );
+    },
+
+    async setActivatedTools({ id, userId, tools }) {
+      await db
+        .update(schema.aiConversations)
+        .set({ activatedTools: tools })
         .where(
           and(
             eq(schema.aiConversations.id, id),
