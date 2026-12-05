@@ -16,7 +16,6 @@ import {
 } from "@checkstack/ui";
 import {
   REFRESH_INTERVALS,
-  TIME_RANGE_PRESETS,
   toDashboardExport,
   type Dashboard,
   type DashboardSettings,
@@ -24,6 +23,11 @@ import {
 } from "@checkstack/dashboards-common";
 import { SelectField } from "./option-fields";
 import { SharingSection } from "./SharingSection";
+import {
+  parseTimeRangeKey,
+  timeRangeKey,
+  timeRangeOptions,
+} from "../lib/time-range-options";
 
 export interface DashboardMeta {
   title: string;
@@ -65,7 +69,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
   const [description, setDescription] = useState(dashboard.description ?? "");
   const [tags, setTags] = useState(dashboard.tags.join(", "));
   const [rangeKey, setRangeKey] = useState(
-    `${dashboard.settings.timeRange.from}|${dashboard.settings.timeRange.to}`,
+    timeRangeKey({ range: dashboard.settings.timeRange }),
   );
   const [refresh, setRefresh] = useState(String(dashboard.settings.refreshSeconds));
   const [sharing, setSharing] = useState({
@@ -73,14 +77,8 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
     visibleRoleIds: dashboard.visibleRoleIds,
   });
 
-  const rangeOptions = TIME_RANGE_PRESETS.map((p) => ({
-    id: `${p.range.from}|${p.range.to}`,
-    label: p.label,
-  }));
-  // Keep a custom saved range selectable.
-  if (!rangeOptions.some((o) => o.id === rangeKey)) {
-    rangeOptions.unshift({ id: rangeKey, label: rangeKey.replace("|", " → ") });
-  }
+  // The saved range stays selectable even when it is a custom one.
+  const rangeOptions = timeRangeOptions({ current: dashboard.settings.timeRange });
 
   const exportJson = () => JSON.stringify(toDashboardExport({ dashboard }), null, 2);
 
@@ -89,7 +87,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
       className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
-        const [from = "now-6h", to = "now"] = rangeKey.split("|");
+        const { from, to } = parseTimeRangeKey({ key: rangeKey });
         onApply({
           title: title.trim() || dashboard.title,
           description: description.trim() === "" ? null : description.trim(),
