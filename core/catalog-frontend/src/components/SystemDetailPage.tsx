@@ -32,6 +32,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  useToast,
+  toastSuccess,
+  toastError,
 } from "@checkstack/ui";
 import { accessApiRef } from "@checkstack/frontend-api";
 import {
@@ -46,6 +49,7 @@ import {
 } from "../utils/normalizeMetadata.logic";
 import { ContactsEditor } from "./ContactsEditor";
 import { SystemLinksEditor } from "./SystemLinksEditor";
+import { SystemEditor } from "./SystemEditor";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 
 import {
@@ -134,6 +138,25 @@ export const SystemDetailPage: React.FC = () => {
   const canEdit = canManage && !isLocked;
 
   const [manageDialog, setManageDialog] = useState<ManageDialog | null>(null);
+  const [isSystemEditorOpen, setIsSystemEditorOpen] = useState(false);
+  const toast = useToast();
+
+  // "Edit system" (name / description / metadata) right on the detail page, so
+  // a manager of THIS system never has to detour through catalog management.
+  // The gate is fused from the `updateSystem` contract (global rule OR a team
+  // grant on this system); the GitOps lock additionally hides it.
+  const updateSystemMutation = catalogClient.updateSystem.useGatedMutation({
+    gateInput: { id: systemId ?? "" },
+    onSuccess: () => {
+      toastSuccess(toast, "System updated successfully");
+      setIsSystemEditorOpen(false);
+    },
+    onError: (error) => {
+      toastError(toast, "Failed to update system", error);
+    },
+  });
+  const canEditSystem =
+    !!systemId && updateSystemMutation.allowed && !isLocked;
   const [groups, setGroups] = useState<Group[]>([]);
   const [notFound, setNotFound] = useState(false);
 
@@ -254,6 +277,12 @@ export const SystemDetailPage: React.FC = () => {
       <div className="flex items-center gap-1">
         <ExtensionSlot slot={SystemStateBadgesSlot} context={{ system }} />
       </div>
+      {canEditSystem && (
+        <Button variant="outline" onClick={() => setIsSystemEditorOpen(true)}>
+          <Pencil className="w-4 h-4 mr-2" />
+          Edit system
+        </Button>
+      )}
       {session && (
         <NotificationSubscriptionsManager
           target={catalogSystemTarget}
@@ -559,6 +588,30 @@ export const SystemDetailPage: React.FC = () => {
           />
         </DialogContent>
       </Dialog>
+
+      <SystemEditor
+        open={isSystemEditorOpen}
+        onClose={() => setIsSystemEditorOpen(false)}
+        mode="edit"
+        onSave={async (data) => {
+          // Same as the management page: edit never carries teamId (ownership
+          // is create-only), and errors are toasted by the mutation's onError.
+          updateSystemMutation.mutate({
+            id: system.id,
+            data: {
+              name: data.name,
+              description: data.description,
+              metadata: data.metadata,
+            },
+          });
+        }}
+        initialData={{
+          id: system.id,
+          name: system.name,
+          description: system.description ?? undefined,
+          metadata: system.metadata,
+        }}
+      />
     </PageLayout>
   );
 };

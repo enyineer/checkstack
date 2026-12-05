@@ -1,15 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
+import { usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
 import {
-  usePluginClient,
-  useApi,
-  accessApiRef,
-  wrapInSuspense,
-} from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
-import {
-  catalogRoutes,
-  catalogAccess,
-  catalogResourceTypes,
   CatalogApi,
   type CatalogHealthStatuses,
 } from "@checkstack/catalog-common";
@@ -21,9 +12,11 @@ import {
   Skeleton,
   Button,
 } from "@checkstack/ui";
-import { Layers, ArrowRight, Plus } from "lucide-react";
+import { Layers, Pencil, Plus } from "lucide-react";
 import { Link } from "react-router";
 import { useCatalogBrowseState } from "../hooks/useCatalogBrowseState";
+import { useCatalogEntryActions } from "../hooks/useCatalogEntryActions";
+import { catalogManageHref } from "../catalog-entry-points.logic";
 import { CatalogBrowseToolbar } from "./browse/CatalogBrowseToolbar";
 import { CatalogGroupSection } from "./browse/CatalogGroupSection";
 import { CatalogBrowseHealth } from "./browse/CatalogBrowseHealth";
@@ -36,18 +29,10 @@ import { healthStatusesEqual } from "./browse/healthStatuses.logic";
 
 const CatalogPageContent: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
-  const accessApi = useApi(accessApiRef);
-  // Create capability: gates the empty-state "Add your first system" action.
-  const { allowed: canManage } = accessApi.useProcedureAccess(
-    CatalogApi.contract.createSystem,
-  );
-  // Surface access: gates the "Manage catalog" link. A user who can manage an
-  // existing system (via a team) should reach the management page to edit it,
-  // even without create capability.
-  const { allowed: canAccessManagement } = accessApi.useCanAccessType({
-    accessRule: catalogAccess.system.manage,
-    objectType: catalogResourceTypes.system,
-  });
+  // Prominent edit entry points for global AND team-scoped managers: "Manage
+  // catalog" for anyone who can reach the management page (e.g. a team that
+  // manages one system), "Add system" only with create capability.
+  const { showManage, showCreate } = useCatalogEntryActions();
 
   const entitiesQuery = catalogClient.getEntities.useQuery({});
   const { data, isLoading, isError } = entitiesQuery;
@@ -91,22 +76,34 @@ const CatalogPageContent: React.FC = () => {
     [systems, groups, browse.applied, browse.view, healthStatuses],
   );
 
-  const manageLink = (
-    <Link
-      to={resolveRoute(catalogRoutes.routes.config)}
-      className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
-    >
-      Manage catalog
-      <ArrowRight className="w-4 h-4" />
-    </Link>
-  );
+  const headerActions =
+    showManage || showCreate ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {showManage && (
+          <Button asChild variant={showCreate ? "outline" : "primary"}>
+            <Link to={catalogManageHref()}>
+              <Pencil className="w-4 h-4 mr-2" />
+              Manage catalog
+            </Link>
+          </Button>
+        )}
+        {showCreate && (
+          <Button asChild>
+            <Link to={catalogManageHref({ intent: "create" })}>
+              <Plus className="w-4 h-4 mr-2" />
+              Add system
+            </Link>
+          </Button>
+        )}
+      </div>
+    ) : undefined;
 
   return (
     <PageLayout
       title="Catalog"
       subtitle="Browse every system, grouped the way your teams think about them"
       icon={Layers}
-      actions={canAccessManagement ? manageLink : undefined}
+      actions={headerActions}
     >
       {isLoading ? (
         <div className="space-y-6">
@@ -138,9 +135,9 @@ const CatalogPageContent: React.FC = () => {
             "Come back here to browse and search the whole catalog at a glance.",
           ]}
           actions={
-            canManage ? (
+            showCreate ? (
               <Button asChild>
-                <Link to={resolveRoute(catalogRoutes.routes.config)}>
+                <Link to={catalogManageHref({ intent: "create" })}>
                   <Plus className="w-4 h-4 mr-2" />
                   Add your first system
                 </Link>

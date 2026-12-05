@@ -71,13 +71,16 @@ test.describe("dashboard overview & tips banner", () => {
       ),
     ).toBeVisible();
 
-    // Admins can manage the catalog, so the empty state's primary "Open Catalog"
-    // CTA renders. The welcome tip banner also has an "Open Catalog" button, so
-    // both the banner and the empty state contribute one each - assert at least
-    // two are present (a missing empty-state CTA would leave only the banner's).
+    // Admins can create systems, so the empty state's primary "Add your first
+    // system" CTA renders (it opens catalog management with the add-system
+    // editor already open). The welcome tip banner keeps its own "Open Catalog"
+    // button.
+    await expect(
+      page.getByRole("button", { name: "Add your first system" }),
+    ).toHaveCount(1);
     await expect(
       page.getByRole("button", { name: "Open Catalog" }),
-    ).toHaveCount(2);
+    ).toHaveCount(1);
   });
 
   test("with no systems, the empty state suppresses the activity feed and catalog link", async ({
@@ -96,6 +99,9 @@ test.describe("dashboard overview & tips banner", () => {
     ).toHaveCount(0);
     await expect(
       page.getByRole("link", { name: "View catalog" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: "Manage catalog" }),
     ).toHaveCount(0);
   });
 

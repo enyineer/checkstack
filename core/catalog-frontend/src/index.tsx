@@ -73,6 +73,17 @@ export const catalogPlugin = createFrontendPlugin({
 
 export * from "./api";
 
+// Shared "edit the catalog" entry points (Manage catalog / Add system), so every
+// surface that links into catalog management (catalog browse page, dashboard)
+// gates identically for global AND team-scoped managers.
+export { useCatalogEntryActions } from "./hooks/useCatalogEntryActions";
+export {
+  catalogManageHref,
+  resolveCatalogEntryActions,
+  type CatalogEntryActions,
+  type CatalogManageIntent,
+} from "./catalog-entry-points.logic";
+
 // Reusable "Preview as: <environment>" picker + its DOM-free helpers, so host
 // plugins can let config authors preview `x-templatable` fields against a
 // catalog environment's custom fields.
