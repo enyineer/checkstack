@@ -5,7 +5,7 @@ import type {
   AuthUser,
   RpcClient,
 } from "@checkstack/backend-api";
-import type { AiSkill } from "@checkstack/ai-common";
+import { GetDocOutputSchema, type AiSkill } from "@checkstack/ai-common";
 import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
 import { buildMcpResourceMetadataUrl, createMcpRequestHandler } from "./server";
 import type { McpToolExecutor } from "./server";
@@ -17,9 +17,10 @@ import { createProposeApplyService } from "../propose-apply/service";
 import type { AiToolCallStore } from "../propose-apply/store";
 import type { AiToolCallRow } from "../schema";
 import { generateProposalNonce } from "../propose-apply/token";
-import type { DocsIndexEntry } from "../generated/docs-index";
-import { ToolValidationError } from "../propose-apply/validation-error";
+import { DOCS_INDEX, type DocsIndexEntry } from "../generated/docs-index";
+import { createGetDocTool } from "../tools/docs-tools";
 import { shapeResultForModel } from "../tool-executor";
+import { ToolValidationError } from "../propose-apply/validation-error";
 import { MAX_TOOL_RESULT_CHARS } from "../chat/result-clamp.logic";
 
 function readTool(name: string, rule: string): RegisteredAiTool {
@@ -210,6 +211,8 @@ function buildHarness({
   executor,
 }: {
   principal: AuthUser | undefined;
+  /** Overrides the fake executor (e.g. to run the production result clamp). */
+  executor?: McpToolExecutor;
   resourceMetadataUrl?: string;
   invoke?: FakeInvoke;
   enforceBudget?: (p: { kind: string; id: string }) => Promise<void>;
@@ -223,8 +226,6 @@ function buildHarness({
   mutator?: McpToolMutator;
   pageSize?: number;
   extraTools?: RegisteredAiTool[];
-  /** Override the default pass-through executor (e.g. to apply the clamp). */
-  executor?: McpToolExecutor;
 }): Harness {
   const registry = createAiToolRegistry();
   const applied: unknown[] = [];
@@ -928,6 +929,58 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       const text = call.json.result.content[0].text as string;
       expect(text).toContain("_truncated");
       expect(text.length).toBeLessThan(JSON.stringify(bigOutput).length);
+    });
+
+    test("ai_getDoc returns structuredContent for every docs page, through the production clamp", async () => {
+      // Regression: pages whose JSON result exceeded the 12k-char clamp (e.g.
+      // user-guide/concepts/log-streams) were clamped, so structuredContent
+      // was omitted while outputSchema was advertised, and MCP clients failed
+      // with "has an output schema but did not return structured content".
+      const getDoc: RegisteredAiTool = {
+        ...(createGetDocTool() as unknown as RegisteredAiTool),
+        name: "ai_getDoc",
+        requiredAccessRules: ["incident.incident.read"],
+      };
+      const clampingExecutor: McpToolExecutor = {
+        execute: async ({ tool, input }) => {
+          const output = await tool.execute({
+            input,
+            principal: limitedPrincipal,
+            rpcClient: rpcClientStub,
+          });
+          return { output, modelOutput: shapeResultForModel({ tool, output }) };
+        },
+      };
+      const { handler } = buildHarness({
+        principal: limitedPrincipal,
+        extraTools: [getDoc],
+        executor: clampingExecutor,
+      });
+      const list = await rpc({ handler, method: "tools/list" });
+      expect(
+        list.json.result.tools.find((t: { name: string }) => t.name === "ai_getDoc")
+          .outputSchema.type,
+      ).toBe("object");
+
+      for (const entry of DOCS_INDEX) {
+        let offset: number | undefined = 0;
+        let content = "";
+        while (offset !== undefined) {
+          const call = await rpc({
+            handler,
+            method: "tools/call",
+            params: { name: "ai_getDoc", arguments: { slug: entry.slug, offset } },
+          });
+          const structured = call.json.result.structuredContent;
+          if (structured === undefined) {
+            throw new Error(`no structuredContent for ${entry.slug} @ ${offset}`);
+          }
+          expect(() => GetDocOutputSchema.parse(structured)).not.toThrow();
+          content += structured.content;
+          offset = structured.nextOffset;
+        }
+        expect(content).toBe(entry.content);
+      }
     });
   });
 

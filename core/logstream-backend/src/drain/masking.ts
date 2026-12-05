@@ -24,16 +24,44 @@ export const MAX_TOKENS = 512;
 interface MaskRule {
   readonly name: string;
   readonly regex: RegExp;
+  /**
+   * Optional: a match for which this returns true is consumed by the rule (the
+   * scan moves past it) but left LITERAL instead of masked. Later rules still
+   * run over it.
+   */
+  readonly keep?: (match: string) => boolean;
 }
 
 /**
  * Ordered masking rules. ORDER MATTERS - see the module doc. Every regex is
  * global (`g`) so all occurrences on the line are replaced.
  */
+/**
+ * An IDENTIFIER-like quoted value: dot/colon/slash/dash-separated segments that
+ * each start with a letter or `_` (so no whitespace, and no digit right after a
+ * separator), at most {@link QUOTED_IDENT_MAX} chars. Such a value is a NAME
+ * (`'partyRouter.getHistory'`, `'BAD_REQUEST'`, `"user.created"`), the
+ * discriminating part of a line, not a parameter - so the quoted rule leaves it
+ * literal. The rule still CONSUMES it (so its closing quote can never pair
+ * with the next opening one) but leaves it unmasked. Later rules still mask any variable part inside it (a hex/cuid id, a
+ * secret), so `'cmx8strqu01nlnm01462pr2ph'` still becomes `'<*>'`.
+ */
+const QUOTED_IDENT_MAX = 64;
+const QUOTED_IDENT = new RegExp(
+  String.raw`^(?=.{1,${QUOTED_IDENT_MAX}}$)[A-Za-z_][A-Za-z0-9_]*(?:[.:/-][A-Za-z_][A-Za-z0-9_]*)*$`,
+);
+
 const MASK_RULES: readonly MaskRule[] = [
   // Quoted strings first: their contents (which may embed any other pattern)
-  // are opaque parameters. Non-greedy, single- and double-quoted.
-  { name: "quoted", regex: /"[^"]*"|'[^']*'/g },
+  // are opaque parameters. Non-greedy, single- and double-quoted. EXCEPT an
+  // identifier-like value (see QUOTED_IDENT), which is kept verbatim: masking every
+  // quoted string collapsed e.g. Node's `console.error(obj)` output
+  // (`{ path: 'a.b', code: 'NOT_FOUND' }`) into one all-wildcard pattern.
+  {
+    name: "quoted",
+    regex: /"[^"]*"|'[^']*'/g,
+    keep: (match) => QUOTED_IDENT.test(match.slice(1, -1)),
+  },
   // URLs before email/number so the whole URL is one wildcard.
   { name: "url", regex: /\b(?:https?|ftp|wss?):\/\/[^\s"'<>]+/gi },
   { name: "email", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
@@ -85,6 +113,19 @@ const MASK_RULES: readonly MaskRule[] = [
   },
   // IPv4 with optional :port.
   { name: "ipv4", regex: /\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g },
+  // Generated random ids (Prisma cuid/cuid2, nanoid-style, base36/62 keys): a
+  // run of >= 20 word chars with letters and digits INTERLEAVED (a digit run,
+  // then letters, then another digit - `cmx8strqu01nlnm01462pr2ph`). Matched
+  // after any non-alphanumeric separator, so `party:<id>` keeps its `party:`
+  // affix. The interleaving guard keeps long identifiers that carry a single
+  // digit run (`sha256WithRSAEncryption`, `TestEnvironment2Configuration`)
+  // literal. Runs before hex/number: the number rule deliberately keeps
+  // letter-attached digits, which left every cuid unmasked (one pattern per id).
+  {
+    name: "randomId",
+    regex:
+      /(?<![A-Za-z0-9_])(?=[A-Za-z0-9_]*\d[A-Za-z]+\d)[A-Za-z0-9_]{20,}(?![A-Za-z0-9_])/g,
+  },
   // Hex tokens >= 4 chars: either `0x`-prefixed, or a >=4 run that contains at
   // least one digit. Requiring a digit avoids masking ordinary words that happen
   // to be all hex letters ("cafe", "face", "faded"); real ids/hashes carry a
@@ -105,11 +146,52 @@ const MASK_RULES: readonly MaskRule[] = [
   { name: "number", regex: /(?<![A-Za-z0-9.])\d+(?:\.\d+)*/g },
 ];
 
+/**
+ * Which portion of a body the Drain tree mines. `firstLine` mines only the first
+ * non-blank line (the raw body is still stored and sampled in full); `fullBody`
+ * mines everything.
+ */
+export type MiningScope = "firstLine" | "fullBody";
+
+/** A first line that is only an opening bracket (pretty-printed JSON/objects). */
+const LONE_OPENER = /^\s*[[{(]\s*$/;
+
+/**
+ * Select the text the tree mines for `body` under `scope`.
+ *
+ * `firstLine` exists because multi-line bodies (stack traces, Node's
+ * `console.error(obj)` output) vary in LENGTH line to line - stack depth, the
+ * number of `'...' +` string pieces - and the tree routes on token count, so
+ * one logical error fanned out into many near-identical patterns, or collapsed
+ * into one all-wildcard one. The first line is the message; the rest is detail.
+ * A first line that is only an opening bracket (`{` of pretty-printed JSON)
+ * carries no message at all, so such a body falls back to full-body mining.
+ */
+export function selectMiningText({
+  body,
+  scope,
+}: {
+  body: string;
+  scope: MiningScope;
+}): string {
+  if (scope === "fullBody") return body;
+  const newline = body.indexOf("\n");
+  if (newline === -1) return body;
+  for (const line of body.split("\n")) {
+    if (line.trim().length === 0) continue;
+    return LONE_OPENER.test(line) ? body : line;
+  }
+  return body;
+}
+
 /** Replace every masked substring on the line with {@link WILDCARD}. */
 export function maskLine({ body }: { body: string }): string {
   let masked = body;
   for (const rule of MASK_RULES) {
-    masked = masked.replace(rule.regex, WILDCARD);
+    const { keep } = rule;
+    masked = keep
+      ? masked.replace(rule.regex, (match) => (keep(match) ? match : WILDCARD))
+      : masked.replace(rule.regex, WILDCARD);
   }
   return masked;
 }
@@ -118,9 +200,11 @@ export function maskLine({ body }: { body: string }): string {
  * Mask then split on whitespace into the token sequence the Drain tree consumes.
  * Empty tokens are dropped; the sequence is capped at {@link MAX_TOKENS}.
  *
- * This is the CANONICAL tokenizer: its output drives the parse tree and the
- * `sha256(streamId + template)` pattern id, so its behaviour is frozen - do not
- * change it without accepting that every persisted pattern id would shift.
+ * This is the CANONICAL tokenizer: its output drives the parse tree, and a new
+ * cluster's id is `sha256(streamId + template)` of its first masked line. A
+ * change here does not move existing ids (a cluster keeps its id through
+ * refinement), but lines whose masked form changes start new clusters, so
+ * change it deliberately.
  * {@link maskAndTokenizeAnnotated} is proven to reproduce this exact token
  * sequence (see `masking.test.ts`).
  */
@@ -168,7 +252,8 @@ function segmentMask(body: string): MaskSegment[] {
         if (match.index > lastIndex) {
           next.push({ raw: seg.raw.slice(lastIndex, match.index), masked: false });
         }
-        next.push({ raw: match[0], masked: true });
+        // A kept match stays an UNMASKED segment, so later rules still see it.
+        next.push({ raw: match[0], masked: !(rule.keep?.(match[0]) ?? false) });
         lastIndex = match.index + match[0].length;
         // Defensive: a zero-width match would otherwise loop forever.
         if (match[0].length === 0) rule.regex.lastIndex++;

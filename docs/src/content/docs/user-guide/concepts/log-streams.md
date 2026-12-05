@@ -42,7 +42,7 @@ Because aggregates are complete and raw lines are sampled, a chart or assertion 
 
 ## Message patterns
 
-Checkstack groups similar log lines into **patterns** using the Drain algorithm. Before a line is grouped, its variable parts (standalone numbers, hex ids, UUIDs, IP addresses, timestamps, quoted strings, emails, URLs) are masked to a single wildcard token `<*>`, and the remaining tokens form a template. A digit that is part of a name (`S3`, `utf8`, `sha256`) is kept as-is - only values behind a separator (`user 4821`, `db-9`, `code=500`) are treated as variables. Lines that differ only in those variable parts collapse to one pattern:
+Checkstack groups similar log lines into **patterns** using the Drain algorithm. Before a line is grouped, its variable parts (standalone numbers, hex ids, UUIDs, generated ids such as Prisma cuids, IP addresses, timestamps, quoted strings, emails, URLs) are masked to a single wildcard token `<*>`, and the remaining tokens form a template. A digit that is part of a name (`S3`, `utf8`, `sha256`) is kept as-is - only values behind a separator (`user 4821`, `db-9`, `code=500`) are treated as variables. Lines that differ only in those variable parts collapse to one pattern:
 
 ```text
 User 4821 logged in from 10.0.0.4   ->  User <*> logged in from <*>
@@ -50,6 +50,34 @@ User 9330 logged in from 10.2.7.1   ->  User <*> logged in from <*>
 ```
 
 Both lines map to the template `User <*> logged in from <*>`. Patterns let you see the shape of your logs (a handful of templates instead of millions of lines), count occurrences of a specific message, and notice when a brand-new kind of line appears. Each pattern records its template, a sample line, first and last seen times, an approximate total count, and the worst severity seen for it.
+
+### How lines are grouped
+
+Patterns are mined with a fixed-depth Drain tree (depth 4). Knowing its rules helps you predict which lines end up together:
+
+- **Token count first.** A line is split on whitespace after masking. Only lines with the same number of tokens can share a pattern.
+- **The first 2 tokens are exact keys.** Within a token count, lines are routed by their first and second token, compared exactly. Two lines whose first two tokens differ never share a pattern, however similar the rest is. A leading token that masks to `<*>` (a timestamp, an id) routes through a shared wildcard branch instead.
+- **The rest is matched by similarity.** Among the patterns under those two keys, a line joins the most similar one if at least half of its positions match exactly (a similarity threshold of 0.5). Every position that differs becomes `<*>` in the pattern. A line below the threshold starts a new pattern.
+- **Quoted strings are masked**, except identifier-like values: a quoted value with no whitespace whose parts (separated by `.`, `:`, `/` or `-`) each start with a letter, such as `'partyRouter.getHistory'` or `"user.created"`, is kept as text because it is usually a name, not a parameter. `'Party not found'`, `'party:123'` and `'404'` are still masked.
+- **Generated ids are masked**, including ones attached to a prefix: `party:cmx8strqu01nlnm01462pr2ph` becomes `party:<*>`. A long token counts as a generated id when digits and letters alternate in it at least twice (`cmx8strqu01...`), so names like `sha256WithRSAEncryption` stay literal.
+- **Multi-line bodies are mined on their first line.** Stack traces and multi-line object dumps (for example Node's `console.error(obj)`) vary in length from line to line, which used to split one error into many patterns. By default only the first non-blank line is mined; the full body is still stored and shown. A body whose first line is only an opening bracket (pretty-printed JSON) is mined in full. You can switch a stream to mine the full body under **Settings > Pattern mining**.
+
+When a pattern generalizes (a fixed token becomes `<*>`), it keeps its identity: its counts, its mute or hidden state, severity overrides and the health checks that reference it carry over to the more general template.
+
+```text
+tRPC BAD_REQUEST partyRouter.getHistory   ->  tRPC BAD_REQUEST partyRouter.getHistory
+tRPC BAD_REQUEST partyRouter.join         ->  tRPC BAD_REQUEST <*>     (same pattern, generalized)
+tRPC NOT_FOUND partyRouter.join           ->  tRPC NOT_FOUND partyRouter.join   (new pattern: 2nd token differs)
+```
+
+#### Shaping your log lines for good patterns
+
+If you control the format of the lines you ship (in your app, or in an OpenTelemetry Collector `transform` processor), a few habits give you clean, specific patterns:
+
+- **Put the discriminating tokens first.** The first two tokens decide which lines can ever be grouped together, so lead with what tells messages apart: `tRPC BAD_REQUEST partyRouter.getHistory: Party not found` rather than `Error in request handler: tRPC BAD_REQUEST ...`. Put free-form detail (messages, ids) at the end.
+- **Keep the token count stable for one kind of message.** A variable-length tail (a list, a free-text reason) splits a message into one pattern per length. Prefer `key=value` pairs or move the variable text to the end of a single field.
+- **Do not quote identifiers.** Write `route=partyRouter.getHistory`, not `route="partyRouter.getHistory"`. Identifier-like quoted values are kept, but a quoted value with a space or a digit after a separator (`"party 7"`, `'v-2'`) collapses to `<*>`, so unquoted is the safe default. Quote only free text that really varies.
+- **Log one event per line.** If you must send multi-line bodies, put a meaningful summary on the first line, since that is what is mined by default.
 
 ### Defining your own patterns
 

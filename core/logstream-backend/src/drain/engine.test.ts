@@ -624,3 +624,101 @@ describe("DrainEngine muted patterns", () => {
     expect(b.muted).toBe(false);
   });
 });
+
+describe("DrainEngine stable ids through refinement", () => {
+  const line = (body: string) => ({ streamId: "s", body, severityNumber: 17, at: AT });
+
+  it("a generalized pattern keeps its id and its counts stay on one row", () => {
+    const e = makeEngine();
+    const first = e.classify(line("tRPC BAD_REQUEST partyRouter.getHistory"));
+    const second = e.classify(line("tRPC BAD_REQUEST partyRouter.join"));
+
+    expect(second.template).toBe("tRPC BAD_REQUEST <*>");
+    // Regression: these were two rows ("... partyRouter.getHistory" count 1 and
+    // "... <*>" count 1) because the id was re-derived from the refined template.
+    expect(second.patternId).toBe(first.patternId);
+    const rows = e.pendingPatternUpserts();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.id).toBe(first.patternId);
+    expect(rows[0]!.template).toBe("tRPC BAD_REQUEST <*>");
+    expect(rows[0]!.totalCount).toBe(2);
+  });
+
+  it("a hide and a mute pinned before refinement still apply after it", () => {
+    const e = makeEngine();
+    const first = e.classify(line("tRPC BAD_REQUEST partyRouter.getHistory"));
+    e.setPatternHidden({ streamId: "s", patternId: first.patternId, hidden: true });
+    e.setPatternMute({ streamId: "s", patternId: first.patternId, mute: { untilMs: null } });
+
+    const refined = e.classify(line("tRPC BAD_REQUEST partyRouter.join"));
+    expect(refined.template).toBe("tRPC BAD_REQUEST <*>");
+    expect(refined.hidden).toBe(true);
+    expect(refined.muted).toBe(true);
+  });
+
+  it("hydration keeps the persisted row id, so a refined row keeps attracting lines", async () => {
+    const e = makeEngine([
+      // The row's id is the hash of its (now refined-away) birth template, not
+      // of the stored generalized template.
+      { id: "persisted-birth-id", template: "tRPC BAD_REQUEST <*>" },
+    ]);
+    await e.hydrateStream({ streamId: "s" });
+    const r = e.classify(line("tRPC BAD_REQUEST partyRouter.leave"));
+    expect(r.isNew).toBe(false);
+    expect(r.patternId).toBe("persisted-birth-id");
+  });
+
+  it("hydration folds an orphaned pre-refinement row into its generalization", async () => {
+    const e = makeEngine([
+      { id: "generalized", template: "tRPC BAD_REQUEST <*>" },
+      { id: "orphan", template: "tRPC BAD_REQUEST partyRouter.getHistory" },
+    ]);
+    await e.hydrateStream({ streamId: "s" });
+    expect(e.classify(line("tRPC BAD_REQUEST partyRouter.getHistory")).patternId).toBe(
+      "generalized",
+    );
+  });
+});
+
+describe("DrainEngine mining scope", () => {
+  const dump = (path: string, depth: number) =>
+    [
+      "🔥 tRPC error: {",
+      `  path: '${path}',`,
+      "  code: 'BAD_REQUEST',",
+      "  stack: 'TRPCError: Party not found\\n' +",
+      ...Array.from({ length: depth }, (_, i) => `    '    at f${i} (/app/src/x.ts:${i}:1)\\n' +`),
+      "    ''",
+      "}",
+    ].join("\n");
+
+  it("firstLine groups multi-line dumps of any depth into one pattern and keeps the full sample", () => {
+    const e = makeEngine();
+    const a = e.classify({
+      streamId: "s",
+      body: dump("partyRouter.getHistory", 2),
+      severityNumber: 17,
+      at: AT,
+      miningScope: "firstLine",
+    });
+    const b = e.classify({
+      streamId: "s",
+      body: dump("partyRouter.join", 7),
+      severityNumber: 17,
+      at: AT,
+      miningScope: "firstLine",
+    });
+    expect(a.template).toBe("🔥 tRPC error: {");
+    expect(b.patternId).toBe(a.patternId);
+    const [row] = e.pendingPatternUpserts();
+    expect(row!.sampleBody).toBe(dump("partyRouter.join", 7));
+  });
+
+  it("fullBody (the classify default) still mines every line", () => {
+    const e = makeEngine();
+    const a = e.classify({ streamId: "s", body: dump("a.b", 2), severityNumber: 17, at: AT });
+    const b = e.classify({ streamId: "s", body: dump("a.b", 7), severityNumber: 17, at: AT });
+    // Different stack depth = different token count = different cluster.
+    expect(b.patternId).not.toBe(a.patternId);
+  });
+});

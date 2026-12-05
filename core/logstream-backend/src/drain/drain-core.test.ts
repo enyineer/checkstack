@@ -399,3 +399,112 @@ describe("createDrainCore referenced (healthcheck) protection", () => {
     expect(core.streamProtectedCount("s")).toBe(1);
   });
 });
+
+describe("createDrainCore stable pattern ids", () => {
+  // Readable ids: a cluster's BIRTH id is its space-joined first template.
+  const idFromTemplate = ({ template }: { template: string }): string => template;
+
+  it("keeps a cluster's birth id when its template is refined", () => {
+    const core = createDrainCore({ computePatternId: idFromTemplate });
+    const first = core.match({
+      streamId: "s",
+      tokens: toks("tRPC BAD_REQUEST partyRouter.getHistory"),
+    });
+    const second = core.match({
+      streamId: "s",
+      tokens: toks("tRPC BAD_REQUEST partyRouter.join"),
+    });
+    expect(second.templateChanged).toBe(true);
+    expect(second.template).toEqual(["tRPC", "BAD_REQUEST", W]);
+    // Regression: the id used to be re-derived from the refined template, which
+    // orphaned the first line's row (and every mute/hide/check pinned to it).
+    expect(second.patternId).toBe(first.patternId);
+    expect(first.patternId).toBe("tRPC BAD_REQUEST partyRouter.getHistory");
+    expect(core.streamClusterCount("s")).toBe(1);
+  });
+
+  it("a seed keeps its persisted id even when it differs from the template hash", () => {
+    const core = createDrainCore({ computePatternId: idFromTemplate });
+    core.seed({ streamId: "s", tokens: toks(`user ${W} logged in`), patternId: "row-1" });
+    const r = core.match({ streamId: "s", tokens: toks("user bob logged in") });
+    expect(r.isNewCluster).toBe(false);
+    expect(r.patternId).toBe("row-1");
+  });
+
+  for (const order of ["general first", "specific first"] as const) {
+    it(`hydration folds an orphaned specific row into its generalization (${order})`, () => {
+      const core = createDrainCore({ computePatternId: idFromTemplate });
+      const general = { tokens: toks(`tRPC BAD_REQUEST ${W}`), patternId: "general" };
+      const specific = {
+        tokens: toks("tRPC BAD_REQUEST partyRouter.getHistory"),
+        patternId: "specific",
+      };
+      const seeds = order === "general first" ? [general, specific] : [specific, general];
+      for (const seed of seeds) core.seed({ streamId: "s", ...seed });
+
+      expect(core.streamClusterCount("s")).toBe(1);
+      // The exact line used to keep landing on the stale specific row
+      // (similarity 1.0 beats 0.67), splitting the counts forever.
+      const r = core.match({
+        streamId: "s",
+        tokens: toks("tRPC BAD_REQUEST partyRouter.getHistory"),
+      });
+      expect(r.patternId).toBe("general");
+    });
+  }
+
+  it("hydration keeps a specific row that a health check references", () => {
+    const core = createDrainCore({ computePatternId: idFromTemplate });
+    core.setProtectedIds({ streamId: "s", patternIds: ["specific"] });
+    core.seed({ streamId: "s", tokens: toks(`tRPC BAD_REQUEST ${W}`), patternId: "general" });
+    core.seed({
+      streamId: "s",
+      tokens: toks("tRPC BAD_REQUEST partyRouter.getHistory"),
+      patternId: "specific",
+    });
+    expect(core.streamClusterCount("s")).toBe(2);
+    expect(
+      core.match({ streamId: "s", tokens: toks("tRPC BAD_REQUEST partyRouter.getHistory") })
+        .patternId,
+    ).toBe("specific");
+    expect(
+      core.match({ streamId: "s", tokens: toks("tRPC BAD_REQUEST partyRouter.join") })
+        .patternId,
+    ).toBe("general");
+  });
+
+  it("a refinement that covers a sibling cluster folds the sibling away", () => {
+    const core = createDrainCore({ computePatternId: idFromTemplate });
+    // Two clusters in one leaf (same length + first two tokens) that differ in
+    // the last two positions.
+    core.seed({ streamId: "s", tokens: toks("x y a b c d e f"), patternId: "m" });
+    core.seed({ streamId: "s", tokens: toks("x y a b c d g h"), patternId: "s2" });
+    expect(core.streamClusterCount("s")).toBe(2);
+
+    // Ties on similarity with both; the first (m) absorbs it and generalizes to
+    // `x y a b c d <*> <*>`, which now covers s2 outright.
+    const r = core.match({ streamId: "s", tokens: toks("x y a b c d z z") });
+    expect(r.patternId).toBe("m");
+    expect(r.templateChanged).toBe(true);
+    expect(core.streamClusterCount("s")).toBe(1);
+    expect(core.totalClusters()).toBe(1);
+    expect(
+      core.match({ streamId: "s", tokens: toks("x y a b c d g h") }).patternId,
+    ).toBe("m");
+  });
+
+  it("a protected sibling is never folded away", () => {
+    const core = createDrainCore({ computePatternId: idFromTemplate });
+    core.seed({ streamId: "s", tokens: toks("x y a b c d e f"), patternId: "m" });
+    core.installProtectedCluster({
+      streamId: "s",
+      templateTokens: toks("x y a b c d g h"),
+      patternId: "user-1",
+    });
+    core.match({ streamId: "s", tokens: toks("x y a b c d z z") });
+    expect(core.streamClusterCount("s")).toBe(2);
+    expect(
+      core.match({ streamId: "s", tokens: toks("x y a b c d g h") }).patternId,
+    ).toBe("user-1");
+  });
+});
