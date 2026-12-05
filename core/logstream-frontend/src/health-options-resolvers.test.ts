@@ -61,6 +61,31 @@ describe("patternToOption", () => {
       label: "user <*> logged in",
     });
   });
+
+  it("marks a user-authored pattern that has never matched as not seen yet", () => {
+    const pattern = {
+      id: "p2",
+      streamId: "s1",
+      template: "circuit breaker <*> opened",
+      tokenCount: 4,
+      firstSeenAt: new Date(),
+      lastSeenAt: new Date(),
+      sampleBody: "circuit breaker <*> opened",
+      totalCount: 0,
+      severityMax: 0,
+      band: "info",
+      origin: "user",
+      hidden: false,
+      mute: null,
+    } satisfies LogPattern;
+    expect(patternToOption(pattern)).toEqual({
+      value: "p2",
+      label: "circuit breaker <*> opened (custom, not seen yet)",
+    });
+    expect(patternToOption({ ...pattern, totalCount: 3 }).label).toBe(
+      "circuit breaker <*> opened (custom)",
+    );
+  });
 });
 
 describe("readSelectedStreamId", () => {

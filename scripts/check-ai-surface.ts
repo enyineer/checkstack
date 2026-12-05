@@ -83,6 +83,7 @@ import {
   buildHealthcheckGuidance,
 } from "../core/healthcheck-backend/src/ai/register-ai-tools.ts";
 import { createSetPatternMutedTool } from "../core/logstream-backend/src/ai/set-pattern-muted-tool.ts";
+import { buildLogstreamGuidance } from "../core/logstream-backend/src/ai/guidance.ts";
 import {
   checkAliases,
   checkApprovalClaims,
@@ -280,6 +281,7 @@ function registerHandAuthored({
     [buildAutomationGuidance(), automationMetadata],
     [buildDashboardsGuidance(), dashboardsMetadata],
     [buildMetricstreamGuidance(), metricstreamMetadata],
+    [buildLogstreamGuidance(), logstreamMetadata],
   ] as const) {
     for (const section of sections) {
       try {
