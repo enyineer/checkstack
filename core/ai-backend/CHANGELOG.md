@@ -1,5 +1,11 @@
 # @checkstack/ai-backend
 
+## 0.12.2
+
+### Patch Changes
+
+- d82df87: Regenerate the docs index: the metric streams developer guide now explains that counter rates are differenced per series and summed, and that chart buckets expose this as `increase`.
+
 ## 0.12.1
 
 ### Patch Changes

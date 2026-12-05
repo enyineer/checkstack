@@ -1,5 +1,11 @@
 # @checkstack/notification-backend
 
+## 1.8.17
+
+### Patch Changes
+
+- @checkstack/automation-backend@0.13.2
+
 ## 1.8.16
 
 ### Patch Changes

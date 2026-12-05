@@ -1,5 +1,16 @@
 # @checkstack/maintenance-backend
 
+## 1.14.1
+
+### Patch Changes
+
+- Updated dependencies [d82df87]
+  - @checkstack/ai-backend@0.12.2
+  - @checkstack/automation-backend@0.13.2
+  - @checkstack/catalog-backend@1.12.3
+  - @checkstack/dashboards-backend@0.1.1
+  - @checkstack/status-page-backend@0.7.10
+
 ## 1.14.0
 
 ### Minor Changes

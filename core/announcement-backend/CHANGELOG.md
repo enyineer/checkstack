@@ -1,5 +1,12 @@
 # @checkstack/announcement-backend
 
+## 0.7.1
+
+### Patch Changes
+
+- @checkstack/dashboards-backend@0.1.1
+- @checkstack/status-page-backend@0.7.10
+
 ## 0.7.0
 
 ### Minor Changes

@@ -1,5 +1,14 @@
 # @checkstack/dashboards-backend
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [d82df87]
+  - @checkstack/ai-backend@0.12.2
+  - @checkstack/automation-backend@0.13.2
+  - @checkstack/catalog-backend@1.12.3
+
 ## 0.1.0
 
 ### Minor Changes

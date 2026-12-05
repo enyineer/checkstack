@@ -1,5 +1,15 @@
 # @checkstack/incident-backend
 
+## 1.15.3
+
+### Patch Changes
+
+- Updated dependencies [d82df87]
+  - @checkstack/ai-backend@0.12.2
+  - @checkstack/automation-backend@0.13.2
+  - @checkstack/catalog-backend@1.12.3
+  - @checkstack/status-page-backend@0.7.10
+
 ## 1.15.2
 
 ### Patch Changes

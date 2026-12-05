@@ -1,5 +1,12 @@
 # @checkstack/satellite
 
+## 0.9.9
+
+### Patch Changes
+
+- Updated dependencies [d82df87]
+  - @checkstack/metricstream-common@0.5.0
+
 ## 0.9.8
 
 ### Patch Changes

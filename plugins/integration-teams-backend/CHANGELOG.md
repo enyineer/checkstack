@@ -1,5 +1,11 @@
 # @checkstack/integration-teams-backend
 
+## 0.2.36
+
+### Patch Changes
+
+- @checkstack/automation-backend@0.13.2
+
 ## 0.2.35
 
 ### Patch Changes
