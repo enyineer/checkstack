@@ -1,5 +1,24 @@
 # @checkstack/status-page-backend
 
+## 0.7.7
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [4a4dce4]
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/status-page-common@0.7.3
+  - @checkstack/notification-common@1.10.0
+  - @checkstack/notification-backend@1.8.14
+  - @checkstack/command-backend@0.3.6
+
 ## 0.7.6
 
 ### Patch Changes

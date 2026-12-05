@@ -1,5 +1,11 @@
 # @checkstack/signal-frontend
 
+## 0.3.10
+
+### Patch Changes
+
+- @checkstack/signal-common@0.3.4
+
 ## 0.3.9
 
 ### Patch Changes

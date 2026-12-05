@@ -1,5 +1,41 @@
 # @checkstack/notification-backend
 
+## 1.8.14
+
+### Patch Changes
+
+- 4a4dce4: Fix every external notification channel (Discord, email, Slack, ...) failing with "Service 'notification' is not allowed to call this endpoint".
+
+  The service allowlist added to `AuthApi.getUserById` left out the `notification` plugin, which resolves the recipient before each external delivery, `sendTransactional`, and the per-channel test send. `notification` is now on the allowlist. The scope matcher is extracted into `isServiceAllowedByScope` in `@checkstack/backend-api`, and notification-backend pins its access with a test against the real contract, since mocked RPC clients bypass the middleware check.
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [4a4dce4]
+- Updated dependencies [9a881b7]
+  - @checkstack/auth-common@0.19.0
+  - @checkstack/auth-backend@0.16.0
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/automation-backend@0.13.0
+  - @checkstack/notification-common@1.10.0
+  - @checkstack/cache-api@0.3.23
+  - @checkstack/command-backend@0.3.6
+  - @checkstack/queue-api@0.4.3
+  - @checkstack/signal-common@0.3.4
+  - @checkstack/cache-utils@0.3.4
+
 ## 1.8.13
 
 ### Patch Changes

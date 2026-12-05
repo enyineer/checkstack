@@ -1,5 +1,13 @@
 # @checkstack/ingest-utils
 
+## 0.2.3
+
+### Patch Changes
+
+- @checkstack/cache-api@0.3.23
+- @checkstack/cache-utils@0.3.4
+- @checkstack/otlp-wire@0.1.1
+
 ## 0.2.2
 
 ### Patch Changes

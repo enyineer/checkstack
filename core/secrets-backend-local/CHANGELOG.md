@@ -1,5 +1,21 @@
 # @checkstack/secrets-backend-local
 
+## 0.1.36
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [4a4dce4]
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/secrets-common@0.5.0
+  - @checkstack/secrets-backend@0.3.16
+
 ## 0.1.35
 
 ### Patch Changes

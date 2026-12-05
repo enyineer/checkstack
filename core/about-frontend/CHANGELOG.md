@@ -1,5 +1,17 @@
 # @checkstack/about-frontend
 
+## 0.6.6
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/about-common@0.3.13
+  - @checkstack/frontend-api@0.19.2
+
 ## 0.6.5
 
 ### Patch Changes

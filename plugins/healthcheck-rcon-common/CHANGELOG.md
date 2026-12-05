@@ -1,5 +1,13 @@
 # @checkstack/healthcheck-rcon-common
 
+## 0.2.31
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+
 ## 0.2.30
 
 ### Patch Changes

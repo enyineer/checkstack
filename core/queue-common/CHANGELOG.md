@@ -1,5 +1,18 @@
 # @checkstack/queue-common
 
+## 0.7.0
+
+### Minor Changes
+
+- 49cf0c7: Expose every user-facing queue procedure to AI agents (chat, MCP, automation) through contract-level `ai` metadata, with calm descriptions and read/mutate/destructive effects.
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/signal-common@0.3.4
+
 ## 0.6.15
 
 ### Patch Changes

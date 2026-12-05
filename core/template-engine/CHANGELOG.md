@@ -1,5 +1,13 @@
 # @checkstack/template-engine
 
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+
 ## 0.5.0
 
 ### Minor Changes

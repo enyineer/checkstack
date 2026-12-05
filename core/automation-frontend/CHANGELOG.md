@@ -1,5 +1,40 @@
 # @checkstack/automation-frontend
 
+## 0.14.1
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [4a4dce4]
+- Updated dependencies [9a881b7]
+  - @checkstack/auth-common@0.19.0
+  - @checkstack/common@0.25.0
+  - @checkstack/catalog-common@2.10.0
+  - @checkstack/automation-common@0.12.0
+  - @checkstack/ai-common@0.7.0
+  - @checkstack/integration-common@0.10.0
+  - @checkstack/auth-frontend@0.18.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/frontend-api@0.19.2
+  - @checkstack/gitops-frontend@0.8.6
+  - @checkstack/script-packages-frontend@0.5.7
+  - @checkstack/secrets-frontend@0.4.6
+  - @checkstack/template-engine@0.5.1
+  - @checkstack/signal-frontend@0.3.10
+
 ## 0.14.0
 
 ### Minor Changes

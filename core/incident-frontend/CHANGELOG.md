@@ -1,5 +1,33 @@
 # @checkstack/incident-frontend
 
+## 0.19.1
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [9a881b7]
+  - @checkstack/common@0.25.0
+  - @checkstack/catalog-common@2.10.0
+  - @checkstack/incident-common@1.13.0
+  - @checkstack/automation-common@0.12.0
+  - @checkstack/notification-common@1.10.0
+  - @checkstack/auth-frontend@0.18.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/dashboard-frontend@0.12.6
+  - @checkstack/frontend-api@0.19.2
+  - @checkstack/notification-frontend@0.10.6
+  - @checkstack/tips-frontend@0.5.12
+  - @checkstack/signal-frontend@0.3.10
+
 ## 0.19.0
 
 ### Minor Changes

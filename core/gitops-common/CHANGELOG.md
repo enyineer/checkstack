@@ -1,5 +1,19 @@
 # @checkstack/gitops-common
 
+## 0.8.0
+
+### Minor Changes
+
+- 49cf0c7: Expose every user-facing gitops procedure to AI agents (chat, MCP, automation) through contract-level `ai` metadata, with calm descriptions and read/mutate/destructive effects.
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/secrets-common@0.5.0
+
 ## 0.7.6
 
 ### Patch Changes

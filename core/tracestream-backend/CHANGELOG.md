@@ -1,5 +1,47 @@
 # @checkstack/tracestream-backend
 
+## 0.2.0
+
+### Minor Changes
+
+- 49cf0c7: The 24 existing AI read-tool projections move into their contracts' `ai` metadata (same tool names, calmer descriptions with `{{tool:...}}` placeholders, no "Read-only." suffix). `catalog.listSystems`, `incident.list`, `healthcheck.status`, `slo.listObjectives`, `anomaly.list` and `maintenance.list` are marked `core`. The lean result projections (`projectRunHistoryForModel`, `projectLogEventsForModel`, `projectStreamListForModel`, `projectSearchTracesForModel`, `projectGetTraceForModel`) move from the backend packages into the matching `*-common` packages and are exported from there.
+
+  BREAKING CHANGES: the backends no longer call `aiToolProjectionExtensionPoint.expose(...)`; `@checkstack/tracestream-backend` no longer exports `registerTracestreamAiProjections`, and the logstream, metricstream and tracestream backends drop their `@checkstack/ai-backend` dependency.
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [4a4dce4]
+- Updated dependencies [9a881b7]
+  - @checkstack/auth-common@0.19.0
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/catalog-common@2.10.0
+  - @checkstack/healthcheck-common@1.21.0
+  - @checkstack/tracestream-common@0.2.0
+  - @checkstack/telemetry-common@0.3.0
+  - @checkstack/telemetry-backend@0.2.7
+  - @checkstack/cache-api@0.3.23
+  - @checkstack/queue-api@0.4.3
+  - @checkstack/satellite-backend@0.10.7
+  - @checkstack/signal-common@0.3.4
+  - @checkstack/cache-utils@0.3.4
+  - @checkstack/ingest-utils@0.2.3
+
 ## 0.1.8
 
 ### Patch Changes

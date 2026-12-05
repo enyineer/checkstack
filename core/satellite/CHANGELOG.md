@@ -1,5 +1,40 @@
 # @checkstack/satellite
 
+## 0.9.7
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [712a51d]
+- Updated dependencies [114acf5]
+- Updated dependencies [4a4dce4]
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/healthcheck-common@1.21.0
+  - @checkstack/logstream-common@0.5.0
+  - @checkstack/metricstream-common@0.3.0
+  - @checkstack/tracestream-common@0.2.0
+  - @checkstack/satellite-common@0.13.0
+  - @checkstack/telemetry-common@0.3.0
+  - @checkstack/secrets-common@0.5.0
+  - @checkstack/script-packages-backend@0.4.13
+  - @checkstack/healthcheck-execution@0.35.7
+  - @checkstack/k8s-events-common@0.1.5
+  - @checkstack/ingest-utils@0.2.3
+  - @checkstack/otlp-wire@0.1.1
+
 ## 0.9.6
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @checkstack/command-common
 
+## 0.4.2
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+
 ## 0.4.1
 
 ### Patch Changes

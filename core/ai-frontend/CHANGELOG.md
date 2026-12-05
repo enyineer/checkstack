@@ -1,5 +1,24 @@
 # @checkstack/ai-frontend
 
+## 0.7.6
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/catalog-common@2.10.0
+  - @checkstack/ai-common@0.7.0
+  - @checkstack/integration-common@0.10.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/frontend-api@0.19.2
+
 ## 0.7.5
 
 ### Patch Changes

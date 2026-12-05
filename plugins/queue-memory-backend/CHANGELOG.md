@@ -1,5 +1,20 @@
 # @checkstack/queue-memory-backend
 
+## 0.4.43
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [4a4dce4]
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/queue-api@0.4.3
+  - @checkstack/queue-memory-common@0.1.31
+
 ## 0.4.42
 
 ### Patch Changes

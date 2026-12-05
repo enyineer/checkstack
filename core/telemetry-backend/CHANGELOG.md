@@ -1,5 +1,38 @@
 # @checkstack/telemetry-backend
 
+## 0.2.7
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [4a4dce4]
+- Updated dependencies [9a881b7]
+  - @checkstack/auth-common@0.19.0
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/satellite-common@0.13.0
+  - @checkstack/telemetry-common@0.3.0
+  - @checkstack/secrets-common@0.5.0
+  - @checkstack/cache-api@0.3.23
+  - @checkstack/queue-api@0.4.3
+  - @checkstack/satellite-backend@0.10.7
+  - @checkstack/secrets-backend@0.3.16
+  - @checkstack/signal-common@0.3.4
+  - @checkstack/cache-utils@0.3.4
+  - @checkstack/ingest-utils@0.2.3
+
 ## 0.2.6
 
 ### Patch Changes

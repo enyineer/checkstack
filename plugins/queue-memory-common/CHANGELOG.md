@@ -1,5 +1,13 @@
 # @checkstack/queue-memory-common
 
+## 0.1.31
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+
 ## 0.1.30
 
 ### Patch Changes

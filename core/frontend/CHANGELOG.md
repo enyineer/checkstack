@@ -1,5 +1,30 @@
 # @checkstack/frontend
 
+## 0.17.7
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [9a881b7]
+  - @checkstack/common@0.25.0
+  - @checkstack/status-page-common@0.7.3
+  - @checkstack/auth-frontend@0.18.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/catalog-frontend@0.23.1
+  - @checkstack/about-frontend@0.6.6
+  - @checkstack/announcement-frontend@0.11.6
+  - @checkstack/command-frontend@0.6.6
+  - @checkstack/dependency-frontend@0.10.1
+  - @checkstack/frontend-api@0.19.2
+  - @checkstack/signal-common@0.3.4
+  - @checkstack/status-page-frontend@0.10.4
+  - @checkstack/signal-frontend@0.3.10
+
 ## 0.17.6
 
 ### Patch Changes

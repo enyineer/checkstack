@@ -1,5 +1,45 @@
 # @checkstack/satellite-backend
 
+## 0.10.7
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [4a4dce4]
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/healthcheck-common@1.21.0
+  - @checkstack/healthcheck-backend@1.24.0
+  - @checkstack/satellite-common@0.13.0
+  - @checkstack/automation-common@0.12.0
+  - @checkstack/automation-backend@0.13.0
+  - @checkstack/gitops-common@0.8.0
+  - @checkstack/notification-common@1.10.0
+  - @checkstack/script-packages-common@0.5.0
+  - @checkstack/secrets-common@0.5.0
+  - @checkstack/script-packages-backend@0.4.13
+  - @checkstack/cache-api@0.3.23
+  - @checkstack/command-backend@0.3.6
+  - @checkstack/gitops-backend@0.5.34
+  - @checkstack/queue-api@0.4.3
+  - @checkstack/secrets-backend@0.3.16
+  - @checkstack/signal-common@0.3.4
+
 ## 0.10.6
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @checkstack/script-packages-frontend
 
+## 0.5.7
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+  - @checkstack/common@0.25.0
+  - @checkstack/script-packages-common@0.5.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/sdk@0.143.1
+  - @checkstack/frontend-api@0.19.2
+  - @checkstack/signal-frontend@0.3.10
+
 ## 0.5.6
 
 ### Patch Changes

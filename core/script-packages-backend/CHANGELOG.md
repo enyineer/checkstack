@@ -1,5 +1,34 @@
 # @checkstack/script-packages-backend
 
+## 0.4.13
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [4a4dce4]
+- Updated dependencies [9a881b7]
+  - @checkstack/auth-common@0.19.0
+  - @checkstack/common@0.25.0
+  - @checkstack/backend-api@0.37.0
+  - @checkstack/notification-common@1.10.0
+  - @checkstack/script-packages-common@0.5.0
+  - @checkstack/secrets-common@0.5.0
+  - @checkstack/sdk@0.143.1
+  - @checkstack/command-backend@0.3.6
+  - @checkstack/secrets-backend@0.3.16
+
 ## 0.4.12
 
 ### Patch Changes

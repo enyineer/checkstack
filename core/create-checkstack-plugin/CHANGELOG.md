@@ -1,5 +1,11 @@
 # create-checkstack-plugin
 
+## 0.1.20
+
+### Patch Changes
+
+- @checkstack/scripts@0.7.9
+
 ## 0.1.19
 
 ### Patch Changes

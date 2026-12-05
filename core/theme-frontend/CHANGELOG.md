@@ -1,5 +1,22 @@
 # @checkstack/theme-frontend
 
+## 0.4.6
+
+### Patch Changes
+
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [114acf5]
+- Updated dependencies [49cf0c7]
+- Updated dependencies [9a881b7]
+  - @checkstack/common@0.25.0
+  - @checkstack/theme-common@0.3.0
+  - @checkstack/auth-frontend@0.18.0
+  - @checkstack/ui@1.35.0
+  - @checkstack/frontend-api@0.19.2
+
 ## 0.4.5
 
 ### Patch Changes
