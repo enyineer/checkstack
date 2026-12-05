@@ -140,6 +140,30 @@ function logGatingDrift(params: {
   );
 }
 
+/**
+ * Whether a calling service plugin passes a procedure's `serviceScope`
+ * allowlist. No (or an empty) scope admits every service. A pattern ending in
+ * `*` is a prefix match (`auth-*`), anything else must equal the plugin id.
+ *
+ * Exported so a plugin that calls a scoped procedure can pin, in a test, that
+ * it is actually on the allowlist: mocked RPC clients bypass this middleware,
+ * so without such a test a missing entry only surfaces at runtime.
+ */
+export function isServiceAllowedByScope({
+  pluginId,
+  serviceScope,
+}: {
+  pluginId: string;
+  serviceScope: readonly string[] | undefined;
+}): boolean {
+  if (!serviceScope || serviceScope.length === 0) return true;
+  return serviceScope.some((allowedPattern) =>
+    allowedPattern.endsWith("*")
+      ? pluginId.startsWith(allowedPattern.slice(0, -1))
+      : allowedPattern === pluginId,
+  );
+}
+
 // =============================================================================
 // UNIFIED AUTH MIDDLEWARE
 // =============================================================================
@@ -313,21 +337,15 @@ export const autoAuthMiddleware = os.middleware(
     // 5. Skip remaining checks for services - they are trusted
     if (user?.type === "service") {
       // SECURITY: Check service-level scope restrictions
-      const serviceScope = meta?.serviceScope;
-      if (serviceScope && serviceScope.length > 0) {
-        const isAllowed = serviceScope.some((allowedPattern) => {
-          if (allowedPattern.endsWith("*")) {
-            const prefix = allowedPattern.slice(0, -1);
-            return user.pluginId.startsWith(prefix);
-          }
-          return allowedPattern === user.pluginId;
+      if (
+        !isServiceAllowedByScope({
+          pluginId: user.pluginId,
+          serviceScope: meta?.serviceScope,
+        })
+      ) {
+        throw new ORPCError("FORBIDDEN", {
+          message: `Service '${user.pluginId}' is not allowed to call this endpoint`,
         });
-
-        if (!isAllowed) {
-          throw new ORPCError("FORBIDDEN", {
-            message: `Service '${user.pluginId}' is not allowed to call this endpoint`,
-          });
-        }
       }
       return next({});
     }
