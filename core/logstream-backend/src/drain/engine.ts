@@ -5,14 +5,22 @@ import type { CacheManager } from "@checkstack/cache-api";
 import type { PatternUpsert } from "../storage";
 import type { Storage } from "../storage";
 import { logPatterns } from "../schema";
-import { maskAndTokenize, maskAndTokenizeAnnotated, WILDCARD } from "./masking";
+import {
+  maskAndTokenize,
+  maskAndTokenizeAnnotated,
+  selectMiningText,
+  WILDCARD,
+  type MiningScope,
+} from "./masking";
 import { createDrainCore } from "./drain-core";
 import { templateToTokens } from "./user-pattern-matcher";
 
 /**
- * A Drain classification result for a single line. `patternId` is
- * `sha256(streamId + normalizedTemplate)` so identical templates converge to
- * one id across pods.
+ * A Drain classification result for a single line. `patternId` is the matched
+ * cluster's STABLE id: `sha256(streamId + template)` of the cluster's first
+ * (birth) template, kept through refinement, so identical first lines converge
+ * to one id across pods and a generalized pattern keeps its id, counts, mutes,
+ * hides and health-check references.
  */
 export interface DrainClassification {
   patternId: string;
@@ -69,6 +77,11 @@ export interface DrainEngine {
     body: string;
     severityNumber: number;
     at: Date;
+    /**
+     * Which part of `body` is mined (the stream's `patternMiningScope`).
+     * Defaults to `fullBody`. The FULL body is always kept as the sample.
+     */
+    miningScope?: MiningScope;
   }): DrainClassification;
 
   /**
@@ -248,10 +261,13 @@ export type LoadPatternRows = (input: {
 
 /**
  * Create the Drain engine. The parse tree is per-pod and in-memory for
- * throughput; templates persist to `log_patterns` and re-hydrate on boot, and
- * because {@link computePatternId} is a pure function of the template, pods
- * converge on identical ids without any cross-pod coordination. Near-duplicate
- * clusters across pods before convergence are accepted v1 slack.
+ * throughput; templates persist to `log_patterns` and re-hydrate on boot (each
+ * row seeding its cluster with its persisted id). A new cluster's id is
+ * {@link computePatternId} of its birth template, so pods that see the same
+ * first line converge on one id without cross-pod coordination; the id then
+ * stays fixed through refinement. Near-duplicate clusters across pods (two pods
+ * whose clusters were born from different lines and generalized to the same
+ * template) are accepted v1 slack; re-hydration folds subsumed ones away.
  *
  * Hydration source: by default the engine reads `log_patterns` through
  * `storage`. A stream-sharded ingest worker (Phase D) holds no DB connection, so
@@ -322,8 +338,8 @@ export function createDrainEngine({
   // classify() only needs a membership check to flag matched lines, hydration
   // seeds it from the `hidden` column, and live toggles arrive via
   // setPatternHidden (same at-least-once propagation as user patterns, with
-  // hydration as the convergence backstop). A refined template gets a NEW
-  // pattern id, which starts visible - hiding is per-identity, by design.
+  // hydration as the convergence backstop). Ids are stable through refinement,
+  // so a hidden pattern stays hidden when its template generalizes.
   const hiddenIds = new Map<string, Set<string>>();
   // Per-stream muted pattern ids -> expiry (epoch ms, null = indefinite).
   // Same lifecycle as `hiddenIds`. An expired entry is simply ignored at
@@ -400,12 +416,15 @@ export function createDrainEngine({
   }
 
   return {
-    classify({ streamId, body, severityNumber, at }) {
-      const tokens = maskAndTokenize({ body });
+    classify({ streamId, body, severityNumber, at, miningScope = "fullBody" }) {
+      const mined = selectMiningText({ body, scope: miningScope });
+      const tokens = maskAndTokenize({ body: mined });
       const result = core.match({ streamId, tokens });
       const templateTokens = result.template;
       const template = templateTokens.join(" ");
-      const patternId = computePatternId({ streamId, template });
+      // The cluster's stable id - NOT re-derived from the (possibly refined)
+      // template, which used to orphan the pre-refinement row.
+      const { patternId } = result;
       accumulate({
         patternId,
         streamId,
@@ -422,7 +441,7 @@ export function createDrainEngine({
         tokenCount: tokens.length,
         severityNumber,
         wildcardValues: extractWildcardValues({
-          body,
+          body: mined,
           templateTokens,
           treeTokens: tokens,
         }),
@@ -510,7 +529,7 @@ export function createDrainEngine({
               patternId: row.id,
             });
           } else {
-            core.seed({ streamId, tokens });
+            core.seed({ streamId, tokens, patternId: row.id });
           }
         }
         // Replace (not merge) so an unhide that happened while the stream was

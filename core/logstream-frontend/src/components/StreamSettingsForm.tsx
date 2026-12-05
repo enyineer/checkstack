@@ -12,6 +12,11 @@ import {
   Textarea,
   Button,
   Slider,
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
   useToast,
   toastError,
   useInitOnceForKey,
@@ -202,6 +207,41 @@ export function StreamSettingsForm({
               { min: 0, max: 10_000_000 },
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Pattern mining</CardTitle>
+          <CardDescription>
+            Controls which part of each log body is grouped into message
+            patterns. The full body is always stored.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-1.5">
+          <Label htmlFor="cfg-mining-scope">Mine patterns from</Label>
+          <Select
+            value={form.config.patternMiningScope}
+            disabled={disabled}
+            onValueChange={(v) =>
+              setConfig({
+                patternMiningScope: v === "fullBody" ? "fullBody" : "firstLine",
+              })
+            }
+          >
+            <SelectTrigger id="cfg-mining-scope">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="firstLine">First line only</SelectItem>
+              <SelectItem value="fullBody">Full body</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            First line only keeps stack traces and multi-line object dumps from
+            splitting into one pattern per variation. Bodies whose first line is
+            only an opening bracket (pretty-printed JSON) are mined in full.
+          </p>
         </CardContent>
       </Card>
 
