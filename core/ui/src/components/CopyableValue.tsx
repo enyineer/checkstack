@@ -90,7 +90,12 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
           ref={valueRef}
           className={cn(
             "min-w-0 flex-1 rounded bg-muted px-2 py-1 font-mono text-sm text-foreground",
-            multiline ? "overflow-x-auto whitespace-pre py-2" : "break-all",
+            // `anywhere` (not `break-all`): wrap at spaces first, so a command
+            // keeps its URL on one line, and split inside a word only when that
+            // word alone is wider than the box (a long token or secret).
+            multiline
+              ? "overflow-x-auto whitespace-pre py-2"
+              : "[overflow-wrap:anywhere]",
           )}
         >
           {value}

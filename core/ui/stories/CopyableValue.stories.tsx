@@ -33,6 +33,17 @@ export const ShownOnceSecret: Story = {
   ),
 };
 
+export const LongCommand: Story = {
+  render: () => (
+    <div className="max-w-md">
+      <CopyableValue
+        label="Command"
+        value="claude mcp add --transport http checkstack https://checkstack.example.com/api/ai/mcp"
+      />
+    </div>
+  ),
+};
+
 export const MultilineConfig: Story = {
   render: () => (
     <div className="max-w-md">
