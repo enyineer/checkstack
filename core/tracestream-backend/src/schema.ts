@@ -11,6 +11,7 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type {
   TraceStreamConfig,
   TraceSpan,
@@ -118,6 +119,13 @@ export const traceSummaries = pgTable(
     retained: boolean("retained"),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     lastSpanAt: timestamp("last_span_at", { withTimezone: true }).notNull(),
+    /**
+     * When the hourly hot sweep deleted this UNRETAINED trace's raw spans.
+     * NULL = not swept yet. The summary outlives its spans, so without this
+     * marker the sweep would re-select the same summaries forever. Reset to
+     * NULL when a late span arrives, so that span is swept too.
+     */
+    spansSweptAt: timestamp("spans_swept_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.streamId, t.traceId] }),
@@ -130,6 +138,11 @@ export const traceSummaries = pgTable(
     ),
     // Cross-stream jump-to-trace by id (findTraceById).
     index("trace_summaries_trace_idx").on(t.traceId),
+    // Drives the hot sweep's "unretained + not yet swept + aged" scan. Partial,
+    // so it only holds the (small) set of traces still waiting to be swept.
+    index("trace_summaries_sweep_idx")
+      .on(t.streamId, t.lastSpanAt)
+      .where(sql`${t.retained} = false and ${t.spansSweptAt} is null`),
   ],
 );
 

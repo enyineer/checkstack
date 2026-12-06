@@ -113,6 +113,9 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
               hasError: sql`${traceSummaries.hasError} or excluded.has_error`,
               rootServiceName: sql`coalesce(${traceSummaries.rootServiceName}, excluded.root_service_name)`,
               rootSpanName: sql`coalesce(${traceSummaries.rootSpanName}, excluded.root_span_name)`,
+              // A late span re-opens an already-swept trace so the next hot
+              // sweep deletes that span too.
+              spansSweptAt: null,
             },
           });
       }
@@ -263,7 +266,8 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
       return rows.map((row) => ({ streamId: row.streamId, summary: mapRow(row) }));
     },
 
-    async listUnretainedTracesBefore({ streamId, cutoff, limit }) {
+    async listUnsweptUnretainedTracesBefore({ streamId, cutoff, limit }) {
+      // Predicates match `trace_summaries_sweep_idx`'s partial-index condition.
       const rows = await runner
         .select({ traceId: traceSummaries.traceId })
         .from(traceSummaries)
@@ -271,12 +275,28 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
           and(
             eq(traceSummaries.streamId, streamId),
             eq(traceSummaries.retained, false),
+            isNull(traceSummaries.spansSweptAt),
             lt(traceSummaries.lastSpanAt, cutoff),
           ),
         )
         .orderBy(asc(traceSummaries.lastSpanAt))
         .limit(limit);
       return rows.map((r) => r.traceId);
+    },
+
+    async markSpansSwept({ streamId, traceIds, sweptAt }) {
+      if (traceIds.length === 0) return;
+      for (const part of chunk({ items: traceIds, size: STORAGE_CHUNK_SIZE })) {
+        await runner
+          .update(traceSummaries)
+          .set({ spansSweptAt: sweptAt })
+          .where(
+            and(
+              eq(traceSummaries.streamId, streamId),
+              inArray(traceSummaries.traceId, part),
+            ),
+          );
+      }
     },
 
     async overviewTotals({ streamId, since }) {

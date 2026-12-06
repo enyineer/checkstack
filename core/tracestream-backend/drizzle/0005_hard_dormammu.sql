@@ -1,0 +1,2 @@
+ALTER TABLE "trace_summaries" ADD COLUMN "spans_swept_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "trace_summaries_sweep_idx" ON "trace_summaries" USING btree ("stream_id","last_span_at") WHERE "trace_summaries"."retained" = false and "trace_summaries"."spans_swept_at" is null;
