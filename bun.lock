@@ -2202,7 +2202,7 @@
     },
     "core/sdk": {
       "name": "@checkstack/sdk",
-      "version": "0.148.0",
+      "version": "0.149.0",
       "dependencies": {
         "@checkstack/announcement-common": "workspace:*",
         "@checkstack/anomaly-common": "workspace:*",
@@ -3725,7 +3725,6 @@
     "@orpc/standard-server-peer": "1.15.0",
     "@types/node": "^26.2.0",
     "adm-zip": "^0.6.1",
-    "cross-spawn": "^7.1.0",
     "dompurify": "^3.5.0",
     "drizzle-kit": ">=0.31.0 <1.0.0",
     "drizzle-orm": "^0.45.0",
