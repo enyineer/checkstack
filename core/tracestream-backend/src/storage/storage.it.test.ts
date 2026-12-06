@@ -221,6 +221,43 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
     expect(await storage.spans.listSpansForTrace({ streamId, traceId: "recent-unret" })).toHaveLength(1);
   });
 
+  it("hot sweep finishes across several batches and re-opens a trace on a late span", async () => {
+    const now = new Date();
+    const stream = await storage.streams.create({ name: "sweep-batches" });
+    const streamId = stream.id;
+    const old = new Date(now.getTime() - 7 * 3_600_000);
+    const traceIds = Array.from({ length: 7 }, (_, i) => `multi-${i}`);
+
+    for (const traceId of traceIds) {
+      await storage.summaries.upsertFromFlush({
+        summaries: [flush({ streamId, traceId, startTs: old, lastSpanAt: old })],
+      });
+      await storage.spans.insertSpans({
+        spans: [span({ streamId, traceId, spanId: `${traceId}-s`, startTs: old })],
+      });
+    }
+    await storage.summaries.markDecided({ streamId, traceIds, retained: false, decidedAt: now });
+
+    // Before the fix this never returned: the summaries outlive their spans,
+    // so every full batch re-selected the same ids.
+    await runHotSweepPass({ storage, logger: silentLogger(), now, batchSize: 3 });
+
+    for (const traceId of traceIds) {
+      expect(await storage.spans.listSpansForTrace({ streamId, traceId })).toHaveLength(0);
+    }
+    expect(
+      await storage.summaries.listUnsweptUnretainedTracesBefore({ streamId, cutoff: now, limit: 100 }),
+    ).toEqual([]);
+
+    // A late span re-opens the trace for the next sweep.
+    await storage.summaries.upsertFromFlush({
+      summaries: [flush({ streamId, traceId: "multi-0", startTs: old, lastSpanAt: old })],
+    });
+    expect(
+      await storage.summaries.listUnsweptUnretainedTracesBefore({ streamId, cutoff: now, limit: 100 }),
+    ).toEqual(["multi-0"]);
+  });
+
   it("rolls minute op buckets up to hourly and is idempotent on retry", async () => {
     const streamId = "rollup-stream";
     const now = new Date();

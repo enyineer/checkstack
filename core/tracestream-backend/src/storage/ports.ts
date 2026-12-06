@@ -263,12 +263,23 @@ export interface TraceSummaryStore {
   findByTraceId(args: {
     traceId: string;
   }): Promise<{ streamId: string; summary: TraceSummary }[]>;
-  /** Unretained trace ids whose last span is older than `cutoff` (hot sweep). */
-  listUnretainedTracesBefore(args: {
+  /**
+   * Unretained trace ids whose last span is older than `cutoff` and whose
+   * spans have NOT been swept yet (hot sweep), oldest first, capped at `limit`.
+   * Pair every batch with {@link markSpansSwept}, or the next call returns the
+   * same ids again (the summary outlives its spans).
+   */
+  listUnsweptUnretainedTracesBefore(args: {
     streamId: string;
     cutoff: Date;
     limit: number;
   }): Promise<string[]>;
+  /** Record that the hot sweep deleted these traces' raw spans. */
+  markSpansSwept(args: {
+    streamId: string;
+    traceIds: string[];
+    sweptAt: Date;
+  }): Promise<void>;
   /** Overview totals over `[since, now)`. */
   overviewTotals(args: {
     streamId: string;

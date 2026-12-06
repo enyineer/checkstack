@@ -43,10 +43,12 @@ export async function runHotSweepPass({
   storage,
   logger,
   now = new Date(),
+  batchSize = SWEEP_BATCH,
 }: {
   storage: Storage;
   logger: Logger;
   now?: Date;
+  batchSize?: number;
 }): Promise<void> {
   for (const { streamId, config } of await storage.streams.listPolicies()) {
     const { unretainedSpanCutoff, summaryCutoff } = computeRetentionCutoffs({
@@ -55,15 +57,24 @@ export async function runHotSweepPass({
     });
     try {
       // Spans of unretained traces whose last span aged past the hot window.
+      // Marking each batch swept is what moves the loop forward: the summary
+      // outlives its spans, so selecting by summary alone would return the
+      // same batch forever (and pin a queue worker slot per hourly run).
       for (;;) {
-        const traceIds = await storage.summaries.listUnretainedTracesBefore({
-          streamId,
-          cutoff: unretainedSpanCutoff,
-          limit: SWEEP_BATCH,
-        });
+        const traceIds =
+          await storage.summaries.listUnsweptUnretainedTracesBefore({
+            streamId,
+            cutoff: unretainedSpanCutoff,
+            limit: batchSize,
+          });
         if (traceIds.length === 0) break;
         await storage.spans.deleteSpansOfTraces({ streamId, traceIds });
-        if (traceIds.length < SWEEP_BATCH) break;
+        await storage.summaries.markSpansSwept({
+          streamId,
+          traceIds,
+          sweptAt: now,
+        });
+        if (traceIds.length < batchSize) break;
       }
       await storage.summaries.deleteSummariesBefore({
         streamId,
