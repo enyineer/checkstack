@@ -1,0 +1,9 @@
+{
+  "$comment": "App routes that exist but are not declared with createRoutes(...), for `bun run check:docs-ui-paths`. Keep it short: prefer createRoutes (or the IA tree once it exists).",
+  "routes": [
+    "/",
+    "/status/:slug",
+    "/status/:slug/incident/:id",
+    "/status/:slug/maintenance/:id"
+  ]
+}

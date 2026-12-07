@@ -88,6 +88,19 @@ jobs:
       - name: Check the assembled AI tool surface is consistent
         run: bun run check:ai-surface
 
+      # UI guard: every exported @checkstack/ui component has a Storybook story
+      # (or a reasoned entry in core/ui/story-coverage-allowlist.json, which may
+      # only shrink). See docs developer-guide/frontend/ui-guards.
+      - name: Check every @checkstack/ui component has a story
+        run: bun run check:story-coverage
+
+      # UI guard: app URL paths named in the docs (`/incident/config`,
+      # http://localhost:3000/...) must match a real route (createRoutes data,
+      # the IA tree once it exists). Breadcrumb phrases are listed, and
+      # validated once an IA label source exists.
+      - name: Check docs name real app locations
+        run: bun run check:docs-ui-paths --strict
+
       # `tsgo -b` writes incremental artifacts to per-package `.tsbuild/`
       # directories. Caching them lets PRs that don't touch source compile
       # in ~0.3s; cold runs are ~30s on the runner. The cache is ~4 MB
@@ -145,12 +158,21 @@ jobs:
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
 
+      # `checkstack/porcelain-visual-rules` runs at `warn` while the repo-wide
+      # sweep reduces the backlog; the ratcheting budget below is its CI gate:
+      # it fails when any package's violation count rises above
+      # scripts/style-budget.json and prints a "can lower" hint when it drops.
       - name: Lint
         id: lint
         run: |
           set +e
           bun run lint 2>&1 | tee /tmp/lint-output.txt
-          echo "exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
+          rc=${PIPESTATUS[0]}
+          echo "" | tee -a /tmp/lint-output.txt
+          echo "── Porcelain style budget ──" | tee -a /tmp/lint-output.txt
+          bun run check:style-budget 2>&1 | tee -a /tmp/lint-output.txt
+          [ "${PIPESTATUS[0]}" != "0" ] && rc=1
+          echo "exit_code=$rc" >> $GITHUB_OUTPUT
 
       - name: Upload Output
         if: always()
@@ -325,6 +347,57 @@ jobs:
               }
             ' /tmp/test-output.txt
             echo "::endgroup::"
+            exit 1
+          fi
+
+  # Storybook render + accessibility lane. Builds the static Storybook of
+  # @checkstack/ui and renders every story in Chromium, light and dark: a
+  # story that throws fails, and axe-core (WCAG 2.x A/AA) violations that are
+  # not in core/ui/.storybook/a11y-baseline.json fail. The baseline may only
+  # shrink (a baselined story that became clean fails until removed).
+  storybook:
+    name: Storybook
+    needs: [security_deps]
+    if: github.head_ref != 'changeset-release/main' || github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+
+      - name: Install Playwright Chromium
+        run: bun run playwright:install --with-deps
+
+      - name: Build Storybook and run story checks
+        id: storybook
+        run: |
+          set +e
+          : > /tmp/storybook-output.txt
+          rc=0
+          echo "── storybook build ──" | tee -a /tmp/storybook-output.txt
+          bun run --filter @checkstack/ui storybook:build 2>&1 | tail -n 40 | tee -a /tmp/storybook-output.txt
+          [ "${PIPESTATUS[0]}" != "0" ] && rc=1
+          if [ "$rc" = "0" ]; then
+            echo "" | tee -a /tmp/storybook-output.txt
+            echo "── story render + a11y ──" | tee -a /tmp/storybook-output.txt
+            bun run --filter @checkstack/ui storybook:test 2>&1 | tee -a /tmp/storybook-output.txt
+            [ "${PIPESTATUS[0]}" != "0" ] && rc=1
+          fi
+          echo "exit_code=$rc" >> $GITHUB_OUTPUT
+
+      - name: Upload Output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: storybook-output
+          path: /tmp/storybook-output.txt
+
+      - name: Set outcome
+        if: always()
+        run: |
+          if [ "${{ steps.storybook.outputs.exit_code }}" != "0" ]; then
             exit 1
           fi
 
@@ -931,7 +1004,7 @@ jobs:
 
   report:
     name: Report
-    needs: [typecheck, lint, deps, test, integration, security_deps, security, e2e, e2e_matrix, e2e_build]
+    needs: [typecheck, lint, deps, test, storybook, integration, security_deps, security, e2e, e2e_matrix, e2e_build]
     if: "!cancelled()"
     runs-on: ubuntu-latest
     steps:
@@ -965,6 +1038,14 @@ jobs:
         with:
           name: test-output
           path: /tmp/artifacts/test
+        continue-on-error: true
+
+      - name: Download Storybook Output
+        if: always()
+        uses: actions/download-artifact@v8
+        with:
+          name: storybook-output
+          path: /tmp/artifacts/storybook
         continue-on-error: true
 
       - name: Download Integration Output
@@ -1038,6 +1119,7 @@ jobs:
             const depsResult = '${{ needs.deps.result }}';
             const testResult = '${{ needs.test.result }}';
             const integrationResult = '${{ needs.integration.result }}';
+            const storybookResult = '${{ needs.storybook.result }}';
             const securityDepsResult = '${{ needs.security_deps.result }}';
             const securityResult = '${{ needs.security.result }}';
             const e2eResult = '${{ needs.e2e.result }}';
@@ -1050,6 +1132,7 @@ jobs:
             const depsPassed = depsResult === 'success' || depsResult === 'skipped';
             const testPassed = testResult === 'success' || testResult === 'skipped';
             const integrationPassed = integrationResult === 'success' || integrationResult === 'skipped';
+            const storybookPassed = storybookResult === 'success' || storybookResult === 'skipped';
             // security_deps gates every installing job. When it FAILS, those
             // jobs are SKIPPED - which reads as `passed` above - so this result
             // MUST be checked on its own or a dep-graph CVE would false-green.
@@ -1058,7 +1141,7 @@ jobs:
             const e2ePassed = e2eResult === 'success' || e2eResult === 'skipped';
             const e2eMatrixPassed = e2eMatrixResult === 'success' || e2eMatrixResult === 'skipped';
             const e2eBuildPassed = e2eBuildResult === 'success' || e2eBuildResult === 'skipped';
-            const allPassed = typecheckPassed && lintPassed && depsPassed && testPassed && integrationPassed && securityDepsPassed && securityPassed && e2ePassed && e2eMatrixPassed && e2eBuildPassed;
+            const allPassed = typecheckPassed && lintPassed && depsPassed && testPassed && storybookPassed && integrationPassed && securityDepsPassed && securityPassed && e2ePassed && e2eMatrixPassed && e2eBuildPassed;
 
             // Read output files
             function readOutput(name) {
@@ -1105,6 +1188,7 @@ jobs:
                 '| Lint | ✅ Passed |',
                 '| Deps | ✅ Passed |',
                 '| Test | ✅ Passed |',
+                '| Storybook | ✅ Passed |',
                 '| Integration | ✅ Passed |',
                 '| Security (deps) | ✅ Passed |',
                 '| Security (container) | ✅ Passed |',
@@ -1149,7 +1233,7 @@ jobs:
                   output,
                   '```',
                   '',
-                  '**How to fix:** Run `bun run lint` locally to reproduce these errors. Fix all ESLint violations shown above. Never add `eslint-disable` comments to suppress errors — fix the root cause instead. Follow the project\'s coding standards.',
+                  '**How to fix:** Run `bun run lint` locally to reproduce these errors. Fix all ESLint violations shown above. If the Porcelain style budget failed, fix the new `checkstack/porcelain-visual-rules` warnings in the named package (`bunx eslint <path>` shows each one with the token to use instead); when a count dropped, run `bun run check:style-budget --update` and commit `scripts/style-budget.json`. Never add `eslint-disable` comments to suppress errors — fix the root cause instead. Follow the project\'s coding standards.',
                   '',
                   '</details>',
                 ].join('\n'));
@@ -1182,6 +1266,22 @@ jobs:
                   '```',
                   '',
                   '**How to fix:** Run `bun test` locally to reproduce these failures. Read the failing test assertions carefully and fix the implementation code so the tests pass. Do not modify test expectations unless the test itself is clearly wrong. If a test is testing new functionality you introduced, make sure your implementation satisfies the test\'s contract.',
+                  '',
+                  '</details>',
+                ].join('\n'));
+              }
+
+              if (!storybookPassed) {
+                const output = readOutput('storybook');
+                sections.push([
+                  '<details>',
+                  '<summary>❌ Storybook Failures</summary>',
+                  '',
+                  '```',
+                  output,
+                  '```',
+                  '',
+                  '**How to fix:** Reproduce with `bun run playwright:install`, then in `core/ui`: `bun run storybook:build && bun run storybook:test` (`-- --filter=<story-id-part>` narrows it). A render error means the story throws. An accessibility violation lists the axe rule and a help link: fix the component or story. Only if a story intentionally shows an inaccessible state, set `parameters.a11y.test = "todo"` with a comment. When a baselined story became clean, remove its entry from `core/ui/.storybook/a11y-baseline.json`.',
                   '',
                   '</details>',
                 ].join('\n'));
@@ -1267,6 +1367,7 @@ jobs:
                 `| Lint | ${icon(lintPassed)} |`,
                 `| Deps | ${icon(depsPassed)} |`,
                 `| Test | ${icon(testPassed)} |`,
+                `| Storybook | ${icon(storybookPassed)} |`,
                 `| Integration | ${icon(integrationPassed)} |`,
                 `| Security (deps) | ${icon(securityDepsPassed)} |`,
                 `| Security (container) | ${icon(securityPassed)} |`,

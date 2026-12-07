@@ -255,6 +255,21 @@ no full reload.
 For pure backend plugins, the Vite server is skipped; only port 3000
 runs.
 
+To keep a frontend plugin in line with the Checkstack visual language, add
+the published style rules to your `eslint.config.js`. They flag gradients,
+resting shadows, blurs, raw palette colours and the other effects the app does
+not use, and name the design token to use instead (see
+[UI guards](/checkstack/developer-guide/frontend/ui-guards/)):
+
+```js
+import checkstack from "@checkstack/eslint-plugin";
+
+export default [
+  // ...your existing config
+  checkstack.configs.recommended,
+];
+```
+
 > [!NOTE]
 > `@checkstack/ui`'s Monaco `CodeEditor` works in standalone `bun run dev`.
 > Because `@checkstack/ui` is a pre-bundled npm dependency in a standalone

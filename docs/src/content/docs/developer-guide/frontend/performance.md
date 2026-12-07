@@ -97,3 +97,11 @@ the guard there is runtime class-swapping rather than a static expression.
 Covering that would need a separate stylelint pass or a class-name allow-list
 convention. Until then, guard CSS-driven animations by toggling the class that
 applies them behind `isLowPower`.
+
+## Related guard
+
+The `checkstack/porcelain-visual-rules` rule also flags infinite animations
+(`animate-pulse`, `animate-spin`, `animate-ping`, `animate-bounce`) that are not
+behind the guard in the same expression, together with blurs, glows and the
+other banned Porcelain effects. See
+[UI guards](/checkstack/developer-guide/frontend/ui-guards/).
