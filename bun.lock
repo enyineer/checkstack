@@ -9,6 +9,7 @@
       },
       "devDependencies": {
         "@changesets/cli": "^2.31.1",
+        "@checkstack/eslint-plugin": "workspace:*",
         "@eslint/js": "^9.39.5",
         "@types/bun": "^1.4.4",
         "@types/semver": "^7.8.0",
@@ -1039,6 +1040,21 @@
         "@testcontainers/postgresql": "^12.0.3",
         "typescript": "^5.0.0",
         "zod": "^4.2.1",
+      },
+    },
+    "core/eslint-plugin": {
+      "name": "@checkstack/eslint-plugin",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.4.4",
+        "eslint": "^9.39.5",
+        "typescript": "^5.9.3",
+        "typescript-eslint": "^8.72.0",
+      },
+      "peerDependencies": {
+        "eslint": ">=9.0.0",
       },
     },
     "core/frontend": {
@@ -4027,6 +4043,8 @@
     "@checkstack/drizzle-helper": ["@checkstack/drizzle-helper@workspace:core/drizzle-helper"],
 
     "@checkstack/e2e": ["@checkstack/e2e@workspace:core/e2e"],
+
+    "@checkstack/eslint-plugin": ["@checkstack/eslint-plugin@workspace:core/eslint-plugin"],
 
     "@checkstack/frontend": ["@checkstack/frontend@workspace:core/frontend"],
 

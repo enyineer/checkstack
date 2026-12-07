@@ -20,6 +20,10 @@ import { noDirectHealthRunInsert } from "./no-direct-health-run-insert.mjs";
 import { noStateSeedInEffect } from "./no-state-seed-in-effect.mjs";
 import { noSharedProcessTestPollution } from "./no-shared-process-test-pollution.mjs";
 import { noInlineDetailCardChrome } from "./no-inline-detail-card-chrome.mjs";
+// Published rule (also consumed by third-party plugins via
+// `@checkstack/eslint-plugin`); registered here so the monorepo keeps ONE
+// `checkstack/` rule namespace.
+import { porcelainVisualRules } from "@checkstack/eslint-plugin/rules/porcelain-visual-rules";
 
 export default {
   rules: {
@@ -39,5 +43,6 @@ export default {
     "no-state-seed-in-effect": noStateSeedInEffect,
     "no-shared-process-test-pollution": noSharedProcessTestPollution,
     "no-inline-detail-card-chrome": noInlineDetailCardChrome,
+    "porcelain-visual-rules": porcelainVisualRules,
   },
 };
