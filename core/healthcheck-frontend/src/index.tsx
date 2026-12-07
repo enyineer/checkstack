@@ -9,6 +9,7 @@ import { Activity } from "lucide-react";
 import { SystemHealthCheckAssignment } from "./components/SystemHealthCheckAssignment";
 import { CatalogBrowseHealthCheckDataFiller } from "./components/CatalogBrowseHealthCheckDataFiller";
 import { SystemHealthBadge } from "./components/SystemHealthBadge";
+import { HealthCheckConfigAccessMeta } from "./components/HealthCheckConfigAccessMeta";
 import { healthCheckAccess } from "@checkstack/healthcheck-common";
 import { autoChartExtension } from "./auto-charts/extension";
 import {
@@ -29,6 +30,7 @@ import {
   healthcheckRoutes,
   pluginMetadata,
   healthCheckResourceTypes,
+  HealthCheckConfigDetailsSlot,
 } from "@checkstack/healthcheck-common";
 
 // Export slot definitions for other plugins to use
@@ -223,5 +225,12 @@ export default createFrontendPlugin({
     }),
     // Auto-generated charts based on schema metadata
     autoChartExtension,
+    // Health check's own config detail slot, filled with auth's generic
+    // ResourceManagedBy here so auth-frontend (platform) never imports the
+    // health-check domain.
+    createSlotExtension(HealthCheckConfigDetailsSlot, {
+      id: "healthcheck.config-access-meta",
+      component: HealthCheckConfigAccessMeta,
+    }),
   ],
 });

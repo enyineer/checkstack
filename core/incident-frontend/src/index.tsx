@@ -11,6 +11,7 @@ import {
   pluginMetadata,
   incidentAccess,
   incidentResourceTypes,
+  IncidentDetailsSlot,
 } from "@checkstack/incident-common";
 import {
   SystemDetailsTopSlot,
@@ -23,6 +24,7 @@ import { SystemIncidentPanel } from "./components/SystemIncidentPanel";
 import { IncidentMentionRegistrar } from "./components/IncidentMentionRegistrar";
 import { registerIncidentMentions } from "./utils/mentions";
 import { SystemIncidentBadge } from "./components/SystemIncidentBadge";
+import { IncidentAccessMeta } from "./components/IncidentAccessMeta";
 
 // Registered at MODULE scope so every already-written incident mention
 // resolves as soon as this plugin loads - before, and independently of,
@@ -94,6 +96,12 @@ export default createFrontendPlugin({
   // No APIs needed - components use usePluginClient() directly
   apis: [],
   extensions: [
+    // Incident's own detail slot, filled with auth's generic ResourceManagedBy
+    // here so auth-frontend (platform) never imports the incident domain.
+    createSlotExtension(IncidentDetailsSlot, {
+      id: "incident.access-meta",
+      component: IncidentAccessMeta,
+    }),
     createSlotExtension(AutomationOptionsResolverSlot, {
       id: "incident.automation-options-resolvers",
       component: () => null,

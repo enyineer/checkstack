@@ -37,12 +37,6 @@ import {
   pluginMetadata,
 } from "@checkstack/auth-common";
 import { resolveRoute, isAccessRuleSatisfied } from "@checkstack/common";
-import { IncidentDetailsSlot } from "@checkstack/incident-common";
-import { MaintenanceDetailsSlot } from "@checkstack/maintenance-common";
-import { HealthCheckConfigDetailsSlot } from "@checkstack/healthcheck-common";
-import { IncidentAccessMeta } from "./components/IncidentAccessMeta";
-import { MaintenanceAccessMeta } from "./components/MaintenanceAccessMeta";
-import { HealthCheckConfigAccessMeta } from "./components/HealthCheckConfigAccessMeta";
 import { OnboardingCheck } from "./components/OnboardingCheck";
 import { safeReturnPath } from "./components/return-to.logic";
 
@@ -288,18 +282,6 @@ export const authPlugin = createFrontendPlugin({
     createSlotExtension(NavbarLeftSlot, {
       id: "auth.onboarding-guard",
       component: OnboardingCheck,
-    }),
-    createSlotExtension(IncidentDetailsSlot, {
-      id: "auth.incident.access-meta",
-      component: IncidentAccessMeta,
-    }),
-    createSlotExtension(MaintenanceDetailsSlot, {
-      id: "auth.maintenance.access-meta",
-      component: MaintenanceAccessMeta,
-    }),
-    createSlotExtension(HealthCheckConfigDetailsSlot, {
-      id: "auth.healthcheck.config-access-meta",
-      component: HealthCheckConfigAccessMeta,
     }),
   ],
 });
