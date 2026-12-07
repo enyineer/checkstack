@@ -2495,6 +2495,8 @@
       "version": "0.7.11",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
+        "@checkstack/cache-api": "workspace:*",
+        "@checkstack/cache-utils": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/notification-backend": "workspace:*",

@@ -11,6 +11,8 @@ import type {
 import type { InternalEntityKindRegistry } from "./kind-registry";
 import { triggerSyncForProvider, scheduleSyncForProvider, cancelSyncForProvider } from "./sync/sync-worker";
 import * as schema from "./schema";
+import { recordDeletion } from "./sync/reconciler";
+import { listProvenanceEvents } from "./sync/provenance-events";
 import { eq, and, sql } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 
@@ -292,12 +294,25 @@ export const createGitOpsRouter = ({
         }
       }
 
+      await recordDeletion({ db, provenance: prov });
       await db
         .delete(schema.provenance)
         .where(eq(schema.provenance.id, input.provenanceId));
 
       return { success: true };
     },
+  );
+
+  const listProvenanceEventsHandler = os.listProvenanceEvents.handler(
+    async ({ input }) => ({
+      events: await listProvenanceEvents({
+        db,
+        kind: input.kind,
+        entityIds: input.entityIds,
+        limit: input.limit,
+        before: input.before,
+      }),
+    }),
   );
 
   const dismissOrphan = os.dismissOrphan.handler(async ({ input }) => {
@@ -428,6 +443,7 @@ export const createGitOpsRouter = ({
     deleteProvider,
     triggerSync,
     confirmOrphanDeletion,
+    listProvenanceEvents: listProvenanceEventsHandler,
     dismissOrphan,
     listSecrets,
     createSecret,

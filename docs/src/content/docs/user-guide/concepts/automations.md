@@ -128,6 +128,8 @@ Most triggers are about one thing: a system, an incident, a Jira issue. That thi
 
 Schedules and other triggers that are not about one thing have no context. Their runs start with no artifacts.
 
+Because a system trigger's context is the system id, Checkstack can list every run **for a system**: `automation.listRunsForSystem` returns the runs whose context is that system, newest first and grouped by automation, and the system page shows them. You only see automations you can read.
+
 ## Actions
 
 Actions are the work. Depending on the plugins you have installed, an action can:

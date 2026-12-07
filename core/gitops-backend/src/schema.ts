@@ -4,6 +4,7 @@ import {
   text,
   timestamp,
   integer,
+  index,
 } from "drizzle-orm/pg-core";
 
 /** Enum for GitOps provider types. */
@@ -66,6 +67,41 @@ export const provenance = pgTable("provenance", {
   lastSyncedAt: timestamp("last_synced_at").defaultNow().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+/**
+ * Sync history of GitOps-managed entities (append-only, bounded per entity -
+ * see `provenance-event.logic.ts`). One row per content change, failed
+ * reconcile or deletion; never for a no-op resync of the same hash.
+ */
+export const provenanceEvents = pgTable(
+  "provenance_events",
+  {
+    id: text("id").primaryKey(),
+    /** The provenance row at write time; null once that row is deleted. */
+    provenanceId: text("provenance_id").references(() => provenance.id, {
+      onDelete: "set null",
+    }),
+    kind: text("kind").notNull(),
+    entityId: text("entity_id").notNull(),
+    entityName: text("entity_name").notNull(),
+    providerId: text("provider_id").notNull(),
+    repository: text("repository").notNull(),
+    filePath: text("file_path").notNull(),
+    at: timestamp("at").defaultNow().notNull(),
+    hash: text("hash").notNull(),
+    previousHash: text("previous_hash"),
+    /** "created" | "updated" | "failed" | "deleted" */
+    outcome: text("outcome").notNull(),
+    errorMessage: text("error_message"),
+  },
+  (t) => ({
+    entityAtIdx: index("provenance_events_entity_at_idx").on(
+      t.kind,
+      t.entityId,
+      t.at.desc(),
+    ),
+  }),
+);
 
 /** Secret store for ${{ secrets.NAME }} template values in YAML descriptors. */
 export const secrets = pgTable("secrets", {

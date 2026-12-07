@@ -345,6 +345,20 @@ Defaults for a NEW subscription are all systems and categories `[incident, maint
 
 `subscribe()` CLAMPS its input: invalid categories are dropped (falling back to the defaults), and `systemIds` are filtered to the page's currently-surfaced systems (an all-invalid list falls back to "all systems"). Nothing is ever rejected or reflected back, so the constant, non-enumerable response holds. Re-subscribing an existing address updates its scope in place.
 
+## Which status pages show a system
+
+`statusPage.listSystemReferences({ systemId })` answers the reverse question: which status pages show this system, under which public label, and is the page published. The system hub uses it to say how far an outage reaches the public ("1 status page component").
+
+```ts
+const { pages } = await statusPageClient.listSystemReferences({ systemId });
+// [{ id, name, slug, published, components: [{ widgetType, label }] }]
+```
+
+- **Resolved by the owning widget.** Each block goes through its widget type's `resolveScopedSystemsDetailed` (or `resolveScopedSystems`), the same live scope the page renders and emails from, so catalog groups are expanded by the domain widget and status-page-backend still imports no catalog package. A widget without a scope resolver shows no system; a resolver error drops only that block.
+- **Which layout counts.** A published page reports its published snapshot (what visitors see). An unpublished page reports its draft, with `published: false`. Draft-only edits of a published page are not reported until they are published.
+- **Access.** `authenticated` with `statusPage.page.read`; the `listKey: "pages"` post-filter keeps only pages the caller can read, so a team-scoped caller never learns about another team's page.
+- **Caching.** The scan builds one page -> component -> systems index, cached on the shared platform cache under `statuspage:system-refs:index` (60 s TTL). Every page create, update, publish, unpublish and delete invalidates that key, and with a distributed cache backend every pod sees the delete at once. The TTL only bounds staleness from changes this plugin does not see (a group gaining a member, a system renamed).
+
 ## Phases
 
 Phase 1 shipped the secure core, the admin builder, and the public page as a no-access-rule route at `/status/<slug>`. Custom domains (with a separate public bundle, edge-delegated TLS, and on-demand loading of third-party widget renderers) now ship too (see [Custom domains](#custom-domains)), as does pluggable widget rendering (see [Contributing a widget type](#contributing-a-widget-type)). Anonymous email subscriptions now ship too, with per-subscription category + system scope (see [Anonymous email subscriptions](#anonymous-email-subscriptions)). Drag-to-reorder, live-data preview, and the rest of distribution (embeds, SVG badges, RSS) are the next phases. The data-isolation guarantee is server-enforced and holds regardless of how the public page is bundled or hosted.

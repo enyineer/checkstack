@@ -22,6 +22,7 @@ import {
   MaintenanceDtoItemSchema,
   type IncidentDtoItem,
   type MaintenanceDtoItem,
+  type StatusPageSystemReferences,
 } from "@checkstack/status-page-common";
 import * as schema from "./schema";
 import { statusPages, type StatusPageRow } from "./schema";
@@ -36,6 +37,12 @@ import type {
   WidgetTypeRegistry,
 } from "./widget-registry";
 import { resolveSubscribableSystems } from "./scoped-systems";
+import {
+  buildSystemReferenceIndex,
+  selectSystemReferences,
+  type SystemReferenceCache,
+  type SystemReferencePage,
+} from "./system-references";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -123,6 +130,11 @@ export interface StatusPageServiceDeps {
   txtResolver: TxtResolver;
   /** The platform's own host (from BASE_URL); custom domains may not use it. */
   primaryHost: string | null;
+  /**
+   * Shared-cache index behind `listSystemReferences`. Every page write
+   * invalidates it. Optional so unit tests can omit it (then uncached).
+   */
+  systemRefsCache?: SystemReferenceCache;
 }
 
 export class StatusPageService {
@@ -184,6 +196,7 @@ export class StatusPageService {
             : null,
       })
       .returning();
+    await this.invalidateSystemReferences();
     return rowToPage(row);
   }
 
@@ -231,6 +244,7 @@ export class StatusPageService {
       .set(set)
       .where(eq(statusPages.id, input.id))
       .returning();
+    await this.invalidateSystemReferences();
     return rowToPage(row);
   }
 
@@ -278,6 +292,7 @@ export class StatusPageService {
       .set({ publishedLayout: row.draftLayout, publishedAt: now, updatedAt: now })
       .where(eq(statusPages.id, input.id))
       .returning();
+    await this.invalidateSystemReferences();
     return { page: rowToPage(updated), exposed: bound };
   }
 
@@ -288,6 +303,7 @@ export class StatusPageService {
       .set({ publishedLayout: null, publishedAt: null, updatedAt: new Date() })
       .where(eq(statusPages.id, id))
       .returning();
+    await this.invalidateSystemReferences();
     return rowToPage(row);
   }
 
@@ -442,7 +458,55 @@ export class StatusPageService {
       .delete(statusPages)
       .where(eq(statusPages.id, id))
       .returning({ id: statusPages.id });
+    await this.invalidateSystemReferences();
     return deleted.length > 0;
+  }
+
+  /** Build the page -> component -> systems index (uncached). */
+  private async loadSystemReferenceIndex(): Promise<SystemReferencePage[]> {
+    const rows = await this.deps.db
+      .select({
+        id: statusPages.id,
+        title: statusPages.title,
+        slug: statusPages.slug,
+        draftLayout: statusPages.draftLayout,
+        publishedLayout: statusPages.publishedLayout,
+        publishedEnvironmentIds: statusPages.publishedEnvironmentIds,
+      })
+      .from(statusPages);
+    const envByPage = new Map(
+      rows.map((row) => [row.id, row.publishedEnvironmentIds]),
+    );
+    return buildSystemReferenceIndex({
+      rows,
+      registry: this.deps.registry,
+      contextFor: (row) =>
+        this.loadPublishedForResolve({
+          publishedEnvironmentIds: envByPage.get(row.id) ?? null,
+        }).ctx,
+      logger: this.deps.logger,
+    });
+  }
+
+  /** Drop the cached system-references index after any page write. */
+  private async invalidateSystemReferences(): Promise<void> {
+    await this.deps.systemRefsCache?.invalidate();
+  }
+
+  /**
+   * Status pages that show `systemId` (published layout for a published
+   * page, draft otherwise), with the label each component shows it under.
+   * Per-page read access is the procedure's `listKey: "pages"` post-filter.
+   */
+  async listSystemReferences(
+    systemId: string,
+  ): Promise<StatusPageSystemReferences> {
+    const index = this.deps.systemRefsCache
+      ? await this.deps.systemRefsCache.wrapIndex(() =>
+          this.loadSystemReferenceIndex(),
+        )
+      : await this.loadSystemReferenceIndex();
+    return selectSystemReferences({ index, systemId });
   }
 
   listWidgetTypes(): WidgetTypeDescriptor[] {
@@ -513,7 +577,7 @@ export class StatusPageService {
    * visibility excludes the caller.
    */
   private loadPublishedForResolve(
-    row: StatusPageRow,
+    row: Pick<StatusPageRow, "publishedEnvironmentIds">,
   ): { ctx: WidgetResolveContext } {
     // Per-resolve memo so a page with many widgets shares expensive reads (e.g.
     // the full catalog) instead of re-fetching per widget on every public hit.
