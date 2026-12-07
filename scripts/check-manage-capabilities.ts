@@ -23,8 +23,11 @@
 // Root scripts import workspace code via relative SOURCE paths (there is no
 // `@checkstack/*` symlink at the repo root) - see scripts/generate-sdk.ts.
 import {
+  auditSettingsCapabilities,
+  isSettingsPageDescriptor,
   qualifyResourceType,
   type AccessRule,
+  type SettingsPageDescriptor,
 } from "../core/common/src/index.ts";
 import {
   auditManageCapabilities,
@@ -36,6 +39,31 @@ const CONTRACT_GLOBS = [
   "core/*-common/src/rpc-contract.ts",
   "plugins/*-common/src/rpc-contract.ts",
 ];
+
+/** Settings descriptors (T3): `defineSettingsPage` exports of `*-common`. */
+const SETTINGS_GLOBS = [
+  "core/*-common/src/settings.ts",
+  "plugins/*-common/src/settings.ts",
+];
+
+async function loadSettingsPages(): Promise<{
+  pages: SettingsPageDescriptor[];
+  errors: string[];
+}> {
+  const pages: SettingsPageDescriptor[] = [];
+  const errors: string[] = [];
+  for (const file of await scanFiles(SETTINGS_GLOBS)) {
+    try {
+      const mod = (await import(`../${file}`)) as Record<string, unknown>;
+      for (const exported of Object.values(mod)) {
+        if (isSettingsPageDescriptor(exported)) pages.push(exported);
+      }
+    } catch (error) {
+      errors.push(`${file}: ${(error as Error).message.split("\n")[0]}`);
+    }
+  }
+  return { pages, errors };
+}
 
 /** Minimal shape of a proc's oRPC metadata we read (access + instanceAccess). */
 interface InstanceAccess {
@@ -125,19 +153,32 @@ function printGaps(gaps: CapabilityGap[]): void {
 async function main(): Promise<void> {
   const { types, errors: contractErrors } = await deriveTeamScopableTypes();
   const { plugins, errors: pluginErrors } = await loadFrontendPlugins();
+  const { pages: settingsPages, errors: settingsErrors } =
+    await loadSettingsPages();
 
-  const importErrors = [...contractErrors, ...pluginErrors];
+  const importErrors = [...contractErrors, ...pluginErrors, ...settingsErrors];
   if (importErrors.length > 0) {
     console.error("❌ Could not import some modules (cannot audit them):");
     for (const error of importErrors) console.error(`   - ${error}`);
     process.exit(1);
   }
 
-  const gaps = auditManageCapabilities({ plugins, teamScopableTypes: types });
+  const gaps: CapabilityGap[] = [
+    ...auditManageCapabilities({ plugins, teamScopableTypes: types }),
+    ...auditSettingsCapabilities({
+      pages: settingsPages,
+      teamScopableTypes: types,
+    }).map((gap) => ({
+      pluginId: gap.pluginId,
+      kind: gap.kind,
+      message: gap.message,
+    })),
+  ];
 
   if (gaps.length === 0) {
     console.log(
       `✓ Manage-capability gating is consistent (${plugins.length} plugins, ` +
+        `${settingsPages.length} settings pages, ` +
         `${types.size} team-scopable types, no gaps).`,
     );
     return;

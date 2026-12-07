@@ -5,6 +5,7 @@ import {
   type ResourceType,
 } from "./access-utils";
 import { IaNodes, type IaNodeId } from "./ia";
+import { qualifyResourceType } from "./types";
 import type { LucideIconName } from "./icons";
 import {
   resolveProcedureGate,
@@ -702,4 +703,86 @@ export function searchSettings({
   return hits
     .toSorted((a, b) => b.score - a.score || a.entry.label.localeCompare(b.entry.label))
     .slice(0, limit);
+}
+
+// ---------------------------------------------------------------------------
+// RLAC audit (used by `bun run check:manage-capabilities`)
+// ---------------------------------------------------------------------------
+
+/** A settings section gate that drifts from backend team scoping. */
+export interface SettingsCapabilityGap {
+  pluginId: string;
+  pageId: string;
+  sectionId: string;
+  kind: "missing" | "mismatch";
+  message: string;
+}
+
+/**
+ * PURE: audit settings descriptors against the backend's team-scopable types.
+ * A section gated on a `manage` rule of a team-scopable type must ALSO reveal
+ * itself to team-scoped managers: either through a contract `procedure` gate
+ * (which derives the team capability itself) or a `manageCapability` naming
+ * that type. A `manageCapability` naming a different type is a mismatch.
+ */
+export function auditSettingsCapabilities({
+  pages,
+  teamScopableTypes,
+}: {
+  pages: readonly SettingsPageDescriptor[];
+  teamScopableTypes: ReadonlySet<string>;
+}): SettingsCapabilityGap[] {
+  const gaps: SettingsCapabilityGap[] = [];
+  for (const page of pages) {
+    for (const section of page.sections) {
+      const { gate } = section;
+      const rules = [
+        ...(gate.accessRule ? [gate.accessRule] : []),
+        ...(gate.anyAccessRule ?? []),
+      ];
+      for (const rule of rules) {
+        if (rule.level !== "manage") continue;
+        const type = qualifyResourceType(rule.pluginId, rule.resource);
+        if (!teamScopableTypes.has(type)) continue;
+        const where = `settings section "${page.id}/${section.id}"`;
+        if (gate.manageCapability) {
+          const declared = gate.manageCapability.objectType as string;
+          const parent = gate.manageCapability.parentType as string | undefined;
+          if (declared !== type && parent !== type) {
+            gaps.push({
+              pluginId: page.pluginId,
+              pageId: page.id,
+              sectionId: section.id,
+              kind: "mismatch",
+              message: `${where} is gated on "${rule.pluginId}.${rule.id}" (${type}) but its manageCapability names "${declared}".`,
+            });
+          }
+          continue;
+        }
+        if (gate.procedure) continue;
+        gaps.push({
+          pluginId: page.pluginId,
+          pageId: page.id,
+          sectionId: section.id,
+          kind: "missing",
+          message: `${where} is gated on the team-scopable manage rule "${rule.pluginId}.${rule.id}" (${type}) without a procedure gate or manageCapability, so team-scoped managers never see it. Add manageCapability: { objectType: <${type} constant> } or gate on the contract procedure.`,
+        });
+      }
+    }
+  }
+  return gaps;
+}
+
+/** Narrow an unknown module export to a settings page descriptor. */
+export function isSettingsPageDescriptor(
+  value: unknown,
+): value is SettingsPageDescriptor {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.pluginId === "string" &&
+    typeof v.id === "string" &&
+    typeof v.group === "string" &&
+    Array.isArray(v.sections)
+  );
 }
