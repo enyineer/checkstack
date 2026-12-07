@@ -98,6 +98,20 @@ function resolveCatalogEntityService(): EntityService {
 // Export hooks for other plugins to subscribe to
 export { catalogHooks } from "./hooks";
 
+// System hub: domain plugins contribute their per-system situation + activity.
+export {
+  systemHubExtensionPoint,
+  systemHubChangeHook,
+  type SystemHubChangeHook,
+  type SystemHubContributor,
+  type SystemHubExtensionPoint,
+  type SystemHubReadContext,
+  type SystemHubResult,
+  type SystemHubSourceAccess,
+  type SystemHubStatusPart,
+  type SystemSituationPart,
+} from "./system-hub/extension-point";
+
 // Re-export the reactive catalog entity kind ids so cross-plugin consumers
 // (incident, dependency, slo) can subscribe via onEntityChanged (§10.4).
 export {

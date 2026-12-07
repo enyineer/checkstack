@@ -32,3 +32,40 @@ export const provenanceSchema = z.object({
 });
 
 export type Provenance = z.infer<typeof provenanceSchema>;
+
+/** Outcome of one sync of a GitOps-managed entity. */
+export const provenanceEventOutcomeSchema = z.enum([
+  /** First reconcile: the entity was created from the repository. */
+  "created",
+  /** The source changed and the entity was updated from it. */
+  "updated",
+  /** The reconcile failed; the entity kept its previous state. */
+  "failed",
+  /** The entity was deleted because its source file disappeared. */
+  "deleted",
+]);
+export type ProvenanceEventOutcome = z.infer<typeof provenanceEventOutcomeSchema>;
+
+/**
+ * One entry of a GitOps-managed entity's sync history. Appended only when the
+ * source content changed (a new hash), the reconcile failed, or the entity was
+ * deleted - never for a no-op resync of the same hash.
+ */
+export const provenanceEventSchema = z.object({
+  id: z.string(),
+  kind: z.string(),
+  entityId: z.string(),
+  entityName: z.string(),
+  providerId: z.string(),
+  repository: z.string(),
+  filePath: z.string(),
+  at: z.date(),
+  /** Content hash synced (empty for a failed or deleted entry). */
+  hash: z.string(),
+  /** Hash before this sync; null on the first sync. */
+  previousHash: z.string().nullable(),
+  outcome: provenanceEventOutcomeSchema,
+  /** Error text of a failed sync. */
+  errorMessage: z.string().nullable(),
+});
+export type ProvenanceEvent = z.infer<typeof provenanceEventSchema>;

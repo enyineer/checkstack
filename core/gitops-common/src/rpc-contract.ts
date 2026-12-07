@@ -3,6 +3,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import { gitopsAccess } from "./access";
 import {
   provenanceSchema,
+  provenanceEventSchema,
   provenanceStatusSchema,
   deletionPolicySchema,
 } from "./provenance-types";
@@ -58,6 +59,34 @@ export const gitopsContract = {
         .optional(),
     )
     .output(z.array(provenanceSchema)),
+
+  /**
+   * Sync history of one GitOps-managed entity, newest first. Backs the system
+   * hub's "Recent changes" (GitOps syncs of a system and its health checks).
+   */
+  listProvenanceEvents: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the sync history of one entity managed from a repository, newest first: when it was created, updated or deleted from the repository and which syncs failed, with the content hash. Look up by kind (for example System or HealthCheck) and entity id. Use {{tool:gitops.getProvenance}} for the current sync state.",
+    },
+    operationType: "query",
+    userType: "public",
+    // Same default `provenance.read` rule as getProvenance: provenance facts
+    // are shown next to every managed entity, not only on the admin page.
+    access: [gitopsAccess.provenance.read],
+  })
+    .input(
+      z.object({
+        kind: z.string(),
+        /** One or more plugin-specific entity ids of that kind. */
+        entityIds: z.array(z.string()).min(1).max(100),
+        limit: z.number().int().min(1).max(100).default(20),
+        /** Only events strictly older than this (paging backwards). */
+        before: z.coerce.date().optional(),
+      }),
+    )
+    .output(z.object({ events: z.array(provenanceEventSchema) })),
 
   // ═══════════════════════════════════════════════════════════════════════════
   // PROVIDER MANAGEMENT (admin)

@@ -29,3 +29,23 @@ export const CATALOG_CHANGED = createSignal({
     id: z.string().optional(),
   }),
 });
+
+/**
+ * Broadcast when something on ONE system's hub changed: its health status, an
+ * incident or maintenance linked to it, a dependency edge, ... Emitted by
+ * catalog-backend from the change hooks the hub contributors declare, and by
+ * a domain backend directly where it has no hook (health status changes).
+ *
+ * Keyed to the catalog plugin, so the frontend auto-invalidator refreshes
+ * `getSystemSituation` / `getSystemActivity` without catalog-frontend listing
+ * any foreign signal. `systemId` is the resource key for targeted consumers.
+ */
+export const SYSTEM_SITUATION_CHANGED = createSignal({
+  pluginMetadata,
+  event: "system.situation_changed",
+  payloadSchema: z.object({
+    systemId: z.string(),
+    /** Source that changed, e.g. `"healthcheck"` or `"incident"`. */
+    sourceId: z.string().optional(),
+  }),
+});
