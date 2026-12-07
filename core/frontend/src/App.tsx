@@ -57,6 +57,7 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
+  AppMark,
   Button,
 } from "@checkstack/ui";
 import { SignalProvider } from "@checkstack/signal-frontend";
@@ -67,6 +68,7 @@ import {
   defaultAuthApi,
 } from "@checkstack/auth-frontend";
 import { Sidebar } from "./components/Sidebar";
+import { WorstStatusFavicon } from "./shell/WorstStatusFavicon";
 import { InstanceNamespaceBanner } from "./components/InstanceNamespaceBanner";
 import { PageSkeleton, ShellSkeleton } from "./components/AppSkeletons";
 import { usePluginLifecycle } from "./hooks/usePluginLifecycle";
@@ -305,6 +307,7 @@ function AppShellLayout() {
   return (
     <>
       <GlobalShortcuts />
+      <WorstStatusFavicon />
       <div className="bg-background text-foreground font-sans">
         <div className="flex flex-col h-screen overflow-hidden">
           <InstanceNamespaceBanner />
@@ -321,11 +324,11 @@ function AppShellLayout() {
                   <Menu className="h-5 w-5" />
                 </button>
                 <Link to="/" className="flex items-center gap-2">
-                  <img src="/favicon.svg" alt="Checkstack" className="w-7 h-7" />
+                  <AppMark size={24} title="Checkstack" />
                   {/* The wordmark is dropped below `sm`: it fits, but it is the
                       widest low-value element in the bar, and the logo already
                       anchors the home link. */}
-                  <h1 className="hidden text-lg font-bold text-primary sm:block sm:text-xl">
+                  <h1 className="hidden text-lg font-bold text-foreground sm:block">
                     Checkstack
                   </h1>
                 </Link>

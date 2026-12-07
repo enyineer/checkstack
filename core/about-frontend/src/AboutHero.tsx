@@ -1,9 +1,9 @@
-import { Mail, ExternalLink, Package } from "lucide-react";
-import { GithubIcon as Github } from "@checkstack/ui";
+import { Mail, ExternalLink } from "lucide-react";
+import { AppMark, GithubIcon as Github } from "@checkstack/ui";
 
 /**
  * The page's masthead: a flat Porcelain panel (border, opaque surface, no
- * shadow, gradient or blur) with a neutral product icon. No href targets or link text
+ * shadow, gradient or blur) with the Checkstack mark. No href targets or link text
  * change.
  */
 export function AboutHero() {
@@ -11,9 +11,7 @@ export function AboutHero() {
     <div className="relative rounded-lg border border-border bg-card p-[var(--d-pad)]">
       <div>
         <div className="flex items-start gap-4">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-inset">
-            <Package className="size-6 text-foreground" aria-hidden />
-          </div>
+          <AppMark size={40} className="shrink-0" />
           <div className="min-w-0 space-y-1">
             <h3 className="text-2xl font-bold leading-tight text-foreground">
               Checkstack
