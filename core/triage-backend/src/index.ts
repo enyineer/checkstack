@@ -205,3 +205,9 @@ export {
   type LegacySystemSignalsContributor,
   type LegacySystemSignalsMap,
 } from "./legacy";
+export {
+  createLinkedStreamTriageSource,
+  deriveLinkedStreamDrafts,
+  type LinkedStreamEventMapping,
+  type LinkedStreamStatusLike,
+} from "./linked-streams";

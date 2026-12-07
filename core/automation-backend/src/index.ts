@@ -30,6 +30,16 @@ import {
   buildAutomationAiTools,
   buildAutomationGuidance,
 } from "./ai/register-ai-tools";
+import {
+  createSystemAccessResolver,
+  triageIssuesExtensionPoint,
+  triageTasksExtensionPoint,
+} from "@checkstack/triage-backend";
+import {
+  createAutomationRunReader,
+  createAutomationTaskSource,
+  createAutomationTriageSource,
+} from "./triage-source";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import {
   reconcileAutomation,
@@ -550,6 +560,22 @@ export default createBackendPlugin({
           rpcClient,
         });
         rpc.registerRouter(router, automationContract);
+
+        // Contribute recently failed runs to triage: a Home issue on the
+        // run's system (gated on `automation.read` per automation) and a
+        // "My tasks" item for the automation's managers.
+        const triageRunReader = createAutomationRunReader({ db: typedDb });
+        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+          createAutomationTriageSource({ reader: triageRunReader }),
+          pluginMetadata,
+        );
+        env.getExtensionPoint(triageTasksExtensionPoint).contribute(
+          createAutomationTaskSource({
+            reader: triageRunReader,
+            resolver: createSystemAccessResolver(rpcClient),
+          }),
+          pluginMetadata,
+        );
 
         registerSearchProvider({
           pluginMetadata,
