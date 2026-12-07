@@ -37,17 +37,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       onClick={onClick}
       className={cn(
         // Base styles
-        "w-full flex items-center gap-3 px-4 py-3 rounded-xl",
-        // Glassmorphism effect
-        isLowPower ? "bg-card" : "bg-card/50 backdrop-blur-sm",
-        "border border-border/50",
-        // Glow and shadow
-        "shadow-lg shadow-primary/5 hover:shadow-xl hover:shadow-primary/10",
-        // Hover state
-        "hover:border-primary/30 hover:bg-card/70",
-        // Transition
-        "transition-all",
-        !isLowPower && "duration-300 ease-out",
+        // Porcelain: an opaque control (input border, 4px radius), no blur,
+        // glow or shadow.
+        "w-full flex items-center gap-3 px-3 h-8 rounded-md",
+        "bg-card border border-input",
+        "hover:bg-hover",
+        !isLowPower && "transition-colors",
         // Focus ring
         "focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-background",
         // Cursor

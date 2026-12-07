@@ -2,8 +2,8 @@
  * Chart primitives for the UI rework (see `reviews/design/SYNTHESIS-SPEC.md`).
  *
  * Honest, token-driven, light/dark SVG charts: straight-segment lines (no
- * dishonest splines), aurora gradient reserved for the focal series + hero
- * gauge, motion gated behind `usePerformance().isLowPower`.
+ * dishonest splines), flat fills (no gradients), chart tokens only,
+ * motion gated behind `usePerformance().isLowPower`.
  *
  * The main `core/ui/src/index.ts` barrel wires this in separately.
  */

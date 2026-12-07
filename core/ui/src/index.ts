@@ -70,7 +70,6 @@ export * from "./components/AnimatedCounter";
 export * from "./components/CommandPalette";
 export * from "./components/TerminalFeed";
 export * from "./components/PerformanceProvider";
-export * from "./components/AmbientBackground";
 // The CodeEditor (Monaco / VS Code) stack is re-exported via the package's own
 // deep specifier - NOT the relative "./components/CodeEditor" - so Module
 // Federation can treat it as a shared singleton. The host owns the one editor

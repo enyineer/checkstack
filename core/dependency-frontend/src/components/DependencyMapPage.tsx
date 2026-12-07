@@ -575,7 +575,7 @@ function DependencyMapContent() {
             size="sm"
             onClick={handleSave}
             disabled={saveMutation.isPending || !hasUnsaved}
-            className={cn(isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm")}
+            className="bg-card"
           >
             <Save className="h-4 w-4 mr-1" />
             {saveMutation.isPending ? "Saving..." : "Save Layout"}
@@ -588,7 +588,7 @@ function DependencyMapContent() {
               void refetchWarnings();
               void refetchPositions();
             }}
-            className={cn(isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm")}
+            className="bg-card"
           >
             <RefreshCw className="h-4 w-4 mr-1" />
             Refresh
@@ -597,7 +597,7 @@ function DependencyMapContent() {
             variant="outline"
             size="sm"
             onClick={() => fitView({ padding: 0.3 })}
-            className={cn(isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm")}
+            className="bg-card"
           >
             <Maximize2 className="h-4 w-4 mr-1" />
             Fit
@@ -614,7 +614,7 @@ function DependencyMapContent() {
                   }`
                 : "Select a system, then center the layout on it"
             }
-            className={cn(isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm")}
+            className="bg-card"
           >
             <Crosshair className="h-4 w-4 mr-1" />
             Center on box
@@ -624,7 +624,7 @@ function DependencyMapContent() {
             size="sm"
             onClick={handleResetLayout}
             title="Re-arrange every box with the automatic layered layout"
-            className={cn(isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm")}
+            className="bg-card"
           >
             <Network className="h-4 w-4 mr-1" />
             Reset layout
@@ -635,24 +635,23 @@ function DependencyMapContent() {
         <Panel position="bottom-left">
           <div
             className={cn(
-              "border border-border rounded-lg p-3 shadow-lg max-w-[calc(100vw-2rem)] sm:max-w-64",
-              isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm",
+              "border border-border rounded-lg p-3 shadow-float max-w-[calc(100vw-2rem)] sm:max-w-64 bg-card",
             )}
           >
-            <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">
+            <p className="text-xs font-semibold text-muted-foreground mb-2">
               Legend
             </p>
 
             {/* Direction legend */}
             <div className="space-y-1.5 mb-3">
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-teal-400/60 border-2 border-background shrink-0" />
+                <div className="w-3 h-3 rounded-full bg-muted-foreground/40 border-2 border-background shrink-0" />
                 <span className="text-xs text-muted-foreground">
                   Used by (incoming)
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-violet-400/60 border-2 border-background shrink-0" />
+                <div className="w-3 h-3 rounded-full bg-link border-2 border-background shrink-0" />
                 <span className="text-xs text-muted-foreground">
                   Depends on (outgoing)
                 </span>
@@ -721,8 +720,7 @@ function DependencyMapContent() {
           <Panel position="top-left">
             <div
               className={cn(
-                "border border-border rounded-lg shadow-lg p-4 w-[calc(100vw-2rem)] sm:w-72 space-y-3",
-                isLowPower ? "bg-card" : "bg-card/95 backdrop-blur-sm",
+                "border border-border rounded-lg shadow-float p-4 w-[calc(100vw-2rem)] sm:w-72 space-y-3 bg-card",
               )}
             >
               <div className="space-y-1">

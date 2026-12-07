@@ -49,12 +49,9 @@ import {
   AccessDenied,
   NotFound,
   ToastProvider,
-  AmbientBackground,
   PerformanceProvider,
-  usePerformance,
   ThemeProvider,
   DensityProvider,
-  cn,
   Alert,
   AlertContent,
   AlertDescription,
@@ -303,22 +300,16 @@ function routeElement(
  * so they show none of this.
  */
 function AppShellLayout() {
-  const { isLowPower } = usePerformance();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
     <>
       <GlobalShortcuts />
-      <AmbientBackground className="text-foreground font-sans">
+      <div className="bg-background text-foreground font-sans">
         <div className="flex flex-col h-screen overflow-hidden">
           <InstanceNamespaceBanner />
           <AnnouncementBanner />
-          <header
-            className={cn(
-              "shrink-0 p-4 shadow-sm border-b border-border z-40 relative",
-              isLowPower ? "bg-surface-2" : "bg-surface-2/80 backdrop-blur-sm",
-            )}
-          >
+          <header className="shrink-0 p-4 border-b border-border z-40 relative bg-surface">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-4 md:gap-8 flex-shrink-0">
                 <button
@@ -369,7 +360,7 @@ function AppShellLayout() {
             </main>
           </div>
         </div>
-      </AmbientBackground>
+      </div>
     </>
   );
 }

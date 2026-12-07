@@ -10,7 +10,7 @@ import {
  * secrets inventory (total, set, missing value). Derived purely from the
  * already-loaded list - no new query, mutation, or test-asserted copy. The
  * "missing value" figure only takes a status hue when it is greater than zero
- * (color on signal only). No aurora here; the page header already carries it.
+ * (color on signal only).
  */
 export const SecretsInventorySummary: React.FC<{
   secrets: readonly SecretInventoryItem[];

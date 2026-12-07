@@ -1,18 +1,15 @@
 /**
- * Series colors, all theme tokens so charts follow light/dark mode. Ordered
- * for maximum adjacent contrast.
+ * Series colors: the Porcelain categorical chart tokens (no violet, no
+ * status hues - green/amber/red always mean status). Ordered for maximum
+ * adjacent contrast; they follow light/dark mode.
  */
 export const SERIES_COLORS: readonly string[] = [
   "hsl(var(--chart-1))",
+  "hsl(var(--chart-3))",
+  "hsl(var(--chart-4))",
   "hsl(var(--chart-2))",
   "hsl(var(--chart-5))",
-  "hsl(var(--aurora-1))",
-  "hsl(var(--chart-4))",
-  "hsl(var(--aurora-3))",
-  "hsl(var(--status-ok))",
-  "hsl(var(--status-info))",
-  "hsl(var(--chart-3))",
-  "hsl(var(--status-down))",
+  "hsl(var(--chart-6))",
 ];
 
 export function seriesColor(index: number): string {
@@ -21,11 +18,11 @@ export function seriesColor(index: number): string {
 
 /** Colors of the dashboard status vocabulary. */
 export const STATUS_CSS = {
-  healthy: "hsl(var(--status-ok))",
-  degraded: "hsl(var(--status-warn))",
+  healthy: "hsl(var(--status-up))",
+  degraded: "hsl(var(--status-degraded))",
   unhealthy: "hsl(var(--status-down))",
-  maintenance: "hsl(var(--status-info))",
-  unknown: "hsl(var(--status-unknown))",
+  maintenance: "hsl(var(--status-maintenance))",
+  unknown: "hsl(var(--status-nodata))",
 } as const;
 
 export const STATUS_LABEL = {
@@ -36,13 +33,13 @@ export const STATUS_LABEL = {
   unknown: "Unknown",
 } as const;
 
-/** Log level colors. */
+/** Log level colors: fatal/error down, warn degraded, the rest muted. */
 export const LOG_LEVEL_CSS = {
   trace: "hsl(var(--muted-foreground))",
-  debug: "hsl(var(--status-unknown))",
-  info: "hsl(var(--status-info))",
-  warn: "hsl(var(--status-warn))",
+  debug: "hsl(var(--muted-foreground))",
+  info: "hsl(var(--muted-foreground))",
+  warn: "hsl(var(--status-degraded))",
   error: "hsl(var(--status-down))",
-  fatal: "hsl(var(--aurora-3))",
+  fatal: "hsl(var(--status-down))",
   unknown: "hsl(var(--muted-foreground))",
 } as const;

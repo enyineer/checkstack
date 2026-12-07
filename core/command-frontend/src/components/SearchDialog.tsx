@@ -205,8 +205,7 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
         {/* Footer with keyboard hints */}
         <div
           className={cn(
-            "flex items-center gap-4 px-4 py-2 border-t border-border/60 text-xs text-muted-foreground",
-            isLowPower ? "bg-surface-2" : "bg-surface-2/60 backdrop-blur",
+            "flex items-center gap-4 px-4 py-2 border-t border-border text-xs text-muted-foreground bg-inset",
           )}
         >
           <div className="flex items-center gap-1.5">

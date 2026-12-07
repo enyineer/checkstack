@@ -143,7 +143,7 @@ function SchemaDisplay({
     if (refStack.includes(schema.$ref)) {
       return (
         <span
-          className="text-purple-600 dark:text-purple-400"
+          className="text-link"
           title="recursive reference"
         >
           {refName} ↻
@@ -153,12 +153,12 @@ function SchemaDisplay({
     const resolved = schemas[refName];
     if (!resolved) {
       return (
-        <span className="text-purple-600 dark:text-purple-400">{refName}</span>
+        <span className="text-link">{refName}</span>
       );
     }
     return (
       <span>
-        <span className="mr-1 text-purple-600 dark:text-purple-400">
+        <span className="mr-1 text-link">
           {refName}
         </span>
         <SchemaDisplay

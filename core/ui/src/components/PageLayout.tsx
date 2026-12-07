@@ -13,8 +13,9 @@ import { cn } from "../utils";
 interface PageLayoutProps {
   title: string;
   subtitle?: string;
-  icon: LucideIcon;
-  /** Shown in place of the icon when set (see `PageHeader`'s `leading`). */
+  /** @deprecated Porcelain page headers show no icon; accepted and ignored. */
+  icon?: LucideIcon;
+  /** Rendered before the title (see `PageHeader`'s `leading`). */
   leading?: React.ReactNode;
   actions?: React.ReactNode;
   loading?: boolean;
