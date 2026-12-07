@@ -27,13 +27,11 @@ export default createFrontendPlugin({
       // (add `parentType` when the create is authorized via a parent gate). The
       // CI guard `bun run check:manage-capabilities` enforces this - see
       // `.claude/rules/rlac.md`. A global-only route needs no manageCapability.
-      // `nav` opts this route into the left sidebar. Without it the page is
-      // still reachable by URL but not listed. Pick the section heading
-      // (group) and icon that fit your plugin.
+      // The route's place in the sidebar, its label and order come from `ia`
+      // in the plugin's *-common routes. `nav` only adds presentation: the
+      // entry's icon (and optional visibility overrides).
       nav: {
-        group: "Workspace",
         icon: Boxes,
-        label: "{{pluginNamePascal}}",
       },
     },
   ],

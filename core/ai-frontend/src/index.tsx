@@ -1,4 +1,4 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import { aiRoutes, pluginMetadata, aiAccess } from "@checkstack/ai-common";
 import { Sparkles, Brain, Lightbulb } from "lucide-react";
 
@@ -12,8 +12,6 @@ export default createFrontendPlugin({
       title: "AI assistant",
       accessRule: aiAccess.chatUse,
       nav: {
-        group: NavGroups.automation,
-        order: 1,
         icon: Sparkles,
       },
     },
@@ -26,8 +24,6 @@ export default createFrontendPlugin({
       title: "Assistant memory",
       accessRule: aiAccess.memoryRead,
       nav: {
-        group: NavGroups.automation,
-        order: 2,
         icon: Brain,
       },
     },
@@ -40,8 +36,6 @@ export default createFrontendPlugin({
       title: "AI skills",
       accessRule: aiAccess.skillRead,
       nav: {
-        group: NavGroups.automation,
-        order: 3,
         icon: Lightbulb,
       },
     },

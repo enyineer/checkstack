@@ -1,7 +1,6 @@
 import {
   createFrontendPlugin,
   createSlotExtension,
-  NavGroups,
 } from "@checkstack/frontend-api";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
 import { TraceCorrelationsSlot } from "@checkstack/tracestream-common";
@@ -98,8 +97,6 @@ export default createFrontendPlugin({
         objectType: logstreamResourceTypes.stream,
       },
       nav: {
-        group: NavGroups.telemetry,
-        order: 0,
         icon: ScrollText,
         accessRule: logstreamAccess.read,
       },

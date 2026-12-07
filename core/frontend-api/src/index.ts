@@ -18,3 +18,8 @@ export * from "./mention-resolution.logic";
 export * from "./mention-search.logic";
 export * from "./use-mentions";
 export * from "./nav-groups";
+export * from "./route-match";
+export * from "./ia-tree";
+export * from "./legacy-redirects";
+export * from "./nav-visibility";
+export * from "./ia-audit";

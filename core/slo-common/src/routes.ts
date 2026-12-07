@@ -1,30 +1,37 @@
-import { createRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes } from "@checkstack/common";
 
 /**
- * Route definitions for the SLO plugin.
- *
- * @example Frontend plugin usage
- * ```tsx
- * import { sloRoutes } from "@checkstack/slo-common";
- *
- * createFrontendPlugin({
- *   routes: [
- *     { route: sloRoutes.routes.overview, element: <SloOverviewPage /> },
- *   ],
- * });
- * ```
- *
- * @example Link generation
- * ```tsx
- * import { sloRoutes } from "@checkstack/slo-common";
- * import { resolveRoute } from "@checkstack/common";
- *
- * const detailPath = resolveRoute(sloRoutes.routes.detail, { sloId });
- * ```
+ * Route definitions for the SLO plugin (Monitors > SLOs).
  */
-export const sloRoutes = createRoutes("slo", {
-  overview: "/",
-  config: "/config",
-  configDetail: "/config/:sloId",
-  detail: "/:sloId",
-});
+export const sloRoutes = createRoutes(
+  "slo",
+  {
+    overview: {
+      path: "/",
+      ia: {
+        parent: IaNodes.monitors,
+        label: "SLOs",
+        order: 1,
+        keywords: ["objectives", "error budget", "uptime"],
+      },
+      legacy: ["/slo"],
+    },
+    /**
+     * SLO management. Interim page: merged into the SLOs view in a later
+     * phase.
+     */
+    config: {
+      path: "/config",
+      ia: { parentRoute: "slo.overview", label: "Manage SLOs" },
+      legacy: ["/slo/config"],
+    },
+    detail: {
+      path: "/:sloId",
+      ia: { parentRoute: "slo.overview", label: "SLO" },
+      // `/slo/config/:sloId` was defined but never registered; kept as a
+      // defensive redirect.
+      legacy: ["/slo/:sloId", "/slo/config/:sloId"],
+    },
+  },
+  { mount: "/slos" },
+);

@@ -3,7 +3,6 @@ import { buildDependencyAutomationResolvers } from "./automation-options-resolve
 import {
   createFrontendPlugin,
   createSlotExtension,
-  NavGroups,
 } from "@checkstack/frontend-api";
 import { GitBranch } from "lucide-react";
 import {
@@ -39,7 +38,7 @@ export default createFrontendPlugin({
         })),
       title: "Dependency Map",
       accessRule: dependencyAccess.map,
-      nav: { group: NavGroups.monitoring, order: 3, icon: GitBranch },
+      nav: { icon: GitBranch },
     },
   ],
   apis: [],

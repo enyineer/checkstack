@@ -4,7 +4,6 @@ import {
   createFrontendPlugin,
   createSlotExtension,
   NavbarRightSlot,
-  NavGroups,
 } from "@checkstack/frontend-api";
 import {
   incidentRoutes,
@@ -52,8 +51,6 @@ export default createFrontendPlugin({
         parentType: catalogResourceTypes.system,
       },
       nav: {
-        group: NavGroups.response,
-        order: 0,
         icon: AlertTriangle,
       },
     },

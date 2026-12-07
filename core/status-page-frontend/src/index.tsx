@@ -1,4 +1,4 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import { MonitorCheck } from "lucide-react";
 import {
   pluginMetadata,
@@ -36,7 +36,7 @@ export default createFrontendPlugin({
         })),
       title: "Status pages",
       accessRule: statusPageAccess.page.read,
-      nav: { group: NavGroups.response, order: 2, icon: MonitorCheck, label: "Status pages" },
+      nav: { icon: MonitorCheck },
     },
     {
       route: statusPageRoutes.routes.builder,
@@ -61,7 +61,7 @@ export default createFrontendPlugin({
           default: m.PublicStatusPage,
         })),
       title: "Status",
-      standalone: true,
+      chrome: "none",
     },
     {
       // PUBLIC incident detail page (linked from the incidents widget). Gated
@@ -72,7 +72,7 @@ export default createFrontendPlugin({
           default: m.PublicIncidentDetailPage,
         })),
       title: "Incident",
-      standalone: true,
+      chrome: "none",
     },
     {
       // PUBLIC maintenance detail page.
@@ -82,7 +82,7 @@ export default createFrontendPlugin({
           default: m.PublicMaintenanceDetailPage,
         })),
       title: "Maintenance",
-      standalone: true,
+      chrome: "none",
     },
   ],
 });

@@ -2,7 +2,6 @@ import {
   createFrontendPlugin,
   createSlotExtension,
   NavbarRightSlot,
-  NavGroups,
 } from "@checkstack/frontend-api";
 import {
   notificationRoutes,
@@ -59,10 +58,7 @@ export const notificationPlugin = createFrontendPlugin({
           default: m.NotificationSettingsPage,
         })),
       nav: {
-        group: NavGroups.settings,
-        order: 1,
         icon: Bell,
-        label: "Notification Settings",
         // Notifications are per-user (channels + subscriptions), so this page is
         // meaningless to anonymous users - they can't receive notifications.
         // Show it only to authenticated users (admin sub-sections inside the
@@ -77,10 +73,7 @@ export const notificationPlugin = createFrontendPlugin({
           default: m.NotificationSubscriptionsPage,
         })),
       nav: {
-        group: NavGroups.settings,
-        order: 0,
         icon: Bell,
-        label: "Your Subscriptions",
         // Subscriptions are per-user, so the surface is meaningless to
         // anonymous users - mirror the settings page's authenticated-only gate.
         isVisible: ({ isAuthenticated }) => isAuthenticated,

@@ -20,7 +20,6 @@
  * Run: `bun run check:manage-capabilities`.
  */
 
-import { Glob } from "bun";
 // Root scripts import workspace code via relative SOURCE paths (there is no
 // `@checkstack/*` symlink at the repo root) - see scripts/generate-sdk.ts.
 import {
@@ -31,15 +30,11 @@ import {
   auditManageCapabilities,
   type CapabilityGap,
 } from "../core/frontend-api/src/manage-capability-audit.ts";
-import type { FrontendPlugin } from "../core/frontend-api/src/plugin.ts";
+import { loadFrontendPlugins, scanFiles } from "./lib/load-frontend-plugins.ts";
 
 const CONTRACT_GLOBS = [
   "core/*-common/src/rpc-contract.ts",
   "plugins/*-common/src/rpc-contract.ts",
-];
-const PLUGIN_GLOBS = [
-  "core/*-frontend/src/index.tsx",
-  "plugins/*-frontend/src/index.tsx",
 ];
 
 /** Minimal shape of a proc's oRPC metadata we read (access + instanceAccess). */
@@ -81,21 +76,13 @@ function contractProcs(value: unknown): unknown[] {
   return procs.some((p) => procMeta(p)) ? procs : [];
 }
 
-async function scan(globs: string[]): Promise<string[]> {
-  const files: string[] = [];
-  for (const pattern of globs) {
-    for await (const file of new Glob(pattern).scan(".")) files.push(file);
-  }
-  return files.toSorted();
-}
-
 async function deriveTeamScopableTypes(): Promise<{
   types: Set<string>;
   errors: string[];
 }> {
   const types = new Set<string>();
   const errors: string[] = [];
-  for (const file of await scan(CONTRACT_GLOBS)) {
+  for (const file of await scanFiles(CONTRACT_GLOBS)) {
     let mod: Record<string, unknown>;
     try {
       mod = (await import(`../${file}`)) as Record<string, unknown>;
@@ -120,29 +107,6 @@ async function deriveTeamScopableTypes(): Promise<{
     }
   }
   return { types, errors };
-}
-
-async function loadFrontendPlugins(): Promise<{
-  plugins: FrontendPlugin[];
-  errors: string[];
-}> {
-  const plugins: FrontendPlugin[] = [];
-  const errors: string[] = [];
-  for (const file of await scan(PLUGIN_GLOBS)) {
-    let mod: Record<string, unknown>;
-    try {
-      mod = (await import(`../${file}`)) as Record<string, unknown>;
-    } catch (error) {
-      errors.push(`${file}: ${(error as Error).message.split("\n")[0]}`);
-      continue;
-    }
-    const plugin = Object.values(mod).find(
-      (v): v is FrontendPlugin =>
-        isRecord(v) && isRecord(v.metadata) && !!v.metadata.pluginId,
-    );
-    if (plugin) plugins.push(plugin);
-  }
-  return { plugins, errors };
 }
 
 function printGaps(gaps: CapabilityGap[]): void {

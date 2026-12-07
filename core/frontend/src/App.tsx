@@ -70,6 +70,8 @@ import {
   defaultAuthApi,
 } from "@checkstack/auth-frontend";
 import { Sidebar } from "./components/Sidebar";
+import { LegacyRedirectRoute } from "./components/LegacyRedirectRoute";
+import { uniqueRedirectRules } from "./components/legacy-redirect.logic";
 import { InstanceNamespaceBanner } from "./components/InstanceNamespaceBanner";
 import { PageSkeleton, ShellSkeleton } from "./components/AppSkeletons";
 import { usePluginLifecycle } from "./hooks/usePluginLifecycle";
@@ -399,6 +401,12 @@ function AppContent() {
   const allRoutes = pluginRegistry.getAllRoutes();
   const standaloneRoutes = allRoutes.filter((r) => r.standalone);
   const shellRoutes = allRoutes.filter((r) => !r.standalone);
+  // Old URLs (route `legacy` paths + plugin `redirects`) redirect permanently
+  // to their canonical page. react-router ranks every route by specificity, so
+  // a canonical page always wins over a redirect pattern of the same shape.
+  const redirectRules = uniqueRedirectRules({
+    rules: pluginRegistry.getRedirects(),
+  });
 
   return (
     <BrowserRouter>
@@ -437,6 +445,14 @@ function AppContent() {
                   {routeElement(route)}
                 </RouteGuard>
               }
+            />
+          ))}
+          {/* Permanent redirects from old URLs (query string and hash kept). */}
+          {redirectRules.map((rule) => (
+            <Route
+              key={`redirect:${rule.path}`}
+              path={rule.path}
+              element={<LegacyRedirectRoute rule={rule} />}
             />
           ))}
           {/* Catch-all: while plugins are still registering, an unmatched path

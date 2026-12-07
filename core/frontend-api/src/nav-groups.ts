@@ -1,46 +1,41 @@
+import { IaNodes, type IaNodeId } from "@checkstack/common";
+
 /**
- * Canonical sidebar sections. Plugins set `nav.group` to one of these so the
- * sidebar stays organised by what the user is trying to do, rather than by
- * which plugin owns the page. `NavEntry.group` is still a plain string, so a
- * third-party plugin may use its own section; unknown groups are appended after
- * the canonical ones, alphabetically.
+ * The pre-IA sidebar sections.
+ *
+ * @deprecated Sidebar placement now comes from the route's IA (`RouteSpec.ia`
+ * in the plugin's `*-common` routes, see `@checkstack/common`'s `IaNodes`).
+ * `NavPresentation` no longer has a `group`. Kept for one minor release so a
+ * third-party plugin built against the old API still compiles; the registry
+ * maps a leftover `nav.group` to an IA node with {@link legacyNavGroupToIaNode}.
  */
 export const NavGroups = {
-  /** What you watch: the catalog, health checks, SLOs, the dependency map. */
   monitoring: "Monitoring",
-  /** How you react and communicate: incidents, maintenances, status pages. */
   response: "Response",
-  /** Raw signal ingestion: log / metric / trace streams and their sources. */
   telemetry: "Telemetry",
-  /** Automations and the AI assistant (plus its memory and skills). */
   automation: "Automation & AI",
-  /** Personal and access settings: notifications, teams, auth, secrets. */
   settings: "Settings",
-  /** Platform administration: infrastructure, integrations, plugins, satellites. */
   platform: "Platform",
-  /** Developer tooling and reference: scripts, API docs, kind registry. */
   developer: "Developer",
 } as const;
 
+/** @deprecated See {@link NavGroups}. */
 export type NavGroupName = (typeof NavGroups)[keyof typeof NavGroups];
 
-/** Display order of the canonical sections in the sidebar. */
-export const NAV_GROUP_ORDER: readonly string[] = [
-  NavGroups.monitoring,
-  NavGroups.response,
-  NavGroups.telemetry,
-  NavGroups.automation,
-  NavGroups.settings,
-  NavGroups.platform,
-  NavGroups.developer,
-];
+const LEGACY_GROUP_TO_NODE: Readonly<Record<string, IaNodeId>> = {
+  [NavGroups.monitoring]: IaNodes.monitors,
+  [NavGroups.response]: IaNodes.incidents,
+  [NavGroups.telemetry]: IaNodes.explore,
+  [NavGroups.automation]: IaNodes.automations,
+  [NavGroups.settings]: IaNodes.settingsOrganization,
+  [NavGroups.platform]: IaNodes.settingsPlatform,
+  [NavGroups.developer]: IaNodes.settingsPlatform,
+};
 
 /**
- * Admin-only sections that start collapsed until the user expands them, so the
- * everyday sections are what a first-time user sees. A collapsed section still
- * expands automatically while one of its pages is open.
+ * The IA node a removed `nav.group` value maps to. Unknown (custom) groups land
+ * in Settings > Platform, where third-party admin pages usually belong.
  */
-export const NAV_GROUPS_COLLAPSED_BY_DEFAULT: readonly string[] = [
-  NavGroups.platform,
-  NavGroups.developer,
-];
+export function legacyNavGroupToIaNode(group: string): IaNodeId {
+  return LEGACY_GROUP_TO_NODE[group] ?? IaNodes.settingsPlatform;
+}

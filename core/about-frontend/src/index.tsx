@@ -2,13 +2,11 @@ import {
   createFrontendPlugin,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
-import { createRoutes } from "@checkstack/common";
-import { pluginMetadata } from "@checkstack/about-common";
+import { aboutRoutes, pluginMetadata } from "@checkstack/about-common";
 import { AboutMenuItem } from "./AboutMenuItem";
 
-export const aboutRoutes = createRoutes(pluginMetadata.pluginId, {
-  page: "/",
-});
+/** @deprecated Import `aboutRoutes` from `@checkstack/about-common`. */
+export { aboutRoutes } from "@checkstack/about-common";
 
 export const aboutPlugin = createFrontendPlugin({
   metadata: pluginMetadata,

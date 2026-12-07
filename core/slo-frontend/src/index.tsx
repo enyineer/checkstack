@@ -1,7 +1,6 @@
 import {
   createFrontendPlugin,
   createSlotExtension,
-  NavGroups,
 } from "@checkstack/frontend-api";
 import { Target } from "lucide-react";
 import {
@@ -36,10 +35,7 @@ export default createFrontendPlugin({
       // reached from this page's "Manage SLOs" action; the entry stays
       // highlighted there (longest-match active state in the sidebar).
       nav: {
-        group: NavGroups.monitoring,
-        order: 2,
         icon: Target,
-        label: "SLOs",
       },
     },
     {

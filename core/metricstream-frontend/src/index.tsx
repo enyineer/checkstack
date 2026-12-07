@@ -1,7 +1,6 @@
 import {
   createFrontendPlugin,
   createSlotExtension,
-  NavGroups,
 } from "@checkstack/frontend-api";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
 import {
@@ -89,8 +88,6 @@ export default createFrontendPlugin({
         objectType: metricstreamResourceTypes.stream,
       },
       nav: {
-        group: NavGroups.telemetry,
-        order: 1,
         icon: Gauge,
         accessRule: metricstreamAccess.read,
       },

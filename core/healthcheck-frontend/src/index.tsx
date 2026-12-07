@@ -3,7 +3,6 @@ import { buildHealthCheckAutomationResolvers } from "./automation-options-resolv
 import {
   createFrontendPlugin,
   createSlotExtension,
-  NavGroups,
 } from "@checkstack/frontend-api";
 import { Activity } from "lucide-react";
 import { SystemHealthCheckAssignment } from "./components/SystemHealthCheckAssignment";
@@ -70,9 +69,13 @@ export default createFrontendPlugin({
           default: m.HealthCheckConfigPage,
         })),
       title: "Health Checks",
-      accessRule: healthCheckAccess.configuration.manage,
+      // The health check index is a READ surface (D16): a `configuration.read`
+      // holder opens the list (create/edit/pause/delete are gated per action
+      // inside the page). Before, the nav entry showed on read while the route
+      // required manage, so read-only users clicked into "Access denied".
+      accessRule: healthCheckAccess.configuration.read,
       // Team-scoped: creating/managing a health check via a team unlocks the
-      // management route even without the global manage rule. `parentType`
+      // route even without a global rule. `parentType`
       // additionally admits SYSTEM managers: the catalog's per-system
       // "Manage health checks" link lands here (filtered to their system),
       // and the filtered view loads via the system-read-gated
@@ -82,11 +85,7 @@ export default createFrontendPlugin({
         parentType: catalogResourceTypes.system,
       },
       nav: {
-        group: NavGroups.monitoring,
-        order: 1,
         icon: Activity,
-        // Visible to read-only users (the page itself still gates on manage).
-        accessRule: healthCheckAccess.configuration.read,
       },
     },
     {

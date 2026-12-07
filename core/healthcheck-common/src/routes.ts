@@ -1,13 +1,57 @@
-import { createRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
 
 /**
- * Route definitions for the healthcheck plugin.
+ * Route definitions for the healthcheck plugin. The health check index and
+ * editor live at `/health-checks`; a system's health check and run pages live
+ * under the system's URL (`/systems/:systemId/health-checks/...`).
  */
-export const healthcheckRoutes = createRoutes("healthcheck", {
-  config: "/config",
-  create: "/config/create",
-  edit: "/config/:configId/edit",
-  history: "/history",
-  historyDetail: "/history/:systemId/:configurationId",
-  historyRun: "/history/:systemId/:configurationId/:runId",
-});
+export const healthcheckRoutes = mergeRoutes(
+  createRoutes(
+    "healthcheck",
+    {
+      config: {
+        path: "/",
+        ia: {
+          parent: IaNodes.monitors,
+          label: "Health checks",
+          order: 0,
+          keywords: ["checks", "probes", "monitoring"],
+          sections: [{ id: "runs", label: "Runs" }],
+        },
+        legacy: ["/healthcheck/config"],
+      },
+      create: {
+        path: "/new",
+        ia: { parentRoute: "healthcheck.config", label: "New health check" },
+        legacy: ["/healthcheck/config/create"],
+      },
+      edit: {
+        path: "/:configId",
+        ia: { parentRoute: "healthcheck.config", label: "Health check" },
+        legacy: ["/healthcheck/config/:configId/edit"],
+      },
+      history: {
+        path: "/runs",
+        ia: { parentRoute: "healthcheck.config", label: "Runs" },
+        legacy: ["/healthcheck/history"],
+      },
+    },
+    { mount: "/health-checks" },
+  ),
+  createRoutes(
+    "healthcheck",
+    {
+      historyDetail: {
+        path: "/:systemId/health-checks/:configurationId",
+        ia: { parentRoute: "catalog.systemDetail", label: "Health check" },
+        legacy: ["/healthcheck/history/:systemId/:configurationId"],
+      },
+      historyRun: {
+        path: "/:systemId/health-checks/:configurationId/runs/:runId",
+        ia: { parentRoute: "healthcheck.historyDetail", label: "Run" },
+        legacy: ["/healthcheck/history/:systemId/:configurationId/:runId"],
+      },
+    },
+    { mount: "/systems" },
+  ),
+);

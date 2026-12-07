@@ -53,7 +53,13 @@ function plugin({
     metadata: { pluginId },
     routes: [
       {
-        route: { id: `${pluginId}.r`, pluginId, path, params: [] },
+        route: {
+          id: `${pluginId}.r`,
+          pluginId,
+          path,
+          params: [],
+          fullPath: `/${pluginId}${path}`,
+        },
         element: null,
         accessRule: accessRule ?? rule({ pluginId, resource, level }),
         manageCapability,
@@ -167,7 +173,6 @@ describe("auditManageCapabilities", () => {
           resource: "system",
           level: "read", // route itself reads
           nav: {
-            group: "G",
             icon: () => null,
             // nav surfaces on a manage rule but declares no capability
             accessRule: rule({

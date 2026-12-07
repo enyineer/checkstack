@@ -127,23 +127,29 @@ export interface ManageCapability {
   parentType?: ResourceType;
 }
 
-/**
- * Sidebar navigation metadata. A route opts into the left sidebar by setting
- * `nav` on its registration; routes without `nav` are reachable (deep links,
- * detail pages) but are not listed in the sidebar.
- */
-export interface NavEntry {
+/** Context passed to a nav entry's {@link NavPresentation.isVisible} predicate. */
+export interface NavVisibilityContext {
+  /** The current user's granted access-rule IDs (as `isAccessRuleSatisfied` expects). */
+  accessRules: string[];
+  isAuthenticated: boolean;
   /**
-   * Sidebar section heading. Use a `NavGroups` constant (e.g.
-   * `NavGroups.monitoring`); a custom string creates a plugin-specific section.
+   * True when the user is a member or manager of at least one team. Use for
+   * entries a team-scoped user should reach without a global rule (e.g. the
+   * Teams page shown to any team member/manager).
    */
-  group: string;
-  /** Icon component for the entry (lucide-react icons satisfy this shape). */
-  icon: React.ComponentType<{ className?: string }>;
-  /** Sidebar label; defaults to the route's `title`. */
-  label?: string;
-  /** Sort order within the group (lower first; defaults to 0). */
-  order?: number;
+  isInAnyTeam: boolean;
+}
+
+/**
+ * How a LISTED route is presented as a child entry in the sidebar. Where the
+ * entry sits, its label and its order come from the route's IA placement
+ * (`route.ia`, declared in the plugin's `*-common` routes); this object only
+ * carries presentation and visibility. A route is listed when its
+ * `ia.parent` is set and `ia.listed !== false`, with or without `nav`.
+ */
+export interface NavPresentation {
+  /** Icon for the entry (lucide-react icons satisfy this shape). Optional. */
+  icon?: React.ComponentType<{ className?: string }>;
   /**
    * Access rule gating sidebar VISIBILITY. Defaults to the route's `accessRule`.
    * Override to surface the entry on a broader rule than the page requires
@@ -160,31 +166,48 @@ export interface NavEntry {
    * Dynamic visibility predicate, evaluated with the current user's access
    * rules and auth state. Use for entries whose visibility cannot be expressed
    * as a single static `accessRule`:
-   *  - the Infrastructure entry, visible only if the user can read at least one
-   *    of the tabs contributed by other plugins at runtime;
-   *  - per-user entries (e.g. Notification Settings) that require an
+   *  - the Queue and cache entry, visible only if the user can read at least
+   *    one of the tabs contributed by other plugins at runtime;
+   *  - per-user entries (e.g. notification settings) that require an
    *    authenticated user rather than a specific rule.
    * Evaluated IN ADDITION to `accessRule` (both must pass). Returning `false`
-   * hides the entry; a group with no visible entries is not rendered.
+   * hides the entry.
    */
-  isVisible?: (context: {
-    /** The current user's granted access-rule IDs (as `isAccessRuleSatisfied` expects). */
-    accessRules: string[];
-    isAuthenticated: boolean;
-    /**
-     * True when the user is a member or manager of at least one team. Use for
-     * entries a team-scoped user should reach without a global rule (e.g. the
-     * Teams page shown to any team member/manager).
-     */
-    isInAnyTeam: boolean;
-  }) => boolean;
+  isVisible?: (context: NavVisibilityContext) => boolean;
+}
+
+/**
+ * @deprecated Use {@link NavPresentation}. `group`, `label` and `order` were
+ * removed: placement now comes from the route's IA (`RouteSpec.ia`).
+ */
+export type NavEntry = NavPresentation;
+
+/**
+ * A query-aware redirect for an old URL that a plain `RouteSpec.legacy` path
+ * cannot express (the target depends on the query string).
+ */
+export interface LegacyRedirect {
+  /** Absolute old path pattern, e.g. `/auth/settings`. */
+  from: string;
+  /**
+   * Build the new URL (path plus optional `?query`) from the matched params and
+   * the old query string.
+   */
+  to: (context: {
+    params: Record<string, string>;
+    search: URLSearchParams;
+  }) => string;
 }
 
 /** Fields common to every route, regardless of eager/lazy. */
 interface PluginRouteBase {
   /** Route definition from common package */
   route: RouteDefinition;
-  /** Page title */
+  /**
+   * Page title.
+   * @deprecated The page's name now comes from `route.ia.label`; kept for one
+   * minor release.
+   */
   title?: string;
   /** Access rule required to access this route (use access object from common package) */
   accessRule?: AccessRule;
@@ -196,14 +219,22 @@ interface PluginRouteBase {
    * inherits this for the nav entry unless `nav.manageCapability` overrides it.
    */
   manageCapability?: ManageCapability;
-  /** Optional sidebar navigation entry for this route. */
-  nav?: NavEntry;
   /**
-   * Render this route WITHOUT the app chrome (no header, sidebar, ambient
-   * background, command palette). Use for public/standalone surfaces — e.g. a
-   * published status page — that must not show the authenticated admin UI. The
-   * route still lives inside the API/session providers, so it can call the API.
+   * Sidebar presentation of a listed route (icon, visibility overrides). The
+   * entry's place, label and order come from `route.ia`.
    */
+  nav?: NavPresentation;
+  /**
+   * Which chrome the route renders in:
+   *  - `"app"` (default): the authenticated app shell;
+   *  - `"minimal"`: auth flows (rendered in the app shell until the Porcelain
+   *    shell ships its minimal layout);
+   *  - `"none"`: no chrome at all - public/standalone surfaces (e.g. a
+   *    published status page). The route still lives inside the API/session
+   *    providers, so it can call the API.
+   */
+  chrome?: "app" | "minimal" | "none";
+  /** @deprecated Use `chrome: "none"`. */
   standalone?: boolean;
 }
 
@@ -237,6 +268,12 @@ export interface FrontendPlugin {
     factory: (deps: { get: <T>(ref: ApiRef<T>) => T }) => unknown;
   }[];
   routes?: PluginRoute[];
+
+  /**
+   * Query-aware redirects for old URLs whose target depends on the query
+   * string. Plain renames belong in the route's `RouteSpec.legacy` instead.
+   */
+  redirects?: LegacyRedirect[];
 
   /**
    * Foreign signals that should also invalidate this plugin's react-query

@@ -1,16 +1,31 @@
-import { createRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes } from "@checkstack/common";
 
 /**
- * Route definitions for the script-packages admin UI (Settings -> Script
- * Packages).
+ * Route definitions for the script-packages plugin (Settings > Platform).
  */
-export const scriptPackagesRoutes = createRoutes("script-packages", {
-  /** Admin settings page: allowlist, registry, storage, sync status. */
-  settings: "/",
-  /**
-   * Admin-only global script-sandbox policy editor (resource caps,
-   * filesystem, network egress, privilege). Gated by the dedicated
-   * `script-sandbox.manage` permission, distinct from `script-packages.manage`.
-   */
-  sandbox: "/sandbox",
-});
+export const scriptPackagesRoutes = createRoutes(
+  "script-packages",
+  {
+    settings: {
+      path: "/script-packages",
+      ia: {
+        parent: IaNodes.settingsPlatform,
+        label: "Script packages",
+        order: 3,
+        keywords: ["npm", "registry", "dependencies"],
+      },
+      legacy: ["/script-packages"],
+    },
+    sandbox: {
+      path: "/script-packages/sandbox",
+      ia: {
+        parent: IaNodes.settingsPlatform,
+        label: "Script sandbox",
+        order: 4,
+        keywords: ["sandbox policy", "network", "isolation"],
+      },
+      legacy: ["/script-packages/sandbox"],
+    },
+  },
+  { mount: "/settings" },
+);

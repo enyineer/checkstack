@@ -1,4 +1,4 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
   automationRoutes,
   pluginMetadata,
@@ -54,7 +54,7 @@ export default createFrontendPlugin({
       // Team-scoped: a team with any automation grant may reach the list; the
       // backend `listAutomations` post-filters it to their own automations.
       manageCapability: { objectType: automationResourceTypes.automation },
-      nav: { group: NavGroups.automation, order: 0, icon: Workflow },
+      nav: { icon: Workflow },
     },
     {
       route: automationRoutes.routes.create,

@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import { pluginRegistry, createSlot } from "@checkstack/frontend-api";
 import { FrontendPlugin } from "@checkstack/frontend-api";
-import { createRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes } from "@checkstack/common";
+import type { NavPresentation } from "@checkstack/frontend-api";
 import React from "react";
 
 // Create test slots
@@ -75,8 +76,8 @@ describe("PluginRegistry", () => {
 
     const routes = pluginRegistry.getAllRoutes();
     expect(routes).toHaveLength(2);
-    expect(routes.map((r) => r.path)).toContain("/test/");
-    expect(routes.map((r) => r.path)).toContain("/plugin-b/");
+    expect(routes.map((r) => r.path)).toContain("/test");
+    expect(routes.map((r) => r.path)).toContain("/plugin-b");
   });
 
   it("should allow multiple plugins to register extensions for the same slot", () => {
@@ -126,7 +127,7 @@ describe("PluginRegistry", () => {
     pluginRegistry.register(plugin);
 
     const routes = pluginRegistry.getAllRoutes();
-    const home = routes.find((r) => r.path === "/test/");
+    const home = routes.find((r) => r.path === "/test");
     const config = routes.find((r) => r.path === "/test/config");
     expect(home?.element).toBeDefined();
     expect(home?.load).toBeUndefined();
@@ -161,5 +162,135 @@ describe("PluginRegistry", () => {
     unsubscribe();
     pluginRegistry.register(mockPlugin);
     expect(calls).toBe(2); // no longer notified after unsubscribe
+  });
+
+  describe("IA routes", () => {
+    const mounted = createRoutes(
+      "incident",
+      {
+        overview: {
+          path: "/",
+          ia: { parent: IaNodes.incidents, label: "Incidents" },
+          legacy: ["/incident"],
+        },
+        detail: {
+          path: "/:incidentId",
+          ia: { parentRoute: "incident.overview", label: "Incident" },
+          legacy: ["/incident/:incidentId"],
+        },
+      },
+      { mount: "/incidents" },
+    );
+    const incidentPlugin: FrontendPlugin = {
+      metadata: { pluginId: "incident" },
+      routes: [
+        { route: mounted.routes.overview, element: null },
+        { route: mounted.routes.detail, element: null },
+      ],
+    };
+
+    it("registers the mounted fullPath and resolves route ids to it", () => {
+      pluginRegistry.register(incidentPlugin);
+      expect(pluginRegistry.getAllRoutes().map((r) => r.path)).toEqual([
+        "/incidents",
+        "/incidents/:incidentId",
+      ]);
+      expect(
+        pluginRegistry.resolveRoute("incident.detail", { incidentId: "i1" }),
+      ).toBe("/incidents/i1");
+    });
+
+    it("derives the nav entry from the IA placement", () => {
+      pluginRegistry.register(incidentPlugin);
+      const [overview, detail] = pluginRegistry.getAllRoutes();
+      expect(overview.nav).toMatchObject({
+        group: "incidents",
+        label: "Incidents",
+        order: 0,
+      });
+      expect(detail.nav).toBeUndefined();
+    });
+
+    it("memoizes getAllRoutes, getIaTree and getRedirects per version", () => {
+      pluginRegistry.register(incidentPlugin);
+      expect(pluginRegistry.getAllRoutes()).toBe(pluginRegistry.getAllRoutes());
+      expect(pluginRegistry.getIaTree()).toBe(pluginRegistry.getIaTree());
+      const redirects = pluginRegistry.getRedirects();
+      expect(redirects).toBe(pluginRegistry.getRedirects());
+      expect(redirects.map((r) => r.path)).toEqual([
+        "/incident",
+        "/incident/:incidentId",
+      ]);
+      expect(
+        pluginRegistry
+          .getIaTree()
+          .childrenOfNode.get("incidents")
+          ?.map((r) => r.id),
+      ).toEqual(["incident.overview"]);
+    });
+
+    it("throws on a duplicate canonical path and registers nothing of the plugin", () => {
+      pluginRegistry.register(incidentPlugin);
+      const clash: FrontendPlugin = {
+        metadata: { pluginId: "other" },
+        routes: [
+          {
+            route: {
+              id: "other.x",
+              pluginId: "other",
+              path: "/",
+              params: [],
+              fullPath: "/incidents/:id",
+            },
+            element: null,
+          },
+        ],
+      };
+      expect(() => pluginRegistry.register(clash)).toThrow(/duplicate-path/);
+      expect(pluginRegistry.hasPlugin("other")).toBe(false);
+    });
+
+    it("throws when a legacy path equals a canonical path", () => {
+      pluginRegistry.register(incidentPlugin);
+      const shadow: FrontendPlugin = {
+        metadata: { pluginId: "other" },
+        routes: [
+          {
+            route: {
+              id: "other.x",
+              pluginId: "other",
+              path: "/",
+              params: [],
+              fullPath: "/other",
+              legacy: ["/incidents"],
+            },
+            element: null,
+          },
+        ],
+      };
+      expect(() => pluginRegistry.register(shadow)).toThrow(
+        /legacy-shadows-canonical/,
+      );
+    });
+
+    it("maps a removed nav.group to an IA node for old plugins", () => {
+      const legacyRoutes = createRoutes("legacy", { home: "/" });
+      const legacyNav = { group: "Response", label: "Old page" };
+      pluginRegistry.register({
+        metadata: { pluginId: "legacy" },
+        routes: [
+          {
+            route: legacyRoutes.routes.home,
+            element: null,
+            // A plugin compiled against the old NavEntry shape.
+            nav: legacyNav as unknown as NavPresentation,
+          },
+        ],
+      });
+      expect(pluginRegistry.getAllRoutes()[0].nav).toMatchObject({
+        group: "incidents",
+        label: "Old page",
+      });
+    });
   });
 });

@@ -1,20 +1,21 @@
-import { createRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes } from "@checkstack/common";
 
 /**
- * Route definitions for the satellite plugin.
- * Import and use these routes in both frontend plugins and for link generation.
- *
- * @example Frontend plugin usage
- * ```tsx
- * import { satelliteRoutes } from "@checkstack/satellite-common";
- *
- * createFrontendPlugin({
- *   routes: [
- *     { route: satelliteRoutes.routes.list, element: <SatelliteListPage /> },
- *   ],
- * });
- * ```
+ * Route definitions for the satellite plugin (Settings > Platform).
  */
-export const satelliteRoutes = createRoutes("satellite", {
-  list: "/",
-});
+export const satelliteRoutes = createRoutes(
+  "satellite",
+  {
+    list: {
+      path: "/satellites",
+      ia: {
+        parent: IaNodes.settingsPlatform,
+        label: "Satellites",
+        order: 2,
+        keywords: ["agents", "remote probes", "regions"],
+      },
+      legacy: ["/satellite"],
+    },
+  },
+  { mount: "/settings" },
+);

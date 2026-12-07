@@ -1,4 +1,4 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
   secretsRoutes,
   secretsAccess,
@@ -28,8 +28,6 @@ export default createFrontendPlugin({
       title: "Secrets",
       accessRule: secretsAccess.secret.manage,
       nav: {
-        group: NavGroups.settings,
-        order: 4,
         icon: KeyRound,
       },
     },

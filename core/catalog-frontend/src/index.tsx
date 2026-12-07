@@ -1,6 +1,6 @@
 import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
 import { buildCatalogAutomationResolvers } from "./automation-options-resolvers";
-import { createFrontendPlugin, createSlotExtension, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin, createSlotExtension } from "@checkstack/frontend-api";
 import {
   catalogRoutes,
   pluginMetadata,
@@ -45,8 +45,6 @@ export const catalogPlugin = createFrontendPlugin({
         })),
       title: "Catalog",
       nav: {
-        group: NavGroups.monitoring,
-        order: 0,
         icon: Server,
         // Visible to anyone who can view systems in the catalog.
         accessRule: catalogAccess.system.read,
