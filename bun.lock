@@ -362,9 +362,6 @@
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
-        "@checkstack/healthcheck-common": "workspace:*",
-        "@checkstack/incident-common": "workspace:*",
-        "@checkstack/maintenance-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "better-auth": "^1.7.7",
         "lucide-react": "^1.17.0",
@@ -2202,7 +2199,7 @@
     },
     "core/sdk": {
       "name": "@checkstack/sdk",
-      "version": "0.148.0",
+      "version": "0.149.0",
       "dependencies": {
         "@checkstack/announcement-common": "workspace:*",
         "@checkstack/anomaly-common": "workspace:*",

@@ -42,15 +42,9 @@ import {
   CatalogSystemBulkActionsSlot,
   SystemMetaSlot,
 } from "@checkstack/catalog-common";
-import { IncidentDetailsSlot } from "@checkstack/incident-common";
-import { MaintenanceDetailsSlot } from "@checkstack/maintenance-common";
-import { HealthCheckConfigDetailsSlot } from "@checkstack/healthcheck-common";
 import { BulkScopeToTeamSystems } from "./components/BulkScopeToTeamSystems";
 import { ScopeSystemToTeamAction } from "./components/ScopeSystemToTeamAction";
 import { SystemAccessMeta } from "./components/SystemAccessMeta";
-import { IncidentAccessMeta } from "./components/IncidentAccessMeta";
-import { MaintenanceAccessMeta } from "./components/MaintenanceAccessMeta";
-import { HealthCheckConfigAccessMeta } from "./components/HealthCheckConfigAccessMeta";
 import { OnboardingCheck } from "./components/OnboardingCheck";
 import { safeReturnPath } from "./components/return-to.logic";
 
@@ -308,18 +302,6 @@ export const authPlugin = createFrontendPlugin({
     createSlotExtension(SystemMetaSlot, {
       id: "auth.catalog.system-access-meta",
       component: SystemAccessMeta,
-    }),
-    createSlotExtension(IncidentDetailsSlot, {
-      id: "auth.incident.access-meta",
-      component: IncidentAccessMeta,
-    }),
-    createSlotExtension(MaintenanceDetailsSlot, {
-      id: "auth.maintenance.access-meta",
-      component: MaintenanceAccessMeta,
-    }),
-    createSlotExtension(HealthCheckConfigDetailsSlot, {
-      id: "auth.healthcheck.config-access-meta",
-      component: HealthCheckConfigAccessMeta,
     }),
   ],
 });

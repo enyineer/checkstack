@@ -1,0 +1,24 @@
+import React from "react";
+import { ResourceManagedBy } from "@checkstack/auth-frontend";
+import {
+  maintenanceResourceTypes,
+  type MaintenanceWithSystems,
+} from "@checkstack/maintenance-common";
+
+/**
+ * Maintenance's own filler for `MaintenanceDetailsSlot`: a read-only "who can
+ * change this" indicator for a maintenance. Built from auth's reusable
+ * `ResourceManagedBy` and wired here (not in auth-frontend) so the platform
+ * never imports the maintenance domain. Renders nothing when the maintenance is
+ * not team-scoped or the viewer lacks teams.read.
+ */
+export const MaintenanceAccessMeta: React.FC<{
+  maintenance: MaintenanceWithSystems;
+}> = ({ maintenance }) => {
+  return (
+    <ResourceManagedBy
+      resourceType={maintenanceResourceTypes.maintenance}
+      resourceId={maintenance.id}
+    />
+  );
+};

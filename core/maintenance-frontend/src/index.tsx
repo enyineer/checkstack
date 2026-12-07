@@ -13,6 +13,7 @@ import {
   pluginMetadata,
   maintenanceAccess,
   maintenanceResourceTypes,
+  MaintenanceDetailsSlot,
 } from "@checkstack/maintenance-common";
 import {
   SystemDetailsTopSlot,
@@ -24,6 +25,7 @@ import { SystemMaintenancePanel } from "./components/SystemMaintenancePanel";
 import { MaintenanceMentionRegistrar } from "./components/MaintenanceMentionRegistrar";
 import { registerMaintenanceMentions } from "./utils/mentions";
 import { SystemMaintenanceBadge } from "./components/SystemMaintenanceBadge";
+import { MaintenanceAccessMeta } from "./components/MaintenanceAccessMeta";
 
 // Registered at MODULE scope so every already-written maintenance mention
 // resolves as soon as this plugin loads. The search half installs later (see
@@ -90,6 +92,13 @@ export default createFrontendPlugin({
   // No APIs needed - components use usePluginClient() directly
   apis: [],
   extensions: [
+    // Maintenance's own detail slot, filled with auth's generic
+    // ResourceManagedBy here so auth-frontend (platform) never imports the
+    // maintenance domain.
+    createSlotExtension(MaintenanceDetailsSlot, {
+      id: "maintenance.access-meta",
+      component: MaintenanceAccessMeta,
+    }),
     createSlotExtension(AutomationOptionsResolverSlot, {
       id: "maintenance.automation-options-resolvers",
       component: () => null,
