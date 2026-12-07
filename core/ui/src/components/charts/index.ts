@@ -16,11 +16,6 @@ export {
 } from "./TimeSeriesChart";
 export { Sparkline, type SparklineProps, type SparklineTone } from "./Sparkline";
 export {
-  RadialGauge,
-  type RadialGaugeProps,
-  type GaugeCaptionTone,
-} from "./RadialGauge";
-export {
   RequestWaterfall,
   type RequestWaterfallProps,
 } from "./RequestWaterfall";
@@ -42,7 +37,6 @@ export {
   type TraceTreeNode,
   type WaterfallRow,
 } from "./TraceWaterfall.logic";
-export { UptimeRibbon, type UptimeRibbonProps } from "./UptimeRibbon";
 export {
   ChartTooltip,
   type ChartTooltipProps,

@@ -1,14 +1,14 @@
 import * as React from "react";
 import { cn } from "../utils";
-import {
-  neutralToneStyle,
-  pillToneStyles,
-  type StatusPillTone,
-} from "./status-tone";
+import { pillToneKind, type StatusPillTone } from "./status-tone";
+import { StatusGlyph } from "./status/StatusGlyph";
+import { statusKindStyles } from "./status/status-styles";
 
 /**
- * The one status pill. A tinted chip carrying a leading dot and a text label,
- * so a status reads by hue AND position AND words - never by colour alone.
+ * The one status pill, Porcelain style: a status glyph and a word, no tinted
+ * fill, no dot. Status reads by SHAPE and words - never by colour alone. A
+ * thin wrapper over the glyph model: `tone` maps ok -> up, warn -> degraded,
+ * down -> down, unknown -> nodata and info -> neutral (word only).
  *
  * This replaces six near-identical local copies (announcements, incidents,
  * maintenance, health checks, notifications, script packages) plus a couple of
@@ -43,8 +43,8 @@ export interface StatusPillProps {
 }
 
 const SIZE_CLASS = {
-  md: "gap-1.5 px-2.5 py-1 text-xs",
-  sm: "gap-1 px-2 py-0.5 text-[11px]",
+  md: "gap-1.5 text-xs",
+  sm: "gap-1 text-[11px]",
 } as const;
 
 export function StatusPill({
@@ -55,30 +55,18 @@ export function StatusPill({
 }: StatusPillProps): React.ReactElement {
   // `shrink-0` unconditionally: a pill squashed by a greedy sibling is
   // unreadable, and its text is the accessible encoding of the status.
-  const base = cn(
-    "inline-flex shrink-0 items-center rounded-full font-medium",
-    SIZE_CLASS[size],
-  );
-
-  if (tone === "neutral") {
-    return (
-      <span className={cn(base, neutralToneStyle.pill, className)}>
-        {children}
-      </span>
-    );
-  }
-
-  const styles = pillToneStyles[tone];
+  const kind = tone === "neutral" ? "neutral" : pillToneKind[tone];
   return (
-    <span className={cn(base, styles.pill, className)}>
-      <span
-        className={cn(
-          "rounded-full",
-          size === "sm" ? "size-1" : "size-1.5",
-          styles.dot,
-        )}
-        aria-hidden
-      />
+    <span
+      data-status={kind}
+      className={cn(
+        "inline-flex shrink-0 items-center rounded font-medium",
+        SIZE_CLASS[size],
+        statusKindStyles[kind].text,
+        className,
+      )}
+    >
+      <StatusGlyph status={kind} size={size === "sm" ? 8 : 10} />
       {children}
     </span>
   );

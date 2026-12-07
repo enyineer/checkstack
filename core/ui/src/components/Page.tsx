@@ -1,7 +1,9 @@
 import React from "react";
 import type { LucideIcon } from "lucide-react";
+import type { StatusKind } from "@checkstack/common";
 import { cn } from "../utils";
 import { Breadcrumb, type BreadcrumbItem } from "./Breadcrumb";
+import { StatusBadge } from "./status/StatusBadge";
 
 interface PageProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
@@ -35,6 +37,13 @@ interface PageHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
    */
   leading?: React.ReactNode;
   actions?: React.ReactNode;
+  /** The page object's status, shown as glyph + word right after the title. */
+  status?: StatusKind;
+  /**
+   * A muted line under the title for facts about the object (owner, per
+   * environment status, ...). Rendered after `subtitle`.
+   */
+  meta?: React.ReactNode;
   /**
    * Optional breadcrumb trail rendered above the title. Opt-in: pages without
    * this prop are unchanged. Provide a `onBreadcrumbNavigate` handler to route
@@ -54,6 +63,8 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
       icon: _icon,
       leading,
       actions,
+      status,
+      meta,
       breadcrumbs,
       onBreadcrumbNavigate,
       ...props
@@ -80,8 +91,12 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
           <div className="flex items-center gap-3">
             {leading}
             <h2 className="min-w-0 break-words text-2xl font-bold text-foreground">{title}</h2>
+            {status && <StatusBadge status={status} />}
           </div>
           {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
+          {meta && (
+            <div className="text-sm text-muted-foreground">{meta}</div>
+          )}
         </div>
         {actions && (
           // `max-w-full` + `flex-wrap`: a toolbar wider than the page wraps

@@ -12,7 +12,12 @@ import {
   formatRelativeTime,
   type LucideIconName,
 } from "@checkstack/ui";
-import { Pencil, Trash2, KeyRound, Check, Ban, TriangleAlert } from "lucide-react";
+import {
+  Pencil,
+  Trash2,
+  KeyRound,
+  TriangleAlert,
+} from "lucide-react";
 import {
   TelemetryApi,
   type SourceTypeDescriptor,
@@ -175,8 +180,7 @@ export function SourceInstanceList({
                   />
                 ) : (
                   <StatusBadge
-                    tone={source.enabled ? "ok" : "neutral"}
-                    icon={source.enabled ? Check : Ban}
+                    status={source.enabled ? "up" : "paused"}
                     label={source.enabled ? "On" : "Off"}
                   />
                 )}

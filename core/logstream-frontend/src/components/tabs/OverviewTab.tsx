@@ -17,16 +17,13 @@ import {
   type DateRange,
 } from "@checkstack/ui";
 import {
+  logSeverityToKind,
   LogstreamApi,
   type ImportantEvent,
   type SeverityBand,
 } from "@checkstack/logstream-common";
 import { ScrollText } from "lucide-react";
-import {
-  severityBandIcon,
-  severityBandLabel,
-  severityBandToTone,
-} from "../../lib/severity-tone";
+import { severityBandLabel } from "../../lib/severity-tone";
 import {
   SEVERITY_STACK_LABELS,
   toStackedBuckets,
@@ -205,8 +202,7 @@ export function OverviewTab({
                           {formatNumber(pattern.totalCount)}
                         </span>
                         <StatusBadge
-                          tone={severityBandToTone(pattern.band)}
-                          icon={severityBandIcon(pattern.band)}
+                          status={logSeverityToKind({ band: pattern.band })}
                           label={severityBandLabel(pattern.band)}
                         />
                       </span>

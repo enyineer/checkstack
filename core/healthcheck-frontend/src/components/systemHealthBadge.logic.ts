@@ -2,7 +2,7 @@ import type { SystemHealthStatus } from "@checkstack/healthcheck-common";
 
 /** The badge to render, or `null` for no badge. */
 export interface HealthBadgeModel {
-  /** Maps onto `StatusBadge`'s tone: `warn` (degraded) or `error` (unhealthy). */
+  /** Maps onto `StatusIconChip`'s tone: `warn` (degraded) or `error` (unhealthy). */
   tone: "warn" | "error";
   label: string;
 }

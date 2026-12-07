@@ -3,7 +3,7 @@ import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "../api";
 import { type MaintenanceWithSystems } from "@checkstack/maintenance-common";
-import { StatusBadge } from "@checkstack/ui";
+import { StatusIconChip } from "@checkstack/ui";
 import { Wrench } from "lucide-react";
 import { useSystemBadgeDataOptional } from "@checkstack/dashboard-frontend";
 
@@ -48,5 +48,5 @@ export const SystemMaintenanceBadge: React.FC<Props> = ({ system }) => {
   const hasActive = badgeData ? providerHasActive : localHasActive;
 
   if (!hasActive) return;
-  return <StatusBadge tone="info" icon={Wrench} label="Under maintenance" />;
+  return <StatusIconChip tone="info" icon={Wrench} label="Under maintenance" />;
 };

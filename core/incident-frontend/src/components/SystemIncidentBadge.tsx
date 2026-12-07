@@ -3,7 +3,7 @@ import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
 import { IncidentApi } from "../api";
 import { type IncidentWithSystems } from "@checkstack/incident-common";
-import { StatusBadge } from "@checkstack/ui";
+import { StatusIconChip } from "@checkstack/ui";
 import { AlertTriangle } from "lucide-react";
 import { useSystemBadgeDataOptional } from "@checkstack/dashboard-frontend";
 
@@ -63,15 +63,15 @@ export const SystemIncidentBadge: React.FC<Props> = ({ system }) => {
 
   if (activeIncident.severity === "critical") {
     return (
-      <StatusBadge tone="error" icon={AlertTriangle} label="Critical incident" />
+      <StatusIconChip tone="error" icon={AlertTriangle} label="Critical incident" />
     );
   }
 
   if (activeIncident.severity === "major") {
     return (
-      <StatusBadge tone="warn" icon={AlertTriangle} label="Major incident" />
+      <StatusIconChip tone="warn" icon={AlertTriangle} label="Major incident" />
     );
   }
 
-  return <StatusBadge tone="info" icon={AlertTriangle} label="Incident" />;
+  return <StatusIconChip tone="info" icon={AlertTriangle} label="Incident" />;
 };

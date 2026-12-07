@@ -15,11 +15,16 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  RadialGauge,
+  GraduatedScale,
+  KpiValue,
   StatTile,
   type StatTileProps,
 } from "@checkstack/ui";
-import { formatMetricValue, gaugeTone } from "./tile-model.logic";
+import {
+  formatMetricValue,
+  gaugeTone,
+  tileToneToKind,
+} from "./tile-model.logic";
 
 interface SingleRunChartGridProps {
   /** Strategy ID (qualified, e.g., "healthcheck-http-backend.http") */
@@ -197,7 +202,8 @@ interface SingleValueTileProps {
 }
 
 /**
- * One field's value as a compact tile. Gauges keep the quiet RadialGauge;
+ * One field's value as a compact tile. Gauges render a KpiValue over a
+ * graduated scale;
  * everything else is a number-led StatTile.
  */
 function SingleValueTile({ field, value }: SingleValueTileProps) {
@@ -207,17 +213,18 @@ function SingleValueTile({ field, value }: SingleValueTileProps) {
       const clamped = Math.min(100, Math.max(0, numValue));
       const unit = field.unit ?? "%";
       return (
-        <div className="rounded-[var(--d-card-r)] border border-border/70 bg-card p-3">
+        <div className="rounded-[var(--d-card-r)] border border-border bg-card p-3">
           <span className="block truncate text-xs text-muted-foreground">
             {field.label}
           </span>
-          <div className="mt-1 flex justify-center">
-            <RadialGauge
-              variant="quiet"
-              width={140}
-              value={clamped / 100}
-              displayValue={formatMetricValue({ value: clamped, unit })}
-              captionTone={mapTone(
+          <div className="mt-1 flex flex-col gap-1.5">
+            <KpiValue
+              value={formatMetricValue({ value: clamped, unit })}
+              size="card"
+            />
+            <GraduatedScale
+              percent={clamped}
+              status={tileToneToKind(
                 gaugeTone({ value: clamped, goodDirection: field.goodDirection }),
               )}
               ariaLabel={`${field.label}: ${formatMetricValue({ value: clamped, unit })}`}
@@ -237,12 +244,6 @@ function SingleValueTile({ field, value }: SingleValueTileProps) {
       hoverTitle={typeof value === "string" ? value : undefined}
     />
   );
-}
-
-function mapTone(
-  tone: "ok" | "warn" | "down" | "unknown" | "default",
-): "ok" | "warn" | "down" | "muted" {
-  return tone === "unknown" || tone === "default" ? "muted" : tone;
 }
 
 /** Format a single run value per chart type, with a status tone. */

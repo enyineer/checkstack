@@ -18,7 +18,11 @@ import {
   type DataTableColumn,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
-import { LogstreamApi, type LogPattern } from "@checkstack/logstream-common";
+import {
+  logSeverityToKind,
+  LogstreamApi,
+  type LogPattern,
+} from "@checkstack/logstream-common";
 import {
   ScrollText,
   Search,
@@ -29,11 +33,7 @@ import {
   Bell,
   BellOff,
 } from "lucide-react";
-import {
-  severityBandIcon,
-  severityBandLabel,
-  severityBandToTone,
-} from "../../lib/severity-tone";
+import { severityBandLabel } from "../../lib/severity-tone";
 import { PatternTemplate } from "../PatternTemplate";
 import { PatternBuilderDialog } from "../PatternBuilderDialog";
 import { MutePatternDialog } from "../MutePatternDialog";
@@ -171,8 +171,7 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
       sortValue: (p) => p.severityMax,
       cell: (p) => (
         <StatusBadge
-          tone={severityBandToTone(p.band)}
-          icon={severityBandIcon(p.band)}
+          status={logSeverityToKind({ band: p.band })}
           label={severityBandLabel(p.band)}
         />
       ),

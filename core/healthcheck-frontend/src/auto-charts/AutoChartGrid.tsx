@@ -12,12 +12,13 @@ import { useState } from "react";
 import {
   CategoryRibbon,
   DistributionBar,
-  RadialGauge,
+  GraduatedScale,
+  HeartbeatStrip,
+  KpiValue,
   Skeleton,
   StackedTimeline,
   StatTile,
   TimeSeriesChart,
-  UptimeRibbon,
   cn,
   type SparklineTone,
 } from "@checkstack/ui";
@@ -37,6 +38,8 @@ import {
   buildAssertionTileModels,
   buildTileModels,
   formatMetricValue,
+  ribbonCellsToBuckets,
+  tileToneToKind,
   type AssertionTileModel,
   type TileModel,
 } from "./tile-model.logic";
@@ -395,10 +398,10 @@ function AutoTile({
   let footer: React.ReactNode;
   if (tile.kind === "boolean" && tile.boolCells !== undefined) {
     footer = (
-      <UptimeRibbon
-        cells={tile.boolCells}
+      <HeartbeatStrip
+        buckets={ribbonCellsToBuckets(tile.boolCells)}
         height={10}
-        gap={1}
+        ariaLabel={tile.label}
         className="w-full"
       />
     );
@@ -474,17 +477,17 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
       // a long chip ("Usually successful (98%)") collides with the arc feet
       // in the caption slot, which is sized for short hero captions.
       const gaugeToneClass: Record<string, string> = {
-        ok: "text-[hsl(var(--status-ok))]",
-        warn: "text-[hsl(var(--status-warn))]",
-        down: "text-[hsl(var(--status-down))]",
+        ok: "text-status-up-text",
+        warn: "text-status-degraded-text",
+        down: "text-status-down-text",
       };
       return (
-        <div className="flex flex-col items-center gap-1.5">
-          <RadialGauge
-            value={tile.gaugeFraction ?? 0}
-            displayValue={tile.latestText}
-            variant="quiet"
-            width={180}
+        <div className="flex flex-col gap-1.5">
+          <KpiValue value={tile.latestText} size="card" />
+          <GraduatedScale
+            percent={(tile.gaugeFraction ?? 0) * 100}
+            status={tileToneToKind(tile.tone)}
+            ariaLabel={`${tile.label}: ${tile.latestText}`}
           />
           {tile.baselineChips?.expected && (
             <span
@@ -500,7 +503,7 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
             <span
               className={
                 tile.baselineChips.trend.drifting
-                  ? "text-xs font-medium text-[hsl(var(--status-warn))]"
+                  ? "text-xs font-medium text-status-degraded-text"
                   : "text-xs text-muted-foreground"
               }
             >
@@ -523,7 +526,10 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
       if (tile.boolCells === undefined) return <></>;
       return (
         <div className="space-y-2">
-          <UptimeRibbon cells={tile.boolCells} height={20} gap={2} />
+          <HeartbeatStrip
+            buckets={ribbonCellsToBuckets(tile.boolCells)}
+            ariaLabel={tile.label}
+          />
           {tile.dominantChip && (
             <p className="text-xs text-muted-foreground">{tile.dominantChip}</p>
           )}

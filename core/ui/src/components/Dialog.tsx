@@ -25,7 +25,8 @@ const DialogOverlay = React.forwardRef<
     <DialogPrimitive.Overlay
       ref={ref}
       className={cn(
-        "fixed inset-0 z-50 bg-black/50",
+        // Ink scrim, no blur (Porcelain: no glass).
+        "fixed inset-0 z-50 bg-ink/40",
         // Enter-only animation; see `overlayAnimation.ts` for why the overlay
         // must NOT animate out (orphaned-scrim bug). The Content animates out.
         !isLowPower && OVERLAY_ENTER_ANIMATION,
@@ -38,7 +39,7 @@ const DialogOverlay = React.forwardRef<
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 const dialogContentVariants = cva(
-  "w-full border border-border bg-background text-foreground p-6 shadow-lg sm:rounded-lg max-h-[85dvh] overflow-y-auto overflow-x-visible",
+  "w-full border border-border bg-card text-foreground p-6 shadow-float sm:rounded-lg max-h-[85dvh] overflow-y-auto overflow-x-visible",
   {
     variants: {
       size: {

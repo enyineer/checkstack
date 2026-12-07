@@ -18,7 +18,7 @@ import {
   formatDateTime,
   useIsMobile,
 } from "@checkstack/ui";
-import { CircleAlert, MousePointerClick } from "lucide-react";
+import { MousePointerClick } from "lucide-react";
 import {
   TracestreamApi,
   TraceCorrelationsSlot,
@@ -97,7 +97,7 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
               {data.summary.spanCount} spans
             </span>
             {data.summary.hasError && (
-              <StatusBadge tone="error" icon={CircleAlert} label="Error" />
+              <StatusBadge status="down" label="Error" />
             )}
             <span className="hidden tabular-nums sm:inline">
               {formatDateTime(data.summary.startTs)}

@@ -26,7 +26,7 @@ const BAR_W = 4;
 const RADIUS = 1.5;
 
 /**
- * Categorical history ribbon: the `UptimeRibbon` treatment for text metrics.
+ * Categorical history ribbon: the heartbeat-strip treatment for text metrics.
  * Cells matching the highlight (or dominant) category render in the primary
  * tone; anything else renders in the warn tone so a changed value is instantly
  * visible without implying "down". Each cell exposes a `<title>` with the

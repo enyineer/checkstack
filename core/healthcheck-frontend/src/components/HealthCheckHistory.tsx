@@ -1,13 +1,16 @@
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import { HealthCheckApi } from "../api";
 import { SystemDetailsSlot } from "@checkstack/catalog-common";
-import type { HealthCheckRunPublic } from "@checkstack/healthcheck-common";
+import {
+  healthStatusToKind,
+  type HealthCheckRunPublic,
+} from "@checkstack/healthcheck-common";
 import {
   Card,
   DataTable,
   type DataTableColumn,
-  HealthBadge,
   LoadingSpinner,
+  StatusBadge,
 } from "@checkstack/ui";
 import { formatDistanceToNow } from "date-fns";
 
@@ -42,7 +45,7 @@ export const HealthCheckHistory: React.FC<SlotProps> = (props) => {
       id: "status",
       header: "Status",
       sortValue: (run) => run.status,
-      cell: (run) => <HealthBadge status={run.status} />,
+      cell: (run) => <StatusBadge status={healthStatusToKind({ status: run.status })} />,
     },
     {
       id: "time",
@@ -73,7 +76,7 @@ export const HealthCheckHistory: React.FC<SlotProps> = (props) => {
       defaultSort={{ columnId: "time", direction: "desc" }}
       renderMobileCard={(run) => (
         <Card className="flex flex-row items-center justify-between gap-2 p-3">
-          <HealthBadge status={run.status} />
+          <StatusBadge status={healthStatusToKind({ status: run.status })} />
           <span className="text-xs text-muted-foreground">
             {formatRunTime(run.timestamp)}
           </span>

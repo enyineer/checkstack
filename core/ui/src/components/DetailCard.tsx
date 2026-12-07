@@ -15,14 +15,14 @@ import { cn } from "../utils";
  * and gives the `checkstack/no-inline-detail-card-chrome` ESLint rule a single
  * sanctioned home to point authors at.
  *
- * `detailCardSurface` uses the detail-page radius token (`--d-card-r`), a
- * subtle vertical gradient (`from-surface-2 to-surface`), and the two-layer
- * elevation shadow (hairline + soft drop). It carries its OWN opaque
+ * Porcelain: `detailCardSurface` is a FLAT card - the detail-page radius
+ * token (`--d-card-r`), a 1px border and the opaque card surface. No gradient,
+ * no shadow (borders, not shadows). It carries its OWN opaque
  * background because the detail page paints a grid backdrop that a transparent
  * box would let bleed through (see the "opaque surfaces" code-style rule).
  */
 export const detailCardSurface =
-  "rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]";
+  "rounded-[var(--d-card-r)] border border-border bg-card";
 
 /**
  * Flat companion surface for the compact loading / placeholder states of the
@@ -30,13 +30,12 @@ export const detailCardSurface =
  * shadow (a spinner strip should not read as a raised card).
  */
 export const detailCardSurfaceFlat =
-  "rounded-[var(--d-card-r)] border border-border/70 bg-surface";
+  "rounded-[var(--d-card-r)] border border-border bg-card";
 
 export interface DetailCardProps extends React.HTMLAttributes<HTMLDivElement> {
   /**
-   * `elevated` (default) renders the gradient + two-layer elevation shadow used
-   * by every real system-overview card. `flat` renders the solid `bg-surface`
-   * placeholder chrome for compact loading / empty strips.
+   * @deprecated Both values now render the same flat Porcelain card; the
+   * prop is accepted (and ignored) so existing callers keep compiling.
    */
   surface?: "elevated" | "flat";
 }

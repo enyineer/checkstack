@@ -2,7 +2,7 @@ import React from "react";
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
 import { SloApi } from "../api";
-import { StatusBadge } from "@checkstack/ui";
+import { StatusIconChip } from "@checkstack/ui";
 import { Target } from "lucide-react";
 import { useSloBadgeDataOptional } from "./SloBadgeDataProvider";
 
@@ -42,15 +42,15 @@ export const SystemSloBadge: React.FC<Props> = ({ system }) => {
   );
 
   if (hasBreaching) {
-    return <StatusBadge tone="error" icon={Target} label="SLO breaching" />;
+    return <StatusIconChip tone="error" icon={Target} label="SLO breaching" />;
   }
 
   if (hasDegraded) {
-    return <StatusBadge tone="warn" icon={Target} label="SLO degraded" />;
+    return <StatusIconChip tone="warn" icon={Target} label="SLO degraded" />;
   }
 
   if (hasAtRisk) {
-    return <StatusBadge tone="warn" icon={Target} label="SLO at risk" />;
+    return <StatusIconChip tone="warn" icon={Target} label="SLO at risk" />;
   }
 
   return;

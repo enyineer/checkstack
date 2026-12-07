@@ -13,7 +13,7 @@ import {
   formatSpanDuration,
   formatRelativeTime,
 } from "@checkstack/ui";
-import { CircleAlert, Network, Waypoints } from "lucide-react";
+import { Network, Waypoints } from "lucide-react";
 import { TracestreamApi } from "@checkstack/tracestream-common";
 import { ImportantEventsTimeline } from "../ImportantEventsTimeline";
 
@@ -175,7 +175,7 @@ export function OverviewTab({ streamId, onOpenTrace }: OverviewTabProps) {
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
                         {trace.hasError && (
-                          <StatusBadge tone="error" icon={CircleAlert} label="Error" />
+                          <StatusBadge status="down" label="Error" />
                         )}
                         <span className="font-mono text-xs tabular-nums text-muted-foreground">
                           {formatSpanDuration(trace.durationMs)}

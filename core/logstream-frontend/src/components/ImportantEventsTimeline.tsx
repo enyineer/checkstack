@@ -6,7 +6,10 @@ import {
   cn,
   type StatusTone,
 } from "@checkstack/ui";
-import type { ImportantEvent } from "@checkstack/logstream-common";
+import {
+  logEventToKind,
+  type ImportantEvent,
+} from "@checkstack/logstream-common";
 import { importantEventVisual } from "../lib/severity-tone";
 
 /** Tinted dot background per tone, mirroring `StatusBadge`'s chip tints. */
@@ -55,7 +58,7 @@ export function ImportantEventsTimeline({
         );
       }}
       renderItem={(event) => {
-        const { tone, label } = importantEventVisual(event.type);
+        const { label } = importantEventVisual(event.type);
         const clickable = !!onEventClick;
         return (
           <div
@@ -81,8 +84,7 @@ export function ImportantEventsTimeline({
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium text-foreground">{event.title}</span>
               <StatusBadge
-                tone={tone}
-                icon={importantEventVisual(event.type).icon}
+                status={logEventToKind({ type: event.type })}
                 label={label}
               />
             </div>

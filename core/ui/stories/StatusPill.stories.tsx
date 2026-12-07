@@ -13,8 +13,8 @@ type Story = StoryObj;
 const TONES: StatusPillTone[] = ["ok", "warn", "down", "info", "unknown"];
 
 /**
- * One pill for every status surface. Multi-encoded by design: hue AND a leading
- * dot AND the text label, so it never reads by colour alone.
+ * One pill for every status surface. Porcelain: a status glyph AND the word,
+ * no tint and no dot, so it never reads by colour alone.
  */
 export const Tones: Story = {
   render: () => (
