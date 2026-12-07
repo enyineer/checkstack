@@ -33,9 +33,9 @@ describe("connectionToneStyles", () => {
     const down = connectionToneStyles({ tone: "down" });
     const unknown = connectionToneStyles({ tone: "unknown" });
 
-    expect(ok.dot).toBe("bg-status-ok");
+    expect(ok.dot).toBe("bg-status-up");
     expect(down.dot).toBe("bg-status-down");
     expect(unknown.dot).toBe("bg-muted-foreground");
-    expect(ok.accent).not.toBe(down.accent);
+    expect(ok.pill).not.toBe(down.pill);
   });
 });

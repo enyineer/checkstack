@@ -11,15 +11,15 @@ describe("countToneStyles", () => {
   });
 
   it("drives status tones from the colorblind-safe triad", () => {
-    expect(countToneStyles.warning.accent).toBe("bg-status-warn");
-    expect(countToneStyles.success.accent).toBe("bg-status-ok");
-    expect(countToneStyles.danger.accent).toBe("bg-status-down");
+    expect(countToneStyles.warning.dot).toBe("bg-status-degraded");
+    expect(countToneStyles.success.dot).toBe("bg-status-up");
+    expect(countToneStyles.danger.dot).toBe("bg-status-down");
   });
 
   it("pairs each status tone's pill and dot to the same hue", () => {
-    expect(countToneStyles.warning.pill).toContain("status-warn");
-    expect(countToneStyles.warning.dot).toBe("bg-status-warn");
-    expect(countToneStyles.success.pill).toContain("status-ok");
+    expect(countToneStyles.warning.pill).toContain("status-degraded");
+    expect(countToneStyles.warning.dot).toBe("bg-status-degraded");
+    expect(countToneStyles.success.pill).toContain("status-up");
     expect(countToneStyles.danger.pill).toContain("status-down");
   });
 });
