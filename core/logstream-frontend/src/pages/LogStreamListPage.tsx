@@ -1,3 +1,4 @@
+import { resolveRoute } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import {
@@ -16,6 +17,7 @@ import {
   LogstreamApi,
   type LogStream,
   type LogStreamSummary,
+  logstreamRoutes,
 } from "@checkstack/logstream-common";
 import { signalScopeMeta } from "@checkstack/signal-common";
 import { useNavigate } from "react-router";
@@ -192,7 +194,7 @@ export function LogStreamListPage() {
           searchable
           searchPlaceholder="Search streams..."
           defaultSort={{ columnId: "name", direction: "asc" }}
-          onRowClick={(s) => navigate(`/logstream/${s.id}`)}
+          onRowClick={(s) => navigate(resolveRoute(logstreamRoutes.routes.detail, { streamId: s.id }))}
         />
       )}
 

@@ -60,7 +60,7 @@ const NAV = 60_000;
  * automation editor's "Run as" picker for that member.
  */
 async function createServiceAccount(page: Page, name: string): Promise<void> {
-  await page.goto("/auth/settings", { timeout: NAV });
+  await page.goto("/settings/access", { timeout: NAV });
   await page.getByRole("tab", { name: "Applications" }).click();
   await page
     .getByRole("button", { name: "Create Application" })
@@ -110,13 +110,13 @@ test("a team with automation-create rights gets the full create flow incl. servi
 
     // Baseline NEGATIVE: with no grant and no global rule, the member cannot
     // reach the automation create surface.
-    await memberPage.goto("/automation/new", { timeout: NAV });
+    await memberPage.goto("/automations/new", { timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toBeVisible({
       timeout: NAV,
     });
 
     // --- ADMIN: create a team, add the member, grant CREATE rights ---------
-    await page.goto("/auth/teams", { timeout: NAV });
+    await page.goto("/settings/access/teams", { timeout: NAV });
     await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible({
       timeout: NAV,
     });
@@ -170,14 +170,14 @@ test("a team with automation-create rights gets the full create flow incl. servi
 
     // --- MEMBER: the full create flow is now available ---------------------
     // The list is reachable (was global-only before).
-    await memberPage.goto("/automation", { timeout: NAV });
+    await memberPage.goto("/automations", { timeout: NAV });
     await expect(
       memberPage.getByRole("heading", { name: "Automations", exact: true }),
     ).toBeVisible({ timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toHaveCount(0);
 
     // The template picker is reachable.
-    await memberPage.goto("/automation/new", { timeout: NAV });
+    await memberPage.goto("/automations/new", { timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toHaveCount(0);
     await expect(
       memberPage.getByRole("heading", { name: "New automation" }),
@@ -239,7 +239,7 @@ test("a team with automation-create rights gets the full create flow incl. servi
     ).toBeVisible({ timeout: NAV });
     await memberPage.waitForURL(
       (url) =>
-        /^\/automation\/[^/]+$/.test(url.pathname) &&
+        /^\/automations\/[^/]+$/.test(url.pathname) &&
         !url.pathname.endsWith("/new") &&
         !url.pathname.endsWith("/blank"),
       { timeout: NAV },

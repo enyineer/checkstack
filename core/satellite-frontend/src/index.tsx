@@ -1,4 +1,4 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
   satelliteRoutes,
   pluginMetadata,
@@ -20,7 +20,7 @@ export default createFrontendPlugin({
       // AND its sidebar entry on manage - otherwise read-only users see the nav
       // item, click it, and immediately hit "Access Denied".
       accessRule: satelliteAccess.satellite.manage,
-      nav: { group: NavGroups.platform, order: 4, icon: Satellite },
+      nav: { icon: Satellite },
     },
   ],
   apis: [],

@@ -38,7 +38,7 @@ const NAV_TIMEOUT = 30_000;
 
 test.describe("status page - announcement block renders on the public bundle (#2)", () => {
   test("create a public announcement", async ({ page }) => {
-    await page.goto("/announcement/manage", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/announcements", { waitUntil: "domcontentloaded" });
     await expect(
       page.getByRole("heading", { name: "Announcement Management" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });

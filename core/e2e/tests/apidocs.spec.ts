@@ -1,7 +1,7 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 
 /**
- * Interactive API docs page (`/api-docs/`). The page fetches the live
+ * Interactive API docs page (`/settings/developer`). The page fetches the live
  * `/api/openapi.json` spec and renders it as an explorer: a version badge, an
  * "Authentication" card, access-type filter buttons, and one collapsible card
  * per endpoint grouped by plugin. These tests guard against the page rendering
@@ -14,7 +14,7 @@ test.describe.configure({ mode: "serial" });
 
 test.describe("API docs", () => {
   test("renders the docs explorer (not blank, not a 404)", async ({ page }) => {
-    await page.goto("/api-docs/", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/developer", { waitUntil: "domcontentloaded" });
 
     // Must not land on the app's catch-all 404.
     await expect(page.locator("body")).not.toContainText("Route not found");
@@ -35,7 +35,7 @@ test.describe("API docs", () => {
   test("renders a version badge and the access filter affordance", async ({
     page,
   }) => {
-    await page.goto("/api-docs/", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/developer", { waitUntil: "domcontentloaded" });
 
     // Version badge is rendered as "v<version>" from spec.info.version.
     await expect(page.getByText(/^v\d/).first()).toBeVisible({
@@ -55,7 +55,7 @@ test.describe("API docs", () => {
   });
 
   test("renders endpoint cards with HTTP method badges", async ({ page }) => {
-    await page.goto("/api-docs/", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/developer", { waitUntil: "domcontentloaded" });
 
     await expect(
       page.getByRole("heading", { name: "Authentication" }),
@@ -77,7 +77,7 @@ test.describe("API docs", () => {
   test("clicking an endpoint expands its detail (fetch example)", async ({
     page,
   }) => {
-    await page.goto("/api-docs/", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/developer", { waitUntil: "domcontentloaded" });
 
     await expect(
       page.getByRole("heading", { name: "Authentication" }),
@@ -104,7 +104,7 @@ test.describe("API docs", () => {
   test("toggling an access filter narrows or widens the endpoint list", async ({
     page,
   }) => {
-    await page.goto("/api-docs/", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/developer", { waitUntil: "domcontentloaded" });
 
     await expect(
       page.getByRole("heading", { name: "Authentication" }),

@@ -26,6 +26,7 @@
     "generate:release-version": "bun run scripts/generate-release-version.ts",
     "generate:release-version:check": "bun run scripts/generate-release-version.ts --check",
     "check:manage-capabilities": "bun run scripts/check-manage-capabilities.ts",
+    "check:ia": "bun run scripts/check-ia-placement.ts",
     "check:ai-exposure": "bun run scripts/check-ai-exposure.ts",
     "check:ai-surface": "bun run scripts/check-ai-surface.ts",
     "build:public-remotes": "bun run scripts/build-public-remotes.ts",

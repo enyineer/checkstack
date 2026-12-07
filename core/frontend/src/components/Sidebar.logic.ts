@@ -1,11 +1,34 @@
-import { isAccessRuleSatisfied, type AccessRule } from "@checkstack/common";
-import type { ManageCapability } from "@checkstack/frontend-api";
+import {
+  IA_LEVEL1,
+  IA_SETTINGS,
+  IA_SETTINGS_SECTIONS,
+  type AccessRule,
+} from "@checkstack/common";
+import {
+  isNavEntryVisible,
+  listedAncestorOf,
+  matchRouteId,
+  type IaTree,
+  type ManageCapability,
+} from "@checkstack/frontend-api";
+
+/**
+ * Sidebar section order, derived from the IA: the level-1 nodes (Home has no
+ * listed children; it is the shell's own top entry), then the settings
+ * sections, then Settings itself (unlisted children of the root).
+ */
+export const IA_GROUP_ORDER: readonly string[] = [
+  ...IA_LEVEL1.map((node) => node.id),
+  ...IA_SETTINGS_SECTIONS.map((section) => section.id),
+  IA_SETTINGS.id,
+];
 
 /**
  * The nav-entry fields the sidebar filtering/grouping reads. Kept structural so
  * this logic is pure and unit-testable without the registry or React.
  */
 export interface NavLike {
+  /** The IA node the entry sits under (`ia.parent`). */
   group: string;
   label: string;
   order: number;
@@ -76,30 +99,17 @@ export function selectNavGroups<R extends { nav?: NavLike }>({
    */
   isInAnyTeam?: boolean;
 }): Array<NavGroupOf<R & { nav: NavLike }>> {
-  const visible = routes.filter((route): route is R & { nav: NavLike } => {
-    const nav = route.nav;
-    if (nav === undefined) return false;
-    const globalOk =
-      nav.accessRule === undefined ||
-      isAccessRuleSatisfied(accessRules, nav.accessRule);
-    // Team-capability fallback: managing the type (or its parent) unlocks the
-    // entry even without the global rule.
-    const cap = nav.manageCapability;
-    const capOk =
-      cap !== undefined &&
-      (manageableTypes.has(cap.objectType) ||
-        (cap.parentType !== undefined && manageableTypes.has(cap.parentType)));
-    if (!globalOk && !capOk) {
-      return false;
-    }
-    if (
-      nav.isVisible !== undefined &&
-      !nav.isVisible({ accessRules, isAuthenticated, isInAnyTeam })
-    ) {
-      return false;
-    }
-    return true;
-  });
+  const visible = routes.filter(
+    (route): route is R & { nav: NavLike } =>
+      route.nav !== undefined &&
+      isNavEntryVisible({
+        nav: route.nav,
+        accessRules,
+        isAuthenticated,
+        isInAnyTeam,
+        manageableTypes,
+      }),
+  );
 
   const byGroup = new Map<string, Array<R & { nav: NavLike }>>();
   for (const route of visible) {
@@ -124,40 +134,36 @@ export function selectNavGroups<R extends { nav?: NavLike }>({
     });
 }
 
-/** Drop a trailing slash (except for the root) so `/incident/` matches `/incident`. */
-function normalizePath(path: string): string {
-  return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
-}
-
 /**
- * The ONE nav path that should be highlighted for `pathname`: the longest nav
- * path that equals it or is a path-segment prefix of it. Longest-match keeps a
- * plugin's section entry (e.g. `/incident/`) highlighted on its sub-pages
- * (`/incident/config`, `/incident/:id`) while a more specific sibling entry
- * (`/ai/memories` vs `/ai/`) wins on its own page. Returns undefined when no
- * entry matches. Pure.
+ * The ONE sidebar entry to highlight for `pathname`, by IA rather than by URL
+ * prefix: match the route the URL renders, then walk its IA ancestors
+ * (`parentRoute` chain) to the nearest LISTED route the user can see. So a
+ * system's health check page highlights Systems, `/health-checks/runs`
+ * highlights Health checks, and a page whose URL shares no prefix with its
+ * entry still highlights it. Returns undefined when the URL matches no route
+ * (e.g. Home, or a legacy URL about to redirect) or no visible ancestor is
+ * listed. Pure.
  */
-export function selectActiveNavPath({
+export function selectActiveNavRouteId({
   pathname,
-  navPaths,
+  routes,
+  tree,
+  visibleNavIds,
 }: {
   pathname: string;
-  navPaths: readonly string[];
+  /** Every registered route (id + absolute path). */
+  routes: readonly { id: string; path: string }[];
+  tree: IaTree;
+  /** Ids of the entries currently rendered in the sidebar. */
+  visibleNavIds: ReadonlySet<string>;
 }): string | undefined {
-  const current = normalizePath(pathname);
-  let best: string | undefined;
-  let bestLength = -1;
-  for (const path of navPaths) {
-    const candidate = normalizePath(path);
-    const matches =
-      current === candidate ||
-      (candidate !== "/" && current.startsWith(`${candidate}/`));
-    if (matches && candidate.length > bestLength) {
-      best = path;
-      bestLength = candidate.length;
-    }
-  }
-  return best;
+  const match = matchRouteId({ pathname, routes });
+  if (match === undefined) return undefined;
+  return listedAncestorOf({
+    tree,
+    routeId: match.routeId,
+    visible: visibleNavIds,
+  });
 }
 
 /**

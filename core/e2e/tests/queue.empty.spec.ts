@@ -20,9 +20,9 @@ const infraTab = (page: Page, name: string): Locator =>
  *
  * The queue has NO route of its own: `core/queue-frontend` contributes a
  * "Queue" tab into the `InfrastructureTabsSlot`, so the admin surface lives
- * inside the Infrastructure Settings shell at `/infrastructure/config`
- * (verified: `infrastructureRoutes` = `createRoutes("infrastructure", { config:
- * "/config" })`, prefixed to `/infrastructure/config`). Queue is the
+ * inside the Infrastructure Settings shell at `/settings/queue-and-cache`
+ * (verified: `infrastructureRoutes.routes.config` is mounted under `/settings`
+ * at `/settings/queue-and-cache`; the old infrastructure config URL redirects). Queue is the
  * lowest-order tab (order 10), so it is the default active tab.
  *
  * The tab stacks two sub-sections (see `QueueInfrastructureTab`):
@@ -48,7 +48,7 @@ const infraTab = (page: Page, name: string): Locator =>
 test.describe.configure({ mode: "serial" });
 
 const NAV_TIMEOUT = 30_000;
-const CONFIG_ROUTE = "/infrastructure/config";
+const CONFIG_ROUTE = "/settings/queue-and-cache";
 
 test.describe("Queue admin area", () => {
   test("opens the Queue runtime panel from the infrastructure shell", async ({

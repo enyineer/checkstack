@@ -4,10 +4,10 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Authenticated E2E for the Script Packages admin area (run as admin).
  *
  * Two settings pages, both gated on dedicated admin permissions:
- *  - `/script-packages/` (nav "Script Packages") - the allowlist + install
+ *  - `/settings/script-packages` (nav "Script Packages") - the allowlist + install
  *    state + advanced registry/storage/audit config. Gated on
  *    `script-packages.manage`.
- *  - `/script-packages/sandbox` (nav "Script Sandbox") - the single global
+ *  - `/settings/script-packages/sandbox` (nav "Script Sandbox") - the single global
  *    script-sandbox policy editor. Gated on `script-sandbox.manage`.
  *
  * Scope deliberately avoids the "Add package" happy path: that flow proxies a
@@ -41,7 +41,7 @@ test.describe("Script Packages settings", () => {
   test("renders the install-state, allowlist and audit cards", async ({
     page,
   }) => {
-    await page.goto("/script-packages/", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/script-packages", { timeout: NAV_TIMEOUT });
 
     // PageLayout renders the page title as an <h2>. The title ("Script
     // packages") differs from the nav label ("Script Packages").
@@ -75,7 +75,7 @@ test.describe("Script Packages settings", () => {
   test("Add is disabled until a name and a valid pinned version are present", async ({
     page,
   }) => {
-    await page.goto("/script-packages/", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/script-packages", { timeout: NAV_TIMEOUT });
 
     const addButton = page.getByRole("button", { name: "Add", exact: true });
     await expect(addButton).toBeVisible({ timeout: NAV_TIMEOUT });
@@ -106,7 +106,7 @@ test.describe("Script Packages settings", () => {
   test("the Advanced section exposes the registry-URL config", async ({
     page,
   }) => {
-    await page.goto("/script-packages/", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/script-packages", { timeout: NAV_TIMEOUT });
 
     // The Advanced card holds a collapsed accordion; open "Registry & storage".
     await expect(
@@ -133,7 +133,7 @@ test.describe("Script Sandbox settings", () => {
   test("renders the global policy editor with its key controls", async ({
     page,
   }) => {
-    await page.goto("/script-packages/sandbox", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/script-packages/sandbox", { timeout: NAV_TIMEOUT });
 
     // PageLayout renders the page title ("Script sandbox") as an <h2>.
     await expect(
@@ -166,7 +166,7 @@ test.describe("Script Sandbox settings", () => {
   test("switching network mode to allowlist reveals the destinations field", async ({
     page,
   }) => {
-    await page.goto("/script-packages/sandbox", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/script-packages/sandbox", { timeout: NAV_TIMEOUT });
 
     // The allowlist textarea is only rendered when mode === "allowlist".
     const allowList = page.getByLabel(
@@ -187,7 +187,7 @@ test.describe("Script Sandbox settings", () => {
   test("saving the policy surfaces the success confirmation", async ({
     page,
   }) => {
-    await page.goto("/script-packages/sandbox", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/script-packages/sandbox", { timeout: NAV_TIMEOUT });
 
     await expect(
       page.getByRole("heading", { name: "Script sandbox", level: 2 }),

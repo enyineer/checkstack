@@ -1,4 +1,8 @@
-import { qualifyResourceType, type AccessRule } from "@checkstack/common";
+import {
+  qualifyResourceType,
+  routeFullPath,
+  type AccessRule,
+} from "@checkstack/common";
 import type { FrontendPlugin, ManageCapability, PluginRoute } from "./plugin";
 
 /**
@@ -134,7 +138,7 @@ function auditRoute({
   route: PluginRoute;
   teamScopableTypes: ReadonlySet<string>;
 }): CapabilityGap[] {
-  const routePath = route.route.path;
+  const routePath = routeFullPath(route.route);
   const gaps = auditGate({
     pluginId,
     routePath,

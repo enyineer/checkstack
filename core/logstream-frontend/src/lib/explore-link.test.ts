@@ -8,7 +8,7 @@ import {
 describe("buildExploreHref", () => {
   it("targets the stream detail route with the explore tab and trace id", () => {
     expect(buildExploreHref({ streamId: "s1", traceId: "abc123" })).toBe(
-      "/logstream/s1?tab=explore&traceId=abc123",
+      "/signals/logs/streams/s1?tab=explore&traceId=abc123",
     );
   });
 

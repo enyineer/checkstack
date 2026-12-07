@@ -3,10 +3,10 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 /**
  * Authenticated E2E coverage for the SLO app area.
  *
- * Routes under test (the SLO plugin mounts every route under `/slo`):
- *   - `/slo/`        overview dashboard
- *   - `/slo/config`  manage objectives (create / edit / delete)
- *   - `/slo/:id`     objective detail
+ * Routes under test (the SLO plugin mounts every route under `/slos`):
+ *   - `/slos`        overview dashboard
+ *   - `/slos/config`  manage objectives (create / edit / delete)
+ *   - `/slos/:id`     objective detail
  *
  * Boot-once variant: the backend boots and the DB is reset ONCE, then all
  * specs run in PARALLEL against that single shared DB. The DB is therefore
@@ -28,7 +28,7 @@ test.describe("SLOs", () => {
     page,
   }) => {
     // --- Seed a system via the catalog UI (SLOs target a system) ----------
-    await page.goto("/catalog/config", { waitUntil: "domcontentloaded" });
+    await page.goto("/systems/config", { waitUntil: "domcontentloaded" });
     await expect(
       page.getByRole("heading", { name: "Catalog Management" }),
     ).toBeVisible({ timeout: 30_000 });
@@ -51,7 +51,7 @@ test.describe("SLOs", () => {
     await expect(systemDialog).toBeHidden({ timeout: 30_000 });
 
     // --- Open the SLO editor on the config page ---------------------------
-    await page.goto("/slo/config", { waitUntil: "domcontentloaded" });
+    await page.goto("/slos/config", { waitUntil: "domcontentloaded" });
     await expect(
       page.getByRole("heading", { name: "SLO Management" }),
     ).toBeVisible({ timeout: 30_000 });
@@ -132,7 +132,7 @@ test.describe("SLOs", () => {
   test("overview lists the created SLO and links to its detail page", async ({
     page,
   }) => {
-    await page.goto("/slo/", { waitUntil: "domcontentloaded" });
+    await page.goto("/slos", { waitUntil: "domcontentloaded" });
 
     await expect(
       page.getByRole("heading", { name: "SLO Dashboard" }),

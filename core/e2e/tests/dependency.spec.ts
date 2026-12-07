@@ -13,9 +13,9 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * verify chain).
  *
  * Routes under test:
- *   - /dependency/map            (interactive topology graph)
- *   - /catalog/config            (system creation)
- *   - /catalog/system/:systemId  (the "Manage dependencies" dialog hosting the
+ *   - /systems/map            (interactive topology graph)
+ *   - /systems/config            (system creation)
+ *   - /systems/:systemId  (the "Manage dependencies" dialog hosting the
  *                                 dependency editor slot)
  *
  * Source of selectors:
@@ -55,7 +55,7 @@ async function createSystem({
   page: import("@playwright/test").Page;
   name: string;
 }): Promise<void> {
-  await page.goto("/catalog/config");
+  await page.goto("/systems/config");
   await expect(
     page.getByRole("heading", { name: "Catalog Management" }),
   ).toBeVisible({ timeout: 30_000 });
@@ -85,7 +85,7 @@ test.describe("dependency map", () => {
   test("renders the map page with its instructional header and graph toolbar", async ({
     page,
   }) => {
-    await page.goto("/dependency/map");
+    await page.goto("/systems/map");
 
     // Page chrome always renders regardless of how many systems exist.
     await expect(
@@ -122,7 +122,7 @@ test.describe("dependency map", () => {
     // when the Edit System dialog was slimmed down). Reach the detail page
     // through the slimmed editor's wayfinding link - the real user path from
     // the management table.
-    await page.goto("/catalog/config");
+    await page.goto("/systems/config");
     await expect(
       page.getByRole("heading", { name: "Catalog Management" }),
     ).toBeVisible({ timeout: 30_000 });
@@ -137,7 +137,7 @@ test.describe("dependency map", () => {
     // The slimmed editor links to the detail page for the living data
     // (contacts, links, dependencies, team access); it closes the dialog.
     await editDialog.getByRole("link", { name: "system page" }).click();
-    await expect(page).toHaveURL(/\/catalog\/system\//, { timeout: 30_000 });
+    await expect(page).toHaveURL(/\/systems\/(?!config|map)/, { timeout: 30_000 });
     await expect(
       page.getByRole("heading", { name: SOURCE_SYSTEM }),
     ).toBeVisible({ timeout: 30_000 });
@@ -175,7 +175,7 @@ test.describe("dependency map", () => {
     // The map now shows BOTH of our namespaced systems as graph nodes. The
     // shared DB may also contain systems created by other parallel specs, so
     // we only assert that OUR systems are present (never a global count).
-    await page.goto("/dependency/map");
+    await page.goto("/systems/map");
     await expect(
       page.getByRole("heading", { name: "Dependency Map" }),
     ).toBeVisible({ timeout: 30_000 });
@@ -239,7 +239,7 @@ test.describe("dependency map", () => {
 
       // The member reaches the map (map read is a default rule) and sees the
       // system nodes created by the previous test.
-      await memberPage.goto("/dependency/map");
+      await memberPage.goto("/systems/map");
       await expect(
         memberPage.getByRole("heading", { name: "Dependency Map" }),
       ).toBeVisible({ timeout: 30_000 });

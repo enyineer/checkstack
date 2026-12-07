@@ -196,8 +196,8 @@ const HealthCheckHistoryDetailPageContent = () => {
     (nextRunId: string) => {
       navigate(
         resolveRoute(healthcheckRoutes.routes.historyRun, {
-          systemId,
-          configurationId,
+          systemId: systemId ?? "",
+          configurationId: configurationId ?? "",
           runId: nextRunId,
         }),
       );
@@ -209,8 +209,8 @@ const HealthCheckHistoryDetailPageContent = () => {
   const dismissHighlightedRun = () => {
     navigate(
       resolveRoute(healthcheckRoutes.routes.historyDetail, {
-        systemId,
-        configurationId,
+        systemId: systemId ?? "",
+        configurationId: configurationId ?? "",
       }),
       { replace: true },
     );

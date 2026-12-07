@@ -1,6 +1,5 @@
 import {
   HomePageSlot,
-  NavGroups,
   createFrontendPlugin,
   createSlotExtension,
 } from "@checkstack/frontend-api";
@@ -23,7 +22,7 @@ export default createFrontendPlugin({
       title: "Dashboards",
       // Read-gated (default rule); creating is gated per system in the page.
       accessRule: dashboardsAccess.dashboard.read,
-      nav: { group: NavGroups.monitoring, order: 4, icon: LayoutDashboard },
+      nav: { icon: LayoutDashboard },
     },
     {
       route: dashboardsRoutes.routes.view,
@@ -38,7 +37,7 @@ export default createFrontendPlugin({
       load: () =>
         import("./pages/PublicDashboardPage").then((m) => ({ default: m.PublicDashboardPage })),
       title: "Dashboard",
-      standalone: true,
+      chrome: "none",
     },
   ],
   apis: [],

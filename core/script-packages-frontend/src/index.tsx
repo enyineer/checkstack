@@ -1,4 +1,4 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
   scriptPackagesRoutes,
   scriptPackagesAccess,
@@ -11,10 +11,10 @@ import { Package, ShieldCheck } from "lucide-react";
  * Frontend plugin for script-package management.
  *
  * Routes:
- *  - `/script-packages/` -> the admin settings page (allowlist,
+ *  - `/settings/script-packages` -> the admin settings page (allowlist,
  *    registry/storage summary, install state + size, satellite sync). Gated
  *    on `script-packages.manage`.
- *  - `/script-packages/sandbox` -> the global script-sandbox policy editor,
+ *  - `/settings/script-packages/sandbox` -> the global script-sandbox policy editor,
  *    gated on the dedicated admin `script-sandbox.manage` permission.
  *
  * The `useScriptPackageTypeAcquisition()` hook (exported below) gives editor
@@ -34,10 +34,7 @@ export default createFrontendPlugin({
       title: "Script packages",
       accessRule: scriptPackagesAccess.manage,
       nav: {
-        group: NavGroups.developer,
-        order: 0,
         icon: Package,
-        label: "Script Packages",
       },
     },
     {
@@ -49,10 +46,7 @@ export default createFrontendPlugin({
       title: "Script sandbox",
       accessRule: scriptSandboxAccess.manage,
       nav: {
-        group: NavGroups.developer,
-        order: 1,
         icon: ShieldCheck,
-        label: "Script Sandbox",
       },
     },
   ],

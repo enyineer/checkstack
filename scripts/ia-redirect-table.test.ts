@@ -1,0 +1,259 @@
+/**
+ * The whole old -> new URL table (Porcelain IA, plan section 2.14 with the
+ * P3 interim targets). Built from the REAL `*-common` route definitions, so a
+ * change to a mount, a path or a `legacy` entry that breaks an old URL fails
+ * here. Old URLs live forever in stored notification links and bookmarks:
+ * never delete a row, only change its target deliberately.
+ */
+import { describe, expect, it } from "bun:test";
+import type { PluginRoutes, RouteDefinition } from "../core/common/src/index.ts";
+import {
+  buildRedirectRules,
+  resolveRedirect,
+} from "../core/frontend-api/src/legacy-redirects.ts";
+import { matchRouteId } from "../core/frontend-api/src/route-match.ts";
+import { aboutRoutes } from "../core/about-common/src/routes.ts";
+import { aiRoutes } from "../core/ai-common/src/routes.ts";
+import { announcementRoutes } from "../core/announcement-common/src/routes.ts";
+import { apiDocsRoutes } from "../core/api-docs-common/src/routes.ts";
+import { authRoutes } from "../core/auth-common/src/routes.ts";
+import { automationRoutes } from "../core/automation-common/src/routes.ts";
+import { catalogRoutes } from "../core/catalog-common/src/routes.ts";
+import { dashboardsRoutes } from "../core/dashboards-common/src/routes.ts";
+import { dependencyRoutes } from "../core/dependency-common/src/routes.ts";
+import { gitopsRoutes } from "../core/gitops-common/src/routes.ts";
+import { healthcheckRoutes } from "../core/healthcheck-common/src/routes.ts";
+import { incidentRoutes } from "../core/incident-common/src/routes.ts";
+import { infrastructureRoutes } from "../core/infrastructure-common/src/routes.ts";
+import { integrationRoutes } from "../core/integration-common/src/routes.ts";
+import { logstreamRoutes } from "../core/logstream-common/src/routes.ts";
+import { maintenanceRoutes } from "../core/maintenance-common/src/routes.ts";
+import { metricstreamRoutes } from "../core/metricstream-common/src/routes.ts";
+import { notificationRoutes } from "../core/notification-common/src/routes.ts";
+import { pluginManagerRoutes } from "../core/pluginmanager-common/src/routes.ts";
+import { satelliteRoutes } from "../core/satellite-common/src/routes.ts";
+import { scriptPackagesRoutes } from "../core/script-packages-common/src/routes.ts";
+import { secretsRoutes } from "../core/secrets-common/src/routes.ts";
+import { sloRoutes } from "../core/slo-common/src/routes.ts";
+import {
+  statusPageRoutes,
+  statusPublicRoutes,
+} from "../core/status-page-common/src/routes.ts";
+import { telemetryRoutes } from "../core/telemetry-common/src/routes.ts";
+import { tracestreamRoutes } from "../core/tracestream-common/src/routes.ts";
+
+const ALL: PluginRoutes[] = [
+  aboutRoutes,
+  aiRoutes,
+  announcementRoutes,
+  apiDocsRoutes,
+  authRoutes,
+  automationRoutes,
+  catalogRoutes,
+  dashboardsRoutes,
+  dependencyRoutes,
+  gitopsRoutes,
+  healthcheckRoutes,
+  incidentRoutes,
+  infrastructureRoutes,
+  integrationRoutes,
+  logstreamRoutes,
+  maintenanceRoutes,
+  metricstreamRoutes,
+  notificationRoutes,
+  pluginManagerRoutes,
+  satelliteRoutes,
+  scriptPackagesRoutes,
+  secretsRoutes,
+  sloRoutes,
+  statusPageRoutes,
+  statusPublicRoutes,
+  telemetryRoutes,
+  tracestreamRoutes,
+];
+
+const routes: RouteDefinition[] = ALL.flatMap((group) =>
+  Object.values(group.routes),
+);
+const rules = buildRedirectRules({
+  routes: routes.map((route) => ({
+    id: route.id,
+    pluginId: route.pluginId,
+    path: route.fullPath,
+    legacy: route.legacy,
+  })),
+});
+const canonicalPaths = routes.map((route) => route.fullPath);
+const matchable = routes.map((route) => ({ id: route.id, path: route.fullPath }));
+
+/** Resolve an old URL (path + optional query) the way the shell does. */
+function follow(url: string): string | undefined {
+  const [pathname, query = ""] = url.split("?");
+  return resolveRedirect({
+    pathname,
+    search: query === "" ? "" : `?${query}`,
+    rules,
+    canonicalPaths,
+  });
+}
+
+/** [old URL, new URL] - every old route of the pre-IA app. */
+const TABLE: ReadonlyArray<readonly [string, string]> = [
+  ["/about/", "/settings/about"],
+  ["/ai/chat", "/assistant"],
+  ["/ai/memories", "/automations/assistant/memory"],
+  ["/ai/skills", "/automations/assistant/skills"],
+  ["/announcement/manage", "/settings/announcements"],
+  ["/api-docs/", "/settings/developer"],
+  // Interim (P3): the auth settings page is split into access / sign-in later;
+  // until then the whole page moves and keeps its `?tab=`.
+  ["/auth/settings", "/settings/access"],
+  ["/auth/settings?tab=roles", "/settings/access?tab=roles"],
+  ["/auth/settings?tab=strategies", "/settings/access?tab=strategies"],
+  ["/auth/teams?team=t1", "/settings/access/teams?team=t1"],
+  ["/auth/profile", "/settings/profile"],
+  ["/auth/change-password", "/settings/profile/password"],
+  ["/automation/", "/automations"],
+  ["/automation/new", "/automations/new"],
+  ["/automation/new/blank?template=x", "/automations/new/blank?template=x"],
+  ["/automation/playground", "/automations/playground"],
+  ["/automation/a1", "/automations/a1"],
+  ["/automation/a1/runs", "/automations/a1/runs"],
+  ["/automation/a1/runs/r1", "/automations/a1/runs/r1"],
+  ["/catalog/", "/systems"],
+  // Interim (P3): management stays its own page until it merges into /systems.
+  ["/catalog/config", "/systems/config"],
+  ["/catalog/config?tab=groups", "/systems/config?tab=groups"],
+  ["/catalog/config?action=create", "/systems/config?action=create"],
+  ["/catalog/system/s1", "/systems/s1"],
+  ["/dependency/map", "/systems/map"],
+  ["/dependency/system/s1", "/systems/s1"],
+  ["/gitops/", "/settings/gitops"],
+  ["/gitops/providers", "/settings/gitops"],
+  ["/gitops/secrets", "/settings/gitops"],
+  ["/gitops/status", "/settings/gitops"],
+  ["/gitops/kinds", "/settings/kind-registry"],
+  ["/healthcheck/config?action=create", "/health-checks?action=create"],
+  [
+    "/healthcheck/config/create?strategy=http&systemId=s1",
+    "/health-checks/new?strategy=http&systemId=s1",
+  ],
+  ["/healthcheck/config/c1/edit", "/health-checks/c1"],
+  ["/healthcheck/history", "/health-checks/runs"],
+  ["/healthcheck/history/s1/c1", "/systems/s1/health-checks/c1"],
+  ["/healthcheck/history/s1/c1/r1", "/systems/s1/health-checks/c1/runs/r1"],
+  ["/incident/", "/incidents"],
+  // Interim (P3): the manage page keeps its query (`systemId`, `action`).
+  [
+    "/incident/config?action=create&systemId=s1",
+    "/incidents/config?action=create&systemId=s1",
+  ],
+  ["/incident/i1?from=s1", "/incidents/i1?from=s1"],
+  ["/incident/system/s1/incidents", "/systems/s1/incidents"],
+  ["/infrastructure/config?tab=cache", "/settings/queue-and-cache?tab=cache"],
+  ["/integration/", "/settings/integrations"],
+  ["/integration/connections/jira", "/settings/integrations/jira"],
+  ["/logstream/", "/signals/logs/streams"],
+  ["/logstream/l1?tab=explore", "/signals/logs/streams/l1?tab=explore"],
+  // Interim (P3): its own system sub-page until the Incidents tab gains a
+  // maintenance filter.
+  ["/maintenance/system/s1/history", "/systems/s1/maintenance"],
+  ["/metricstream/", "/signals/metrics/streams"],
+  ["/metricstream/m1", "/signals/metrics/streams/m1"],
+  ["/notification/", "/notifications"],
+  ["/notification/settings", "/settings/notifications"],
+  ["/notification/settings?linked=slack", "/settings/notifications?linked=slack"],
+  ["/notification/subscriptions", "/settings/notifications/subscriptions"],
+  ["/notification/delivery-attempts", "/settings/notification-routing/attempts"],
+  ["/pluginmanager/", "/settings/plugins"],
+  ["/pluginmanager/install", "/settings/plugins/install"],
+  ["/pluginmanager/events", "/settings/plugins/events"],
+  ["/satellite/", "/settings/satellites"],
+  ["/script-packages/", "/settings/script-packages"],
+  ["/script-packages/sandbox", "/settings/script-packages/sandbox"],
+  ["/secrets/", "/settings/secrets"],
+  ["/slo/", "/slos"],
+  ["/slo/config?action=create", "/slos/config?action=create"],
+  ["/slo/config/o1", "/slos/o1"],
+  ["/slo/o1", "/slos/o1"],
+  ["/statuspage/", "/status-pages"],
+  ["/statuspage/p1", "/status-pages/p1"],
+  ["/telemetry/sources", "/settings/telemetry-sources"],
+  ["/tracestream/", "/signals/traces/streams"],
+  [
+    "/tracestream/t1?tab=traces&trace=x&service=y",
+    "/signals/traces/streams/t1?tab=traces&trace=x&service=y",
+  ],
+];
+
+/** URLs that must NOT move (public pages, sign-in flows, unchanged paths). */
+const UNCHANGED: readonly string[] = [
+  "/auth/login",
+  "/auth/register",
+  "/auth/error",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+  "/auth/onboarding",
+  "/auth/oauth-consent",
+  "/dashboards",
+  "/dashboards/d1",
+  "/dashboards/public/d1",
+  "/maintenance",
+  "/maintenance/config",
+  "/maintenance/m1",
+  "/statuspage/view/acme",
+  "/statuspage/view/acme/incident/i1",
+  "/statuspage/view/acme/maintenance/m1",
+];
+
+describe("old URL redirect table", () => {
+  it.each(TABLE)("%s -> %s", (oldUrl, newUrl) => {
+    expect(follow(oldUrl)).toBe(newUrl);
+    // The target is a live canonical page.
+    expect(
+      matchRouteId({ pathname: newUrl.split("?")[0], routes: matchable }),
+    ).toBeDefined();
+  });
+
+  it.each(UNCHANGED)("%s stays a live page and never redirects", (url) => {
+    expect(follow(url)).toBeUndefined();
+    expect(matchRouteId({ pathname: url, routes: matchable })).toBeDefined();
+  });
+
+  it("covers every declared legacy path", () => {
+    const covered = new Set(
+      TABLE.map(([oldUrl]) => oldUrl.split("?")[0].replace(/\/$/, "")),
+    );
+    const uncovered = routes
+      .flatMap((route) => route.legacy ?? [])
+      .filter((legacy) => {
+        // A legacy pattern is covered when some table row matches it.
+        const pattern = legacy.replace(/\/$/, "");
+        return ![...covered].some(
+          (url) =>
+            url.split("/").length === pattern.split("/").length &&
+            pattern
+              .split("/")
+              .every(
+                (segment, index) =>
+                  segment.startsWith(":") || segment === url.split("/")[index],
+              ),
+        );
+      });
+    expect(uncovered).toEqual([]);
+  });
+
+  it("every legacy target resolves to a live page", () => {
+    for (const route of routes) {
+      for (const legacy of route.legacy ?? []) {
+        const sample = legacy.replaceAll(/:[^/]+/g, "x1");
+        const target = follow(sample);
+        expect(target).toBeDefined();
+        expect(
+          matchRouteId({ pathname: target!.split("?")[0], routes: matchable })
+            ?.routeId,
+        ).toBe(route.id);
+      }
+    }
+  });
+});

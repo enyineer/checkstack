@@ -114,7 +114,7 @@ async function postUpdate({
 
 test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
   test("create the prerequisite system + resolve its id", async ({ page }) => {
-    await page.goto("/catalog/config", { waitUntil: "commit" });
+    await page.goto("/systems/config", { waitUntil: "commit" });
     await expect(
       page.getByRole("heading", { name: "Catalog Management" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
@@ -129,7 +129,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     // parallel workers against the one shared backend.
     await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
 
-    await page.goto("/catalog/", { waitUntil: "commit" });
+    await page.goto("/systems", { waitUntil: "commit" });
     const groupHeaders = page.getByRole("button", { name: /\d+ systems?$/ });
     await expect(groupHeaders.first()).toBeVisible({ timeout: NAV_TIMEOUT });
     const headerCount = await groupHeaders.count();
@@ -142,14 +142,14 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     const systemLink = page.getByRole("link").filter({ hasText: SYSTEM_NAME });
     await expect(systemLink).toBeVisible({ timeout: NAV_TIMEOUT });
     const href = await systemLink.getAttribute("href");
-    systemId = href?.match(/\/catalog\/system\/([^/?#]+)/)?.[1] ?? "";
+    systemId = href?.match(/\/systems\/(?!config|map)([^/?#]+)/)?.[1] ?? "";
     expect(systemId).not.toBe("");
   });
 
   test("create an incident (markdown description) and post two public updates", async ({
     page,
   }) => {
-    await page.goto("/incident/config", { waitUntil: "commit" });
+    await page.goto("/incidents/config", { waitUntil: "commit" });
     await page
       .getByRole("button", { name: "Report Incident", exact: true })
       .click();
@@ -167,7 +167,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
 
     // Open the incident detail via its system history, then post two updates.
-    await page.goto(`/incident/system/${systemId}/incidents`, {
+    await page.goto(`/systems/${systemId}/incidents`, {
       waitUntil: "commit",
     });
     await page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }).click();
@@ -203,7 +203,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
       date: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
     await dialog.getByRole("button", { name: "Create" }).click();
-    await page.goto(`/maintenance/system/${systemId}/history`, {
+    await page.goto(`/systems/${systemId}/maintenance`, {
       waitUntil: "commit",
     });
     await page.getByRole("row", { name: new RegExp(WINDOW_TITLE) }).click();
@@ -332,7 +332,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
   test("create a maintenance on a system this page does NOT publish", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { waitUntil: "commit" });
+    await page.goto("/systems/config", { waitUntil: "commit" });
     await expect(
       page.getByRole("heading", { name: "Catalog Management" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
@@ -368,7 +368,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
   });
 
   test("post incident updates mentioning each window", async ({ page }) => {
-    await page.goto(`/incident/system/${systemId}/incidents`, {
+    await page.goto(`/systems/${systemId}/incidents`, {
       waitUntil: "commit",
     });
     await page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }).click();

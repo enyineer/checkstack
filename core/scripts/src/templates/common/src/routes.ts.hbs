@@ -1,6 +1,22 @@
-import { createRoutes } from "@checkstack/common"; /** * Route
-definitions for the
-{{pluginBaseName}}
-plugin. * Use these for type-safe route generation with resolveRoute(). */
-export const
-{{pluginNameCamel}}Routes = createRoutes("{{pluginBaseName}}", { home: "/", });
+import { createRoutes, IaNodes } from "@checkstack/common";
+
+/**
+ * Route definitions for the {{pluginBaseName}} plugin.
+ * Use these for type-safe route generation with resolveRoute().
+ *
+ * Every route declares its place in the app's information architecture
+ * (`ia`): a listed page under one of the `IaNodes`, a child page of another
+ * route (`parentRoute`), or an exempt public / sign-in page. The sidebar,
+ * breadcrumbs and the command palette are derived from it, and
+ * `bun run check:ia` fails CI on a route without it. Routes mount at
+ * `/{{pluginBaseName}}`; only core plugins may mount at a flat noun.
+ */
+export const {{pluginNameCamel}}Routes = createRoutes("{{pluginBaseName}}", {
+  home: {
+    path: "/",
+    ia: {
+      parent: IaNodes.settingsPlatform,
+      label: "{{pluginNamePascal}}",
+    },
+  },
+});

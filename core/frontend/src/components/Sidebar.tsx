@@ -1,17 +1,21 @@
 import React, { useMemo, useState } from "react";
 import { NavLink, useLocation } from "react-router";
-import {
-  pluginRegistry,
-  NAV_GROUP_ORDER,
-  NAV_GROUPS_COLLAPSED_BY_DEFAULT,
-} from "@checkstack/frontend-api";
+import { pluginRegistry, type AppRoute } from "@checkstack/frontend-api";
 import { useAccessRules, useManageableTypes } from "@checkstack/auth-frontend";
 import { openSearchPalette } from "@checkstack/command-frontend";
-import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import {
+  APP_DOC_SLUGS,
+  IA_LEVEL1,
+  IaNodes,
+  docsPath,
+  iaNodeLabel,
+  isIaNodeId,
+} from "@checkstack/common";
+import {
+  IA_GROUP_ORDER,
   isGroupCollapsed,
   parseGroupCollapseOverrides,
-  selectActiveNavPath,
+  selectActiveNavRouteId,
   selectNavGroups,
   type GroupCollapseOverrides,
 } from "./Sidebar.logic";
@@ -34,16 +38,30 @@ import {
 
 /**
  * Persisted per-group collapse choices (`{ [group]: collapsed }`). Versioned key:
- * the earlier array-of-collapsed-groups format referred to the old section
- * names, so it is intentionally not migrated.
+ * groups are now IA node ids; the earlier formats referred to the old section
+ * names, so they are intentionally not migrated.
  */
-const GROUP_STATE_KEY = "checkstack.sidebar.groupState.v2";
+const GROUP_STATE_KEY = "checkstack.sidebar.groupState.v3";
 
-const COLLAPSED_BY_DEFAULT: ReadonlySet<string> = new Set(
-  NAV_GROUPS_COLLAPSED_BY_DEFAULT,
-);
+/**
+ * Admin-only sections start collapsed until the user expands them, so the
+ * everyday sections are what a first-time user sees. A collapsed section still
+ * expands automatically while one of its pages is open.
+ */
+const COLLAPSED_BY_DEFAULT: ReadonlySet<string> = new Set([
+  IaNodes.settingsPlatform,
+]);
 
-type AppRoute = ReturnType<typeof pluginRegistry.getAllRoutes>[number];
+/** Heading of a sidebar group: the IA node's label ("Settings: Platform"). */
+function groupLabel(group: string): string {
+  if (!isIaNodeId(group)) return group;
+  const label = iaNodeLabel(group);
+  return group.startsWith(`${IaNodes.settings}.`) ? `Settings: ${label}` : label;
+}
+
+const HOME_LABEL =
+  IA_LEVEL1.find((node) => node.id === IaNodes.home)?.label ?? "Home";
+
 type NavRoute = AppRoute & { nav: NonNullable<AppRoute["nav"]> };
 
 interface NavGroup {
@@ -61,8 +79,8 @@ function useNavGroups(): NavGroup[] {
   // whose team can create/manage the type. Global-rule users don't need it.
   const { types: manageableTypeList } = useManageableTypes();
 
-  // getAllRoutes() is recomputed from the registry; plugin load/unload triggers
-  // an App re-render so this stays current. Cheap O(routes) work.
+  // getAllRoutes() is memoized per registry version; plugin load/unload
+  // triggers an App re-render so this stays current.
   const routes = pluginRegistry.getAllRoutes();
 
   // Pure filtering/grouping (unit-tested in Sidebar.logic.test.ts): access +
@@ -73,7 +91,7 @@ function useNavGroups(): NavGroup[] {
         routes,
         accessRules,
         isAuthenticated,
-        groupOrder: NAV_GROUP_ORDER,
+        groupOrder: IA_GROUP_ORDER,
         manageableTypes: new Set(manageableTypeList),
         isInAnyTeam,
       }) as NavGroup[],
@@ -110,15 +128,15 @@ function navItemClass(isActive: boolean): string {
 
 interface NavLeafProps {
   route: NavRoute;
-  /** The single highlighted nav path (longest match), see Sidebar.logic. */
-  activePath: string | undefined;
+  /** The single highlighted entry's route id (by IA), see Sidebar.logic. */
+  activeId: string | undefined;
   onNavigate?: () => void;
 }
 
 /** A single in-app nav link. Shared by flat groups and grouped sections. */
-function NavLeaf({ route, activePath, onNavigate }: NavLeafProps): React.ReactElement {
+function NavLeaf({ route, activeId, onNavigate }: NavLeafProps): React.ReactElement {
   const Icon = route.nav.icon;
-  const active = route.path === activePath;
+  const active = route.id === activeId;
   return (
     <NavLink
       to={route.path}
@@ -126,7 +144,11 @@ function NavLeaf({ route, activePath, onNavigate }: NavLeafProps): React.ReactEl
       aria-current={active ? "page" : undefined}
       onClick={onNavigate}
     >
-      <Icon className="h-4 w-4 shrink-0" />
+      {Icon ? (
+        <Icon className="h-4 w-4 shrink-0" />
+      ) : (
+        <span className="h-4 w-4 shrink-0" aria-hidden="true" />
+      )}
       <span className="truncate">{route.nav.label}</span>
     </NavLink>
   );
@@ -148,22 +170,29 @@ function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactEleme
   const groups = useNavGroups();
   const location = useLocation();
 
-  // Exactly one entry is highlighted: the longest nav path matching the URL,
-  // so a section entry (e.g. Incidents) stays active on its sub-pages.
-  const activePath = useMemo(
+  // Exactly one entry is highlighted, chosen by IA: the URL's route, then its
+  // nearest listed ancestor, so a section entry stays active on its child
+  // pages even when their URLs live elsewhere (e.g. a system's health check).
+  const allRoutes = pluginRegistry.getAllRoutes();
+  const iaTree = pluginRegistry.getIaTree();
+  const activeId = useMemo(
     () =>
-      selectActiveNavPath({
+      selectActiveNavRouteId({
         pathname: location.pathname,
-        navPaths: groups.flatMap((g) => g.items.map((route) => route.path)),
+        routes: allRoutes,
+        tree: iaTree,
+        visibleNavIds: new Set(
+          groups.flatMap((g) => g.items.map((route) => route.id)),
+        ),
       }),
-    [groups, location.pathname],
+    [groups, allRoutes, iaTree, location.pathname],
   );
 
   const activeGroup = useMemo(
     () =>
-      groups.find((g) => g.items.some((route) => route.path === activePath))
+      groups.find((g) => g.items.some((route) => route.id === activeId))
         ?.group,
-    [groups, activePath],
+    [groups, activeId],
   );
 
   // The mobile drawer remounts on each open; seeding its state without an
@@ -204,7 +233,7 @@ function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactEleme
   };
 
   // Offer "expand all" only when the user has EXPLICITLY collapsed a headed
-  // group. Groups collapsed by default (Platform / Developer) are the intended
+  // group. Groups collapsed by default (Settings: Platform) are the intended
   // resting state, not something to recover from, so they don't trigger it -
   // otherwise the button would be permanent chrome.
   const hasCollapsedGroup = groups.some(
@@ -228,10 +257,10 @@ function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactEleme
         </button>
       )}
 
-      {/* Dashboard / home is the one entry the shell owns (route "/"). */}
+      {/* Home is the one entry the shell owns (route "/"). */}
       <NavLink to="/" end className={({ isActive }) => navItemClass(isActive)} onClick={onNavigate}>
         <LayoutDashboard className="h-4 w-4 shrink-0" />
-        <span className="truncate">Dashboard</span>
+        <span className="truncate">{HOME_LABEL}</span>
       </NavLink>
 
       {hasCollapsedGroup && (
@@ -252,9 +281,9 @@ function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactEleme
             <div key={group} className="mt-1 flex flex-col gap-0.5">
               {items.map((route) => (
                 <NavLeaf
-                  key={route.path}
+                  key={route.id}
                   route={route}
-                  activePath={activePath}
+                  activeId={activeId}
                   onNavigate={onNavigate}
                 />
               ))}
@@ -271,7 +300,7 @@ function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactEleme
               aria-expanded={!isCollapsed}
               className="flex w-full items-center justify-between px-3 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70 hover:text-muted-foreground"
             >
-              <span className="truncate">{group}</span>
+              <span className="truncate">{groupLabel(group)}</span>
               <ChevronDown
                 className={cn(
                   "h-3.5 w-3.5 shrink-0",
@@ -285,9 +314,9 @@ function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactEleme
               <div className="mt-1 flex flex-col gap-0.5">
                 {items.map((route) => (
                   <NavLeaf
-                    key={route.path}
+                    key={route.id}
                     route={route}
-                    activePath={activePath}
+                    activeId={activeId}
                     onNavigate={onNavigate}
                   />
                 ))}

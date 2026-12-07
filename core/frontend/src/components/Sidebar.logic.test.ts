@@ -1,9 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { resourceType, type AccessRule } from "@checkstack/common";
 import {
+  IaNodes,
+  resourceType,
+  type AccessRule,
+  type IaPlacement,
+} from "@checkstack/common";
+import { buildIaTree } from "@checkstack/frontend-api";
+import {
+  IA_GROUP_ORDER,
   isGroupCollapsed,
   parseGroupCollapseOverrides,
-  selectActiveNavPath,
+  selectActiveNavRouteId,
   selectNavGroups,
   type NavLike,
 } from "./Sidebar.logic";
@@ -255,39 +262,110 @@ describe("selectNavGroups", () => {
   });
 });
 
-describe("selectActiveNavPath", () => {
-  const navPaths = ["/incident/", "/slo/", "/ai/", "/ai/memories", "/healthcheck/config"];
+describe("selectActiveNavRouteId", () => {
+  const routes: { id: string; path: string; ia: IaPlacement }[] = [
+    {
+      id: "catalog.home",
+      path: "/systems",
+      ia: { parent: IaNodes.systems, label: "Systems" },
+    },
+    {
+      id: "catalog.config",
+      path: "/systems/config",
+      ia: { parentRoute: "catalog.home", label: "Manage systems" },
+    },
+    {
+      id: "catalog.systemDetail",
+      path: "/systems/:systemId",
+      ia: { parentRoute: "catalog.home", label: "System" },
+    },
+    {
+      id: "dependency.map",
+      path: "/systems/map",
+      ia: { parent: IaNodes.systems, label: "Dependency map" },
+    },
+    {
+      id: "healthcheck.config",
+      path: "/health-checks",
+      ia: { parent: IaNodes.monitors, label: "Health checks" },
+    },
+    {
+      id: "healthcheck.history",
+      path: "/health-checks/runs",
+      ia: { parentRoute: "healthcheck.config", label: "Runs" },
+    },
+    {
+      id: "healthcheck.historyDetail",
+      path: "/systems/:systemId/health-checks/:configurationId",
+      ia: { parentRoute: "catalog.systemDetail", label: "Health check" },
+    },
+    {
+      id: "notification.home",
+      path: "/notifications",
+      ia: {
+        parent: IaNodes.settingsPersonal,
+        label: "Notifications inbox",
+        listed: false,
+      },
+    },
+    {
+      id: "notification.settings",
+      path: "/settings/notifications",
+      ia: { parent: IaNodes.settingsPersonal, label: "Notifications" },
+    },
+  ];
+  const tree = buildIaTree({ routes });
+  const allVisible = new Set([
+    "catalog.home",
+    "dependency.map",
+    "healthcheck.config",
+    "notification.settings",
+  ]);
+  const active = (pathname: string, visibleNavIds = allVisible) =>
+    selectActiveNavRouteId({ pathname, routes, tree, visibleNavIds });
 
-  test("matches a section root with or without its trailing slash", () => {
-    expect(selectActiveNavPath({ pathname: "/incident", navPaths })).toBe("/incident/");
-    expect(selectActiveNavPath({ pathname: "/incident/", navPaths })).toBe("/incident/");
+  test("highlights a listed page on its own URL, with or without a trailing slash", () => {
+    expect(active("/systems")).toBe("catalog.home");
+    expect(active("/systems/")).toBe("catalog.home");
+    expect(active("/systems/map")).toBe("dependency.map");
   });
 
-  test("keeps the section entry active on its sub-pages (merged view/manage)", () => {
-    expect(selectActiveNavPath({ pathname: "/incident/config", navPaths })).toBe("/incident/");
-    expect(selectActiveNavPath({ pathname: "/slo/config/abc", navPaths })).toBe("/slo/");
+  test("keeps the section entry active on its child pages", () => {
+    expect(active("/systems/config")).toBe("catalog.home");
+    expect(active("/systems/abc")).toBe("catalog.home");
+    expect(active("/health-checks/runs")).toBe("healthcheck.config");
   });
 
-  test("keeps Catalog active on catalog management and system detail pages", () => {
-    // The catalog has ONE sidebar entry; its management page and each system's
-    // detail page are reached from it and must keep it highlighted.
-    const paths = [...navPaths, "/catalog/"];
-    expect(selectActiveNavPath({ pathname: "/catalog/config", navPaths: paths })).toBe("/catalog/");
-    expect(selectActiveNavPath({ pathname: "/catalog/system/abc", navPaths: paths })).toBe("/catalog/");
+  test("a system's health check page highlights Systems, not Health checks", () => {
+    // Before: URL-prefix matching highlighted nothing on
+    // /healthcheck/history/:systemId/:configurationId.
+    expect(active("/systems/s1/health-checks/c1")).toBe("catalog.home");
   });
 
-  test("prefers the most specific matching entry", () => {
-    expect(selectActiveNavPath({ pathname: "/ai/memories", navPaths })).toBe("/ai/memories");
-    expect(selectActiveNavPath({ pathname: "/ai/chat/1", navPaths })).toBe("/ai/");
+  test("an unlisted page whose ancestors are not listed highlights nothing", () => {
+    expect(active("/notifications")).toBeUndefined();
   });
 
-  test("does not match a mere string prefix across segments", () => {
-    expect(selectActiveNavPath({ pathname: "/incidents-x", navPaths })).toBeUndefined();
-    expect(selectActiveNavPath({ pathname: "/healthcheck/configure", navPaths })).toBeUndefined();
+  test("a hidden section entry is not highlighted", () => {
+    expect(
+      active("/health-checks/runs", new Set(["catalog.home"])),
+    ).toBeUndefined();
   });
 
-  test("returns undefined when nothing matches", () => {
-    expect(selectActiveNavPath({ pathname: "/", navPaths })).toBeUndefined();
+  test("returns undefined for Home and unknown URLs", () => {
+    expect(active("/")).toBeUndefined();
+    expect(active("/healthcheck/config")).toBeUndefined();
+  });
+});
+
+describe("IA_GROUP_ORDER", () => {
+  test("orders level-1 nodes before the settings sections", () => {
+    expect(IA_GROUP_ORDER.indexOf(IaNodes.systems)).toBeLessThan(
+      IA_GROUP_ORDER.indexOf(IaNodes.monitors),
+    );
+    expect(IA_GROUP_ORDER.indexOf(IaNodes.automations)).toBeLessThan(
+      IA_GROUP_ORDER.indexOf(IaNodes.settingsPersonal),
+    );
   });
 });
 

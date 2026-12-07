@@ -91,7 +91,7 @@ describe("deriveHealthcheckSignals", () => {
           tone: "error",
           label: "Unhealthy",
           detail: "1 of 2 checks failing",
-          href: "/healthcheck/history/s1/c1",
+          href: "/systems/s1/health-checks/c1",
           accessRule: healthCheckAccess.configuration.manage,
           iconName: "Activity",
         },
@@ -116,7 +116,7 @@ describe("deriveHealthcheckSignals", () => {
     expect(result.s2[0].tone).toBe("warn");
     expect(result.s2[0].label).toBe("Degraded");
     expect(result.s2[0].detail).toBe("1 of 1 checks failing");
-    expect(result.s2[0].href).toBe("/healthcheck/history/s2/c9");
+    expect(result.s2[0].href).toBe("/systems/s2/health-checks/c9");
   });
 
   it("attributes an incident-forced status to the incident, not to failing checks", () => {
@@ -175,7 +175,7 @@ describe("deriveHealthcheckSignals", () => {
     // still surfaces the genuinely failing check rather than the incident.
     expect(result.s4[0].label).toBe("Unhealthy");
     expect(result.s4[0].detail).toBe("1 of 2 checks failing");
-    expect(result.s4[0].href).toBe("/healthcheck/history/s4/c1");
+    expect(result.s4[0].href).toBe("/systems/s4/health-checks/c1");
   });
 
   it("when a check is WORSE than the override, the check drives the signal", () => {
@@ -205,7 +205,7 @@ describe("deriveHealthcheckSignals", () => {
     expect(result.s5[0].label).toBe("Unhealthy");
     expect(result.s5[0].tone).toBe("error");
     expect(result.s5[0].detail).toBe("1 of 2 checks failing");
-    expect(result.s5[0].href).toBe("/healthcheck/history/s5/c1");
+    expect(result.s5[0].href).toBe("/systems/s5/health-checks/c1");
   });
 
   it("counts fanned-out environment slices, not checks (1 check / 3 envs, 1 failing)", () => {
@@ -230,7 +230,7 @@ describe("deriveHealthcheckSignals", () => {
     const result = deriveHealthcheckSignals({ statuses });
 
     expect(result.s1[0].detail).toBe("1 of 3 checks failing");
-    expect(result.s1[0].href).toBe("/healthcheck/history/s1/c1");
+    expect(result.s1[0].href).toBe("/systems/s1/health-checks/c1");
   });
 
   it("sums slices across checks (one 3-env check + one 1-env check, 1 failing = 1 of 4)", () => {

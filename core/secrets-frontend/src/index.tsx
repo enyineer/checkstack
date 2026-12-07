@@ -1,4 +1,4 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
   secretsRoutes,
   secretsAccess,
@@ -9,7 +9,7 @@ import { KeyRound } from "lucide-react";
 /**
  * Frontend plugin for the Secrets platform.
  *
- * Route: `/secrets/` -> the admin settings page (create / rotate / delete
+ * Route: `/settings/secrets` -> the admin settings page (create / rotate / delete
  * secrets, view the active backend). Gated on `secrets.manage`.
  *
  * Secret VALUES are write-only: the create/rotate forms accept a value but
@@ -28,8 +28,6 @@ export default createFrontendPlugin({
       title: "Secrets",
       accessRule: secretsAccess.secret.manage,
       nav: {
-        group: NavGroups.settings,
-        order: 4,
         icon: KeyRound,
       },
     },

@@ -1,3 +1,4 @@
+import { resolveRoute } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import {
@@ -17,6 +18,7 @@ import {
   TracestreamApi,
   type TraceStream,
   type TraceStreamSummary,
+  tracestreamRoutes,
 } from "@checkstack/tracestream-common";
 import { useNavigate } from "react-router";
 import { CreateStreamDialog } from "../components/CreateStreamDialog";
@@ -187,7 +189,7 @@ export function TraceStreamListPage() {
           searchable
           searchPlaceholder="Search streams..."
           defaultSort={{ columnId: "name", direction: "asc" }}
-          onRowClick={(s) => navigate(`/tracestream/${s.id}`)}
+          onRowClick={(s) => navigate(resolveRoute(tracestreamRoutes.routes.detail, { streamId: s.id }))}
         />
       )}
 

@@ -18,12 +18,12 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Tests within this file still run serially on one worker; parallelism is
  * ACROSS spec files.
  *
- * Routes: /announcement/manage (manage page). Active announcements with a
+ * Routes: /settings/announcements (manage page). Active announcements with a
  * dashboard/both display mode also surface on the dashboard ("/").
  */
 test.describe.configure({ mode: "serial" });
 
-const MANAGE_ROUTE = "/announcement/manage";
+const MANAGE_ROUTE = "/settings/announcements";
 
 // Unique-per-run namespace so parallel boot-once spec files sharing one DB
 // never collide on persisted+asserted values (titles / messages).

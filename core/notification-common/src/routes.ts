@@ -1,20 +1,55 @@
-import { createRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
 
 /**
- * Route definitions for the notification plugin.
+ * Route definitions for the notification plugin. The inbox lives at
+ * `/notifications`; notification preferences and routing are Settings pages.
  */
-export const notificationRoutes = createRoutes("notification", {
-  home: "/",
-  settings: "/settings",
-  /**
-   * Per-user subscription management, moved off the settings page into its own
-   * surface + nav entry. Same authenticated-only visibility as settings.
-   */
-  subscriptions: "/subscriptions",
-  /**
-   * Admin-only visibility surface for per-channel delivery attempts.
-   * Visibility, not a dashboard — see Phase 8 of the v1 polishing
-   * plan and `docs/.../backend/notification-delivery.md`.
-   */
-  deliveryAttempts: "/delivery-attempts",
-});
+export const notificationRoutes = mergeRoutes(
+  createRoutes(
+    "notification",
+    {
+      home: {
+        path: "/",
+        ia: {
+          parent: IaNodes.settingsPersonal,
+          label: "Notifications inbox",
+          listed: false,
+          keywords: ["inbox", "unread"],
+        },
+        legacy: ["/notification"],
+      },
+    },
+    { mount: "/notifications" },
+  ),
+  createRoutes(
+    "notification",
+    {
+      settings: {
+        path: "/notifications",
+        ia: {
+          parent: IaNodes.settingsPersonal,
+          label: "Notifications",
+          order: 1,
+          keywords: ["channels", "delivery", "email", "retention"],
+        },
+        legacy: ["/notification/settings"],
+      },
+      subscriptions: {
+        path: "/notifications/subscriptions",
+        ia: {
+          parent: IaNodes.settingsPersonal,
+          label: "Notification subscriptions",
+          order: 2,
+          keywords: ["subscribe", "follow"],
+        },
+        legacy: ["/notification/subscriptions"],
+      },
+      deliveryAttempts: {
+        path: "/notification-routing/attempts",
+        ia: { parentRoute: "notification.settings", label: "Delivery attempts" },
+        legacy: ["/notification/delivery-attempts"],
+      },
+    },
+    { mount: "/settings" },
+  ),
+);

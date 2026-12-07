@@ -13,8 +13,8 @@ import type { Page } from "@playwright/test";
  * counts - every assertion is scoped to this file's own namespaced data). Tests
  * within this file still run serially (the create -> edit -> delete chain).
  *
- * Routes (plugin-prefixed): /catalog/ (browse), /catalog/config (manage),
- * /catalog/system/:systemId (detail).
+ * Routes (plugin-prefixed): /systems (browse), /systems/config (manage),
+ * /systems/:systemId (detail).
  */
 test.describe.configure({ mode: "serial" });
 
@@ -69,7 +69,7 @@ async function expandBrowseSections(page: Page): Promise<void> {
 
 test.describe("Systems & Catalog", () => {
   test("creating a system requires a name", async ({ page }) => {
-    await page.goto("/catalog/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
 
     await page.getByRole("button", { name: "Add System" }).click();
 
@@ -101,7 +101,7 @@ test.describe("Systems & Catalog", () => {
   test("creating a system adds it to management and browse", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
 
     await page.getByRole("button", { name: "Add System" }).click();
 
@@ -127,7 +127,7 @@ test.describe("Systems & Catalog", () => {
     // (default-collapsed, all-healthy) section, so expand it to reveal the row
     // link. The shared DB may hold other specs' systems, so we assert only that
     // OUR namespaced row link is browsable - never a global empty/count state.
-    await page.goto("/catalog/", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems", { timeout: NAV_TIMEOUT });
     await expandBrowseSections(page);
     await expect(
       page.getByRole("link", { name: SYSTEM_NAME }),
@@ -139,7 +139,7 @@ test.describe("Systems & Catalog", () => {
   // entityService.getSystemByName). A second create with an existing name must
   // be refused with an error and must not add a second row.
   test("rejects a duplicate system name", async ({ page }) => {
-    await page.goto("/catalog/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
 
     // The first system must already be present from the previous test. Scope to
     // the desktop `<table>`: the ResponsiveTable's display:none MobileCardList
@@ -174,7 +174,7 @@ test.describe("Systems & Catalog", () => {
   });
 
   test("opens the system detail page from browse", async ({ page }) => {
-    await page.goto("/catalog/", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems", { timeout: NAV_TIMEOUT });
 
     // Reveal the (default-collapsed, all-healthy) section holding the system,
     // then CLICK the row. This is the regression guard for the browse
@@ -185,9 +185,9 @@ test.describe("Systems & Catalog", () => {
     await expandBrowseSections(page);
     const detailLink = page.getByRole("link", { name: SYSTEM_NAME });
     await expect(detailLink).toBeVisible();
-    await expect(detailLink).toHaveAttribute("href", /^\/catalog\/system\//);
+    await expect(detailLink).toHaveAttribute("href", /^\/systems\/(?!config|map)/);
     await detailLink.click();
-    await expect(page).toHaveURL(/\/catalog\/system\//, {
+    await expect(page).toHaveURL(/\/systems\/(?!config|map)/, {
       timeout: NAV_TIMEOUT,
     });
 
@@ -195,7 +195,7 @@ test.describe("Systems & Catalog", () => {
     await expect(
       page.getByRole("heading", { name: SYSTEM_NAME }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(page).toHaveURL(/\/catalog\/system\//);
+    await expect(page).toHaveURL(/\/systems\/(?!config|map)/);
 
     // The "About" context panel renders the description. Target the panel
     // heading by role: a plain getByText("About") also substring-matches the
@@ -207,7 +207,7 @@ test.describe("Systems & Catalog", () => {
   });
 
   test("edits a system name", async ({ page }) => {
-    await page.goto("/catalog/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
 
     // Each system row exposes an aria-labelled edit button.
     await page
@@ -235,7 +235,7 @@ test.describe("Systems & Catalog", () => {
   });
 
   test("creates a group and views it", async ({ page }) => {
-    await page.goto("/catalog/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
 
     await page.getByRole("tab", { name: "Groups" }).click();
     await page.getByRole("button", { name: "Add Group" }).click();
@@ -265,7 +265,7 @@ test.describe("Systems & Catalog", () => {
     // Guards the regression where the assign popover, rendered inside the table's
     // overflow-auto wrapper, was clipped and unclickable. The picker is portaled
     // now, so the option is clickable and the chip lands.
-    await page.goto("/catalog/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
     await page.getByRole("tab", { name: "Groups" }).click();
 
     await page
@@ -286,7 +286,7 @@ test.describe("Systems & Catalog", () => {
     page,
   }) => {
     const ENV_NAME = `Production ${NS}`;
-    await page.goto("/catalog/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
 
     // Create an environment on the Environments tab.
     await page.getByRole("tab", { name: "Environments" }).click();
@@ -335,7 +335,7 @@ test.describe("Systems & Catalog", () => {
   test("filtered browse shows a no-matches state with clear-filters", async ({
     page,
   }) => {
-    await page.goto("/catalog/", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems", { timeout: NAV_TIMEOUT });
 
     // The system must be browsable before we filter it out (expand the
     // default-collapsed, all-healthy section to surface its row).
@@ -372,7 +372,7 @@ test.describe("Systems & Catalog", () => {
   });
 
   test("deletes a system with confirmation", async ({ page }) => {
-    await page.goto("/catalog/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
 
     // Scope to the desktop table (the MobileCardList duplicates the name).
     await expect(

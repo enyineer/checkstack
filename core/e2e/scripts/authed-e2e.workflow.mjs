@@ -20,7 +20,7 @@ const CONVENTIONS = `
 HARNESS FACTS (do not re-derive):
 - The browser is ALREADY authenticated as an admin via storageState. Just
   navigate with page.goto(<route>). baseURL is http://localhost:3100.
-- Routes are SPA paths (e.g. "/catalog/", "/automation/"). They render the
+- Routes are SPA paths (e.g. "/systems", "/automations"). They render the
   authenticated app, NOT a login screen.
 - Each "bunx playwright test <file>" invocation boots its OWN backend against a
   FRESHLY RESET, EMPTY Postgres database and onboards the admin first (the
@@ -55,16 +55,16 @@ const GROUPS = [
   {
     id: "catalog",
     title: "Systems & Catalog",
-    brief: `Routes: /catalog/ (browse/search systems), /catalog/config (manage systems, groups, environments), /catalog/system/:id (detail).
+    brief: `Routes: /systems (browse/search systems), /systems/config (manage systems, groups, environments), /systems/:id (detail).
 Read source: core/catalog-frontend/src, core/catalog-common/src.
-Happy paths: empty catalog shows an empty state with a link to config; create a system (name/description/required fields) on the config page; the new system then appears in /catalog/ browse; open the system detail page; edit the system; create a group and view it.
+Happy paths: empty catalog shows an empty state with a link to config; create a system (name/description/required fields) on the config page; the new system then appears in /systems browse; open the system detail page; edit the system; create a group and view it.
 Edge cases: form validation when required fields (name/description) are empty; duplicate system name rejected; filtered/search empty state ("no matches") with a clear-filters affordance; delete a system with its confirmation.
 Prereq: none (this area creates the root entity others depend on).`,
   },
   {
     id: "healthcheck",
     title: "Health checks",
-    brief: `Routes: /healthcheck/config (list+manage), /healthcheck/config/create (strategy picker), /healthcheck/config/:id/edit (IDE), /healthcheck/history.
+    brief: `Routes: /health-checks (list+manage), /health-checks/new (strategy picker), /health-checks/:id (IDE), /health-checks/runs.
 Read source: core/healthcheck-frontend/src, core/healthcheck-common/src.
 Happy paths: empty list state; create a health check (pick a simple strategy e.g. HTTP/DNS, fill config, save); it appears in the list; open the edit IDE; view the history page (empty initially).
 Edge cases: strategy picker renders available strategies; invalid/empty config shows validation errors in the editor; saving without required fields blocked; delete a config with confirmation.
@@ -73,7 +73,7 @@ Prereq: a system may be needed for assignment - create one via the catalog UI if
   {
     id: "automation",
     title: "Automations",
-    brief: `Routes: /automation/ (list), /automation/new (create), /automation/:id (edit visual+YAML), /automation/:id/runs.
+    brief: `Routes: /automations (list), /automations/new (create), /automations/:id (edit visual+YAML), /automations/:id/runs.
 Read source: core/automation-frontend/src, core/automation-common/src.
 Happy paths: empty list state; create a new automation (set name, a trigger, at least one action) and save; it appears in the list; open it and toggle enable/disable; switch between Visual and YAML tabs and confirm round-trip (no data loss).
 Edge cases: saving with no trigger or no actions is prevented/validated; invalid YAML shows an error; delete an automation with confirmation; the runs page renders an empty state.
@@ -82,7 +82,7 @@ Prereq: none required for CRUD.`,
   {
     id: "incident",
     title: "Incidents",
-    brief: `Routes: /incident/config (manage), /incident/:id (detail), /incident/system/:systemId/incidents (history).
+    brief: `Routes: /incidents/config (manage), /incidents/:id (detail), /systems/:systemId/incidents (history).
 Read source: core/incident-frontend/src, core/incident-common/src.
 Happy paths: empty incidents state; create an incident (requires a system - create one via catalog first); open its detail; change status (e.g. to resolved).
 Edge cases: creating an incident without a system is validated; empty list state; status transitions reflected in the UI.
@@ -91,7 +91,7 @@ Prereq: create a system via the catalog UI in a beforeAll/first test.`,
   {
     id: "maintenance",
     title: "Maintenance windows",
-    brief: `Routes: /maintenance/config (manage), /maintenance/:id (detail), /maintenance/system/:systemId/history.
+    brief: `Routes: /maintenance/config (manage), /maintenance/:id (detail), /systems/:systemId/maintenance.
 Read source: core/maintenance-frontend/src, core/maintenance-common/src.
 Happy paths: empty state; create a maintenance window (system + start/end + reason); open detail; edit.
 Edge cases: end-before-start validation; required-field validation; empty list state; delete with confirmation.
@@ -100,7 +100,7 @@ Prereq: create a system via catalog UI first.`,
   {
     id: "slo",
     title: "SLOs",
-    brief: `Routes: /slo/ (overview), /slo/config (manage), /slo/:id (detail).
+    brief: `Routes: /slos (overview), /slos/config (manage), /slos/:id (detail).
 Read source: core/slo-frontend/src, core/slo-common/src.
 Happy paths: overview renders (empty); create an SLO (system + target %) on config; open detail.
 Edge cases: target % out-of-range validation (0-100); required-field validation; empty states.
@@ -109,7 +109,7 @@ Prereq: create a system via catalog UI first (SLOs target a system).`,
   {
     id: "notification",
     title: "Notifications & subscriptions",
-    brief: `Routes: /notification/ (inbox), /notification/settings (subscriptions).
+    brief: `Routes: /notifications (inbox), /settings/notifications (subscriptions).
 Read source: core/notification-frontend/src, core/notification-common/src.
 Happy paths: inbox renders with an empty state (no notifications yet); settings page renders the subscription manager; the navbar notification bell is present.
 Edge cases: empty inbox messaging; a subscription row's channel/timing controls render; mark-as-read affordance if present.
@@ -118,7 +118,7 @@ Prereq: none (meaningful events are out of scope; focus on page render + empty/s
   {
     id: "secrets",
     title: "Secrets",
-    brief: `Routes: /secrets/ (admin).
+    brief: `Routes: /settings/secrets (admin).
 Read source: core/secrets-frontend/src, core/secrets-common/src.
 Happy paths: empty secrets state; create a secret (name + value); it appears in the list showing metadata (name, hasValue) but NEVER the value; rotate it; delete it with confirmation.
 Edge cases: duplicate name validation; required-field validation; the value is never displayed back.
@@ -127,7 +127,7 @@ Prereq: none.`,
   {
     id: "integration",
     title: "Integrations & connections",
-    brief: `Routes: /integration/ (landing, lists providers), /integration/connections/:providerId (manage connections).
+    brief: `Routes: /settings/integrations (landing, lists providers), /settings/integrations/:providerId (manage connections).
 Read source: core/integration-frontend/src, core/integration-common/src.
 Happy paths: landing lists available providers; open a provider's connections page; the add-connection form renders.
 Edge cases: missing-credential/required-field validation on the connection form; empty connections state.
@@ -136,7 +136,7 @@ Prereq: none (use whatever providers are registered; do not require real externa
   {
     id: "dependency",
     title: "Dependencies & map",
-    brief: `Routes: /dependency/map (graph).
+    brief: `Routes: /systems/map (graph).
 Read source: core/dependency-frontend/src, core/dependency-common/src.
 Happy paths: map page renders; with no systems it shows an empty/instructional state; create two systems via catalog and add a dependency between them (via the system detail/editor), then the map reflects it.
 Edge cases: empty map state; search/filter toolbar renders.
@@ -145,7 +145,7 @@ Prereq: create systems via catalog UI for the dependency flow.`,
   {
     id: "profile",
     title: "Auth: profile, password, strategies",
-    brief: `Routes: /auth/profile (profile), /change-password, /auth/settings (strategy management).
+    brief: `Routes: /settings/profile (profile), /change-password, /settings/access (strategy management).
 Read source: core/auth-frontend/src.
 Happy paths: profile page renders the admin's name/email; auth settings page lists strategies (credential enabled); change-password form renders.
 Edge cases: change-password validation (mismatch / weak password) WITHOUT actually changing it to a value that would break later setup (prefer asserting validation errors, do not submit a real password change); logout via the user menu returns to the login screen (do this LAST in a serial file, as it ends the session).
@@ -154,7 +154,7 @@ Prereq: none.`,
   {
     id: "pluginmanager",
     title: "Plugin manager",
-    brief: `Routes: /pluginmanager/ (installed list), /pluginmanager/install (wizard), /pluginmanager/events (log).
+    brief: `Routes: /settings/plugins (installed list), /settings/plugins/install (wizard), /settings/plugins/events (log).
 Read source: core/pluginmanager-frontend/src, core/pluginmanager-common/src.
 Happy paths: installed list renders active plugins with versions/status; events page renders the lifecycle log; install page renders the wizard.
 Edge cases: install form validation (invalid input); empty/zero-state areas if any.
@@ -163,7 +163,7 @@ Prereq: none (do NOT actually install/uninstall a plugin - that could destabiliz
   {
     id: "gitops",
     title: "GitOps & kind registry",
-    brief: `Routes: /gitops/ (providers), /gitops/kinds (kind registry).
+    brief: `Routes: /settings/gitops (providers), /settings/kind-registry (kind registry).
 Read source: core/gitops-frontend/src, core/gitops-common/src.
 Happy paths: providers page renders (empty/no providers configured state); kind registry page lists available kinds.
 Edge cases: empty providers state messaging.
@@ -172,7 +172,7 @@ Prereq: none.`,
   {
     id: "satellite",
     title: "Satellites",
-    brief: `Routes: /satellite/ (list).
+    brief: `Routes: /settings/satellites (list).
 Read source: core/satellite-frontend/src, core/satellite-common/src.
 Happy paths: list renders with an empty state (no satellites registered).
 Edge cases: empty-state messaging; any register/instructions affordance renders.
@@ -181,7 +181,7 @@ Prereq: none (registration is backend/agent-driven; assert the read UI).`,
   {
     id: "apidocs",
     title: "API docs",
-    brief: `Routes: /api-docs/ (interactive docs).
+    brief: `Routes: /settings/developer (interactive docs).
 Read source: core/api-docs-frontend/src, core/api-docs-common/src.
 Happy paths: the API docs page renders with endpoints/schema content (not a blank page, not "Route not found").
 Edge cases: search/filter affordance if present.
@@ -190,7 +190,7 @@ Prereq: none.`,
   {
     id: "announcement",
     title: "Announcements",
-    brief: `Routes: /announcement/manage (manage).
+    brief: `Routes: /settings/announcements (manage).
 Read source: core/announcement-frontend/src, core/announcement-common/src.
 Happy paths: empty announcements state; create an announcement (title + body); it appears; edit/delete it; an active announcement surfaces on the dashboard ("/") as a card/banner.
 Edge cases: required-field validation; delete confirmation; expired/empty handling if visible.
@@ -199,7 +199,7 @@ Prereq: none.`,
   {
     id: "infrastructure",
     title: "Infrastructure (queue/cache)",
-    brief: `Routes: /infrastructure/config (multi-tab: Queue, Cache, ...).
+    brief: `Routes: /settings/queue-and-cache (multi-tab: Queue, Cache, ...).
 Read source: core/infrastructure-frontend/src, core/queue-frontend/src.
 Happy paths: the infrastructure page renders with its tabs; the Queue tab shows status (lag/processor) without crashing; switching tabs works.
 Edge cases: a tab the user lacks access to is hidden (admin has all, so just assert present tabs render); informational state when no backend metrics.
@@ -210,7 +210,7 @@ Prereq: none.`,
     title: "Navigation, user menu & access",
     brief: `Cross-cutting. Read source: core/frontend/src/App.tsx, core/auth-frontend/src/components/LoginPage.tsx (LoginNavbarAction/UserMenu), the navbar slots.
 Happy paths: the user menu (button showing the admin name) opens and shows grouped entries; clicking key entries (e.g. Catalog, Automations, Health Checks) navigates to the right route and renders that page (not "Route not found"); the global Search/command affordance is present.
-Edge cases: an unknown route (e.g. /this-does-not-exist) renders the NotFound ("Route not found") page; the AI assistant page route (/ai/chat) renders its shell without crashing even if no model is configured.
+Edge cases: an unknown route (e.g. /this-does-not-exist) renders the NotFound ("Route not found") page; the AI assistant page route (/assistant) renders its shell without crashing even if no model is configured.
 Prereq: none. Keep this file independent of created data.`,
   },
 ];

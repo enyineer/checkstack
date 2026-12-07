@@ -56,7 +56,7 @@ const NAV = 60_000;
 
 /** Create an HTTP health check as the admin, via the real create flow. */
 async function createHealthCheck(page: Page, name: string): Promise<void> {
-  await page.goto("/healthcheck/config/create", { timeout: NAV });
+  await page.goto("/health-checks/new", { timeout: NAV });
   await page
     .getByRole("heading", { name: "HTTP/HTTPS Health Check" })
     .click();
@@ -108,13 +108,13 @@ test("a team member managing a check can open its editor and manage its anomaly 
 
     // Baseline NEGATIVE: with no grant and no global health-check rule, the
     // member cannot reach the health-check config surface at all.
-    await memberPage.goto("/healthcheck/config", { timeout: NAV });
+    await memberPage.goto("/health-checks", { timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toBeVisible({
       timeout: NAV,
     });
 
     // --- ADMIN: create a team, add the member, grant MANAGE on the check ----
-    await page.goto("/auth/teams", { timeout: NAV });
+    await page.goto("/settings/access/teams", { timeout: NAV });
     await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible({
       timeout: NAV,
     });
@@ -177,7 +177,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
 
     // --- MEMBER: the grant unlocks the check editor + its config -----------
     // The config surface is now reachable (was Access Denied above).
-    await memberPage.goto("/healthcheck/config", { timeout: NAV });
+    await memberPage.goto("/health-checks", { timeout: NAV });
     const row = memberPage.getByRole("row", { name: new RegExp(CHECK) });
     await expect(row).toBeVisible({ timeout: NAV });
 

@@ -82,10 +82,13 @@ export const myFeatureAccessRules = Object.values(myFeatureAccess);
 
 ```typescript
 // plugins/my-feature-common/src/routes.ts
-import { createRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes } from "@checkstack/common";
 
 export const myFeatureRoutes = createRoutes("my-feature", {
-  home: "/",
+  home: {
+    path: "/",
+    ia: { parent: IaNodes.settingsPlatform, label: "Items" },
+  },
 });
 ```
 
@@ -106,7 +109,6 @@ export default createFrontendPlugin({
     {
       route: myFeatureRoutes.routes.home,
       load: () => import("./components/ItemsPage").then((m) => ({ default: m.ItemsPage })),
-      title: "Items",
       accessRule: myFeatureAccess.myfeatureRead,
     },
   ],

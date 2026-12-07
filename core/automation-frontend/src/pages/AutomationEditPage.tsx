@@ -221,7 +221,7 @@ const AutomationEditContent: React.FC = () => {
     },
   );
 
-  // Template seeding (new automations only): `/automation/new/blank?template=<id>`
+  // Template seeding (new automations only): `/automations/new/blank?template=<id>`
   // pre-fills the editor from a curated example template. The template's
   // `definition` seeds the canonical state once; the operator still picks a
   // `runAs` service account and saves. `enabled: false` on the query keeps it

@@ -28,8 +28,8 @@ import type { Page } from "@playwright/test";
  * within this file still run serially (the create -> edit -> delete chains).
  *
  * Routes exercised (plugin-prefixed):
- *   /auth/settings   - tabbed admin settings (users, roles, strategies, apps)
- *   /auth/teams      - standalone team management
+ *   /settings/access   - tabbed admin settings (users, roles, strategies, apps)
+ *   /settings/access/teams      - standalone team management
  */
 test.describe.configure({ mode: "serial" });
 
@@ -45,7 +45,7 @@ const NAV_TIMEOUT = 30_000;
 
 /** Open the Auth Settings page and switch to the named tab. */
 async function openSettingsTab(page: Page, tabName: string): Promise<void> {
-  await page.goto("/auth/settings", { timeout: NAV_TIMEOUT });
+  await page.goto("/settings/access", { timeout: NAV_TIMEOUT });
   await expect(
     page.getByRole("heading", { name: "Authentication Settings" }),
   ).toBeVisible({ timeout: NAV_TIMEOUT });
@@ -58,7 +58,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   test("auth settings exposes the admin tabs for a platform admin", async ({
     page,
   }) => {
-    await page.goto("/auth/settings", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/access", { timeout: NAV_TIMEOUT });
 
     await expect(
       page.getByRole("heading", { name: "Authentication Settings" }),
@@ -187,7 +187,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   });
 
   test("creates a team and lists it", async ({ page }) => {
-    await page.goto("/auth/teams", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
     await expect(
       page.getByRole("heading", { name: "Teams" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
@@ -218,7 +218,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   });
 
   test("edits a team's name", async ({ page }) => {
-    await page.goto("/auth/teams", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
     await expect(
       page.getByRole("heading", { name: "Teams" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
@@ -252,7 +252,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   });
 
   test("deletes a team with confirmation", async ({ page }) => {
-    await page.goto("/auth/teams", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
     await expect(
       page.getByRole("heading", { name: "Teams" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });

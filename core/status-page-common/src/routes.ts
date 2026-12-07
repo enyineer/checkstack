@@ -1,26 +1,49 @@
-import { createRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes } from "@checkstack/common";
 
 /**
  * Admin builder routes (authenticated). The id MUST equal the plugin's
  * `pluginId` ("statuspage") - the frontend route registry validates that every
- * registered route belongs to its plugin. URLs: `/statuspage`, `/statuspage/:id`.
+ * registered route belongs to its plugin. URLs: `/status-pages`,
+ * `/status-pages/:id`.
  */
-export const statusPageRoutes = createRoutes("statuspage", {
-  list: "",
-  builder: "/:id",
-});
+export const statusPageRoutes = createRoutes(
+  "statuspage",
+  {
+    list: {
+      path: "/",
+      ia: {
+        parent: IaNodes.incidents,
+        label: "Status pages",
+        order: 2,
+        keywords: ["public status", "subscribers"],
+      },
+      legacy: ["/statuspage"],
+    },
+    builder: {
+      path: "/:id",
+      ia: { parentRoute: "statuspage.list", label: "Status page" },
+      legacy: ["/statuspage/:id"],
+    },
+  },
+  { mount: "/status-pages" },
+);
+
+const PUBLIC_PAGE = {
+  exempt: "public",
+  reason: "Published status page for anonymous visitors; URL must never move",
+} as const;
 
 /**
  * Public page route (anonymous). Lives under the `/statuspage/view` prefix and
  * carries NO access rule, so it renders for unauthenticated visitors and only
  * ever calls the single public `getPublishedStatusPage` endpoint. The id stays
- * "statuspage" (route ownership), while the `/view/:slug` path keeps it distinct
- * from the builder's `/:id`. The platform serves this prefix via the LEAN public
- * bundle (see `publicPathExtensionPoint`), so loading it never boots the admin
- * app; the data-isolation guarantee is also enforced server-side regardless.
+ * "statuspage" (route ownership) at the plugin's default `/statuspage` mount.
+ * The platform serves this prefix via the LEAN public bundle (see
+ * `publicPathExtensionPoint`), so loading it never boots the admin app; the
+ * data-isolation guarantee is also enforced server-side regardless.
  */
 export const statusPublicRoutes = createRoutes("statuspage", {
-  page: "/view/:slug",
-  incident: "/view/:slug/incident/:id",
-  maintenance: "/view/:slug/maintenance/:id",
+  page: { path: "/view/:slug", ia: PUBLIC_PAGE },
+  incident: { path: "/view/:slug/incident/:id", ia: PUBLIC_PAGE },
+  maintenance: { path: "/view/:slug/maintenance/:id", ia: PUBLIC_PAGE },
 });

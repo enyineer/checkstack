@@ -20,7 +20,7 @@ test.describe("GitOps & kind registry", () => {
   test("providers page renders with the empty 'no providers' state", async ({
     page,
   }) => {
-    await page.goto("/gitops/");
+    await page.goto("/settings/gitops");
 
     // PageLayout renders the title as a heading.
     await expect(
@@ -47,7 +47,7 @@ test.describe("GitOps & kind registry", () => {
   test("admin sees the 'Add Git provider' onboarding action", async ({
     page,
   }) => {
-    await page.goto("/gitops/");
+    await page.goto("/settings/gitops");
 
     await expect(
       page.getByRole("heading", { name: "GitOps" }),
@@ -62,7 +62,7 @@ test.describe("GitOps & kind registry", () => {
   test("providers page exposes Secrets and Sync Status tabs", async ({
     page,
   }) => {
-    await page.goto("/gitops/");
+    await page.goto("/settings/gitops");
 
     await expect(
       page.getByRole("heading", { name: "GitOps" }),
@@ -75,7 +75,7 @@ test.describe("GitOps & kind registry", () => {
   });
 
   test("kind registry page lists registered entity kinds", async ({ page }) => {
-    await page.goto("/gitops/kinds");
+    await page.goto("/settings/kind-registry");
 
     await expect(
       page.getByRole("heading", { name: "Entity Kind Registry" }),
@@ -105,7 +105,7 @@ test.describe("GitOps & kind registry", () => {
   });
 
   test("a kind card expands to reveal its YAML example", async ({ page }) => {
-    await page.goto("/gitops/kinds");
+    await page.goto("/settings/kind-registry");
 
     await expect(
       page.getByRole("heading", { name: "Entity Kind Registry" }),

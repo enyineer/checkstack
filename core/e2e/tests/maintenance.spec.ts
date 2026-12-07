@@ -18,10 +18,10 @@ import { test, expect, type Page } from "@checkstack/test-utils-frontend/playwri
  * edit -> delete chain). Parallelism is ACROSS spec files.
  *
  * Routes exercised:
- *   /catalog/config              - create the prerequisite system
- *   /catalog/                    - resolve the created system's id from its row link
+ *   /systems/config              - create the prerequisite system
+ *   /systems                    - resolve the created system's id from its row link
  *   /maintenance/config          - manage (list, create, edit, delete) windows
- *   /maintenance/system/:id/...  - history list (the only UI path into detail)
+  *   /systems/:id/maintenance  - history list (the only UI path into detail)
  *   /maintenance/:id             - detail page (reached by clicking a history row)
  */
 
@@ -71,7 +71,7 @@ test.describe("maintenance windows", () => {
   test("creates the prerequisite system via the catalog UI", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { waitUntil: "commit" });
+    await page.goto("/systems/config", { waitUntil: "commit" });
 
     await expect(
       page.getByRole("heading", { name: "Catalog Management" }),
@@ -102,7 +102,7 @@ test.describe("maintenance windows", () => {
   test("resolves the created system's id from the catalog browse row", async ({
     page,
   }) => {
-    await page.goto("/catalog/", { waitUntil: "commit" });
+    await page.goto("/systems", { waitUntil: "commit" });
 
     // Systems live inside collapsible group sections (e.g. the synthetic
     // "Ungrouped" group). The shared DB is non-empty and sibling specs add
@@ -126,7 +126,7 @@ test.describe("maintenance windows", () => {
 
     const href = await systemLink.getAttribute("href");
     expect(href).toBeTruthy();
-    const match = href?.match(/\/catalog\/system\/([^/?#]+)/);
+    const match = href?.match(/\/systems\/(?!config|map)([^/?#]+)/);
     expect(match?.[1]).toBeTruthy();
     systemId = match?.[1] ?? "";
     expect(systemId).not.toBe("");
@@ -235,7 +235,7 @@ test.describe("maintenance windows", () => {
   test("opens the detail page from the system history", async ({ page }) => {
     expect(systemId).not.toBe("");
 
-    await page.goto(`/maintenance/system/${systemId}/history`, {
+    await page.goto(`/systems/${systemId}/maintenance`, {
       waitUntil: "commit",
     });
 

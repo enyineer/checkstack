@@ -35,7 +35,7 @@ async function createServiceAccount({
   page: import("@playwright/test").Page;
   name: string;
 }): Promise<void> {
-  await page.goto("/auth/settings?tab=applications");
+  await page.goto("/settings/access?tab=applications");
   await expect(
     page.getByRole("heading", { name: "External Applications" }),
   ).toBeVisible({ timeout: 20_000 });
@@ -63,9 +63,9 @@ async function createServiceAccount({
 
 test.describe("automations", () => {
   test("create page blocks save without a trigger", async ({ page }) => {
-    // `/automation/new` is the template picker; the blank editor lives at
-    // `/automation/new/blank`. Deep-link straight to the editor under test.
-    await page.goto("/automation/new/blank");
+    // `/automations/new` is the template picker; the blank editor lives at
+    // `/automations/new/blank`. Deep-link straight to the editor under test.
+    await page.goto("/automations/new/blank");
 
     await expect(
       page.getByRole("heading", { name: "New automation" }),
@@ -92,9 +92,9 @@ test.describe("automations", () => {
     // Prerequisite: a bindable service account for the "Run as" picker.
     await createServiceAccount({ page, name: SERVICE_ACCOUNT_NAME });
 
-    // `/automation/new` is the template picker; the blank editor lives at
-    // `/automation/new/blank`. Deep-link straight to the editor under test.
-    await page.goto("/automation/new/blank");
+    // `/automations/new` is the template picker; the blank editor lives at
+    // `/automations/new/blank`. Deep-link straight to the editor under test.
+    await page.goto("/automations/new/blank");
     await expect(
       page.getByRole("heading", { name: "New automation" }),
     ).toBeVisible({ timeout: 20_000 });
@@ -150,14 +150,14 @@ test.describe("automations", () => {
     await expect(page.getByText(`Created ${AUTOMATION_NAME}`)).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page).toHaveURL(/\/automation\/[^/]+$/);
+    await expect(page).toHaveURL(/\/automations\/[^/]+$/);
     await expect(
       page.getByRole("heading", { name: AUTOMATION_NAME }),
     ).toBeVisible();
   });
 
   test("the new automation appears in the list", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
 
     await expect(
       page.getByRole("heading", { name: "Automations", exact: true }),
@@ -180,7 +180,7 @@ test.describe("automations", () => {
   });
 
   test("toggle enable/disable from the list", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
     const row = page
       .getByRole("row")
       .filter({ hasText: AUTOMATION_NAME });
@@ -209,7 +209,7 @@ test.describe("automations", () => {
   });
 
   test("Visual ↔ YAML round-trips without data loss", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
     await page
       .getByRole("row")
       .filter({ hasText: AUTOMATION_NAME })
@@ -249,7 +249,7 @@ test.describe("automations", () => {
   });
 
   test("invalid YAML blocks switching back to Visual", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
     await page
       .getByRole("row")
       .filter({ hasText: AUTOMATION_NAME })
@@ -287,7 +287,7 @@ test.describe("automations", () => {
   });
 
   test("the runs page renders an empty state", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
     await page
       .getByRole("row")
       .filter({ hasText: AUTOMATION_NAME })
@@ -311,7 +311,7 @@ test.describe("automations", () => {
   });
 
   test("delete an automation with confirmation", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
     const row = page
       .getByRole("row")
       .filter({ hasText: AUTOMATION_NAME });

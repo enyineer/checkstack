@@ -8,7 +8,6 @@ import {
   NavbarRightSlot,
   UserMenuItemsSlot,
   NavbarLeftSlot,
-  NavGroups,
 } from "@checkstack/frontend-api";
 import {
   LoginPage,
@@ -28,7 +27,7 @@ import { getAuthClientLazy } from "./lib/auth-client";
 import { AuthAccessApi } from "./lib/AuthAccessApi";
 import { useSessionContext } from "./lib/SessionProvider";
 
-import { Settings2, Users2 } from "lucide-react";
+import { Settings2, UserRound, Users2 } from "lucide-react";
 import { AuthSettingsPage } from "./components/AuthSettingsPage";
 import { TeamsPage } from "./components/TeamsPage";
 import {
@@ -198,24 +197,24 @@ export const authPlugin = createFrontendPlugin({
   routes: [
     {
       route: authRoutes.routes.login,
+      chrome: "minimal",
       element: <LoginPage />,
     },
     {
       route: authRoutes.routes.register,
+      chrome: "minimal",
       element: <RegisterPage />,
     },
     {
       route: authRoutes.routes.error,
+      chrome: "minimal",
       element: <AuthErrorPage />,
     },
     {
       route: authRoutes.routes.settings,
       element: <AuthSettingsPage />,
       nav: {
-        group: NavGroups.settings,
-        order: 3,
         icon: Settings2,
-        label: "Auth Settings",
         accessRule: authAccess.strategies,
       },
     },
@@ -228,10 +227,7 @@ export const authPlugin = createFrontendPlugin({
       route: authRoutes.routes.teams,
       element: <TeamsPage />,
       nav: {
-        group: NavGroups.settings,
-        order: 2,
         icon: Users2,
-        label: "Teams",
         isVisible: ({ accessRules, isInAnyTeam }) =>
           isInAnyTeam ||
           isAccessRuleSatisfied(accessRules, authAccess.teams.read),
@@ -239,10 +235,12 @@ export const authPlugin = createFrontendPlugin({
     },
     {
       route: authRoutes.routes.forgotPassword,
+      chrome: "minimal",
       element: <ForgotPasswordPage />,
     },
     {
       route: authRoutes.routes.resetPassword,
+      chrome: "minimal",
       element: <ResetPasswordPage />,
     },
     {
@@ -252,13 +250,20 @@ export const authPlugin = createFrontendPlugin({
     {
       route: authRoutes.routes.profile,
       element: <ProfilePage />,
+      // Personal page: listed under Settings > Personal for signed-in users.
+      nav: {
+        icon: UserRound,
+        isVisible: ({ isAuthenticated }) => isAuthenticated,
+      },
     },
     {
       route: authRoutes.routes.onboarding,
+      chrome: "minimal",
       element: <OnboardingPage />,
     },
     {
       route: authRoutes.routes.oauthConsent,
+      chrome: "minimal",
       element: <OAuthConsentPage />,
     },
   ],

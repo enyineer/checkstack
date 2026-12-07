@@ -19,7 +19,7 @@ const ADMIN_NAME = "E2E Admin";
 const ADMIN_EMAIL = "e2e-admin@checkstack.local";
 
 test.describe("auth profile, password & strategies", () => {
-  test("a guest hitting /auth/profile is redirected to login (no 401 spam)", async ({
+  test("a guest hitting /settings/profile is redirected to login (no 401 spam)", async ({
     browser,
   }) => {
     // Regression guard: the profile route carries no access rule, so an
@@ -33,7 +33,7 @@ test.describe("auth profile, password & strategies", () => {
     });
     const guestPage = await guestContext.newPage();
     try {
-      await guestPage.goto("/auth/profile");
+      await guestPage.goto("/settings/profile");
       await guestPage.waitForURL(/\/auth\/login/, { timeout: 30_000 });
       await expect(
         guestPage.getByText("Sign in to your account"),
@@ -44,7 +44,7 @@ test.describe("auth profile, password & strategies", () => {
   });
 
   test("profile page renders the admin's name and email", async ({ page }) => {
-    await page.goto("/auth/profile");
+    await page.goto("/settings/profile");
 
     await expect(
       page.getByRole("heading", { name: "Profile" }),
@@ -62,7 +62,7 @@ test.describe("auth profile, password & strategies", () => {
   });
 
   test("change-password form renders its fields", async ({ page }) => {
-    await page.goto("/auth/change-password");
+    await page.goto("/settings/profile/password");
 
     await expect(
       page.getByRole("heading", { name: "Change Password" }),
@@ -84,7 +84,7 @@ test.describe("auth profile, password & strategies", () => {
   test("change-password surfaces a weak-password validation error", async ({
     page,
   }) => {
-    await page.goto("/auth/change-password");
+    await page.goto("/settings/profile/password");
     await expect(
       page.getByRole("heading", { name: "Change Password" }),
     ).toBeVisible({ timeout: 20_000 });
@@ -117,7 +117,7 @@ test.describe("auth profile, password & strategies", () => {
   test("change-password surfaces a password-mismatch error", async ({
     page,
   }) => {
-    await page.goto("/auth/change-password");
+    await page.goto("/settings/profile/password");
     await expect(
       page.getByRole("heading", { name: "Change Password" }),
     ).toBeVisible({ timeout: 20_000 });
@@ -138,7 +138,7 @@ test.describe("auth profile, password & strategies", () => {
   test("auth settings lists the enabled credential strategy", async ({
     page,
   }) => {
-    await page.goto("/auth/settings");
+    await page.goto("/settings/access");
 
     await expect(
       page.getByRole("heading", { name: "Authentication Settings" }),

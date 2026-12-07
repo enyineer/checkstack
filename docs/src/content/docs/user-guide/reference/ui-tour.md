@@ -11,17 +11,19 @@ The exact names you see in the sidebar depend on which plugins are installed and
 
 The sidebar groups pages by what you are doing:
 
-| Section | Pages |
-|---------|-------|
-| **Monitoring** | Catalog, Health Checks, SLOs, Dependency Map |
-| **Response** | Incidents, Maintenances, Status pages, Announcements |
-| **Telemetry** | Log Streams, Metric Streams, Trace Streams, Sources |
-| **Automation & AI** | Automations, AI assistant, Assistant memory, AI skills |
-| **Settings** | Your Subscriptions, Notification Settings, Teams, Auth Settings, Secrets |
-| **Platform** | Infrastructure, Integrations, GitOps, Plugin Manager, Satellites |
-| **Developer** | Script Packages, Script Sandbox, API Documentation, Kind Registry |
+| Section | Pages | URLs |
+|---------|-------|------|
+| **Home** | Dashboard | `/` |
+| **Systems** | Systems, Dependency map | `/systems`, `/systems/map` |
+| **Monitors** | Health checks, SLOs | `/health-checks`, `/slos` |
+| **Incidents** | Incidents, Maintenance, Status pages | `/incidents`, `/maintenance`, `/status-pages` |
+| **Explore** | Dashboards | `/dashboards` |
+| **Automations** | Automations, Assistant, Assistant memory, Assistant skills | `/automations`, `/assistant` |
+| **Settings: Personal** | Profile, Notifications, Notification subscriptions | `/settings/profile`, `/settings/notifications` |
+| **Settings: Organization** | Users and access, Teams, Announcements, Secrets, Integrations, GitOps, Telemetry sources, Log / Metric / Trace streams | `/settings/...`, `/signals/...` |
+| **Settings: Platform** | Queue and cache, Plugins, Satellites, Script packages, Script sandbox, Kind registry, API and developer tools | `/settings/...` |
 
-**Platform** and **Developer** start collapsed; click a section heading to expand or collapse it, and Checkstack remembers your choice in this browser. The section holding the page you are on opens automatically. The **Docs** link at the bottom opens this user guide in a new tab, and the search box (`Cmd/Ctrl+K`) jumps to any page or command.
+**Settings: Platform** starts collapsed; click a section heading to expand or collapse it, and Checkstack remembers your choice in this browser. Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The section holding the page you are on opens automatically. The **Docs** link at the bottom opens this user guide in a new tab, and the search box (`Cmd/Ctrl+K`) jumps to any page or command.
 
 Each feature has a single entry. **Incidents** and **Maintenances** show the full management view (create, edit, resolve, bulk actions) when you are allowed to manage them, and a read-only list otherwise. **SLOs** opens the SLO dashboard, with a **Manage SLOs** link when you can manage objectives.
 

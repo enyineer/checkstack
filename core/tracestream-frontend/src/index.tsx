@@ -1,7 +1,6 @@
 import {
   createFrontendPlugin,
   createSlotExtension,
-  NavGroups,
 } from "@checkstack/frontend-api";
 import { Waypoints } from "lucide-react";
 import { LogEventDetailSlot } from "@checkstack/logstream-common";
@@ -106,8 +105,6 @@ export default createFrontendPlugin({
         objectType: tracestreamResourceTypes.stream,
       },
       nav: {
-        group: NavGroups.telemetry,
-        order: 2,
         icon: Waypoints,
         accessRule: tracestreamAccess.read,
       },

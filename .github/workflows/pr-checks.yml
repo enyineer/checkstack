@@ -74,6 +74,14 @@ jobs:
       - name: Check manage-capability gating matches the backend contract
         run: bun run check:manage-capabilities
 
+      # IA placement guard: every frontend route declares where it sits in the
+      # app's information architecture (`RouteSpec.ia`), no two routes share a
+      # path, legacy redirects never shadow a live page, only core plugins
+      # mount at reserved flat nouns, and labels are sentence case. See
+      # .claude/rules/ia-placement.md.
+      - name: Check IA placement of every route
+        run: bun run check:ia
+
       # AI exposure guard: every `public` / `authenticated` / `user` contract
       # procedure MUST declare `meta.ai` (a tool description + effect, an
       # `exclude` reason, or `coveredBy`), so the AI/MCP tool surface cannot

@@ -40,7 +40,7 @@ test.describe("markdown editor", () => {
   test("seeds a system for the incident and maintenance to target", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { timeout: NAV });
+    await page.goto("/systems/config", { timeout: NAV });
     await expect(
       page.getByRole("heading", { name: "Catalog Management" }),
     ).toBeVisible({ timeout: NAV });
@@ -61,7 +61,7 @@ test.describe("markdown editor", () => {
 
     // Resolve the system's id from the browse view. Systems sit inside
     // collapsible group sections, so expand any collapsed one first.
-    await page.goto("/catalog/", { waitUntil: "commit" });
+    await page.goto("/systems", { waitUntil: "commit" });
     const groupHeaders = page.getByRole("button", { name: /\d+ systems?$/ });
     await expect(groupHeaders.first()).toBeVisible({ timeout: NAV });
     const headerCount = await groupHeaders.count();
@@ -126,7 +126,7 @@ test.describe("markdown editor", () => {
   });
 
   test("an empty editor says there is nothing to preview", async ({ page }) => {
-    await page.goto("/incident/config", { timeout: NAV });
+    await page.goto("/incidents/config", { timeout: NAV });
     await page
       .getByRole("button", { name: "Report Incident", exact: true })
       .click();
@@ -175,7 +175,7 @@ test.describe("markdown editor", () => {
     // handled it (the description is one of the documents fed to
     // `useMentionResolution`), so a reference WOULD have resolved on the detail
     // page - there was simply no way to author one.
-    await page.goto("/incident/config", { timeout: NAV });
+    await page.goto("/incidents/config", { timeout: NAV });
     await page
       .getByRole("button", { name: "Report Incident", exact: true })
       .click();
@@ -224,7 +224,7 @@ test.describe("markdown editor", () => {
   });
 
   test("creates an incident to author updates against", async ({ page }) => {
-    await page.goto("/incident/config", { timeout: NAV });
+    await page.goto("/incidents/config", { timeout: NAV });
     await page
       .getByRole("button", { name: "Report Incident", exact: true })
       .click();
@@ -500,7 +500,7 @@ test.describe("markdown editor", () => {
     const mentionLinks = page.getByRole("link", { name: INCIDENT_TITLE });
     await expect(mentionLinks).toHaveCount(2, { timeout: NAV });
     for (const link of await mentionLinks.all()) {
-      await expect(link).toHaveAttribute("href", /\/incident\/[\w-]+/);
+      await expect(link).toHaveAttribute("href", /\/incidents\/[\w-]+/);
     }
   });
 
@@ -558,7 +558,7 @@ function escapeRegex(value: string): string {
  */
 async function openIncidentDetail(page: Page): Promise<void> {
   expect(systemId).not.toBe("");
-  await page.goto(`/incident/system/${systemId}/incidents`, {
+  await page.goto(`/systems/${systemId}/incidents`, {
     waitUntil: "commit",
   });
   await expect(
@@ -569,7 +569,7 @@ async function openIncidentDetail(page: Page): Promise<void> {
   await expect(row).toBeVisible({ timeout: NAV });
   await row.click();
 
-  await expect(page).toHaveURL(/\/incident\/[^/]+(\?|$)/, { timeout: NAV });
+  await expect(page).toHaveURL(/\/incidents\/(?!config)[^/]+(\?|$)/, { timeout: NAV });
   await expect(
     page.getByRole("heading", { name: INCIDENT_TITLE }),
   ).toBeVisible({ timeout: NAV });
@@ -581,7 +581,7 @@ async function openIncidentDetail(page: Page): Promise<void> {
  */
 async function openMaintenanceDetail(page: Page): Promise<void> {
   expect(systemId).not.toBe("");
-  await page.goto(`/maintenance/system/${systemId}/history`, {
+  await page.goto(`/systems/${systemId}/maintenance`, {
     waitUntil: "commit",
   });
   await page

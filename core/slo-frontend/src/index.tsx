@@ -1,7 +1,6 @@
 import {
   createFrontendPlugin,
   createSlotExtension,
-  NavGroups,
 } from "@checkstack/frontend-api";
 import { Target } from "lucide-react";
 import {
@@ -32,14 +31,11 @@ export default createFrontendPlugin({
           default: m.SloOverviewPage,
         })),
       title: "SLO Dashboard",
-      // The ONE sidebar destination for SLOs. Management (/slo/config) is
+      // The ONE sidebar destination for SLOs. Management (/slos/config) is
       // reached from this page's "Manage SLOs" action; the entry stays
       // highlighted there (longest-match active state in the sidebar).
       nav: {
-        group: NavGroups.monitoring,
-        order: 2,
         icon: Target,
-        label: "SLOs",
       },
     },
     {

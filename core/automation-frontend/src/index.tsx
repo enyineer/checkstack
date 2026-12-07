@@ -1,4 +1,4 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
   automationRoutes,
   pluginMetadata,
@@ -20,13 +20,13 @@ export {
  *
  * Routes:
  *
- *   - `/automation/`                          → list view
- *   - `/automation/new`                       → template picker (create)
- *   - `/automation/new/blank`                 → blank / template-seeded editor
- *   - `/automation/:automationId`             → edit page
- *   - `/automation/:automationId/runs`        → run history
- *   - `/automation/:automationId/runs/:runId` → single run drill-down
- *   - `/automation/playground`                → template playground
+ *   - `/automations/`                          → list view
+ *   - `/automations/new`                       → template picker (create)
+ *   - `/automations/new/blank`                 → blank / template-seeded editor
+ *   - `/automations/:automationId`             → edit page
+ *   - `/automations/:automationId/runs`        → run history
+ *   - `/automations/:automationId/runs/:runId` → single run drill-down
+ *   - `/automations/playground`                → template playground
  *
  * Run history pages and the playground are gated on `automation.read`;
  * everything that mutates state (create/edit/delete/toggle, manual run,
@@ -54,7 +54,7 @@ export default createFrontendPlugin({
       // Team-scoped: a team with any automation grant may reach the list; the
       // backend `listAutomations` post-filters it to their own automations.
       manageCapability: { objectType: automationResourceTypes.automation },
-      nav: { group: NavGroups.automation, order: 0, icon: Workflow },
+      nav: { icon: Workflow },
     },
     {
       route: automationRoutes.routes.create,

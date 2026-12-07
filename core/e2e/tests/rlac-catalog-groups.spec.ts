@@ -9,7 +9,7 @@ import type { Page } from "@playwright/test";
  * SYSTEM create-capability (the "Allow System creation" toggle) can then, via the
  * `create.alsoAcceptCreatorOf` sibling gate:
  *
- *  - reach `/catalog/config` (create capability unlocks the surface);
+ *  - reach `/systems/config` (create capability unlocks the surface);
  *  - see and use "Add Group" / "Add Environment" (the create verdict is true for a
  *    system creator, even with no group/environment grant of its own);
  *  - create a group and an environment, owned by their team (single-team members
@@ -56,7 +56,7 @@ async function registerMember(page: Page): Promise<void> {
 
 /** Create a group through the catalog Groups tab (works for admin and member). */
 async function createGroup(page: Page, name: string): Promise<void> {
-  await page.goto("/catalog/config", { timeout: NAV });
+  await page.goto("/systems/config", { timeout: NAV });
   await expect(
     page.getByRole("heading", { name: "Catalog Management" }),
   ).toBeVisible({ timeout: NAV });
@@ -100,13 +100,13 @@ test("a system-creator team may also create & manage its own groups and environm
     await registerMember(memberPage);
 
     // Baseline: with no grant, the member cannot reach catalog management.
-    await memberPage.goto("/catalog/config", { timeout: NAV });
+    await memberPage.goto("/systems/config", { timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toBeVisible({
       timeout: NAV,
     });
 
     // --- ADMIN: team + member + grant the SYSTEM create capability ---------
-    await page.goto("/auth/teams", { timeout: NAV });
+    await page.goto("/settings/access/teams", { timeout: NAV });
     await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible({
       timeout: NAV,
     });
@@ -164,7 +164,7 @@ test("a system-creator team may also create & manage its own groups and environm
 
     // --- MEMBER: the system-create grant unlocks group/env self-service ----
     // Catalog management is now reachable (was Access Denied above).
-    await memberPage.goto("/catalog/config", { timeout: NAV });
+    await memberPage.goto("/systems/config", { timeout: NAV });
     await expect(
       memberPage.getByRole("heading", { name: "Catalog Management" }),
     ).toBeVisible({ timeout: NAV });

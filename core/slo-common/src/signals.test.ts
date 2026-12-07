@@ -78,7 +78,7 @@ describe("deriveSloSignals", () => {
         tone: "error",
         label: "SLO breaching",
         detail: "99.9% target over 30d",
-        href: "/slo/obj-1",
+        href: "/slos/obj-1",
         accessRule: expect.objectContaining({ id: "slo.read" }),
         iconName: "Target",
       },
@@ -164,6 +164,6 @@ describe("deriveSloSignals", () => {
 
     expect(result["sys-a"]).toHaveLength(1);
     expect(result["sys-a"]?.[0]?.label).toBe("SLO breaching");
-    expect(result["sys-a"]?.[0]?.href).toBe("/slo/breaching");
+    expect(result["sys-a"]?.[0]?.href).toBe("/slos/breaching");
   });
 });

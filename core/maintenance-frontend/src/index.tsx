@@ -5,7 +5,6 @@ import {
   createSlotExtension,
   DashboardSlot,
   NavbarRightSlot,
-  NavGroups,
 } from "@checkstack/frontend-api";
 import { CalendarClock, Wrench } from "lucide-react";
 import {
@@ -52,7 +51,7 @@ export default createFrontendPlugin({
         objectType: maintenanceResourceTypes.maintenance,
         parentType: catalogResourceTypes.system,
       },
-      nav: { group: NavGroups.response, order: 1, icon: Wrench },
+      nav: { icon: Wrench },
     },
     {
       route: maintenanceRoutes.routes.config,

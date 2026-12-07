@@ -1,4 +1,4 @@
-import { createFrontendPlugin, pluginRegistry, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin, pluginRegistry } from "@checkstack/frontend-api";
 import { isAccessRuleSatisfied } from "@checkstack/common";
 import { Server } from "lucide-react";
 import {
@@ -22,8 +22,6 @@ export const infrastructurePlugin = createFrontendPlugin({
       // runtime. Show the sidebar entry only when the user can READ at least one
       // contributed tab; otherwise the page would just render "Access Denied".
       nav: {
-        group: NavGroups.platform,
-        order: 0,
         icon: Server,
         isVisible: ({ accessRules }) =>
           pluginRegistry
