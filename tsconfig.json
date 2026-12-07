@@ -139,6 +139,9 @@
       "path": "./core/e2e"
     },
     {
+      "path": "./core/eslint-plugin"
+    },
+    {
       "path": "./core/frontend"
     },
     {

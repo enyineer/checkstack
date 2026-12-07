@@ -245,6 +245,26 @@ export default tseslint.config(
       "checkstack/no-state-seed-in-effect": "warn",
     },
   },
+  // Porcelain visual rules (plans/porcelain-redesign D9, M22): flat opaque
+  // surfaces and design tokens only - no gradients, resting shadows, blurs,
+  // glows, raw palette colours, pills or status stripes. The rule ships in the
+  // published `@checkstack/eslint-plugin` so third-party plugins run the same
+  // check. Severity is `warn` WHILE the repo-wide sweep reduces the backlog:
+  // the CI gate meanwhile is the ratcheting budget `bun run check:style-budget`
+  // (scripts/style-budget.json), which fails when any package's count rises.
+  // Once the budget reaches zero everywhere, flip this to `error` and delete
+  // the budget. Stories are excluded like `no-unguarded-animation`.
+  {
+    files: [
+      "core/*-frontend/src/**/*.{ts,tsx}",
+      "plugins/*-frontend/src/**/*.{ts,tsx}",
+      "core/ui/src/**/*.{ts,tsx}",
+    ],
+    ignores: ["core/ui/stories/**"],
+    rules: {
+      "checkstack/porcelain-visual-rules": "warn",
+    },
+  },
   // Gate-fusion nudge (PROTOTYPE scope): prefer `.useGatedMutation()` over raw
   // `.useMutation()` so authorization is fused into the call and cannot drift.
   // Scoped to the automation pages where the gate-fused hooks are wired as a

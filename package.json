@@ -29,6 +29,9 @@
     "check:ia": "bun run scripts/check-ia-placement.ts",
     "check:ai-exposure": "bun run scripts/check-ai-exposure.ts",
     "check:ai-surface": "bun run scripts/check-ai-surface.ts",
+    "check:docs-ui-paths": "bun run scripts/check-docs-ui-paths.ts",
+    "check:story-coverage": "bun run scripts/check-story-coverage.ts",
+    "check:style-budget": "bun run scripts/check-style-budget.ts",
     "build:public-remotes": "bun run scripts/build-public-remotes.ts",
     "profile:analyze": "bun run core/scripts/src/profiling/analyze-metrics.ts",
     "lint": "bun run lint:code",
@@ -54,6 +57,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.1",
+    "@checkstack/eslint-plugin": "workspace:*",
     "@eslint/js": "^9.39.5",
     "@types/bun": "^1.4.4",
     "@types/semver": "^7.8.0",
