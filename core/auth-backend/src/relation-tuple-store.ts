@@ -168,6 +168,66 @@ export class RelationTupleStore {
   }
 
   /**
+   * Every concrete object id of a type on which one of `teamIds` holds one of
+   * `relations` (never the type-level `*` row). One query served by the
+   * `relation_tuple_by_subject` index (`team`, teamId, objectType, relation).
+   */
+  async listObjectsForTeams({
+    objectType,
+    teamIds,
+    relations,
+  }: {
+    objectType: string;
+    teamIds: string[];
+    relations: Array<"viewer" | "editor" | "owner">;
+  }): Promise<string[]> {
+    if (teamIds.length === 0 || relations.length === 0) return [];
+    const rows = await this.db
+      .selectDistinct({ objectId: schema.relationTuple.objectId })
+      .from(schema.relationTuple)
+      .where(
+        and(
+          eq(schema.relationTuple.subjectType, "team"),
+          inArray(schema.relationTuple.subjectId, teamIds),
+          eq(schema.relationTuple.objectType, objectType),
+          inArray(schema.relationTuple.relation, relations),
+          ne(schema.relationTuple.objectId, TYPE_OBJECT_ID),
+        ),
+      );
+    return rows.map((r) => r.objectId);
+  }
+
+  /**
+   * The owning team (relation `owner`) of each object, with its name. Objects
+   * without an owner are omitted. One query joined to `team`.
+   */
+  async getObjectOwners({
+    objectType,
+    objectIds,
+  }: {
+    objectType: string;
+    objectIds: string[];
+  }): Promise<Array<{ objectId: string; teamId: string; teamName: string }>> {
+    if (objectIds.length === 0) return [];
+    return this.db
+      .select({
+        objectId: schema.relationTuple.objectId,
+        teamId: schema.team.id,
+        teamName: schema.team.name,
+      })
+      .from(schema.relationTuple)
+      .innerJoin(schema.team, eq(schema.team.id, schema.relationTuple.subjectId))
+      .where(
+        and(
+          eq(schema.relationTuple.objectType, objectType),
+          inArray(schema.relationTuple.objectId, objectIds),
+          eq(schema.relationTuple.relation, "owner"),
+          eq(schema.relationTuple.subjectType, "team"),
+        ),
+      );
+  }
+
+  /**
    * Every TEAM-PRIVATE object id of a type (objects carrying the privacy
    * marker). One query served by the `relation_tuple_by_subject` index
    * (`public`, `*`, objectType, relation). Backs the anonymous privacy filter.

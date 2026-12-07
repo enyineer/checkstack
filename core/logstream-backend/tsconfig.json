@@ -63,6 +63,9 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../triage-backend"
     }
   ]
 }

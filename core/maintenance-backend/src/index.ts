@@ -11,17 +11,21 @@ import {
   MaintenanceApi,
   maintenanceSystemSubscription,
   maintenanceGroupSubscription,
+  MAINTENANCE_UPDATED,
 } from "@checkstack/maintenance-common";
 
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 import { registerMaintenanceStatusWidgets } from "./status-page-widget";
 import { inArray, ilike } from "drizzle-orm";
+import { aiToolExtensionPoint } from "@checkstack/ai-backend";
 import {
-  aiToolExtensionPoint,
-  systemSignalsExtensionPoint,
   createSystemAccessResolver,
-} from "@checkstack/ai-backend";
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  triageTasksExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
 import { buildMaintenanceAiTools } from "./ai/register-ai-tools";
 import {
   automationActionExtensionPoint,
@@ -35,7 +39,10 @@ import {
   specToRegistration,
 } from "@checkstack/notification-common";
 import { MaintenanceService } from "./service";
-import { createMaintenanceSignalsContributor } from "./system-signals";
+import {
+  createMaintenanceTaskSource,
+  createMaintenanceTriageSource,
+} from "./triage-source";
 import { createRouter } from "./router";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
@@ -174,11 +181,21 @@ export default createBackendPlugin({
         database,
         rpc,
         rpcClient,
-        signalService,
+        signalService: rawSignalService,
         cacheManager,
         resourceResolverRegistry,
       }) => {
         logger.debug("🔧 Initializing Maintenance Backend...");
+
+        // Every MAINTENANCE_UPDATED broadcast (including the automatic
+        // start/complete transitions, which go through the router) also tells
+        // triage its maintenance issues may have changed.
+        const triageNotifier = createTriageChangeNotifier();
+        const signalService = withTriageNotify({
+          signalService: rawSignalService,
+          signals: [MAINTENANCE_UPDATED],
+          notifier: triageNotifier,
+        });
 
         catalogClient = rpcClient.forPlugin(CatalogApi);
         maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
@@ -233,18 +250,25 @@ export default createBackendPlugin({
           aiToolExt.registerTool(tool, pluginMetadata);
         }
 
-        // Contribute in-progress maintenance windows to the cross-plugin
-        // `system.issues` aggregator (ai-backend). The contributor gates on
-        // maintenance.read against the originating principal (per-source access
-        // is THIS plugin's job), reads GLOBALLY from the shared maintenance
-        // tables, and runs the SAME deriver the dashboard filler uses - see
-        // createMaintenanceSignalsContributor.
-        const signalsExt = env.getExtensionPoint(systemSignalsExtensionPoint);
-        signalsExt.contribute(
-          createMaintenanceSignalsContributor({
+        // Contribute in-progress maintenance windows to triage (Home + the AI
+        // `system.issues` tool). Read GLOBALLY from the shared maintenance
+        // tables with the SAME deriver the dashboard filler uses; triage gates
+        // them on `maintenance.read` and marks the system's failing checks as
+        // expected during the window.
+        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+          createMaintenanceTriageSource({
+            service: maintenanceService,
+            notifier: triageNotifier,
+          }),
+          pluginMetadata,
+        );
+        // "My tasks": windows starting within 24 h, for their managers.
+        env.getExtensionPoint(triageTasksExtensionPoint).contribute(
+          createMaintenanceTaskSource({
             service: maintenanceService,
             resolver: createSystemAccessResolver(rpcClient),
           }),
+          pluginMetadata,
         );
 
         // Register "Create Maintenance" command in the command palette

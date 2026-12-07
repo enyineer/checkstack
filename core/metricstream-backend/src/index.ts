@@ -14,6 +14,7 @@ import {
   pluginMetadata,
   metricstreamAccessRules,
   metricDataSourceSpec,
+  METRICSTREAM_IMPORTANT_EVENT,
 } from "@checkstack/metricstream-common";
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 import {
@@ -23,6 +24,12 @@ import {
   telemetrySourceLifecycleRef,
 } from "@checkstack/telemetry-backend";
 import * as schema from "./schema";
+import {
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
+import { createMetricstreamTriageSource } from "./triage-source";
 import { createMetricstreamTelemetrySink } from "./telemetry-sink";
 import { registerSatelliteCapabilities } from "./satellite/setup";
 import { createStorage } from "./storage";
@@ -149,11 +156,25 @@ export default createBackendPlugin({
         const db = database as SafeDatabase<typeof schema>;
 
         const storage = createStorage({ db });
+        // Every recorded important event (spike, ...) also tells triage its
+        // metricstream issues may have changed (it evicts its shared-cache entry).
+        const triageNotifier = createTriageChangeNotifier();
+        const recorderSignals = withTriageNotify({
+          signalService,
+          signals: [METRICSTREAM_IMPORTANT_EVENT],
+          notifier: triageNotifier,
+        });
         const recorder = createImportantEventRecorder({
           db,
-          signalService,
+          signalService: recorderSignals,
           logger,
         });
+        // Contribute streams with a recent signal-worthy event to triage
+        // (Home + the AI `system.issues` tool), gated per stream id.
+        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+          createMetricstreamTriageSource({ db, notifier: triageNotifier }),
+          pluginMetadata,
+        );
 
         const ingest = registerIngest({
           rpc,

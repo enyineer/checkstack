@@ -1,0 +1,215 @@
+import type { AuthUser, RpcClient } from "@checkstack/backend-api";
+import {
+  isAccessRuleSatisfied,
+  qualifyResourceType,
+  type AccessRule,
+} from "@checkstack/common";
+import { AuthApi } from "@checkstack/auth-common";
+import type { TriageIssueDraft } from "@checkstack/triage-common";
+
+/**
+ * The access-rule ids a principal holds, for a source's gate. Service
+ * principals are trusted backend-to-backend callers (the RPC middleware skips
+ * access-rule checks for them), so they hold the wildcard `*`.
+ */
+export function principalGrantedRuleIds(
+  principal: AuthUser,
+): readonly string[] {
+  if (principal.type === "service") return ["*"];
+  return principal.accessRules ?? [];
+}
+
+/**
+ * Resolves which of `systemIds` (any instance ids of `resourceType`) a
+ * non-global principal may access, applying the SAME team grants the RPC
+ * middleware enforces for list/record endpoints.
+ */
+export interface SystemAccessResolver {
+  accessibleSystemIds(args: {
+    userId: string;
+    userType: "user" | "application";
+    resourceType: string;
+    systemIds: string[];
+    action: "read" | "manage";
+    hasGlobalAccess: boolean;
+  }): Promise<string[]>;
+}
+
+/** A {@link SystemAccessResolver} backed by auth's S2S `listAccessibleObjectIds`. */
+export function createSystemAccessResolver(
+  rpcClient: RpcClient,
+): SystemAccessResolver {
+  const authClient = rpcClient.forPlugin(AuthApi);
+  return {
+    accessibleSystemIds: ({
+      userId,
+      userType,
+      resourceType,
+      systemIds,
+      action,
+      hasGlobalAccess,
+    }) =>
+      authClient.listAccessibleObjectIds({
+        userId,
+        userType,
+        objectType: resourceType,
+        objectIds: systemIds,
+        action,
+        hasGlobalAccess,
+      }),
+  };
+}
+
+/** One source's global result, ready to be gated. */
+export interface GateInput {
+  sourceId: string;
+  accessRule: AccessRule;
+  resourceType?: string;
+  drafts: TriageIssueDraft[];
+}
+
+/** One source's gated result. */
+export interface GateResult {
+  sourceId: string;
+  /** false = the principal may not read this source at all ("inaccessible"). */
+  accessible: boolean;
+  drafts: TriageIssueDraft[];
+}
+
+const gateIdOf = (draft: TriageIssueDraft): string =>
+  draft.gateResourceId ?? draft.systemId;
+
+/**
+ * THE per-principal gate for every issue source (handler-enforced authz, see
+ * `.claude/rules/rlac.md`; the contract's `accessNote` states exactly this):
+ *
+ * - The source's global rule (or a service principal, which holds `*`): every
+ *   draft is visible.
+ * - A user / application without it: only drafts whose gate id (`gateResourceId`
+ *   or `systemId`) its team grants allow on the source's resource type. The
+ *   source counts as accessible iff at least one draft survives, or it reported
+ *   nothing at all (nothing to hide).
+ * - Anyone else (anonymous, a service without the wildcard): nothing, and the
+ *   source is inaccessible.
+ *
+ * Team lookups are batched: ONE `accessibleSystemIds` call per resource type
+ * per request, however many sources share the type.
+ */
+export async function gateSources({
+  principal,
+  inputs,
+  resolver,
+}: {
+  principal: AuthUser;
+  inputs: readonly GateInput[];
+  resolver: SystemAccessResolver;
+}): Promise<GateResult[]> {
+  const granted = principalGrantedRuleIds(principal);
+  const isTeamCapable =
+    principal.type === "user" || principal.type === "application";
+
+  // Which sources need a team lookup, grouped by resource type.
+  const typeOf = (input: GateInput): string =>
+    input.resourceType ??
+    qualifyResourceType(input.accessRule.pluginId, input.accessRule.resource);
+  const pendingIdsByType = new Map<string, Set<string>>();
+  const verdict = new Map<string, "global" | "team" | "none">();
+  for (const input of inputs) {
+    if (isAccessRuleSatisfied(granted, input.accessRule)) {
+      verdict.set(input.sourceId, "global");
+      continue;
+    }
+    if (!isTeamCapable) {
+      verdict.set(input.sourceId, "none");
+      continue;
+    }
+    verdict.set(input.sourceId, "team");
+    const ids = pendingIdsByType.get(typeOf(input)) ?? new Set<string>();
+    for (const draft of input.drafts) ids.add(gateIdOf(draft));
+    pendingIdsByType.set(typeOf(input), ids);
+  }
+
+  const accessibleByType = new Map<string, Set<string>>();
+  if (isTeamCapable) {
+    await Promise.all(
+      [...pendingIdsByType.entries()].map(async ([resourceType, ids]) => {
+        if (ids.size === 0) {
+          accessibleByType.set(resourceType, new Set());
+          return;
+        }
+        const accessible = await resolver.accessibleSystemIds({
+          userId: principal.id,
+          userType: principal.type,
+          resourceType,
+          systemIds: [...ids],
+          action: "read",
+          hasGlobalAccess: false,
+        });
+        accessibleByType.set(resourceType, new Set(accessible));
+      }),
+    );
+  }
+
+  return inputs.map((input): GateResult => {
+    const mode = verdict.get(input.sourceId);
+    if (mode === "global") {
+      return { sourceId: input.sourceId, accessible: true, drafts: input.drafts };
+    }
+    if (mode === "none") {
+      return { sourceId: input.sourceId, accessible: false, drafts: [] };
+    }
+    if (input.drafts.length === 0) {
+      // Globally clear: nothing to report and nothing to hide.
+      return { sourceId: input.sourceId, accessible: true, drafts: [] };
+    }
+    const allowed = accessibleByType.get(typeOf(input)) ?? new Set<string>();
+    const drafts = input.drafts.filter((d) => allowed.has(gateIdOf(d)));
+    return { sourceId: input.sourceId, accessible: drafts.length > 0, drafts };
+  });
+}
+
+/**
+ * Narrow `ids` (instances of the rule's resource type, or of `resourceType`)
+ * to those a principal may access with `accessRule`: everything for a
+ * global-rule holder or a service, the team-granted subset for a user or
+ * application, nothing for anyone else. For task sources, which get the
+ * principal and enforce their own access.
+ *
+ * `accessible` is false only when the principal cannot hold the rule at all
+ * (no global rule and not team-capable), or holds no grant on any of a
+ * non-empty `ids`.
+ */
+export async function filterAccessibleIds({
+  principal,
+  accessRule,
+  resourceType,
+  ids,
+  resolver,
+}: {
+  principal: AuthUser;
+  accessRule: AccessRule;
+  resourceType?: string;
+  ids: readonly string[];
+  resolver: SystemAccessResolver;
+}): Promise<{ accessible: boolean; ids: string[] }> {
+  if (isAccessRuleSatisfied(principalGrantedRuleIds(principal), accessRule)) {
+    return { accessible: true, ids: [...ids] };
+  }
+  if (principal.type !== "user" && principal.type !== "application") {
+    return { accessible: false, ids: [] };
+  }
+  if (ids.length === 0) return { accessible: true, ids: [] };
+  const allowed = await resolver.accessibleSystemIds({
+    userId: principal.id,
+    userType: principal.type,
+    resourceType:
+      resourceType ??
+      qualifyResourceType(accessRule.pluginId, accessRule.resource),
+    systemIds: [...new Set(ids)],
+    action: accessRule.level,
+    hasGlobalAccess: false,
+  });
+  const allowedSet = new Set(allowed);
+  const kept = ids.filter((id) => allowedSet.has(id));
+  return { accessible: kept.length > 0, ids: kept };
+}

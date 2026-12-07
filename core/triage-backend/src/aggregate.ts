@@ -1,0 +1,540 @@
+import { worstStatus, type StatusKind } from "@checkstack/common";
+import {
+  SEVERITY_RANK,
+  severityToTone,
+  worseSeverity,
+  type TriageAcknowledgement,
+  type TriageGroup,
+  type TriageIssue,
+  type TriageIssueDraft,
+  type TriageIssueKind,
+  type TriageSeverity,
+} from "@checkstack/triage-common";
+
+/**
+ * Pure triage aggregation: merge, dedupe, fold, fingerprint, acknowledge,
+ * snooze and sort. No I/O, so every rule is unit-tested in `aggregate.test.ts`.
+ */
+
+/** Sorts unknown `since` values after every real timestamp. */
+const NO_SINCE = "\uFFFF";
+
+/** One source's drafts (already gated, or the global set). */
+export interface SourceDrafts {
+  sourceId: string;
+  kind: TriageIssueKind;
+  drafts: readonly TriageIssueDraft[];
+}
+
+/** The status a draft without an explicit one stands for. */
+export function defaultStatusFor({
+  severity,
+}: {
+  severity: TriageSeverity;
+}): StatusKind | null {
+  if (severity === "critical" || severity === "error") return "down";
+  if (severity === "warn") return "degraded";
+  return null;
+}
+
+/** `${source}:${systemId}:${dedupeKey}` */
+export function issueIdOf({
+  sourceId,
+  systemId,
+  dedupeKey,
+}: {
+  sourceId: string;
+  systemId: string;
+  dedupeKey: string;
+}): string {
+  return `${sourceId}:${systemId}:${dedupeKey}`;
+}
+
+function earliest(a: string | null, b: string | null): string | null {
+  if (!a) return b;
+  if (!b) return a;
+  return a <= b ? a : b;
+}
+
+function toIssue({
+  sourceId,
+  kind,
+  draft,
+}: {
+  sourceId: string;
+  kind: TriageIssueKind;
+  draft: TriageIssueDraft;
+}): TriageIssue {
+  const issue: TriageIssue = {
+    id: issueIdOf({ sourceId, systemId: draft.systemId, dedupeKey: draft.dedupeKey }),
+    systemId: draft.systemId,
+    environmentId: draft.environmentId ?? null,
+    source: sourceId,
+    kind: draft.kind ?? kind,
+    severity: draft.severity,
+    tone: severityToTone({ severity: draft.severity }),
+    status: draft.status ?? defaultStatusFor({ severity: draft.severity }),
+    title: draft.title,
+    since: draft.since ?? null,
+    foldedCount: draft.foldedCount ?? 1,
+    foldedUnit: draft.foldedUnit ?? "alerts",
+    foldedIssueIds: [],
+    expectedDuringMaintenance: false,
+  };
+  if (draft.detail !== undefined) issue.detail = draft.detail;
+  if (draft.href !== undefined) issue.href = draft.href;
+  if (draft.accessRule !== undefined) issue.accessRule = draft.accessRule;
+  if (draft.relatedIncidentId !== undefined) {
+    issue.relatedIncidentId = draft.relatedIncidentId;
+  }
+  if (draft.causedBySystemId !== undefined) {
+    issue.causedBySystemId = draft.causedBySystemId;
+  }
+  return issue;
+}
+
+/**
+ * Rule 1 (dedupe): drafts with the same `(source, systemId, dedupeKey)`
+ * collapse into one issue. `foldedCount` sums, the worst severity wins (and
+ * brings its title/status), and `since` is the earliest.
+ */
+export function mergeDrafts({
+  sources,
+}: {
+  sources: readonly SourceDrafts[];
+}): TriageIssue[] {
+  const byId = new Map<string, TriageIssue>();
+  for (const { sourceId, kind, drafts } of sources) {
+    for (const draft of drafts) {
+      const next = toIssue({ sourceId, kind, draft });
+      const existing = byId.get(next.id);
+      if (!existing) {
+        byId.set(next.id, next);
+        continue;
+      }
+      const worse =
+        SEVERITY_RANK[next.severity] > SEVERITY_RANK[existing.severity]
+          ? next
+          : existing;
+      byId.set(next.id, {
+        ...worse,
+        foldedCount: existing.foldedCount + next.foldedCount,
+        since: earliest(existing.since, next.since),
+      });
+    }
+  }
+  return [...byId.values()];
+}
+
+/**
+ * Rule 4 (maintenance): with a maintenance in progress on the system, its
+ * check failures are EXPECTED - demoted to `info` / `maintenance`, flagged, and
+ * still shown (never hidden).
+ */
+export function applyMaintenance({
+  issues,
+}: {
+  issues: readonly TriageIssue[];
+}): TriageIssue[] {
+  if (!issues.some((i) => i.kind === "maintenance")) return [...issues];
+  return issues.map((issue) =>
+    issue.kind === "check"
+      ? {
+          ...issue,
+          severity: "info",
+          tone: "info",
+          status: "maintenance",
+          expectedDuringMaintenance: true,
+        }
+      : issue,
+  );
+}
+
+/**
+ * Rule 2 (incident folding): when a system has an open incident, its check
+ * issues fold INTO the worst incident issue (`foldedCount` adds up, unit
+ * "alerts"). A check WORSE than the incident is not folded, so a minor
+ * (neutral) incident never hides a down check. SLO, anomaly and stream issues
+ * stay separate rows.
+ */
+export function foldIntoIncidents({
+  issues,
+}: {
+  issues: readonly TriageIssue[];
+}): TriageIssue[] {
+  const incidents = issues.filter((i) => i.kind === "incident");
+  if (incidents.length === 0) return [...issues];
+  const target = incidents.toSorted(
+    (a, b) =>
+      SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] ||
+      (a.since ?? NO_SINCE).localeCompare(b.since ?? NO_SINCE) ||
+      a.id.localeCompare(b.id),
+  )[0];
+  const folded = issues.filter(
+    (i) =>
+      i.kind === "check" &&
+      SEVERITY_RANK[i.severity] <= SEVERITY_RANK[target.severity],
+  );
+  if (folded.length === 0) return [...issues];
+  const foldedIds = new Set(folded.map((i) => i.id));
+  const merged: TriageIssue = {
+    ...target,
+    foldedCount:
+      target.foldedCount + folded.reduce((sum, i) => sum + i.foldedCount, 0),
+    foldedUnit: "alerts",
+    foldedIssueIds: [...target.foldedIssueIds, ...folded.map((i) => i.id)],
+  };
+  return issues
+    .filter((i) => !foldedIds.has(i.id))
+    .map((i) => (i.id === target.id ? merged : i));
+}
+
+/** Group issues per system, then apply the per-system rules (4, then 2). */
+export function computeSystemIssues({
+  sources,
+}: {
+  sources: readonly SourceDrafts[];
+}): Map<string, TriageIssue[]> {
+  const bySystem = new Map<string, TriageIssue[]>();
+  for (const issue of mergeDrafts({ sources })) {
+    const list = bySystem.get(issue.systemId) ?? [];
+    list.push(issue);
+    bySystem.set(issue.systemId, list);
+  }
+  for (const [systemId, issues] of bySystem) {
+    bySystem.set(
+      systemId,
+      foldIntoIncidents({ issues: applyMaintenance({ issues }) }),
+    );
+  }
+  return bySystem;
+}
+
+/** Keep issues of `environmentId` and environment-less ones. `undefined`/`null` keeps all. */
+export function filterByEnvironment({
+  issues,
+  environmentId,
+}: {
+  issues: readonly TriageIssue[];
+  environmentId: string | null | undefined;
+}): TriageIssue[] {
+  if (!environmentId) return [...issues];
+  return issues.filter(
+    (i) => i.environmentId === null || i.environmentId === environmentId,
+  );
+}
+
+// ─── Fingerprints ────────────────────────────────────────────────────────────
+
+/**
+ * The escalation descriptor of a system: its sources with each source's worst
+ * severity, sorted (`healthcheck:error|slo:warn`). Stored with an ack/snooze.
+ */
+export function fingerprintOf({
+  issues,
+}: {
+  issues: readonly TriageIssue[];
+}): string {
+  const worst = new Map<string, TriageSeverity>();
+  for (const issue of issues) {
+    const prev = worst.get(issue.source);
+    worst.set(
+      issue.source,
+      prev ? worseSeverity({ a: prev, b: issue.severity }) : issue.severity,
+    );
+  }
+  return [...worst.entries()]
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([source, severity]) => `${source}:${severity}`)
+    .join("|");
+}
+
+function parseFingerprint(fingerprint: string): Map<string, number> {
+  const parsed = new Map<string, number>();
+  if (!fingerprint) return parsed;
+  for (const part of fingerprint.split("|")) {
+    const at = part.lastIndexOf(":");
+    if (at <= 0) continue;
+    const severity = part.slice(at + 1) as TriageSeverity;
+    const rank = SEVERITY_RANK[severity];
+    if (rank !== undefined) parsed.set(part.slice(0, at), rank);
+  }
+  return parsed;
+}
+
+/**
+ * Did the system get WORSE since `previous`? A new source, or a source whose
+ * worst severity went up. De-escalation and the same problems recurring are
+ * not escalation (so a flapping check does not keep clearing acks).
+ */
+export function isEscalation({
+  previous,
+  current,
+}: {
+  previous: string;
+  current: string;
+}): boolean {
+  const before = parseFingerprint(previous);
+  for (const [source, rank] of parseFingerprint(current)) {
+    const was = before.get(source);
+    if (was === undefined || rank > was) return true;
+  }
+  return false;
+}
+
+/**
+ * Opaque public form of a descriptor (FNV-1a, hex), so the API does not reveal
+ * which sources a system has to a viewer who cannot read all of them.
+ */
+export function hashFingerprint({ fingerprint }: { fingerprint: string }): string {
+  let hash = 0x81_1C_9D_C5;
+  for (let i = 0; i < fingerprint.length; i++) {
+    hash ^= fingerprint.codePointAt(i) ?? 0;
+    hash = Math.imul(hash, 0x01_00_01_93) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+// ─── Downstream folding ──────────────────────────────────────────────────────
+
+export interface SystemIssueSet {
+  systemId: string;
+  issues: TriageIssue[];
+  downstreamSystemIds: string[];
+}
+
+/**
+ * Rule 3 (downstream): a system whose ONLY issues are dependency issues caused
+ * by upstream systems that are themselves in the list WITH a problem of their
+ * own folds under the first such upstream ("Affected downstream: N"). In a
+ * dependency cycle where both sides only have dependency issues, neither is a
+ * root, so nothing is hidden.
+ */
+export function foldDownstream({
+  sets,
+}: {
+  sets: readonly SystemIssueSet[];
+}): SystemIssueSet[] {
+  const isOnlyDependency = (set: SystemIssueSet): boolean =>
+    set.issues.length > 0 &&
+    set.issues.every((i) => i.kind === "dependency" && i.causedBySystemId);
+  const roots = new Set(
+    sets.filter((s) => !isOnlyDependency(s)).map((s) => s.systemId),
+  );
+  const out = new Map(
+    sets.map((s) => [
+      s.systemId,
+      { ...s, downstreamSystemIds: [...s.downstreamSystemIds] },
+    ]),
+  );
+  for (const set of sets) {
+    if (!isOnlyDependency(set)) continue;
+    const causes = [
+      ...new Set(set.issues.map((i) => i.causedBySystemId ?? "")),
+    ].toSorted();
+    if (!causes.every((c) => roots.has(c))) continue;
+    const root = out.get(causes[0]);
+    if (!root) continue;
+    root.downstreamSystemIds.push(set.systemId);
+    out.delete(set.systemId);
+  }
+  return [...out.values()];
+}
+
+// ─── Groups ──────────────────────────────────────────────────────────────────
+
+export interface SystemDescription {
+  name: string;
+  href: string | null;
+  ownerTeam: { id: string; name: string } | null;
+}
+
+export interface StoredAck {
+  byUserId: string;
+  byName: string;
+  at: string;
+  note: string | null;
+  fingerprint: string;
+}
+
+export interface StoredSnooze {
+  until: string;
+  fingerprint: string;
+}
+
+/** Group fields derived from its issues (status, worst severity, since, folded). */
+export function summarize({ issues }: { issues: readonly TriageIssue[] }): {
+  status: StatusKind | null;
+  worstSeverity: TriageSeverity;
+  since: string | null;
+  foldedTotal: number;
+} {
+  let worst: TriageSeverity = "info";
+  let since: string | null = null;
+  let foldedTotal = 0;
+  for (const issue of issues) {
+    worst = worseSeverity({ a: worst, b: issue.severity });
+    since = earliest(since, issue.since);
+    foldedTotal += issue.foldedCount;
+  }
+  return {
+    status: worstStatus({ statuses: issues.map((i) => i.status) }) ?? null,
+    worstSeverity: worst,
+    since,
+    foldedTotal,
+  };
+}
+
+/** Sort issues inside a group: worst severity, then oldest, then id. */
+export function sortIssues({
+  issues,
+}: {
+  issues: readonly TriageIssue[];
+}): TriageIssue[] {
+  return issues.toSorted(
+    (a, b) =>
+      SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] ||
+      (a.since ?? NO_SINCE).localeCompare(b.since ?? NO_SINCE) ||
+      a.id.localeCompare(b.id),
+  );
+}
+
+/**
+ * Group order: unacknowledged first; then worst severity; then more issues;
+ * then oldest `since` (unknown last); then name.
+ */
+export function compareGroups(a: TriageGroup, b: TriageGroup): number {
+  const ackA = a.acknowledgement ? 1 : 0;
+  const ackB = b.acknowledgement ? 1 : 0;
+  return (
+    ackA - ackB ||
+    SEVERITY_RANK[b.worstSeverity] - SEVERITY_RANK[a.worstSeverity] ||
+    b.issues.length - a.issues.length ||
+    (a.since ?? NO_SINCE).localeCompare(b.since ?? NO_SINCE) ||
+    a.systemName.localeCompare(b.systemName) ||
+    a.systemId.localeCompare(b.systemId)
+  );
+}
+
+export interface BuildGroupsResult {
+  /** Visible groups, sorted. */
+  groups: TriageGroup[];
+  /** Groups hidden by the caller's snooze. */
+  snoozedCount: number;
+  /** Acks whose system escalated: delete them (the descriptor is global). */
+  escalatedAckSystemIds: string[];
+}
+
+/**
+ * Build the caller's groups from their gated per-system issues.
+ *
+ * `globalFingerprints` are computed from the UNGATED issues, so an ack (shared)
+ * clears the same way for every viewer, whatever sources they can read.
+ */
+export function buildGroups({
+  issuesBySystem,
+  globalFingerprints,
+  describe,
+  acks,
+  snoozes,
+  now,
+  environmentId,
+  includeSnoozed,
+  includeAcknowledged,
+}: {
+  issuesBySystem: ReadonlyMap<string, readonly TriageIssue[]>;
+  globalFingerprints: ReadonlyMap<string, string>;
+  describe: ReadonlyMap<string, SystemDescription>;
+  acks: ReadonlyMap<string, StoredAck>;
+  snoozes: ReadonlyMap<string, StoredSnooze>;
+  now: Date;
+  environmentId?: string | null;
+  includeSnoozed: boolean;
+  includeAcknowledged: boolean;
+}): BuildGroupsResult {
+  const sets: SystemIssueSet[] = [];
+  for (const [systemId, issues] of issuesBySystem) {
+    const visible = filterByEnvironment({ issues, environmentId });
+    if (visible.length > 0) {
+      sets.push({ systemId, issues: visible, downstreamSystemIds: [] });
+    }
+  }
+
+  const escalatedAckSystemIds: string[] = [];
+  let snoozedCount = 0;
+  const groups: TriageGroup[] = [];
+  for (const set of foldDownstream({ sets })) {
+    const issues = sortIssues({ issues: set.issues });
+    const descriptor =
+      globalFingerprints.get(set.systemId) ?? fingerprintOf({ issues });
+    const summary = summarize({ issues });
+    const description = describe.get(set.systemId);
+
+    let acknowledgement: TriageAcknowledgement | null = null;
+    const ack = acks.get(set.systemId);
+    if (ack) {
+      if (isEscalation({ previous: ack.fingerprint, current: descriptor })) {
+        escalatedAckSystemIds.push(set.systemId);
+      } else {
+        acknowledgement = {
+          byUserId: ack.byUserId,
+          byName: ack.byName,
+          at: ack.at,
+          note: ack.note,
+        };
+      }
+    }
+
+    let snoozedUntil: string | null = null;
+    const snooze = snoozes.get(set.systemId);
+    if (
+      snooze &&
+      new Date(snooze.until).getTime() > now.getTime() &&
+      !isEscalation({ previous: snooze.fingerprint, current: descriptor })
+    ) {
+      snoozedUntil = snooze.until;
+    }
+
+    const group: TriageGroup = {
+      systemId: set.systemId,
+      systemName: description?.name ?? set.systemId,
+      systemHref: description?.href ?? null,
+      ownerTeam: description?.ownerTeam ?? null,
+      status: summary.status,
+      worstSeverity: summary.worstSeverity,
+      since: summary.since,
+      issues,
+      foldedTotal: summary.foldedTotal,
+      downstreamSystemIds: set.downstreamSystemIds.toSorted(),
+      acknowledgement,
+      snoozedUntil,
+      fingerprint: hashFingerprint({ fingerprint: descriptor }),
+    };
+
+    if (snoozedUntil && !includeSnoozed) {
+      snoozedCount++;
+      continue;
+    }
+    if (acknowledgement && !includeAcknowledged) continue;
+    groups.push(group);
+  }
+
+  return {
+    groups: groups.toSorted(compareGroups),
+    snoozedCount,
+    escalatedAckSystemIds,
+  };
+}
+
+/** Badge numbers for a set of visible groups. */
+export function countGroups({ groups }: { groups: readonly TriageGroup[] }): {
+  unacknowledged: number;
+  total: number;
+  worstStatus: StatusKind | null;
+} {
+  return {
+    unacknowledged: groups.filter((g) => !g.acknowledgement).length,
+    total: groups.length,
+    worstStatus: worstStatus({ statuses: groups.map((g) => g.status) }) ?? null,
+  };
+}

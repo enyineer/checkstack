@@ -20,11 +20,18 @@ import {
   pluginMetadata,
   logstreamAccessRules,
   logsDataSourceSpec,
+  LOGSTREAM_IMPORTANT_EVENT,
 } from "@checkstack/logstream-common";
 import { createSetPatternMutedTool } from "./ai/set-pattern-muted-tool";
 import { buildLogstreamGuidance } from "./ai/guidance";
 import { eq, inArray } from "drizzle-orm";
 import * as schema from "./schema";
+import {
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
+import { createLogstreamTriageSource } from "./triage-source";
 import { createStorage } from "./storage";
 import { createLogstreamTelemetrySink } from "./telemetry-sink";
 import { createImportantEventRecorder } from "./events/recorder";
@@ -141,11 +148,25 @@ export default createBackendPlugin({
         const db = database as SafeDatabase<typeof schema>;
 
         const storage = createStorage({ db });
+        // Every recorded important event (spike, ...) also tells triage its
+        // logstream issues may have changed (it evicts its shared-cache entry).
+        const triageNotifier = createTriageChangeNotifier();
+        const recorderSignals = withTriageNotify({
+          signalService,
+          signals: [LOGSTREAM_IMPORTANT_EVENT],
+          notifier: triageNotifier,
+        });
         const recorder = createImportantEventRecorder({
           db,
-          signalService,
+          signalService: recorderSignals,
           logger,
         });
+        // Contribute streams with a recent signal-worthy event to triage
+        // (Home + the AI `system.issues` tool), gated per stream id.
+        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+          createLogstreamTriageSource({ db, notifier: triageNotifier }),
+          pluginMetadata,
+        );
         const drain = createDrainEngine({
           storage,
           cacheManager,

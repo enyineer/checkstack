@@ -1,0 +1,96 @@
+import { describe, expect, mock, test } from "bun:test";
+import type { AuthUser } from "@checkstack/backend-api";
+import {
+  createTeamsTriageScope,
+  createTriageSystemDirectory,
+  SYSTEM_OBJECT_TYPE,
+  type TriageAuthClient,
+} from "./triage-scope";
+
+const authClient = (): TriageAuthClient => ({
+  listObjectsForTeams: mock(async () => ({ objectIds: ["s1", "s2"] })),
+  getObjectOwners: mock(async () => ({
+    owners: [{ objectId: "s1", teamId: "t1", teamName: "Payments" }],
+  })),
+  // Team grants allow s1 only; a global holder sees all.
+  listAccessibleObjectIds: mock(async ({ objectIds, hasGlobalAccess }) =>
+    hasGlobalAccess ? objectIds : objectIds.filter((id: string) => id === "s1"),
+  ),
+});
+
+const reader = {
+  listSystemNames: async ({ systemIds }: { systemIds: string[] }) =>
+    systemIds
+      .filter((id) => id !== "gone")
+      .map((id) => ({ id, name: `System ${id}` })),
+  listAllSystemIds: async () => ["s1", "s2", "s3"],
+};
+
+describe("teams triage scope", () => {
+  test("resolves the systems the principal's teams own or edit", async () => {
+    const client = authClient();
+    const scope = createTeamsTriageScope({ authClient: client });
+    expect(scope.scope).toBe("teams");
+    expect(
+      await scope.resolveSystemIds({
+        principal: { type: "user", id: "u", teamIds: ["t1"] },
+      }),
+    ).toEqual(["s1", "s2"]);
+    expect(client.listObjectsForTeams).toHaveBeenCalledWith({
+      objectType: SYSTEM_OBJECT_TYPE,
+      teamIds: ["t1"],
+      relations: ["owner", "editor"],
+    });
+  });
+
+  test("a principal without teams has no teams scope", async () => {
+    const client = authClient();
+    const scope = createTeamsTriageScope({ authClient: client });
+    for (const principal of [
+      { type: "user", id: "u", teamIds: [] },
+      { type: "user", id: "u" },
+      { type: "service", pluginId: "x" },
+    ] as AuthUser[]) {
+      expect(await scope.resolveSystemIds({ principal })).toBeNull();
+    }
+    expect(client.listObjectsForTeams).not.toHaveBeenCalled();
+  });
+});
+
+describe("triage system directory", () => {
+  test("describes systems with route and owner team", async () => {
+    const directory = createTriageSystemDirectory({
+      reader,
+      authClient: authClient(),
+    });
+    expect(
+      await directory.describeSystems({ systemIds: ["s1", "s2", "gone"] }),
+    ).toEqual([
+      {
+        id: "s1",
+        name: "System s1",
+        href: "/systems/s1",
+        ownerTeam: { id: "t1", name: "Payments" },
+      },
+      { id: "s2", name: "System s2", href: "/systems/s2", ownerTeam: null },
+    ]);
+  });
+
+  test("counts readable systems through the auth engine", async () => {
+    const directory = createTriageSystemDirectory({
+      reader,
+      authClient: authClient(),
+    });
+    const count = (principal: AuthUser) =>
+      directory.countReadableSystems?.({ principal });
+    expect(
+      await count({
+        type: "user",
+        id: "g",
+        accessRules: ["catalog.system.read"],
+      }),
+    ).toBe(3);
+    expect(await count({ type: "user", id: "t", accessRules: [] })).toBe(1);
+    expect(await count({ type: "service", pluginId: "x" })).toBe(3);
+  });
+});

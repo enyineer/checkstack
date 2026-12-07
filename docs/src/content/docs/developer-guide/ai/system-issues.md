@@ -1,119 +1,61 @@
 ---
-title: The system.issues tool and system-signals contributors
-description: How the system.issues AI tool aggregates "needs attention" signals across plugins, and how a plugin contributes its own problem signals via the systemSignalsExtensionPoint.
+title: The system.issues tool
+description: How the system.issues AI tool is served by triage.getIssues, what it returns, and how a plugin contributes the issues it reports.
 ---
 
-`system.issues` is the single "what is wrong right now" read tool. In ONE call it returns every current problem across all systems - failing health checks, breaching or at-risk SLOs, active anomalies, open incidents, active maintenances, and dependency problems - grouped by system. The model is told to reach for it FIRST whenever asked whether there are issues, what is down, or for an overall health overview, before any per-domain tool.
+`system.issues` is the single "what is wrong right now" read tool. In ONE call it returns every current problem across all systems - failing health checks (one issue per failing check and environment), breaching or at-risk SLOs, active anomalies, open incidents, active maintenances, dependency problems, log/metric/trace spikes and failed automation runs - grouped by system, worst first. The model is told to reach for it FIRST whenever asked whether there are issues, what is down, or for an overall health overview, before any per-domain tool.
 
-The tool itself owns no domain knowledge. It fans out across every backend `SystemSignalsContributor` that plugins register through the `systemSignalsExtensionPoint`, merges their per-system maps, and shapes the result for the model. `ai-backend` imports no capability plugin's `*-common` to do this - the dependency direction is always plugin -> `@checkstack/ai-backend`, exactly like [registering tools](/checkstack/developer-guide/ai/registering-tools/).
+## Where it comes from
 
-## The contributor contract
+The tool is the AI projection of the triage contract procedure `triage.getIssues`: its `meta.ai` sets `name: "system.issues"` and `core: true`, so the contract-tools projection registers it under the familiar name and offers it to chat and MCP agents without discovery. Home, the system-page banner and the navigation badges read the same procedure, so the agent and the UI always agree.
 
-A contributor returns problem signals for ALL systems globally, keyed by systemId, scoped to what the calling principal may see. This mirrors the frontend `SystemSignalsSlot`: where a frontend plugin's React filler computes per-system `SystemSignal[]` from a bulk RPC, a backend plugin registers a contributor that computes the same signals server-side for the aggregator.
+ai-backend no longer builds this tool. The aggregation, the per-source gate and the contributor contract live in the triage plugin; see [Triage](/checkstack/developer-guide/backend/triage/) for the full platform contract.
+
+## Input and result
 
 ```ts
-import type { AuthUser } from "@checkstack/backend-api";
-import type { SystemSignalsMap } from "@checkstack/catalog-common";
-
-interface SystemSignalsContribution {
-  /** False when the principal lacks this source's access (signals are empty). */
-  accessible: boolean;
-  signals: SystemSignalsMap;
-}
-
-interface SystemSignalsContributor {
-  /** Stable id of the source, e.g. "incident" / "slo" / "healthcheck". */
-  sourceId: string;
-  /**
-   * Return problem signals for ALL systems globally, keyed by systemId, scoped
-   * to what `principal` may see, plus whether the principal could read this
-   * source at all. When access is denied, return
-   * `{ accessible: false, signals: {} }` (never a throw).
-   */
-  read(context: { principal: AuthUser }): Promise<SystemSignalsContribution>;
+// triage.getIssues input (all optional)
+{
+  scope?: "starred" | "teams" | "all";
+  systemId?: string;
+  systemIds?: string[];          // system UUIDs, at most 500; ignores scope
+  environmentId?: string | null; // only this environment plus env-less issues
+  includeSnoozed?: boolean;
+  includeAcknowledged?: boolean; // default true
 }
 ```
 
-`SystemSignalsMap` is `Record<string, SystemSignal[]>` from `@checkstack/catalog-common`. Only systems that currently have a problem appear in the map; healthy systems are simply absent. The aggregator drops the link/icon fields the model does not need (`href`, `accessRule`, `iconName`) and keeps `source` / `tone` / `label` / `detail` / `since`.
+The full result is `{ groups, healthy, totals, snoozed, scope, availableScopes, checkedSources, inaccessibleSources, failedSources, generatedAt }`, where each group is one system with its issues, acknowledgement and downstream systems. For the model, `projectIssuesForModel` (in `@checkstack/triage-common`) trims it to the systems, their issues (severity, kind, title, detail, since, folded counts), the acknowledgement and the source lists, and drops links, access rules and fingerprints.
 
-Returning `accessible` lets the aggregator tell "checked and clear" apart from "skipped for lack of permission". The tool output therefore includes `checkedSources`, `inaccessibleSources`, and `failedSources` (a contributor that threw), and the model is instructed to tell the operator when a source could not be checked rather than implying everything is clear.
+`inaccessibleSources` lists sources the caller may not read (they were not checked and must not be reported as clear) and `failedSources` lists sources that errored. The tool description instructs the model to tell the operator about both.
 
-## The per-source access gate
+## Access
 
-The `system.issues` tool is gated by `catalog.system.read`, but that only controls whether the tool runs at all. Per-source visibility - the global rule AND per-system team grants - is applied for you by `createGatedSystemSignalsContributor`. Build your contributor with it instead of hand-rolling the gate: pass your source's read `accessRule`, a `SystemAccessResolver`, and a `readSignals` that returns problem signals for ALL systems globally. The factory then:
+The procedure requires `triage.issues.read` (a default rule). Each source is then gated separately and centrally by triage: a caller holding the source's global read rule, or a service caller, sees every system it reports; a user or application without it sees only the systems (or streams, objectives, incidents) its team grants allow; anyone else sees nothing from that source. This is handler-enforced authorization, pinned by the behavioural tests in `core/triage-backend/src/gate.test.ts` and documented in the procedure's `accessNote`.
 
-- lets a principal holding the global rule (and a trusted `ServiceUser`, mapped to the wildcard) see every system the source reports;
-- filters a real user / application WITHOUT the global rule to the systems its TEAM grants allow - the SAME `listAccessibleObjectIds` instance/team filtering the matching bulk RPC applies - so `system.issues` never under- or over-reports relative to the per-domain UI;
-- returns `{ accessible: false, signals: {} }` (never throws) for any other principal without access, and reports the source as inaccessible.
+## Contributing issues
 
-It does not call `readSignals` for a principal that can see nothing.
+Register a `TriageIssueSource` through `triageIssuesExtensionPoint` from `@checkstack/triage-backend`:
 
 ```ts
-import {
-  createGatedSystemSignalsContributor,
-  type SystemAccessResolver,
-  type SystemSignalsContributor,
-} from "@checkstack/ai-backend";
-import {
-  incidentAccess,
-  INCIDENT_SIGNAL_SOURCE_ID,
-  deriveIncidentSignals,
-} from "@checkstack/incident-common";
-import type { IncidentService } from "./service";
+import { triageIssuesExtensionPoint } from "@checkstack/triage-backend";
 
-export function createIncidentSignalsContributor({
-  service,
-  resolver,
-}: {
-  service: Pick<IncidentService, "listOpenIncidentsBySystem">;
-  resolver: SystemAccessResolver;
-}): SystemSignalsContributor {
-  return createGatedSystemSignalsContributor({
-    sourceId: INCIDENT_SIGNAL_SOURCE_ID,
+env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+  {
+    sourceId: "incident",
+    kind: "incident",
     accessRule: incidentAccess.incident.read,
-    resolver,
-    // Global read: problem signals for EVERY system. The factory applies the
-    // access gate (global rule + per-system team grants) on top.
-    readSignals: async () => {
-      const incidentsBySystem = await service.listOpenIncidentsBySystem();
-      return deriveIncidentSignals({
-        incidentsBySystem,
-        systemIds: Object.keys(incidentsBySystem),
-      });
-    },
-  });
-}
-```
-
-## Share the deriver with the frontend
-
-A signal must look the same whether it comes from the backend aggregator or the dashboard's frontend filler. Put the pure mapping - the function that turns domain rows into `SystemSignal[]` - in your plugin's `*-common` package and have BOTH the frontend filler and the backend contributor call it. The deriver stays dependency-free (it imports only types and `resolveRoute`), so it is trivially unit-testable and the two surfaces can never drift.
-
-## Register the contributor
-
-Register ONE contributor from your plugin's own `init`, after the service it reads is bound, through the same extension point external plugins use.
-
-```ts
-import {
-  systemSignalsExtensionPoint,
-  createSystemAccessResolver,
-} from "@checkstack/ai-backend";
-
-// in registerInit({ init }), with `rpcClient` from coreServices.rpcClient:
-env.getExtensionPoint(systemSignalsExtensionPoint).contribute(
-  createIncidentSignalsContributor({
-    service,
-    resolver: createSystemAccessResolver(rpcClient),
-  }),
+    readAll: async () =>
+      deriveIncidentTriageDrafts({
+        incidentsBySystem: await service.listOpenIncidentsBySystem(),
+      }),
+  },
+  pluginMetadata,
 );
 ```
 
-`ai-backend` accumulates every contributor into the same array the `system.issues` tool reads at execute time, so a contributor registered during any plugin's `init` is visible by the time the tool runs.
+`readAll` returns drafts for ALL systems from shared, durable storage; triage caches the result on the shared cache and applies the gate. Keep the pure mapping from domain rows to drafts next to the source and unit-test it. Reuse the dashboard signal deriver from your `*-common` package where one exists, so the dashboard and the tool name a problem the same way.
 
-## State and scale
+## Deprecated: systemSignalsExtensionPoint
 
-A contributor's `read` MUST resolve from shared, durable storage - the plugin's own Postgres tables or a derivation of them - so the answer is identical on every pod. Never read from process-local or in-memory state: the tool can execute on whichever pod handles the request, and a value written on one pod would be invisible to another, returning stale or empty issues. This is the same constraint reactive entity reads follow.
-
-## Why ai-backend stays plugin-agnostic
-
-The aggregator is pure machinery: collect contributors, merge their maps, shape the output. It knows nothing about incidents, SLOs, or health checks. Each domain owns its source id, its access gate, its global query, and its shared deriver. Adding or removing a plugin never touches `ai-backend` - the new source simply appears in (or disappears from) the aggregated answer.
+ai-backend's `systemSignalsExtensionPoint`, `SystemSignalsContributor` and `createGatedSystemSignalsContributor` are deprecated. The triage plugin still registers the extension point and adapts each legacy contributor (one issue per signal), so third-party contributors keep working, but every built-in plugin now contributes a `TriageIssueSource`. Migrate by returning global drafts from `readAll` instead of per-principal signal maps: the gate is no longer your job.

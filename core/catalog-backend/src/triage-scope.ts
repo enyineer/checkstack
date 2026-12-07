@@ -1,0 +1,151 @@
+import type { AuthUser } from "@checkstack/backend-api";
+import {
+  isAccessRuleSatisfied,
+  qualifyResourceType,
+  resolveRoute,
+} from "@checkstack/common";
+import {
+  catalogAccess,
+  catalogRoutes,
+  pluginMetadata,
+} from "@checkstack/catalog-common";
+import {
+  principalGrantedRuleIds,
+  type TriageScopeProvider,
+  type TriageSystemDescription,
+  type TriageSystemDirectory,
+} from "@checkstack/triage-backend";
+
+/** The catalog's grant key for systems (`catalog.system`). */
+export const SYSTEM_OBJECT_TYPE = qualifyResourceType(
+  pluginMetadata.pluginId,
+  catalogAccess.system.read.resource,
+);
+
+/** The slice of auth's S2S client the catalog's triage wiring needs. */
+export interface TriageAuthClient {
+  listObjectsForTeams(input: {
+    objectType: string;
+    teamIds: string[];
+    relations: Array<"viewer" | "editor" | "owner">;
+  }): Promise<{ objectIds: string[] }>;
+  getObjectOwners(input: {
+    objectType: string;
+    objectIds: string[];
+  }): Promise<{
+    owners: Array<{ objectId: string; teamId: string; teamName: string }>;
+  }>;
+  listAccessibleObjectIds(input: {
+    userId: string;
+    userType: "user" | "application";
+    objectType: string;
+    objectIds: string[];
+    action: "read" | "manage";
+    hasGlobalAccess: boolean;
+  }): Promise<string[]>;
+}
+
+/** Durable system reads (the catalog's `systems` table). */
+export interface TriageSystemReader {
+  listSystemNames(args: {
+    systemIds: string[];
+  }): Promise<Array<{ id: string; name: string }>>;
+  listAllSystemIds(): Promise<string[]>;
+}
+
+/** The principal's team ids, or `null` when it has none / cannot have any. */
+const teamIdsOf = (principal: AuthUser): string[] | null => {
+  if (principal.type !== "user" && principal.type !== "application") {
+    return null;
+  }
+  const teamIds = principal.teamIds ?? [];
+  return teamIds.length > 0 ? teamIds : null;
+};
+
+/**
+ * The "My teams" Home scope: systems the principal's teams OWN or EDIT
+ * (manage-level grants), resolved with one indexed relation-tuple query. A
+ * principal with no teams has no "My teams" scope (`null`), so Home falls
+ * back to "All".
+ */
+export function createTeamsTriageScope({
+  authClient,
+}: {
+  authClient: Pick<TriageAuthClient, "listObjectsForTeams">;
+}): TriageScopeProvider {
+  return {
+    scope: "teams",
+    resolveSystemIds: async ({ principal }) => {
+      const teamIds = teamIdsOf(principal);
+      if (!teamIds) return null;
+      const { objectIds } = await authClient.listObjectsForTeams({
+        objectType: SYSTEM_OBJECT_TYPE,
+        teamIds,
+        relations: ["owner", "editor"],
+      });
+      return objectIds;
+    },
+  };
+}
+
+/**
+ * The catalog's system directory for triage: names, the system page route and
+ * the owning team (one query each, batched over the requested ids), plus the
+ * number of systems the principal can read for the "N systems are up" line.
+ */
+export function createTriageSystemDirectory({
+  reader,
+  authClient,
+}: {
+  reader: TriageSystemReader;
+  authClient: TriageAuthClient;
+}): TriageSystemDirectory {
+  return {
+    describeSystems: async ({ systemIds }) => {
+      if (systemIds.length === 0) return [];
+      const [rows, { owners }] = await Promise.all([
+        reader.listSystemNames({ systemIds }),
+        authClient.getObjectOwners({
+          objectType: SYSTEM_OBJECT_TYPE,
+          objectIds: systemIds,
+        }),
+      ]);
+      const ownerBySystem = new Map(
+        owners.map((o) => [o.objectId, { id: o.teamId, name: o.teamName }]),
+      );
+      return rows.map(
+        (row): TriageSystemDescription => ({
+          id: row.id,
+          name: row.name,
+          href: resolveRoute(catalogRoutes.routes.systemDetail, {
+            systemId: row.id,
+          }),
+          ownerTeam: ownerBySystem.get(row.id) ?? null,
+        }),
+      );
+    },
+    countReadableSystems: async ({ principal }) => {
+      const allIds = await reader.listAllSystemIds();
+      if (principal.type === "service") return allIds.length;
+      if (principal.type !== "user" && principal.type !== "application") {
+        return null;
+      }
+      const hasGlobalAccess = isAccessRuleSatisfied(
+        principalGrantedRuleIds(principal),
+        catalogAccess.system.read,
+      );
+      if (allIds.length === 0) return 0;
+      // Same engine the RPC middleware uses: honours private systems and
+      // team grants, so the count matches what the principal can open.
+      const readable = await authClient.listAccessibleObjectIds({
+        userId: principal.id,
+        userType: principal.type,
+        objectType: SYSTEM_OBJECT_TYPE,
+        objectIds: allIds,
+        action: "read",
+        hasGlobalAccess,
+      });
+      return readable.length;
+    },
+  };
+}

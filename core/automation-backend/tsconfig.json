@@ -72,6 +72,12 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../triage-backend"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

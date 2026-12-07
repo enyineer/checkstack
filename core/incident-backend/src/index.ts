@@ -1,11 +1,14 @@
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { inArray, ilike } from "drizzle-orm";
+import { aiToolExtensionPoint } from "@checkstack/ai-backend";
 import {
-  aiToolExtensionPoint,
-  systemSignalsExtensionPoint,
   createSystemAccessResolver,
-} from "@checkstack/ai-backend";
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  triageTasksExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
 import {
   incidentAccessRules,
   incidentAccess,
@@ -15,6 +18,7 @@ import {
   incidentRoutes,
   incidentSystemSubscription,
   incidentGroupSubscription,
+  INCIDENT_UPDATED,
 } from "@checkstack/incident-common";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
@@ -52,7 +56,10 @@ import {
   incidentTriggers,
 } from "./automations";
 import { buildIncidentAiTools } from "./ai/register-ai-tools";
-import { createIncidentSignalsContributor } from "./system-signals";
+import {
+  createIncidentTaskSource,
+  createIncidentTriageSource,
+} from "./triage-source";
 
 // =============================================================================
 // Plugin Definition
@@ -154,13 +161,22 @@ export default createBackendPlugin({
         database,
         rpc,
         rpcClient,
-        signalService,
+        signalService: rawSignalService,
         eventBus,
         cacheManager,
         advisoryLock,
         resourceResolverRegistry,
       }) => {
         logger.debug("🔧 Initializing Incident Backend...");
+
+        // Every INCIDENT_UPDATED broadcast also tells triage its incident
+        // issues may have changed (it evicts its shared-cache entry).
+        const triageNotifier = createTriageChangeNotifier();
+        const signalService = withTriageNotify({
+          signalService: rawSignalService,
+          signals: [INCIDENT_UPDATED],
+          notifier: triageNotifier,
+        });
 
         const catalogClient = rpcClient.forPlugin(CatalogApi);
         const authClient = rpcClient.forPlugin(AuthApi);
@@ -234,17 +250,21 @@ export default createBackendPlugin({
         }
 
 
-        // Contribute incident problem state to the `system.issues` AI tool.
-        // Mirrors the frontend `SystemSignalsSlot` filler: returns one signal
-        // per OPEN incident for EVERY system globally (keyed by systemId),
-        // using the SAME shared deriver so frontend and backend agree. The
-        // per-source access gate + global read live in the contributor factory.
-        const signalsExt = env.getExtensionPoint(systemSignalsExtensionPoint);
-        signalsExt.contribute(
-          createIncidentSignalsContributor({
+        // Contribute open incidents to triage (Home + the AI `system.issues`
+        // tool): one issue per OPEN incident and affected system, read
+        // globally from the incident tables and derived with the SAME shared
+        // deriver as the dashboard filler. Triage gates it on `incident.read`.
+        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+          createIncidentTriageSource({ service, notifier: triageNotifier }),
+          pluginMetadata,
+        );
+        // "My tasks": open incidents waiting for an update, for managers.
+        env.getExtensionPoint(triageTasksExtensionPoint).contribute(
+          createIncidentTaskSource({
             service,
             resolver: createSystemAccessResolver(rpcClient),
           }),
+          pluginMetadata,
         );
 
         // Register "Create Incident" command in the command palette

@@ -8,6 +8,7 @@ import {
   tracestreamAccessRules,
   pluginMetadata,
   tracesDataSourceSpec,
+  TRACESTREAM_IMPORTANT_EVENT,
 } from "@checkstack/tracestream-common";
 import {
   telemetrySinkExtensionPoint,
@@ -17,6 +18,12 @@ import {
 } from "@checkstack/telemetry-backend";
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 import * as schema from "./schema";
+import {
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
+import { createTracestreamTriageSource } from "./triage-source";
 import { createStorage } from "./storage";
 import { createImportantEventRecorder } from "./events/recorder";
 import { registerMaintenance } from "./health/maintenance";
@@ -102,11 +109,25 @@ export default createBackendPlugin({
         const db = database as SafeDatabase<typeof schema>;
 
         const storage = createStorage({ db });
+        // Every recorded important event (spike, ...) also tells triage its
+        // tracestream issues may have changed (it evicts its shared-cache entry).
+        const triageNotifier = createTriageChangeNotifier();
+        const recorderSignals = withTriageNotify({
+          signalService,
+          signals: [TRACESTREAM_IMPORTANT_EVENT],
+          notifier: triageNotifier,
+        });
         const recorder = createImportantEventRecorder({
           store: storage.importantEvents,
-          signalService,
+          signalService: recorderSignals,
           logger,
         });
+        // Contribute streams with a recent signal-worthy event to triage
+        // (Home + the AI `system.issues` tool), gated per stream id.
+        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+          createTracestreamTriageSource({ db, notifier: triageNotifier }),
+          pluginMetadata,
+        );
 
         // Health integration (strategy + collectors + fast-path) BEFORE ingest,
         // so the pipeline receives the fast-path hook to invoke post-commit.

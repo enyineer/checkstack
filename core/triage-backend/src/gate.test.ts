@@ -1,0 +1,231 @@
+import { describe, expect, it, mock } from "bun:test";
+import type { AuthUser } from "@checkstack/backend-api";
+import { access } from "@checkstack/common";
+import type { TriageIssueDraft } from "@checkstack/triage-common";
+import {
+  filterAccessibleIds,
+  gateSources,
+  principalGrantedRuleIds,
+  type GateInput,
+  type SystemAccessResolver,
+} from "./gate";
+
+/**
+ * Behavioural drift guard for the handler-enforced per-source gate behind
+ * `triage.getIssues` / `getIssueCount` (rlac.md). The contract's `accessNote`
+ * states exactly what these cases pin.
+ */
+
+const hcRule = access("status", "read", "status", { pluginId: "healthcheck" });
+const logRule = access("stream", "read", "streams", { pluginId: "logstream" });
+
+const d = (systemId: string, gateResourceId?: string): TriageIssueDraft => ({
+  systemId,
+  dedupeKey: systemId,
+  severity: "error",
+  title: "x",
+  ...(gateResourceId ? { gateResourceId } : {}),
+});
+
+const inputs: GateInput[] = [
+  { sourceId: "healthcheck", accessRule: hcRule, drafts: [d("s1"), d("s2")] },
+  {
+    sourceId: "logstream",
+    accessRule: logRule,
+    drafts: [d("s1", "stream-1"), d("s2", "stream-2")],
+  },
+];
+
+const globalUser: AuthUser = {
+  type: "user",
+  id: "u-global",
+  accessRules: ["healthcheck.status.read", "logstream.stream.read"],
+};
+const teamUser: AuthUser = { type: "user", id: "u-team", accessRules: [] };
+const app: AuthUser = { type: "application", id: "app", name: "bot", accessRules: [] };
+const service: AuthUser = { type: "service", pluginId: "ai" };
+
+/** Grants: s1 on healthcheck.status, stream-2 on logstream.stream. */
+function resolverWithGrants(): SystemAccessResolver & {
+  calls: Array<{ resourceType: string; systemIds: string[] }>;
+} {
+  const calls: Array<{ resourceType: string; systemIds: string[] }> = [];
+  const grants: Record<string, string[]> = {
+    "healthcheck.status": ["s1"],
+    "logstream.stream": ["stream-2"],
+  };
+  return {
+    calls,
+    accessibleSystemIds: mock(
+      async ({
+        resourceType,
+        systemIds,
+      }: {
+        resourceType: string;
+        systemIds: string[];
+      }) => {
+        calls.push({ resourceType, systemIds });
+        return systemIds.filter((id: string) =>
+          grants[resourceType]?.includes(id),
+        );
+      },
+    ),
+  };
+}
+
+describe("principalGrantedRuleIds", () => {
+  it("treats services as holding the wildcard", () => {
+    expect(principalGrantedRuleIds(service)).toEqual(["*"]);
+    expect(principalGrantedRuleIds(teamUser)).toEqual([]);
+  });
+});
+
+describe("gateSources", () => {
+  it("global rule holder: sees every system, no team lookup", async () => {
+    const resolver = resolverWithGrants();
+    const out = await gateSources({ principal: globalUser, inputs, resolver });
+    expect(out.map((r) => [r.sourceId, r.accessible, r.drafts.length])).toEqual([
+      ["healthcheck", true, 2],
+      ["logstream", true, 2],
+    ]);
+    expect(resolver.calls).toEqual([]);
+  });
+
+  it("service principal: sees everything", async () => {
+    const resolver = resolverWithGrants();
+    const out = await gateSources({ principal: service, inputs, resolver });
+    expect(out.every((r) => r.accessible && r.drafts.length === 2)).toBe(true);
+    expect(resolver.calls).toEqual([]);
+  });
+
+  it("team-grant holder: only granted systems / streams, one lookup per type", async () => {
+    const resolver = resolverWithGrants();
+    const out = await gateSources({ principal: teamUser, inputs, resolver });
+    expect(out[0]).toMatchObject({ sourceId: "healthcheck", accessible: true });
+    expect(out[0].drafts.map((x) => x.systemId)).toEqual(["s1"]);
+    // Stream sources gate on the stream id, not the system id.
+    expect(out[1].drafts.map((x) => x.gateResourceId)).toEqual(["stream-2"]);
+    expect(resolver.calls.map((c) => c.resourceType).toSorted()).toEqual([
+      "healthcheck.status",
+      "logstream.stream",
+    ]);
+  });
+
+  it("applications are gated like users", async () => {
+    const out = await gateSources({
+      principal: app,
+      inputs,
+      resolver: resolverWithGrants(),
+    });
+    expect(out[0].drafts.map((x) => x.systemId)).toEqual(["s1"]);
+  });
+
+  it("neither global rule nor grant: source is inaccessible, nothing leaks", async () => {
+    const resolver: SystemAccessResolver = {
+      accessibleSystemIds: async () => [],
+    };
+    const out = await gateSources({ principal: teamUser, inputs, resolver });
+    expect(out.map((r) => [r.accessible, r.drafts.length])).toEqual([
+      [false, 0],
+      [false, 0],
+    ]);
+  });
+
+  it("a globally clear source counts as checked for a team user", async () => {
+    const out = await gateSources({
+      principal: teamUser,
+      inputs: [{ sourceId: "slo", accessRule: hcRule, drafts: [] }],
+      resolver: resolverWithGrants(),
+    });
+    expect(out[0]).toEqual({ sourceId: "slo", accessible: true, drafts: [] });
+  });
+
+  it("a service without the wildcard semantics cannot exist; anonymous-like principals see nothing", async () => {
+    // An application with no rules and a resolver that grants nothing.
+    const out = await gateSources({
+      principal: { type: "application", id: "a", name: "a" },
+      inputs,
+      resolver: { accessibleSystemIds: async () => [] },
+    });
+    expect(out.every((r) => !r.accessible)).toBe(true);
+  });
+
+  it("honours an explicit resourceType override", async () => {
+    const resolver = resolverWithGrants();
+    await gateSources({
+      principal: teamUser,
+      inputs: [
+        {
+          sourceId: "x",
+          accessRule: hcRule,
+          resourceType: "catalog.system",
+          drafts: [d("s1")],
+        },
+      ],
+      resolver,
+    });
+    expect(resolver.calls[0].resourceType).toBe("catalog.system");
+  });
+});
+
+describe("filterAccessibleIds (task-source authz)", () => {
+  const manageRule = access("incident", "manage", "x", { pluginId: "incident" });
+  const resolver: SystemAccessResolver = {
+    accessibleSystemIds: mock(
+      async ({
+        userId,
+        resourceType,
+        systemIds,
+        action,
+      }: {
+        userId: string;
+        resourceType: string;
+        systemIds: string[];
+        action: "read" | "manage";
+      }) =>
+        userId === "u-team" &&
+        resourceType === "incident.incident" &&
+        action === "manage"
+          ? systemIds.filter((id) => id === "i2")
+          : [],
+    ),
+  };
+
+  it("passes everything for a global-rule holder and a service", async () => {
+    for (const principal of [
+      { type: "user", id: "g", accessRules: ["incident.incident.manage"] },
+      service,
+    ] as AuthUser[]) {
+      expect(
+        await filterAccessibleIds({
+          principal,
+          accessRule: manageRule,
+          ids: ["i1", "i2"],
+          resolver,
+        }),
+      ).toEqual({ accessible: true, ids: ["i1", "i2"] });
+    }
+  });
+
+  it("narrows a team user to its manage grants on the rule's type", async () => {
+    expect(
+      await filterAccessibleIds({
+        principal: teamUser,
+        accessRule: manageRule,
+        ids: ["i1", "i2"],
+        resolver,
+      }),
+    ).toEqual({ accessible: true, ids: ["i2"] });
+  });
+
+  it("is inaccessible for a user with no grant", async () => {
+    expect(
+      await filterAccessibleIds({
+        principal: { type: "user", id: "other", accessRules: [] },
+        accessRule: manageRule,
+        ids: ["i1"],
+        resolver,
+      }),
+    ).toEqual({ accessible: false, ids: [] });
+  });
+});

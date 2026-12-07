@@ -19,6 +19,8 @@ import {
   healthcheckGroupSubscription,
   healthMetricsDataSourceSpec,
   healthStatusDataSourceSpec,
+  SYSTEM_STATUS_CHANGED,
+  HEALTHCHECK_CONFIG_CHANGED,
 } from "@checkstack/healthcheck-common";
 import {
   NotificationApi,
@@ -27,14 +29,17 @@ import {
 import {
   aiToolExtensionPoint,
   aiGuidanceExtensionPoint,
-  systemSignalsExtensionPoint,
-  createSystemAccessResolver,
 } from "@checkstack/ai-backend";
+import {
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
 import {
   buildHealthcheckAiTools,
   buildHealthcheckGuidance,
 } from "./ai/register-ai-tools";
-import { createHealthcheckSignalsContributor } from "./ai/system-signals-contributor";
+import { createHealthcheckTriageSource } from "./triage/issue-source";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 import { registerHealthcheckStatusWidgets } from "./status-page/widgets";
 import {
@@ -278,7 +283,7 @@ export default createBackendPlugin({
         rpc,
         rpcClient,
         queueManager,
-        signalService,
+        signalService: rawSignalService,
         cacheManager,
         config,
         secretResolver,
@@ -295,6 +300,19 @@ export default createBackendPlugin({
           createHealthCheckSecretReferenceContributor({ db: typedDb }),
           pluginMetadata,
         );
+
+        // Every broadcast of a status transition or a config/assignment change
+        // also tells triage that its health-check issues may have changed (it
+        // evicts its shared-cache entry). Per-run signals are deliberately NOT
+        // watched: they fire on every run, and the 15 s cache TTL already
+        // bounds staleness of a per-check change that leaves the system status
+        // unchanged.
+        const triageNotifier = createTriageChangeNotifier();
+        const signalService = withTriageNotify({
+          signalService: rawSignalService,
+          signals: [SYSTEM_STATUS_CHANGED, HEALTHCHECK_CONFIG_CHANGED],
+          notifier: triageNotifier,
+        });
 
         // Secrets channel for config credentials: extract-on-write /
         // redact-on-read / inflate-at-run. Shared by the router, the gitops
@@ -400,23 +418,20 @@ export default createBackendPlugin({
         });
         healthCheckCache = cache;
 
-        // Contribute this plugin's per-system health problems to the AI
-        // `system.issues` aggregator. PER-SOURCE access is OUR job: gate on the
-        // principal's `healthcheck.status` grant and return {} (never throw)
-        // when not satisfied. The candidate set derives from the durable
-        // `system_health_checks` table (global, identical on every pod); the
-        // per-system status reads go through the SHARED CACHE (reusing the warm
-        // badge/dashboard entries) and reuse the SAME pure deriver as the
-        // dashboard filler, so backend signals match the UI.
-        env
-          .getExtensionPoint(systemSignalsExtensionPoint)
-          .contribute(
-            createHealthcheckSignalsContributor({
-              candidateSource: service,
-              cache,
-              resolver: createSystemAccessResolver(rpcClient),
-            }),
-          );
+        // Contribute one triage issue per failing check (and environment) to
+        // Home and the AI `system.issues` tool. Triage gates the result on
+        // `healthcheck.status` (global rule or a team grant on the system). The
+        // candidate set derives from the durable `system_health_checks` table
+        // (global, identical on every pod); the per-system status reads go
+        // through the SHARED CACHE, reusing the warm badge/dashboard entries.
+        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+          createHealthcheckTriageSource({
+            candidateSource: service,
+            cache,
+            notifier: triageNotifier,
+          }),
+          pluginMetadata,
+        );
 
         // Create catalog client for notification delegation
         const catalogClient = rpcClient.forPlugin(CatalogApi);

@@ -1,0 +1,66 @@
+import type { SafeDatabase } from "@checkstack/backend-api";
+import { resolveRoute } from "@checkstack/common";
+import {
+  metricstreamAccess,
+  metricstreamResourceTypes,
+  metricstreamRoutes,
+  type MetricstreamSignalEventType,
+} from "@checkstack/metricstream-common";
+import {
+  createLinkedStreamTriageSource,
+  type LinkedStreamEventMapping,
+  type TriageChangeNotifier,
+  type TriageIssueSource,
+} from "@checkstack/triage-backend";
+import * as schema from "./schema";
+import { metricStreamSystemLinks } from "./schema";
+import { createSystemLinkOperations } from "./api/system-links";
+
+/** Stable triage source id (same as the dashboard signal source). */
+export const METRICSTREAM_TRIAGE_SOURCE_ID = "metricstream";
+
+/**
+ * Signal-worthy event types, mirroring the dashboard filler: a failing scrape
+ * is an error, a hit cardinality cap (series dropped) is a warning. The key
+ * set is the shared `METRICSTREAM_SIGNAL_EVENT_TYPES` the status query filters
+ * on, so the two cannot drift.
+ */
+export const METRICSTREAM_TRIAGE_EVENTS = {
+  scrape_failing: { severity: "error", title: "Metric scrape failing" },
+  series_cap: { severity: "warn", title: "Metric cardinality cap hit" },
+} satisfies Record<MetricstreamSignalEventType, LinkedStreamEventMapping>;
+
+/**
+ * The metricstream triage source: one issue per linked system of a stream
+ * whose newest recent important event is signal-worthy. Triage gates it on
+ * `metricstream.stream.read` per STREAM id.
+ */
+export function createMetricstreamTriageSource({
+  db,
+  notifier,
+}: {
+  db: SafeDatabase<typeof schema>;
+  notifier?: TriageChangeNotifier;
+}): TriageIssueSource {
+  const links = createSystemLinkOperations({ db });
+  return createLinkedStreamTriageSource({
+    sourceId: METRICSTREAM_TRIAGE_SOURCE_ID,
+    kind: "metric",
+    accessRule: metricstreamAccess.read,
+    resourceType: metricstreamResourceTypes.stream,
+    listLinkedSystemIds: async () => {
+      const rows = await db
+        .selectDistinct({ systemId: metricStreamSystemLinks.systemId })
+        .from(metricStreamSystemLinks);
+      return rows.map((r) => r.systemId);
+    },
+    listLinkedStreamStatuses: async ({ systemIds }) => {
+      const { matches } = await links.listLinkedStreamStatuses({ systemIds });
+      return matches;
+    },
+    events: METRICSTREAM_TRIAGE_EVENTS,
+    href: ({ streamId }) =>
+      resolveRoute(metricstreamRoutes.routes.detail, { streamId }),
+    notifier,
+  });
+}

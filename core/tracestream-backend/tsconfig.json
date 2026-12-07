@@ -60,6 +60,9 @@
     },
     {
       "path": "../tracestream-common"
+    },
+    {
+      "path": "../triage-backend"
     }
   ]
 }

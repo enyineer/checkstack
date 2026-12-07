@@ -25,7 +25,6 @@ import { createAiToolRegistry } from "../tool-registry";
 import { buildCompositeTools } from "../tools/composite-tools";
 import { createFindToolsTool } from "../tools/find-tools";
 import { createMemoryTools } from "../tools/memory-tools";
-import { createSystemIssuesTool } from "../tools/system-issues";
 
 // A fixed instant used across the time-injection tests. 08:30 UTC is 10:30 in
 // Berlin (UTC+2 in June, DST) - so the zone math is visible in assertions.
@@ -266,13 +265,18 @@ describe("buildChatSystemPrompt", () => {
 });
 
 describe("tool placeholders in the prompt sections", () => {
-  /** A registry built from ai-backend's REAL tool set (platform + memory + discovery + issues). */
+  /** A registry built from ai-backend's REAL tool set (platform + memory + discovery + a system.issues stand-in). */
   function buildRealRegistry() {
     const registry = createAiToolRegistry();
     const tools = [
       ...buildCompositeTools(),
       ...createMemoryTools({ store: {} as never, resolver: {} as never }),
-      createSystemIssuesTool({ contributors: [] }),
+      // `system.issues` is now the projected `triage.getIssues` procedure; a
+      // stand-in with the same name is enough for placeholder resolution.
+      {
+        ...createFindToolsTool({ getCandidates: () => [] }),
+        name: "system.issues",
+      },
       createFindToolsTool({ getCandidates: () => [] }),
     ];
     for (const tool of tools) {

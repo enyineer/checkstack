@@ -2537,6 +2537,23 @@ export const createAuthRouter = (
     return { hasAccess };
   });
 
+  const listObjectsForTeams = os.listObjectsForTeams.handler(
+    async ({ input }) => ({
+      objectIds: await tupleStore.listObjectsForTeams({
+        objectType: input.objectType,
+        teamIds: input.teamIds,
+        relations: input.relations,
+      }),
+    }),
+  );
+
+  const getObjectOwners = os.getObjectOwners.handler(async ({ input }) => ({
+    owners: await tupleStore.getObjectOwners({
+      objectType: input.objectType,
+      objectIds: input.objectIds,
+    }),
+  }));
+
   const listAccessibleObjectIds = os.listAccessibleObjectIds.handler(
     async ({ input }) => {
       if (input.objectIds.length === 0) return [];
@@ -3347,6 +3364,8 @@ export const createAuthRouter = (
     canManageObjectAccess,
     check,
     listAccessibleObjectIds,
+    listObjectsForTeams,
+    getObjectOwners,
     listPrivateObjectIds,
     deleteObjectRelations,
     hasAnyTypeGrant,
