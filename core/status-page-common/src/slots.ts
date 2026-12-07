@@ -1,6 +1,10 @@
 import type React from "react";
 import type { PluginMetadata } from "@checkstack/common";
-import { createSlot, createSlotExtension } from "@checkstack/frontend-api";
+import {
+  createSlot,
+  createSlotExtension,
+  type RpcApi,
+} from "@checkstack/frontend-api";
 
 /**
  * Props a status-page widget renderer receives. A renderer is a PURE, prop-only
@@ -75,3 +79,70 @@ export function defineStatusWidgetRenderer(input: {
     metadata: { widgetTypeId },
   });
 }
+
+/** A system the status-page builder can scope a block to. */
+export interface StatusPageScopeSystem {
+  id: string;
+  name: string;
+}
+
+/** A group of systems the builder can scope a block to (expands to its systems). */
+export interface StatusPageScopeGroup {
+  id: string;
+  name: string;
+  systemIds: string[];
+}
+
+/** An environment the builder can limit a published page to. */
+export interface StatusPageScopeEnvironment {
+  id: string;
+  name: string;
+}
+
+/**
+ * Everything the status-page builder offers in its scope pickers (which systems
+ * / groups a block covers, which environments a page publishes).
+ */
+export interface StatusPageScopeOptions {
+  systems: StatusPageScopeSystem[];
+  groups: StatusPageScopeGroup[];
+  environments: StatusPageScopeEnvironment[];
+}
+
+/** Slot metadata: a loader for (part of) the builder's scope options. */
+export interface StatusPageScopeSourceMetadata {
+  /**
+   * Loads the options this contributor owns, as the signed-in user (scope
+   * `rpcApi` to your own plugin with `rpcApi.forPlugin(MyApi)`), so the builder
+   * only offers what that user may read. Omitted lists contribute nothing.
+   */
+  loadScopeOptions: (ctx: {
+    rpcApi: RpcApi;
+  }) => Promise<Partial<StatusPageScopeOptions>>;
+}
+
+/**
+ * Contribution point for the status-page builder's scope pickers. The status
+ * page is a platform surface: it DEFINES this slot and stays ignorant of where
+ * systems, groups and environments come from; the plugin that owns them (the
+ * catalog) SUPPLIES a loader here. Contributions are concatenated in plugin
+ * order. The extension's `component` is never rendered; pass
+ * `component: () => null`.
+ *
+ * ```tsx
+ * createSlotExtension(StatusPageScopeSourceSlot, {
+ *   id: "catalog.status-page-scope-source",
+ *   component: () => null,
+ *   metadata: {
+ *     loadScopeOptions: async ({ rpcApi }) => {
+ *       const { systems } = await rpcApi.forPlugin(CatalogApi).getSystems({});
+ *       return { systems: systems.map((s) => ({ id: s.id, name: s.name })) };
+ *     },
+ *   },
+ * });
+ * ```
+ */
+export const StatusPageScopeSourceSlot = createSlot<
+  undefined,
+  StatusPageScopeSourceMetadata
+>("statuspage.builder.scope-source");

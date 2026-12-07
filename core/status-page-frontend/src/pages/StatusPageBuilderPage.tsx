@@ -42,7 +42,6 @@ import {
 import { usePluginClient } from "@checkstack/frontend-api";
 import { useInitOnceForKey } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
-import { CatalogApi } from "@checkstack/catalog-common";
 import {
   StatusPageApi,
   statusPageRoutes,
@@ -55,8 +54,11 @@ import {
   type StatusPageVisibility,
   type StatusPageSubscriber,
   type CustomDomainInfo,
+  type StatusPageScopeGroup,
+  type StatusPageScopeSystem,
 } from "@checkstack/status-page-common";
 import { BlockRenderer, useStatusWidgetRenderers } from "../renderers";
+import { useStatusPageScopeOptions } from "../scope/useStatusPageScopeOptions";
 
 /** Minimal default config per widget type (matches the config schemas). */
 function defaultConfig(type: string): unknown {
@@ -104,8 +106,8 @@ function defaultConfig(type: string): unknown {
   }
 }
 
-type SystemOption = { id: string; name: string };
-type GroupOption = { id: string; name: string; systemIds: string[] };
+type SystemOption = StatusPageScopeSystem;
+type GroupOption = StatusPageScopeGroup;
 
 /** Inline editor for a list of labelled links (the links widget config). */
 const LinksConfigEditor: React.FC<{
@@ -1112,7 +1114,6 @@ export const StatusPageBuilderPage: React.FC = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const client = usePluginClient(StatusPageApi);
-  const catalog = usePluginClient(CatalogApi);
 
   const {
     data: page,
@@ -1122,19 +1123,9 @@ export const StatusPageBuilderPage: React.FC = () => {
     refetch,
   } = client.getStatusPage.useQuery({ id }, { gcTime: 0 });
   const { data: widgetTypesData } = client.listWidgetTypes.useQuery({});
-  const { data: systemsData } = catalog.getSystems.useQuery({});
-  const { data: groupsData } = catalog.getGroups.useQuery({});
-  const { data: environmentsData } = catalog.listEnvironments.useQuery({});
-  const environments = (environmentsData ?? []).map((e) => ({
-    id: e.id,
-    name: e.name,
-  }));
-  const systems: SystemOption[] = systemsData?.systems ?? [];
-  const groups: GroupOption[] = (groupsData ?? []).map((g) => ({
-    id: g.id,
-    name: g.name,
-    systemIds: g.systemIds,
-  }));
+  // Systems / groups / environments come from whichever plugin contributes
+  // them (the catalog) through StatusPageScopeSourceSlot.
+  const { systems, groups, environments } = useStatusPageScopeOptions();
   const widgetTypes = widgetTypesData?.widgetTypes ?? [];
 
   const [title, setTitle] = useState("");

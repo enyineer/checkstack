@@ -108,7 +108,6 @@
       "version": "0.7.8",
       "dependencies": {
         "@checkstack/ai-common": "workspace:*",
-        "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/integration-common": "workspace:*",
@@ -359,7 +358,6 @@
         "@better-auth/oauth-provider": "^1.7.7",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
-        "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
@@ -449,7 +447,6 @@
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
-        "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/gitops-frontend": "workspace:*",
@@ -694,6 +691,7 @@
       "name": "@checkstack/catalog-frontend",
       "version": "0.24.1",
       "dependencies": {
+        "@checkstack/ai-frontend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
@@ -703,6 +701,7 @@
         "@checkstack/gitops-frontend": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/notification-frontend": "workspace:*",
+        "@checkstack/status-page-common": "workspace:*",
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@dnd-kit/core": "^6.3.1",
@@ -2202,7 +2201,7 @@
     },
     "core/sdk": {
       "name": "@checkstack/sdk",
-      "version": "0.148.0",
+      "version": "0.149.0",
       "dependencies": {
         "@checkstack/announcement-common": "workspace:*",
         "@checkstack/anomaly-common": "workspace:*",
@@ -2527,11 +2526,11 @@
       "version": "0.10.6",
       "dependencies": {
         "@checkstack/auth-frontend": "workspace:*",
-        "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
+        "@tanstack/react-query": "^5.100.14",
         "lucide-react": "^1.17.0",
         "react": "19.2.7",
         "react-router": "^8.5.1",

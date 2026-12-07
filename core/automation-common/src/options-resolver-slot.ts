@@ -57,3 +57,14 @@ export const AutomationOptionsResolverSlot = createSlot<
   undefined,
   AutomationOptionsResolverMetadata
 >("automation.editor.options-resolvers");
+
+/**
+ * Platform-owned `x-options-resolver` name the automation editor uses for the
+ * `state` condition's `entity` picker (the id of the entity whose live health
+ * state the condition reads). The automation editor only looks this name up
+ * in the {@link AutomationOptionsResolverSlot} contributions; the plugin that
+ * owns those entities (the catalog, for systems) contributes a resolver under
+ * it. With no contribution the picker falls back to manual id entry.
+ */
+export const AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER =
+  "automation.state-entities";

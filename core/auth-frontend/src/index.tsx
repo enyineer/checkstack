@@ -37,17 +37,9 @@ import {
   pluginMetadata,
 } from "@checkstack/auth-common";
 import { resolveRoute, isAccessRuleSatisfied } from "@checkstack/common";
-import {
-  CatalogSystemActionsSlot,
-  CatalogSystemBulkActionsSlot,
-  SystemMetaSlot,
-} from "@checkstack/catalog-common";
 import { IncidentDetailsSlot } from "@checkstack/incident-common";
 import { MaintenanceDetailsSlot } from "@checkstack/maintenance-common";
 import { HealthCheckConfigDetailsSlot } from "@checkstack/healthcheck-common";
-import { BulkScopeToTeamSystems } from "./components/BulkScopeToTeamSystems";
-import { ScopeSystemToTeamAction } from "./components/ScopeSystemToTeamAction";
-import { SystemAccessMeta } from "./components/SystemAccessMeta";
 import { IncidentAccessMeta } from "./components/IncidentAccessMeta";
 import { MaintenanceAccessMeta } from "./components/MaintenanceAccessMeta";
 import { HealthCheckConfigAccessMeta } from "./components/HealthCheckConfigAccessMeta";
@@ -296,18 +288,6 @@ export const authPlugin = createFrontendPlugin({
     createSlotExtension(NavbarLeftSlot, {
       id: "auth.onboarding-guard",
       component: OnboardingCheck,
-    }),
-    createSlotExtension(CatalogSystemBulkActionsSlot, {
-      id: "auth.catalog.system-bulk-scope-to-team",
-      component: BulkScopeToTeamSystems,
-    }),
-    createSlotExtension(CatalogSystemActionsSlot, {
-      id: "auth.catalog.system-scope-to-team",
-      component: ScopeSystemToTeamAction,
-    }),
-    createSlotExtension(SystemMetaSlot, {
-      id: "auth.catalog.system-access-meta",
-      component: SystemAccessMeta,
     }),
     createSlotExtension(IncidentDetailsSlot, {
       id: "auth.incident.access-meta",

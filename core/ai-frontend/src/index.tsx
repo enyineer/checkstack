@@ -1,10 +1,5 @@
-import {
-  createFrontendPlugin,
-  createSlotExtension,
-  NavGroups,
-} from "@checkstack/frontend-api";
+import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
 import { aiRoutes, pluginMetadata, aiAccess } from "@checkstack/ai-common";
-import { SystemMetaSlot } from "@checkstack/catalog-common";
 import { Sparkles, Brain, Lightbulb } from "lucide-react";
 
 export default createFrontendPlugin({
@@ -52,16 +47,18 @@ export default createFrontendPlugin({
     },
   ],
   apis: [],
-  extensions: [
-    // Contribute a permission-gated "Assistant Memories" button to the catalog
-    // System Details "About" sidebar. Opens a Sheet listing this system's saved
-    // memories; hidden entirely for users without ai.memory.read.
-    createSlotExtension(SystemMetaSlot, {
-      id: "ai.system-meta.memories",
-      load: () =>
-        import("./components/SystemMemoryButton").then((m) => ({
-          default: m.SystemMemoryButton,
-        })),
-    }),
-  ],
 });
+
+/**
+ * Lazily loads the permission-gated "Assistant Memories" button for one system
+ * (opens a Sheet listing the memories saved about it; hidden for users without
+ * `ai.memory.read`). The AI platform does NOT mount it anywhere itself: the
+ * plugin that owns the system detail page (catalog) mounts it in its own slot,
+ * so ai-frontend never imports a domain package. Returned as a loader so the
+ * button and its memory list stay code-split.
+ */
+export const loadSystemMemoryButton = () =>
+  import("./components/SystemMemoryButton").then((m) => ({
+    default: m.SystemMemoryButton,
+  }));
+export type { SystemMemoryButtonProps } from "./components/SystemMemoryButton";

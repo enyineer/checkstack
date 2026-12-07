@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../ai-frontend"
+    },
+    {
       "path": "../auth-common"
     },
     {
@@ -30,6 +33,9 @@
     },
     {
       "path": "../notification-frontend"
+    },
+    {
+      "path": "../status-page-common"
     },
     {
       "path": "../test-utils-frontend"
