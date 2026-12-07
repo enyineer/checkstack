@@ -1,0 +1,468 @@
+{
+  "$comment": "Stories (key = story id, ':dark' suffix for the dark theme) with axe violations that predate the Storybook a11y guard, and the rule ids they may still violate. Only remove entries; regenerate with `bun run storybook:test -- --update-baseline`.",
+  "stories": {
+    "charts-categoryribbon--empty": [
+      "color-contrast"
+    ],
+    "charts-chartcard--wide-actions-wrap": [
+      "button-name"
+    ],
+    "charts-chartcard--wide-actions-wrap:dark": [
+      "button-name",
+      "color-contrast"
+    ],
+    "charts-distributionbar--empty": [
+      "color-contrast"
+    ],
+    "charts-radialgauge--hero-above-target": [
+      "color-contrast"
+    ],
+    "charts-radialgauge--hero-degraded": [
+      "color-contrast"
+    ],
+    "charts-radialgauge--hero-vs-quiet": [
+      "color-contrast"
+    ],
+    "charts-radialgauge--light-and-dark": [
+      "color-contrast"
+    ],
+    "charts-requestwaterfall--balanced-fast-request": [
+      "color-contrast"
+    ],
+    "charts-requestwaterfall--light-and-dark": [
+      "color-contrast"
+    ],
+    "charts-requestwaterfall--wait-bottleneck": [
+      "color-contrast"
+    ],
+    "charts-stackedtimeline--empty": [
+      "color-contrast"
+    ],
+    "charts-stattile--expanded-pass-fail": [
+      "color-contrast"
+    ],
+    "charts-stattile--light-and-dark": [
+      "color-contrast"
+    ],
+    "charts-stattile--tones": [
+      "color-contrast"
+    ],
+    "charts-stattile--with-delta": [
+      "color-contrast"
+    ],
+    "charts-timeserieschart--empty": [
+      "color-contrast"
+    ],
+    "charts-tracewaterfall--checkout-with-error": [
+      "color-contrast"
+    ],
+    "charts-tracewaterfall--checkout-with-error:dark": [
+      "color-contrast"
+    ],
+    "charts-tracewaterfall--large-trace": [
+      "color-contrast"
+    ],
+    "charts-tracewaterfall--large-trace:dark": [
+      "color-contrast"
+    ],
+    "charts-tracewaterfall--light-and-dark": [
+      "color-contrast"
+    ],
+    "charts-tracewaterfall--light-and-dark:dark": [
+      "color-contrast"
+    ],
+    "charts-tracewaterfall--selectable": [
+      "color-contrast",
+      "nested-interactive",
+      "target-size"
+    ],
+    "charts-tracewaterfall--selectable:dark": [
+      "color-contrast",
+      "nested-interactive",
+      "target-size"
+    ],
+    "components-automation-actioncard--collapsed-summary": [
+      "color-contrast"
+    ],
+    "components-automation-actioncard--collapsed-summary:dark": [
+      "color-contrast"
+    ],
+    "components-automation-templateinputtoggle--number-field": [
+      "label",
+      "label-content-name-mismatch"
+    ],
+    "components-automation-templateinputtoggle--number-field:dark": [
+      "label",
+      "label-content-name-mismatch"
+    ],
+    "components-automation-variablepicker--default": [
+      "label-content-name-mismatch"
+    ],
+    "components-automation-variablepicker--default:dark": [
+      "label-content-name-mismatch"
+    ],
+    "components-data-copyablevalue--multiline-config": [
+      "scrollable-region-focusable"
+    ],
+    "components-data-copyablevalue--multiline-config:dark": [
+      "scrollable-region-focusable"
+    ],
+    "components-data-datatable--default": [
+      "color-contrast"
+    ],
+    "components-data-datatable--facets-inside-a-card": [
+      "color-contrast"
+    ],
+    "components-data-datatable--filterable-columns": [
+      "color-contrast"
+    ],
+    "components-data-datatable--no-results": [
+      "color-contrast"
+    ],
+    "components-data-datatable--standalone-filter-bar": [
+      "aria-valid-attr-value"
+    ],
+    "components-data-datatable--standalone-filter-bar:dark": [
+      "aria-valid-attr-value",
+      "color-contrast"
+    ],
+    "components-data-datatable--with-facets": [
+      "color-contrast"
+    ],
+    "components-data-datatable--with-mobile-cards": [
+      "color-contrast"
+    ],
+    "components-data-datatable--with-selection": [
+      "color-contrast"
+    ],
+    "components-data-datatable--with-toolbar": [
+      "color-contrast"
+    ],
+    "components-data-datatable--with-toolbar:dark": [
+      "color-contrast"
+    ],
+    "components-data-paginatedlist--default": [
+      "button-name"
+    ],
+    "components-data-paginatedlist--default:dark": [
+      "button-name"
+    ],
+    "components-data-statuspill--neutral": [
+      "color-contrast"
+    ],
+    "components-data-statuspill--sizes": [
+      "color-contrast"
+    ],
+    "components-data-statuspill--tones": [
+      "color-contrast"
+    ],
+    "components-data-statuspill--tones:dark": [
+      "color-contrast"
+    ],
+    "components-data-table--default": [
+      "color-contrast"
+    ],
+    "components-display-animatednumber--uptime": [
+      "color-contrast"
+    ],
+    "components-display-badge--default:dark": [
+      "color-contrast"
+    ],
+    "components-display-badge--variants": [
+      "color-contrast"
+    ],
+    "components-display-badge--variants:dark": [
+      "color-contrast"
+    ],
+    "components-display-card--basic:dark": [
+      "color-contrast"
+    ],
+    "components-display-markdown--sanitizes-unsafe-html": [
+      "image-alt"
+    ],
+    "components-display-markdown--sanitizes-unsafe-html:dark": [
+      "image-alt"
+    ],
+    "components-display-statusupdatetimeline--updates": [
+      "color-contrast"
+    ],
+    "components-display-terminalfeed--default": [
+      "color-contrast"
+    ],
+    "components-display-terminalfeed--default:dark": [
+      "color-contrast"
+    ],
+    "components-feedback-accessdenied--custom-message": [
+      "color-contrast"
+    ],
+    "components-feedback-accessdenied--custom-message:dark": [
+      "color-contrast"
+    ],
+    "components-feedback-accessdenied--default": [
+      "color-contrast"
+    ],
+    "components-feedback-accessdenied--default:dark": [
+      "color-contrast"
+    ],
+    "components-feedback-accessgate--show-denied": [
+      "color-contrast"
+    ],
+    "components-feedback-accessgate--show-denied:dark": [
+      "color-contrast"
+    ],
+    "components-feedback-emptystate--coaching:dark": [
+      "color-contrast"
+    ],
+    "components-feedback-listemptystate--with-action:dark": [
+      "color-contrast"
+    ],
+    "components-feedback-status-empty--empty:dark": [
+      "color-contrast"
+    ],
+    "components-feedback-status-empty--health-badges": [
+      "color-contrast"
+    ],
+    "components-feedback-status-empty--health-badges:dark": [
+      "color-contrast"
+    ],
+    "components-feedback-toast--triggers": [
+      "color-contrast"
+    ],
+    "components-feedback-toast--triggers:dark": [
+      "color-contrast"
+    ],
+    "components-forms-dynamicform--from-schema": [
+      "button-name",
+      "target-size"
+    ],
+    "components-forms-dynamicform--from-schema:dark": [
+      "button-name",
+      "target-size"
+    ],
+    "components-forms-dynamicform--key-value": [
+      "button-name"
+    ],
+    "components-forms-dynamicform--key-value:dark": [
+      "button-name"
+    ],
+    "components-forms-formerror--default": [
+      "color-contrast"
+    ],
+    "components-forms-formerror--default:dark": [
+      "color-contrast"
+    ],
+    "components-forms-formerror--wired-to-field": [
+      "color-contrast"
+    ],
+    "components-forms-formerror--wired-to-field:dark": [
+      "color-contrast"
+    ],
+    "components-forms-markdowneditor--default": [
+      "color-contrast"
+    ],
+    "components-forms-markdowneditor--empty": [
+      "color-contrast"
+    ],
+    "components-forms-markdowneditor--tall": [
+      "color-contrast"
+    ],
+    "components-forms-markdowneditor--without-toolbar": [
+      "color-contrast"
+    ],
+    "components-forms-strategyconfigcard--default": [
+      "button-name"
+    ],
+    "components-forms-strategyconfigcard--default:dark": [
+      "button-name",
+      "color-contrast"
+    ],
+    "components-inputs-button--all-sizes:dark": [
+      "color-contrast"
+    ],
+    "components-inputs-button--destructive": [
+      "color-contrast"
+    ],
+    "components-inputs-button--primary:dark": [
+      "color-contrast"
+    ],
+    "components-inputs-codeeditor--shell": [
+      "color-contrast"
+    ],
+    "components-inputs-codeeditor--shell:dark": [
+      "color-contrast"
+    ],
+    "components-inputs-colorpicker--default": [
+      "label",
+      "nested-interactive"
+    ],
+    "components-inputs-colorpicker--default:dark": [
+      "label",
+      "nested-interactive"
+    ],
+    "components-inputs-daterangefilter--default:dark": [
+      "color-contrast"
+    ],
+    "components-inputs-datetimepicker--default": [
+      "button-name"
+    ],
+    "components-inputs-datetimepicker--default:dark": [
+      "button-name"
+    ],
+    "components-inputs-durationinput--disabled": [
+      "button-name"
+    ],
+    "components-inputs-durationinput--disabled:dark": [
+      "button-name"
+    ],
+    "components-inputs-durationinput--empty": [
+      "button-name"
+    ],
+    "components-inputs-durationinput--empty:dark": [
+      "button-name"
+    ],
+    "components-inputs-durationinput--hours": [
+      "button-name"
+    ],
+    "components-inputs-durationinput--hours:dark": [
+      "button-name"
+    ],
+    "components-inputs-durationinput--minutes": [
+      "button-name"
+    ],
+    "components-inputs-durationinput--minutes:dark": [
+      "button-name"
+    ],
+    "components-inputs-durationinput--seconds-default": [
+      "button-name"
+    ],
+    "components-inputs-durationinput--seconds-default:dark": [
+      "button-name"
+    ],
+    "components-inputs-input--invalid": [
+      "color-contrast"
+    ],
+    "components-inputs-input--invalid:dark": [
+      "color-contrast"
+    ],
+    "components-inputs-secretenveditor--no-suggestions": [
+      "button-name"
+    ],
+    "components-inputs-secretenveditor--no-suggestions:dark": [
+      "button-name"
+    ],
+    "components-inputs-secretenveditor--unknown-secret": [
+      "button-name",
+      "color-contrast"
+    ],
+    "components-inputs-secretenveditor--unknown-secret:dark": [
+      "button-name",
+      "color-contrast"
+    ],
+    "components-inputs-secretenveditor--with-values": [
+      "button-name"
+    ],
+    "components-inputs-secretenveditor--with-values:dark": [
+      "button-name"
+    ],
+    "components-inputs-select--default": [
+      "button-name"
+    ],
+    "components-inputs-select--default:dark": [
+      "button-name"
+    ],
+    "components-inputs-slider--default": [
+      "aria-input-field-name"
+    ],
+    "components-inputs-slider--default:dark": [
+      "aria-input-field-name"
+    ],
+    "components-layout-idelayout--default": [
+      "color-contrast"
+    ],
+    "components-layout-idelayout--default:dark": [
+      "color-contrast"
+    ],
+    "components-layout-page--default:dark": [
+      "color-contrast"
+    ],
+    "components-layout-page--wide-toolbar:dark": [
+      "color-contrast"
+    ],
+    "components-layout-pagelayout--allowed:dark": [
+      "color-contrast"
+    ],
+    "components-navigation-pagination--default": [
+      "button-name"
+    ],
+    "components-navigation-pagination--default:dark": [
+      "button-name"
+    ],
+    "components-navigation-stepper--interactive:dark": [
+      "color-contrast"
+    ],
+    "components-navigation-tabs--basic": [
+      "aria-valid-attr-value"
+    ],
+    "components-navigation-tabs--basic:dark": [
+      "aria-valid-attr-value",
+      "color-contrast"
+    ],
+    "components-overlays-confirmationmodal--danger": [
+      "color-contrast"
+    ],
+    "components-overlays-confirmationmodal--info:dark": [
+      "color-contrast"
+    ],
+    "components-overlays-confirmationmodal--loading": [
+      "color-contrast"
+    ],
+    "components-overlays-confirmationmodal--warning:dark": [
+      "color-contrast"
+    ],
+    "components-overlays-dialog--default:dark": [
+      "color-contrast"
+    ],
+    "components-overlays-menu-dropdown-items--items": [
+      "aria-required-parent"
+    ],
+    "components-overlays-menu-dropdown-items--items:dark": [
+      "aria-required-parent"
+    ],
+    "components-overlays-sheet--large-size:dark": [
+      "color-contrast"
+    ],
+    "foundations-densityprovider--adaptive:dark": [
+      "color-contrast"
+    ],
+    "foundations-performanceprovider--toggle:dark": [
+      "color-contrast"
+    ],
+    "foundations-statustone--all-tones": [
+      "color-contrast"
+    ],
+    "foundations-statustone--all-tones:dark": [
+      "color-contrast"
+    ],
+    "foundations-statustone--banner-surfaces": [
+      "color-contrast"
+    ],
+    "foundations-statustone--banner-surfaces:dark": [
+      "color-contrast"
+    ],
+    "foundations-statustone--domain-mapping": [
+      "color-contrast"
+    ],
+    "foundations-statustone--domain-mapping:dark": [
+      "color-contrast"
+    ],
+    "foundations-themeprovider--switcher:dark": [
+      "color-contrast"
+    ],
+    "foundations-toasttemplates--helpers": [
+      "color-contrast"
+    ],
+    "foundations-toasttemplates--helpers:dark": [
+      "color-contrast"
+    ]
+  }
+}

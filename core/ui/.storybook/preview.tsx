@@ -33,6 +33,10 @@ const preview: Preview = {
       ],
     },
     layout: "padded",
+    // Accessibility violations fail `bun run storybook:test` (the addon's own
+    // default is "todo"). Opt a single story out with `a11y: { test: "todo" }`
+    // (report only) or `"off"`, with a comment saying why.
+    a11y: { test: "error" },
     options: {
       storySort: {
         order: [

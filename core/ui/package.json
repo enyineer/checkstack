@@ -56,9 +56,11 @@
     "zod": "^4.2.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.11.0",
     "@checkstack/scripts": "workspace:*",
     "@checkstack/test-utils-frontend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
+    "@playwright/test": "^1.60.0",
     "@storybook/addon-a11y": "^10.5.9",
     "@storybook/addon-docs": "^10.5.9",
     "@storybook/addon-themes": "^10.5.9",
@@ -88,7 +90,8 @@
     "test": "bun test",
     "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build -o storybook-static",
-    "generate:monaco-types": "bun run scripts/generate-stdlib-types.ts"
+    "generate:monaco-types": "bun run scripts/generate-stdlib-types.ts",
+    "storybook:test": "bun run scripts/test-storybook.ts"
   },
   "checkstack": {
     "type": "tooling"
