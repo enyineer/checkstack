@@ -937,6 +937,29 @@ export const createCatalogRouter = ({
     return { success: true };
   });
 
+  // Org-wide setting: authorized by the GLOBAL environment-manage rule only
+  // (contract declares `instanceAccess: { global: true }`). Not GitOps-locked:
+  // the default flag is an org preference, not part of an environment's
+  // declarative definition, so it can be set on a GitOps-managed environment.
+  const setDefaultEnvironment = os.setDefaultEnvironment.handler(
+    async ({ input }) => {
+      const result = await entityService.setDefaultEnvironment({
+        environmentId: input.environmentId,
+      });
+      if (!result.found) {
+        throw new ORPCError("NOT_FOUND", { message: "Environment not found" });
+      }
+      await broadcastChanged({
+        entity: "environment",
+        action: "updated",
+        ...(result.defaultEnvironmentId
+          ? { id: result.defaultEnvironmentId }
+          : {}),
+      });
+      return { defaultEnvironmentId: result.defaultEnvironmentId };
+    },
+  );
+
   const setSystemEnvironments = os.setSystemEnvironments.handler(
     async ({ input }) => {
       await enforceNotGitOpsLocked("System", input.systemId);
@@ -1016,6 +1039,7 @@ export const createCatalogRouter = ({
     createEnvironment,
     updateEnvironment,
     deleteEnvironment,
+    setDefaultEnvironment,
     setSystemEnvironments,
     getSystemEnvironments,
     resolveSystemEnvironments,

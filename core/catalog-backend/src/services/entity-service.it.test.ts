@@ -16,6 +16,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { eq } from "drizzle-orm";
 import {
   isIntegrationEnabled,
   withTestDb,
@@ -125,6 +126,54 @@ describe.skipIf(!isIntegrationEnabled())(
 
         const afterDelete = await service.getLinksForSystem(owner.id);
         expect(afterDelete.map((l) => l.id)).not.toContain(link.id);
+      });
+    });
+
+    describe("setDefaultEnvironment (single org default)", () => {
+      const defaults = async () =>
+        (await service.getEnvironments())
+          .filter((e) => e.isDefault)
+          .map((e) => e.id);
+
+      it("moves the default, keeps at most one, and clears it", async () => {
+        const first = await service.createEnvironment({ name: "default-a" });
+        const second = await service.createEnvironment({ name: "default-b" });
+        expect(first.isDefault).toBe(false);
+
+        await service.setDefaultEnvironment({ environmentId: first.id });
+        expect(await defaults()).toEqual([first.id]);
+
+        await service.setDefaultEnvironment({ environmentId: second.id });
+        expect(await defaults()).toEqual([second.id]);
+
+        // Setting the same default again is a no-op, not a unique violation.
+        await service.setDefaultEnvironment({ environmentId: second.id });
+        expect(await defaults()).toEqual([second.id]);
+
+        await service.setDefaultEnvironment({ environmentId: null });
+        expect(await defaults()).toEqual([]);
+      });
+
+      it("reports an unknown id and leaves the current default untouched", async () => {
+        const env = await service.createEnvironment({ name: "default-c" });
+        await service.setDefaultEnvironment({ environmentId: env.id });
+        const result = await service.setDefaultEnvironment({
+          environmentId: "does-not-exist",
+        });
+        expect(result.found).toBe(false);
+        expect(await defaults()).toEqual([env.id]);
+      });
+
+      it("the partial unique index rejects a second default row", async () => {
+        const a = await service.createEnvironment({ name: "default-d" });
+        const b = await service.createEnvironment({ name: "default-e" });
+        await service.setDefaultEnvironment({ environmentId: a.id });
+        await expect(
+          testDb.db
+            .update(schema.environments)
+            .set({ isDefault: true })
+            .where(eq(schema.environments.id, b.id)),
+        ).rejects.toThrow();
       });
     });
   },

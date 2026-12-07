@@ -14,6 +14,7 @@ const environment = {
   description: "Prod",
   systemIds: [],
   metadata: null,
+  isDefault: false,
   createdAt: new Date(),
   updatedAt: new Date(),
 };

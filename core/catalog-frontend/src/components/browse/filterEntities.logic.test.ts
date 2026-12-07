@@ -53,6 +53,7 @@ function makeEnvironment(
     description: null,
     systemIds: [],
     metadata: null,
+    isDefault: false,
     createdAt: NOW,
     updatedAt: NOW,
     ...props,

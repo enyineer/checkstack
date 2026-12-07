@@ -5,6 +5,7 @@ import {
   text,
   timestamp,
   json,
+  boolean,
   integer,
   primaryKey,
   uniqueIndex,
@@ -115,6 +116,13 @@ export const environments = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     metadata: json("metadata").$type<Record<string, unknown>>().default({}),
+    /**
+     * The organization's default environment: the one the app's environment
+     * picker selects for users who have not chosen their own default. At most
+     * one row may be true (partial unique index below); set atomically via
+     * `EntityService.setDefaultEnvironment`.
+     */
+    isDefault: boolean("is_default").notNull().default(false),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -123,6 +131,11 @@ export const environments = pgTable(
     nameUnique: uniqueIndex("environments_name_unique").on(
       sql`lower(${t.name})`,
     ),
+    // At most ONE default environment: a partial unique index over the
+    // constant `is_default` column, restricted to the rows where it is true.
+    singleDefault: uniqueIndex("environments_single_default")
+      .on(t.isDefault)
+      .where(sql`${t.isDefault} = true`),
   }),
 );
 

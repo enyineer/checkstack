@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ZodType } from "zod";
 import { catalogContract } from "./rpc-contract";
+import { catalogAccess } from "./access";
 
 /**
  * Contract-level guards for the fuzzing-pass findings:
@@ -314,6 +315,24 @@ describe("catalog group & environment writes are team-scoped, reads stay public"
     });
   }
 
+  // The org default environment affects every user, so a team grant on one
+  // environment must never authorize changing it: global environment-manage only.
+  test("setDefaultEnvironment is global-admin only (global: true, environment manage)", () => {
+    const meta = metaFor("setDefaultEnvironment");
+    expect(meta.instanceAccess).toEqual({ global: true });
+    const access = (
+      catalogContract.setDefaultEnvironment as unknown as {
+        "~orpc": { meta: { access?: unknown[] } };
+      }
+    )["~orpc"].meta.access;
+    expect(access).toEqual([catalogAccess.environment.manage]);
+    const input = inputSchemaFor("setDefaultEnvironment");
+    expect(input.safeParse({ environmentId: "e1" }).success).toBe(true);
+    expect(input.safeParse({ environmentId: null }).success).toBe(true);
+    expect(input.safeParse({ environmentId: "" }).success).toBe(false);
+    expect(input.safeParse({}).success).toBe(false);
+  });
+
   // reorderGroups rewrites the single global sort column, so it stays a
   // global-admin op (global: true), NOT a per-instance write.
   test("reorderGroups stays global-admin (global: true)", () => {
@@ -379,6 +398,7 @@ describe("environment fields follow the attach rule", () => {
       systemIds: [],
       metadata: null,
       fieldsHidden: true,
+      isDefault: false,
       createdAt: new Date(),
       updatedAt: new Date(),
     });

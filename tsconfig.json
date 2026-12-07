@@ -226,6 +226,12 @@
       "path": "./core/metricstream-frontend"
     },
     {
+      "path": "./core/navigation-backend"
+    },
+    {
+      "path": "./core/navigation-common"
+    },
+    {
       "path": "./core/notification-backend"
     },
     {

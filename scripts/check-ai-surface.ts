@@ -89,6 +89,8 @@ import {
 } from "../core/healthcheck-backend/src/ai/register-ai-tools.ts";
 import { createSetPatternMutedTool } from "../core/logstream-backend/src/ai/set-pattern-muted-tool.ts";
 import { buildLogstreamGuidance } from "../core/logstream-backend/src/ai/guidance.ts";
+import { pluginMetadata as navigationMetadata } from "../core/navigation-common/src/plugin-metadata.ts";
+import { buildNavigationGuidance } from "../core/navigation-backend/src/ai/guidance.ts";
 import {
   checkAliases,
   checkApprovalClaims,
@@ -127,6 +129,7 @@ const HAND_AUTHORED_SOURCES = new Set([
   "logstream-backend",
   "dashboards-backend",
   "metricstream-backend",
+  "navigation-backend",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -289,6 +292,7 @@ function registerHandAuthored({
     [buildDashboardsGuidance(), dashboardsMetadata],
     [buildMetricstreamGuidance(), metricstreamMetadata],
     [buildLogstreamGuidance(), logstreamMetadata],
+    [buildNavigationGuidance(), navigationMetadata],
   ] as const) {
     for (const section of sections) {
       try {

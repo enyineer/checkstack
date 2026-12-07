@@ -1,0 +1,29 @@
+{
+  "extends": "@checkstack/tsconfig/backend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../ai-backend"
+    },
+    {
+      "path": "../auth-backend"
+    },
+    {
+      "path": "../backend-api"
+    },
+    {
+      "path": "../common"
+    },
+    {
+      "path": "../drizzle-helper"
+    },
+    {
+      "path": "../navigation-common"
+    },
+    {
+      "path": "../test-utils-backend"
+    }
+  ]
+}

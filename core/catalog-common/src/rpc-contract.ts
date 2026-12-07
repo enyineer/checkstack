@@ -12,6 +12,8 @@ import {
   EnvironmentSchema,
   CreateEnvironmentSchema,
   UpdateEnvironmentSchema,
+  SetDefaultEnvironmentInputSchema,
+  SetDefaultEnvironmentOutputSchema,
 } from "./types";
 import { catalogAccess, catalogResourceTypes } from "./access";
 
@@ -531,7 +533,7 @@ export const catalogContract = {
       effect: "read",
       name: "catalog.listEnvironments",
       description:
-        "List the environments (for example production or staging) with their ids and names. Pass query (a case-insensitive name substring) and limit to narrow the list. Use this to resolve an environment name to its id before calling {{tool:catalog.setSystemEnvironments}}.",
+        "List the environments (for example production or staging) with their ids and names. Pass query (a case-insensitive name substring) and limit to narrow the list. Use this to resolve an environment name to its id before calling {{tool:catalog.setSystemEnvironments}}. The organization's default environment has isDefault true.",
     },
     operationType: "query",
     userType: "public",
@@ -623,6 +625,29 @@ export const catalogContract = {
     .route({ method: "DELETE" })
     .input(z.object({ environmentId: z.string() }))
     .output(z.object({ success: z.boolean() })),
+
+  /**
+   * Set or clear the ORGANIZATION's default environment (at most one; see
+   * `EnvironmentSchema.isDefault`). Users without their own default get it
+   * pre-selected in the app's environment picker.
+   */
+  setDefaultEnvironment: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Set or clear the organization's default environment: the environment the app's environment picker selects for users who have not chosen their own default. Pass environmentId null to clear it. Find environment ids with {{tool:catalog.listEnvironments}}; the current default has isDefault true.",
+    },
+    operationType: "mutation",
+    userType: "authenticated",
+    access: [catalogAccess.environment.manage],
+    // DELIBERATELY global, not team-scoped: the org default affects EVERY
+    // user, so a team's editor/owner grant on one environment must not let
+    // that team change everyone's default. Only the GLOBAL environment-manage
+    // rule authorizes it (`global: true` is enforced against global rules).
+    instanceAccess: { global: true },
+  })
+    .input(SetDefaultEnvironmentInputSchema)
+    .output(SetDefaultEnvironmentOutputSchema),
 
   /**
    * Desired-set assignment of a system's environments. Diffs the supplied
