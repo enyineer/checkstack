@@ -1670,6 +1670,51 @@ export const authContract = {
     )
     .output(z.array(z.string())),
 
+  // Every object id of `objectType` on which one of `teamIds` holds one of
+  // `relations` (type-level `*` creator rows are never returned). Backs
+  // per-team scopes such as the triage "My teams" Home scope: the caller
+  // passes the principal's team ids (already on the authenticated user).
+  // One query on the `relation_tuple_by_subject` index.
+  listObjectsForTeams: proc({
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        objectType: z.string(),
+        teamIds: z.array(z.string()).max(500),
+        relations: z.array(z.enum(["viewer", "editor", "owner"])).min(1),
+      }),
+    )
+    .output(z.object({ objectIds: z.array(z.string()) })),
+
+  // The OWNING team (relation `owner`) of each of `objectIds`, with the team's
+  // display name. Objects without an owner are omitted. Backs owner labels on
+  // cross-plugin surfaces (triage Home groups) without a per-object lookup.
+  getObjectOwners: proc({
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        objectType: z.string(),
+        objectIds: z.array(z.string()).max(2000),
+      }),
+    )
+    .output(
+      z.object({
+        owners: z.array(
+          z.object({
+            objectId: z.string(),
+            teamId: z.string(),
+            teamName: z.string(),
+          }),
+        ),
+      }),
+    ),
+
   // Every TEAM-PRIVATE object id of one type (objects carrying the privacy
   // marker). Backs the anonymous privacy filter (`AuthService.
   // filterPublicObjectIds`): an anonymous caller holds no team grants, so a

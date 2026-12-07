@@ -652,6 +652,7 @@
         "@checkstack/notification-backend": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/triage-backend": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",

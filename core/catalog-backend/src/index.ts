@@ -45,6 +45,11 @@ import {
   targetToRegistration,
 } from "@checkstack/notification-common";
 import { AuthApi } from "@checkstack/auth-common";
+import { triageScopeExtensionPoint } from "@checkstack/triage-backend";
+import {
+  createTeamsTriageScope,
+  createTriageSystemDirectory,
+} from "./triage-scope";
 import { authHooks } from "@checkstack/auth-backend";
 import { resolveRoute, type InferClient, extractErrorMessage} from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
@@ -514,6 +519,34 @@ export default createBackendPlugin({
         const notificationClient = rpcClient.forPlugin(NotificationApi);
         const authClient = rpcClient.forPlugin(AuthApi);
         const gitOpsClient = rpcClient.forPlugin(GitOpsApi);
+
+        // Triage (Home): the "My teams" scope and the system directory
+        // (names, links, owner teams, readable-system count). Triage is a
+        // platform plugin and imports no catalog package; we contribute.
+        const triageScopes = env.getExtensionPoint(triageScopeExtensionPoint);
+        triageScopes.registerScope(
+          createTeamsTriageScope({ authClient }),
+          pluginMetadata,
+        );
+        triageScopes.provideDirectory(
+          createTriageSystemDirectory({
+            authClient,
+            reader: {
+              listSystemNames: async ({ systemIds }) =>
+                typedDb
+                  .select({ id: schema.systems.id, name: schema.systems.name })
+                  .from(schema.systems)
+                  .where(inArray(schema.systems.id, systemIds)),
+              listAllSystemIds: async () =>
+                (
+                  await typedDb
+                    .select({ id: schema.systems.id })
+                    .from(schema.systems)
+                ).map((r) => r.id),
+            },
+          }),
+          pluginMetadata,
+        );
 
         const cache = createCatalogCache({ cacheManager, logger });
 
