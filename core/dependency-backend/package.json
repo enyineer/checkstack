@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/ai-backend": "workspace:*",
     "@checkstack/automation-backend": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/dependency-common": "workspace:*",
@@ -31,6 +30,8 @@
     "@checkstack/gitops-backend": "workspace:*",
     "@checkstack/gitops-common": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/triage-backend": "workspace:*",
+    "@checkstack/triage-common": "workspace:*",
     "drizzle-orm": "^0.45.0",
     "zod": "^4.2.1",
     "@orpc/contract": "^1.15.7",

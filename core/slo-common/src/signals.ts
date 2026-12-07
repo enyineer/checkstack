@@ -35,7 +35,7 @@ export interface SloSignalRow {
  * or `null` when the objective is healthy (no signal). Shared by the frontend
  * filler and the backend contributor so both emit byte-identical signals.
  */
-function deriveSloSignal({
+export function deriveSloSignal({
   objective,
   status,
 }: SloSignalRow): SystemSignal | null {

@@ -3,6 +3,7 @@ import type { AuthUser } from "@checkstack/backend-api";
 import { access } from "@checkstack/common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import {
+  filterAccessibleIds,
   gateSources,
   principalGrantedRuleIds,
   type GateInput,
@@ -164,5 +165,67 @@ describe("gateSources", () => {
       resolver,
     });
     expect(resolver.calls[0].resourceType).toBe("catalog.system");
+  });
+});
+
+describe("filterAccessibleIds (task-source authz)", () => {
+  const manageRule = access("incident", "manage", "x", { pluginId: "incident" });
+  const resolver: SystemAccessResolver = {
+    accessibleSystemIds: mock(
+      async ({
+        userId,
+        resourceType,
+        systemIds,
+        action,
+      }: {
+        userId: string;
+        resourceType: string;
+        systemIds: string[];
+        action: "read" | "manage";
+      }) =>
+        userId === "u-team" &&
+        resourceType === "incident.incident" &&
+        action === "manage"
+          ? systemIds.filter((id) => id === "i2")
+          : [],
+    ),
+  };
+
+  it("passes everything for a global-rule holder and a service", async () => {
+    for (const principal of [
+      { type: "user", id: "g", accessRules: ["incident.incident.manage"] },
+      service,
+    ] as AuthUser[]) {
+      expect(
+        await filterAccessibleIds({
+          principal,
+          accessRule: manageRule,
+          ids: ["i1", "i2"],
+          resolver,
+        }),
+      ).toEqual({ accessible: true, ids: ["i1", "i2"] });
+    }
+  });
+
+  it("narrows a team user to its manage grants on the rule's type", async () => {
+    expect(
+      await filterAccessibleIds({
+        principal: teamUser,
+        accessRule: manageRule,
+        ids: ["i1", "i2"],
+        resolver,
+      }),
+    ).toEqual({ accessible: true, ids: ["i2"] });
+  });
+
+  it("is inaccessible for a user with no grant", async () => {
+    expect(
+      await filterAccessibleIds({
+        principal: { type: "user", id: "other", accessRules: [] },
+        accessRule: manageRule,
+        ids: ["i1"],
+        resolver,
+      }),
+    ).toEqual({ accessible: false, ids: [] });
   });
 });

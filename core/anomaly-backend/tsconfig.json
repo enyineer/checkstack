@@ -5,9 +5,6 @@
   ],
   "references": [
     {
-      "path": "../ai-backend"
-    },
-    {
       "path": "../anomaly-common"
     },
     {
@@ -54,6 +51,12 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../triage-backend"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

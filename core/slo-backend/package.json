@@ -15,7 +15,6 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@checkstack/ai-backend": "workspace:*",
     "@checkstack/automation-backend": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-api": "workspace:*",
@@ -35,6 +34,8 @@
     "@checkstack/queue-api": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/slo-common": "workspace:*",
+    "@checkstack/triage-backend": "workspace:*",
+    "@checkstack/triage-common": "workspace:*",
     "@orpc/contract": "^1.15.7",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",

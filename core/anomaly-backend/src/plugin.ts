@@ -1,9 +1,10 @@
 import { createBackendPlugin, coreServices, type SafeDatabase } from "@checkstack/backend-api";
 import {
-  systemSignalsExtensionPoint,
-  createSystemAccessResolver,
-} from "@checkstack/ai-backend";
-import { createAnomalySignalsContributor } from "./system-signals";
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
+import { createAnomalyTriageSource } from "./triage-source";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend";
 import { setupBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
 import { processCheckCompleted } from "./detector";
@@ -18,6 +19,8 @@ import {
   anomalyAccessRules,
   anomalySystemSubscription,
   anomalyGroupSubscription,
+  ANOMALY_STATE_CHANGED,
+  pluginMetadata as anomalyPluginMetadata,
 } from "@checkstack/anomaly-common";
 import { specToRegistration } from "@checkstack/notification-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
@@ -35,6 +38,17 @@ export const plugin = createBackendPlugin({
   }),
   register(env) {
     env.registerAccessRules(anomalyAccessRules);
+    // Every ANOMALY_STATE_CHANGED broadcast (the inline spike detector and the
+    // drift evaluator) also tells triage its anomaly issues may have changed.
+    const triageNotifier = createTriageChangeNotifier();
+    const notifyingSignals = (
+      signalService: Parameters<typeof withTriageNotify>[0]["signalService"],
+    ) =>
+      withTriageNotify({
+        signalService,
+        signals: [ANOMALY_STATE_CHANGED],
+        notifier: triageNotifier,
+      });
     // Declared subscription specs feed the plugin loader's
     // dependency sorter — each spec's target.ownerPlugin becomes an
     // implicit init-order dep, so anomaly waits for catalog (the
@@ -74,8 +88,9 @@ export const plugin = createBackendPlugin({
         signalService: coreServices.signalService,
         collectorRegistry: coreServices.collectorRegistry,
       },
-      init: async ({ db, logger, queueManager, cacheManager, rpc, rpcClient, signalService, collectorRegistry }) => {
+      init: async ({ db, logger, queueManager, cacheManager, rpc, signalService: rawSignalService, rpcClient, collectorRegistry }) => {
         logger.debug("Initializing Anomaly Detection Backend...");
+        const signalService = notifyingSignals(rawSignalService);
 
         const cache = cacheManager.getProvider();
         const typedDb = db as SafeDatabase<typeof schema>;
@@ -105,25 +120,21 @@ export const plugin = createBackendPlugin({
         const service = new AnomalyService(typedDb);
         gitopsService = service;
 
-        // Contribute anomaly problem state to the dashboard `system.issues`
-        // aggregator. The contributor gates the originating principal on
-        // anomaly's own read rule and reads globally from shared Postgres - see
-        // createAnomalySignalsContributor.
-        env
-          .getExtensionPoint(systemSignalsExtensionPoint)
-          .contribute(
-            createAnomalySignalsContributor({
-              service,
-              resolver: createSystemAccessResolver(rpcClient),
-            }),
-          );
+        // Contribute active anomalies to triage (Home + the AI
+        // `system.issues` tool), read globally from shared Postgres. Triage
+        // gates them on `anomaly_feed.read`.
+        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+          createAnomalyTriageSource({ service, notifier: triageNotifier }),
+          anomalyPluginMetadata,
+        );
 
         const router = createRouter(service, logger, cacheForRouter);
         rpc.registerRouter(router, anomalyContract);
 
         logger.debug("Anomaly Detection Backend initialized.");
       },
-      afterPluginsReady: async ({ onHook, db, logger, cacheManager, rpcClient, collectorRegistry, signalService }) => {
+      afterPluginsReady: async ({ onHook, db, logger, cacheManager, rpcClient, collectorRegistry, signalService: rawSignalService }) => {
+        const signalService = notifyingSignals(rawSignalService);
         const cache = cacheManager.getProvider();
         const typedDb = db as SafeDatabase<typeof schema>;
         const catalogClient = rpcClient.forPlugin(CatalogApi);

@@ -1,9 +1,10 @@
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
-  systemSignalsExtensionPoint,
-  createSystemAccessResolver,
-} from "@checkstack/ai-backend";
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
 import {
   dependencyAccessRules,
   dependencyAccess,
@@ -12,6 +13,8 @@ import {
   dependencyContract,
   dependencySystemSubscription,
   dependencyGroupSubscription,
+  DEPENDENCY_CHANGED,
+  DEPENDENCY_WARNINGS_CHANGED,
 } from "@checkstack/dependency-common";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { resolveRoute } from "@checkstack/common";
@@ -55,7 +58,7 @@ import {
 } from "./dependency-entity";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { registerDependencyGitOpsKinds } from "./dependency-gitops-kinds";
-import { createDependencySystemSignalsContributor } from "./ai/system-signals-contributor";
+import { createDependencyTriageSource } from "./triage-source";
 
 // =============================================================================
 // Plugin Definition
@@ -139,6 +142,18 @@ export default createBackendPlugin({
     });
 
 
+    // Every dependency edit and warning transition also tells triage its
+    // dependency issues may have changed (it evicts its shared-cache entry).
+    const triageNotifier = createTriageChangeNotifier();
+    const notifyingSignals = (
+      signalService: Parameters<typeof withTriageNotify>[0]["signalService"],
+    ) =>
+      withTriageNotify({
+        signalService,
+        signals: [DEPENDENCY_CHANGED, DEPENDENCY_WARNINGS_CHANGED],
+        notifier: triageNotifier,
+      });
+
     env.registerInit({
       schema,
       deps: {
@@ -147,8 +162,15 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
       },
-      init: async ({ logger, database, rpc, rpcClient, signalService }) => {
+      init: async ({
+        logger,
+        database,
+        rpc,
+        rpcClient,
+        signalService: rawSignalService,
+      }) => {
         logger.debug("🔧 Initializing Dependency Backend...");
+        const signalService = notifyingSignals(rawSignalService);
 
         const catalogClient = rpcClient.forPlugin(CatalogApi);
         const healthCheckClient = rpcClient.forPlugin(HealthCheckApi);
@@ -173,19 +195,20 @@ export default createBackendPlugin({
         });
         rpc.registerRouter(router, dependencyContract);
 
-        // Contribute this plugin's dependency warnings to the backend
-        // `system.issues` aggregator. The contributor enforces its own
-        // `dependency.read` access gate and reads globally from the shared
-        // `dependencies` table, so the answer is identical on every pod.
-        env.getExtensionPoint(systemSignalsExtensionPoint).contribute(
-          createDependencySystemSignalsContributor({
+        // Contribute dependency warnings to triage (Home + the AI
+        // `system.issues` tool): one issue per affected upstream, evaluated
+        // globally from the shared `dependencies` table (identical on every
+        // pod). Triage gates them on `dependency.read`.
+        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+          createDependencyTriageSource({
             service,
             warningService,
             catalogClient,
             healthCheckClient,
-            resolver: createSystemAccessResolver(rpcClient),
             logger,
+            notifier: triageNotifier,
           }),
+          pluginMetadata,
         );
 
         // Register the "Dependency Map" navigation command in the command
@@ -211,8 +234,9 @@ export default createBackendPlugin({
         rpcClient,
         logger,
         emitHook,
-        signalService,
+        signalService: rawSignalService,
       }) => {
+        const signalService = notifyingSignals(rawSignalService);
         // Bound callback that fires `dependency.impact_propagated`
         // when `evaluateAndNotifyDownstream` reports actual downstream
         // state transitions. Local so we don't pass the full

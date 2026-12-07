@@ -3,9 +3,10 @@ import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { z } from "zod";
 import {
-  systemSignalsExtensionPoint,
-  createSystemAccessResolver,
-} from "@checkstack/ai-backend";
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
 import {
   sloAccessRules,
   sloAccess,
@@ -14,6 +15,7 @@ import {
   sloRoutes,
   AchievementTypeSchema,
   sloObjectivesDataSourceSpec,
+  SLO_STATUS_CHANGED,
 } from "@checkstack/slo-common";
 import {
   createBackendPlugin,
@@ -60,7 +62,7 @@ import { setupWeeklyDigestJob } from "./weekly-digest";
 import { evaluateAchievements } from "./achievement-evaluator";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { registerSloGitOpsKinds } from "./slo-gitops-kinds";
-import { createSloSignalsContributor } from "./signals-contributor";
+import { createSloTriageSource } from "./triage-source";
 
 // =============================================================================
 // Integration Event Payload Schemas
@@ -215,10 +217,12 @@ export default createBackendPlugin({
       pluginMetadata,
     );
 
-    // System-signals contributor for the `system.issues` AI tool. Registered
-    // (contribute) synchronously in init with the resolved service + engine;
-    // ai-backend reads the live contributor array at the tool's execute time.
-    const systemSignalsExt = env.getExtensionPoint(systemSignalsExtensionPoint);
+    // Triage issue source (Home + the AI `system.issues` tool). Every
+    // SLO_STATUS_CHANGED broadcast (router edits and the engine's breach /
+    // budget transitions, in init AND afterPluginsReady) also tells triage
+    // its SLO issues may have changed.
+    const triageIssuesExt = env.getExtensionPoint(triageIssuesExtensionPoint);
+    const triageNotifier = createTriageChangeNotifier();
 
     // Shared references across init/afterPluginsReady (maintenance-backend pattern)
     let sharedEngine: SloEngine;
@@ -254,13 +258,18 @@ export default createBackendPlugin({
         logger,
         database,
         rpc,
-        signalService,
+        signalService: rawSignalService,
         rpcClient,
         cacheManager,
         advisoryLock,
         resourceResolverRegistry,
       }) => {
         logger.debug("🔧 Initializing SLO Backend...");
+        const signalService = withTriageNotify({
+          signalService: rawSignalService,
+          signals: [SLO_STATUS_CHANGED],
+          notifier: triageNotifier,
+        });
 
         const typedDb = database as SafeDatabase<typeof schema>;
         const service = new SloService(typedDb);
@@ -314,16 +323,13 @@ export default createBackendPlugin({
           },
         });
 
-        // Contribute breaching/degraded/at-risk SLOs to the `system.issues` AI
-        // tool. `read` enforces this source's read access on the originating
-        // principal, queries every objective globally from `slo_objectives`, and
-        // derives signals via the same shared deriver the frontend filler uses.
-        systemSignalsExt.contribute(
-          createSloSignalsContributor({
-            service,
-            engine,
-            resolver: createSystemAccessResolver(rpcClient),
-          }),
+        // Contribute breaching/degraded/at-risk SLOs to triage. Triage gates
+        // them on `slo.read` (global rule or a team grant on the objective),
+        // reads every objective globally from `slo_objectives`, and derives
+        // issues via the same shared deriver the frontend filler uses.
+        triageIssuesExt.contribute(
+          createSloTriageSource({ service, engine, notifier: triageNotifier }),
+          pluginMetadata,
         );
 
         // Register command palette entries
@@ -357,12 +363,17 @@ export default createBackendPlugin({
         logger,
         emitHook,
         rpcClient,
-        signalService,
+        signalService: rawSignalService,
         queueManager,
         eventBus,
         advisoryLock,
       }) => {
         const typedDb = database as SafeDatabase<typeof schema>;
+        const signalService = withTriageNotify({
+          signalService: rawSignalService,
+          signals: [SLO_STATUS_CHANGED],
+          notifier: triageNotifier,
+        });
         const service = new SloService(typedDb);
         const engine = new SloEngine({
           service,

@@ -167,3 +167,49 @@ export async function gateSources({
     return { sourceId: input.sourceId, accessible: drafts.length > 0, drafts };
   });
 }
+
+/**
+ * Narrow `ids` (instances of the rule's resource type, or of `resourceType`)
+ * to those a principal may access with `accessRule`: everything for a
+ * global-rule holder or a service, the team-granted subset for a user or
+ * application, nothing for anyone else. For task sources, which get the
+ * principal and enforce their own access.
+ *
+ * `accessible` is false only when the principal cannot hold the rule at all
+ * (no global rule and not team-capable), or holds no grant on any of a
+ * non-empty `ids`.
+ */
+export async function filterAccessibleIds({
+  principal,
+  accessRule,
+  resourceType,
+  ids,
+  resolver,
+}: {
+  principal: AuthUser;
+  accessRule: AccessRule;
+  resourceType?: string;
+  ids: readonly string[];
+  resolver: SystemAccessResolver;
+}): Promise<{ accessible: boolean; ids: string[] }> {
+  if (isAccessRuleSatisfied(principalGrantedRuleIds(principal), accessRule)) {
+    return { accessible: true, ids: [...ids] };
+  }
+  if (principal.type !== "user" && principal.type !== "application") {
+    return { accessible: false, ids: [] };
+  }
+  if (ids.length === 0) return { accessible: true, ids: [] };
+  const allowed = await resolver.accessibleSystemIds({
+    userId: principal.id,
+    userType: principal.type,
+    resourceType:
+      resourceType ??
+      qualifyResourceType(accessRule.pluginId, accessRule.resource),
+    systemIds: [...new Set(ids)],
+    action: accessRule.level,
+    hasGlobalAccess: false,
+  });
+  const allowedSet = new Set(allowed);
+  const kept = ids.filter((id) => allowedSet.has(id));
+  return { accessible: kept.length > 0, ids: kept };
+}

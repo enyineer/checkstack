@@ -193,6 +193,7 @@ export type {
 export { withTriageNotify } from "./notify";
 export {
   createSystemAccessResolver,
+  filterAccessibleIds,
   gateSources,
   principalGrantedRuleIds,
   type SystemAccessResolver,

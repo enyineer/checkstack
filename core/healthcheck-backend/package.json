@@ -43,6 +43,8 @@
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/status-page-backend": "workspace:*",
     "@checkstack/status-page-common": "workspace:*",
+    "@checkstack/triage-backend": "workspace:*",
+    "@checkstack/triage-common": "workspace:*",
     "@hono/zod-validator": "^0.7.6",
     "@orpc/contract": "^1.15.7",
     "@orpc/server": "1.15.0",
