@@ -245,7 +245,7 @@ export const SystemRailSectionsSlot = createSlot<
 export function orderSystemTabs<T extends Pick<SystemTabMetadataBase, "id" | "order" | "pinned">>(
   tabs: readonly T[],
 ): T[] {
-  return [...tabs].sort((a, b) => {
+  return tabs.toSorted((a, b) => {
     const aEnd = a.pinned === "end" ? 1 : 0;
     const bEnd = b.pinned === "end" ? 1 : 0;
     if (aEnd !== bEnd) return aEnd - bEnd;
