@@ -1,0 +1,129 @@
+---
+title: Triage (issues, Home scopes and My tasks)
+description: The triage platform contract - how plugins contribute issues, Home scopes, a system directory and My tasks, and how triage aggregates, gates and caches them.
+---
+
+Triage is the platform plugin that answers "what needs attention right now" across every system. It owns the `triage.getIssues` contract behind Home, the system-page banner, navigation badges, the favicon and the `system.issues` AI tool. Triage imports no domain plugin: health checks, SLOs, incidents, maintenances, anomalies, dependencies, log/metric/trace streams and automations each contribute their own issues through the extension points on this page.
+
+## Packages
+
+| Package | Contents |
+| --- | --- |
+| `@checkstack/triage-common` | The RPC contract (`triageContract`, `TriageApi`), zod schemas, severity helpers, access rules, the `TRIAGE_ISSUES_CHANGED` signal and the AI result projection. |
+| `@checkstack/triage-backend` | The plugin, the three extension points, the aggregation rules, the per-source gate, acknowledgement/snooze storage and helpers for contributors (`withTriageNotify`, `filterAccessibleIds`, `createLinkedStreamTriageSource`, `signalToDraft`). |
+
+## Contribute an issue source
+
+A source returns issue drafts for ALL systems from shared, durable storage. Triage caches that global result per source on the shared platform cache, applies the per-principal gate centrally, and merges every source into per-system groups.
+
+```ts
+import type { AccessRule } from "@checkstack/common";
+import type { TriageIssueDraft, TriageIssueKind } from "@checkstack/triage-common";
+
+interface TriageIssueSource {
+  /** Stable id, part of every issue id: `${sourceId}:${systemId}:${dedupeKey}`. */
+  sourceId: string;
+  /** Default kind for drafts that do not set their own. */
+  kind: TriageIssueKind;
+  /** Global read rule. Holders (and services) see everything the source reports. */
+  accessRule: AccessRule;
+  /** Team-grant type the gate checks. Defaults to the type derived from `accessRule`. */
+  resourceType?: string;
+  /** Read the current issues for ALL systems. */
+  readAll(): Promise<TriageIssueDraft[]>;
+  /** Register triage's change listener (use `createTriageChangeNotifier`). */
+  subscribe?(listener: (args: { systemIds?: string[] }) => void): void;
+  /** Override the 15 s cache TTL. */
+  cacheTtlMs?: number;
+}
+```
+
+A draft carries the system, a stable `dedupeKey` (an incident id, a check `configurationId:environmentId`, an objective id), a `severity` (`critical` | `error` | `warn` | `info`), a `title`, and optionally `kind`, `status` (a Porcelain `StatusKind`), `detail`, `since`, `environmentId`, `foldedCount` / `foldedUnit`, `href` with the qualified `accessRule` its target needs, `relatedIncidentId`, `causedBySystemId` and `gateResourceId`.
+
+Set `gateResourceId` when your team grants are keyed on something other than the system: SLOs gate on the objective id, incidents on the incident id, maintenances on the window id, streams on the stream id and automations on the automation id.
+
+Register the source from your plugin's `init` and wire its change notifications through your existing broadcast signals:
+
+```ts
+import {
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
+
+// in registerInit({ init: async ({ signalService: raw, ... }) => { ... } })
+const triageNotifier = createTriageChangeNotifier();
+const signalService = withTriageNotify({
+  signalService: raw,
+  signals: [INCIDENT_UPDATED],
+  notifier: triageNotifier,
+});
+
+env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+  createIncidentTriageSource({ service, notifier: triageNotifier }),
+  pluginMetadata,
+);
+```
+
+`withTriageNotify` wraps the plugin's `SignalService`: every `broadcast` of a watched signal also evicts the source's cache entry and (debounced to once per second per pod) broadcasts `TRIAGE_ISSUES_CHANGED`. Watch status transitions, not per-run signals; the 15 s TTL bounds staleness of anything you do not watch.
+
+Telemetry stream plugins build their source with `createLinkedStreamTriageSource`, which turns the existing `listLinkedStreamStatuses` result into one issue per linked system, keyed and gated per stream.
+
+## Aggregation rules
+
+`computeSystemIssues` (pure, in `aggregate.ts`) turns the gated drafts into per-system issue lists:
+
+1. **Merge**: drafts with the same issue id collapse into one (worst severity, summed `foldedCount`).
+2. **Incident folding**: while a system has an open incident, its check issues fold into the worst incident issue (`foldedIssueIds`, `foldedCount` adds up, unit `alerts`). A check worse than the incident is not folded, so a minor incident never hides a down check. SLO, anomaly and stream issues stay separate rows.
+3. **Downstream folding**: a system whose only issues are dependency issues caused by upstream systems that are in the list with a problem of their own is listed under the first such upstream's `downstreamSystemIds` instead of as its own group. In a cycle where both sides only have dependency issues, neither is a root, so nothing is hidden.
+4. **Maintenance**: during an in-progress maintenance, the system's check issues become `info` with status `maintenance` and `expectedDuringMaintenance: true`. They are still shown, never hidden.
+
+Groups sort unacknowledged first, then by worst severity, issue count, oldest `since` and name.
+
+## Scopes and the system directory
+
+Home offers `starred`, `teams` and `all`. `all` is built in; the other two come from `triageScopeExtensionPoint`:
+
+```ts
+interface TriageScopeProvider {
+  scope: "starred" | "teams";
+  /** System ids in the scope, or `null` when it does not apply to the principal. */
+  resolveSystemIds(args: { principal: AuthUser }): Promise<string[] | null>;
+}
+
+interface TriageSystemDirectory {
+  describeSystems(args: { systemIds: string[] }): Promise<
+    Array<{ id: string; name: string; href: string | null; ownerTeam: { id: string; name: string } | null }>
+  >;
+  countReadableSystems?(args: { principal: AuthUser }): Promise<number | null>;
+}
+```
+
+The catalog contributes the `teams` scope (systems the principal's teams own or edit, through auth's S2S `listObjectsForTeams`) and the directory (names, the system route, the owning team through `getObjectOwners`, and the readable-system count). The navigation plugin contributes `starred`. When no scope is requested, Home uses `teams` if it resolves to at least one system, otherwise `all`. Passing `systemId` or `systemIds` ignores the scope.
+
+## My tasks
+
+`triageTasksExtensionPoint` collects per-principal task sources. Unlike issue sources, a task source receives the principal and enforces its own access, usually with `filterAccessibleIds` and the manage rule:
+
+| Source | Task kind | Who sees it |
+| --- | --- | --- |
+| maintenance | `maintenance_soon` (starts within 24 h) | `maintenance.manage` holders or team managers of the window |
+| incident | `incident_needs_update` (no update for 1 h) | `incident.manage` holders or team managers of the incident |
+| automation | `automation_failed` (failed run in 24 h) | `automation.manage` holders or team managers of the automation |
+
+## Acknowledge and snooze
+
+- **Acknowledge** (`acknowledgeSystem` / `unacknowledgeSystem`) is shared and per system. Only principals who can MANAGE the system may call it (`parentScope` on `catalog.system`). It stores the system's GLOBAL issue fingerprint and clears itself when the system recovers or escalates (a new source or a worse severity).
+- **Snooze** (`snoozeSystem` / `unsnoozeSystem`) is personal, at most 7 days ahead, and also ends early on escalation.
+
+Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes`). Expired or stale rows are cleaned up lazily on read; a deleted user's snoozes are removed on `auth.userDeleted`.
+
+## State and scale
+
+- Issues are derived on read from each owning plugin's durable tables. The per-source global result is cached on the SHARED platform cache (`createCachedScope`, key `source:<id>`, 15 s) and evicted on change, so every pod returns the same answer.
+- Acknowledgements and snoozes live in Postgres.
+- The source registry and the 1 s signal debounce are pod-local, but they are derived at boot or pure timing, never a source of truth.
+
+## Legacy contributors
+
+ai-backend's `systemSignalsExtensionPoint` is deprecated. Triage still registers it and adapts any remaining `SystemSignalsContributor` with `draftsFromLegacyMap` (one issue per signal, keyed by label and detail). New code contributes a `TriageIssueSource`.
