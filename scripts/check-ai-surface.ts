@@ -37,6 +37,7 @@ import {
 import { createContractToolSync } from "../core/ai-backend/src/contract-tools.ts";
 import { collectContractExposures } from "../core/ai-backend/src/projection.ts";
 import { createGuidanceRegistry } from "../core/ai-backend/src/guidance.ts";
+import { PLATFORM_GUIDANCE_SECTIONS } from "../core/ai-backend/src/platform-guidance.ts";
 import {
   createGuidanceExtensionPoint,
   createRegistryExtensionPoints,
@@ -349,6 +350,10 @@ async function main(): Promise<void> {
   const guidance = createGuidanceRegistry({
     resolveName: (name) => registry.resolveName(name),
   });
+  // ai-backend's own platform guidance (settings, secrets), as in its init.
+  for (const section of PLATFORM_GUIDANCE_SECTIONS) {
+    guidance.contribute(section);
+  }
   registerHandAuthored({ registry, guidance, problems });
   const handAuthoredCount = registry.getTools().length;
 
