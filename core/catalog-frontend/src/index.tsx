@@ -6,7 +6,16 @@ import {
   pluginMetadata,
   catalogAccess,
   catalogResourceTypes,
+  CatalogSystemActionsSlot,
+  CatalogSystemBulkActionsSlot,
+  SystemMetaSlot,
 } from "@checkstack/catalog-common";
+import { StatusPageScopeSourceSlot } from "@checkstack/status-page-common";
+import { loadSystemMemoryButton } from "@checkstack/ai-frontend";
+import { loadCatalogStatusPageScope } from "./status-page-scope-source";
+import { BulkScopeToTeamSystems } from "./components/BulkScopeToTeamSystems";
+import { ScopeSystemToTeamAction } from "./components/ScopeSystemToTeamAction";
+import { SystemAccessMeta } from "./components/SystemAccessMeta";
 
 import { Server, FolderTree } from "lucide-react";
 import { registerSubjectKind } from "@checkstack/notification-frontend";
@@ -67,6 +76,37 @@ export const catalogPlugin = createFrontendPlugin({
       id: "catalog.automation-options-resolvers",
       component: () => null,
       metadata: { buildResolvers: buildCatalogAutomationResolvers },
+    }),
+    // Platform surfaces (status page, auth, AI) never import the catalog
+    // domain. Catalog wires their generic building blocks into its own slots
+    // and supplies its data to their platform-owned slots instead.
+    createSlotExtension(StatusPageScopeSourceSlot, {
+      id: "catalog.status-page-scope-source",
+      component: () => null,
+      metadata: { loadScopeOptions: loadCatalogStatusPageScope },
+    }),
+    createSlotExtension(CatalogSystemBulkActionsSlot, {
+      id: "catalog.system-bulk-scope-to-team",
+      component: BulkScopeToTeamSystems,
+    }),
+    createSlotExtension(CatalogSystemActionsSlot, {
+      id: "catalog.system-scope-to-team",
+      component: ScopeSystemToTeamAction,
+    }),
+    createSlotExtension(SystemMetaSlot, {
+      id: "catalog.system-access-meta",
+      component: SystemAccessMeta,
+    }),
+    // Permission-gated "Assistant Memories" button (hidden without
+    // ai.memory.read), code-split by the AI plugin's loader.
+    createSlotExtension(SystemMetaSlot, {
+      id: "catalog.system-meta.ai-memories",
+      load: () =>
+        loadSystemMemoryButton().then(({ default: SystemMemoryButton }) => ({
+          default: ({ system }) => (
+            <SystemMemoryButton systemId={system.id} systemName={system.name} />
+          ),
+        })),
     }),
   ],
 });

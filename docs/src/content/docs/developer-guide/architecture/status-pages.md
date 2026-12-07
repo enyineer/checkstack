@@ -195,6 +195,24 @@ async function envVisibleSystems(ctx: WidgetResolveContext): Promise<Set<string>
 
 The health widgets additionally recompute per-environment: when a specific set is published they read the per-environment matrix (`getBulkSystemHealthMatrix`) and roll up only the selected environments, and pass `environmentIds` to `getBulkRunStats` / `getRunStats` so uptime counts only selected-environment runs. Incidents and maintenance have no environment of their own; they are scoped indirectly by intersecting each item's affected systems with the environment-visible set, so a system in several environments makes its items visible on a page publishing ANY of them (the multi-environment caveat).
 
+### Builder scope pickers
+
+The builder's system, group and environment pickers do not call the catalog. `status-page-common` defines `StatusPageScopeSourceSlot`; a contributor supplies a `loadScopeOptions` loader that returns any of `systems`, `groups` (with their `systemIds`) and `environments`, read as the signed-in user. The builder concatenates every contribution. The catalog is the contributor today:
+
+```tsx
+createSlotExtension(StatusPageScopeSourceSlot, {
+  id: "catalog.status-page-scope-source",
+  component: () => null,
+  metadata: {
+    loadScopeOptions: async ({ rpcApi }) => {
+      const catalog = rpcApi.forPlugin(CatalogApi);
+      const { systems } = await catalog.getSystems({});
+      return { systems: systems.map((s) => ({ id: s.id, name: s.name })) };
+    },
+  },
+}),
+```
+
 ### Frontend: the renderer
 
 Contribute the renderer from your frontend plugin with `defineStatusWidgetRenderer` (in `@checkstack/status-page-common`), keyed by the same qualified widget-type id. It lands in your plugin's `extensions[]` and is collected through the plugin registry - no extra lifecycle:

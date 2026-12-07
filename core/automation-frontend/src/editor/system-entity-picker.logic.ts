@@ -4,6 +4,30 @@
  * picker (which pulls in `@checkstack/ui` / Monaco).
  */
 
+/** One row of the entity picker. */
+export interface EntityPickerItem {
+  id: string;
+  label: string;
+  description: string;
+}
+
+/**
+ * Maps contributed resolver options to picker rows, keeping the resolver's
+ * order. The description falls back to the raw id so an operator can tell
+ * same-named entities apart.
+ */
+export function toEntityPickerItems({
+  options,
+}: {
+  options: ReadonlyArray<{ value: string; label: string; description?: string }>;
+}): EntityPickerItem[] {
+  return options.map((option) => ({
+    id: option.value,
+    label: option.label,
+    description: option.description ?? option.value,
+  }));
+}
+
 /**
  * Decides whether the picker should open in manual-entry mode for a given
  * `entity` value and the set of known catalog system ids. Templates and ids

@@ -93,6 +93,17 @@ createSlotExtension(AutomationOptionsResolverSlot, {
 
 Export the resolver name from the owner's `*-common` package so backend schemas in any plugin can reference it. In the editor, these fields offer **pick or template**, so a value from the run (`{{ trigger.payload.systemId }}`) still works.
 
+The editor's own `state` condition picks its entity through the same slot, under the platform-owned name `AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER` (from `@checkstack/automation-common`). The catalog contributes it with its systems. With no contribution the picker falls back to manual id entry.
+
+```ts
+buildResolvers: ({ rpcApi }) => ({
+  [AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER]: async () => {
+    const { systems } = await rpcApi.forPlugin(CatalogApi).getSystems({});
+    return systems.map((s) => ({ value: s.id, label: s.name, description: s.id }));
+  },
+}),
+```
+
 ### Friendly config labels (`title`)
 
 Config forms label a field with its JSON-schema `title` when present, else with a humanized property key (`connectionId` becomes "Connection ID"). Set it with zod's `.meta({ title })` next to `.describe()`:

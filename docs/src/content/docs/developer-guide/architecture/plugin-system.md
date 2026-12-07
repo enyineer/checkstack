@@ -171,6 +171,31 @@ example: healthcheck, incident, and maintenance contribute their status-page
 widgets, so `status-page-backend` depends only on `backend-api`, `common`, and
 its own `status-page-common`.
 
+### The same rule in the frontend
+
+Platform frontends follow the same direction. Two patterns cover every case:
+
+- **The platform needs domain data:** the platform's `*-common` defines a slot
+  and the domain frontend contributes a loader. The status-page builder reads
+  its system, group and environment pickers from `StatusPageScopeSourceSlot`,
+  and the automation editor reads the `state` condition's entity picker from
+  the resolver contributed under `AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER`.
+  The catalog contributes both.
+- **The platform has UI for a domain page:** the platform exports a generic
+  building block and the domain frontend mounts it in its OWN slot. The catalog
+  mounts auth's `ScopeToTeamAction`, `BulkScopeToTeamAction` and
+  `ResourceManagedBy`, and AI's `loadSystemMemoryButton`, into its system slots.
+  The platform never imports `catalog-common` to fill them.
+
+```tsx
+// catalog-frontend: supply data to a platform-owned slot
+createSlotExtension(StatusPageScopeSourceSlot, {
+  id: "catalog.status-page-scope-source",
+  component: () => null,
+  metadata: { loadScopeOptions: loadCatalogStatusPageScope },
+}),
+```
+
 ## Plugin Lifecycle
 
 ### Backend Plugin Lifecycle
