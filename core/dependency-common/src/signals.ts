@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, statusKindOrUndefined } from "@checkstack/common";
 import type {
   SystemSignal,
   SystemSignalsMap,
@@ -6,6 +6,7 @@ import type {
 import { dependencyAccess } from "./access";
 import { dependencyRoutes } from "./routes";
 import type { DependencyWarning, DerivedState } from "./schemas";
+import { dependencyStateToKind } from "./status-kind";
 
 /**
  * Stable source id for dependency system signals. Surfaced as `source` on each
@@ -54,6 +55,9 @@ export function deriveDependencySignals({
     const signal: SystemSignal = {
       source: DEPENDENCY_SIGNAL_SOURCE_ID,
       tone: stateToTone[warning.derivedState],
+      status: statusKindOrUndefined(
+        dependencyStateToKind({ state: warning.derivedState }),
+      ),
       label: stateToLabel[warning.derivedState],
       detail:
         upstreamCount > 0

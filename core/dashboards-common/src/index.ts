@@ -16,3 +16,4 @@ export * from "./time-range";
 export * from "./slots";
 export * from "./visualization-options";
 export * from "./building-blocks";
+export * from "./status-kind";

@@ -35,3 +35,4 @@ export {
   type InstallEventPhase,
   type InstallEventStatus,
 } from "./schemas";
+export * from "./status-kind";

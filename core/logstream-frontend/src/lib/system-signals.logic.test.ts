@@ -17,7 +17,7 @@ const status = (
 const spike = (ts: string) => ({ type: "spike", ts: new Date(ts) });
 
 describe("deriveLogstreamSignals", () => {
-  it("emits one error-tone signal per spiking stream, keyed by every linked system", () => {
+  it("emits one degraded warn signal per spiking stream, keyed by every linked system", () => {
     const map = deriveLogstreamSignals({
       statuses: [
         status({
@@ -32,7 +32,8 @@ describe("deriveLogstreamSignals", () => {
     const signal = map["sys-1"]![0]!;
     expect(signal).toMatchObject({
       source: LOGSTREAM_SIGNAL_SOURCE_ID,
-      tone: "error",
+      tone: "warn",
+      status: "degraded",
       label: "Log error spike",
       detail: "Payments logs",
       since: "2026-07-14T10:00:00.000Z",

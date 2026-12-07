@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, statusKindOrUndefined } from "@checkstack/common";
 import type {
   SystemSignal,
   SystemSignalsMap,
@@ -6,6 +6,7 @@ import type {
 import { incidentAccess } from "./access";
 import { incidentRoutes } from "./routes";
 import type { IncidentWithSystems } from "./schemas";
+import { incidentSeverityToKind } from "./status-kind";
 
 /**
  * Stable source id for incident-originated dashboard/system signals. Surfaced as
@@ -68,6 +69,10 @@ export function deriveIncidentSignals({
       const signal: SystemSignal = {
         source: INCIDENT_SIGNAL_SOURCE_ID,
         tone: severityToTone[incident.severity],
+        // Minor incidents are neutral (no glyph, PLAN.md M15).
+        status: statusKindOrUndefined(
+          incidentSeverityToKind({ severity: incident.severity }),
+        ),
         label: severityToLabel[incident.severity],
         detail: incident.title,
         href: resolveRoute(incidentRoutes.routes.detail, {

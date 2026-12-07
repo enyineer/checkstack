@@ -6,6 +6,7 @@ import type {
 
 import { healthCheckAccess } from "./access";
 import { healthcheckRoutes } from "./routes";
+import { healthStatusToKind } from "./status-kind";
 import type { SystemHealthStatusResponse } from "./rpc-contract";
 
 /**
@@ -106,6 +107,7 @@ export function deriveHealthcheckSignals({
     const signal: SystemSignal = {
       source: HEALTHCHECK_SIGNAL_SOURCE_ID,
       tone: status.status === "unhealthy" ? "error" : "warn",
+      status: healthStatusToKind({ status: status.status }),
       label: status.status === "unhealthy" ? "Unhealthy" : "Degraded",
       detail,
       href,

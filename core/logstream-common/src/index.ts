@@ -58,3 +58,4 @@ export * from "./ingest/syslog/framing";
 export * from "./ingest/satellite-relay";
 export * from "./ai-projections";
 export * from "./dashboard-data-source";
+export * from "./status-kind";

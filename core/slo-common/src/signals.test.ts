@@ -76,6 +76,7 @@ describe("deriveSloSignals", () => {
       {
         source: SLO_SIGNAL_SOURCE_ID,
         tone: "error",
+        status: "down",
         label: "SLO breaching",
         detail: "99.9% target over 30d",
         href: "/slo/obj-1",

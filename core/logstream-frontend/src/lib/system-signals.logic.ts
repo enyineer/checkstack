@@ -1,10 +1,14 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, statusKindOrUndefined } from "@checkstack/common";
 import type {
   SystemSignal,
   SystemSignalsMap,
 } from "@checkstack/catalog-common";
 import type { LinkedStreamStatus } from "@checkstack/telemetry-common";
-import { logstreamAccess, logstreamRoutes } from "@checkstack/logstream-common";
+import {
+  logEventToKind,
+  logstreamAccess,
+  logstreamRoutes,
+} from "@checkstack/logstream-common";
 
 /**
  * Stable source id for logstream-originated dashboard/system signals. Surfaced
@@ -27,7 +31,7 @@ const SIGNAL_EVENT_TYPE = "spike";
 /**
  * Pure deriver shared by the frontend `SystemSignalsSlot` filler (and unit
  * tests). Given the linked-stream statuses for the requested systems, emit one
- * error-tone signal per linked stream whose newest recent important event is a
+ * degraded (warn-tone) signal per linked stream whose newest recent important event is a
  * log `spike`, keyed by each system the stream is linked to. Systems with no
  * spiking linked stream are omitted (healthy as far as this source is concerned).
  */
@@ -44,7 +48,9 @@ export function deriveLogstreamSignals({
 
     const signal: SystemSignal = {
       source: LOGSTREAM_SIGNAL_SOURCE_ID,
-      tone: "error",
+      // A log spike is DEGRADED, not down (PLAN.md M15).
+      tone: "warn",
+      status: statusKindOrUndefined(logEventToKind({ type: event.type })),
       label: "Log error spike",
       detail: status.name,
       href: resolveRoute(logstreamRoutes.routes.detail, {

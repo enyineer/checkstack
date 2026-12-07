@@ -64,3 +64,4 @@ export * from "./plugin-metadata";
 
 // Routes
 export { integrationRoutes } from "./routes";
+export * from "./status-kind";

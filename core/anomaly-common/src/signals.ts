@@ -1,9 +1,13 @@
-import type { AccessRule } from "@checkstack/common";
+import {
+  statusKindOrUndefined,
+  type AccessRule,
+} from "@checkstack/common";
 import type {
   SystemSignal,
   SystemSignalsMap,
 } from "@checkstack/catalog-common";
 import type { AnomalyState } from "./schema";
+import { anomalyStateToKind } from "./status-kind";
 
 /**
  * Stable source id under which anomaly signals are reported, both to the
@@ -82,6 +86,7 @@ export const deriveAnomalySignals = ({
     const signal: SystemSignal = {
       source: ANOMALY_SIGNAL_SOURCE_ID,
       tone: mapping.tone,
+      status: statusKindOrUndefined(anomalyStateToKind({ state: row.state })),
       label: mapping.label,
       detail: row.fieldPath,
       href: buildHref?.(row),

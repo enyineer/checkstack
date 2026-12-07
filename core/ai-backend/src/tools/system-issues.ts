@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { qualifyAccessRuleId, statusKindSchema } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
 import {
   catalogAccess,
@@ -37,6 +37,8 @@ export type SystemIssuesInput = z.infer<typeof SystemIssuesInputSchema>;
 export const SystemIssueSignalSchema = z.object({
   source: z.string(),
   tone: z.enum(["error", "warn", "info"]),
+  /** Porcelain status kind of the signal, when the contributor classified it. */
+  status: statusKindSchema.optional(),
   label: z.string(),
   detail: z.string().optional(),
   since: z.string().optional(),
@@ -122,6 +124,7 @@ export function toSystemIssuesOutput({
       signals: signals.map((s: SystemSignal) => ({
         source: s.source,
         tone: s.tone,
+        status: s.status,
         label: s.label,
         detail: s.detail,
         since: s.since,
