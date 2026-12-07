@@ -23,6 +23,7 @@ import {
   authAccess,
   authContract,
   authRoutes,
+  apiTokensSettingsPage,
 } from "@checkstack/auth-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import * as schema from "./schema";
@@ -77,6 +78,13 @@ import {
   trustedProxyHopsFromEnv,
 } from "./client-ip";
 import { safeSecretEquals } from "./utils/secret-compare";
+import {
+  createPersonalAccessTokenStore,
+  parsePersonalAccessToken,
+  shouldTouchLastUsed,
+  toPersonalAccessTokenPrincipal,
+  verifyPersonalAccessToken,
+} from "./personal-access-tokens";
 import {
   isLoginAllowed,
   pruneExpiredLoginThrottleRows,
@@ -300,6 +308,41 @@ export default createBackendPlugin({
             }
           }
           return; // Invalid API key
+        }
+
+        // Personal access token branch (Bearer ckpat_<id>_<secret>). Checked
+        // BEFORE the opaque-bearer branch and regardless of the MCP toggle: a
+        // PAT is a first-class API credential. The principal is the OWNER's
+        // live enrichment (never more than the owner holds right now).
+        const pat = parsePersonalAccessToken({ authorization: authHeader });
+        if (pat) {
+          const patStore = createPersonalAccessTokenStore({ db });
+          const row = await patStore.findForAuth({ id: pat.id });
+          if (!row) return;
+          const now = new Date();
+          const verdict = verifyPersonalAccessToken({
+            row,
+            secret: pat.secret,
+            now,
+          });
+          if (!verdict.ok) return;
+          const owners = await db
+            .select()
+            .from(schema.user)
+            .where(eq(schema.user.id, row.userId))
+            .limit(1);
+          if (owners.length === 0) return;
+          if (shouldTouchLastUsed({ lastUsedAt: row.lastUsedAt, now })) {
+            patStore.touchLastUsed({ id: row.id }).catch(() => {
+              // lastUsedAt is informational; never fail the request on it.
+            });
+          }
+          const owner = await readEnrichedUser({
+            user: owners[0],
+            runner: db,
+            authCache,
+          });
+          return toPersonalAccessTokenPrincipal({ owner, tokenId: row.id });
         }
 
         // Bearer OAuth-access-token branch (AI platform MCP / OAuth AS).
@@ -987,6 +1030,8 @@ export default createBackendPlugin({
         // Register command palette commands
         registerSearchProvider({
           pluginMetadata,
+          // Settings > Personal > API tokens (palette + command.findSettings).
+          settings: { pages: [apiTokensSettingsPage] },
           commands: [
             {
               id: "users",

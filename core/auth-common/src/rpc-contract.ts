@@ -19,6 +19,13 @@ import {
   revokeAllSessionsOutputSchema,
   oauthClientSummarySchema,
 } from "./sessions";
+import {
+  createPersonalAccessTokenInputSchema,
+  createPersonalAccessTokenOutputSchema,
+  personalAccessTokenSchema,
+  revokePersonalAccessTokenInputSchema,
+  revokePersonalAccessTokenOutputSchema,
+} from "./personal-access-tokens";
 
 // Zod schemas for return types
 const UserDtoSchema = z.object({
@@ -326,6 +333,68 @@ export const authContract = {
   })
     .input(revokeAllSessionsOptionsSchema)
     .output(revokeAllSessionsOutputSchema),
+
+  // ==========================================================================
+  // PERSONAL ACCESS TOKENS (self-service, always scoped to the caller)
+  // ==========================================================================
+
+  /**
+   * Mint a personal access token that acts as the caller with the caller's
+   * live permissions. The full token is returned once.
+   */
+  createPersonalAccessToken: proc({
+    ai: {
+      exclude:
+        "Mints a long-lived credential for the user's account. An agent must never create credentials; users create API tokens themselves under Settings > Personal > API tokens.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "any signed-in user, for their OWN account only; refused when the " +
+        "request itself is authenticated by a personal access token or an " +
+        "OAuth (MCP) token, so a token can never mint another token.",
+    },
+  })
+    .input(createPersonalAccessTokenInputSchema)
+    .output(createPersonalAccessTokenOutputSchema),
+
+  /** The caller's own personal access tokens (metadata only, never secrets). */
+  listPersonalAccessTokens: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the signed-in user's own personal access tokens (API tokens): name, prefix, expiry, last use and whether each is active, expired or revoked. Never returns token secrets.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "any signed-in user; the handler scopes the result to the caller's " +
+        "own tokens (never another user's).",
+    },
+  }).output(z.object({ tokens: z.array(personalAccessTokenSchema) })),
+
+  /** Revoke one of the caller's own personal access tokens. */
+  revokePersonalAccessToken: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Revoke one of the signed-in user's own personal access tokens (API tokens) by id from {{tool:auth.listPersonalAccessTokens}}. Anything using the token stops working immediately. Cannot be undone.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "any signed-in user, for their OWN tokens only: an id belonging to " +
+        "another account matches nothing and reports `revoked: false`.",
+    },
+  })
+    .input(revokePersonalAccessTokenInputSchema)
+    .output(revokePersonalAccessTokenOutputSchema),
 
   // ==========================================================================
   // USER MANAGEMENT (userType: "user" with access)

@@ -193,6 +193,33 @@ export const applicationRole = pgTable(
   })
 );
 
+/**
+ * Personal access tokens: bearer credentials that act as their user with the
+ * user's LIVE permissions (resolved per request, never snapshotted). Only a
+ * SHA-256 hash of the high-entropy secret is stored.
+ */
+export const personalAccessToken = pgTable(
+  "personal_access_token",
+  {
+    id: text("id").primaryKey(), // UUID, also embedded in the token
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Display prefix shown in lists (never enough to authenticate). */
+    prefix: text("prefix").notNull(),
+    /** Hex SHA-256 of the token secret. */
+    tokenHash: text("token_hash").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    expiresAt: timestamp("expires_at").notNull(),
+    lastUsedAt: timestamp("last_used_at"),
+    revokedAt: timestamp("revoked_at"),
+  },
+  (t) => ({
+    userIdx: index("personal_access_token_user_idx").on(t.userId),
+  }),
+);
+
 // --- Teams Schema ---
 
 /**

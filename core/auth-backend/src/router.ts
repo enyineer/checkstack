@@ -18,7 +18,15 @@ import {
   DEFAULT_MCP_WRITE_TOOLS_POLICY,
   OAUTH_TOKEN_TTL_BOUNDS,
 } from "@checkstack/auth-common";
-import { qualifyAccessRuleId, isAccessRuleSatisfied } from "@checkstack/common";
+import {
+  qualifyAccessRuleId,
+  isAccessRuleSatisfied,
+  extractErrorMessage,
+} from "@checkstack/common";
+import {
+  canMintPersonalAccessToken,
+  createPersonalAccessTokenStore,
+} from "./personal-access-tokens";
 import { hashPassword } from "better-auth/crypto";
 import * as schema from "./schema";
 import { RelationTupleStore } from "./relation-tuple-store";
@@ -326,6 +334,7 @@ export const createAuthRouter = (
     createAccountSessionService({ db: internalDb });
   const resolveCurrentSessionId =
     sessionDeps.resolveCurrentSessionId ?? noCurrentSession;
+  const patStore = createPersonalAccessTokenStore({ db: internalDb });
   // The single sanctioned writer of role / role_access_rule / user_role. Every
   // mutation of those tables MUST go through this store so the write and its
   // shared-cache invalidation can never drift apart (enforced by the
@@ -3139,6 +3148,74 @@ export const createAuthRouter = (
     },
   );
 
+  // Personal access tokens: the subject is ALWAYS the caller.
+  const createPersonalAccessToken = os.createPersonalAccessToken.handler(
+    async ({ input, context }) => {
+      const user = requireRealUser(context.user);
+      const verdict = canMintPersonalAccessToken({ user });
+      if (!verdict.allowed) {
+        throw new ORPCError("FORBIDDEN", { message: verdict.message });
+      }
+      let created: Awaited<ReturnType<typeof patStore.create>>;
+      try {
+        created = await patStore.create({
+          userId: user.id,
+          name: input.name,
+          expiresInDays: input.expiresInDays,
+        });
+      } catch (error) {
+        throw new ORPCError("CONFLICT", { message: extractErrorMessage(error) });
+      }
+      const { personalAccessToken: token } = created;
+      logger.info("Personal access token created", {
+        userId: user.id,
+        tokenId: token.id,
+        prefix: token.prefix,
+      });
+      await context.emitHook(authHooks.personalAccessTokenChanged, {
+        action: "created",
+        tokenId: token.id,
+        userId: user.id,
+        name: token.name,
+        prefix: token.prefix,
+        expiresAt: token.expiresAt.toISOString(),
+      });
+      return created;
+    },
+  );
+
+  const listPersonalAccessTokens = os.listPersonalAccessTokens.handler(
+    async ({ context }) => {
+      const user = requireRealUser(context.user);
+      return { tokens: await patStore.list({ userId: user.id }) };
+    },
+  );
+
+  const revokePersonalAccessToken = os.revokePersonalAccessToken.handler(
+    async ({ input, context }) => {
+      const user = requireRealUser(context.user);
+      const tokens = await patStore.list({ userId: user.id });
+      const target = tokens.find((t) => t.id === input.id);
+      const revoked = await patStore.revoke({ userId: user.id, id: input.id });
+      if (revoked && target) {
+        logger.info("Personal access token revoked", {
+          userId: user.id,
+          tokenId: target.id,
+          prefix: target.prefix,
+        });
+        await context.emitHook(authHooks.personalAccessTokenChanged, {
+          action: "revoked",
+          tokenId: target.id,
+          userId: user.id,
+          name: target.name,
+          prefix: target.prefix,
+          expiresAt: target.expiresAt.toISOString(),
+        });
+      }
+      return { revoked };
+    },
+  );
+
   // Admin (users.manage, enforced by the contract): the subject is the input.
   const listUserSessions = os.listUserSessions.handler(
     async ({ input, context }) => {
@@ -3197,6 +3274,9 @@ export const createAuthRouter = (
   );
 
   return os.router({
+    createPersonalAccessToken,
+    listPersonalAccessTokens,
+    revokePersonalAccessToken,
     listMySessions,
     revokeMySession,
     revokeAllMyOtherSessions,
