@@ -110,7 +110,7 @@ spec:
 
 The reconciler resolves these only in fields the registering plugin marked as secret. That means a secret reference accidentally placed in `metadata.title` will not get expanded and leak. When you rotate a secret, every entity referencing it is flagged for re-reconciliation on the next sync.
 
-Secrets are managed centrally in **Settings -> Secrets** (the platform-wide secret store), and the same `${{ secrets.NAME }}` references work everywhere, not just in GitOps. By default they are encrypted at rest with your `ENCRYPTION_MASTER_KEY`; an external backend (HashiCorp Vault) can be selected instead. See the [Secrets platform](/checkstack/developer-guide/backend/secrets/) reference for the full model.
+Secrets are managed centrally in **Settings > Organization > Secrets** (the platform-wide secret store, which also shows which GitOps files reference each secret), and the same `${{ secrets.NAME }}` references work everywhere, not just in GitOps. By default they are encrypted at rest with your `ENCRYPTION_MASTER_KEY`; an external backend (HashiCorp Vault) can be selected instead. See the [Secrets platform](/checkstack/developer-guide/backend/secrets/) reference for the full model.
 
 ## Providers
 
