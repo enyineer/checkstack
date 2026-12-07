@@ -1,3 +1,4 @@
+import { resolveRoute } from "@checkstack/common";
 import React, { useState } from "react";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import {
@@ -19,7 +20,7 @@ import {
   TeamOwnershipPicker,
   teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
-import { TracestreamApi, tracestreamAccess } from "@checkstack/tracestream-common";
+import { TracestreamApi, tracestreamAccess, tracestreamRoutes } from "@checkstack/tracestream-common";
 import { useNavigate } from "react-router";
 
 export interface CreateStreamDialogProps {
@@ -55,7 +56,7 @@ export function CreateStreamDialog({
       toast.success(`Created ${stream.name}`);
       reset();
       onOpenChange(false);
-      navigate(`/tracestream/${stream.id}`);
+      navigate(resolveRoute(tracestreamRoutes.routes.detail, { streamId: stream.id }));
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);

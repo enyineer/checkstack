@@ -8,9 +8,9 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * once, before the parallel `chromium` phase), where only the admin user
  * exists. Because the inbox starts with no notifications and there are no
  * active subscriptions, these specs assert the page render + empty-state UI
- * for the inbox (`/notification/`), the settings page
- * (`/notification/settings`) and the subscription manager
- * (`/notification/subscriptions`), plus the navbar notification bell. This file
+ * for the inbox (`/notifications`), the settings page
+ * (`/settings/notifications`) and the subscription manager
+ * (`/settings/notifications/subscriptions`), plus the navbar notification bell. This file
  * CREATES NOTHING, so the empty-state assertions stay valid; meaningful
  * notification events are out of scope.
  *
@@ -23,7 +23,7 @@ test.describe("notifications & subscriptions", () => {
   test("inbox renders with the empty state when there are no notifications", async ({
     page,
   }) => {
-    await page.goto("/notification/", { waitUntil: "load" });
+    await page.goto("/notifications", { waitUntil: "load" });
 
     // The PageLayout title heading proves the inbox page mounted (not the
     // catch-all 404).
@@ -46,7 +46,7 @@ test.describe("notifications & subscriptions", () => {
   test("inbox exposes the filter and mark-all-read affordances", async ({
     page,
   }) => {
-    await page.goto("/notification/", { waitUntil: "load" });
+    await page.goto("/notifications", { waitUntil: "load" });
     await expect(
       page.getByRole("heading", { name: "Notifications" }),
     ).toBeVisible({ timeout: 15_000 });
@@ -83,7 +83,7 @@ test.describe("notifications & subscriptions", () => {
   test("settings page renders channels; the subscription manager lives on its own page", async ({
     page,
   }) => {
-    await page.goto("/notification/settings", { waitUntil: "load" });
+    await page.goto("/settings/notifications", { waitUntil: "load" });
 
     await expect(
       page.getByRole("heading", { name: "Notification Settings" }),
@@ -96,7 +96,7 @@ test.describe("notifications & subscriptions", () => {
     ).toBeVisible();
 
     // Subscriptions were moved off the settings page onto their own surface
-    // (`/notification/subscriptions`), so the settings page no longer renders
+    // (`/settings/notifications/subscriptions`), so the settings page no longer renders
     // the subscription-manager heading.
     await expect(
       page.getByRole("heading", { name: "Your Subscriptions" }),
@@ -104,7 +104,7 @@ test.describe("notifications & subscriptions", () => {
 
     // The subscription manager (what the user is reached about) + its empty
     // state render on the dedicated subscriptions page.
-    await page.goto("/notification/subscriptions", { waitUntil: "load" });
+    await page.goto("/settings/notifications/subscriptions", { waitUntil: "load" });
     await expect(
       page.getByRole("heading", { name: "Your Subscriptions" }).first(),
     ).toBeVisible({ timeout: 15_000 });
@@ -117,7 +117,7 @@ test.describe("notifications & subscriptions", () => {
   test("settings page shows admin delivery + retention sections for the admin", async ({
     page,
   }) => {
-    await page.goto("/notification/settings", { waitUntil: "load" });
+    await page.goto("/settings/notifications", { waitUntil: "load" });
     await expect(
       page.getByRole("heading", { name: "Notification Settings" }),
     ).toBeVisible({ timeout: 15_000 });
@@ -185,6 +185,6 @@ test.describe("notifications & subscriptions", () => {
       name: "View all notifications",
     });
     await expect(viewAll).toBeVisible();
-    await expect(viewAll).toHaveAttribute("href", "/notification/");
+    await expect(viewAll).toHaveAttribute("href", "/notifications");
   });
 });

@@ -75,13 +75,13 @@ async function expandBrowseSections(page: Page): Promise<void> {
  * the system detail page's incident panel links to history.
  */
 async function gotoSystemIncidentHistory(page: Page): Promise<void> {
-  await page.goto("/catalog/", { timeout: NAV_TIMEOUT });
+  await page.goto("/systems", { timeout: NAV_TIMEOUT });
   await expandBrowseSections(page);
 
   const detailLink = page.getByRole("link", { name: SYSTEM_NAME });
   await expect(detailLink).toBeVisible({ timeout: NAV_TIMEOUT });
   const href = await detailLink.getAttribute("href");
-  expect(href).toMatch(/^\/catalog\/system\//);
+  expect(href).toMatch(/^\/systems\/(?!config|map)/);
   await page.goto(href ?? "", { timeout: NAV_TIMEOUT });
 
   await expect(
@@ -96,7 +96,7 @@ async function gotoSystemIncidentHistory(page: Page): Promise<void> {
     .first();
   await expect(historyLink).toBeVisible({ timeout: NAV_TIMEOUT });
   const historyHref = await historyLink.getAttribute("href");
-  expect(historyHref).toMatch(/\/incident\/system\/.+\/incidents/);
+  expect(historyHref).toMatch(/\/systems\/.+\/incidents/);
   await page.goto(historyHref ?? "", { timeout: NAV_TIMEOUT });
 
   await expect(
@@ -108,7 +108,7 @@ test.describe("incidents", () => {
   test("validates that an incident requires at least one system", async ({
     page,
   }) => {
-    await page.goto("/incident/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/incidents/config", { timeout: NAV_TIMEOUT });
 
     await page.getByRole("button", { name: "Report Incident", exact: true }).click();
 
@@ -151,7 +151,7 @@ test.describe("incidents", () => {
   test("creates a system via the catalog so incidents can target it", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
 
     await expect(
       page.getByRole("heading", { name: "Catalog Management" }),
@@ -183,7 +183,7 @@ test.describe("incidents", () => {
   });
 
   test("creates an incident against the system", async ({ page }) => {
-    await page.goto("/incident/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/incidents/config", { timeout: NAV_TIMEOUT });
 
     await page.getByRole("button", { name: "Report Incident", exact: true }).click();
 
@@ -216,7 +216,7 @@ test.describe("incidents", () => {
     // of a generic "1 active incident" count. The summarising logic is unit
     // tested; nothing proved the title actually reaches the rendered card -
     // the same shape of gap that let inline mentions ship inert.
-    await page.goto("/catalog/", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems", { timeout: NAV_TIMEOUT });
     await expandBrowseSections(page);
 
     const detailLink = page.getByRole("link", { name: SYSTEM_NAME });
@@ -241,7 +241,7 @@ test.describe("incidents", () => {
 
     // Click the incident entry to open its detail page.
     await page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }).click();
-    await expect(page).toHaveURL(/\/incident\/[^/]+(\?|$)/, {
+    await expect(page).toHaveURL(/\/incidents\/(?!config)[^/]+(\?|$)/, {
       timeout: NAV_TIMEOUT,
     });
 
@@ -284,7 +284,7 @@ test.describe("incidents", () => {
   test("resolved incident is hidden by default and visible via 'Show resolved'", async ({
     page,
   }) => {
-    await page.goto("/incident/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/incidents/config", { timeout: NAV_TIMEOUT });
 
     await expect(
       page.getByRole("heading", { name: "Incidents", exact: true }),

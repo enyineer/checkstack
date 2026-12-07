@@ -46,29 +46,32 @@ test.describe("navigation, sidebar & access", () => {
     await expect(sidebar).toBeVisible({ timeout: 15_000 });
 
     // Section headers (collapsible group buttons) for the admin (sees all),
-    // organised by task: Monitoring / Response / Telemetry / ... / Platform.
+    // one per IA node: Systems / Monitors / Incidents / ... / Settings: Platform.
     await expect(
-      sidebar.getByRole("button", { name: "Monitoring", exact: true }),
+      sidebar.getByRole("button", { name: "Monitors", exact: true }),
     ).toBeVisible();
     await expect(
-      sidebar.getByRole("button", { name: "Response", exact: true }),
+      sidebar.getByRole("button", { name: "Incidents", exact: true }),
     ).toBeVisible();
     await expect(
-      sidebar.getByRole("button", { name: "Settings", exact: true }),
+      sidebar.getByRole("button", {
+        name: "Settings: Organization",
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(
-      sidebar.getByRole("button", { name: "Platform", exact: true }),
+      sidebar.getByRole("button", { name: "Settings: Platform", exact: true }),
     ).toBeVisible();
 
     // Key entries are links directly in the rail (no menu to open).
     await expect(
-      sidebar.getByRole("link", { name: "Dashboard", exact: true }),
+      sidebar.getByRole("link", { name: "Home", exact: true }),
     ).toBeVisible();
     await expect(
       sidebar.getByRole("link", { name: "Automations" }),
     ).toBeVisible();
     await expect(
-      sidebar.getByRole("link", { name: "Health Checks" }),
+      sidebar.getByRole("link", { name: "Health checks", exact: true }),
     ).toBeVisible();
   });
 
@@ -82,10 +85,10 @@ test.describe("navigation, sidebar & access", () => {
     // Account actions live here now.
     await expect(page.getByText("Logout")).toBeVisible();
     // The old grouped feature nav is gone from the menu (it moved to the
-    // sidebar). The menu must NOT render section headers like "Monitoring"
+    // sidebar). The menu must NOT render section headers like "Monitors"
     // as menu labels - assert the menu contains no such grouping.
     const menu = page.getByRole("menu");
-    await expect(menu.getByText("Monitoring")).toHaveCount(0);
+    await expect(menu.getByText("Monitors")).toHaveCount(0);
   });
 
   test("the Automations sidebar entry navigates to the automation list", async ({
@@ -94,7 +97,7 @@ test.describe("navigation, sidebar & access", () => {
     await page.goto("/");
     await page.getByRole("link", { name: "Automations" }).click();
 
-    await expect(page).toHaveURL(/\/automation\/?$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/automations$/, { timeout: 15_000 });
     await expect(
       page.getByRole("heading", { name: "Automations", level: 2 }),
     ).toBeVisible();
@@ -107,9 +110,11 @@ test.describe("navigation, sidebar & access", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Health Checks" }).click();
+    await page
+      .getByRole("link", { name: "Health checks", exact: true })
+      .click();
 
-    await expect(page).toHaveURL(/\/healthcheck\/config$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/health-checks$/, { timeout: 15_000 });
     await expect(
       page.getByRole("heading", { name: "Health Checks", level: 2 }),
     ).toBeVisible();
@@ -118,13 +123,13 @@ test.describe("navigation, sidebar & access", () => {
     ).toHaveCount(0);
   });
 
-  test("the Catalog sidebar entry navigates to the catalog page", async ({
+  test("the Systems sidebar entry navigates to the catalog page", async ({
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Catalog", exact: true }).click();
+    await page.getByRole("link", { name: "Systems", exact: true }).click();
 
-    await expect(page).toHaveURL(/\/catalog\/?$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/systems$/, { timeout: 15_000 });
     await expect(
       page.getByRole("heading", { name: "Catalog", level: 2 }),
     ).toBeVisible();
@@ -148,7 +153,7 @@ test.describe("navigation, sidebar & access", () => {
     ).toHaveCount(0);
 
     await sidebar.getByRole("link", { name: "Incidents", exact: true }).click();
-    await expect(page).toHaveURL(/\/incident\/?$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/incidents$/, { timeout: 15_000 });
     // The admin can manage, so the merged page shows the management action.
     await expect(
       page.getByRole("button", { name: "Report Incident" }).first(),
@@ -173,7 +178,7 @@ test.describe("navigation, sidebar & access", () => {
   test("the AI chat route renders its shell without crashing (no model configured)", async ({
     page,
   }) => {
-    await page.goto("/ai/chat");
+    await page.goto("/assistant");
 
     await expect(
       page.getByRole("heading", { name: "AI assistant", level: 2 }),

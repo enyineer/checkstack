@@ -1,3 +1,4 @@
+import { resolveRoute } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   PageLayout,
@@ -9,7 +10,7 @@ import {
 } from "@checkstack/ui";
 import { Gauge, LayoutDashboard, Boxes, Radio, Settings } from "lucide-react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import { MetricstreamApi } from "@checkstack/metricstream-common";
+import { MetricstreamApi, metricstreamRoutes } from "@checkstack/metricstream-common";
 import { OverviewTab } from "../components/tabs/OverviewTab";
 import { MetricsTab } from "../components/tabs/MetricsTab";
 import { SourcesTab } from "../components/tabs/SourcesTab";
@@ -71,7 +72,7 @@ export function MetricStreamDetailPage() {
       <div className="space-y-4">
         {/* onClick + navigate = SPA routing; BackLink's `to` prop renders a
             raw anchor and would full-page-reload (repo convention). */}
-        <BackLink onClick={() => navigate("/metricstream")}>
+        <BackLink onClick={() => navigate(resolveRoute(metricstreamRoutes.routes.home))}>
           Back to streams
         </BackLink>
 

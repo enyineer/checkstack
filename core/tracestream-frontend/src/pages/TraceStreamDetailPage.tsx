@@ -1,3 +1,4 @@
+import { resolveRoute } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   PageLayout,
@@ -16,7 +17,7 @@ import {
   Settings,
 } from "lucide-react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import { TracestreamApi } from "@checkstack/tracestream-common";
+import { TracestreamApi, tracestreamRoutes } from "@checkstack/tracestream-common";
 import { OverviewTab } from "../components/tabs/OverviewTab";
 import { TracesTab } from "../components/tabs/TracesTab";
 import { ServicesTab } from "../components/tabs/ServicesTab";
@@ -98,7 +99,7 @@ export function TraceStreamDetailPage() {
       loading={isLoading}
     >
       <div className="space-y-4">
-        <BackLink onClick={() => navigate("/tracestream")}>
+        <BackLink onClick={() => navigate(resolveRoute(tracestreamRoutes.routes.home))}>
           Back to streams
         </BackLink>
 

@@ -40,7 +40,7 @@ that is fixed - there is now exactly one writer and one provider.
 ### Admin settings UI
 
 An administrator edits the global policy at **Settings -> Script Sandbox**
-(`/script-packages/sandbox`). The page exposes every layer: `enabled`,
+(`/settings/script-packages/sandbox`). The page exposes every layer: `enabled`,
 `onUnavailable` (degrade / fail), network mode (deny / allowlist / unrestricted)
 with the allow list and the link-local/metadata block, filesystem mode,
 privilege mode, and the resource caps.

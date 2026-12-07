@@ -12,8 +12,8 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * global counts). Tests within this file still run serially (the create -> edit
  * -> delete chain).
  *
- * Routes (SPA): /healthcheck/config (list), /healthcheck/config/create
- * (strategy picker), /healthcheck/config/:id/edit (IDE), /healthcheck/history.
+ * Routes (SPA): /health-checks (list), /health-checks/new
+ * (strategy picker), /health-checks/:id (IDE), /health-checks/runs.
  *
  * The HTTP/HTTPS and DNS strategies carry no REQUIRED strategy config (only a
  * defaulted `timeout`), so a check is valid to save with just a Name — which is
@@ -32,7 +32,7 @@ test.describe("health checks", () => {
   test("strategy picker lists available strategies grouped by category", async ({
     page,
   }) => {
-    await page.goto("/healthcheck/config/create", { timeout: NAV_TIMEOUT });
+    await page.goto("/health-checks/new", { timeout: NAV_TIMEOUT });
 
     await expect(
       page.getByRole("heading", { name: "Create Health Check", level: 2 }),
@@ -74,7 +74,7 @@ test.describe("health checks", () => {
   test("editor blocks save and surfaces a validation issue when the name is empty", async ({
     page,
   }) => {
-    await page.goto("/healthcheck/config/create", { timeout: NAV_TIMEOUT });
+    await page.goto("/health-checks/new", { timeout: NAV_TIMEOUT });
 
     await page
       .getByRole("heading", { name: "HTTP/HTTPS Health Check" })
@@ -105,7 +105,7 @@ test.describe("health checks", () => {
   test("creating a check saves it and it appears in the config list", async ({
     page,
   }) => {
-    await page.goto("/healthcheck/config/create", { timeout: NAV_TIMEOUT });
+    await page.goto("/health-checks/new", { timeout: NAV_TIMEOUT });
 
     await page
       .getByRole("heading", { name: "HTTP/HTTPS Health Check" })
@@ -138,7 +138,7 @@ test.describe("health checks", () => {
   });
 
   test("opening the edit IDE seeds the saved values", async ({ page }) => {
-    await page.goto("/healthcheck/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
 
     const row = page.getByRole("row", { name: new RegExp(checkName) });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
@@ -165,7 +165,7 @@ test.describe("health checks", () => {
     // authorization path, not just the route guard. The admin holds the
     // wildcard rule, so the page must render its Run History table (runs may
     // legitimately be empty - the created check may not have fired yet).
-    await page.goto("/healthcheck/history", { timeout: NAV_TIMEOUT });
+    await page.goto("/health-checks/runs", { timeout: NAV_TIMEOUT });
 
     await expect(
       page.getByRole("heading", { name: "Health Check History" }),
@@ -181,7 +181,7 @@ test.describe("health checks", () => {
   test("deleting a check requires confirmation and removes it from the list", async ({
     page,
   }) => {
-    await page.goto("/healthcheck/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
 
     const row = page.getByRole("row", { name: new RegExp(checkName) });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });

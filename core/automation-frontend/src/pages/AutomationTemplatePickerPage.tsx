@@ -26,7 +26,7 @@ import { resolveRoute } from "@checkstack/common";
  * Landing page for "create a new automation". Presents a "Blank automation"
  * option plus a gallery of curated example templates (grouped by category)
  * contributed by core + plugins. Picking a template opens the blank editor
- * pre-seeded from it (`/automation/new/blank?template=<id>`); the operator
+ * pre-seeded from it (`/automations/new/blank?template=<id>`); the operator
  * still chooses a service account and saves.
  */
 const AutomationTemplatePickerContent: React.FC = () => {

@@ -17,7 +17,7 @@ import type { Page } from "@playwright/test";
  *
  * The cache plugin contributes NO routes of its own: it registers a "Cache"
  * tab into the Infrastructure Settings page (`InfrastructureTabsSlot`), served
- * at `/infrastructure/config`. The page renders a left vertical nav of tab
+ * at `/settings/queue-and-cache`. The page renders a left vertical nav of tab
  * buttons; "Cache" has `order: 20`, so it is not the default-selected tab and
  * must be clicked to reveal its body.
  *
@@ -40,7 +40,7 @@ const NAV_TIMEOUT = 30_000;
  * "Cache" is contributed by the cache plugin.
  */
 async function gotoCacheTab(page: Page): Promise<void> {
-  await page.goto("/infrastructure/config", { timeout: NAV_TIMEOUT });
+  await page.goto("/settings/queue-and-cache", { timeout: NAV_TIMEOUT });
   await expect(
     page.getByRole("heading", { name: "Infrastructure Settings" }),
   ).toBeVisible({ timeout: NAV_TIMEOUT });
@@ -49,7 +49,7 @@ async function gotoCacheTab(page: Page): Promise<void> {
 
 test.describe("Cache admin", () => {
   test("Infrastructure page exposes the Cache tab", async ({ page }) => {
-    await page.goto("/infrastructure/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/queue-and-cache", { timeout: NAV_TIMEOUT });
 
     // PageLayout renders the shell heading.
     await expect(

@@ -22,7 +22,7 @@ test.describe("plugin manager", () => {
   test("installed list renders the bundled plugins with versions and status", async ({
     page,
   }) => {
-    await page.goto("/pluginmanager/", { timeout: 30_000 });
+    await page.goto("/settings/plugins", { timeout: 30_000 });
 
     await expect(
       page.getByRole("heading", { name: "Plugins", exact: true }),
@@ -51,7 +51,7 @@ test.describe("plugin manager", () => {
   test("header links navigate to the events log and the install wizard", async ({
     page,
   }) => {
-    await page.goto("/pluginmanager/", { timeout: 30_000 });
+    await page.goto("/settings/plugins", { timeout: 30_000 });
 
     await expect(
       page.getByRole("heading", { name: "Plugins", exact: true }),
@@ -61,20 +61,20 @@ test.describe("plugin manager", () => {
     await expect(
       page.getByRole("heading", { name: "Plugin events" }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page).toHaveURL(/\/pluginmanager\/events$/);
+    await expect(page).toHaveURL(/\/settings\/plugins\/events$/);
 
-    await page.goto("/pluginmanager/", { timeout: 30_000 });
+    await page.goto("/settings/plugins", { timeout: 30_000 });
     await page.getByRole("link", { name: "Install plugin" }).click();
     await expect(
       page.getByRole("heading", { name: "Install plugin" }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page).toHaveURL(/\/pluginmanager\/install$/);
+    await expect(page).toHaveURL(/\/settings\/plugins\/install$/);
   });
 
   test("events page renders the lifecycle-log view", async ({
     page,
   }) => {
-    await page.goto("/pluginmanager/events", { timeout: 30_000 });
+    await page.goto("/settings/plugins/events", { timeout: 30_000 });
 
     // The page mounts (not the catch-all 404). We do NOT assert the empty
     // "No plugin events yet" state here: the event log is global/whole-DB
@@ -88,7 +88,7 @@ test.describe("plugin manager", () => {
   test("install wizard renders the trust warning, source card and tabs", async ({
     page,
   }) => {
-    await page.goto("/pluginmanager/install", { timeout: 30_000 });
+    await page.goto("/settings/plugins/install", { timeout: 30_000 });
 
     await expect(
       page.getByRole("heading", { name: "Install plugin" }),
@@ -123,7 +123,7 @@ test.describe("plugin manager", () => {
   test("npm preview is disabled until a package name is entered", async ({
     page,
   }) => {
-    await page.goto("/pluginmanager/install", { timeout: 30_000 });
+    await page.goto("/settings/plugins/install", { timeout: 30_000 });
 
     await expect(page.getByLabel("Package name")).toBeVisible({
       timeout: 30_000,
@@ -148,7 +148,7 @@ test.describe("plugin manager", () => {
   test("github tab requires owner, repo and tag before preview is enabled", async ({
     page,
   }) => {
-    await page.goto("/pluginmanager/install", { timeout: 30_000 });
+    await page.goto("/settings/plugins/install", { timeout: 30_000 });
 
     await expect(page.getByRole("tab", { name: "GitHub Release" })).toBeVisible({
       timeout: 30_000,
@@ -172,7 +172,7 @@ test.describe("plugin manager", () => {
   });
 
   test("catalog tab shows the coming-soon zero state", async ({ page }) => {
-    await page.goto("/pluginmanager/install", { timeout: 30_000 });
+    await page.goto("/settings/plugins/install", { timeout: 30_000 });
 
     const catalogTab = page.getByRole("tab", {
       name: "Catalog (Coming Soon)",

@@ -1,3 +1,4 @@
+import { resolveRoute } from "@checkstack/common";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -13,7 +14,7 @@ import {
   toastError,
 } from "@checkstack/ui";
 import { Trash2 } from "lucide-react";
-import { LogstreamApi, type LogStream } from "@checkstack/logstream-common";
+import { LogstreamApi, type LogStream, logstreamRoutes } from "@checkstack/logstream-common";
 
 export interface DangerZoneSectionProps {
   stream: LogStream;
@@ -37,7 +38,7 @@ export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
     gateInput: { id: stream.id },
     onSuccess: () => {
       toast.success("Stream deleted");
-      navigate("/logstream");
+      navigate(resolveRoute(logstreamRoutes.routes.home));
     },
     onError: (error) => toastError(toast, "Failed to delete stream", error),
   });

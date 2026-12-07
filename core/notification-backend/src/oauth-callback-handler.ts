@@ -12,7 +12,8 @@ import {
   type Logger,
 } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { notificationRoutes } from "@checkstack/notification-common";
 import { createStrategyService } from "./strategy-service";
 import type * as schema from "./schema";
 
@@ -32,7 +33,9 @@ export interface OAuthCallbackDeps {
 }
 
 /** Default post-link landing page. */
-export const NOTIFICATION_OAUTH_DEFAULT_RETURN_URL = "/notification/settings";
+export const NOTIFICATION_OAUTH_DEFAULT_RETURN_URL = resolveRoute(
+  notificationRoutes.routes.settings,
+);
 
 /**
  * The signed-state `purpose` for a notification strategy's OAuth flow. Binds a
@@ -107,7 +110,7 @@ export function createOAuthCallbackHandler(
       const errorDescription =
         url.searchParams.get("error_description") || error;
       return Response.redirect(
-        `${baseUrl}/notification/settings?error=${encodeURIComponent(
+        `${baseUrl}${NOTIFICATION_OAUTH_DEFAULT_RETURN_URL}?error=${encodeURIComponent(
           errorDescription
         )}`,
         302
@@ -116,7 +119,7 @@ export function createOAuthCallbackHandler(
 
     if (!code || !state) {
       return Response.redirect(
-        `${baseUrl}/notification/settings?error=${encodeURIComponent(
+        `${baseUrl}${NOTIFICATION_OAUTH_DEFAULT_RETURN_URL}?error=${encodeURIComponent(
           "Missing code or state parameter"
         )}`,
         302

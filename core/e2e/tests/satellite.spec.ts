@@ -1,7 +1,7 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 
 /**
- * Satellites read/create UI (route `/satellite/`).
+ * Satellites read/create UI (route `/settings/satellites`).
  *
  * Boot-once variant: the backend boots and the DB is reset ONCE, then all
  * boot-once specs run in PARALLEL against that single shared DB. The DB is
@@ -37,7 +37,7 @@ test.describe("satellites", () => {
   test("renders the page chrome with title, subtitle and create action", async ({
     page,
   }) => {
-    await page.goto("/satellite/", { waitUntil: "load", timeout: 30_000 });
+    await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
 
     // PageLayout renders the title as an <h2> heading.
     await expect(
@@ -61,7 +61,7 @@ test.describe("satellites", () => {
   test("the create affordance opens the registration dialog", async ({
     page,
   }) => {
-    await page.goto("/satellite/", { waitUntil: "load", timeout: 30_000 });
+    await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
 
     await page
       .getByRole("button", { name: "Create Satellite", exact: true })
@@ -94,7 +94,7 @@ test.describe("satellites", () => {
   });
 
   test("creates a namespaced satellite and lists it", async ({ page }) => {
-    await page.goto("/satellite/", { waitUntil: "load", timeout: 30_000 });
+    await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
 
     await page
       .getByRole("button", { name: "Create Satellite", exact: true })

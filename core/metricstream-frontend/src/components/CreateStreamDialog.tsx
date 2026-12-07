@@ -1,3 +1,4 @@
+import { resolveRoute } from "@checkstack/common";
 import React, { useState } from "react";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import {
@@ -19,7 +20,7 @@ import {
   TeamOwnershipPicker,
   teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
-import { MetricstreamApi, metricstreamAccess } from "@checkstack/metricstream-common";
+import { MetricstreamApi, metricstreamAccess, metricstreamRoutes } from "@checkstack/metricstream-common";
 import { useNavigate } from "react-router";
 
 export interface CreateStreamDialogProps {
@@ -55,7 +56,7 @@ export function CreateStreamDialog({
       toast.success(`Created ${stream.name}`);
       reset();
       onOpenChange(false);
-      navigate(`/metricstream/${stream.id}`);
+      navigate(resolveRoute(metricstreamRoutes.routes.detail, { streamId: stream.id }));
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);

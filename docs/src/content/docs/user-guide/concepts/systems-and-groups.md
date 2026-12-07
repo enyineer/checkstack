@@ -140,7 +140,7 @@ A toolbar above the sections lets you narrow what you see:
 Every part of the view state lives in the URL, so a filtered, searched view is a shareable link. For example:
 
 ```text
-/catalog/?q=checkout&group=payments&density=compact
+/systems?q=checkout&group=payments&density=compact
 ```
 
 opens the catalog pre-filtered to the Payments group, searching for "checkout", in compact density. Open or closed group sections are captured in the link too, so a teammate opening it sees exactly what you see.
@@ -156,8 +156,8 @@ You don't need to hunt for the management page. If you can edit at least one sys
 Read-only viewers see none of these buttons. To get edit access to a team's systems, ask a team admin for a grant (see [Teams and access](/checkstack/user-guide/concepts/teams-and-access/)).
 
 ```text
-/catalog/config                 # Manage catalog
-/catalog/config?action=create   # Add system (create dialog opens on load)
+/systems/config                 # Manage catalog
+/systems/config?action=create   # Add system (create dialog opens on load)
 ```
 
 ## UI tour

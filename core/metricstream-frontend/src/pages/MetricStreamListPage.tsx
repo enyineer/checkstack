@@ -1,3 +1,4 @@
+import { resolveRoute } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import {
@@ -18,6 +19,7 @@ import {
   MetricstreamApi,
   type MetricStream,
   type MetricStreamSummary,
+  metricstreamRoutes,
 } from "@checkstack/metricstream-common";
 import { signalScopeMeta } from "@checkstack/signal-common";
 import { useNavigate } from "react-router";
@@ -216,7 +218,7 @@ export function MetricStreamListPage() {
           searchable
           searchPlaceholder="Search streams..."
           defaultSort={{ columnId: "name", direction: "asc" }}
-          onRowClick={(s) => navigate(`/metricstream/${s.id}`)}
+          onRowClick={(s) => navigate(resolveRoute(metricstreamRoutes.routes.detail, { streamId: s.id }))}
         />
       )}
 

@@ -31,7 +31,7 @@ test.describe("catalog cloning", () => {
   test("creates a system with a description and a custom field", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { timeout: NAV });
+    await page.goto("/systems/config", { timeout: NAV });
     await expect(
       page.getByRole("heading", { name: "Catalog Management" }),
     ).toBeVisible({ timeout: NAV });
@@ -66,7 +66,7 @@ test.describe("catalog cloning", () => {
   test("cloning a system seeds a suffixed name, the description and the fields", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { timeout: NAV });
+    await page.goto("/systems/config", { timeout: NAV });
     await expect(page.getByText(SYSTEM_NAME).first()).toBeVisible({
       timeout: NAV,
     });
@@ -112,7 +112,7 @@ test.describe("catalog cloning", () => {
   test("creates an environment, then clones it the same way", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { timeout: NAV });
+    await page.goto("/systems/config", { timeout: NAV });
     await page.getByRole("tab", { name: /Environments/i }).click();
 
     await page

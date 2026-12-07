@@ -8,6 +8,7 @@ import {
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import {
   createOAuthCallbackHandler,
+  NOTIFICATION_OAUTH_DEFAULT_RETURN_URL,
   notificationOAuthStatePurpose,
 } from "./oauth-callback-handler";
 
@@ -60,7 +61,7 @@ function callbackRequest(state: string): Request {
 
 function stateFor({
   userId,
-  returnUrl = "/notification/settings",
+  returnUrl = "/settings/notifications",
   strategyId = STRATEGY,
 }: {
   userId: string;
@@ -71,9 +72,15 @@ function stateFor({
     userId,
     returnUrl,
     purpose: notificationOAuthStatePurpose(strategyId),
-    defaultReturnUrl: "/notification/settings",
+    defaultReturnUrl: "/settings/notifications",
   });
 }
+
+describe("NOTIFICATION_OAUTH_DEFAULT_RETURN_URL", () => {
+  it("lands on the mounted notification settings page", () => {
+    expect(NOTIFICATION_OAUTH_DEFAULT_RETURN_URL).toBe("/settings/notifications");
+  });
+});
 
 describe("notification OAuth callback", () => {
   const originalSecret = process.env.BETTER_AUTH_SECRET;
@@ -108,7 +115,7 @@ describe("notification OAuth callback", () => {
     const res = await handler(callbackRequest(stateFor({ userId: "u1" })));
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(
-      `${BASE}/notification/settings?linked=${STRATEGY}`,
+      `${BASE}/settings/notifications?linked=${STRATEGY}`,
     );
     expect(writes.some((w) => w.id.includes("u1"))).toBe(true);
   });
@@ -150,7 +157,7 @@ describe("notification OAuth callback", () => {
       callbackRequest(stateFor({ userId: "u1", returnUrl: "//evil.example/x" })),
     );
     expect(res.headers.get("location")).toBe(
-      `${BASE}/notification/settings?linked=${STRATEGY}`,
+      `${BASE}/settings/notifications?linked=${STRATEGY}`,
     );
   });
 });

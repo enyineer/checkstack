@@ -14,7 +14,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Typing debounces (300ms) and queries the backend `command.search` provider
  * aggregation. The always-present "Manage Incidents" command is contributed by
  * core incident-backend (`registerSearchProvider`, title "Manage Incidents",
- * route `/incident/config`) and is visible to the admin (it requires
+ * route `/incidents/config`) and is visible to the admin (it requires
  * `incident.manage`, which the wildcard admin holds). Selecting it navigates to
  * the incident config page; Escape closes the overlay.
  *
@@ -127,9 +127,9 @@ test.describe("command palette", () => {
     await expect(result).toBeVisible({ timeout: NAV_TIMEOUT });
     await result.click();
 
-    // The command's route is `/incident/config` (incident-backend registration).
+    // The command's route is `/incidents/config` (incident-backend registration).
     // Selecting navigates there and the overlay closes.
-    await expect(page).toHaveURL(/\/incident\/config$/, {
+    await expect(page).toHaveURL(/\/incidents\/config$/, {
       timeout: NAV_TIMEOUT,
     });
     await expect(page.getByRole("dialog")).toHaveCount(0);

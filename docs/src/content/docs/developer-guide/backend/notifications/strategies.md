@@ -756,7 +756,7 @@ and it is verified on the callback before any token is stored:
   must equal the user in the state. Otherwise the callback is rejected.
 - `returnUrl` must be a same-site relative path (a single leading `/`, no `//`,
   no backslash, no control characters, same origin after resolution). Anything
-  else falls back to `/notification/settings`.
+  else falls back to `/settings/notifications`.
 
 The same helpers back the generic `createOAuthHandler` in
 `@checkstack/backend-api`, and are exported for reuse:

@@ -98,25 +98,25 @@ export function buildShots(refs: SeedRefs): Shot[] {
   return [
     // ── Overview ──────────────────────────────────────────────────────────
     { name: "dashboard", route: "/", preActions: dismissTips },
-    { name: "catalog-overview", route: "/catalog/", preActions: expandCatalogGroups },
-    { name: "system-detail", route: `/catalog/system/${refs.systemId}` },
+    { name: "catalog-overview", route: "/systems", preActions: expandCatalogGroups },
+    { name: "system-detail", route: `/systems/${refs.systemId}` },
 
     // ── Health checks ─────────────────────────────────────────────────────
-    { name: "healthcheck-strategies", route: "/healthcheck/config/create" },
+    { name: "healthcheck-strategies", route: "/health-checks/new" },
     {
       name: "healthcheck-ide",
-      route: `/healthcheck/config/${refs.configurationId}/edit`,
+      route: `/health-checks/${refs.configurationId}`,
       // Open the collector's Configuration + Assertions view (more meaningful
       // than the default General node).
       preActions: openCollectorConfig,
       settleMs: 1500,
     },
-    { name: "healthcheck-config", route: "/healthcheck/config" },
+    { name: "healthcheck-config", route: "/health-checks" },
     {
       name: "healthcheck-run-history",
       // Deep-link a selected run (trailing path segment) so the master-detail
       // shows the run's charts on the right instead of the empty placeholder.
-      route: `/healthcheck/history/${refs.systemId}/${refs.configurationId}/${refs.historyRunId}`,
+      route: `/systems/${refs.systemId}/health-checks/${refs.configurationId}/runs/${refs.historyRunId}`,
       preActions: async (page) => {
         await page
           .getByRole("tab", { name: /chart/i })
@@ -128,7 +128,7 @@ export function buildShots(refs: SeedRefs): Shot[] {
     },
     {
       name: "healthcheck-drawer",
-      route: `/catalog/system/${refs.systemId}`,
+      route: `/systems/${refs.systemId}`,
       // Open the health-check detail slide-over (the chart kit) by clicking the
       // flagship check card, which calls onSelect to mount the drawer.
       preActions: async (page) => {
@@ -143,14 +143,14 @@ export function buildShots(refs: SeedRefs): Shot[] {
     },
 
     // ── SLO ───────────────────────────────────────────────────────────────
-    { name: "slo-dashboard", route: "/slo/", settleMs: 1200 },
-    { name: "slo-detail", route: `/slo/${refs.sloId}`, settleMs: 1200 },
-    { name: "slo-editor", route: "/slo/config" },
+    { name: "slo-dashboard", route: "/slos", settleMs: 1200 },
+    { name: "slo-detail", route: `/slos/${refs.sloId}`, settleMs: 1200 },
+    { name: "slo-editor", route: "/slos/config" },
 
     // ── Dependencies ──────────────────────────────────────────────────────
     {
       name: "dependency-map",
-      route: "/dependency/map",
+      route: "/systems/map",
       // Positions are seeded (see scenario NODE_POSITIONS); click Fit to
       // center/zoom the layered graph before the frame.
       preActions: async (page) => {
@@ -164,8 +164,8 @@ export function buildShots(refs: SeedRefs): Shot[] {
     },
 
     // ── Incidents & maintenance ───────────────────────────────────────────
-    { name: "incidents", route: "/incident/config" },
-    { name: "incident-detail", route: `/incident/${refs.incidentId}` },
+    { name: "incidents", route: "/incidents/config" },
+    { name: "incident-detail", route: `/incidents/${refs.incidentId}` },
     { name: "maintenance", route: "/maintenance/config" },
     {
       name: "maintenance-detail",
@@ -179,7 +179,7 @@ export function buildShots(refs: SeedRefs): Shot[] {
     // click the seeded conversation row to load its transcript before the frame.
     {
       name: "ai-chat",
-      route: "/ai/chat",
+      route: "/assistant",
       preActions: async (page) => {
         await page
           .getByText(AI_CHAT_TITLE, { exact: false })
@@ -190,14 +190,14 @@ export function buildShots(refs: SeedRefs): Shot[] {
       },
       settleMs: 1200,
     },
-    { name: "automations", route: "/automation/" },
+    { name: "automations", route: "/automations" },
 
     // ── Notifications & integrations ──────────────────────────────────────
     // The in-app feed is seeded with a populated inbox (see
     // seed/notifications-inbox.ts) so it shows real cards, not the empty state.
-    { name: "notification-overview", route: "/notification/", settleMs: 1000 },
-    { name: "notification-settings", route: "/notification/settings" },
-    { name: "integrations", route: "/integration/" },
+    { name: "notification-overview", route: "/notifications", settleMs: 1000 },
+    { name: "notification-settings", route: "/settings/notifications" },
+    { name: "integrations", route: "/settings/integrations" },
 
     // ── GitOps ────────────────────────────────────────────────────────────
     // Providers/Sync-Status need a REAL reachable Git repo to look clean (a demo
@@ -205,42 +205,42 @@ export function buildShots(refs: SeedRefs): Shot[] {
     // surfaces: the secrets store and the always-populated kind registry.
     {
       name: "gitops-secrets",
-      route: "/gitops/",
+      route: "/settings/gitops",
       preActions: clickTab(/secret/i),
     },
-    { name: "gitops-kinds", route: "/gitops/kinds" },
+    { name: "gitops-kinds", route: "/settings/kind-registry" },
 
     // ── Satellites ────────────────────────────────────────────────────────
-    { name: "satellites", route: "/satellite/" },
+    { name: "satellites", route: "/settings/satellites" },
 
     // ── Access control & admin ────────────────────────────────────────────
     {
       name: "auth-roles",
-      route: "/auth/settings",
+      route: "/settings/access",
       preActions: clickTab(/role|access/i),
     },
-    { name: "auth-teams", route: "/auth/teams" },
+    { name: "auth-teams", route: "/settings/access/teams" },
     {
       name: "auth-strategies",
-      route: "/auth/settings",
+      route: "/settings/access",
       preActions: clickTab(/strateg/i),
     },
     {
       name: "auth-applications",
-      route: "/auth/settings",
+      route: "/settings/access",
       preActions: clickTab(/application/i),
     },
-    { name: "profile", route: "/auth/profile" },
+    { name: "profile", route: "/settings/profile" },
 
     // ── Platform & developer ──────────────────────────────────────────────
-    { name: "api-docs", route: "/api-docs/", settleMs: 1200 },
+    { name: "api-docs", route: "/settings/developer", settleMs: 1200 },
     {
       name: "queue-config",
-      route: "/infrastructure/config",
+      route: "/settings/queue-and-cache",
       preActions: clickTab(/queue/i),
     },
-    { name: "script-sandbox", route: "/script-packages/sandbox" },
-    { name: "announcements", route: "/announcement/manage" },
+    { name: "script-sandbox", route: "/settings/script-packages/sandbox" },
+    { name: "announcements", route: "/settings/announcements" },
     {
       name: "command-palette",
       route: "/",

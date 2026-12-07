@@ -2,7 +2,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 
 /**
  * Authenticated E2E for the admin Secrets page (Settings -> Secrets,
- * route `/secrets/`).
+ * route `/settings/secrets`).
  *
  * Boot-once variant: the backend boots and the DB is reset ONCE, then all
  * `data-isolated specs` files run in PARALLEL against that single shared DB.
@@ -49,7 +49,7 @@ test.describe("admin secrets", () => {
   test("disables the create button until name and value are provided", async ({
     page,
   }) => {
-    await page.goto("/secrets/", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
 
     // The page-level title renders as an <h2>; the list card uses an <h3>
     // also titled "Secrets", so scope to the heading level to disambiguate.
@@ -84,7 +84,7 @@ test.describe("admin secrets", () => {
   test("creates a secret and lists it without ever exposing the value", async ({
     page,
   }) => {
-    await page.goto("/secrets/", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
 
     await page.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
     await page.getByLabel("Value", { exact: true }).fill(SECRET_VALUE);
@@ -111,7 +111,7 @@ test.describe("admin secrets", () => {
   test("creating with an existing name rotates it rather than duplicating", async ({
     page,
   }) => {
-    await page.goto("/secrets/", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
 
     // Wait for the existing secret to load.
     await expect(secretRow(page, SECRET_NAME)).toBeVisible();
@@ -139,7 +139,7 @@ test.describe("admin secrets", () => {
   test("rotates a secret via the dialog without revealing the value", async ({
     page,
   }) => {
-    await page.goto("/secrets/", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
 
     const row = secretRow(page, SECRET_NAME);
     await expect(row).toBeVisible();
@@ -178,7 +178,7 @@ test.describe("admin secrets", () => {
   });
 
   test("deletes a secret only after confirming", async ({ page }) => {
-    await page.goto("/secrets/", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
 
     const row = secretRow(page, SECRET_NAME);
     await expect(row).toBeVisible();

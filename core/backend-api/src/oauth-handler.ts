@@ -411,7 +411,7 @@ async function resolveValue(
  *   },
  *   qualifiedId: "notification-slack.slack",
  *   baseUrl: "https://myapp.com",
- *   defaultReturnUrl: "/notification/settings",
+ *   defaultReturnUrl: "/settings/notifications",
  *   onTokenReceived: (data) => storeToken(data),
  *   onUnlink: (userId) => clearToken(userId),
  *   getUserIdFromRequest: (req) => authService.getUserId(req),

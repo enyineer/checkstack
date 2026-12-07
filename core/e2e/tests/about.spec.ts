@@ -4,7 +4,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * About area (platform info, license & versions).
  *
  * The About plugin (`core/about-frontend`) registers a single SPA route at
- * `/about/` (pluginId "about" + page path "/") that renders `AboutPage` inside
+ * `/settings/about` (pluginId "about" + page path "/") that renders `AboutPage` inside
  * `PageLayout`, and contributes an "About Checkstack" entry into the account
  * (user) menu's bottom slot. The page is structured into cards:
  *  - a hero card titled "Checkstack" with a GitHub repository link + contact
@@ -34,7 +34,7 @@ test.describe("about area", () => {
   test("the About page renders its heading, hero links and license", async ({
     page,
   }) => {
-    await page.goto("/about/");
+    await page.goto("/settings/about");
 
     // Page title (PageHeader renders the title as an <h2>).
     await expect(
@@ -66,7 +66,7 @@ test.describe("about area", () => {
   test("the Version Information card shows the release and core versions in version-shaped badges", async ({
     page,
   }) => {
-    await page.goto("/about/");
+    await page.goto("/settings/about");
 
     await expect(
       page.getByRole("heading", { name: "Version Information", level: 3 }),
@@ -110,7 +110,7 @@ test.describe("about area", () => {
 
     await aboutItem.click();
 
-    await expect(page).toHaveURL(/\/about\/?$/, { timeout: NAV_TIMEOUT });
+    await expect(page).toHaveURL(/\/settings\/about$/, { timeout: NAV_TIMEOUT });
     await expect(
       page.getByRole("heading", { name: "About Checkstack", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });

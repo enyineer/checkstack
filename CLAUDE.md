@@ -8,6 +8,7 @@
 @.claude/rules/docs-index.md
 @.claude/rules/docs-style.md
 @.claude/rules/healthcheck-collectors.md
+@.claude/rules/ia-placement.md
 @.claude/rules/migrations.md
 @.claude/rules/optimization.md
 @.claude/rules/performance.md

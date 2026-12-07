@@ -192,8 +192,8 @@ export function findRouteConflicts({
     describe: (other: string) => RouteConflict;
   }) => {
     const other = map.get(key);
-    if (other !== undefined) conflicts.push(describe(other));
-    else map.set(key, owner);
+    if (other === undefined) map.set(key, owner);
+    else conflicts.push(describe(other));
   };
   for (const route of [...existing, ...incoming]) {
     claim({

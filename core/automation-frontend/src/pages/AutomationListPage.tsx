@@ -65,7 +65,7 @@ const automationAccent = (status: Automation["status"]): string =>
 
 /**
  * Lists every automation the operator can see, with quick enable / disable
- * toggle and delete. The "Create" button navigates to `/automation/new`
+ * toggle and delete. The "Create" button navigates to `/automations/new`
  * which Phase 12.x will route to a blank edit page.
  *
  * Status filter, name + last-run columns, and a tiny mode badge per row.

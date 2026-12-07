@@ -119,9 +119,9 @@ Collector authors adding trace emission elsewhere: keep the id a
 
 ## Deep links
 
-- Open a trace: `/tracestream/<streamId>?tab=traces&trace=<traceId>`.
+- Open a trace: `/signals/traces/streams/<streamId>?tab=traces&trace=<traceId>`.
 - Explore a stream's logs pre-filtered by trace:
-  `/logstream/<streamId>?tab=explore&traceId=<traceId>`.
+  `/signals/logs/streams/<streamId>?tab=explore&traceId=<traceId>`.
 
 Both pages seed their local filter/view state from these query params
 on entry.

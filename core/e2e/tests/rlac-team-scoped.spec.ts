@@ -9,8 +9,8 @@ import type { Page } from "@playwright/test";
  * on ONLY that system - the behaviour the platform's capability gating and
  * picker filtering are supposed to deliver:
  *
- *  - before any grant, the member is blocked from `/catalog/config` and
- *    `/incident/config`, and the single "Incidents" entry opens the read-only
+ *  - before any grant, the member is blocked from `/systems/config` and
+ *    `/incidents/config`, and the single "Incidents" entry opens the read-only
  *    overview (no "Report Incident" action) - route capability gating;
  *  - after the grant, the member can reach catalog management and the incidents
  *    surface (`useCanAccessType` / `manageCapability`);
@@ -45,7 +45,7 @@ const NAV = 60_000;
 
 /** Create a catalog system as the admin. */
 async function createSystem(page: Page, name: string): Promise<void> {
-  await page.goto("/catalog/config", { timeout: NAV });
+  await page.goto("/systems/config", { timeout: NAV });
   await expect(
     page.getByRole("heading", { name: "Catalog Management" }),
   ).toBeVisible({ timeout: NAV });
@@ -108,15 +108,15 @@ test("a team member manages only the systems their team is granted", async ({
     // management. The single "Incidents" sidebar entry is read-gated and
     // visible to everyone, but for a non-manager it renders the read-only
     // overview, which offers no "Report Incident" action.
-    await memberPage.goto("/catalog/config", { timeout: NAV });
+    await memberPage.goto("/systems/config", { timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toBeVisible({
       timeout: NAV,
     });
-    await memberPage.goto("/incident/config", { timeout: NAV });
+    await memberPage.goto("/incidents/config", { timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toBeVisible({
       timeout: NAV,
     });
-    await memberPage.goto("/incident/", { timeout: NAV });
+    await memberPage.goto("/incidents", { timeout: NAV });
     await expect(
       memberPage.getByRole("heading", { name: "Incidents", exact: true }),
     ).toBeVisible({ timeout: NAV });
@@ -125,7 +125,7 @@ test("a team member manages only the systems their team is granted", async ({
     ).toHaveCount(0);
 
     // --- ADMIN: create a team, add the member, grant MANAGE on SYS_MANAGED --
-    await page.goto("/auth/teams", { timeout: NAV });
+    await page.goto("/settings/access/teams", { timeout: NAV });
     await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible({
       timeout: NAV,
     });
@@ -191,7 +191,7 @@ test("a team member manages only the systems their team is granted", async ({
 
     // --- MEMBER: the grant unlocks exactly the granted system --------------
     // Catalog management is now reachable (was Access Denied above).
-    await memberPage.goto("/catalog/config", { timeout: NAV });
+    await memberPage.goto("/systems/config", { timeout: NAV });
     await expect(
       memberPage.getByRole("heading", { name: "Catalog Management" }),
     ).toBeVisible({ timeout: NAV });
@@ -210,7 +210,7 @@ test("a team member manages only the systems their team is granted", async ({
     ).toHaveCount(0);
 
     // The incidents surface is now reachable via capability gating.
-    await memberPage.goto("/incident/config", { timeout: NAV });
+    await memberPage.goto("/incidents/config", { timeout: NAV });
     const reportButton = memberPage.getByRole("button", {
       name: "Report Incident",
       exact: true,

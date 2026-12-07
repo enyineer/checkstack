@@ -154,7 +154,7 @@ const searchProviders = new Map<string, BackendSearchProvider>();
  *         type: "entity",
  *         title: s.name,
  *         category: "Systems",
- *         route: `/catalog/systems/${s.id}`,
+ *         route: `/systems/${s.id}`,
  *       }));
  *     },
  *   },

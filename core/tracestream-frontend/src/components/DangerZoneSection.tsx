@@ -1,3 +1,4 @@
+import { resolveRoute } from "@checkstack/common";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -13,7 +14,7 @@ import {
   toastError,
 } from "@checkstack/ui";
 import { Trash2 } from "lucide-react";
-import { TracestreamApi, type TraceStream } from "@checkstack/tracestream-common";
+import { TracestreamApi, type TraceStream, tracestreamRoutes } from "@checkstack/tracestream-common";
 
 export interface DangerZoneSectionProps {
   stream: TraceStream;
@@ -38,7 +39,7 @@ export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
     gateInput: { id: stream.id },
     onSuccess: () => {
       toast.success("Stream deleted");
-      navigate("/tracestream");
+      navigate(resolveRoute(tracestreamRoutes.routes.home));
     },
     onError: (error) => toastError(toast, "Failed to delete stream", error),
   });

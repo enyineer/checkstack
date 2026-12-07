@@ -18,7 +18,7 @@ const infraTab = (page: Page, name: string): Locator =>
 /**
  * Infrastructure Settings (queue / cache) E2E.
  *
- * The page at `/infrastructure/config` is a plugin-agnostic shell that renders
+ * The page at `/settings/queue-and-cache` is a plugin-agnostic shell that renders
  * a vertical tab bar; each tab is contributed by a plugin via the
  * `InfrastructureTabsSlot` (queue → "Queue", cache → "Cache"). The admin used
  * by the harness has every access rule, so all registered tabs are visible.
@@ -37,7 +37,7 @@ const infraTab = (page: Page, name: string): Locator =>
  */
 test.describe.configure({ mode: "serial" });
 
-const CONFIG_ROUTE = "/infrastructure/config";
+const CONFIG_ROUTE = "/settings/queue-and-cache";
 
 test.describe("infrastructure settings", () => {
   test("renders the page shell with the Queue and Cache tabs", async ({

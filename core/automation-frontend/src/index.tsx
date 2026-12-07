@@ -20,13 +20,13 @@ export {
  *
  * Routes:
  *
- *   - `/automation/`                          → list view
- *   - `/automation/new`                       → template picker (create)
- *   - `/automation/new/blank`                 → blank / template-seeded editor
- *   - `/automation/:automationId`             → edit page
- *   - `/automation/:automationId/runs`        → run history
- *   - `/automation/:automationId/runs/:runId` → single run drill-down
- *   - `/automation/playground`                → template playground
+ *   - `/automations/`                          → list view
+ *   - `/automations/new`                       → template picker (create)
+ *   - `/automations/new/blank`                 → blank / template-seeded editor
+ *   - `/automations/:automationId`             → edit page
+ *   - `/automations/:automationId/runs`        → run history
+ *   - `/automations/:automationId/runs/:runId` → single run drill-down
+ *   - `/automations/playground`                → template playground
  *
  * Run history pages and the playground are gated on `automation.read`;
  * everything that mutates state (create/edit/delete/toggle, manual run,
