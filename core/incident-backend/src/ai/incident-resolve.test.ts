@@ -43,6 +43,8 @@ describe("incident.resolve tool", () => {
   test("execute (apply) resolves via resolveIncident", async () => {
     const resolved: IncidentWithSystems = {
       id: "inc1",
+      number: 1,
+      reference: "INC-1",
       title: "Checkout is down",
       status: "resolved",
       severity: "critical",

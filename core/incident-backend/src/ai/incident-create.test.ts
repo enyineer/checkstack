@@ -51,6 +51,8 @@ describe("incident.create tool", () => {
   test("execute (apply) creates via createIncident", async () => {
     const created: IncidentWithSystems = {
       id: "inc1",
+      number: 1,
+      reference: "INC-1",
       title: input.title,
       description: input.description,
       status: "investigating",

@@ -109,7 +109,7 @@ export const incidentContract = {
       effect: "read",
       name: "incident.get",
       description:
-        "Get one incident with its full timeline of updates and its links. Find the incident id with {{tool:incident.list}}.",
+        "Get one incident with its full timeline of updates and its links. Pass the incident id or its reference such as INC-208; find either with {{tool:incident.list}}, whose query also matches references.",
     },
     operationType: "query",
     userType: "public",
@@ -124,10 +124,20 @@ export const incidentContract = {
         "the base read is gated above; ADDITIONALLY the response is audience-" +
         "graded in the handler: internal-audience updates, links and edit history " +
         "are shown only to a caller who can MANAGE the incident (global manage or " +
-        "a manager of its system), everyone else sees the public-audience subset.",
+        "a manager of its system), everyone else sees the public-audience subset. " +
+        "When `id` is an INC-<n> reference, the handler resolves it and re-checks " +
+        "read access on the resolved incident (team-private incidents stay " +
+        "hidden; an unknown or unreadable reference returns null). A caller " +
+        "whose only access is a team grant must pass the incident id.",
     },
   })
-    .input(z.object({ id: z.string() }))
+    .input(
+      z.object({
+        id: z
+          .string()
+          .describe("The incident id, or its reference such as INC-208."),
+      }),
+    )
     .output(IncidentDetailSchema.nullable()),
 
   /** Get active incidents for a specific system */

@@ -61,6 +61,13 @@ export type IncidentVisibility = z.infer<typeof IncidentVisibilityEnum>;
  */
 export const IncidentSchema = z.object({
   id: z.string(),
+  /**
+   * Per-instance sequence number, assigned at creation (existing incidents
+   * were numbered in creation order). Shown as {@link reference}.
+   */
+  number: z.number().int().positive(),
+  /** Human reference, `INC-<number>`; accepted by `incident.get` and search. */
+  reference: z.string(),
   title: z.string(),
   description: z.string().optional(),
   status: IncidentStatusEnum,

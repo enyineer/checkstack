@@ -18,6 +18,8 @@ type SystemLoader = Parameters<IncidentCache["wrapSystem"]>[1];
 
 const sampleIncident: IncidentDetail = {
   id: "i1",
+  number: 1,
+  reference: "INC-1",
   title: "DB down",
   status: "investigating",
   severity: "major",
@@ -32,6 +34,8 @@ const sampleIncident: IncidentDetail = {
 
 const sampleWithSystems: IncidentWithSystems = {
   id: sampleIncident.id,
+  number: 1,
+  reference: "INC-1",
   title: sampleIncident.title,
   status: sampleIncident.status,
   severity: sampleIncident.severity,

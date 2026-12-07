@@ -13,6 +13,8 @@ import { createRouter } from "./router";
 
 interface Row {
   id: string;
+  number: number;
+  reference: string;
   title: string;
   status: string;
   severity: string;
@@ -26,6 +28,8 @@ interface Row {
 /** 200 incidents, newest first (inc-0 is newest). */
 const TABLE: Row[] = Array.from({ length: 200 }, (_, i) => ({
   id: `inc-${i}`,
+  number: i + 1,
+  reference: `INC-${i + 1}`,
   title: `Incident ${i}`,
   status: "investigating",
   severity: "major",

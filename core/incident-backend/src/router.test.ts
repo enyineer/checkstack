@@ -20,6 +20,8 @@ import { createRouter } from "./router";
 
 interface FakeIncident {
   id: string;
+  number: number;
+  reference: string;
   title: string;
   description?: string;
   status: string;
@@ -36,6 +38,8 @@ interface FakeIncident {
 function makeIncident(id: string, status = "investigating"): FakeIncident {
   return {
     id,
+    number: 1,
+    reference: "INC-1",
     title: `Incident ${id}`,
     status,
     severity: "major",
@@ -77,8 +81,14 @@ function buildRouter() {
     ids.filter((id) => PRESENT.has(id)),
   );
 
+  // INC-1 -> inc-ok, INC-2 -> inc-throw; any other number is unknown.
+  const findIncidentIdByNumber = mock(async (n: number) =>
+    n === 1 ? "inc-ok" : n === 2 ? "inc-throw" : undefined,
+  );
+
   const service = {
     getIncident,
+    findIncidentIdByNumber,
     deleteIncident,
     resolveIncident,
     updateIncident,
@@ -111,13 +121,18 @@ function buildRouter() {
       typeof createRouter
     >[0]["authClient"],
     logger: createMockRpcContext().logger,
-    cache: { invalidateForMutation } as unknown as Parameters<
+    cache: {
+      invalidateForMutation,
+      wrapIncident: (_id: string, load: () => Promise<unknown>) => load(),
+    } as unknown as Parameters<
       typeof createRouter
     >[0]["cache"],
   });
 
   return {
     router,
+    getIncident,
+    findIncidentIdByNumber,
     deleteIncident,
     resolveIncident,
     updateIncident,
@@ -354,5 +369,69 @@ describe("incident router resolveIncidentRefs", () => {
         { context: ctx },
       ),
     ).rejects.toThrow();
+  });
+});
+
+/** Global reader: holds incident.incident.read; `visible` are the non-private ids. */
+function globalReaderContext(visible: string[]): RpcContext {
+  const base = createMockRpcContext({
+    pluginMetadata: { pluginId: "incident" },
+    user: { type: "user", id: "u1", accessRules: ["incident.incident.read"] },
+  });
+  return {
+    ...base,
+    auth: {
+      ...base.auth,
+      listAccessibleObjectIds: (p: { objectIds: string[] }) =>
+        Promise.resolve(p.objectIds.filter((id) => visible.includes(id))),
+    },
+  };
+}
+
+describe("incident router getIncident by INC reference", () => {
+  it("resolves INC-<n> to the incident and returns it with its reference", async () => {
+    const { router, getIncident } = buildRouter();
+    const result = await call(
+      router.getIncident,
+      { id: "INC-1" },
+      { context: globalReaderContext(["inc-ok", "INC-1"]) },
+    );
+    expect(result?.id).toBe("inc-ok");
+    expect(getIncident).toHaveBeenCalledWith("inc-ok");
+  });
+
+  it("returns null for an unknown reference", async () => {
+    const { router, getIncident } = buildRouter();
+    const result = await call(
+      router.getIncident,
+      { id: "INC-99" },
+      { context: globalReaderContext(["INC-99"]) },
+    );
+    expect(result).toBeNull();
+    expect(getIncident).not.toHaveBeenCalled();
+  });
+
+  it("re-checks read on the RESOLVED incident: a team-private one stays hidden", async () => {
+    const { router, getIncident } = buildRouter();
+    // The middleware passes the reference string, but inc-throw is not
+    // visible to this global reader (team-private, not a member).
+    const result = await call(
+      router.getIncident,
+      { id: "INC-2" },
+      { context: globalReaderContext(["inc-ok", "INC-2"]) },
+    );
+    expect(result).toBeNull();
+    expect(getIncident).not.toHaveBeenCalled();
+  });
+
+  it("still accepts the plain incident id", async () => {
+    const { router, findIncidentIdByNumber } = buildRouter();
+    const result = await call(
+      router.getIncident,
+      { id: "inc-ok" },
+      { context: globalReaderContext(["inc-ok"]) },
+    );
+    expect(result?.id).toBe("inc-ok");
+    expect(findIncidentIdByNumber).not.toHaveBeenCalled();
   });
 });

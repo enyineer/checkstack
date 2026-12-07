@@ -1,9 +1,11 @@
+import { canReadIncidentById } from "./reference-access";
 import { implement, ORPCError } from "@orpc/server";
 import {
   incidentAccess,
   incidentContract,
   INCIDENT_UPDATED,
   pluginMetadata as incidentPluginMetadata,
+  parseIncidentReference,
 } from "@checkstack/incident-common";
 import {
   autoAuthMiddleware,
@@ -291,8 +293,28 @@ export function createRouter({
     }),
 
     getIncident: os.getIncident.handler(async ({ input, context }) => {
-      const result = await cache.wrapIncident(input.id, () =>
-        service.getIncident(input.id),
+      // `id` may be an `INC-<n>` reference: resolve it to the incident id and
+      // re-apply the per-incident read gate to THAT id (the contract's idParam
+      // check ran on the reference string; see reference-access.ts).
+      let incidentId = input.id;
+      const referencedNumber = parseIncidentReference(input.id);
+      if (referencedNumber !== undefined) {
+        const resolved = await service.findIncidentIdByNumber(referencedNumber);
+        if (
+          !resolved ||
+          !(await canReadIncidentById({
+            user: context.user,
+            auth: context.auth,
+            incidentId: resolved,
+          }))
+        ) {
+          // Unknown and unreadable look the same: no existence oracle.
+          return null;
+        }
+        incidentId = resolved;
+      }
+      const result = await cache.wrapIncident(incidentId, () =>
+        service.getIncident(incidentId),
       );
       if (!result) {
 
@@ -304,7 +326,7 @@ export function createRouter({
       // anonymous or non-manager caller.
       const audience = await resolveIncidentAudience({
         context: { user: context.user, auth: context.auth },
-        incidentId: input.id,
+        incidentId,
       });
       // User-name resolution stays outside the cache: it's a foreign-system
       // lookup with its own freshness needs and is cheap relative to the

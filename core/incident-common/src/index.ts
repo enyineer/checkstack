@@ -1,4 +1,10 @@
 export {
+  INCIDENT_REFERENCE_PREFIX,
+  formatIncidentReference,
+  parseIncidentReference,
+  incidentNumberFromSearch,
+} from "./reference";
+export {
   incidentAccess,
   incidentAccessRules,
   incidentResourceTypes,
