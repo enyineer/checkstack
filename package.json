@@ -28,6 +28,7 @@
     "check:manage-capabilities": "bun run scripts/check-manage-capabilities.ts",
     "check:ai-exposure": "bun run scripts/check-ai-exposure.ts",
     "check:ai-surface": "bun run scripts/check-ai-surface.ts",
+    "check:story-coverage": "bun run scripts/check-story-coverage.ts",
     "check:style-budget": "bun run scripts/check-style-budget.ts",
     "build:public-remotes": "bun run scripts/build-public-remotes.ts",
     "profile:analyze": "bun run core/scripts/src/profiling/analyze-metrics.ts",
