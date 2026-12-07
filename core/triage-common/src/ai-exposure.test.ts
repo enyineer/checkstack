@@ -50,9 +50,9 @@ describe("triage-common AI exposure", () => {
     ).toBe("function");
   });
 
-  it("getIssueCount is covered by system.issues", () => {
+  it("getIssueCount is deliberately excluded (the badge counter)", () => {
     const ai = aiOf("getIssueCount");
-    expect(ai && "coveredBy" in ai ? ai.coveredBy : undefined).toBe(
+    expect(ai && "exclude" in ai ? ai.exclude : undefined).toContain(
       SYSTEM_ISSUES_TOOL_NAME,
     );
   });

@@ -60,9 +60,9 @@ export function deriveIncidentTriageDrafts({
       (incident) => incident.status !== "resolved",
     );
     // `deriveIncidentSignals` emits one signal per open incident, in order.
-    open.forEach((incident, index) => {
+    for (const [index, incident] of open.entries()) {
       const signal = list[index];
-      if (!signal) return;
+      if (!signal) continue;
       drafts.push(
         signalToDraft({
           systemId,
@@ -73,7 +73,7 @@ export function deriveIncidentTriageDrafts({
           extra: { relatedIncidentId: incident.id, gateResourceId: incident.id },
         }),
       );
-    });
+    }
   }
   return drafts;
 }

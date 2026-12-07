@@ -122,7 +122,7 @@ export function deriveHealthcheckTriageDrafts({
         const verdict = severity === "error" ? "Unhealthy" : "Degraded";
         const detail =
           totalInEnv > 1
-            ? `${verdict} from ${slices.map(locationOf).join(", ")} (${slices.length} of ${totalInEnv} locations)`
+            ? `${verdict} from ${slices.map((s) => locationOf(s)).join(", ")} (${slices.length} of ${totalInEnv} locations)`
             : verdict;
         drafts.push({
           ...base,

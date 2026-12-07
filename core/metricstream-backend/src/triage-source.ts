@@ -54,8 +54,10 @@ export function createMetricstreamTriageSource({
         .from(metricStreamSystemLinks);
       return rows.map((r) => r.systemId);
     },
-    listLinkedStreamStatuses: async ({ systemIds }) =>
-      (await links.listLinkedStreamStatuses({ systemIds })).matches,
+    listLinkedStreamStatuses: async ({ systemIds }) => {
+      const { matches } = await links.listLinkedStreamStatuses({ systemIds });
+      return matches;
+    },
     events: METRICSTREAM_TRIAGE_EVENTS,
     href: ({ streamId }) =>
       resolveRoute(metricstreamRoutes.routes.detail, { streamId }),

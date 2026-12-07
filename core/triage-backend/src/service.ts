@@ -83,6 +83,17 @@ interface Collected {
   globalComplete: boolean;
 }
 
+/** Per-system descriptor of an issue set (for acknowledgement fingerprints). */
+const fingerprintsOf = (
+  bySystem: ReadonlyMap<string, readonly TriageIssue[]>,
+): Map<string, string> =>
+  new Map(
+    [...bySystem.entries()].map(([systemId, issues]) => [
+      systemId,
+      fingerprintOf({ issues }),
+    ]),
+  );
+
 export function createTriageService({
   registry,
   cache,
@@ -206,16 +217,6 @@ export function createTriageService({
     };
   };
 
-  const fingerprintsOf = (
-    bySystem: ReadonlyMap<string, readonly TriageIssue[]>,
-  ): Map<string, string> =>
-    new Map(
-      [...bySystem.entries()].map(([systemId, issues]) => [
-        systemId,
-        fingerprintOf({ issues }),
-      ]),
-    );
-
   const globalDescriptorFor = async (systemId: string): Promise<string> => {
     const { ok } = await readGlobal();
     const issues = computeSystemIssues({ sources: ok }).get(systemId) ?? [];
@@ -234,8 +235,10 @@ export function createTriageService({
     systemIds: Set<string> | null;
     availableScopes: TriageScope[];
   }> => {
-    const availableScopes: TriageScope[] = [...registry.scopes.keys()];
-    availableScopes.push("all");
+    const availableScopes: TriageScope[] = [
+      ...registry.scopes.keys(),
+      "all",
+    ];
     const tryScope = async (
       scope: Exclude<TriageScope, "all">,
     ): Promise<string[] | null> => {

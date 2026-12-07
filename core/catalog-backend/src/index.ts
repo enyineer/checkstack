@@ -537,12 +537,12 @@ export default createBackendPlugin({
                   .select({ id: schema.systems.id, name: schema.systems.name })
                   .from(schema.systems)
                   .where(inArray(schema.systems.id, systemIds)),
-              listAllSystemIds: async () =>
-                (
-                  await typedDb
-                    .select({ id: schema.systems.id })
-                    .from(schema.systems)
-                ).map((r) => r.id),
+              listAllSystemIds: async () => {
+                const rows = await typedDb
+                  .select({ id: schema.systems.id })
+                  .from(schema.systems);
+                return rows.map((r) => r.id);
+              },
             },
           }),
           pluginMetadata,

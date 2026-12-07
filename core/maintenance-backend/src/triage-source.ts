@@ -52,9 +52,9 @@ export function deriveMaintenanceTriageDrafts({
       (m) => m.status === "in_progress",
     );
     // `deriveMaintenanceSignals` emits one signal per active window, in order.
-    active.forEach((maintenance, index) => {
+    for (const [index, maintenance] of active.entries()) {
       const signal = list[index];
-      if (!signal) return;
+      if (!signal) continue;
       drafts.push(
         signalToDraft({
           systemId,
@@ -65,7 +65,7 @@ export function deriveMaintenanceTriageDrafts({
           extra: { gateResourceId: maintenance.id },
         }),
       );
-    });
+    }
   }
   return drafts;
 }

@@ -53,8 +53,10 @@ export function createLogstreamTriageSource({
         .from(logStreamSystemLinks);
       return rows.map((r) => r.systemId);
     },
-    listLinkedStreamStatuses: async ({ systemIds }) =>
-      (await links.listLinkedStreamStatuses({ systemIds })).matches,
+    listLinkedStreamStatuses: async ({ systemIds }) => {
+      const { matches } = await links.listLinkedStreamStatuses({ systemIds });
+      return matches;
+    },
     events: LOGSTREAM_TRIAGE_EVENTS,
     href: ({ streamId }) =>
       resolveRoute(logstreamRoutes.routes.detail, { streamId }),

@@ -60,7 +60,10 @@ export const triageContract = {
     userType: "authenticated",
     access: [triageAccess.issues],
     accessNote: { summary: ISSUES_ACCESS_NOTE },
-    ai: { coveredBy: SYSTEM_ISSUES_TOOL_NAME },
+    ai: {
+      exclude:
+        "Badge counter for the navigation shell. Agents read the issues themselves with system.issues, which returns the same totals.",
+    },
   })
     .input(GetIssueCountInputSchema)
     .output(GetIssueCountOutputSchema),

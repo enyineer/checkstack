@@ -287,7 +287,7 @@ export function isEscalation({
  * which sources a system has to a viewer who cannot read all of them.
  */
 export function hashFingerprint({ fingerprint }: { fingerprint: string }): string {
-  let hash = 0x81_1c_9d_c5;
+  let hash = 0x81_1C_9D_C5;
   for (let i = 0; i < fingerprint.length; i++) {
     hash ^= fingerprint.codePointAt(i) ?? 0;
     hash = Math.imul(hash, 0x01_00_01_93) >>> 0;
