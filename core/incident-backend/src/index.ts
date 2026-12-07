@@ -34,7 +34,11 @@ import { IncidentService } from "./service";
 import { createRouter } from "./router";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
-import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend";
+import {
+  CATALOG_SYSTEM_ENTITY_KIND,
+  systemHubExtensionPoint,
+} from "@checkstack/catalog-backend";
+import { createIncidentHubContributor } from "./system-hub";
 import {
   INCIDENT_ENTITY_KIND,
   IncidentEntityStateSchema,
@@ -245,6 +249,19 @@ export default createBackendPlugin({
             service,
             resolver: createSystemAccessResolver(rpcClient),
           }),
+        );
+
+        // System hub: open incidents + incident activity for one system,
+        // served through the same cached per-system read as the incident API.
+        env.getExtensionPoint(systemHubExtensionPoint).contribute(
+          createIncidentHubContributor({
+            db: typedDb,
+            getIncidentsForSystem: (systemId) =>
+              cache.wrapSystem(systemId, () =>
+                service.getIncidentsForSystem(systemId),
+              ),
+          }),
+          pluginMetadata,
         );
 
         // Register "Create Incident" command in the command palette
