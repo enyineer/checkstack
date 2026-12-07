@@ -1,0 +1,265 @@
+import { z } from "zod";
+import { statusKindSchema } from "@checkstack/common";
+
+// ─── Vocabulary ──────────────────────────────────────────────────────────────
+
+/** Issue severity, worst first: `critical` > `error` > `warn` > `info`. */
+export const TriageSeveritySchema = z.enum(["critical", "error", "warn", "info"]);
+export type TriageSeverity = z.infer<typeof TriageSeveritySchema>;
+
+/** What kind of thing an issue is (drives the row's kind label on Home). */
+export const TriageIssueKindSchema = z.enum([
+  "check",
+  "incident",
+  "slo",
+  "anomaly",
+  "maintenance",
+  "dependency",
+  "log_pattern",
+  "metric",
+  "trace",
+  "automation",
+  "other",
+]);
+export type TriageIssueKind = z.infer<typeof TriageIssueKindSchema>;
+
+/**
+ * Home scope (PLAN.md M8): `starred` (contributed by the navigation plugin),
+ * `teams` (systems owned or edited by one of the caller's teams, contributed by
+ * the catalog) or `all` (every system the caller can see).
+ */
+export const TriageScopeSchema = z.enum(["starred", "teams", "all"]);
+export type TriageScope = z.infer<typeof TriageScopeSchema>;
+
+/** The legacy signal tone, derived from the severity (kept for `SystemSignal` parity). */
+export const TriageToneSchema = z.enum(["error", "warn", "info"]);
+export type TriageTone = z.infer<typeof TriageToneSchema>;
+
+// ─── Contributor draft ───────────────────────────────────────────────────────
+
+/**
+ * One issue as a SOURCE reports it (before triage dedupes, folds and gates).
+ * Sources return drafts for ALL systems; triage applies the per-principal gate.
+ * Plain JSON (ISO strings, no Dates) so drafts can live on the shared cache.
+ */
+export const TriageIssueDraftSchema = z.object({
+  systemId: z.string().min(1),
+  /**
+   * Stable per-source key of the underlying problem (an incident id, a check
+   * `configurationId:environmentId`, an objective id, ...). Two drafts with the
+   * same `(source, systemId, dedupeKey)` collapse into one issue.
+   */
+  dedupeKey: z.string().min(1),
+  /** Defaults to the source's own kind. */
+  kind: TriageIssueKindSchema.optional(),
+  severity: TriageSeveritySchema,
+  /** Porcelain status the issue stands for; omit for a neutral issue (e.g. a minor incident). */
+  status: statusKindSchema.optional(),
+  title: z.string().min(1),
+  detail: z.string().optional(),
+  /** ISO timestamp the problem started, when the source knows it. */
+  since: z.string().nullable().optional(),
+  environmentId: z.string().nullable().optional(),
+  /** How many underlying alerts/runs/lines this issue already stands for. Default 1. */
+  foldedCount: z.number().int().min(1).optional(),
+  /** Unit of `foldedCount`, e.g. "alerts", "runs", "lines". */
+  foldedUnit: z.string().optional(),
+  /** Deep link (resolved route path) to where the issue originates. */
+  href: z.string().optional(),
+  /** Qualified access-rule id the link target needs; the UI renders plain text without it. */
+  accessRule: z.string().optional(),
+  /** The open incident this issue IS (incident sources set it so checks can fold into it). */
+  relatedIncidentId: z.string().optional(),
+  /** For dependency issues: the upstream system causing this one. */
+  causedBySystemId: z.string().optional(),
+  /**
+   * Instance id the per-principal gate checks against the source's resource
+   * type. Defaults to `systemId`. Stream sources set the stream id, because
+   * their team grants are keyed on streams, not systems.
+   */
+  gateResourceId: z.string().optional(),
+});
+export type TriageIssueDraft = z.infer<typeof TriageIssueDraftSchema>;
+
+// ─── Read model ──────────────────────────────────────────────────────────────
+
+/** One issue after merge, dedupe and folding. */
+export const TriageIssueSchema = z.object({
+  /** Stable fingerprint `${source}:${systemId}:${dedupeKey}`. */
+  id: z.string(),
+  systemId: z.string(),
+  environmentId: z.string().nullable(),
+  source: z.string(),
+  kind: TriageIssueKindSchema,
+  severity: TriageSeveritySchema,
+  tone: TriageToneSchema,
+  /** Porcelain status kind; `null` for a neutral issue (no glyph). */
+  status: statusKindSchema.nullable(),
+  title: z.string(),
+  detail: z.string().optional(),
+  since: z.string().nullable(),
+  foldedCount: z.number().int().min(1),
+  foldedUnit: z.string(),
+  href: z.string().optional(),
+  accessRule: z.string().optional(),
+  relatedIncidentId: z.string().optional(),
+  causedBySystemId: z.string().optional(),
+  /** Issue ids folded INTO this one (e.g. check failures folded into an open incident). */
+  foldedIssueIds: z.array(z.string()),
+  /** True when an in-progress maintenance demoted this issue to `info`. */
+  expectedDuringMaintenance: z.boolean(),
+});
+export type TriageIssue = z.infer<typeof TriageIssueSchema>;
+
+export const TriageAcknowledgementSchema = z.object({
+  byUserId: z.string(),
+  byName: z.string(),
+  at: z.string(),
+  note: z.string().nullable(),
+});
+export type TriageAcknowledgement = z.infer<typeof TriageAcknowledgementSchema>;
+
+export const TriageOwnerTeamSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+});
+export type TriageOwnerTeam = z.infer<typeof TriageOwnerTeamSchema>;
+
+/** One system with at least one issue. */
+export const TriageGroupSchema = z.object({
+  systemId: z.string(),
+  systemName: z.string(),
+  /** Resolved route to the system page, when the catalog provides one. */
+  systemHref: z.string().nullable(),
+  ownerTeam: TriageOwnerTeamSchema.nullable(),
+  /** Worst Porcelain status across the group (`worstStatus`, PLAN.md M15); `null` when every issue is neutral. */
+  status: statusKindSchema.nullable(),
+  worstSeverity: TriageSeveritySchema,
+  /** Oldest known `since` across the issues. */
+  since: z.string().nullable(),
+  issues: z.array(TriageIssueSchema),
+  /** Sum of `foldedCount` across the issues. */
+  foldedTotal: z.number().int(),
+  /** Systems folded under this one because their ONLY problem is this upstream. */
+  downstreamSystemIds: z.array(z.string()),
+  acknowledgement: TriageAcknowledgementSchema.nullable(),
+  /** The CALLER's own snooze, if any (snooze is personal). */
+  snoozedUntil: z.string().nullable(),
+  /** Hash of the sorted `source:severity` pairs; acks and snoozes clear when it escalates. */
+  fingerprint: z.string(),
+});
+export type TriageGroup = z.infer<typeof TriageGroupSchema>;
+
+export const GetIssuesInputSchema = z.object({
+  /** Default: `teams` when the caller has teams with systems, else `all`. Ignored when systems are given. */
+  scope: TriageScopeSchema.optional(),
+  /** Narrow to one system (system page banner). A system UUID, never a name. */
+  systemId: z
+    .string()
+    .optional()
+    .describe(
+      "A system UUID exactly as returned by the catalog system list, never a system name.",
+    ),
+  /** Narrow to several systems (AI). System UUIDs, never names. */
+  systemIds: z
+    .array(
+      z
+        .string()
+        .describe(
+          "A system UUID exactly as returned by the catalog system list, never a system name.",
+        ),
+    )
+    .max(500)
+    .optional()
+    .describe(
+      "Optional system UUIDs (from the catalog system list) to narrow the answer. If the operator names a system, resolve the name to its id first; omit to cover all systems you can see.",
+    ),
+  /** Only issues of this environment (plus environment-less ones). */
+  environmentId: z.string().nullish(),
+  includeSnoozed: z.boolean().optional(),
+  includeAcknowledged: z.boolean().optional(),
+});
+export type GetIssuesInput = z.infer<typeof GetIssuesInputSchema>;
+
+export const GetIssuesOutputSchema = z.object({
+  groups: z.array(TriageGroupSchema),
+  /** Systems in scope with no issue; `null` when the size of the scope is unknown. */
+  healthy: z.object({ count: z.number().int().nullable() }),
+  totals: z.object({
+    issues: z.number().int(),
+    systems: z.number().int(),
+    folded: z.number().int(),
+  }),
+  /** Groups hidden by the caller's own snooze (shown again with `includeSnoozed`). */
+  snoozed: z.number().int(),
+  scope: TriageScopeSchema,
+  /** Scopes this instance can resolve for the caller (`all` always; others when a provider is installed). */
+  availableScopes: z.array(TriageScopeSchema),
+  /** Sources that were read (the answer covers these). */
+  checkedSources: z.array(z.string()),
+  /** Sources the caller may not read: NOT checked, so not "clear". */
+  inaccessibleSources: z.array(z.string()),
+  /** Sources that errored: also not reflected in `groups`. */
+  failedSources: z.array(z.string()),
+  generatedAt: z.string(),
+});
+export type GetIssuesOutput = z.infer<typeof GetIssuesOutputSchema>;
+
+export const GetIssueCountInputSchema = z.object({
+  scope: TriageScopeSchema.optional(),
+});
+export const GetIssueCountOutputSchema = z.object({
+  /** Visible (not snoozed) groups nobody acknowledged: the nav badge. */
+  unacknowledged: z.number().int(),
+  /** Visible (not snoozed) groups. */
+  total: z.number().int(),
+  /** Worst status of the visible groups (favicon), `null` when all clear. */
+  worstStatus: statusKindSchema.nullable(),
+  scope: TriageScopeSchema,
+});
+export type GetIssueCountOutput = z.infer<typeof GetIssueCountOutputSchema>;
+
+export const AcknowledgeSystemInputSchema = z.object({
+  systemId: z.string().min(1),
+  note: z.string().max(280).optional(),
+});
+export const AcknowledgeSystemOutputSchema = z.object({
+  acknowledgement: TriageAcknowledgementSchema,
+});
+
+export const SystemIdInputSchema = z.object({ systemId: z.string().min(1) });
+export const OkOutputSchema = z.object({ ok: z.literal(true) });
+
+/** Longest snooze allowed. */
+export const MAX_SNOOZE_MS = 7 * 24 * 3_600_000;
+
+export const SnoozeSystemInputSchema = z.object({
+  systemId: z.string().min(1),
+  /** RFC 3339 with offset, in the future and at most 7 days ahead. */
+  until: z.iso.datetime({ offset: true }),
+});
+export const SnoozeSystemOutputSchema = z.object({ snoozedUntil: z.string() });
+
+// ─── My tasks ────────────────────────────────────────────────────────────────
+
+export const TriageTaskSchema = z.object({
+  /** Stable id `${sourceId}:${localId}`. */
+  id: z.string(),
+  sourceId: z.string(),
+  /** "maintenance_soon" | "incident_needs_update" | "automation_failed" | a contributor's own kind. */
+  kind: z.string(),
+  title: z.string(),
+  detail: z.string().optional(),
+  dueAt: z.string().optional(),
+  href: z.string().optional(),
+  systemId: z.string().optional(),
+});
+export type TriageTask = z.infer<typeof TriageTaskSchema>;
+
+export const GetMyTasksOutputSchema = z.object({
+  tasks: z.array(TriageTaskSchema),
+  checkedSources: z.array(z.string()),
+  inaccessibleSources: z.array(z.string()),
+  failedSources: z.array(z.string()),
+});
+export type GetMyTasksOutput = z.infer<typeof GetMyTasksOutputSchema>;

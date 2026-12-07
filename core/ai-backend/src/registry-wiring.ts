@@ -2,8 +2,6 @@ import type { PluginMetadata } from "@checkstack/common";
 import type {
   AiGuidanceExtensionPoint,
   AiToolExtensionPoint,
-  SystemSignalsContributor,
-  SystemSignalsExtensionPoint,
 } from "./extension-points";
 import type { AiToolRegistry } from "./tool-registry";
 import type { GuidanceRegistry } from "./guidance";
@@ -57,25 +55,4 @@ export function createGuidanceExtensionPoint({
       });
     },
   };
-}
-
-/**
- * Build the {@link SystemSignalsExtensionPoint} implementation that accumulates
- * every registered contributor into a shared array. The returned
- * `contributors` array is the SAME reference the `system.issues` tool reads at
- * execute time, so contributors registered from any plugin's `init` are visible
- * to the tool by the time it runs.
- */
-export function createSystemSignalsExtensionPoint(): {
-  systemSignalsExtensionPoint: SystemSignalsExtensionPoint;
-  /** Every contributor registered via the point (populated lazily at init). */
-  contributors: SystemSignalsContributor[];
-} {
-  const contributors: SystemSignalsContributor[] = [];
-  const systemSignalsExtensionPoint: SystemSignalsExtensionPoint = {
-    contribute: (contributor) => {
-      contributors.push(contributor);
-    },
-  };
-  return { systemSignalsExtensionPoint, contributors };
 }

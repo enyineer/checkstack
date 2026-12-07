@@ -19,7 +19,6 @@ import {
   aiToolExtensionPoint,
   aiGuidanceExtensionPoint,
   aiSkillExtensionPoint,
-  systemSignalsExtensionPoint,
 } from "./extension-points";
 import { createAiSkillRegistry } from "./skill-registry";
 import { createAiSkillStore } from "./skill-store";
@@ -30,7 +29,6 @@ import { createAiToolResolver } from "./resolver";
 import {
   createGuidanceExtensionPoint,
   createRegistryExtensionPoints,
-  createSystemSignalsExtensionPoint,
 } from "./registry-wiring";
 import { createGuidanceRegistry } from "./guidance";
 import { createContractToolSync } from "./contract-tools";
@@ -41,7 +39,6 @@ import {
 } from "./tool-executor";
 import { createFindToolsTool } from "./tools/find-tools";
 import { buildCompositeTools } from "./tools/composite-tools";
-import { createSystemIssuesTool } from "./tools/system-issues";
 import { createOpenAiCompatibleProvider } from "./openai-provider";
 import { createAiRouter } from "./router";
 import {
@@ -102,12 +99,9 @@ export default createBackendPlugin({
       resolveName: (name) => registry.resolveName(name),
     });
 
-    // System-signals contributors: each plugin that owns a kind of problem state
-    // registers ONE contributor from its OWN init; the `system.issues` composite
-    // tool fans out across this SAME array at execute time. ai-backend imports no
-    // plugin's `*-common` to collect them.
-    const { systemSignalsExtensionPoint: systemSignalsExt, contributors } =
-      createSystemSignalsExtensionPoint();
+    // The deprecated `systemSignalsExtensionPoint` is implemented by the triage
+    // plugin now (it adapts old contributors); `system.issues` is the projected
+    // `triage.getIssues` procedure, so ai-backend registers neither.
 
     // Path 1 — hand-authored composite tools.
     env.registerExtensionPoint(aiToolExtensionPoint, toolExtensionPoint);
@@ -119,7 +113,6 @@ export default createBackendPlugin({
       aiGuidanceExtensionPoint,
       createGuidanceExtensionPoint({ guidance }),
     );
-    env.registerExtensionPoint(systemSignalsExtensionPoint, systemSignalsExt);
 
     // Builtin AI skills (reusable prompt templates). The registry is created in
     // register() so plugins can contribute via the extension point during their
@@ -242,18 +235,6 @@ export default createBackendPlugin({
         for (const tool of buildCompositeTools()) {
           toolExt.registerTool(tool, pluginMetadata);
         }
-
-        // The `system.issues` aggregator: ONE "what are the current issues"
-        // read tool that fans out across every registered SystemSignalsContributor
-        // and merges their global maps. Registered through the same extension
-        // point external plugins use; gated by catalog.system.read (per-source
-        // access is enforced inside each contributor). The `contributors` array
-        // is the live register-scope array, read at execute time, so plugins that
-        // contribute during their own init are seen.
-        toolExt.registerTool(
-          createSystemIssuesTool({ contributors }),
-          pluginMetadata,
-        );
 
         // Tool discovery: only core tools are offered to chat / headless agents
         // at first; `ai.findTools` ranks the principal's allowed tools by keyword
@@ -545,16 +526,6 @@ export {
   createSystemAccessResolver,
 } from "./system-signals-contributor";
 export type { SystemAccessResolver } from "./system-signals-contributor";
-export {
-  createSystemIssuesTool,
-  mergeSystemSignalsMaps,
-  collectSystemSignals,
-  toSystemIssuesOutput,
-  SystemIssuesInputSchema,
-  SystemIssuesOutputSchema,
-  type SystemIssuesInput,
-  type SystemIssuesOutput,
-} from "./tools/system-issues";
 export {
   createAiToolRegistry,
   type AiToolRegistry,

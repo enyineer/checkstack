@@ -376,6 +376,12 @@
       "path": "./core/tracestream-frontend"
     },
     {
+      "path": "./core/triage-backend"
+    },
+    {
+      "path": "./core/triage-common"
+    },
+    {
       "path": "./core/ui"
     },
     {

@@ -43,7 +43,6 @@ import {
 } from "../core/ai-backend/src/registry-wiring.ts";
 import { buildCompositeTools } from "../core/ai-backend/src/tools/composite-tools.ts";
 import { createMemoryTools } from "../core/ai-backend/src/tools/memory-tools.ts";
-import { createSystemIssuesTool } from "../core/ai-backend/src/tools/system-issues.ts";
 import { createFindToolsTool } from "../core/ai-backend/src/tools/find-tools.ts";
 import {
   GENERIC_PROMPT_SECTIONS,
@@ -89,6 +88,8 @@ import {
 } from "../core/healthcheck-backend/src/ai/register-ai-tools.ts";
 import { createSetPatternMutedTool } from "../core/logstream-backend/src/ai/set-pattern-muted-tool.ts";
 import { buildLogstreamGuidance } from "../core/logstream-backend/src/ai/guidance.ts";
+import { pluginMetadata as triageMetadata } from "../core/triage-common/src/plugin-metadata.ts";
+import { buildTriageGuidance } from "../core/triage-backend/src/guidance.ts";
 import {
   checkAliases,
   checkApprovalClaims,
@@ -127,6 +128,7 @@ const HAND_AUTHORED_SOURCES = new Set([
   "logstream-backend",
   "dashboards-backend",
   "metricstream-backend",
+  "triage-backend",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -245,10 +247,6 @@ function registerHandAuthored({
     metadata: aiMetadata,
   });
   registerTools({
-    tools: [createSystemIssuesTool({ contributors: [] })],
-    metadata: aiMetadata,
-  });
-  registerTools({
     tools: [createFindToolsTool({ getCandidates: () => [] })],
     metadata: aiMetadata,
   });
@@ -289,6 +287,7 @@ function registerHandAuthored({
     [buildDashboardsGuidance(), dashboardsMetadata],
     [buildMetricstreamGuidance(), metricstreamMetadata],
     [buildLogstreamGuidance(), logstreamMetadata],
+    [buildTriageGuidance(), triageMetadata],
   ] as const) {
     for (const section of sections) {
       try {

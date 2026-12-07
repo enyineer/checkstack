@@ -1,0 +1,546 @@
+import type { AuthUser } from "@checkstack/backend-api";
+import { extractErrorMessage } from "@checkstack/common";
+import {
+  MAX_SNOOZE_MS,
+  type GetIssueCountOutput,
+  type GetIssuesInput,
+  type GetIssuesOutput,
+  type GetMyTasksOutput,
+  type TriageAcknowledgement,
+  type TriageIssue,
+  type TriageIssueDraft,
+  type TriageScope,
+  type TriageTask,
+} from "@checkstack/triage-common";
+import {
+  buildGroups,
+  computeSystemIssues,
+  countGroups,
+  fingerprintOf,
+  type SourceDrafts,
+  type SystemDescription,
+} from "./aggregate";
+import type { TriageAckStore } from "./ack-store";
+import { gateSources, type SystemAccessResolver } from "./gate";
+import { draftsFromLegacyMap } from "./legacy";
+import type { TriageRegistry } from "./registry";
+
+/** Default freshness ceiling of a cached source result. */
+export const SOURCE_CACHE_TTL_MS = 15_000;
+
+/**
+ * The per-source global result cache. Backed by the SHARED platform cache in
+ * production (`createCachedScope`), so every pod reads and evicts the same
+ * entry (optimization.md / state-and-scale.md).
+ */
+export interface TriageSourceCache {
+  read(args: {
+    sourceId: string;
+    ttlMs: number;
+    load: () => Promise<TriageIssueDraft[]>;
+  }): Promise<TriageIssueDraft[]>;
+  evict(args: { sourceId: string }): Promise<void>;
+}
+
+export class TriageInputError extends Error {}
+
+export interface TriageService {
+  getIssues(args: {
+    principal: AuthUser;
+    input: GetIssuesInput;
+  }): Promise<GetIssuesOutput>;
+  getIssueCount(args: {
+    principal: AuthUser;
+    scope?: TriageScope;
+  }): Promise<GetIssueCountOutput>;
+  acknowledge(args: {
+    userId: string;
+    userName: string;
+    systemId: string;
+    note: string | null;
+  }): Promise<TriageAcknowledgement>;
+  unacknowledge(args: { systemId: string }): Promise<void>;
+  snooze(args: {
+    userId: string;
+    systemId: string;
+    until: Date;
+  }): Promise<{ snoozedUntil: string }>;
+  unsnooze(args: { userId: string; systemId: string }): Promise<void>;
+  getMyTasks(args: { principal: AuthUser }): Promise<GetMyTasksOutput>;
+  /** A source reported a change: evict its cache entry and signal clients. */
+  notifyChanged(args: { sourceId: string; systemIds?: string[] }): Promise<void>;
+  /** Delete a user's personal state (user deleted). */
+  forgetUser(args: { userId: string }): Promise<void>;
+}
+
+interface Collected {
+  globalSources: SourceDrafts[];
+  gatedSources: SourceDrafts[];
+  checkedSources: string[];
+  inaccessibleSources: string[];
+  failedSources: string[];
+  /** True when every global source read succeeded and there is no legacy source. */
+  globalComplete: boolean;
+}
+
+export function createTriageService({
+  registry,
+  cache,
+  store,
+  resolver,
+  emitChanged,
+  logger,
+  now = () => new Date(),
+}: {
+  registry: TriageRegistry;
+  cache: TriageSourceCache;
+  store: TriageAckStore;
+  resolver: SystemAccessResolver;
+  /** Debounced `TRIAGE_ISSUES_CHANGED` broadcast. */
+  emitChanged: (args: { systemIds?: string[] }) => void;
+  logger: { warn(message: string): void };
+  now?: () => Date;
+}): TriageService {
+  const readGlobal = async (): Promise<{
+    ok: Array<SourceDrafts & { source: (typeof registry.sources)[number] }>;
+    failed: string[];
+  }> => {
+    const sources = registry.sources;
+    const settled = await Promise.allSettled(
+      sources.map((source) =>
+        cache.read({
+          sourceId: source.sourceId,
+          ttlMs: source.cacheTtlMs ?? SOURCE_CACHE_TTL_MS,
+          load: () => source.readAll(),
+        }),
+      ),
+    );
+    const ok: Array<SourceDrafts & { source: (typeof sources)[number] }> = [];
+    const failed: string[] = [];
+    for (const [index, result] of settled.entries()) {
+      const source = sources[index];
+      if (result.status === "fulfilled") {
+        ok.push({
+          sourceId: source.sourceId,
+          kind: source.kind,
+          drafts: result.value,
+          source,
+        });
+      } else {
+        failed.push(source.sourceId);
+        logger.warn(
+          `[triage] source ${source.sourceId} failed: ${extractErrorMessage(result.reason)}`,
+        );
+      }
+    }
+    return { ok, failed };
+  };
+
+  const collect = async ({
+    principal,
+  }: {
+    principal: AuthUser;
+  }): Promise<Collected> => {
+    const [{ ok, failed }, legacySettled] = await Promise.all([
+      readGlobal(),
+      Promise.allSettled(registry.legacy.map((c) => c.read({ principal }))),
+    ]);
+
+    const checkedSources: string[] = [];
+    const inaccessibleSources: string[] = [];
+    const failedSources = [...failed];
+    const gatedSources: SourceDrafts[] = [];
+
+    const gated = await gateSources({
+      principal,
+      resolver,
+      inputs: ok.map(({ sourceId, drafts, source }) => ({
+        sourceId,
+        drafts: [...drafts],
+        accessRule: source.accessRule,
+        resourceType: source.resourceType,
+      })),
+    });
+    for (const [index, result] of gated.entries()) {
+      if (result.accessible) {
+        checkedSources.push(result.sourceId);
+        gatedSources.push({
+          sourceId: result.sourceId,
+          kind: ok[index].kind,
+          drafts: result.drafts,
+        });
+      } else {
+        inaccessibleSources.push(result.sourceId);
+      }
+    }
+
+    for (const [index, result] of legacySettled.entries()) {
+      const { sourceId } = registry.legacy[index];
+      if (result.status !== "fulfilled") {
+        failedSources.push(sourceId);
+        continue;
+      }
+      if (!result.value.accessible) {
+        inaccessibleSources.push(sourceId);
+        continue;
+      }
+      checkedSources.push(sourceId);
+      gatedSources.push({
+        sourceId,
+        kind: "other",
+        drafts: draftsFromLegacyMap({ signals: result.value.signals }),
+      });
+    }
+
+    return {
+      globalSources: ok.map(({ sourceId, kind, drafts }) => ({
+        sourceId,
+        kind,
+        drafts,
+      })),
+      gatedSources,
+      checkedSources,
+      inaccessibleSources,
+      failedSources,
+      globalComplete: failed.length === 0 && registry.legacy.length === 0,
+    };
+  };
+
+  const fingerprintsOf = (
+    bySystem: ReadonlyMap<string, readonly TriageIssue[]>,
+  ): Map<string, string> =>
+    new Map(
+      [...bySystem.entries()].map(([systemId, issues]) => [
+        systemId,
+        fingerprintOf({ issues }),
+      ]),
+    );
+
+  const globalDescriptorFor = async (systemId: string): Promise<string> => {
+    const { ok } = await readGlobal();
+    const issues = computeSystemIssues({ sources: ok }).get(systemId) ?? [];
+    return fingerprintOf({ issues });
+  };
+
+  /** Resolve the scope to apply and the systems in it (`null` = all). */
+  const resolveScope = async ({
+    principal,
+    requested,
+  }: {
+    principal: AuthUser;
+    requested?: TriageScope;
+  }): Promise<{
+    scope: TriageScope;
+    systemIds: Set<string> | null;
+    availableScopes: TriageScope[];
+  }> => {
+    const availableScopes: TriageScope[] = [...registry.scopes.keys()];
+    availableScopes.push("all");
+    const tryScope = async (
+      scope: Exclude<TriageScope, "all">,
+    ): Promise<string[] | null> => {
+      const provider = registry.scopes.get(scope);
+      if (!provider) return null;
+      try {
+        return await provider.resolveSystemIds({ principal });
+      } catch (error) {
+        logger.warn(
+          `[triage] scope ${scope} failed: ${extractErrorMessage(error)}`,
+        );
+        return null;
+      }
+    };
+
+    if (requested && requested !== "all") {
+      const ids = await tryScope(requested);
+      if (ids !== null) {
+        return { scope: requested, systemIds: new Set(ids), availableScopes };
+      }
+      // Requested a scope this instance or principal cannot resolve: all.
+      return { scope: "all", systemIds: null, availableScopes };
+    }
+    if (requested === "all") {
+      return { scope: "all", systemIds: null, availableScopes };
+    }
+    // Default (PLAN.md M8 / 04 2.1): My teams when the caller has a team with
+    // systems, otherwise All.
+    const teamIds = await tryScope("teams");
+    if (teamIds && teamIds.length > 0) {
+      return { scope: "teams", systemIds: new Set(teamIds), availableScopes };
+    }
+    return { scope: "all", systemIds: null, availableScopes };
+  };
+
+  const describe = async (
+    systemIds: string[],
+  ): Promise<Map<string, SystemDescription>> => {
+    const directory = registry.directory;
+    if (!directory || systemIds.length === 0) return new Map();
+    try {
+      const described = await directory.describeSystems({ systemIds });
+      return new Map(
+        described.map((d) => [
+          d.id,
+          { name: d.name, href: d.href, ownerTeam: d.ownerTeam },
+        ]),
+      );
+    } catch (error) {
+      logger.warn(
+        `[triage] system directory failed: ${extractErrorMessage(error)}`,
+      );
+      return new Map();
+    }
+  };
+
+  const getIssues: TriageService["getIssues"] = async ({
+    principal,
+    input,
+  }) => {
+    const at = now();
+    const collected = await collect({ principal });
+    const globalIssues = computeSystemIssues({
+      sources: collected.globalSources,
+    });
+    const gatedIssues = computeSystemIssues({
+      sources: collected.gatedSources,
+    });
+
+    const filterIds =
+      input.systemIds ?? (input.systemId ? [input.systemId] : undefined);
+    const scoped = filterIds
+      ? {
+          scope: "all" as const,
+          systemIds: new Set(filterIds),
+          availableScopes: [...registry.scopes.keys(), "all" as const],
+        }
+      : await resolveScope({ principal, requested: input.scope });
+
+    const inScope = new Map<string, TriageIssue[]>();
+    for (const [systemId, issues] of gatedIssues) {
+      if (scoped.systemIds && !scoped.systemIds.has(systemId)) continue;
+      inScope.set(systemId, issues);
+    }
+
+    const [described, acks, snoozes] = await Promise.all([
+      describe([...inScope.keys()]),
+      store.listAcks(),
+      principal.type === "user"
+        ? store.listSnoozes({ userId: principal.id })
+        : Promise.resolve(new Map()),
+    ]);
+
+    const built = buildGroups({
+      issuesBySystem: inScope,
+      globalFingerprints: fingerprintsOf(globalIssues),
+      describe: described,
+      acks,
+      snoozes,
+      now: at,
+      environmentId: input.environmentId,
+      includeSnoozed: input.includeSnoozed ?? false,
+      includeAcknowledged: input.includeAcknowledged ?? true,
+    });
+
+    // Housekeeping on shared state, safe on any pod: an ack whose system
+    // escalated, or (when every source answered) recovered, no longer applies.
+    const staleAcks = new Set(built.escalatedAckSystemIds);
+    if (collected.globalComplete) {
+      for (const systemId of acks.keys()) {
+        if (!globalIssues.has(systemId)) staleAcks.add(systemId);
+      }
+    }
+    if (staleAcks.size > 0) {
+      await store.deleteAcks({ systemIds: [...staleAcks] });
+      if (built.escalatedAckSystemIds.length > 0) {
+        emitChanged({ systemIds: built.escalatedAckSystemIds });
+      }
+    }
+
+    let scopeSize: number | null = null;
+    if (scoped.systemIds) {
+      scopeSize = scoped.systemIds.size;
+    } else if (registry.directory?.countReadableSystems) {
+      try {
+        scopeSize = await registry.directory.countReadableSystems({
+          principal,
+        });
+      } catch {
+        scopeSize = null;
+      }
+    }
+
+    const groups = built.groups;
+    return {
+      groups,
+      healthy: {
+        count:
+          scopeSize === null ? null : Math.max(0, scopeSize - inScope.size),
+      },
+      totals: {
+        issues: groups.reduce((sum, g) => sum + g.issues.length, 0),
+        systems: groups.length,
+        folded: groups.reduce((sum, g) => sum + g.foldedTotal, 0),
+      },
+      snoozed: built.snoozedCount,
+      scope: scoped.scope,
+      availableScopes: scoped.availableScopes,
+      checkedSources: collected.checkedSources,
+      inaccessibleSources: collected.inaccessibleSources,
+      failedSources: collected.failedSources,
+      generatedAt: at.toISOString(),
+    };
+  };
+
+  return {
+    getIssues,
+
+    async getIssueCount({ principal, scope }) {
+      const result = await getIssues({ principal, input: { scope } });
+      return { ...countGroups({ groups: result.groups }), scope: result.scope };
+    },
+
+    async acknowledge({ userId, userName, systemId, note }) {
+      const fingerprint = await globalDescriptorFor(systemId);
+      const ack = await store.upsertAck({
+        systemId,
+        userId,
+        userName,
+        fingerprint,
+        note,
+        at: now(),
+      });
+      emitChanged({ systemIds: [systemId] });
+      return {
+        byUserId: ack.byUserId,
+        byName: ack.byName,
+        at: ack.at,
+        note: ack.note,
+      };
+    },
+
+    async unacknowledge({ systemId }) {
+      await store.deleteAcks({ systemIds: [systemId] });
+      emitChanged({ systemIds: [systemId] });
+    },
+
+    async snooze({ userId, systemId, until }) {
+      const at = now();
+      if (until.getTime() <= at.getTime()) {
+        throw new TriageInputError("The snooze end must be in the future.");
+      }
+      if (until.getTime() - at.getTime() > MAX_SNOOZE_MS) {
+        throw new TriageInputError("A snooze can last at most 7 days.");
+      }
+      const fingerprint = await globalDescriptorFor(systemId);
+      await store.upsertSnooze({ userId, systemId, until, fingerprint });
+      // Cheap, index-backed purge of everyone's expired snoozes.
+      await store.deleteExpiredSnoozes({ now: at });
+      return { snoozedUntil: until.toISOString() };
+    },
+
+    async unsnooze({ userId, systemId }) {
+      await store.deleteSnooze({ userId, systemId });
+    },
+
+    async getMyTasks({ principal }) {
+      const { systemIds } = await resolveScope({ principal });
+      const scopedIds = systemIds ? [...systemIds] : null;
+      const settled = await Promise.allSettled(
+        registry.tasks.map((source) =>
+          source.readForPrincipal({ principal, systemIds: scopedIds }),
+        ),
+      );
+      const tasks: TriageTask[] = [];
+      const checkedSources: string[] = [];
+      const inaccessibleSources: string[] = [];
+      const failedSources: string[] = [];
+      for (const [index, result] of settled.entries()) {
+        const { sourceId } = registry.tasks[index];
+        if (result.status !== "fulfilled") {
+          failedSources.push(sourceId);
+          logger.warn(
+            `[triage] task source ${sourceId} failed: ${extractErrorMessage(result.reason)}`,
+          );
+          continue;
+        }
+        if (!result.value.accessible) {
+          inaccessibleSources.push(sourceId);
+          continue;
+        }
+        checkedSources.push(sourceId);
+        for (const draft of result.value.tasks) {
+          const task: TriageTask = {
+            id: `${sourceId}:${draft.localId}`,
+            sourceId,
+            kind: draft.kind,
+            title: draft.title,
+          };
+          if (draft.detail !== undefined) task.detail = draft.detail;
+          if (draft.dueAt !== undefined) task.dueAt = draft.dueAt;
+          if (draft.href !== undefined) task.href = draft.href;
+          if (draft.systemId !== undefined) task.systemId = draft.systemId;
+          tasks.push(task);
+        }
+      }
+      // Soonest due first; undated after.
+      tasks.sort((a, b) =>
+        (a.dueAt ?? "￿").localeCompare(b.dueAt ?? "￿"),
+      );
+      return { tasks, checkedSources, inaccessibleSources, failedSources };
+    },
+
+    async notifyChanged({ sourceId, systemIds }) {
+      try {
+        await cache.evict({ sourceId });
+      } catch (error) {
+        logger.warn(
+          `[triage] evicting ${sourceId} failed: ${extractErrorMessage(error)}`,
+        );
+      }
+      emitChanged({ systemIds });
+    },
+
+    async forgetUser({ userId }) {
+      await store.deleteForUser({ userId });
+    },
+  };
+}
+
+/**
+ * Trailing debounce for the change broadcast: a burst of source changes on
+ * this pod produces ONE `TRIAGE_ISSUES_CHANGED`. Pod-local timing only (not
+ * state): every pod's broadcast reaches every client.
+ */
+export function createDebouncedEmitter({
+  emit,
+  delayMs,
+}: {
+  emit: (payload: { systemIds?: string[] }) => void;
+  delayMs: number;
+}): {
+  schedule: (args: { systemIds?: string[] }) => void;
+  flush: () => void;
+} {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let all = false;
+  const ids = new Set<string>();
+  const flush = () => {
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    const payload = all ? {} : { systemIds: [...ids].toSorted() };
+    all = false;
+    ids.clear();
+    emit(payload);
+  };
+  return {
+    schedule: ({ systemIds }) => {
+      if (systemIds === undefined) all = true;
+      else for (const id of systemIds) ids.add(id);
+      if (!timer) {
+        timer = setTimeout(flush, delayMs);
+        (timer as { unref?: () => void }).unref?.();
+      }
+    },
+    flush,
+  };
+}

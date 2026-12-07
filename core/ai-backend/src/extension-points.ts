@@ -76,6 +76,11 @@ export const aiGuidanceExtensionPoint =
  * return only signals the principal is allowed to see (returning `{}` when the
  * principal lacks access). The aggregator never inspects a source's data to
  * decide visibility.
+ *
+ * @deprecated Moved to the triage platform plugin: contribute a
+ * `TriageIssueSource` to `triageIssuesExtensionPoint` from
+ * `@checkstack/triage-backend`. Kept for one release; triage adapts contributors
+ * registered here (read per principal, not cached). Removed in the next minor.
  */
 export interface SystemSignalsContributor {
   /**
@@ -105,6 +110,11 @@ export interface SystemSignalsContributor {
  * denied) plus whether the principal could read the source at all. `accessible:
  * false` means "skipped for lack of permission", which the aggregator reports
  * distinctly from "checked and found nothing".
+ *
+ * @deprecated Moved to the triage platform plugin: contribute a
+ * `TriageIssueSource` to `triageIssuesExtensionPoint` from
+ * `@checkstack/triage-backend`. Kept for one release; triage adapts contributors
+ * registered here (read per principal, not cached). Removed in the next minor.
  */
 export interface SystemSignalsContribution {
   accessible: boolean;
@@ -119,6 +129,16 @@ export interface SystemSignalsContribution {
  * registers ONE contributor from its own backend `init`. ai-backend collects
  * every contributor and the `system.issues` tool merges their global maps in a
  * single call - ai-backend imports no plugin's `*-common` to do so.
+ *
+ * @deprecated Moved to the triage platform plugin: contribute a
+ * `TriageIssueSource` to `triageIssuesExtensionPoint` from
+ * `@checkstack/triage-backend`. Kept for one release; triage adapts contributors
+ * registered here (read per principal, not cached). Removed in the next minor.
+ *
+ * @deprecated Moved to the triage platform plugin: contribute a
+ * `TriageIssueSource` to `triageIssuesExtensionPoint` from
+ * `@checkstack/triage-backend`. Kept for one release; triage adapts contributors
+ * registered here (read per principal, not cached). Removed in the next minor.
  */
 export interface SystemSignalsExtensionPoint {
   contribute(contributor: SystemSignalsContributor): void;
@@ -139,6 +159,8 @@ export const systemSignalsExtensionPoint =
  * Real users and applications carry their own `accessRules`. Centralising this
  * keeps every contributor's gate consistent (a service caller sees every source
  * or none, never a per-source split).
+ *
+ * @deprecated Use `principalGrantedRuleIds` from `@checkstack/triage-backend`.
  */
 export function principalGrantedRuleIds(
   principal: AuthUser,

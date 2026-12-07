@@ -2886,6 +2886,48 @@
         "vite": "^8.0.16",
       },
     },
+    "core/triage-backend": {
+      "name": "@checkstack/triage-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/auth-backend": "workspace:*",
+        "@checkstack/auth-common": "workspace:*",
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/cache-api": "workspace:*",
+        "@checkstack/cache-utils": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/signal-common": "workspace:*",
+        "@checkstack/triage-common": "workspace:*",
+        "@orpc/server": "1.15.0",
+        "drizzle-orm": "^0.45.0",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/drizzle-helper": "workspace:*",
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/node": "^26.2.0",
+        "drizzle-kit": "^0.31.10",
+        "typescript": "^5.0.0",
+      },
+    },
+    "core/triage-common": {
+      "name": "@checkstack/triage-common",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@checkstack/signal-common": "workspace:*",
+        "@orpc/contract": "^1.15.7",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "typescript": "^5.7.2",
+      },
+    },
     "core/tsconfig": {
       "name": "@checkstack/tsconfig",
       "version": "0.0.7",
@@ -4289,6 +4331,10 @@
     "@checkstack/tracestream-common": ["@checkstack/tracestream-common@workspace:core/tracestream-common"],
 
     "@checkstack/tracestream-frontend": ["@checkstack/tracestream-frontend@workspace:core/tracestream-frontend"],
+
+    "@checkstack/triage-backend": ["@checkstack/triage-backend@workspace:core/triage-backend"],
+
+    "@checkstack/triage-common": ["@checkstack/triage-common@workspace:core/triage-common"],
 
     "@checkstack/tsconfig": ["@checkstack/tsconfig@workspace:core/tsconfig"],
 

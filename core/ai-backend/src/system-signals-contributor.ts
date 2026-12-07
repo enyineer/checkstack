@@ -72,6 +72,9 @@ export function createSystemAccessResolver(
  * `readSignals` MUST return problem signals for ALL systems globally; the gate
  * filters them. It is not called for a principal that can see nothing, so a
  * no-access principal triggers no query.
+ *
+ * @deprecated Contribute a `TriageIssueSource` (`@checkstack/triage-backend`)
+ * instead: triage applies this same gate centrally and caches the global read.
  */
 export function createGatedSystemSignalsContributor({
   sourceId,
