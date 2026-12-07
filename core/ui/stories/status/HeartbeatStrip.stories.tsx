@@ -1,0 +1,77 @@
+import type { Meta, StoryObj } from "@storybook/react";
+import type { StatusKind } from "@checkstack/common";
+import {
+  HeartbeatStrip,
+  type HeartbeatBucket,
+} from "../../src/components/status/HeartbeatStrip";
+
+const meta: Meta<typeof HeartbeatStrip> = {
+  title: "Status/HeartbeatStrip",
+  component: HeartbeatStrip,
+  tags: ["autodocs"],
+};
+
+export default meta;
+type Story = StoryObj<typeof HeartbeatStrip>;
+
+const HOUR = 3_600_000;
+const END = new Date("2026-06-01T12:00:00Z").getTime();
+
+function day({ overrides }: { overrides: Record<number, StatusKind> }): HeartbeatBucket[] {
+  return Array.from({ length: 96 }, (_, i) => ({
+    status: overrides[i] ?? "up",
+    start: new Date(END - (96 - i) * (HOUR / 4)),
+    end: new Date(END - (95 - i) * (HOUR / 4)),
+  }));
+}
+
+/** Status as tick height: up short, degraded mid, down full, maintenance hatched. */
+export const Last24Hours: Story = {
+  args: {
+    ariaLabel: "24 h",
+    axis: "auto",
+    buckets: day({
+      overrides: {
+        10: "degraded",
+        11: "degraded",
+        40: "down",
+        41: "down",
+        42: "degraded",
+        60: "maintenance",
+        61: "maintenance",
+        62: "maintenance",
+        80: "nodata",
+        81: "nodata",
+      },
+    }),
+  },
+  render: (args) => (
+    <div className="w-[480px]">
+      <HeartbeatStrip {...args} />
+    </div>
+  ),
+};
+
+export const AllUp: Story = {
+  args: { ariaLabel: "24 h", axis: "auto", buckets: day({ overrides: {} }) },
+  render: (args) => (
+    <div className="w-[480px]">
+      <HeartbeatStrip {...args} />
+    </div>
+  ),
+};
+
+export const CompactRow: Story = {
+  args: {
+    ariaLabel: "Recent runs",
+    height: 16,
+    buckets: Array.from({ length: 25 }, (_, i): HeartbeatBucket => ({
+      status: i === 18 ? "down" : i > 21 ? "nodata" : "up",
+    })),
+  },
+  render: (args) => (
+    <div className="w-[88px]">
+      <HeartbeatStrip {...args} />
+    </div>
+  ),
+};

@@ -13,7 +13,7 @@ Health check charts are generated automatically from the chart annotations on a 
 Every check gets an auto-generated visualization with no per-strategy code: `AutoChartGrid` reads the strategy's aggregated result schema, extracts the chart annotations (`x-chart-*`), and renders one compact tile per annotated field. Fields are grouped by collector instance, and each group is a prioritized two-up grid (single column on mobile).
 
 - **Ordering.** Tiles sort by the field's `x-chart-priority` (lower renders first, default `100`), so a headline metric leads its group without every field needing a weight. See the [chart metadata keys](/checkstack/developer-guide/backend/healthchecks/collectors/#chart-metadata-keys) for the annotation contract.
-- **Density first, depth on demand.** Each tile is a `StatTile`: a muted label over a bold `tabular-nums` value, with a word-sized sparkline (numeric) or a ribbon footer (boolean/categorical). Clicking a tile expands it in place to a full chart that spans the row - a `TimeSeriesChart` with the anomaly Expected band for numeric metrics, a `RadialGauge` for gauges, a `DistributionBar` for distributions, or an `UptimeRibbon` / `CategoryRibbon` for boolean and categorical history.
+- **Density first, depth on demand.** Each tile is a `StatTile`: a muted label over a bold `tabular-nums` value, with a word-sized sparkline (numeric) or a ribbon footer (boolean/categorical). Clicking a tile expands it in place to a full chart that spans the row - a `TimeSeriesChart` with the anomaly Expected band for numeric metrics, a `KpiValue` over a `GraduatedScale` for gauges, a `DistributionBar` for distributions, or a `HeartbeatStrip` / `CategoryRibbon` for boolean and categorical history.
 - **Assertion tiles lead each group.** Before the metric tiles, each collector group renders one pass-rate tile per configured assertion (see [Assertion tiles](#assertion-tiles) below).
 - **Collector identity.** The qualified collector id (for example `collector-hardware-backend.cpu`) is demoted to a hover title on the group header and tiles; the group heading shows the clean collector name.
 
@@ -27,9 +27,9 @@ The chart kit is exported from `@checkstack/ui`. Build any custom diagram on the
 |-----------|---------|
 | `TimeSeriesChart` | A numeric metric over time, with an optional healthy band, reference line, and a hover tooltip (`useBandHover` + `ChartTooltip`). |
 | `Sparkline` | A word-sized inline trend, with a `tone`. |
-| `RadialGauge` | A single 0-1 fraction (rates, percentages) as a semicircle gauge. |
+| `GraduatedScale` | A single 0-100 value (rates, percentages) as a flat graduated ruler with a bar in the status colour. |
 | `StackedTimeline` | Stacked status counts per bucket (healthy/degraded/unhealthy), status-triad tokens. |
-| `UptimeRibbon` | A per-cell status history strip (boolean up/down). |
+| `HeartbeatStrip` | A per-bucket status history strip; status is encoded as tick height (boolean up/down). |
 | `CategoryRibbon` | A categorical history strip - a changed value shows in the warn tone. |
 | `DistributionBar` | A horizontal stacked distribution with a legend. |
 | `RequestWaterfall` | Per-phase request timings (DNS, connect, TLS, ...). |

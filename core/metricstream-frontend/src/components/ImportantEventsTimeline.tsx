@@ -5,7 +5,10 @@ import {
   formatDateTime,
   type StatusTone,
 } from "@checkstack/ui";
-import type { ImportantEvent } from "@checkstack/metricstream-common";
+import {
+  metricEventToKind,
+  type ImportantEvent,
+} from "@checkstack/metricstream-common";
 import { importantEventVisual } from "../lib/event-visual";
 
 /** Tinted dot background per tone, mirroring `StatusBadge`'s chip tints. */
@@ -50,12 +53,15 @@ export function ImportantEventsTimeline({
         );
       }}
       renderItem={(event) => {
-        const { tone, icon, label } = importantEventVisual(event.type);
+        const { label } = importantEventVisual(event.type);
         return (
           <div className="rounded-lg border bg-card p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium text-foreground">{event.title}</span>
-              <StatusBadge tone={tone} icon={icon} label={label} />
+              <StatusBadge
+                status={metricEventToKind({ type: event.type })}
+                label={label}
+              />
             </div>
             <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
               {formatDateTime(event.ts)}

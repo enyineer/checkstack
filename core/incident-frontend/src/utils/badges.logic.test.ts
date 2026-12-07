@@ -50,9 +50,9 @@ describe("presentIncidentSeverity", () => {
 });
 
 describe("getIncidentSeverityAccentClass", () => {
-  test("derives the accent class from the same triad tone as the badge", () => {
-    expect(getIncidentSeverityAccentClass("critical")).toBe("bg-status-down");
-    expect(getIncidentSeverityAccentClass("major")).toBe("bg-status-warn");
-    expect(getIncidentSeverityAccentClass("minor")).toBe("bg-status-info");
+  test("the accent is the neutral Porcelain rule (status is carried by the badge)", () => {
+    expect(getIncidentSeverityAccentClass("critical")).toBe("bg-border");
+    expect(getIncidentSeverityAccentClass("major")).toBe("bg-border");
+    expect(getIncidentSeverityAccentClass("minor")).toBe("bg-border");
   });
 });

@@ -41,14 +41,18 @@ function deriveSloSignal({
 }: SloSignalRow): SystemSignal | null {
   let tone: SystemSignal["tone"];
   let label: string;
+  let kind: SystemSignal["status"];
   if (status.isBreaching) {
     tone = "error";
+    kind = "down";
     label = "SLO breaching";
   } else if (status.hasOpenDowntime) {
     tone = "warn";
+    kind = "degraded";
     label = "SLO degraded";
   } else if (status.errorBudgetRemainingPercent <= SLO_AT_RISK_BUDGET_PERCENT) {
     tone = "warn";
+    kind = "degraded";
     label = "SLO at risk";
   } else {
     return null;
@@ -57,6 +61,7 @@ function deriveSloSignal({
   return {
     source: SLO_SIGNAL_SOURCE_ID,
     tone,
+    status: kind,
     label,
     detail: `${objective.target}% target over ${objective.windowDays}d`,
     href: resolveRoute(sloRoutes.routes.detail, { sloId: objective.id }),

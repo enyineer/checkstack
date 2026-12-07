@@ -2,7 +2,7 @@ import React from "react";
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
 import { DependencyApi } from "@checkstack/dependency-common";
-import { StatusBadge } from "@checkstack/ui";
+import { StatusIconChip } from "@checkstack/ui";
 import { GitBranch } from "lucide-react";
 import { getBadgeLabel, getBadgeTone } from "./dependencyDisplay.logic";
 import { useDependencyBadgeDataOptional } from "./DependencyBadgeDataProvider";
@@ -40,7 +40,7 @@ export const DependencyBadge: React.FC<Props> = ({ system }) => {
   if (!data) return;
 
   return (
-    <StatusBadge
+    <StatusIconChip
       tone={getBadgeTone({ state: data.derivedState })}
       icon={GitBranch}
       label={getBadgeLabel({ state: data.derivedState })}

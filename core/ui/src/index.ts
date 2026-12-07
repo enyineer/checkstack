@@ -10,7 +10,6 @@ export * from "./components/AccessDenied";
 export * from "./components/NotFound";
 export * from "./components/AccessGate";
 export * from "./components/SectionHeader";
-export * from "./components/StatusCard";
 export * from "./components/EmptyState";
 export * from "./components/LoadingSpinner";
 export * from "./components/Spinner";
@@ -18,8 +17,11 @@ export * from "./components/Menu";
 export * from "./components/UserMenu";
 export * from "./components/EditableText";
 export * from "./components/ConfirmationModal";
-export * from "./components/HealthBadge";
-export * from "./components/StatusBadge";
+export * from "./components/status";
+export * from "./components/AppMark";
+export { appMarkSvg, appMarkDataUri } from "./components/AppMark.logic";
+export * from "./hooks/useNow";
+export * from "./hooks/useDocumentStatusIcon";
 export * from "./components/StatusPill";
 export * from "./components/Table";
 export * from "./components/DataTable";
@@ -70,7 +72,6 @@ export * from "./components/AnimatedCounter";
 export * from "./components/CommandPalette";
 export * from "./components/TerminalFeed";
 export * from "./components/PerformanceProvider";
-export * from "./components/AmbientBackground";
 // The CodeEditor (Monaco / VS Code) stack is re-exported via the package's own
 // deep specifier - NOT the relative "./components/CodeEditor" - so Module
 // Federation can treat it as a shared singleton. The host owns the one editor
@@ -84,10 +85,8 @@ export * from "./components/TemplateInput";
 export * from "./components/TemplateInputToggle";
 export * from "./components/ActionCard";
 export * from "./components/ScriptTestPanel";
-export * from "./components/AnimatedNumber";
 export * from "./hooks/useAnimatedNumber";
 export * from "./components/IDELayout";
-export * from "./components/MetricTile";
 export * from "./components/Sheet";
 export * from "./components/Popover";
 export * from "./components/comboboxInteraction";
@@ -112,3 +111,10 @@ export * from "./hooks/useDebouncedValue";
 export * from "./hooks/useDataTableFilters";
 export * from "./components/charts";
 export * from "./components/SystemMultiSelect";
+export {
+  porcelainTokens,
+  porcelainCssVariables,
+  type PorcelainPalette,
+  type PorcelainTheme,
+} from "./tokens/porcelain";
+export { contrastRatio } from "./tokens/color";

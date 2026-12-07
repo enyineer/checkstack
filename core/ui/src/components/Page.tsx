@@ -1,46 +1,9 @@
 import React from "react";
 import type { LucideIcon } from "lucide-react";
+import type { StatusKind } from "@checkstack/common";
 import { cn } from "../utils";
 import { Breadcrumb, type BreadcrumbItem } from "./Breadcrumb";
-
-/** Shared id for the aurora icon-stroke gradient (see `.aurora-icon-stroke`). */
-const AURORA_ICON_GRADIENT_ID = "checkstack-aurora-icon";
-
-/**
- * Off-screen <defs> carrying the teal->violet->magenta gradient that the
- * page-header icon's strokes reference. Rendered once alongside the header so
- * the `stroke: url(#id)` in `.aurora-icon-stroke` resolves.
- *
- * `gradientUnits="userSpaceOnUse"` (spanning the lucide 24x24 viewBox) is
- * required: the default `objectBoundingBox` units degenerate for a stroke whose
- * own bounding box is zero in one axis (a perfectly horizontal/vertical line,
- * e.g. a monitor stand), making that stroke vanish. User-space coords apply the
- * same gradient uniformly to every stroke regardless of its individual bounds.
- */
-const AuroraIconGradientDefs: React.FC = () => (
-  <svg
-    width="0"
-    height="0"
-    className="absolute"
-    aria-hidden
-    focusable="false"
-  >
-    <defs>
-      <linearGradient
-        id={AURORA_ICON_GRADIENT_ID}
-        gradientUnits="userSpaceOnUse"
-        x1="0"
-        y1="0"
-        x2="24"
-        y2="24"
-      >
-        <stop offset="0%" stopColor="hsl(var(--aurora-1))" />
-        <stop offset="50%" stopColor="hsl(var(--aurora-2))" />
-        <stop offset="100%" stopColor="hsl(var(--aurora-3))" />
-      </linearGradient>
-    </defs>
-  </svg>
-);
+import { StatusBadge } from "./status/StatusBadge";
 
 interface PageProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
@@ -62,14 +25,25 @@ Page.displayName = "Page";
 interface PageHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
   title: string;
   subtitle?: string;
-  icon: LucideIcon;
   /**
-   * Shown in place of the icon when set, e.g. a user's avatar on their
-   * profile. Keep it about the icon's size (2.5rem at most) so the title row
-   * keeps its height. `icon` is still required as the fallback.
+   * @deprecated Porcelain page headers show no icon. Accepted (and ignored)
+   * so existing callers keep compiling; the sidebar and breadcrumbs carry the
+   * location instead.
+   */
+  icon?: LucideIcon;
+  /**
+   * Rendered before the title when set, e.g. a user's avatar on their
+   * profile. Keep it at most 2.5rem so the title row keeps its height.
    */
   leading?: React.ReactNode;
   actions?: React.ReactNode;
+  /** The page object's status, shown as glyph + word right after the title. */
+  status?: StatusKind;
+  /**
+   * A muted line under the title for facts about the object (owner, per
+   * environment status, ...). Rendered after `subtitle`.
+   */
+  meta?: React.ReactNode;
   /**
    * Optional breadcrumb trail rendered above the title. Opt-in: pages without
    * this prop are unchanged. Provide a `onBreadcrumbNavigate` handler to route
@@ -86,9 +60,11 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
       className,
       title,
       subtitle,
-      icon: Icon,
+      icon: _icon,
       leading,
       actions,
+      status,
+      meta,
       breadcrumbs,
       onBreadcrumbNavigate,
       ...props
@@ -106,7 +82,6 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
       {breadcrumbs && breadcrumbs.length > 0 && (
         <Breadcrumb items={breadcrumbs} onNavigate={onBreadcrumbNavigate} />
       )}
-      <AuroraIconGradientDefs />
       <div className="flex flex-col items-start justify-between gap-3 md:flex-row md:flex-wrap md:items-center">
         {/* The title block grows into the free width but keeps at least 16rem,
             so a long subtitle wraps inside it instead of running under the
@@ -114,13 +89,14 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
             they move to their own line rather than squeezing the title. */}
         <div className="space-y-1 md:min-w-64 md:flex-1">
           <div className="flex items-center gap-3">
-            {/* Signature aurora moment: the page icon's strokes ride the
-                teal->violet->magenta gradient (see AuroraIconGradientDefs),
-                with no chip behind it. */}
-            {leading ?? <Icon className="aurora-icon-stroke size-7 shrink-0" />}
-            <h2 className="min-w-0 break-words text-2xl font-bold tracking-tight">{title}</h2>
+            {leading}
+            <h2 className="min-w-0 break-words text-2xl font-bold text-foreground">{title}</h2>
+            {status && <StatusBadge status={status} />}
           </div>
           {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
+          {meta && (
+            <div className="text-sm text-muted-foreground">{meta}</div>
+          )}
         </div>
         {actions && (
           // `max-w-full` + `flex-wrap`: a toolbar wider than the page wraps
@@ -133,11 +109,6 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
           </div>
         )}
       </div>
-      {/* Aurora hairline anchors the header band and adds quiet depth. */}
-      <div
-        className="mt-3 h-px bg-gradient-to-r from-aurora-2/40 via-aurora-3/20 to-transparent"
-        aria-hidden
-      />
     </div>
   ),
 );

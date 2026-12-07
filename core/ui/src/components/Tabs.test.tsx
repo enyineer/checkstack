@@ -38,15 +38,15 @@ describe("Tabs", () => {
         <Tabs items={items} activeTab="one" onTabChange={() => {}} />,
       );
       const tab = getByRole("tab", { name: "Two" });
-      expect(tab.className).not.toContain("ring-2 ring-primary/40");
+      expect(tab.className).not.toContain("ring-2 ring-ring/40");
       fireEvent.click(tab);
-      expect(tab.className).toContain("ring-2 ring-primary/40");
+      expect(tab.className).toContain("ring-2 ring-ring/40");
       // Past the flash window (the component clears at 250ms); wrap the timer
       // flush in act() so the resulting state update is applied.
       act(() => {
         jest.advanceTimersByTime(300);
       });
-      expect(tab.className).not.toContain("ring-2 ring-primary/40");
+      expect(tab.className).not.toContain("ring-2 ring-ring/40");
     } finally {
       jest.useRealTimers();
     }

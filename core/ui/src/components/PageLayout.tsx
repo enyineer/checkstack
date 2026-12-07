@@ -1,5 +1,6 @@
 import React from "react";
 import type { LucideIcon } from "lucide-react";
+import type { StatusKind } from "@checkstack/common";
 import {
   Page,
   PageHeader,
@@ -13,10 +14,15 @@ import { cn } from "../utils";
 interface PageLayoutProps {
   title: string;
   subtitle?: string;
-  icon: LucideIcon;
-  /** Shown in place of the icon when set (see `PageHeader`'s `leading`). */
+  /** @deprecated Porcelain page headers show no icon; accepted and ignored. */
+  icon?: LucideIcon;
+  /** Rendered before the title (see `PageHeader`'s `leading`). */
   leading?: React.ReactNode;
   actions?: React.ReactNode;
+  /** The page object's status (see `PageHeader`'s `status`). */
+  status?: StatusKind;
+  /** Muted facts line under the title (see `PageHeader`'s `meta`). */
+  meta?: React.ReactNode;
   loading?: boolean;
   allowed?: boolean;
   children: React.ReactNode;
@@ -56,6 +62,8 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   icon,
   leading,
   actions,
+  status,
+  meta,
   loading,
   allowed,
   children,
@@ -79,6 +87,8 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
       icon={icon}
       leading={leading}
       actions={actions}
+      status={status}
+      meta={meta}
       breadcrumbs={breadcrumbs}
       onBreadcrumbNavigate={onBreadcrumbNavigate}
     />

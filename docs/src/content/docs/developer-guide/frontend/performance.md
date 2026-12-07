@@ -35,6 +35,29 @@ const { isLowPower, reduceMotion, prefersReducedMotion } = usePerformance();
 > local value; to save the preference for a signed-in user, use
 > `useUiPreferences()` from `@checkstack/theme-frontend`.
 
+## What is left to degrade after Porcelain
+
+The Porcelain redesign removed the heaviest effects outright rather than
+gating them: the aurora background layer, glass `backdrop-blur` panels, glow
+shadows, gradient fills and the radial gauge are gone, and overlay scrims are
+a plain `bg-ink/40` with no blur. The status primitives (`StatusGlyph`,
+`StatusBadge`, `HeartbeatStrip`, `SloScale`, `CountPill`,
+`FreshnessIndicator`) are static by design: no pulse, no spin, no
+interpolation, so they need no fallback.
+
+What still moves, and therefore still needs the guard below:
+
+- spinners and skeleton shimmer;
+- dialog, sheet, popover and toast enter/exit transitions;
+- tab panel fades and the tab activation flash;
+- chart line/area animation and value counters (`AnimatedCounter`);
+- the notification bell ring.
+
+Do not reintroduce blur, glow or animated backgrounds: they are against the
+Porcelain visual rules (see
+[Theming system](/checkstack/developer-guide/frontend/theming/)), not just a
+performance concern.
+
 ## The canonical guard idiom
 
 Read the device tier from the `usePerformance` hook and gate the effect class

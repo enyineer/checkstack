@@ -89,6 +89,7 @@ describe("deriveHealthcheckSignals", () => {
         {
           source: HEALTHCHECK_SIGNAL_SOURCE_ID,
           tone: "error",
+          status: "down",
           label: "Unhealthy",
           detail: "1 of 2 checks failing",
           href: "/systems/s1/health-checks/c1",

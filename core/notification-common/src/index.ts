@@ -10,3 +10,4 @@ export * from "./notification-urls";
 export * from "./targets";
 export * from "./subscriptions";
 export { notificationRoutes } from "./routes";
+export * from "./status-kind";

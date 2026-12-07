@@ -2,26 +2,13 @@ import {
   StatusBadge,
   formatDateTime,
   formatSpanDuration,
-  type StatusTone,
 } from "@checkstack/ui";
-import { CircleAlert, CircleCheck, CircleDashed, type LucideIcon } from "lucide-react";
+import { spanStatusToKind } from "@checkstack/telemetry-common";
 import type { TraceSpan } from "@checkstack/tracestream-common";
 
 export interface SpanDetailPanelProps {
   span: TraceSpan;
 }
-
-const statusTone: Record<TraceSpan["statusCode"], StatusTone> = {
-  ok: "ok",
-  error: "error",
-  unset: "neutral",
-};
-
-const statusIcon: Record<TraceSpan["statusCode"], LucideIcon> = {
-  ok: CircleCheck,
-  error: CircleAlert,
-  unset: CircleDashed,
-};
 
 /**
  * Detail for one selected span: identity, timing and status, then its
@@ -37,8 +24,7 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
             {span.name}
           </h3>
           <StatusBadge
-            tone={statusTone[span.statusCode]}
-            icon={statusIcon[span.statusCode]}
+            status={spanStatusToKind({ status: span.statusCode })}
             label={span.statusCode}
           />
         </div>

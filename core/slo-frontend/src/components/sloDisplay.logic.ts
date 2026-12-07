@@ -1,3 +1,4 @@
+import type { SloStatusTier } from "@checkstack/slo-common";
 /**
  * Pure, DOM-free display helpers for the SLO dashboard components.
  *
@@ -69,32 +70,15 @@ export function consumedBarWidthPercent({
   return Math.min(consumedPercent, 100);
 }
 
-/**
- * Overall SLO health tier shown on the objective card. Checked most-severe
- * first: an actively breaching objective always reads `"breaching"`, an open
- * downtime `"degraded"`, a budget at/under 20% remaining `"at-risk"`, and
- * everything else `"healthy"`.
- */
-export type SloStatusTier = "breaching" | "degraded" | "at-risk" | "healthy";
+// The tier classification moved to @checkstack/slo-common so the backend and
+// the UI share it; re-exported here for existing imports.
+export {
+  classifySloStatus,
+  type SloStatusTier,
+} from "@checkstack/slo-common";
 
 /** Threshold (in % budget remaining) below which a healthy SLO reads "at risk". */
 export const AT_RISK_BUDGET_REMAINING_PERCENT = 20;
-
-export function classifySloStatus({
-  isBreaching,
-  hasOpenDowntime,
-  errorBudgetRemainingPercent,
-}: {
-  isBreaching: boolean;
-  hasOpenDowntime: boolean;
-  errorBudgetRemainingPercent: number;
-}): SloStatusTier {
-  if (isBreaching) return "breaching";
-  if (hasOpenDowntime) return "degraded";
-  if (errorBudgetRemainingPercent <= AT_RISK_BUDGET_REMAINING_PERCENT)
-    return "at-risk";
-  return "healthy";
-}
 
 /** The colorblind-safe status-triad stem a tier maps onto. */
 export type StatusTone = "ok" | "warn" | "down";

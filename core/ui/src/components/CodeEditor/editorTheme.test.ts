@@ -1,5 +1,9 @@
 import { describe, it, expect } from "bun:test";
-import { MONACO_THEME_MAP, VARIABLE_TOKEN_COLOR } from "./editorTheme";
+import {
+  MONACO_FONT_FAMILY,
+  MONACO_THEME_MAP,
+  VARIABLE_TOKEN_COLOR,
+} from "./editorTheme";
 
 describe("MONACO_THEME_MAP", () => {
   it("maps light to vs", () => {
@@ -37,5 +41,13 @@ describe("VARIABLE_TOKEN_COLOR", () => {
 
   it("light color matches the vs light variable token color", () => {
     expect(VARIABLE_TOKEN_COLOR["light"]).toBe("#0070c1");
+  });
+});
+
+describe("MONACO_FONT_FAMILY", () => {
+  it("leads with Atkinson Hyperlegible Mono (PLAN.md M16)", () => {
+    expect(MONACO_FONT_FAMILY.startsWith('"Atkinson Hyperlegible Mono"')).toBe(
+      true,
+    );
   });
 });

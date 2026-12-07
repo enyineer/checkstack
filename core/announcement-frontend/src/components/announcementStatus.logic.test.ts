@@ -102,8 +102,9 @@ describe("statusToTone", () => {
 
   test("every bucket in the stat strip resolves to a defined tone", () => {
     for (const { status } of STATUS_BUCKETS) {
+      const hue = { ok: "status-up", warn: "status-degraded", down: "status-down", unknown: "status-nodata", info: "muted-foreground" } as const;
       const styles = toneStyles[statusToTone(status)];
-      expect(styles.accent).toContain(`status-${statusToTone(status)}`);
+      expect(styles.dot).toContain(hue[statusToTone(status)]);
     }
   });
 });
@@ -123,11 +124,13 @@ describe("severityToTone", () => {
 
   test("every severity resolves to a tone that has classes defined", () => {
     for (const severity of ["critical", "warning", "info"] as const) {
-      const styles = toneStyles[severityToTone(severity)];
-      expect(styles.pill).toContain(`status-${severityToTone(severity)}`);
-      expect(styles.dot).toContain(`status-${severityToTone(severity)}`);
-      expect(styles.accent).toContain(`status-${severityToTone(severity)}`);
-      expect(styles.text).toContain(`status-${severityToTone(severity)}`);
+      const hue = { ok: "status-up", warn: "status-degraded", down: "status-down", unknown: "status-nodata", info: "muted-foreground" } as const;
+      const tone = severityToTone(severity);
+      const styles = toneStyles[tone];
+      expect(styles.pill).toContain(hue[tone]);
+      expect(styles.dot).toContain(hue[tone]);
+      expect(styles.accent).toBe("bg-border");
+      expect(styles.text).toContain(hue[tone]);
     }
   });
 });

@@ -35,6 +35,7 @@ describe("deriveIncidentSignals", () => {
     expect(result["sys-1"][0]).toEqual({
       source: INCIDENT_SIGNAL_SOURCE_ID,
       tone: "error",
+      status: "down",
       label: "Critical incident",
       detail: "Database down",
       href: "/incidents/inc-1",

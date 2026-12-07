@@ -20,7 +20,7 @@ interface HealthCheckLatencyChartProps {
  * Honest latency chart for aggregated bucket data.
  *
  * Reskinned onto the design-system {@link TimeSeriesChart} primitive
- * (`reviews/design/pro-console` + `calm-premium`): a p50 (avg) aurora area +
+ * (`reviews/design/pro-console` + `calm-premium`): a p50 (avg) flat-tint area +
  * line layered under a dashed p95 envelope, low-contrast grid, and — when an
  * anomaly baseline exists — a shaded "expected" healthy band plus a dashed
  * reference line at the band's upper bound. Straight raw-bucket segments only

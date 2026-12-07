@@ -307,7 +307,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
 
           <Popover.Portal>
             <Popover.Content
-              className="z-50 rounded-md border bg-popover p-3 shadow-md"
+              className="z-50 rounded-md border bg-popover p-3 shadow-float"
               sideOffset={5}
               align="start"
             >

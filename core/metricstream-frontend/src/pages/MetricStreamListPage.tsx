@@ -14,7 +14,7 @@ import {
   cn,
   type DataTableColumn,
 } from "@checkstack/ui";
-import { Gauge, Plus, TriangleAlert } from "lucide-react";
+import { Gauge, Plus } from "lucide-react";
 import {
   MetricstreamApi,
   type MetricStream,
@@ -168,8 +168,7 @@ export function MetricStreamListPage() {
         metricCell(s.id, (summary) =>
           summary.droppedSeriesCount > 0 ? (
             <StatusBadge
-              tone="warn"
-              icon={TriangleAlert}
+              status="degraded"
               label={`${formatNumber(summary.droppedSeriesCount)} dropped`}
             />
           ) : (

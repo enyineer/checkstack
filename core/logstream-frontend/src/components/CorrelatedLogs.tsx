@@ -12,16 +12,13 @@ import {
   formatDateTime,
 } from "@checkstack/ui";
 import {
+  logSeverityToKind,
   LogstreamApi,
   type FindEventsByTraceIdMatch,
 } from "@checkstack/logstream-common";
 import { ArrowUpRight } from "lucide-react";
 import { buildExploreHref } from "../lib/explore-link";
-import {
-  severityBandIcon,
-  severityBandLabel,
-  severityBandToTone,
-} from "../lib/severity-tone";
+import { severityBandLabel } from "../lib/severity-tone";
 
 /** Pad (ms) applied to the trace's span window before the log lookup - a
  * correlated line can be stamped slightly outside the span window (clock skew,
@@ -67,8 +64,7 @@ function StreamGroup({
         {match.events.map((event) => (
           <li key={event.id} className="flex items-start gap-2 px-3 py-1.5">
             <StatusBadge
-              tone={severityBandToTone(event.band)}
-              icon={severityBandIcon(event.band)}
+              status={logSeverityToKind({ band: event.band })}
               label={severityBandLabel(event.band)}
               className="mt-px"
             />

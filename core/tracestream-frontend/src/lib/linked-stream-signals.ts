@@ -28,8 +28,9 @@ const SIGNAL_BY_EVENT: Record<
   string,
   { tone: SystemSignalTone; label: string; iconName: IconName }
 > = {
+  // An error spike is degraded, not down (PLAN.md M15).
   error_spike: {
-    tone: "error",
+    tone: "warn",
     label: "Trace error spike",
     iconName: "TriangleAlert",
   },
@@ -58,6 +59,7 @@ export function deriveTraceStreamSignals({
     const signal: SystemSignal = {
       source: TRACESTREAM_SIGNAL_SOURCE_ID,
       tone: mapped.tone,
+      status: "degraded",
       label: mapped.label,
       detail: match.name,
       href: resolveRoute(tracestreamRoutes.routes.detail, {

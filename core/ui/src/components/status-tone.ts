@@ -50,7 +50,7 @@ export type StatusPillTone = "ok" | "warn" | "down" | "unknown" | "info";
  * by hand. `StatusPill`'s `tone="neutral"` renders the `pill` half of it.
  */
 export const neutralToneStyle = {
-  pill: "bg-muted text-muted-foreground",
+  pill: "text-muted-foreground",
   dot: "bg-muted-foreground",
   accent: "bg-border",
 } as const;
@@ -58,12 +58,18 @@ export const neutralToneStyle = {
 /**
  * Per-tone class sets for the status pill, its leading dot, a left accent
  * stripe used by cards/rows, and the standalone foreground/tint/border classes
- * a banner or icon needs. Spelled out as full literal strings (never
+ * a banner or icon needs.
+ *
+ * @deprecated Porcelain carries status by glyph + word: prefer `StatusBadge`
+ * and `statusKindStyles`. The tinted fills, tinted borders and coloured left
+ * stripes are gone - `tint` is the opaque card surface, `border` the neutral
+ * hairline and `accent` a neutral rule - so existing callers render flat until
+ * the visual sweep moves them over. `text` uses the AA-safe `-text` tokens. Spelled out as full literal strings (never
  * interpolated) so Tailwind's JIT keeps `bg-status-*` / `text-status-*` /
  * `border-status-*`, and driven by the shared status tokens (see `themes.css`).
  *
  * Named `pillToneStyles` (not `toneStyles`) to avoid colliding with the
- * unrelated `StatusTone` already exported by `StatusBadge`.
+ * unrelated `StatusTone` already exported by `StatusIconChip`.
  */
 export const pillToneStyles: Record<
   StatusPillTone,
@@ -78,48 +84,57 @@ export const pillToneStyles: Record<
   }
 > = {
   ok: {
-    pill: "bg-status-ok/10 text-status-ok",
-    dot: "bg-status-ok",
-    accent: "bg-status-ok",
-    text: "text-status-ok",
-    tint: "bg-status-ok/10",
-    border: "border-status-ok/20",
-    tintHover: "hover:bg-status-ok/20",
+    pill: "text-status-up-text",
+    dot: "bg-status-up",
+    accent: "bg-border",
+    text: "text-status-up-text",
+    tint: "bg-card",
+    border: "border-border",
+    tintHover: "hover:bg-hover",
   },
   warn: {
-    pill: "bg-status-warn/10 text-status-warn",
-    dot: "bg-status-warn",
-    accent: "bg-status-warn",
-    text: "text-status-warn",
-    tint: "bg-status-warn/10",
-    border: "border-status-warn/20",
-    tintHover: "hover:bg-status-warn/20",
+    pill: "text-status-degraded-text",
+    dot: "bg-status-degraded",
+    accent: "bg-border",
+    text: "text-status-degraded-text",
+    tint: "bg-card",
+    border: "border-border",
+    tintHover: "hover:bg-hover",
   },
   down: {
-    pill: "bg-status-down/10 text-status-down",
+    pill: "text-status-down-text",
     dot: "bg-status-down",
-    accent: "bg-status-down",
-    text: "text-status-down",
-    tint: "bg-status-down/10",
-    border: "border-status-down/20",
-    tintHover: "hover:bg-status-down/20",
+    accent: "bg-border",
+    text: "text-status-down-text",
+    tint: "bg-card",
+    border: "border-border",
+    tintHover: "hover:bg-hover",
   },
   unknown: {
-    pill: "bg-status-unknown/10 text-status-unknown",
-    dot: "bg-status-unknown",
-    accent: "bg-status-unknown",
-    text: "text-status-unknown",
-    tint: "bg-status-unknown/10",
-    border: "border-status-unknown/20",
-    tintHover: "hover:bg-status-unknown/20",
+    pill: "text-status-nodata-text",
+    dot: "bg-status-nodata",
+    accent: "bg-border",
+    text: "text-status-nodata-text",
+    tint: "bg-card",
+    border: "border-border",
+    tintHover: "hover:bg-hover",
   },
   info: {
-    pill: "bg-status-info/10 text-status-info",
-    dot: "bg-status-info",
-    accent: "bg-status-info",
-    text: "text-status-info",
-    tint: "bg-status-info/10",
-    border: "border-status-info/20",
-    tintHover: "hover:bg-status-info/20",
+    pill: "text-muted-foreground",
+    dot: "bg-muted-foreground",
+    accent: "bg-border",
+    text: "text-muted-foreground",
+    tint: "bg-card",
+    border: "border-border",
+    tintHover: "hover:bg-hover",
   },
 };
+
+/** The Porcelain status kind each legacy pill tone maps onto (`info` is neutral). */
+export const pillToneKind = {
+  ok: "up",
+  warn: "degraded",
+  down: "down",
+  unknown: "nodata",
+  info: "neutral",
+} as const satisfies Record<StatusPillTone, string>;

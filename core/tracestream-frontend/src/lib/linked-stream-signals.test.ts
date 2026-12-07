@@ -19,7 +19,7 @@ function status(over: Partial<LinkedStreamStatus>): LinkedStreamStatus {
 }
 
 describe("deriveTraceStreamSignals", () => {
-  it("maps error_spike to an error signal", () => {
+  it("maps error_spike to a degraded warn signal", () => {
     const ts = new Date("2026-07-14T10:00:00.000Z");
     const map = deriveTraceStreamSignals({
       matches: [
@@ -36,7 +36,8 @@ describe("deriveTraceStreamSignals", () => {
     expect(map["sys-1"]).toHaveLength(1);
     expect(map["sys-1"]![0]).toMatchObject({
       source: TRACESTREAM_SIGNAL_SOURCE_ID,
-      tone: "error",
+      tone: "warn",
+      status: "degraded",
       label: "Trace error spike",
       detail: "Errs",
       accessRule,

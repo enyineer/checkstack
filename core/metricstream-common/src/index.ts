@@ -51,3 +51,4 @@ export * from "./sources/otlp/json";
 export * from "./sources/native/parse";
 export * from "./ai-projections";
 export * from "./dashboard-data-source";
+export * from "./status-kind";

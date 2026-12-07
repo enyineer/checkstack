@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, statusKindOrUndefined } from "@checkstack/common";
 import type {
   SystemSignal,
   SystemSignalTone,
@@ -6,6 +6,7 @@ import type {
 } from "@checkstack/catalog-common";
 import type { LinkedStreamStatus } from "@checkstack/telemetry-common";
 import {
+  metricEventToKind,
   metricstreamAccess,
   metricstreamRoutes,
   METRICSTREAM_SIGNAL_EVENT_TYPES,
@@ -71,6 +72,7 @@ export function deriveMetricstreamSignals({
     const signal: SystemSignal = {
       source: METRICSTREAM_SIGNAL_SOURCE_ID,
       tone: SIGNAL_EVENT_TONES[event.type],
+      status: statusKindOrUndefined(metricEventToKind({ type: event.type })),
       label: SIGNAL_EVENT_LABELS[event.type],
       detail: status.name,
       href: resolveRoute(metricstreamRoutes.routes.detail, {

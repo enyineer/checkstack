@@ -71,20 +71,20 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
 
   return (
     <>
-      {/* Target handle (left) — "I am depended upon" — teal */}
+      {/* Target handle (left) — "I am depended upon" — muted */}
       <Handle
         type="target"
         position={Position.Left}
-        className="!w-3 !h-3 !bg-teal-400/60 !border-2 !border-background !z-10"
+        className="!w-3 !h-3 !bg-muted-foreground/40 !border-2 !border-background !z-10"
       />
 
       <div
         className={cn(
-          "relative min-w-[140px] max-w-[220px] overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
-          !isLowPower &&
-            "backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl",
-          selected && "ring-2 ring-primary ring-offset-2 ring-offset-background",
-          !isLowPower && "hover:scale-[1.02]",
+          // Porcelain: an opaque, flat card (border, no gradient, shadow,
+          // blur or hover lift). Selection is the cobalt ring.
+          "relative min-w-[140px] max-w-[220px] overflow-hidden rounded-lg border border-border bg-card",
+          !isLowPower && "transition-colors hover:border-border-strong",
+          selected && "ring-2 ring-ring ring-offset-2 ring-offset-background",
           "cursor-grab active:cursor-grabbing",
         )}
       >
@@ -157,7 +157,7 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
         )}
       </div>
 
-      {/* Source handle (right) — "I depend on..." — violet.
+      {/* Source handle (right) — "I depend on..." — cobalt.
           ALWAYS rendered: React Flow silently drops every edge whose source
           node has no source handle, so hiding it for unmanaged systems erased
           all outgoing edges from read-only users' maps. Manage access gates
@@ -171,7 +171,7 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
         className={cn(
           "!w-3 !h-3 !border-2 !border-background !z-10",
           data.canManage
-            ? "!bg-violet-400/60"
+            ? "!bg-link"
             : "!bg-muted-foreground/25 !cursor-default",
         )}
         title={

@@ -11,3 +11,4 @@ export * from "./shell-env";
 export * from "./script-test-schemas";
 export * from "./options-resolver-slot";
 export * from "./ai-projections";
+export * from "./status-kind";

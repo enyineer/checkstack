@@ -90,7 +90,7 @@ export const NavItem: React.FC<NavItemProps> = ({
 
         {isOpen && (
           <div className={cn(
-            "absolute left-0 mt-1 w-48 rounded-md shadow-lg bg-popover ring-1 ring-border z-50",
+            "absolute left-0 mt-1 w-48 rounded-md shadow-float bg-popover ring-1 ring-border z-50",
             !isLowPower && "animate-in fade-in zoom-in-95 duration-100"
           )}>
             <div className="py-1 flex flex-col p-1 gap-1">{children}</div>

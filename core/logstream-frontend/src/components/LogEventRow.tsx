@@ -1,12 +1,12 @@
 import { StatusBadge, CopyableValue, Button, cn, formatDateTime } from "@checkstack/ui";
 import { ChevronRight, Tag, Wand2 } from "lucide-react";
 import { ExtensionSlot } from "@checkstack/frontend-api";
-import { LogEventDetailSlot, type LogEvent } from "@checkstack/logstream-common";
 import {
-  severityBandIcon,
-  severityBandLabel,
-  severityBandToTone,
-} from "../lib/severity-tone";
+  logSeverityToKind,
+  LogEventDetailSlot,
+  type LogEvent,
+} from "@checkstack/logstream-common";
+import { severityBandLabel } from "../lib/severity-tone";
 import { PatternTemplate } from "./PatternTemplate";
 
 export interface LogEventRowProps {
@@ -58,8 +58,7 @@ export function LogEventRow({
           aria-hidden
         />
         <StatusBadge
-          tone={severityBandToTone(event.band)}
-          icon={severityBandIcon(event.band)}
+          status={logSeverityToKind({ band: event.band })}
           label={severityBandLabel(event.band)}
           className="mt-px"
         />

@@ -29,7 +29,7 @@ export const DropdownMenuItem: React.FC<{
     <button
       onClick={handleClick}
       className={cn(
-        "flex flex-col items-start w-full px-4 py-2 text-sm text-popover-foreground hover:bg-accent hover:text-accent-foreground transition-colors rounded-sm overflow-hidden",
+        "flex flex-col items-start w-full px-4 py-2 text-sm text-popover-foreground hover:bg-hover hover:text-foreground transition-colors rounded overflow-hidden",
         className,
       )}
       role="menuitem"

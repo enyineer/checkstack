@@ -11,3 +11,4 @@ export {
   type ScriptPackagesContract,
 } from "./rpc-contract";
 export * from "./plugin-metadata";
+export * from "./status-kind";

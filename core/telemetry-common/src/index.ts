@@ -42,3 +42,4 @@ export {
   TelemetryApi,
   type TelemetryContract,
 } from "./rpc-contract";
+export * from "./status-kind";

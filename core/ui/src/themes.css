@@ -1,264 +1,222 @@
-/* Base theme colors using CSS custom properties */
+/*
+ * Porcelain theme. Colour values are defined ONCE in
+ * core/ui/src/tokens/porcelain.ts and rendered into the generated block
+ * below (HSL triples consumed as `hsl(var(--x))`, so Tailwind alpha
+ * modifiers such as `bg-ink/40` keep working). Tokens apply globally:
+ * light on :root, dark under `.dark`. Legacy names (`--primary`, `--card`,
+ * `--success`, `--status-ok`, ...) are re-pointed at the Porcelain values so
+ * every plugin repaints without a code change. See the theming docs page.
+ */
 @layer base {
+  /* BEGIN GENERATED PORCELAIN TOKENS (core/ui/src/tokens/porcelain.ts) */
+  /* Do not edit by hand: run `bun run --filter '@checkstack/ui' generate:tokens`. */
   :root {
-    /* Tell the browser which scheme native UI (scrollbars, form controls,
-       spinners) should use. Without this, Chromium/Edge and Firefox paint a
-       light scrollbar even in dark mode, which looks out of place (e.g. the
-       sidebar). Overridden to `dark` under the .dark class below. */
     color-scheme: light;
-
-    /* Primary - Purple/Indigo brand color */
-    --primary: 262 83% 58%;
-    --primary-foreground: 0 0% 100%;
-
-    /* Secondary - Complementary color */
-    --secondary: 240 5% 96%;
-    --secondary-foreground: 240 6% 10%;
-
-    /* Accent - Highlight color */
-    --accent: 240 5% 96%;
-    --accent-foreground: 240 6% 10%;
-
-    /* Destructive - Error/danger color */
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
-    /* white - for text on solid destructive backgrounds */
-
-    /* Muted - Subtle backgrounds */
-    --muted: 240 5% 96%;
-    --muted-foreground: 240 4% 46%;
-
-    /* Background and foreground */
-    --background: 0 0% 100%;
-    --foreground: 240 10% 4%;
-
-    /* Card - Elevated surfaces */
-    --card: 0 0% 98%;
-    --card-foreground: 240 10% 4%;
-
-    /* Popover - Floating elements */
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 4%;
-
-    /* Border and input */
-    --border: 240 6% 90%;
-    --input: 240 6% 90%;
-    --ring: 262 83% 58%;
-
-    /* Chart colors */
-    --chart-1: 262 83% 58%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-
-    /* Semantic colors */
-    --success: 142 71% 45%;
-    /* green-600 */
-    --success-foreground: 0 0% 100%;
-    /* white - for text on solid success backgrounds */
-
-    --warning: 38 92% 50%;
-    /* yellow-500 */
-    --warning-foreground: 0 0% 0%;
-    /* black - for text on solid warning backgrounds (yellow needs dark text) */
-
-    --info: 217 91% 60%;
-    /* blue-500 */
-    --info-foreground: 0 0% 100%;
-    /* white - for text on solid info backgrounds */
-
-    /* Radius for rounded corners */
-    --radius: 0.5rem;
-
-    /* ---------------------------------------------------------------------
-       Surface elevation ramp (UI rework foundation)
-       bg < surface < surface-2 < surface-inset, so elevation order never
-       inverts between light and dark. `surface` is the resting card face,
-       `surface-2` a raised/top-gradient face, `surface-inset` a recessed
-       well (payload blocks, code, inset stats).
-       --------------------------------------------------------------------- */
-    --surface: 0 0% 100%;
-    --surface-foreground: 240 12% 10%;
-    --surface-2: 240 20% 98%;
-    --surface-inset: 240 14% 96%;
-
-    /* ---------------------------------------------------------------------
-       Aurora signature gradient stops (teal -> violet -> magenta).
-       Reserved for the hero confidence gauge + the primary chart series
-       ONLY (see SYNTHESIS-SPEC). The middle stop is the existing brand
-       primary so the gradient stays on-brand.
-       --------------------------------------------------------------------- */
-    --aurora-1: 199 89% 52%; /* cyan/teal - gradient start */
-    --aurora-2: 262 83% 58%; /* brand violet - gradient mid (== --primary) */
-    --aurora-3: 288 80% 62%; /* magenta - gradient tail / p95 band */
-
-    /* ---------------------------------------------------------------------
-       Colorblind-safe status triad. Separated by HUE *and* LUMINANCE so the
-       ramp survives deuteranopia/protanopia where a pure red/green pair
-       collapses. `status-ok` leans green-teal (L 38), `status-warn` a
-       saturated amber (L 50), `status-down` vermilion (L 53): a strictly
-       increasing lightness ladder. Always pair with a glyph + label (never
-       hue alone). Distinct from the legacy --success/--warning tokens, which
-       stay for existing badges.
-       --------------------------------------------------------------------- */
-    --status-ok: 158 74% 38%;
-    --status-ok-foreground: 0 0% 100%;
-    --status-warn: 35 95% 50%;
-    --status-warn-foreground: 0 0% 0%;
-    --status-down: 2 80% 53%;
-    --status-down-foreground: 0 0% 100%;
-    --status-unknown: 240 5% 58%;
-    --status-unknown-foreground: 0 0% 100%;
-    /* Informational (blue) tone: a fifth hue OUTSIDE the ok/warn/down ladder,
-       for states that are neither good, bad, nor unknown (e.g. an incident in
-       "monitoring"). Blue reads as distinct from the amber/vermilion warn/down
-       under deuteranopia/protanopia. L 45 keeps text-status-info readable on the
-       light card background; always paired with a glyph + label. */
-    --status-info: 214 90% 45%;
-    --status-info-foreground: 0 0% 100%;
-
-    /* Low-contrast chart gridline (data-ink discipline). */
-    --grid-line: 240 14% 88%;
-
-    /* ---------------------------------------------------------------------
-       Density model (--d-* vars). Defaults are the `comfortable` values;
-       a `.density-compact` wrapper overrides only these tokens, so a single
-       class swap re-flows the whole tree with zero per-component
-       conditionals. Driven by DensityProvider / useDensity().
-       --------------------------------------------------------------------- */
-    --d-pad: 20px; /* card / panel padding */
-    --d-gap: 16px; /* grid + stack gap */
-    --d-row: 54px; /* list/table row height */
-    --d-num: 34px; /* hero number size */
-    --d-title: 16px; /* card title size */
-    --d-chip: 12px; /* status chip / badge size */
-    --d-spark-h: 34px; /* sparkline height */
-    --d-card-r: 14px; /* card corner radius */
-  }
-
-  /* Density: comfortable (explicit, equals :root defaults) */
-  .density-comfortable {
-    --d-pad: 20px;
-    --d-gap: 16px;
-    --d-row: 54px;
-    --d-num: 34px;
-    --d-title: 16px;
-    --d-chip: 12px;
-    --d-spark-h: 34px;
-    --d-card-r: 14px;
-  }
-
-  /* Density: compact - tighter rhythm, ~30% more rows per screen */
-  .density-compact {
-    --d-pad: 12px;
-    --d-gap: 8px;
-    --d-row: 38px;
-    --d-num: 24px;
-    --d-title: 13px;
-    --d-chip: 11px;
-    --d-spark-h: 24px;
-    --d-card-r: 10px;
+    --ground: 60 14.3% 94.5%; /* #F3F3EF, page */
+    --surface: 60 25% 98.4%; /* #FCFCFA, cards, panels */
+    --inset: 60 13.6% 91.4%; /* #ECECE6, wells, table headers */
+    --ink: 216 9.8% 10%; /* #17191C, text, the filled button */
+    --ink-contrast: 60 25% 98.4%; /* #FCFCFA */
+    --muted-ink: 216.9 7% 36.7%; /* #575C64, secondary text */
+    --border: 60 10.3% 84.7%; /* #DCDCD4, decorative only */
+    --border-strong: 66.7 6% 70.8%; /* #B8B9B0 */
+    --input: 77.1 2.8% 48.4%; /* #7D7F78, control borders, 3:1 */
+    --link: 226.2 62.9% 38%; /* #24409E, cobalt: links/focus/selection */
+    --selection: 226.2 28.9% 91.2%; /* #E2E5EF */
+    --hover: 60 13.6% 91.4%; /* #ECECE6 */
+    --status-up: 155.9 60.5% 29.8%; /* #1E7A55 */
+    --status-up-text: 157.4 61.2% 27.3%; /* #1B7050 */
+    --status-up-foreground: 60 25% 98.4%; /* #FCFCFA */
+    --status-degraded: 35.1 100% 35.5%; /* #B56A00 */
+    --status-degraded-text: 35.1 100% 30.2%; /* #9A5A00 */
+    --status-degraded-foreground: 216 9.8% 10%; /* #17191C */
+    --status-down: 5 75% 43.9%; /* #C42A1C */
+    --status-down-text: 5 75% 43.9%; /* #C42A1C */
+    --status-down-foreground: 60 25% 98.4%; /* #FCFCFA */
+    --status-maintenance: 216.9 5.1% 50.4%; /* #7A7F87 */
+    --status-maintenance-text: 216.9 6% 42.5%; /* #666B73 */
+    --status-maintenance-foreground: 216 9.8% 10%; /* #17191C */
+    --status-nodata: 216.9 7% 36.7%; /* #575C64 */
+    --status-nodata-text: 216.9 7% 36.7%; /* #575C64 */
+    --status-nodata-foreground: 60 25% 98.4%; /* #FCFCFA */
+    --status-neutral: 216.9 7% 36.7%; /* #575C64 */
+    --status-neutral-text: 216.9 7% 36.7%; /* #575C64 */
+    --status-neutral-foreground: 60 25% 98.4%; /* #FCFCFA */
+    --chart-1: 226.2 62.9% 38%; /* #24409E */
+    --chart-2: 216.9 7% 36.7%; /* #575C64 */
+    --chart-3: 195.6 63.5% 33.3%; /* #1F6F8B */
+    --chart-4: 31.9 35.6% 35.3%; /* #7A5C3A */
+    --chart-5: 207.9 31.1% 35.3%; /* #3E5C76 */
+    --chart-6: 77.1 11.6% 35.5%; /* #5F6550 */
+    --shadow-float: 0 1px 2px rgb(23 25 28 / 0.06), 0 8px 24px -8px rgb(23 25 28 / 0.18);
+    --background: 60 14.3% 94.5%; /* #F3F3EF, = ground */
+    --foreground: 216 9.8% 10%; /* #17191C, = ink */
+    --card: 60 25% 98.4%; /* #FCFCFA, = surface */
+    --card-foreground: 216 9.8% 10%; /* #17191C */
+    --popover: 60 25% 98.4%; /* #FCFCFA, = surface */
+    --popover-foreground: 216 9.8% 10%; /* #17191C */
+    --surface-foreground: 216 9.8% 10%; /* #17191C */
+    --surface-2: 60 25% 98.4%; /* #FCFCFA, deprecated = surface */
+    --surface-inset: 60 13.6% 91.4%; /* #ECECE6, = inset */
+    --primary: 216 9.8% 10%; /* #17191C, = ink (no longer violet) */
+    --primary-foreground: 60 25% 98.4%; /* #FCFCFA */
+    --secondary: 60 13.6% 91.4%; /* #ECECE6, = inset */
+    --secondary-foreground: 216 9.8% 10%; /* #17191C */
+    --muted: 60 13.6% 91.4%; /* #ECECE6, = inset (a background) */
+    --muted-foreground: 216.9 7% 36.7%; /* #575C64, = muted-ink */
+    --accent: 60 13.6% 91.4%; /* #ECECE6, neutral hover, not cobalt */
+    --accent-foreground: 216 9.8% 10%; /* #17191C */
+    --ring: 226.2 62.9% 38%; /* #24409E, = link */
+    --grid-line: 60 10.3% 84.7%; /* #DCDCD4, = border */
+    --destructive: 5 75% 43.9%; /* #C42A1C, = status-down */
+    --destructive-foreground: 60 25% 98.4%; /* #FCFCFA */
+    --success: 157.4 61.2% 27.3%; /* #1B7050, = status-up-text */
+    --success-foreground: 60 25% 98.4%; /* #FCFCFA */
+    --warning: 35.1 100% 30.2%; /* #9A5A00, = degraded-text */
+    --warning-foreground: 216 9.8% 10%; /* #17191C */
+    --info: 216.9 7% 36.7%; /* #575C64, = neutral (never blue) */
+    --info-foreground: 60 25% 98.4%; /* #FCFCFA */
+    --status-ok: 157.4 61.2% 27.3%; /* #1B7050, = status-up-text */
+    --status-ok-foreground: 60 25% 98.4%; /* #FCFCFA */
+    --status-warn: 35.1 100% 30.2%; /* #9A5A00 */
+    --status-warn-foreground: 216 9.8% 10%; /* #17191C */
+    --status-unknown: 216.9 7% 36.7%; /* #575C64, = nodata */
+    --status-unknown-foreground: 60 25% 98.4%; /* #FCFCFA */
+    --status-info: 216.9 7% 36.7%; /* #575C64, = neutral */
+    --status-info-foreground: 60 25% 98.4%; /* #FCFCFA */
   }
 
   .dark {
-    /* Dark native UI (scrollbars, form controls) to match the dark theme. */
     color-scheme: dark;
+    --ground: 210 10% 7.8%; /* #121416, page */
+    --surface: 210 10.3% 11.4%; /* #1A1D20, cards, panels */
+    --inset: 210 10.5% 14.9%; /* #22262A, wells, table headers */
+    --ink: 80 6.4% 90.8%; /* #E8E9E6, text, the filled button */
+    --ink-contrast: 216 9.8% 10%; /* #17191C */
+    --muted-ink: 216.9 7.2% 64.5%; /* #9EA3AB, secondary text */
+    --border: 210 9.8% 20%; /* #2E3338, decorative only */
+    --border-strong: 212.3 8.5% 30%; /* #464C53 */
+    --input: 212 6% 50.8%; /* #7A8189, control borders, 3:1 */
+    --link: 228 78.5% 76.3%; /* #93A6F2, cobalt: links/focus/selection */
+    --selection: 223.6 18.6% 23.1%; /* #303646 */
+    --hover: 210 10.5% 14.9%; /* #22262A */
+    --status-up: 153.9 49.6% 51%; /* #44C08A */
+    --status-up-text: 153.9 49.6% 51%; /* #44C08A */
+    --status-up-foreground: 210 10% 7.8%; /* #121416 */
+    --status-degraded: 37.5 77.1% 57.3%; /* #E6A73E */
+    --status-degraded-text: 37.5 77.1% 57.3%; /* #E6A73E */
+    --status-degraded-foreground: 210 10% 7.8%; /* #121416 */
+    --status-down: 5.3 100% 69%; /* #FF6F61 */
+    --status-down-text: 5.3 100% 69%; /* #FF6F61 */
+    --status-down-foreground: 210 10% 7.8%; /* #121416 */
+    --status-maintenance: 216 6.8% 57.1%; /* #8A9099 */
+    --status-maintenance-text: 216 6.8% 57.1%; /* #8A9099 */
+    --status-maintenance-foreground: 210 10% 7.8%; /* #121416 */
+    --status-nodata: 216.9 7.2% 64.5%; /* #9EA3AB */
+    --status-nodata-text: 216.9 7.2% 64.5%; /* #9EA3AB */
+    --status-nodata-foreground: 210 10.3% 11.4%; /* #1A1D20 */
+    --status-neutral: 216.9 7.2% 64.5%; /* #9EA3AB */
+    --status-neutral-text: 216.9 7.2% 64.5%; /* #9EA3AB */
+    --status-neutral-foreground: 210 10.3% 11.4%; /* #1A1D20 */
+    --chart-1: 228 78.5% 76.3%; /* #93A6F2 */
+    --chart-2: 216.9 7.2% 64.5%; /* #9EA3AB */
+    --chart-3: 195 53.8% 59.2%; /* #5FB3CF */
+    --chart-4: 31.4 42.7% 59.6%; /* #C49A6C */
+    --chart-5: 207.5 37.4% 68%; /* #8FB0CC */
+    --chart-6: 75.6 14.3% 62.9%; /* #A7AE93 */
+    --shadow-float: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -8px rgb(0 0 0 / 0.55);
+    --background: 210 10% 7.8%; /* #121416, = ground */
+    --foreground: 80 6.4% 90.8%; /* #E8E9E6, = ink */
+    --card: 210 10.3% 11.4%; /* #1A1D20, = surface */
+    --card-foreground: 80 6.4% 90.8%; /* #E8E9E6 */
+    --popover: 210 10.3% 11.4%; /* #1A1D20, = surface */
+    --popover-foreground: 80 6.4% 90.8%; /* #E8E9E6 */
+    --surface-foreground: 80 6.4% 90.8%; /* #E8E9E6 */
+    --surface-2: 210 10.3% 11.4%; /* #1A1D20, deprecated = surface */
+    --surface-inset: 210 10.5% 14.9%; /* #22262A, = inset */
+    --primary: 80 6.4% 90.8%; /* #E8E9E6, = ink (no longer violet) */
+    --primary-foreground: 216 9.8% 10%; /* #17191C */
+    --secondary: 210 10.5% 14.9%; /* #22262A, = inset */
+    --secondary-foreground: 80 6.4% 90.8%; /* #E8E9E6 */
+    --muted: 210 10.5% 14.9%; /* #22262A, = inset (a background) */
+    --muted-foreground: 216.9 7.2% 64.5%; /* #9EA3AB, = muted-ink */
+    --accent: 210 10.5% 14.9%; /* #22262A, neutral hover, not cobalt */
+    --accent-foreground: 80 6.4% 90.8%; /* #E8E9E6 */
+    --ring: 228 78.5% 76.3%; /* #93A6F2, = link */
+    --grid-line: 210 9.8% 20%; /* #2E3338, = border */
+    --destructive: 5.3 100% 69%; /* #FF6F61, = status-down */
+    --destructive-foreground: 210 10% 7.8%; /* #121416 */
+    --success: 153.9 49.6% 51%; /* #44C08A, = status-up-text */
+    --success-foreground: 210 10% 7.8%; /* #121416 */
+    --warning: 37.5 77.1% 57.3%; /* #E6A73E, = degraded-text */
+    --warning-foreground: 210 10% 7.8%; /* #121416 */
+    --info: 216.9 7.2% 64.5%; /* #9EA3AB, = neutral (never blue) */
+    --info-foreground: 210 10.3% 11.4%; /* #1A1D20 */
+    --status-ok: 153.9 49.6% 51%; /* #44C08A, = status-up-text */
+    --status-ok-foreground: 210 10% 7.8%; /* #121416 */
+    --status-warn: 37.5 77.1% 57.3%; /* #E6A73E */
+    --status-warn-foreground: 210 10% 7.8%; /* #121416 */
+    --status-unknown: 216.9 7.2% 64.5%; /* #9EA3AB, = nodata */
+    --status-unknown-foreground: 210 10.3% 11.4%; /* #1A1D20 */
+    --status-info: 216.9 7.2% 64.5%; /* #9EA3AB, = neutral */
+    --status-info-foreground: 210 10.3% 11.4%; /* #1A1D20 */
+  }
+  /* END GENERATED PORCELAIN TOKENS */
 
-    /* Primary - Brighter in dark mode */
-    --primary: 263 70% 65%;
-    --primary-foreground: 0 0% 100%;
+  :root {
+    /* Radius: 4px controls, 6px cards, 0 for glyphs. */
+    --radius: 6px;
+    --radius-control: 4px;
+    --radius-card: 6px;
 
-    /* Secondary */
-    --secondary: 240 4% 16%;
-    --secondary-foreground: 0 0% 100%;
-
-    /* Accent */
-    --accent: 240 4% 16%;
-    --accent-foreground: 0 0% 100%;
-
-    /* Destructive */
-    --destructive: 0 63% 50%;
-    --destructive-foreground: 0 0% 100%;
-
-    /* Muted */
-    --muted: 240 4% 16%;
-    --muted-foreground: 240 5% 65%;
-
-    /* Background and foreground */
-    --background: 240 10% 4%;
-    --foreground: 0 0% 98%;
-
-    /* Card */
-    --card: 240 6% 10%;
-    --card-foreground: 0 0% 98%;
-
-    /* Popover */
-    --popover: 240 10% 4%;
-    --popover-foreground: 0 0% 98%;
-
-    /* Border and input */
-    --border: 240 4% 16%;
-    --input: 240 4% 16%;
-    --ring: 263 70% 65%;
-
-    /* Chart colors - adjusted for dark mode */
-    --chart-1: 263 70% 65%;
-    --chart-2: 173 58% 49%;
-    --chart-3: 197 37% 34%;
-    --chart-4: 43 74% 76%;
-    --chart-5: 27 87% 77%;
-
-    /* Semantic colors - dark mode */
-    --success: 142 76% 36%;
-    /* green-700 - slightly darker */
-    --success-foreground: 138 76% 97%;
-    /* green-50 */
-
-    --warning: 48 96% 53%;
-    /* yellow-400 - brighter */
-    --warning-foreground: 48 96% 89%;
-    /* yellow-200 - light/bright for dark backgrounds */
-
-    --info: 213 94% 68%;
-    /* blue-400 - brighter */
-    --info-foreground: 214 100% 97%;
-    /* blue-50 */
+    /* Type: Atkinson Hyperlegible Next for UI, Mono for identifiers,
+       numbers, times and code (Monaco included). */
+    --font-sans: "Atkinson Hyperlegible Next", system-ui, -apple-system,
+      "Segoe UI", Roboto, sans-serif;
+    --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular,
+      Menlo, Consolas, "Liberation Mono", monospace;
 
     /* ---------------------------------------------------------------------
-       Surface elevation ramp - dark. Surfaces step UP in lightness
-       (bg < surface < surface-2 < surface-inset) just like light, so
-       elevation order is preserved across themes by construction.
+       Density model (--d-* vars) on the 4px grid. Defaults are the
+       `comfortable` values; `.density-compact` overrides only these tokens.
+       Driven by DensityProvider / useDensity().
        --------------------------------------------------------------------- */
-    --surface: 240 12% 9.5%;
-    --surface-foreground: 0 0% 97%;
-    --surface-2: 240 11% 12%;
-    --surface-inset: 240 10% 14%;
+    --d-control-h: 32px; /* button / input height */
+    --d-nav-row: 34px; /* sidebar row */
+    --d-row: 40px; /* list / table row */
+    --d-pad: 16px; /* card padding */
+    --d-gap: 16px; /* grid + stack gap */
+    --d-num: 26px; /* card KPI size */
+    --d-title: 13px; /* card title size */
+    --d-chip: 12px; /* status chip / badge size */
+    --d-spark-h: 20px; /* sparkline / heartbeat height */
+    --d-card-r: 6px; /* deprecated: use rounded-lg */
+  }
 
-    /* Aurora stops - dark. Lifted in lightness so the glow reads on the
-       near-black canvas; mid stop matches the dark --primary. */
-    --aurora-1: 193 92% 60%;
-    --aurora-2: 263 70% 65%;
-    --aurora-3: 289 88% 72%;
+  .density-comfortable {
+    --d-control-h: 32px;
+    --d-nav-row: 34px;
+    --d-row: 40px;
+    --d-pad: 16px;
+    --d-gap: 16px;
+    --d-num: 26px;
+    --d-title: 13px;
+    --d-chip: 12px;
+    --d-spark-h: 20px;
+    --d-card-r: 6px;
+  }
 
-    /* Status triad - dark. Lifted in lightness + slightly desaturated so a
-       "degraded" amber carries the same semantic weight on dark as on light.
-       The increasing-lightness ladder (ok < warn < down) is preserved. */
-    --status-ok: 156 70% 46%;
-    --status-ok-foreground: 0 0% 100%;
-    --status-warn: 40 96% 56%;
-    --status-warn-foreground: 0 0% 0%;
-    --status-down: 4 86% 64%;
-    --status-down-foreground: 0 0% 100%;
-    --status-unknown: 240 6% 50%;
-    --status-unknown-foreground: 0 0% 100%;
-    /* Info (blue) tone, dark theme: lifted to L 62 so text-status-info clears
-       contrast on the dark card surface, mirroring the triad's dark lift. */
-    --status-info: 210 90% 62%;
-    --status-info-foreground: 0 0% 0%;
-
-    /* Low-contrast chart gridline - dark. */
-    --grid-line: 240 14% 22%;
+  .density-compact {
+    --d-control-h: 28px;
+    --d-nav-row: 30px;
+    --d-row: 32px;
+    --d-pad: 12px;
+    --d-gap: 8px;
+    --d-num: 20px;
+    --d-title: 13px;
+    --d-chip: 12px;
+    --d-spark-h: 16px;
+    --d-card-r: 6px;
   }
 }
 
@@ -269,12 +227,52 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans;
     font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  ::selection {
+    background: hsl(var(--link) / 0.22);
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
   }
 }
 
-/* Custom animations */
+@layer utilities {
+  /* Tabular figures with a slashed zero for every number that lines up. */
+  .numeric {
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
+  /* A unit after a value: smaller and muted ("128 ms"). */
+  .unit {
+    font-size: 0.6em;
+    color: hsl(var(--muted-ink));
+    margin-left: 0.15em;
+  }
+
+  /* Maintenance hatching (glyphs, heartbeat ticks). */
+  .hatch {
+    background-image: repeating-linear-gradient(
+      135deg,
+      hsl(var(--status-maintenance)) 0 1.5px,
+      transparent 1.5px 3.5px
+    );
+  }
+
+  /* The one focus treatment: a 2px cobalt ring offset from the surface. */
+  .focus-ring:focus-visible {
+    outline: 2px solid hsl(var(--link));
+    outline-offset: 2px;
+  }
+}
+
+/* Bell ring: only applied when reduce motion is off (SubscribeButton gates). */
 @keyframes bell-ring {
   0% { transform: rotate(0deg); }
   10% { transform: rotate(15deg); }
@@ -290,60 +288,4 @@
 .animate-bell-ring {
   animation: bell-ring 0.5s ease-in-out;
   transform-origin: top center;
-}
-
-/* High-performance ambient background styles */
-@keyframes aurora-float-1 {
-  0% { transform: translate(-15vw, -10vh) rotate(0deg); }
-  50% { transform: translate(35vw, 25vh) rotate(180deg); }
-  100% { transform: translate(-15vw, -10vh) rotate(360deg); }
-}
-
-@keyframes aurora-float-2 {
-  0% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(-30vw, 25vh) scale(1.2); }
-  100% { transform: translate(0, 0) scale(1); }
-}
-
-@keyframes aurora-float-3 {
-  0% { transform: translate(0, 0) rotate(0deg); }
-  50% { transform: translate(25vw, -30vh) rotate(-180deg); }
-  100% { transform: translate(0, 0) rotate(-360deg); }
-}
-
-@keyframes aurora-float-4 {
-  0% { transform: translate(0, 0) scale(1.1); }
-  50% { transform: translate(-20vw, -20vh) scale(1); }
-  100% { transform: translate(0, 0) scale(1.1); }
-}
-
-.ambient-grid {
-  background-image:
-    linear-gradient(to right, hsl(var(--muted-foreground) / 0.15) 1px, transparent 1px),
-    linear-gradient(to bottom, hsl(var(--muted-foreground) / 0.15) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
-
-.ambient-grid-inverse {
-  background: hsl(var(--background));
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg width='48' height='48' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1' y='1' width='47' height='47' fill='black'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg width='48' height='48' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1' y='1' width='47' height='47' fill='black'/%3E%3C/svg%3E");
-}
-
-.aurora-blob {
-  position: absolute;
-  filter: blur(60px);
-  opacity: 0.6;
-  pointer-events: none;
-  will-change: transform;
-}
-/*
- * Aurora icon strokes: paint a page-header icon's paths with the
- * teal -> violet -> magenta gradient defined by `#checkstack-aurora-icon`
- * (rendered by PageHeader). Targets the icon's drawing descendants so the
- * `url(#id)` stroke beats Lucide's `stroke="currentColor"` presentation
- * attribute. No background, no fill change - just the strokes.
- */
-.aurora-icon-stroke * {
-  stroke: url(#checkstack-aurora-icon);
 }

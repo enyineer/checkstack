@@ -22,7 +22,8 @@ const SheetOverlay = React.forwardRef<
     <DialogPrimitive.Overlay
       ref={ref}
       className={cn(
-        "fixed inset-0 z-50 bg-black/50",
+        // Ink scrim, no blur (Porcelain: no glass).
+        "fixed inset-0 z-50 bg-ink/40",
         // Enter-only animation; see `overlayAnimation.ts` for why the overlay
         // must NOT animate out (orphaned-scrim bug). The Content animates out.
         !isLowPower && OVERLAY_ENTER_ANIMATION,
@@ -35,7 +36,7 @@ const SheetOverlay = React.forwardRef<
 SheetOverlay.displayName = "SheetOverlay";
 
 const sheetContentVariants = cva(
-  "fixed z-50 flex flex-col bg-background shadow-lg border-l border-border",
+  "fixed z-50 flex flex-col bg-card shadow-float border-l border-border",
   {
     variants: {
       size: {

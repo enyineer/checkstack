@@ -1,23 +1,12 @@
+@import "@checkstack/ui/src/fonts.css";
 @import "@checkstack/ui/src/themes.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Code blocks use the Porcelain mono face (Atkinson Hyperlegible Mono). */
 .editor pre,
 .editor code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
-}
-
-/* Subtle pulse animation for navbar search */
-@keyframes pulse-glow {
-
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 hsl(var(--primary) / 0);
-  }
-
-  50% {
-    box-shadow: 0 0 8px 2px hsl(var(--primary) / 0.15);
-  }
+  font-family: var(--font-mono) !important;
 }

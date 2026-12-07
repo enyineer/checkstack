@@ -1,7 +1,7 @@
 import { usePluginClient } from "@checkstack/frontend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { Button, StatusBadge, cn } from "@checkstack/ui";
-import { PlugZap, Check, TriangleAlert, Info } from "lucide-react";
+import { PlugZap, TriangleAlert, Info } from "lucide-react";
 import {
   TelemetryApi,
   type TestSourceConfigResult,
@@ -91,8 +91,7 @@ function TestResult({ result }: { result: TestSourceConfigResult }) {
   return (
     <div className="space-y-1">
       <StatusBadge
-        tone={result.ok ? "ok" : "error"}
-        icon={result.ok ? Check : TriangleAlert}
+        status={result.ok ? "up" : "down"}
         label={result.ok ? "Connection ok" : "Connection failed"}
       />
       {result.message && (

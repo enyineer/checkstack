@@ -3,13 +3,14 @@ import { ExtensionSlot, usePluginClient } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
   RunDetailExtrasSlot,
+  healthStatusToKind,
 } from "@checkstack/healthcheck-common";
 import {
   Button,
   CodeEditor,
   ErrorState,
-  HealthBadge,
   Skeleton,
+  StatusBadge,
   Tabs,
 } from "@checkstack/ui";
 import { format } from "date-fns";
@@ -195,7 +196,7 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <HealthBadge status={run.status} />
+        <StatusBadge status={healthStatusToKind({ status: run.status })} />
         <span className="text-sm text-muted-foreground">
           {format(new Date(run.timestamp), "PPpp")}
         </span>

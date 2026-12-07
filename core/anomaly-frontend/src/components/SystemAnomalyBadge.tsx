@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
 import { AnomalyApi } from "@checkstack/anomaly-common";
-import { StatusBadge } from "@checkstack/ui";
+import { StatusIconChip } from "@checkstack/ui";
 import { ChartSpline } from "lucide-react";
 import { useAnomalyBadgeDataOptional } from "./AnomalyBadgeDataProvider";
 
@@ -52,8 +52,8 @@ export const SystemAnomalyBadge: React.FC<Props> = ({ system }) => {
   if (!systemState) return <></>;
 
   if (systemState === "anomaly") {
-    return <StatusBadge tone="warn" icon={ChartSpline} label="Anomaly detected" />;
+    return <StatusIconChip tone="warn" icon={ChartSpline} label="Anomaly detected" />;
   }
 
-  return <StatusBadge tone="info" icon={ChartSpline} label="Suspicious behaviour" />;
+  return <StatusIconChip tone="info" icon={ChartSpline} label="Suspicious behaviour" />;
 };

@@ -45,3 +45,4 @@ export {
 } from "./rpc-contract";
 export * from "./ai-projections";
 export * from "./dashboard-data-source";
+export * from "./status-kind";

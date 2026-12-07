@@ -34,7 +34,8 @@ Strings sort locale-aware and case-insensitively (so `item 2` precedes `item 10`
 ## Basic usage
 
 ```tsx
-import { DataTable, type DataTableColumn } from "@checkstack/ui";
+import { DataTable, StatusBadge, type DataTableColumn } from "@checkstack/ui";
+import { healthStatusToKind } from "@checkstack/healthcheck-common";
 
 const columns: DataTableColumn<System>[] = [
   {
@@ -47,7 +48,7 @@ const columns: DataTableColumn<System>[] = [
   {
     id: "status",
     header: "Status",
-    cell: (s) => <HealthBadge status={s.status} />,
+    cell: (s) => <StatusBadge status={healthStatusToKind({ status: s.status })} />,
     sortValue: (s) => s.status,
   },
 ];
@@ -97,7 +98,7 @@ Pass `renderMobileCard` to swap to a stacked card layout below the `sm` breakpoi
   renderMobileCard={(s) => (
     <Card className="p-3">
       <p className="font-medium">{s.name}</p>
-      <HealthBadge status={s.status} />
+      <StatusBadge status={healthStatusToKind({ status: s.status })} />
     </Card>
   )}
 />

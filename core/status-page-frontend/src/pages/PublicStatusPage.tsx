@@ -9,6 +9,7 @@ import {
   Label,
   cn,
   formatRelativeTime,
+  useDocumentStatusIcon,
   usePerformance,
 } from "@checkstack/ui";
 import { FileQuestion, Inbox, Mail, CheckCircle2 } from "lucide-react";
@@ -21,6 +22,8 @@ import {
   type SubscriptionCategory,
   type SubscribableSystem,
   type OverallStatusSummary,
+  type OverallStatus,
+  publicStatusToKind,
 } from "@checkstack/status-page-common";
 import {
   BlockRenderer,
@@ -40,6 +43,16 @@ import { useLoadRendererRemotes } from "../remote-renderers";
  * Bounded (not aggressive) because the page is publicly cacheable.
  */
 const PUBLIC_REFRESH_INTERVAL_MS = 60_000;
+
+/**
+ * Live favicon for the public page: the Checkstack mark carrying the page's
+ * overall status glyph (degraded / down / maintenance). Only mounted when the
+ * page has no custom logo, so a branded page keeps its own favicon.
+ */
+function PublicStatusFavicon({ status }: { status: OverallStatus }) {
+  useDocumentStatusIcon({ status: publicStatusToKind({ status }) });
+  return null;
+}
 
 /**
  * The page-wide overall-status banner shown at the very top of the public page.
@@ -443,6 +456,9 @@ export const PublicStatusPageView: React.FC<{
             />
           </header>
 
+          {!data.theme.logoUrl && (
+            <PublicStatusFavicon status={data.overallStatus.status} />
+          )}
           <OverallStatusBanner summary={data.overallStatus} />
 
           {data.blocks.length === 0 ? (

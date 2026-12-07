@@ -13,7 +13,7 @@ import {
   formatRelativeTime,
   type DataTableColumn,
 } from "@checkstack/ui";
-import { Waypoints, Plus, TriangleAlert } from "lucide-react";
+import { Waypoints, Plus } from "lucide-react";
 import {
   TracestreamApi,
   type TraceStream,
@@ -127,8 +127,7 @@ export function TraceStreamListPage() {
         metricCell(s.id, (summary) =>
           summary.errorTraces24h > 0 ? (
             <StatusBadge
-              tone="warn"
-              icon={TriangleAlert}
+              status="degraded"
               label={`${formatNumber(summary.errorTraces24h)} errors`}
             />
           ) : (

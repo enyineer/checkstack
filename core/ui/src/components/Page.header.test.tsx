@@ -61,7 +61,7 @@ describe("PageHeader responsive layout", () => {
 });
 
 describe("PageHeader leading slot", () => {
-  it("shows the leading element in place of the icon", () => {
+  it("shows the leading element before the title", () => {
     const { container, getByTestId } = render(
       <PageHeader
         title="Profile"
@@ -70,11 +70,13 @@ describe("PageHeader leading slot", () => {
       />,
     );
     expect(getByTestId("avatar").textContent).toBe("N");
-    expect(container.querySelector("svg.aurora-icon-stroke")).toBeNull();
+    expect(container.querySelector("svg")).toBeNull();
   });
 
-  it("falls back to the icon without one", () => {
+  it("renders no icon and no gradient defs by default (Porcelain)", () => {
     const { container } = render(<PageHeader title="Health" icon={Activity} />);
-    expect(container.querySelector("svg.aurora-icon-stroke")).not.toBeNull();
+    expect(container.querySelector("svg")).toBeNull();
+    expect(container.querySelector("linearGradient")).toBeNull();
+    expect(container.innerHTML).not.toMatch(/aurora|gradient/);
   });
 });

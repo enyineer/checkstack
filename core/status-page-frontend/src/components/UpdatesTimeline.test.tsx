@@ -115,8 +115,8 @@ describe("UpdatesTimeline rail dot", () => {
       { message: "Found it.", statusChange: "identified", at: AT },
     ]);
 
-    expect(dotClasses(container)[0]).toContain("bg-status-info"); // monitoring
-    expect(dotClasses(container)[1]).toContain("bg-status-warn"); // identified
+    expect(dotClasses(container)[0]).toContain("bg-muted-foreground"); // monitoring
+    expect(dotClasses(container)[1]).toContain("bg-status-degraded"); // identified
   });
 
   it("carries the last status forward to a changeless update", () => {
@@ -127,7 +127,7 @@ describe("UpdatesTimeline rail dot", () => {
       { message: "Found it.", statusChange: "identified", at: AT },
     ]);
 
-    expect(dotClasses(container)[0]).toContain("bg-status-warn");
+    expect(dotClasses(container)[0]).toContain("bg-status-degraded");
     expect(dotClasses(container)[0]).not.toContain("bg-border");
   });
 
@@ -139,8 +139,8 @@ describe("UpdatesTimeline rail dot", () => {
       { message: "Investigating impact.", at: AT },
     ]);
 
-    expect(dotClasses(container)[0]).toContain("bg-status-ok");
-    expect(dotClasses(container)[1]).not.toContain("bg-status-ok");
+    expect(dotClasses(container)[0]).toContain("bg-status-up");
+    expect(dotClasses(container)[1]).not.toContain("bg-status-up");
   });
 
   it("falls back to the event's own tone when no status is known yet", () => {

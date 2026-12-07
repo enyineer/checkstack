@@ -30,15 +30,15 @@ describe("widgetTone", () => {
 describe("anomalyToneStyles", () => {
   it("returns the warn triad classes", () => {
     const styles = anomalyToneStyles("warn");
-    expect(styles.accent).toContain("bg-status-warn");
-    expect(styles.pill).toContain("text-status-warn");
-    expect(styles.dot).toBe("bg-status-warn");
+    expect(styles.accent).toBe("bg-border");
+    expect(styles.pill).toContain("text-status-degraded");
+    expect(styles.dot).toBe("bg-status-degraded");
   });
 
   it("returns the unknown triad classes", () => {
     const styles = anomalyToneStyles("unknown");
-    expect(styles.accent).toContain("bg-status-unknown");
-    expect(styles.pill).toContain("text-status-unknown");
-    expect(styles.dot).toBe("bg-status-unknown");
+    expect(styles.accent).toBe("bg-border");
+    expect(styles.pill).toContain("text-status-nodata");
+    expect(styles.dot).toBe("bg-status-nodata");
   });
 });

@@ -23,8 +23,6 @@ import {
   Pencil,
   Trash2,
   KeyRound,
-  Check,
-  Ban,
   TriangleAlert,
 } from "lucide-react";
 import { signalScopeMeta } from "@checkstack/signal-common";
@@ -181,8 +179,7 @@ export function SourcesPage() {
           />
         ) : (
           <StatusBadge
-            tone={s.enabled ? "ok" : "neutral"}
-            icon={s.enabled ? Check : Ban}
+            status={s.enabled ? "up" : "paused"}
             label={s.enabled ? "On" : "Off"}
           />
         ),

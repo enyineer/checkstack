@@ -2,8 +2,8 @@
  * Chart primitives for the UI rework (see `reviews/design/SYNTHESIS-SPEC.md`).
  *
  * Honest, token-driven, light/dark SVG charts: straight-segment lines (no
- * dishonest splines), aurora gradient reserved for the focal series + hero
- * gauge, motion gated behind `usePerformance().isLowPower`.
+ * dishonest splines), flat fills (no gradients), chart tokens only,
+ * motion gated behind `usePerformance().isLowPower`.
  *
  * The main `core/ui/src/index.ts` barrel wires this in separately.
  */
@@ -15,11 +15,6 @@ export {
   type ReferenceLineSpec,
 } from "./TimeSeriesChart";
 export { Sparkline, type SparklineProps, type SparklineTone } from "./Sparkline";
-export {
-  RadialGauge,
-  type RadialGaugeProps,
-  type GaugeCaptionTone,
-} from "./RadialGauge";
 export {
   RequestWaterfall,
   type RequestWaterfallProps,
@@ -42,7 +37,6 @@ export {
   type TraceTreeNode,
   type WaterfallRow,
 } from "./TraceWaterfall.logic";
-export { UptimeRibbon, type UptimeRibbonProps } from "./UptimeRibbon";
 export {
   ChartTooltip,
   type ChartTooltipProps,

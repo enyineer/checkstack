@@ -1,4 +1,4 @@
-import React, { useId, useMemo } from "react";
+import React, { useMemo } from "react";
 import { format } from "date-fns";
 import { cn } from "../../utils";
 import {
@@ -17,7 +17,7 @@ import { useMeasuredWidth } from "./use-measured-width";
 
 /** A named series rendered on the chart. */
 export interface TimeSeries {
-  /** Stable id, used for keys + the gradient id. */
+  /** Stable id, used for keys. */
   id: string;
   /** Human label for the accessible description + legend. */
   label: string;
@@ -46,7 +46,7 @@ export interface ReferenceLineSpec {
 export interface TimeSeriesChartProps {
   /**
    * The focal series (p50): drawn as a filled area + solid line using the
-   * aurora gradient. This is the single "eye-candy" series per the spec.
+   * flat cobalt (chart-1) line over a 10% area tint.
    */
   primary: TimeSeries;
   /**
@@ -91,7 +91,7 @@ const toneVar: Record<NonNullable<ReferenceLineSpec["tone"]>, string> = {
 };
 
 /**
- * Honest time-series chart: a p50 aurora-gradient area + line layered under an
+ * Honest time-series chart: a p50 flat-tint area + line layered under an
  * optional dashed p95 envelope, with low-contrast gridlines, an optional shaded
  * healthy band and a dashed SLO reference line. Token-driven, light/dark, and
  * responsive in width: the geometry is projected into the container's REAL
@@ -105,7 +105,7 @@ const toneVar: Record<NonNullable<ReferenceLineSpec["tone"]>, string> = {
  *
  * Drawn from `reviews/design/pro-console` (p50/p95 layering, dashed SLO line,
  * low-contrast grid) + `reviews/design/calm-premium` (shaded healthy band) +
- * `reviews/design/expressive`/`adaptive-saas` (aurora gradient focal series).
+ * `reviews/design/expressive`/`adaptive-saas`.
  */
 export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   primary,
@@ -120,7 +120,6 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   ariaLabel,
   className,
 }) => {
-  const gradientId = useId();
 
   // Draw at the container's real pixel width so nothing is stretched. Until
   // the first measurement lands the SVG stays unrendered (the wrapper reserves
@@ -300,17 +299,6 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
       aria-label={description}
       className="block"
     >
-      <defs>
-        <linearGradient id={`tsc-${gradientId}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="hsl(var(--aurora-2))" stopOpacity={0.42} />
-          <stop offset="55%" stopColor="hsl(var(--aurora-2))" stopOpacity={0.12} />
-          <stop offset="100%" stopColor="hsl(var(--aurora-2))" stopOpacity={0} />
-        </linearGradient>
-        <linearGradient id={`tsc-line-${gradientId}`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="hsl(var(--aurora-1))" />
-          <stop offset="100%" stopColor="hsl(var(--aurora-2))" />
-        </linearGradient>
-      </defs>
 
       {/* shaded healthy band */}
       {geom.bandTop !== null && geom.bandBottom !== null && (
@@ -376,9 +364,14 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
         </g>
       )}
 
-      {/* p50 area (focal, aurora gradient) */}
+      {/* p50 area (focal): a flat 10% tint of the series colour, no gradient */}
       {geom.areaPaths.map((d, i) => (
-        <path key={`area-${i}`} d={d} fill={`url(#tsc-${gradientId})`} />
+        <path
+          key={`area-${i}`}
+          d={d}
+          fill="hsl(var(--chart-1))"
+          fillOpacity={0.1}
+        />
       ))}
 
       {/* p95 dashed envelope (no fill) */}
@@ -387,7 +380,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
           key={`sec-${i}`}
           points={points}
           fill="none"
-          stroke="hsl(var(--aurora-3))"
+          stroke="hsl(var(--muted-ink))"
           strokeWidth={2}
           strokeOpacity={0.75}
           strokeDasharray="2 4"
@@ -402,7 +395,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
           key={`pri-${i}`}
           points={points}
           fill="none"
-          stroke={`url(#tsc-line-${gradientId})`}
+          stroke="hsl(var(--chart-1))"
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -426,7 +419,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
             cx={hoverMarker.cx}
             cy={hoverMarker.cy}
             r={3.5}
-            fill="hsl(var(--aurora-2))"
+            fill="hsl(var(--chart-1))"
             stroke="hsl(var(--background))"
             strokeWidth={1.5}
           />

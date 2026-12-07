@@ -18,13 +18,13 @@ describe("severityTone", () => {
     expect(severityStripeClass("minor")).not.toContain("bg-status-unknown");
   });
 
-  it("uses the blue info hue for minor pills and stripes", () => {
-    expect(severityPillClass("minor")).toBe("bg-status-info/10 text-status-info");
-    expect(severityStripeClass("minor")).toBe("bg-status-info");
+  it("renders minor as neutral (muted text, neutral rule, no hue)", () => {
+    expect(severityPillClass("minor")).toBe("text-muted-foreground");
+    expect(severityStripeClass("minor")).toBe("bg-border");
   });
 
-  it("falls back to the grey unknown tone for unrecognized severities", () => {
+  it("falls back to the unknown tone for unrecognized severities (neutral rule)", () => {
     expect(severityTone("weird")).toBe("unknown");
-    expect(severityStripeClass("weird")).toBe("bg-status-unknown");
+    expect(severityStripeClass("weird")).toBe("bg-border");
   });
 });

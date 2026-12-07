@@ -1,4 +1,5 @@
 import type React from "react";
+import type { StatusKind } from "@checkstack/common";
 
 /**
  * A type-safe slot definition that can be exported from plugin common packages.
@@ -83,6 +84,27 @@ export interface DashboardSectionMetadata {
  * filler, `/` keeps rendering the sections in priority order.
  */
 export const HomePageSlot = createSlot("core.home-page");
+
+/**
+ * Context for {@link AppStatusSlot}: a filler reports the worst status it
+ * knows about (or `undefined` when it has nothing to say / cannot see
+ * anything), keyed by its own source id so several fillers can contribute.
+ */
+export interface AppStatusSlotContext {
+  reportStatus: (sourceId: string, status?: StatusKind) => void;
+}
+
+/**
+ * Headless slot mounted ONCE by the app shell. Domain plugins fill it with a
+ * component that renders nothing and reports "the worst status across what
+ * this user can see"; the shell combines the reports with `worstStatus` and
+ * drives the live favicon from them. The shell stays ignorant of which
+ * domains contribute (dependency direction: the platform defines the slot,
+ * the owning plugin supplies the data).
+ */
+export const AppStatusSlot = createSlot<AppStatusSlotContext>(
+  "core.layout.app-status",
+);
 
 export const NavbarLeftSlot = createSlot("core.layout.navbar.left");
 export const NavbarCenterSlot = createSlot("core.layout.navbar.center");

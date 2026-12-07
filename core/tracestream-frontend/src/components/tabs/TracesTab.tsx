@@ -20,7 +20,7 @@ import {
   formatNumber,
   type DateRange,
 } from "@checkstack/ui";
-import { CircleAlert, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import {
   TracestreamApi,
   type TraceStatusFilter,
@@ -419,7 +419,7 @@ function TraceSummaryRow({
             {trace.rootSpanName ?? "unknown"}
           </span>
           {trace.hasError && (
-            <StatusBadge tone="error" icon={CircleAlert} label="Error" />
+            <StatusBadge status="down" label="Error" />
           )}
         </div>
         <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">

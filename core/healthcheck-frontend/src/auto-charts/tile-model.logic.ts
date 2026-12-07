@@ -13,6 +13,8 @@ import type {
   SeriesPoint,
 } from "@checkstack/ui";
 import { computeDelta, deltaSentiment } from "@checkstack/ui";
+import type { HeartbeatBucket } from "@checkstack/ui";
+import type { StatusKind, StatusOrNeutral } from "@checkstack/common";
 import type { AnomalyBaselineDto } from "@checkstack/anomaly-common";
 import { readAssertionStats } from "@checkstack/healthcheck-common";
 import type { ChartField } from "./schema-parser";
@@ -209,6 +211,36 @@ function numberTile({
     series: points,
     delta,
   };
+}
+
+const TILE_TONE_KIND: Record<TileTone, StatusOrNeutral> = {
+  ok: "up",
+  warn: "degraded",
+  down: "down",
+  unknown: "nodata",
+  default: "neutral",
+};
+
+/** Map a tile tone onto the Porcelain status model. */
+export function tileToneToKind(tone: TileTone): StatusOrNeutral {
+  return TILE_TONE_KIND[tone];
+}
+
+const RIBBON_KIND: Record<RibbonCell["status"], StatusKind> = {
+  ok: "up",
+  warn: "degraded",
+  down: "down",
+  unknown: "nodata",
+};
+
+/** Boolean-history cells as heartbeat buckets (status as tick height). */
+export function ribbonCellsToBuckets(
+  cells: ReadonlyArray<RibbonCell>,
+): HeartbeatBucket[] {
+  return cells.map((cell) => ({
+    status: RIBBON_KIND[cell.status],
+    label: cell.label,
+  }));
 }
 
 /** Gauge tone: thresholds honoring the metric's good direction. */

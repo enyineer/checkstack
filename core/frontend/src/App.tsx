@@ -49,17 +49,15 @@ import {
   AccessDenied,
   NotFound,
   ToastProvider,
-  AmbientBackground,
   PerformanceProvider,
-  usePerformance,
   ThemeProvider,
   DensityProvider,
-  cn,
   Alert,
   AlertContent,
   AlertDescription,
   AlertIcon,
   AlertTitle,
+  AppMark,
   Button,
 } from "@checkstack/ui";
 import { SignalProvider } from "@checkstack/signal-frontend";
@@ -72,6 +70,7 @@ import {
 import { Sidebar } from "./components/Sidebar";
 import { LegacyRedirectRoute } from "./components/LegacyRedirectRoute";
 import { uniqueRedirectRules } from "./components/legacy-redirect.logic";
+import { WorstStatusFavicon } from "./shell/WorstStatusFavicon";
 import { InstanceNamespaceBanner } from "./components/InstanceNamespaceBanner";
 import { PageSkeleton, ShellSkeleton } from "./components/AppSkeletons";
 import { usePluginLifecycle } from "./hooks/usePluginLifecycle";
@@ -305,22 +304,17 @@ function routeElement(
  * so they show none of this.
  */
 function AppShellLayout() {
-  const { isLowPower } = usePerformance();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
     <>
       <GlobalShortcuts />
-      <AmbientBackground className="text-foreground font-sans">
+      <WorstStatusFavicon />
+      <div className="bg-background text-foreground font-sans">
         <div className="flex flex-col h-screen overflow-hidden">
           <InstanceNamespaceBanner />
           <AnnouncementBanner />
-          <header
-            className={cn(
-              "shrink-0 p-4 shadow-sm border-b border-border z-40 relative",
-              isLowPower ? "bg-surface-2" : "bg-surface-2/80 backdrop-blur-sm",
-            )}
-          >
+          <header className="shrink-0 p-4 border-b border-border z-40 relative bg-surface">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-4 md:gap-8 flex-shrink-0">
                 <button
@@ -332,11 +326,11 @@ function AppShellLayout() {
                   <Menu className="h-5 w-5" />
                 </button>
                 <Link to="/" className="flex items-center gap-2">
-                  <img src="/favicon.svg" alt="Checkstack" className="w-7 h-7" />
+                  <AppMark size={24} title="Checkstack" />
                   {/* The wordmark is dropped below `sm`: it fits, but it is the
                       widest low-value element in the bar, and the logo already
                       anchors the home link. */}
-                  <h1 className="hidden text-lg font-bold text-primary sm:block sm:text-xl">
+                  <h1 className="hidden text-lg font-bold text-foreground sm:block">
                     Checkstack
                   </h1>
                 </Link>
@@ -371,7 +365,7 @@ function AppShellLayout() {
             </main>
           </div>
         </div>
-      </AmbientBackground>
+      </div>
     </>
   );
 }

@@ -77,3 +77,4 @@ export {
   type SatelliteResource,
 } from "./notifications";
 export * from "./ai-projections";
+export * from "./status-kind";
