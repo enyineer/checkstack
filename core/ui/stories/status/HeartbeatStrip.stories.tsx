@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import type { StatusKind } from "@checkstack/common";
 import {
+  HeartbeatAxis,
   HeartbeatStrip,
   type HeartbeatBucket,
 } from "../../src/components/status/HeartbeatStrip";
@@ -72,6 +73,23 @@ export const CompactRow: Story = {
   render: (args) => (
     <div className="w-[88px]">
       <HeartbeatStrip {...args} />
+    </div>
+  ),
+};
+
+/** Axis row on its own: labels positioned along the strip, 0 = oldest, 1 = now. */
+export const AxisOnly: Story = {
+  args: { ariaLabel: "24 h", buckets: day({ overrides: {} }) },
+  render: (args) => (
+    <div className="w-[480px]">
+      <HeartbeatStrip {...args} />
+      <HeartbeatAxis
+        ticks={[
+          { at: 0, label: "24 h ago" },
+          { at: 0.5, label: "12 h" },
+          { at: 1, label: "now" },
+        ]}
+      />
     </div>
   ),
 };

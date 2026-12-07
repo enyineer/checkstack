@@ -20,7 +20,6 @@
     "SelectScrollUpButton": "internal part: rendered by SelectContent",
     "SelectSeparator": "internal part: Select sub-part, shown in Select.stories.tsx",
     "SheetOverlay": "internal part: rendered by SheetContent, shown in Sheet.stories.tsx",
-    "StatusBadge": "baseline gap: replaced by the Porcelain StatusBadge (plan D8), which ships with its own story",
     "SystemMultiSelect": "baseline gap: needs a story with a mocked catalog API",
     "TableFooter": "baseline gap: Table sub-part, add it to Table.stories.tsx",
     "TemplateInput": "baseline gap: needs a story",
