@@ -132,7 +132,20 @@ interface ConnectionStoreDeps {
 export type ConnectionStoreWithMigration = ConnectionStore & {
   /** Consolidate legacy inline credentials onto the secrets platform. */
   runCredentialMigration(): Promise<void>;
+  /**
+   * Every connection with its RAW stored config (secret templates intact,
+   * never resolved). Internal: used to report `${{ secrets.NAME }}`
+   * references to the secrets platform. Not on the public interface.
+   */
+  listRawConnectionConfigs(): Promise<RawConnectionConfig[]>;
 };
+
+export interface RawConnectionConfig {
+  id: string;
+  providerId: string;
+  name: string;
+  config: Record<string, unknown>;
+}
 
 export function createConnectionStore(
   deps: ConnectionStoreDeps
@@ -592,6 +605,27 @@ export function createConnectionStore(
     // Not part of the public ConnectionStore interface (so callers are
     // unchanged) — invoked once from afterPluginsReady to consolidate any
     // legacy inline credentials onto the secrets platform.
+    async listRawConnectionConfigs() {
+      const out: RawConnectionConfig[] = [];
+      for (const provider of providerRegistry.getProviders()) {
+        const ids = await getConnectionIndex(provider.qualifiedId);
+        for (const connectionId of ids) {
+          const [metadata, config] = await Promise.all([
+            getConnectionMetadata(provider.qualifiedId, connectionId),
+            getConnectionConfigRaw(provider.qualifiedId, connectionId),
+          ]);
+          if (!metadata || !config) continue;
+          out.push({
+            id: connectionId,
+            providerId: provider.qualifiedId,
+            name: metadata.name,
+            config,
+          });
+        }
+      }
+      return out;
+    },
+
     async runCredentialMigration() {
       if (!credentials) return;
       await migrateConnectionCredentials({

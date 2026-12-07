@@ -1,5 +1,25 @@
 export { pluginMetadata } from "./plugin-metadata";
-export { secretsAccess, secretsAccessRules } from "./access";
+export {
+  secretsAccess,
+  secretsAccessRules,
+  secretsResourceTypes,
+} from "./access";
+export {
+  MAX_ROTATE_EVERY_DAYS,
+  ROTATION_DUE_FRACTION,
+  rotateEveryDaysSchema,
+  secretRotationStatusSchema,
+  computeSecretRotation,
+  type SecretRotationStatus,
+} from "./rotation";
+export {
+  secretReferenceSchema,
+  secretUsageSchema,
+  countSecretReferences,
+  type SecretReference,
+  type SecretUsage,
+} from "./usage";
+export { secretsSettingsPage } from "./settings";
 export { secretsRoutes } from "./routes";
 export {
   SECRET_NAME_REGEX,
@@ -22,7 +42,12 @@ export {
   toSecretTemplate,
   type SecretEnvMapping,
 } from "./env-mapping";
-export { secretMetadataSchema, type SecretMetadata } from "./metadata";
+export {
+  secretMetadataSchema,
+  secretListItemSchema,
+  type SecretMetadata,
+  type SecretListItem,
+} from "./metadata";
 export {
   vaultAuthMethodSchema,
   vaultConfigMetaSchema,

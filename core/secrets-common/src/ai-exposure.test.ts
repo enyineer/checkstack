@@ -13,8 +13,14 @@ const procedures: ProcedureMap = secretsContract;
 const EXPECTED_EFFECTS: Record<string, "read" | "mutate" | "destructive"> = {
   "listSecrets": "read",
   "listSecretNames": "read",
+  "getSecretUsage": "read",
+  "createSecret": "mutate",
   "setSecret": "mutate",
+  "updateSecretPolicy": "mutate",
+  "markSecretRotated": "mutate",
   "deleteSecret": "destructive",
+  "getBackendConfig": "read",
+  "setBackendConfig": "mutate",
   "testBackend": "read"
 };
 const EXPECTED_EXCLUDED: string[] = [];

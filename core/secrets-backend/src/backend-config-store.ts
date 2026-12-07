@@ -32,6 +32,19 @@ export const storedBackendConfigSchema = z.object({
       credential: configString({ "x-secret": true }).optional(),
     })
     .optional(),
+  /**
+   * Most recent `testBackend` result (status only, never a value). Optional,
+   * so existing v1 rows stay valid without a config migration.
+   */
+  lastCheck: z
+    .object({
+      backend: z.string(),
+      ok: z.boolean(),
+      /** ISO timestamp. */
+      checkedAt: z.string(),
+      message: z.string().optional(),
+    })
+    .optional(),
 });
 
 export type StoredBackendConfig = z.infer<typeof storedBackendConfigSchema>;

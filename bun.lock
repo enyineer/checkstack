@@ -396,6 +396,7 @@
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/script-packages-backend": "workspace:*",
         "@checkstack/sdk": "workspace:*",
+        "@checkstack/secrets-backend": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/template-engine": "workspace:*",
@@ -409,7 +410,6 @@
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/integration-backend": "workspace:*",
         "@checkstack/scripts": "workspace:*",
-        "@checkstack/secrets-backend": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/node": "^26.2.0",
@@ -2252,6 +2252,7 @@
       "name": "@checkstack/secrets-backend",
       "version": "0.3.18",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",

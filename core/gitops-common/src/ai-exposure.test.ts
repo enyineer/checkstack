@@ -17,7 +17,14 @@ const EXPECTED_EFFECTS: Record<string, "read" | "mutate" | "destructive"> = {
   "triggerSync": "mutate",
   "confirmOrphanDeletion": "destructive"
 };
-const EXPECTED_EXCLUDED: string[] = [];
+// The deprecated secret proxies: agents use the secrets.* tools instead.
+const EXPECTED_EXCLUDED: string[] = [
+  "listSecrets",
+  "createSecret",
+  "rotateSecret",
+  "deleteSecret",
+  "getSecretUsage",
+];
 
 const exposableKeys = Object.keys(procedures).filter((key) =>
   isAiExposureRequired({ userType: procedures[key]["~orpc"].meta.userType }),

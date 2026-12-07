@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { rotateEveryDaysSchema, secretRotationStatusSchema } from "./rotation";
 
 /**
  * Public metadata for a secret. NEVER carries the value — only the name,
@@ -19,3 +20,18 @@ export const secretMetadataSchema = z.object({
 });
 
 export type SecretMetadata = z.infer<typeof secretMetadataSchema>;
+
+/**
+ * A secret as listed to users: its metadata plus Checkstack's rotation policy
+ * and state. `rotatedAt` is Checkstack's own record (see `./rotation.ts`), so
+ * for a read-through backend (Vault) it reflects rotations recorded in
+ * Checkstack, not changes made directly in the external store.
+ */
+export const secretListItemSchema = secretMetadataSchema.extend({
+  rotateEveryDays: rotateEveryDaysSchema,
+  rotatedAt: z.date().nullable(),
+  rotationStatus: secretRotationStatusSchema,
+  nextRotationAt: z.date().nullable(),
+});
+
+export type SecretListItem = z.infer<typeof secretListItemSchema>;

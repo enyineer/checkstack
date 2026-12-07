@@ -6,13 +6,23 @@ import {
 import {
   pluginMetadata,
   secretsAccessRules,
-  secretsAccess,
-  secretsRoutes,
   secretsContract,
+  secretsResourceTypes,
+  secretsSettingsPage,
 } from "@checkstack/secrets-common";
-import type { PluginMetadata } from "@checkstack/common";
-import { resolveRoute } from "@checkstack/common";
+import { AuthApi } from "@checkstack/auth-common";
+import { extractErrorMessage, type PluginMetadata } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
+import * as schema from "./schema";
+import {
+  createSecretPolicyStore,
+} from "./policy-store";
+import {
+  createSecretReferenceRegistry,
+  secretReferenceExtensionPoint,
+  type SecretReferenceContributor,
+} from "./secret-reference";
+import type { SecretWriteLifecycle } from "./admin-service";
 import {
   secretBackendExtensionPoint,
   type SecretBackend,
@@ -82,6 +92,8 @@ export default createBackendPlugin({
     // queryable current state, so they are scale-safe (mirrors
     // healthcheck-backend's `storedEmitHook`).
     let configStore: BackendConfigStore | undefined;
+    let lifecycle: SecretWriteLifecycle | undefined;
+    const referenceRegistry = createSecretReferenceRegistry();
     let emitChangedSink:
       | ((input: {
           name: string;
@@ -90,6 +102,18 @@ export default createBackendPlugin({
       | undefined;
 
     env.registerAccessRules(secretsAccessRules);
+
+    // Owning plugins (health checks, automations, integrations, GitOps,
+    // telemetry) report where they reference secrets; buffered behind the
+    // extension point so load order does not matter.
+    env.registerExtensionPoint(secretReferenceExtensionPoint, {
+      contribute: (
+        contributor: SecretReferenceContributor,
+        _metadata: PluginMetadata,
+      ) => {
+        referenceRegistry.contribute(contributor);
+      },
+    });
 
     env.registerExtensionPoint(secretBackendExtensionPoint, {
       registerSecretBackend: (
@@ -155,6 +179,7 @@ export default createBackendPlugin({
     const adminService = createSecretAdminService({
       getActiveBackend,
       onChanged: emitChanged,
+      getLifecycle: () => lifecycle,
       // No logger in the register() phase; the short-secret warning is
       // surfaced on the user-facing setSecret RPC (router, which has one).
     });
@@ -168,16 +193,67 @@ export default createBackendPlugin({
     env.registerService(internalSecretsRef, internalSecrets);
 
     env.registerInit({
+      schema,
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
+        rpcClient: coreServices.rpcClient,
         config: coreServices.config,
+        resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
-      init: async ({ logger, rpc, config }) => {
+      init: async ({
+        logger,
+        rpc,
+        rpcClient,
+        config,
+        database,
+        resourceResolverRegistry,
+      }) => {
         logger.debug("🔐 Initializing Secrets Backend...");
 
-        configStore = createBackendConfigStore({
-          config,
+        const resolvedConfigStore = createBackendConfigStore({ config });
+        configStore = resolvedConfigStore;
+        const resolvedPolicyStore = createSecretPolicyStore({ db: database });
+
+        // Every write (central UI, agent, gitops proxy) stamps Checkstack's
+        // rotation record; every delete drops the policy row and the secret's
+        // team grants, so a later secret with the same NAME never inherits a
+        // stale owner.
+        lifecycle = {
+          afterSet: async ({ name }) => {
+            await resolvedPolicyStore.recordRotation({ name, at: new Date() });
+          },
+          afterDelete: async ({ name }) => {
+            await resolvedPolicyStore.delete({ name });
+            try {
+              await rpcClient.forPlugin(AuthApi).deleteObjectRelations({
+                objectType: secretsResourceTypes.secret,
+                objectId: name,
+              });
+            } catch (error) {
+              logger.warn(
+                `Failed to delete team grants of secret "${name}": ${extractErrorMessage(error)}`,
+              );
+            }
+          },
+        };
+
+        // Team grants are stored as opaque secrets.secret:<name> rows; let the
+        // Teams admin UI render and search them by name.
+        resourceResolverRegistry.register(secretsResourceTypes.secret, {
+          resolveNames: async (ids) => {
+            const all = await adminService.list();
+            const names = new Set(all.map((m) => m.name));
+            return new Map(ids.filter((id) => names.has(id)).map((id) => [id, id]));
+          },
+          search: async (query, limit) => {
+            const q = query.toLowerCase();
+            const all = await adminService.list();
+            return all
+              .filter((m) => m.name.toLowerCase().includes(q))
+              .slice(0, limit)
+              .map((m) => ({ id: m.name, name: m.name }));
+          },
         });
 
         const router = createSecretsRouter({
@@ -186,24 +262,29 @@ export default createBackendPlugin({
           setActiveBackendId,
           emitChanged,
           logger,
+          policyStore: resolvedPolicyStore,
+          lifecycle,
+          listReferenceContributors: () => referenceRegistry.list(),
+          lastCheckStore: {
+            load: async () => {
+              const stored = await resolvedConfigStore.loadRedacted();
+              return stored?.lastCheck;
+            },
+            save: async (lastCheck) => {
+              const current = (await resolvedConfigStore.load()) ?? {
+                activeBackend: await getActiveBackendId(),
+              };
+              await resolvedConfigStore.save({ ...current, lastCheck });
+            },
+          },
         });
         rpc.registerRouter(router, secretsContract);
 
-        // Register the "Secrets" navigation command in the command palette so
-        // the sidebar destination is reachable from Cmd+K. Gated on manage,
-        // mirroring the nav entry (the page is the admin settings view).
+        // Settings > Organization > Secrets: palette results + the
+        // `command.findSettings` agent tool, gated by the descriptor's gates.
         registerSearchProvider({
           pluginMetadata,
-          commands: [
-            {
-              id: "home",
-              title: "Secrets",
-              subtitle: "Create, rotate, and delete secrets",
-              iconName: "KeyRound",
-              route: resolveRoute(secretsRoutes.routes.home),
-              requiredAccessRules: [secretsAccess.secret.manage],
-            },
-          ],
+          settings: { pages: [secretsSettingsPage] },
         });
 
         logger.debug("✅ Secrets Backend initialized.");
@@ -221,6 +302,14 @@ export default createBackendPlugin({
 
 // ─── Public surface ──────────────────────────────────────────────────────
 
+export {
+  secretReferenceExtensionPoint,
+  aggregateSecretUsage,
+  type SecretReferenceContributor,
+  type SecretReferenceCandidate,
+  type SecretReferenceExtensionPoint,
+} from "./secret-reference";
+export { collectSecretReferenceCandidates } from "./reference-candidates";
 export {
   secretBackendExtensionPoint,
   type SecretBackend,
