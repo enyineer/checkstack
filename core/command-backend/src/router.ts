@@ -12,6 +12,13 @@ import {
   type SearchResult,
 } from "@checkstack/command-common";
 import { getSearchProviders } from "./registry";
+import {
+  collectGateResourceTypes,
+  findVisibleSettings,
+  getResolvedSettingsPages,
+  settingsSearchResults,
+} from "./settings-registry";
+import type { SettingsPrincipal } from "@checkstack/common";
 import { createFilterAccessibleIds } from "./search-access";
 
 /**
@@ -60,11 +67,6 @@ async function resolveManageableTypes({
   items: SearchResult[];
   logger: Logger;
 }): Promise<Set<string>> {
-  const user = context.user;
-  if (!user || (user.type !== "user" && user.type !== "application")) {
-    return new Set();
-  }
-
   const declared = new Set<string>();
   for (const item of items) {
     const capability = item.manageCapability;
@@ -72,10 +74,30 @@ async function resolveManageableTypes({
     declared.add(capability.objectType);
     if (capability.parentType) declared.add(capability.parentType);
   }
-  if (declared.size === 0) return new Set();
+  return probeTeamGrantTypes({ context, types: declared, logger });
+}
+
+/**
+ * Which of `types` the caller can create or manage through a TEAM grant.
+ * Probes only the given (distinct, few) types. Fails CLOSED per type.
+ */
+async function probeTeamGrantTypes({
+  context,
+  types,
+  logger,
+}: {
+  context: RpcContext;
+  types: ReadonlySet<string>;
+  logger: Logger;
+}): Promise<Set<string>> {
+  const user = context.user;
+  if (!user || (user.type !== "user" && user.type !== "application")) {
+    return new Set();
+  }
+  if (types.size === 0) return new Set();
 
   const granted = await Promise.all(
-    [...declared].map(async (objectType) => {
+    [...types].map(async (objectType) => {
       try {
         const { hasGrant } = await context.auth.hasAnyTypeGrant({
           userId: user.id,
@@ -95,6 +117,35 @@ async function resolveManageableTypes({
   );
 
   return new Set(granted.filter((t): t is string => t !== null));
+}
+
+/**
+ * The settings-gate principal for the caller: access rules, team membership
+ * and the team-grant types the registered settings gates depend on.
+ */
+async function resolveSettingsPrincipal({
+  context,
+  logger,
+}: {
+  context: RpcContext;
+  logger: Logger;
+}): Promise<SettingsPrincipal> {
+  const user = context.user;
+  const isHuman = user?.type === "user" || user?.type === "application";
+  const teamCount =
+    user && (user.type === "user" || user.type === "application")
+      ? (user.teamIds?.length ?? 0)
+      : 0;
+  return {
+    isAuthenticated: isHuman,
+    accessRules: getUserAccessRules(context),
+    isInAnyTeam: teamCount > 0,
+    manageableTypes: await probeTeamGrantTypes({
+      context,
+      types: collectGateResourceTypes({ pages: getResolvedSettingsPages() }),
+      logger,
+    }),
+  };
 }
 
 export const createCommandRouter = ({ logger }: { logger: Logger }) => {
@@ -132,6 +183,24 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
         }
       })
     );
+
+    // Settings pages/sections/fields the caller can open (gate-filtered here,
+    // so they carry no requiredAccessRules). Skipped for an empty query: the
+    // palette's empty state lists commands, not every settings page.
+    if (query.length > 0) {
+      try {
+        const principal = await resolveSettingsPrincipal({ context, logger });
+        providerResults.push(
+          settingsSearchResults({
+            pages: getResolvedSettingsPages(),
+            principal,
+            query,
+          }),
+        );
+      } catch (error) {
+        logger.error(`Settings search failed: ${extractErrorMessage(error)}`);
+      }
+    }
 
     // Flatten, then filter by the global rules OR a team grant on a declared
     // manageCapability type (so team-scoped users keep their commands).
@@ -187,9 +256,27 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
     return filterByAccessRules(allCommands, userAccessRules, manageableTypes);
   });
 
+  /**
+   * Agent-facing settings discovery: the settings pages the caller can open,
+   * ranked by an optional query, with deep links and per-section AI tools.
+   */
+  const findSettings = os.findSettings.handler(async ({ input, context }) => {
+    const principal = await resolveSettingsPrincipal({ context, logger });
+    return {
+      pages: findVisibleSettings({
+        pages: getResolvedSettingsPages(),
+        principal,
+        query: input?.query,
+        group: input?.group,
+        limit: input?.limit,
+      }),
+    };
+  });
+
   return os.router({
     search,
     getCommands,
+    findSettings,
   });
 };
 

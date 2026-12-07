@@ -21,6 +21,12 @@ export {
   type RegisterSearchProviderOptions,
 } from "./registry";
 export {
+  getResolvedSettingsPages,
+  findVisibleSettings,
+  settingsSearchResults,
+  collectGateResourceTypes,
+} from "./settings-registry";
+export {
   createFilterAccessibleIds,
   type FilterAccessibleIds,
 } from "./search-access";

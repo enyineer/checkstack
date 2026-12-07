@@ -3,6 +3,7 @@ import {
   createClientDefinition,
   definePluginMetadata,
   proc,
+  settingsGroupSchema,
 } from "@checkstack/common";
 
 // =============================================================================
@@ -22,7 +23,11 @@ export const pluginMetadata = definePluginMetadata({
  */
 export const SearchResultSchema = z.object({
   id: z.string(),
-  type: z.enum(["entity", "command"]),
+  /**
+   * `entity` (a system, incident, ...), `command` (an action or destination)
+   * or `setting` (a settings page, section or field; `route` is its deep link).
+   */
+  type: z.enum(["entity", "command", "setting"]),
   title: z.string(),
   subtitle: z.string().optional(),
   /** Icon name (resolved by frontend) */
@@ -77,6 +82,35 @@ export const CommandSchema = z.object({
 
 export type Command = z.infer<typeof CommandSchema>;
 
+/** One section of a settings page as returned by `findSettings`. */
+export const FoundSettingsSectionSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  description: z.string().optional(),
+  /** Deep link: `/settings/<page>/<section>`. */
+  path: z.string(),
+  /** Searchable field labels of the section. */
+  fields: z.array(z.string()),
+  /** AI tools (`<pluginId>.<procedure>`) that read or change this section. */
+  tools: z.array(z.string()),
+});
+
+/** A settings page the caller may open, as returned by `findSettings`. */
+export const FoundSettingsPageSchema = z.object({
+  id: z.string(),
+  group: settingsGroupSchema,
+  label: z.string(),
+  description: z.string(),
+  /** Deep link: `/settings/<page>`. */
+  path: z.string(),
+  /** `Settings / <Group> / <Page>`. */
+  breadcrumb: z.string(),
+  /** Visible sections only (sections the caller cannot open are omitted). */
+  sections: z.array(FoundSettingsSectionSchema),
+});
+
+export type FoundSettingsPage = z.infer<typeof FoundSettingsPageSchema>;
+
 // =============================================================================
 // RPC CONTRACT
 // =============================================================================
@@ -107,6 +141,33 @@ export const commandContract = {
     userType: "public",
     access: [],
   }).output(z.array(SearchResultSchema)),
+
+  /**
+   * Find where a setting lives. Lists the settings pages (and their sections)
+   * the CALLER can open on this instance, optionally narrowed by a free-text
+   * query and a group, with deep links and the AI tools that change each
+   * section. Gate-filtered with the same rules the settings UI applies.
+   */
+  findSettings: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Find where a setting lives in Settings (profile, notifications, appearance, API tokens, teams and access, sign-in, secrets, integrations, GitOps, telemetry sources, queue and cache, script packages, satellites, plugins) and which tools change it. Pass a query like 'rotation' or 'retention'; returns deep links you can give the user plus the tool names for each section. Only lists what the caller can open.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [],
+  })
+    .input(
+      z
+        .object({
+          query: z.string().max(200).optional(),
+          group: settingsGroupSchema.optional(),
+          limit: z.number().int().min(1).max(50).optional(),
+        })
+        .optional(),
+    )
+    .output(z.object({ pages: z.array(FoundSettingsPageSchema) })),
 };
 
 export type CommandContract = typeof commandContract;
