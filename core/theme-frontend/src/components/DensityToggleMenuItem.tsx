@@ -1,17 +1,17 @@
 import { Rows2, Rows3 } from "lucide-react";
-import { Toggle, useDensity } from "@checkstack/ui";
+import { Toggle } from "@checkstack/ui";
+import { useUiPreferences } from "../hooks/useUiPreferences";
 
 /**
  * Density toggle menu item for the UserMenu.
  *
  * Flips the adaptive component tree between `comfortable` (default, big
  * legible numbers and generous hit targets) and `compact` (~30% more rows
- * per screen for power users / wall displays). The preference is persisted
- * to localStorage by {@link DensityProvider}, so no backend round-trip is
- * needed - mirrors the performance toggle.
+ * per screen for power users / wall displays). Saved to the server for
+ * signed-in users and cached in localStorage (see {@link useUiPreferences}).
  */
 export const DensityToggleMenuItem = () => {
-  const { density, toggleDensity } = useDensity();
+  const { density, setDensity } = useUiPreferences();
   const isCompact = density === "compact";
 
   return (
@@ -32,7 +32,9 @@ export const DensityToggleMenuItem = () => {
       <div className="ml-2 shrink-0 flex items-center">
         <Toggle
           checked={isCompact}
-          onCheckedChange={toggleDensity}
+          onCheckedChange={(checked) =>
+            setDensity(checked ? "compact" : "comfortable")
+          }
           aria-label="Toggle compact density"
         />
       </div>

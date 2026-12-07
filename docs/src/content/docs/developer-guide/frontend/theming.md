@@ -389,6 +389,44 @@ Theme preferences are automatically persisted to the backend via the `theme-back
 3. The preference is stored in the user's profile
 4. The preference syncs across devices and browser sessions
 
+### Interface preferences: density and reduce motion
+
+Layout density and "Reduce motion" are per-user interface preferences served
+by the theme plugin alongside the theme:
+
+```ts
+// @checkstack/theme-common
+getUiPreferences(): { density: "comfortable" | "compact"; reduceMotion: boolean; saved: boolean }
+setUiPreferences(input: Partial<{ density: "comfortable" | "compact"; reduceMotion: boolean }>)
+```
+
+Both are stored per user in Postgres (`user_theme_preference`), so every pod
+and every device returns the same answer. In the browser:
+
+- `DensityProvider` (`useDensity()`) and `PerformanceProvider`
+  (`usePerformance()`) hold the current values and cache them in
+  localStorage (`checkstack-ui-density`, `checkstack-low-power`) so the first
+  paint has no flash. The cache is never the source of truth for a signed-in
+  user.
+- `theme-frontend`'s headless `UiPreferencesSynchronizer` loads the server
+  values once per sign-in and applies them. On the first load after the
+  preferences moved to the server it imports this browser's cached values
+  once, so existing choices carry over.
+- Change a preference with the `useUiPreferences()` hook from
+  `@checkstack/theme-frontend`. It applies the change locally at once and saves
+  it to the server for signed-in users (anonymous visitors keep the cached
+  value only).
+
+```tsx
+import { useUiPreferences } from "@checkstack/theme-frontend";
+
+const { density, reduceMotion, setDensity, setReduceMotion } = useUiPreferences();
+```
+
+`usePerformance().isLowPower` is true when `reduceMotion` is on OR the
+operating system reports `prefers-reduced-motion: reduce`. See
+[Performance degradation](/checkstack/developer-guide/frontend/performance/).
+
 ## Testing Dark Mode
 
 Always verify your components in both light and dark modes:

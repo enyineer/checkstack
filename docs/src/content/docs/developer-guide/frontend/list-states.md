@@ -66,10 +66,9 @@ if (error) {
 ## `Skeleton`
 
 Pulsing placeholder block for loading states. Honours
-`usePerformance().isLowPower`: when low-power mode is active the pulse
-animation is dropped and a static `bg-muted` block is rendered, so
-non-hardware-accelerated devices aren't forced through an infinite
-animation loop.
+`usePerformance().isLowPower`: when reduce motion is on (the user's
+preference or the OS setting) the pulse animation is dropped and a static
+`bg-muted` block is rendered.
 
 ```tsx
 import { Skeleton } from "@checkstack/ui";
@@ -196,7 +195,7 @@ Notes:
   `if (isError)` branch that renders `QueryErrorState` - the ladder
   pattern is for list pages, not single-record loads.
 
-## Respecting low-power mode
+## Respecting reduce motion
 
 Decorative motion and blur effects should drop to a static state when
 `usePerformance().isLowPower` is true. Use the hook directly with an
@@ -235,7 +234,7 @@ Don't wrap:
   and other Radix-driven animations are already centrally managed by
   `@checkstack/ui`. Leave them alone.
 - **Skeletons** - the `Skeleton` primitive already drops its pulse in
-  low-power mode. If you see raw `animate-pulse` on loading placeholders
+  reduce-motion mode. If you see raw `animate-pulse` on loading placeholders
   it's a candidate for migration to `Skeleton`, not for gating.
 
 For `backdrop-blur`, swap to a solid background when low-power:

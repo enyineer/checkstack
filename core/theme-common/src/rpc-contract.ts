@@ -1,6 +1,10 @@
 import { createClientDefinition, proc } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
+import {
+  GetUiPreferencesOutputSchema,
+  UiPreferencesUpdateSchema,
+} from "./ui-preferences";
 
 // Theme type - matches ThemeProvider's Theme type
 export const ThemeSchema = z.enum(["light", "dark", "system"]);
@@ -43,6 +47,34 @@ export const themeContract = {
       })
     )
     .output(z.void()),
+
+  // Get current user's interface preferences (density, reduce motion)
+  // User-only - each user reads their own preferences
+  getUiPreferences: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the current user's interface preferences: layout density (comfortable or compact) and whether reduce motion is on (animations, blurs and transitions turned off). For dark mode or light mode use {{tool:theme.getTheme}}.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+  }).output(GetUiPreferencesOutputSchema),
+
+  // Update current user's interface preferences (partial update)
+  // User-only - each user changes their own preferences
+  setUiPreferences: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change the current user's interface preferences: switch layout density between comfortable and compact, or turn reduce motion on or off. Only the fields you pass change. For dark mode or light mode use {{tool:theme.setTheme}}.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+  })
+    .input(UiPreferencesUpdateSchema)
+    .output(GetUiPreferencesOutputSchema),
 };
 
 // Export contract type
