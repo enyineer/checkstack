@@ -199,15 +199,22 @@ export const gitopsContract = {
     .output(z.object({ success: z.boolean() })),
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // SECRET MANAGEMENT
+  // SECRET MANAGEMENT (DEPRECATED)
+  //
+  // These are proxies onto the central Secrets platform (one store). They are
+  // deprecated and will be removed in the next minor release: use the
+  // `secrets.*` procedures (`listSecrets`, `createSecret`, `setSecret`,
+  // `deleteSecret`, `getSecretUsage`), which add team ownership, rotation
+  // policy and delete-while-in-use protection. Role grants of
+  // `gitops.secret.*` were copied to `secrets.secret.*` by an auth migration.
+  // Excluded from AI so agents use the one secrets surface.
   // ═══════════════════════════════════════════════════════════════════════════
 
   /** List secret names (never values). */
   listSecrets: proc({
     ai: {
-      effect: "read",
-      description:
-        "List the secrets used by repository-managed entities (names and descriptions only, never values).",
+      exclude:
+        "Deprecated GitOps proxy of the Secrets platform; agents use secrets.listSecrets instead.",
     },
     operationType: "query",
     userType: "authenticated",
@@ -227,9 +234,8 @@ export const gitopsContract = {
   /** Create a new secret. */
   createSecret: proc({
     ai: {
-      effect: "mutate",
-      description:
-        "Create a named secret from a value the user provides. The value is stored encrypted and never returned.",
+      exclude:
+        "Deprecated GitOps proxy of the Secrets platform; agents use secrets.createSecret instead.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -247,9 +253,8 @@ export const gitopsContract = {
   /** Rotate (update) a secret's value. */
   rotateSecret: proc({
     ai: {
-      effect: "mutate",
-      description:
-        "Replace the value of an existing secret with a new value. Find ids with {{tool:gitops.listSecrets}}.",
+      exclude:
+        "Deprecated GitOps proxy of the Secrets platform; agents use secrets.setSecret instead.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -266,9 +271,8 @@ export const gitopsContract = {
   /** Delete a secret. */
   deleteSecret: proc({
     ai: {
-      effect: "destructive",
-      description:
-        "Delete a secret by id. Entities that reference it will fail to reconcile. Find ids with {{tool:gitops.listSecrets}}; see usage with {{tool:gitops.getSecretUsage}}.",
+      exclude:
+        "Deprecated GitOps proxy of the Secrets platform; agents use secrets.deleteSecret instead.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -294,9 +298,8 @@ export const gitopsContract = {
   /** Look up which entities reference a given secret. */
   getSecretUsage: proc({
     ai: {
-      effect: "read",
-      description:
-        "List the repository-managed entities (kind, name, repository, file) that reference a secret name. Check this before deleting or rotating a secret.",
+      exclude:
+        "Deprecated GitOps proxy of the Secrets platform; agents use secrets.getSecretUsage instead.",
     },
     operationType: "query",
     userType: "authenticated",

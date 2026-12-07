@@ -3,6 +3,7 @@ import {
   coreServices,
   type SafeDatabase,
 } from "@checkstack/backend-api";
+import { PLATFORM_GUIDANCE_SECTIONS } from "./platform-guidance";
 import {
   aiAccessRules,
   aiContract,
@@ -101,6 +102,10 @@ export default createBackendPlugin({
     const guidance = createGuidanceRegistry({
       resolveName: (name) => registry.resolveName(name),
     });
+    // Settings and secrets guidance (owners cannot depend on ai-backend).
+    for (const section of PLATFORM_GUIDANCE_SECTIONS) {
+      guidance.contribute(section);
+    }
 
     // System-signals contributors: each plugin that owns a kind of problem state
     // registers ONE contributor from its OWN init; the `system.issues` composite

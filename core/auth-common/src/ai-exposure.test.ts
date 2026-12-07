@@ -39,10 +39,14 @@ const EXCLUDED = [
   "revokeAllUserSessions",
   "listOAuthClients",
   "deleteOAuthClient",
+  // An agent must never mint a credential.
+  "createPersonalAccessToken",
 ];
 
 const EFFECTS: Record<string, string> = {
   getUsers: "read",
+  listPersonalAccessTokens: "read",
+  revokePersonalAccessToken: "destructive",
   getTeams: "read",
   getRoles: "read",
   listObjectRelations: "read",

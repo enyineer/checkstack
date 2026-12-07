@@ -5,7 +5,14 @@ import {
   type PluginMetadata,
   type AccessRule,
   type LucideIconName,
+  type ContributedSettingsSection,
+  type SettingsPageDescriptor,
 } from "@checkstack/common";
+import {
+  registerSettings,
+  unregisterSettingsByPluginId,
+  clearSettingsRegistry,
+} from "./settings-registry";
 
 // =============================================================================
 // TYPES
@@ -100,6 +107,19 @@ export interface RegisterSearchProviderOptions {
     /** Provider ID (will be prefixed with plugin ID) */
     id: string;
   };
+
+  /**
+   * Settings page descriptors this plugin owns (from its `*-common`, built
+   * with `defineSettingsPage`) and sections it contributes to other plugins'
+   * pages (`defineSettingsSection`). They become palette results of type
+   * `setting` and are listed by the `command.findSettings` agent tool, gated
+   * by each section's `SettingsGate` - so do NOT also register a navigation
+   * command for the same page.
+   */
+  settings?: {
+    pages?: SettingsPageDescriptor[];
+    sections?: ContributedSettingsSection[];
+  };
 }
 
 // =============================================================================
@@ -164,7 +184,15 @@ const searchProviders = new Map<string, BackendSearchProvider>();
 export function registerSearchProvider(
   options: RegisterSearchProviderOptions
 ): void {
-  const { pluginMetadata, commands, provider } = options;
+  const { pluginMetadata, commands, provider, settings } = options;
+
+  if (settings) {
+    registerSettings({
+      pluginId: pluginMetadata.pluginId,
+      pages: settings.pages,
+      sections: settings.sections,
+    });
+  }
 
   // Register commands as a search provider
   if (commands && commands.length > 0) {
@@ -273,6 +301,7 @@ export function unregisterSearchProvider(providerId: string): void {
  * @returns The number of providers removed
  */
 export function unregisterProvidersByPluginId(pluginId: string): number {
+  unregisterSettingsByPluginId(pluginId);
   let removed = 0;
   for (const [id] of searchProviders) {
     if (id.startsWith(`${pluginId}.`)) {
@@ -298,4 +327,5 @@ export function getSearchProviders(): BackendSearchProvider[] {
  */
 export function clearRegistry(): void {
   searchProviders.clear();
+  clearSettingsRegistry();
 }

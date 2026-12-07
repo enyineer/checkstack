@@ -13,6 +13,19 @@ export const authHooks = {
   }>("auth.user.deleted"),
 
   /**
+   * Audit event: a personal access token was created or revoked. Carries ids
+   * and the display prefix only, never the token or its hash.
+   */
+  personalAccessTokenChanged: createHook<{
+    action: "created" | "revoked";
+    tokenId: string;
+    userId: string;
+    name: string;
+    prefix: string;
+    expiresAt: string;
+  }>("auth.personal-access-token.changed"),
+
+  /**
    * Emitted (broadcast) after an admin changed shared auth settings
    * (strategies, registration toggle, MCP / DCR). Every auth-backend instance
    * re-reads the settings and rebuilds its in-process better-auth instance, so

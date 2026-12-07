@@ -27,10 +27,23 @@ export interface SecretAdminService {
   deleteSecret(input: { name: string }): Promise<void>;
 }
 
+/**
+ * Side effects that must follow EVERY write, whichever surface (central UI,
+ * agent, gitops proxy) made it: stamp Checkstack's rotation record, and on
+ * delete drop the secret's policy row and its team grants (so a later secret
+ * with the same name never inherits a stale owner). Resolved lazily because
+ * the stores only exist after `init`.
+ */
+export interface SecretWriteLifecycle {
+  afterSet(input: { name: string; created: boolean }): Promise<void>;
+  afterDelete(input: { name: string }): Promise<void>;
+}
+
 export function createSecretAdminService({
   getActiveBackend,
   onChanged,
   logger,
+  getLifecycle,
 }: {
   getActiveBackend: () => Promise<SecretBackend>;
   onChanged: (input: {
@@ -43,6 +56,8 @@ export function createSecretAdminService({
    * that don't pass one degrade silently.
    */
   logger?: Logger;
+  /** Write side effects (rotation record, grant cleanup). Optional in tests. */
+  getLifecycle?: () => SecretWriteLifecycle | undefined;
 }): SecretAdminService {
   return {
     async list() {
@@ -73,6 +88,7 @@ export function createSecretAdminService({
       const existing = await backend.list();
       const created = !existing.some((m) => m.name === name);
       await backend.set({ name, value, description, createdBy });
+      await getLifecycle?.()?.afterSet({ name, created });
       await onChanged({ name, change: created ? "created" : "rotated" });
       return { created };
     },
@@ -85,6 +101,7 @@ export function createSecretAdminService({
         );
       }
       await backend.delete({ name });
+      await getLifecycle?.()?.afterDelete({ name });
       await onChanged({ name, change: "deleted" });
     },
   };

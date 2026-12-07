@@ -63,7 +63,12 @@ import {
   type HealthEntityState,
 } from "./health-entity";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
-import { secretResolverRef, internalSecretsRef } from "@checkstack/secrets-backend";
+import {
+  secretResolverRef,
+  internalSecretsRef,
+  secretReferenceExtensionPoint,
+} from "@checkstack/secrets-backend";
+import { createHealthCheckSecretReferenceContributor } from "./secret-usage-contributor";
 import type { HealthCheckSecretsDeps } from "./config-secrets";
 import { backfillConfigSecrets } from "./config-secrets-backfill";
 import { createHealthCheckRouter } from "./router";
@@ -284,6 +289,12 @@ export default createBackendPlugin({
         logger.debug("🏥 Initializing Health Check Backend...");
 
         const typedDb = database as SafeDatabase<typeof schema>;
+
+        // Report `${{ secrets.NAME }}` references to the secrets platform.
+        env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
+          createHealthCheckSecretReferenceContributor({ db: typedDb }),
+          pluginMetadata,
+        );
 
         // Secrets channel for config credentials: extract-on-write /
         // redact-on-read / inflate-at-run. Shared by the router, the gitops

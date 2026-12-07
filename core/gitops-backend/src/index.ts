@@ -21,7 +21,12 @@ import type {
 import { createEntityKindRegistry } from "./kind-registry";
 import { createGitOpsRouter } from "./router";
 import { setupSyncWorker } from "./sync/sync-worker";
-import { secretResolverRef, secretAdminRef } from "@checkstack/secrets-backend";
+import {
+  secretResolverRef,
+  secretAdminRef,
+  secretReferenceExtensionPoint,
+} from "@checkstack/secrets-backend";
+import { createGitOpsSecretReferenceContributor } from "./secret-usage-contributor";
 import * as schema from "./schema";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -103,6 +108,15 @@ export default createBackendPlugin({
         logger.debug("🔄 Initializing GitOps Backend...");
 
         const db = database as SafeDatabase<typeof schema>;
+
+        // Report repository-managed entities that reference secrets to the
+        // Secrets platform's "Used by" view (secrets.getSecretUsage).
+        env
+          .getExtensionPoint(secretReferenceExtensionPoint)
+          .contribute(
+            createGitOpsSecretReferenceContributor({ getDb: () => db }),
+            pluginMetadata,
+          );
 
         const router = createGitOpsRouter({
           database: db,

@@ -300,3 +300,69 @@ A one-time, idempotent, parity-verified, REVERSIBLE migration (run in `afterPlug
 ## Migration from GitOps
 
 The legacy GitOps `secrets` table is promoted into the local backend's table without loss: a guarded, idempotent migration copies existing rows (skipping name conflicts) and leaves the gitops table in place. GitOps switches to resolving and managing secrets through the platform's service refs, so there is a single source of truth.
+
+The GitOps secret procedures (`gitops.listSecrets`, `createSecret`, `rotateSecret`, `deleteSecret`, `getSecretUsage`) are deprecated proxies. They are excluded from AI exposure; agents and new code use the `secrets.*` procedures. A one-time auth migration copies every role grant of `gitops.secret.read` / `gitops.secret.manage` to `secrets.secret.read` / `secrets.secret.manage`, so nobody loses access when the Secrets page moves to Settings > Organization > Secrets.
+
+## Team ownership
+
+`secrets.secret` is a team-scopable resource type (`secretsResourceTypes.secret`), keyed by the secret NAME. The owner team is a relation-tuple grant, not a column:
+
+| Procedure | `instanceAccess` |
+| --- | --- |
+| `createSecret` | `create: { teamIdParam: "teamId", idField: "name" }` - a create-capability grant (or the global manage rule) authorizes it and the owning team is granted on the new name |
+| `setSecret`, `updateSecretPolicy`, `markSecretRotated`, `deleteSecret` | `idParam: "name"` |
+| `listSecrets`, `listSecretNames`, `getSecretUsage`, `getBackendConfig` | `typeScoped` |
+| `setBackendConfig`, `testBackend` | `global: true` (instance-wide storage, admins only) |
+
+Deleting a secret (through the platform or a GitOps proxy) removes its relation tuples and its policy row in the admin-service write lifecycle, so no grant outlives its secret. Teams render grants by name through the `secrets.secret` resource resolver.
+
+## Rotation policy
+
+Each secret may carry `rotateEveryDays` (1 to 3650, or `null`). Checkstack stores it with `rotatedAt` in its own `secret_policy` table, never in the backend:
+
+```ts
+computeSecretRotation({ rotateEveryDays: 90, rotatedAt, now });
+// -> { status: "ok" | "due" | "overdue" | "unknown" | "none", nextRotationAt }
+```
+
+A secret is `due` inside the last 10% of its interval (at least one day) and `overdue` after it. `setSecret` records a rotation. For a read-through backend such as Vault, values change outside Checkstack, so its timestamps are not a rotation signal: the status stays `unknown` until someone records a rotation with `markSecretRotated`. A writable backend without a record falls back to the secret's `updatedAt`.
+
+## Reporting secret references
+
+The secrets platform owns `secretReferenceExtensionPoint`; every plugin that stores `${{ secrets.NAME }}` references contributes a `SecretReferenceContributor` from its own `init`. The platform imports no domain plugin. Contributors today: health checks, automations, integration connections, telemetry sources and GitOps provenance.
+
+```ts
+import {
+  collectSecretReferenceCandidates,
+  secretReferenceExtensionPoint,
+} from "@checkstack/secrets-backend";
+
+env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
+  {
+    sourceId: "automation",
+    kindLabel: "Automation",
+    // Read rule guarding the referencing objects, checked per object id.
+    access: { pluginMetadata, rule: automationAccess.read },
+    async listReferences({ secretNames }) {
+      const rows = await db
+        .select({ id: t.id, name: t.name, definition: t.definition })
+        .from(t);
+      return collectSecretReferenceCandidates({
+        objects: rows.map((r) => ({ id: r.id, name: r.name, value: r.definition })),
+        objectType: "automation.automation",
+        secretNames,
+      });
+    },
+  },
+  pluginMetadata,
+);
+```
+
+Rules for a contributor:
+
+- Read shared storage (your own Postgres tables, compute-on-read), so every pod answers the same. Do not add a pod-local cache.
+- Return EVERY reference. `aggregateSecretUsage` filters per caller: references to objects the caller may read (global rule or a team grant on the object id) are listed, the rest only add to `hiddenCounts`. A contributor cannot leak names by forgetting a check.
+- Never report platform-internal markers (inline credential refs). `collectSecretReferenceCandidates` only matches templates and bare names inside a `secretEnv` mapping, with the field path.
+- A contributor that throws is isolated and listed in `inaccessibleSources`.
+
+`deleteSecret` refuses (CONFLICT) while a secret has any visible or hidden reference, or while any source could not be checked, unless the caller passes `force: true`.

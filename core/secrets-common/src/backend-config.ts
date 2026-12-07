@@ -49,6 +49,18 @@ export const backendConfigDtoSchema = z.object({
    */
   writable: z.boolean(),
   vault: vaultConfigMetaSchema.optional(),
+  /**
+   * Result of the most recent `testBackend` run against the ACTIVE backend,
+   * persisted in shared storage so every pod reports the same "checked 2 min
+   * ago". Absent until the active backend has been tested once.
+   */
+  lastCheck: z
+    .object({
+      ok: z.boolean(),
+      checkedAt: z.coerce.date(),
+      message: z.string().optional(),
+    })
+    .optional(),
 });
 export type BackendConfigDto = z.infer<typeof backendConfigDtoSchema>;
 

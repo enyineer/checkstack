@@ -4,7 +4,12 @@ import {
   createServiceRef,
   type SafeDatabase,
 } from "@checkstack/backend-api";
-import { internalSecretsRef, secretResolverRef } from "@checkstack/secrets-backend";
+import {
+  internalSecretsRef,
+  secretResolverRef,
+  secretReferenceExtensionPoint,
+} from "@checkstack/secrets-backend";
+import { createTelemetrySecretReferenceContributor } from "./secret-usage-contributor";
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 import {
   telemetryAccessRules,
@@ -182,6 +187,12 @@ export default createBackendPlugin({
         // The runtime injects the plugin's schema-scoped db typed generically;
         // narrow it to this plugin's schema (established repo pattern).
         const db = database as SafeDatabase<typeof schema>;
+
+        // Report `${{ secrets.NAME }}` references to the secrets platform.
+        env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
+          createTelemetrySecretReferenceContributor({ db }),
+          pluginMetadata,
+        );
 
         telemetry = registerTelemetry({
           rpc,

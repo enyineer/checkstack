@@ -18,6 +18,9 @@ export function hashOAuthToken(token: string): string {
  * `OAuthAccessToken` row this branch needs. Tokens are OPAQUE (decision §11):
  * this is the result of a DB introspection, not a decoded JWT.
  */
+/** Set (true) on a principal authenticated by an OAuth access token. */
+export const OAUTH_PRINCIPAL_MARKER = "viaOAuthToken";
+
 export interface IntrospectedOAuthSession {
   /** The bound principal's user id (`OAuthAccessToken.userId`). */
   userId: string;
@@ -102,5 +105,8 @@ export function narrowedPrincipalFromSession({
   return {
     ...principal.base,
     accessRules: narrowedRules,
+    // Marks a delegated (OAuth / MCP) principal, e.g. so it cannot mint a
+    // personal access token.
+    [OAUTH_PRINCIPAL_MARKER]: true,
   };
 }

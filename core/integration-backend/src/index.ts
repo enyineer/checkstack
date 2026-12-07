@@ -26,7 +26,9 @@ import { registerSearchProvider } from "@checkstack/command-backend";
 import {
   secretResolverRef,
   internalSecretsRef,
+  secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend";
+import { createIntegrationSecretReferenceContributor } from "./secret-usage-contributor";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Service References
@@ -120,6 +122,15 @@ export default createBackendPlugin({
         // connectionSchemas are registered only by then).
         runCredentialMigration = () =>
           connectionStore.runCredentialMigration();
+
+        // Report `${{ secrets.NAME }}` references to the secrets platform.
+        env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
+          createIntegrationSecretReferenceContributor({
+            listRawConnectionConfigs: () =>
+              connectionStore.listRawConnectionConfigs(),
+          }),
+          pluginMetadata,
+        );
 
         const router = createIntegrationRouter({
           db: database,

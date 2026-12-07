@@ -2,6 +2,7 @@ import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
   secretsRoutes,
   secretsAccess,
+  secretsResourceTypes,
   pluginMetadata,
 } from "@checkstack/secrets-common";
 import { KeyRound } from "lucide-react";
@@ -27,6 +28,8 @@ export default createFrontendPlugin({
         })),
       title: "Secrets",
       accessRule: secretsAccess.secret.manage,
+      // Team-scoped secret owners reach the page through their team grant.
+      manageCapability: { objectType: secretsResourceTypes.secret },
       nav: {
         icon: KeyRound,
       },

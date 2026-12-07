@@ -1,4 +1,6 @@
 import { createTriggerConfigReader } from "./trigger-config-reader";
+import { secretReferenceExtensionPoint } from "@checkstack/secrets-backend";
+import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
 import {
   createBackendPlugin,
   coreServices,
@@ -343,6 +345,12 @@ export default createBackendPlugin({
         gitopsDb = database as SafeDatabase<typeof schema>;
 
         const typedDb = database as SafeDatabase<typeof schema>;
+
+        // Report `${{ secrets.NAME }}` references to the secrets platform.
+        env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
+          createAutomationSecretReferenceContributor({ db: typedDb }),
+          pluginMetadata,
+        );
 
         // Resolve/search automations by name for the Teams admin UI (team
         // grants are stored as opaque automation.automation:<id> rows). Lets
