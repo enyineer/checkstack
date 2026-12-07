@@ -11,6 +11,7 @@ import { ThemeProvider } from "../src/components/ThemeProvider";
 import { ToastProvider } from "../src/components/ToastProvider";
 import { PerformanceProvider } from "../src/components/PerformanceProvider";
 import { mockAccessApi } from "./mock-access-api";
+import { porcelainTokens } from "../src/tokens/porcelain";
 import "./preview.css";
 
 const apiRegistry = new ApiRegistryBuilder()
@@ -28,8 +29,9 @@ const preview: Preview = {
     backgrounds: {
       default: "app",
       values: [
-        { name: "app", value: "hsl(0 0% 100%)" },
-        { name: "app-dark", value: "hsl(240 10% 4%)" },
+        // Porcelain ground (light / dark), from src/tokens/porcelain.ts.
+        { name: "app", value: porcelainTokens.light.ground },
+        { name: "app-dark", value: porcelainTokens.dark.ground },
       ],
     },
     layout: "padded",

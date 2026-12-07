@@ -24,3 +24,12 @@ export const VARIABLE_TOKEN_COLOR: Record<"light" | "dark", string> = {
   light: "#0070c1",
   dark: "#9cdcfe",
 };
+
+/**
+ * Monaco font stack: Atkinson Hyperlegible Mono (self-hosted by the host app,
+ * see `src/fonts.css`), falling back to the platform monospace stack. Monaco
+ * measures glyph widths itself, so it needs the literal family list rather
+ * than the `--font-mono` CSS variable.
+ */
+export const MONACO_FONT_FAMILY =
+  '"Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';

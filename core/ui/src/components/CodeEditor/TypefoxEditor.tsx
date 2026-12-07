@@ -64,7 +64,11 @@ import {
 import type * as monaco from "@codingame/monaco-vscode-editor-api";
 import { monaco as monacoRuntime } from "./monacoGuard";
 import { useTheme } from "../ThemeProvider";
-import { MONACO_THEME_MAP, VARIABLE_TOKEN_COLOR } from "./editorTheme";
+import {
+  MONACO_FONT_FAMILY,
+  MONACO_THEME_MAP,
+  VARIABLE_TOKEN_COLOR,
+} from "./editorTheme";
 import { MonacoEditorReactComp } from "@typefox/monaco-editor-react";
 import { extractBracketKeyGroups } from "./bracketKeyGroups";
 import { validateJsonTemplate } from "./validateJsonTemplate";
@@ -1174,6 +1178,10 @@ export const TypefoxEditor = ({
       // omits).
       theme: monacoTheme,
       minimap: { enabled: false },
+      // Porcelain: code uses Atkinson Hyperlegible Mono, like every other
+      // identifier and number in the app (PLAN.md M16).
+      fontFamily: MONACO_FONT_FAMILY,
+      fontLigatures: false,
       automaticLayout: true,
       // Force completions to come from the TS language service rather than
       // naive word matching.

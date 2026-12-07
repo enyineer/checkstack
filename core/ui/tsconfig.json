@@ -4,7 +4,8 @@
     "src",
     "src/components/CodeEditor/generated/stdlib-types.json",
     "src/components/CodeEditor/generated/builtin-modules.json",
-    "scripts"
+    "scripts",
+    "tailwind-preset.d.ts"
   ],
   "references": [
     {
