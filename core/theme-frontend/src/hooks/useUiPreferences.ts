@@ -1,0 +1,105 @@
+import { useCallback } from "react";
+import { useApi, usePluginClient } from "@checkstack/frontend-api";
+import { authApiRef } from "@checkstack/auth-frontend/api";
+import { useDensity, usePerformance, useToast } from "@checkstack/ui";
+import { extractErrorMessage } from "@checkstack/common";
+import {
+  ThemeApi,
+  type UiDensity,
+  type UiPreferencesUpdate,
+} from "@checkstack/theme-common";
+
+export interface UseUiPreferencesResult {
+  /** Current layout density. */
+  density: UiDensity;
+  /** The user's "Reduce motion" preference. */
+  reduceMotion: boolean;
+  /** Whether the OS asks for reduced motion (forces motion off regardless). */
+  prefersReducedMotion: boolean;
+  /** Whether changes are saved to the server (signed in) or only cached. */
+  isPersisted: boolean;
+  /** Whether a save is in flight. */
+  isSaving: boolean;
+  /** Change one or both preferences. */
+  update: (changes: UiPreferencesUpdate) => void;
+  setDensity: (density: UiDensity) => void;
+  setReduceMotion: (reduceMotion: boolean) => void;
+}
+
+/**
+ * Read and change the user's interface preferences (density, reduce motion).
+ *
+ * Changes apply immediately to the local providers (which cache them in
+ * localStorage, so the next page load paints without a flash). For a
+ * signed-in user they are also saved to the server through
+ * `theme.setUiPreferences`, which is the source of truth across devices; a
+ * failed save restores the previous values. Anonymous visitors keep the
+ * cached value only.
+ *
+ * Loading the server values on startup is the job of
+ * `UiPreferencesSynchronizer`.
+ */
+export const useUiPreferences = (): UseUiPreferencesResult => {
+  const { density, setDensity: applyDensity } = useDensity();
+  const {
+    reduceMotion,
+    prefersReducedMotion,
+    setReduceMotion: applyReduceMotion,
+  } = usePerformance();
+  const authApi = useApi(authApiRef);
+  const { data: session } = authApi.useSession();
+  const themeClient = usePluginClient(ThemeApi);
+  const mutation = themeClient.setUiPreferences.useMutation();
+  const toast = useToast();
+  const isPersisted = !!session?.user;
+
+  const apply = useCallback(
+    (changes: UiPreferencesUpdate) => {
+      if (changes.density !== undefined) applyDensity(changes.density);
+      if (changes.reduceMotion !== undefined) {
+        applyReduceMotion(changes.reduceMotion);
+      }
+    },
+    [applyDensity, applyReduceMotion],
+  );
+
+  const { mutateAsync } = mutation;
+  const update = useCallback(
+    (changes: UiPreferencesUpdate) => {
+      const previous: UiPreferencesUpdate = {
+        density: changes.density === undefined ? undefined : density,
+        reduceMotion:
+          changes.reduceMotion === undefined ? undefined : reduceMotion,
+      };
+      apply(changes);
+      if (!isPersisted) return;
+      mutateAsync(changes).catch((error: unknown) => {
+        toast.error(
+          extractErrorMessage(error, "Failed to save interface preferences"),
+        );
+        apply(previous);
+      });
+    },
+    [apply, density, reduceMotion, isPersisted, mutateAsync, toast],
+  );
+
+  const setDensity = useCallback(
+    (next: UiDensity) => update({ density: next }),
+    [update],
+  );
+  const setReduceMotion = useCallback(
+    (next: boolean) => update({ reduceMotion: next }),
+    [update],
+  );
+
+  return {
+    density,
+    reduceMotion,
+    prefersReducedMotion,
+    isPersisted,
+    isSaving: mutation.isPending,
+    update,
+    setDensity,
+    setReduceMotion,
+  };
+};

@@ -10,6 +10,12 @@ import { DensityToggleMenuItem } from "./components/DensityToggleMenuItem";
 import { ThemeSynchronizer } from "./components/ThemeSynchronizer";
 import { NavbarThemeToggle } from "./components/NavbarThemeToggle";
 import { NavbarPerformanceToggle } from "./components/NavbarPerformanceToggle";
+import { UiPreferencesSynchronizer } from "./components/UiPreferencesSynchronizer";
+
+export {
+  useUiPreferences,
+  type UseUiPreferencesResult,
+} from "./hooks/useUiPreferences";
 
 export const themePlugin = createFrontendPlugin({
   metadata: pluginMetadata,
@@ -24,7 +30,7 @@ export const themePlugin = createFrontendPlugin({
       metadata: { priority: 10 },
       component: ThemeToggleMenuItem,
     },
-    // Performance toggle in user menu
+    // "Reduce motion" toggle in user menu
     {
       id: "theme.user-menu.performance.toggle",
       slot: UserMenuItemsSlot,
@@ -44,13 +50,21 @@ export const themePlugin = createFrontendPlugin({
       slot: NavbarRightSlot,
       component: ThemeSynchronizer,
     },
+    // UI preferences synchronizer - headless; applies the signed-in user's
+    // server-stored density / reduce motion (one-time import of the old
+    // localStorage values on first load)
+    {
+      id: "theme.navbar.ui-preferences.synchronizer",
+      slot: NavbarRightSlot,
+      component: UiPreferencesSynchronizer,
+    },
     // Theme toggle button in navbar (for non-logged-in users)
     {
       id: "theme.navbar.toggle",
       slot: NavbarRightSlot,
       component: NavbarThemeToggle,
     },
-    // Performance toggle button in navbar (for non-logged-in users)
+    // "Reduce motion" toggle button in navbar (for non-logged-in users)
     {
       id: "theme.navbar.performance.toggle",
       slot: NavbarRightSlot,

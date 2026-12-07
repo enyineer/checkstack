@@ -76,10 +76,9 @@ async function openAuthenticatedPage(browser: Browser): Promise<Page> {
   });
   // Seed UI preferences before any app code runs:
   //  - dark theme (the ThemeProvider reads this key), and
-  //  - force the HIGH-power performance tier. Headless Chromium has no GPU, so
-  //    the app's FPS probe would otherwise auto-enable low-power mode - which
-  //    both fires a toast and strips the premium blurs/animations we want in a
-  //    marketing shot. Pre-seeding "false" pins high power and skips the probe.
+  //  - "Reduce motion" off in the localStorage cache, so the first paint keeps
+  //    the blurs/animations we want in a marketing shot. (The signed-in
+  //    admin's server-stored preference defaults to off as well.)
   await context.addInitScript(
     ([themeKey, lowPowerKey]) => {
       globalThis.localStorage.setItem(themeKey, "dark");

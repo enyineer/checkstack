@@ -3,12 +3,37 @@ title: "Performance degradation"
 description: "Gate animation and backdrop-blur classes behind usePerformance().isLowPower, enforced by the checkstack/no-unguarded-animation ESLint rule."
 ---
 
-Checkstack targets a wide range of devices, so expensive visual effects must
-degrade gracefully on low-power hardware. The `.agent/rules/performance.md`
-rule mandates that animations, backdrop blurs, and heavy transitions be
-disabled when the device reports a low-power tier. The
-`checkstack/no-unguarded-animation` ESLint rule is the forcing function that
-catches new effects that forget this.
+Checkstack targets a wide range of devices and users who ask for less motion,
+so expensive visual effects must degrade gracefully. The
+`.claude/rules/performance.md` rule mandates that animations, backdrop blurs,
+and heavy transitions be disabled when `usePerformance().isLowPower` is true.
+The `checkstack/no-unguarded-animation` ESLint rule is the forcing function
+that catches new effects that forget this.
+
+## When isLowPower is true
+
+`isLowPower` is true when either of these holds:
+
+- The user turned on **Reduce motion** (user menu, or the navbar toggle for
+  anonymous visitors). For signed-in users the preference is stored on the
+  server through `theme.setUiPreferences` and follows them across devices; see
+  [Theming](/checkstack/developer-guide/frontend/theming/).
+- The operating system reports `prefers-reduced-motion: reduce`.
+
+There is no automatic hardware detection. Earlier versions measured the frame
+rate on first load and silently switched to "low power"; that probe is gone.
+The flag keeps its `isLowPower` name so existing consumers need no change.
+
+```tsx
+const { isLowPower, reduceMotion, prefersReducedMotion } = usePerformance();
+// isLowPower === reduceMotion || prefersReducedMotion
+```
+
+> [!NOTE]
+> `manualLowPower`, `toggleManualLowPower` and `setManualLowPower` remain as
+> deprecated aliases of `reduceMotion` / `setReduceMotion`. They only change the
+> local value; to save the preference for a signed-in user, use
+> `useUiPreferences()` from `@checkstack/theme-frontend`.
 
 ## The canonical guard idiom
 

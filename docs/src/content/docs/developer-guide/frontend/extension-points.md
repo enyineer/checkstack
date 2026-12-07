@@ -1037,7 +1037,7 @@ gaps for third-party plugins to slot between them:
 | Priority | Contribution |
 |---|---|
 | `-10` | Help (`tips-frontend`) |
-| `10` / `20` / `30` | Theme, Low Power, Density (`theme-frontend`) |
+| `10` / `20` / `30` | Theme, Reduce motion, Density (`theme-frontend`) |
 | `40` | About (`about-frontend`) |
 | `100` | Logout (`auth-frontend`) |
 

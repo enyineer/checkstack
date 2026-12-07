@@ -12,7 +12,9 @@ const procedures: ProcedureMap = themeContract;
 
 const EXPECTED_EFFECTS: Record<string, "read" | "mutate" | "destructive"> = {
   "getTheme": "read",
-  "setTheme": "mutate"
+  "setTheme": "mutate",
+  "getUiPreferences": "read",
+  "setUiPreferences": "mutate",
 };
 const EXPECTED_EXCLUDED: string[] = [];
 
