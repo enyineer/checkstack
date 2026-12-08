@@ -10,13 +10,15 @@ import {
   DataTable,
   type DataTableColumn,
   LoadingSpinner,
-  cn,
+  Badge,
+  StatusGlyph,
+  Alert,
+  AlertDescription,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import { AboutSectionsSlot } from "@checkstack/about-common";
 import { AboutHero } from "./AboutHero";
-import { pluginTypeChipStyle } from "./pluginTypeChip.logic";
 
 interface PluginInfo {
   name: string;
@@ -64,11 +66,11 @@ function formatPluginName(name: string): string {
 }
 
 /**
- * The shared depth base for the elevated inner panels (core version, license
- * status panels): gradient surface, soft layered shadow, hairline border.
+ * The shared base for the inner panels (version readouts, license panels): a
+ * flat Porcelain surface with a 1px border.
  */
-const PANEL_BASE =
-  "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]";
+const PANEL_CLASS =
+  "rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)]";
 
 const pluginColumns: DataTableColumn<PluginInfo>[] = [
   {
@@ -90,20 +92,8 @@ const pluginColumns: DataTableColumn<PluginInfo>[] = [
   {
     id: "type",
     header: "Type",
-    cell: (plugin) => {
-      const chip = pluginTypeChipStyle(plugin.type);
-      return (
-        <span
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
-            chip.pill,
-          )}
-        >
-          <span aria-hidden className={cn("size-1.5 rounded-full", chip.dot)} />
-          {plugin.type}
-        </span>
-      );
-    },
+    // A plugin type is a category, not a status: a neutral outlined label.
+    cell: (plugin) => <Badge variant="outline">{plugin.type}</Badge>,
   },
   {
     id: "version",
@@ -169,26 +159,12 @@ export function AboutPage() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Allowed panel: multi-encoded via stripe + dot + hue + position. */}
-            <div
-              className={cn(
-                PANEL_BASE,
-                "border-status-ok/20 bg-status-ok/5 pl-5",
-              )}
-            >
-              <span
-                aria-hidden
-                className="absolute inset-y-0 left-0 w-1 bg-status-ok"
-              />
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-status-ok/10 px-2.5 py-1 text-status-ok">
-                <span
-                  aria-hidden
-                  className="size-1.5 rounded-full bg-status-ok"
-                />
-                <h4 className="text-sm font-semibold text-status-ok">
-                  ✅ Allowed
-                </h4>
-              </div>
+            {/* Allowed panel: glyph shape + word, never hue alone. */}
+            <div className={PANEL_CLASS}>
+              <h4 className="flex items-center gap-1.5 text-sm font-semibold text-status-up-text">
+                <StatusGlyph status="up" />
+                Allowed
+              </h4>
               <ul className="mt-3 divide-y divide-border/60 text-sm text-muted-foreground">
                 <li className="py-1.5 first:pt-0">Internal company use</li>
                 <li className="py-1.5">Personal projects</li>
@@ -199,26 +175,12 @@ export function AboutPage() {
                 </li>
               </ul>
             </div>
-            {/* Not-allowed panel: stripe + dot + hue + position. */}
-            <div
-              className={cn(
-                PANEL_BASE,
-                "border-status-down/20 bg-status-down/5 pl-5",
-              )}
-            >
-              <span
-                aria-hidden
-                className="absolute inset-y-0 left-0 w-1 bg-status-down"
-              />
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-status-down/10 px-2.5 py-1 text-status-down">
-                <span
-                  aria-hidden
-                  className="size-1.5 rounded-full bg-status-down"
-                />
-                <h4 className="text-sm font-semibold text-status-down">
-                  ❌ Not Allowed
-                </h4>
-              </div>
+            {/* Not-allowed panel: glyph shape + word. */}
+            <div className={PANEL_CLASS}>
+              <h4 className="flex items-center gap-1.5 text-sm font-semibold text-status-down-text">
+                <StatusGlyph status="down" />
+                Not allowed
+              </h4>
               <ul className="mt-3 divide-y divide-border/60 text-sm text-muted-foreground">
                 <li className="py-1.5 first:pt-0">Selling as a managed SaaS</li>
                 <li className="py-1.5 last:pb-0">
@@ -232,7 +194,7 @@ export function AboutPage() {
             service?{" "}
             <a
               href="mailto:hi@enking.dev"
-              className="text-primary hover:underline"
+              className="text-link hover:underline"
             >
               Contact us
             </a>
@@ -256,9 +218,9 @@ export function AboutPage() {
           )}
 
           {error && (
-            <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4 text-sm text-destructive">
-              {error}
-            </div>
+            <Alert variant="error">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           )}
 
           {aboutInfo && (
@@ -270,11 +232,7 @@ export function AboutPage() {
                   and could not be reconciled with any of those. */}
               <div className="grid gap-3 sm:grid-cols-2">
                 {aboutInfo.releaseVersion && (
-                  <div className={cn(PANEL_BASE, "pl-5")}>
-                    <span
-                      aria-hidden
-                      className="absolute inset-y-0 left-0 w-1 bg-primary"
-                    />
+                  <div className={PANEL_CLASS}>
                     <p className="text-3xl font-bold tabular-nums leading-none text-foreground">
                       v{aboutInfo.releaseVersion}
                     </p>
@@ -286,7 +244,7 @@ export function AboutPage() {
                         href={`${RELEASE_TAG_URL}${aboutInfo.releaseVersion}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs text-primary hover:underline"
+                        className="text-xs text-link hover:underline"
                       >
                         Release notes and Docker tag
                       </a>
@@ -294,11 +252,7 @@ export function AboutPage() {
                   </div>
                 )}
 
-                <div className={cn(PANEL_BASE, "pl-5")}>
-                  <span
-                    aria-hidden
-                    className="absolute inset-y-0 left-0 w-1 bg-status-ok"
-                  />
+                <div className={PANEL_CLASS}>
                   <p className="text-3xl font-bold tabular-nums leading-none text-foreground">
                     v{aboutInfo.coreVersion}
                   </p>
