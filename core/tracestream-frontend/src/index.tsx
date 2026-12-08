@@ -17,6 +17,8 @@ import {
   TRACESTREAM_STRATEGY_ID,
 } from "@checkstack/tracestream-common";
 import { buildTracestreamOptionsResolvers } from "./health-options-resolvers";
+import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
+import { TRACES_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { ViewTraceForLogEvent } from "./components/ViewTraceForLogEvent";
 import { ViewTraceForRun } from "./components/ViewTraceForRun";
 import { tracesDashboardDataSource } from "./dashboards/traces-data-source";
@@ -43,6 +45,24 @@ export default createFrontendPlugin({
   // health-check run-detail slots. Each filler gates on a present trace id
   // before querying and self-hides when the id resolves to no readable trace.
   extensions: [
+    // The Traces tab of Explore > Signals (multi-stream reads).
+    createSlotExtension(SignalsExplorerTabSlot, {
+      id: "tracestream.signals-tab",
+      metadata: {
+        kind: "traces",
+        label: "Traces",
+        order: 20,
+        supportedFilters: TRACES_SIGNALS_FILTERS,
+        access: {
+          accessRule: tracestreamAccess.read,
+          objectType: tracestreamResourceTypes.stream,
+        },
+      },
+      load: () =>
+        import("./components/signals/TracesSignalsTab").then((m) => ({
+          default: m.TracesSignalsTab,
+        })),
+    }),
     createSlotExtension(LogEventDetailSlot, {
       id: "tracestream.log-event-view-trace",
       component: ViewTraceForLogEvent,

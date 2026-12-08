@@ -23,7 +23,7 @@ import { LineChart } from "lucide-react";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import {
   TracestreamApi,
-  buildViewTraceHref,
+  buildSignalsTraceHref,
 } from "@checkstack/tracestream-common";
 import { useDebouncedValue } from "@checkstack/ui";
 import { toMetricSeries, hasMetricSamples } from "../lib/metric-series";
@@ -74,7 +74,14 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
     if (pendingTraceId === null || traceMatches === undefined) return;
     const match = traceMatches.matches[0];
     if (match) {
-      navigate(buildViewTraceHref({ streamId: match.id, traceId: pendingTraceId }));
+      navigate(
+        buildSignalsTraceHref({
+          streamId: match.id,
+          traceId: pendingTraceId,
+          startTs: match.summary.startTs,
+          endTs: match.summary.lastSpanAt,
+        }),
+      );
     } else {
       toast.info(
         "No trace found for this exemplar. It may not have been sampled or has expired.",
