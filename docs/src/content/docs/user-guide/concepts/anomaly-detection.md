@@ -51,6 +51,15 @@ When an anomaly is noisy or expected, you can quiet it without retuning:
 - **Mute notifications** silences alerts for a field or for a whole system while leaving the anomaly visible. A mute is per user.
 - **Suppress** hides a single confirmed anomaly from the active feed until the metric moves meaningfully away from the suppressed value again.
 
+## The Anomalies page
+
+**Monitors > Anomalies** (`/anomalies`) has two tabs:
+
+- **Detected** lists anomalies newest first. Switch between **Open** (confirmed or suspicious, not suppressed), **Suppressed** and **History** (everything in the time range picked in the top bar). Each row shows the system, the check, the field, how far the reading deviated and since when. You can suppress or unsuppress an anomaly from its row when you manage the system. Add `?system=<id>` to list one system's anomalies; the system page's anomaly widget links here with it set.
+- **Rules** lists the detection settings per health check: whether a check has its own template, whether detection is on, a summary of the settings and the systems that override them. **Edit settings** opens the check's anomaly template in the health check editor.
+
+The **Monitors** landing page shows how many anomalies are open.
+
 ## Notifications and the assistant
 
 Confirmed anomalies notify at warning importance and recoveries at info importance, delivered to the system's anomaly subscribers through your configured [notification](/checkstack/user-guide/concepts/notifications/) channels (subject to any mutes). The assistant can list anomalies, filtered by system, state, or kind, when you ask what is behaving unusually.

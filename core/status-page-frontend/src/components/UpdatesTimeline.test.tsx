@@ -105,7 +105,7 @@ describe("UpdatesTimeline status label", () => {
 describe("UpdatesTimeline rail dot", () => {
   /** The dot classes down the rail, oldest last (input order is newest first). */
   const dotClasses = (container: Element) =>
-    Array.from(container.querySelectorAll("li > span.rounded-full")).map(
+    Array.from(container.querySelectorAll("li > span[data-rail-dot]")).map(
       (dot) => dot.className
     );
 

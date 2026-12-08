@@ -267,23 +267,24 @@ export class AnomalyService {
         .groupBy(schema.anomalies.configurationId),
     ]);
     const templates = await Promise.all(
-      templateRows.map(async (row) => ({
-        configurationId: row.configurationId,
-        settings: (
-          await anomalySettingsConfig.parseRecord(toVersionedRecord(row.config))
-        ).data,
-      })),
+      templateRows.map(async (row) => {
+        const parsed = await anomalySettingsConfig.parseRecord(
+          toVersionedRecord(row.config),
+        );
+        return { configurationId: row.configurationId, settings: parsed.data };
+      }),
     );
     const assignments = await Promise.all(
-      assignmentRows.map(async (row) => ({
-        systemId: row.systemId,
-        configurationId: row.configurationId,
-        override: (
-          await anomalyAssignmentConfig.parseRecord(
-            toVersionedRecord(row.config),
-          )
-        ).data,
-      })),
+      assignmentRows.map(async (row) => {
+        const parsed = await anomalyAssignmentConfig.parseRecord(
+          toVersionedRecord(row.config),
+        );
+        return {
+          systemId: row.systemId,
+          configurationId: row.configurationId,
+          override: parsed.data,
+        };
+      }),
     );
     return buildAnomalyRules({
       templates,
