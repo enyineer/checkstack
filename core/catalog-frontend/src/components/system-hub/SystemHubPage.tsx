@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   accessApiRef,
   ExtensionComponent,
   ShellRightPanelSlot,
   useApi,
+  useBreadcrumbInsert,
   useBreadcrumbLabel,
   useDeclarePageSubjects,
   useGlobalScopeOptional,
@@ -40,7 +41,13 @@ import {
   buildOutageBanner,
   resolveBannerStatus,
 } from "./outageBanner.logic";
-import { pickPrimaryAction } from "./systemActions.logic";
+import { pickPrimaryAction, type ReportedAction } from "./systemActions.logic";
+import {
+  buildSituationSummary,
+  pickBreadcrumbGroup,
+  pickFocusedSection,
+} from "./hubPage.logic";
+import { SystemTabEmptyState } from "./SystemTabEmptyState";
 import { useSystemHubActions, useSystemHubTabs } from "./useSystemHubTabs";
 import { SystemOutageBanner } from "./SystemOutageBanner";
 import { SystemActionsMenu, type BuiltInMenuItem } from "./SystemActionsMenu";
@@ -132,6 +139,26 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
     environmentId,
   });
 
+  // Systems > group > system: the first group by browse order (a system may
+  // belong to several; the crumb names one stable choice).
+  const { data: groups } = catalogClient.getSystemGroups.useQuery({
+    systemId: system.id,
+  });
+  const crumbGroup = pickBreadcrumbGroup({ groups });
+  const insertedCrumbs = useMemo(
+    () =>
+      crumbGroup
+        ? [
+            {
+              label: crumbGroup.name,
+              to: resolveRoute(catalogRoutes.routes.groups),
+            },
+          ]
+        : [],
+    [crumbGroup],
+  );
+  useBreadcrumbInsert({ crumbs: insertedCrumbs });
+
   // Banner state comes from triage (PLAN D10), when the caller may read it.
   const triageRead = accessApi.useAccess(triageAccess.issues);
   const triageQuery = triageClient.getIssues.useQuery(
@@ -154,6 +181,23 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
     situationStatus: situation?.status,
   });
   const banner = buildOutageBanner({ status, situation, now });
+
+  // The Assistant panel and Recent read what this page is about, with a short
+  // line on the situation (a hint the Assistant confirms with its tools).
+  const situationSummary = buildSituationSummary({
+    status,
+    situation,
+    formatTime: (date) =>
+      date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+  });
+  useDeclarePageSubjects([
+    {
+      resourceType: catalogResourceTypes.system,
+      id: system.id,
+      label: system.name,
+      ...(situationSummary ? { summary: situationSummary } : {}),
+    },
+  ]);
 
   // Tabs: one probe per contributed tab / section, stable input.
   const input = useMemo(
@@ -280,6 +324,8 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
               tabId={activeTabId}
               hubTabs={hubTabs}
               context={tabContext}
+              actions={hubActions.actions}
+              onSelectAction={hubActions.select}
             />
           )}
       </div>
@@ -292,8 +338,11 @@ const ContributedTab: React.FC<{
   tabId: string;
   hubTabs: ReturnType<typeof useSystemHubTabs>;
   context: SystemTabContext;
-}> = ({ tabId, hubTabs, context }) => {
+  actions: readonly ReportedAction[];
+  onSelectAction: (id: string) => void;
+}> = ({ tabId, hubTabs, context, actions, onSelectAction }) => {
   const accessApi = useApi(accessApiRef);
+  const [searchParams] = useSearchParams();
   const owner = hubTabs.tabExtensions.find(
     (extension) => extension.metadata?.id === tabId,
   );
@@ -304,6 +353,24 @@ const ContributedTab: React.FC<{
         hubTabs.isSectionVisible(extension.id),
     )
     .toSorted((a, b) => (a.metadata?.order ?? 0) - (b.metadata?.order ?? 0));
+  // `?kind=maintenance` (the old maintenance history URL) scrolls to and
+  // focuses the matching section of the tab.
+  const focusedSectionId = pickFocusedSection({
+    kind: searchParams.get("kind"),
+    sections: sections.map((section) => ({
+      id: section.id,
+      title: section.metadata?.title,
+    })),
+  });
+  const focusRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!focusedSectionId) return;
+    const element = focusRef.current;
+    if (!element) return;
+    element.scrollIntoView?.({ block: "start" });
+    element.focus({ preventScroll: true });
+  }, [focusedSectionId]);
+
   const link = owner?.metadata?.globalLink?.({
     systemId: context.system.id,
     systemName: context.system.name,
@@ -311,6 +378,19 @@ const ContributedTab: React.FC<{
   const linkAccess = accessApi.useAccess(
     link?.accessRule ?? catalogAccess.system.read,
   );
+  // A manager opening an empty configurable tab gets the shared
+  // "add the first X" state instead of a blank body.
+  const emptyState = owner?.metadata?.emptyState;
+  if (emptyState && hubTabs.isTabEmpty(tabId)) {
+    return (
+      <SystemTabEmptyState
+        emptyState={emptyState}
+        action={actions.find((action) => action.id === emptyState.actionId)}
+        onSelectAction={onSelectAction}
+      />
+    );
+  }
+
   const ownerBody =
     owner && owner.metadata?.kind !== "container" ? (
       <ExtensionComponent extension={owner} context={context} />
@@ -332,8 +412,10 @@ const ContributedTab: React.FC<{
       {sections.map((section) => (
         <section
           key={section.id}
+          ref={section.id === focusedSectionId ? focusRef : undefined}
+          tabIndex={section.id === focusedSectionId ? -1 : undefined}
           aria-label={section.metadata?.title}
-          className="space-y-3"
+          className="space-y-3 scroll-mt-4 focus:outline-none"
         >
           {section.metadata?.title && (
             <h2 className="text-base font-semibold text-foreground">
@@ -369,18 +451,6 @@ export const SystemHubPage: React.FC = () => {
     routeId: catalogRoutes.routes.systemTab.id,
     label: system?.name,
   });
-  // The Assistant panel and Recent read what this page is about.
-  useDeclarePageSubjects(
-    system
-      ? [
-          {
-            resourceType: catalogResourceTypes.system,
-            id: system.id,
-            label: system.name,
-          },
-        ]
-      : [],
-  );
   if (!isLoading && systemId && !system) {
     return (
       <PageLayout title="System">

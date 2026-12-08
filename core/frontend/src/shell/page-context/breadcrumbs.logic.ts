@@ -37,6 +37,7 @@ export function buildBreadcrumbs({
   pathname,
   params,
   labels,
+  inserted = [],
 }: {
   tree: IaTree;
   routeId: string | undefined;
@@ -44,6 +45,8 @@ export function buildBreadcrumbs({
   params: Record<string, string>;
   /** Runtime labels by route id. */
   labels: Record<string, string>;
+  /** Crumbs a page inserts before the current page (e.g. a system's group). */
+  inserted?: readonly ShellCrumb[];
 }): ShellCrumb[] {
   if (routeId === undefined) {
     const path = trimSlash(pathname);
@@ -66,6 +69,10 @@ export function buildBreadcrumbs({
     });
     return filled.includes("/:") ? { label } : { label, to: filled };
   });
+  // Page-inserted crumbs sit between the trail and the current page.
+  if (inserted.length > 0 && crumbs.length > 0) {
+    crumbs.splice(-1, 0, ...inserted);
+  }
   // The current page is never a link.
   const last = crumbs.at(-1);
   if (last) crumbs[crumbs.length - 1] = { label: last.label };

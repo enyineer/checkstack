@@ -68,6 +68,25 @@ describe("clampPageContext", () => {
     expect(ChatPageContextSchema.safeParse(context).success).toBe(true);
   });
 
+  test("keeps a trimmed, clamped subject summary and drops an empty one", () => {
+    const context = clampPageContext({
+      path: "/x",
+      subjects: [
+        {
+          resourceType: "catalog.system",
+          id: "s1",
+          summary: `  ${"y".repeat(1000)}  `,
+        },
+        { resourceType: "catalog.system", id: "s2", summary: "   " },
+      ],
+    });
+    expect(context?.subjects?.[0]?.summary).toHaveLength(
+      PAGE_CONTEXT_LIMITS.summary,
+    );
+    expect(context?.subjects?.[1]).not.toHaveProperty("summary");
+    expect(ChatPageContextSchema.safeParse(context).success).toBe(true);
+  });
+
   test("drops subjects with an oversized id rather than truncating it", () => {
     const context = clampPageContext({
       path: "/x",

@@ -91,6 +91,23 @@ export interface SystemTabContext {
   subPath: string | null;
 }
 
+/**
+ * What the hub shows INSTEAD of the tab body when a manager opens a
+ * configurable tab that has no content, so no tab renders blank. The call to
+ * action is borrowed from a {@link SystemActionsSlot} contribution (by its
+ * extension id), so its label, target and access gate come from the one place
+ * that already knows who may create the thing (`useProcedureAccess` on the
+ * create procedure); with no action visible the text renders alone.
+ */
+export interface SystemTabEmptyState {
+  /** "No health checks yet". */
+  title: string;
+  /** One sentence on what the tab will show once there is something. */
+  description: string;
+  /** Extension id of the `SystemActionsSlot` entry used as the call to action. */
+  actionId?: string;
+}
+
 interface SystemTabMetadataBase {
   id: SystemTabId;
   label: string;
@@ -105,6 +122,13 @@ interface SystemTabMetadataBase {
    * call to action). Read-only viewers never see an empty tab.
    */
   configurable?: boolean;
+  /**
+   * Shared "add the first X" empty state the hub renders for a manager when
+   * the tab (and every section added to it) has no content. Declare it when
+   * the tab body renders nothing or blank while empty; a body with its own
+   * empty state may omit it.
+   */
+  emptyState?: SystemTabEmptyState;
   /** Pure function (no hooks) building the "View all in ..." link. */
   globalLink?: (input: {
     systemId: string;

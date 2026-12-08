@@ -14,7 +14,12 @@ import {
   type AutomationApi,
 } from "@checkstack/automation-common";
 import type { GitOpsApi, ProvenanceEvent } from "@checkstack/gitops-common";
-import type { SystemHubResult } from "./extension-point";
+import type { TriageApi, TriageGroup } from "@checkstack/triage-common";
+import type {
+  SystemHubResult,
+  SystemHubStatusPart,
+} from "./extension-point";
+import type { SituationStatusSource } from "./hub-service";
 
 /**
  * Platform data the hub reads ITSELF (domain -> platform is the allowed
@@ -29,6 +34,7 @@ export const PLATFORM_SOURCE_IDS = {
   statusPages: "status-page",
   automations: "automation",
   gitops: "gitops",
+  triage: "triage",
 } as const;
 
 /** The GitOps kind catalog registers for systems. */
@@ -36,6 +42,7 @@ export const GITOPS_SYSTEM_KIND = "System";
 
 type StatusPageClient = Pick<InferClient<typeof StatusPageApi>, "listSystemReferences">;
 type AutomationClient = Pick<InferClient<typeof AutomationApi>, "listRunsForSystem">;
+type TriageClient = Pick<InferClient<typeof TriageApi>, "getIssues">;
 type GitOpsClient = Pick<InferClient<typeof GitOpsApi>, "listProvenanceEvents">;
 
 /** The status page components showing the system. */
@@ -150,5 +157,55 @@ export async function readGitopsActivity({
       actor: "GitOps",
       href: null,
     })),
+  };
+}
+
+/**
+ * The banner status from the system's triage group (PLAN D10). `null` = no
+ * opinion: no group for the system, or a group whose issues are all neutral
+ * (status `null`), so the contributors keep the status (a system with no data
+ * must not read as "up" just because triage lists no issue for it).
+ */
+export function triageGroupToStatusPart({
+  group,
+}: {
+  group: Pick<TriageGroup, "status" | "since"> | undefined;
+}): SystemHubStatusPart | null {
+  if (!group?.status) return null;
+  const since = group.since ? new Date(group.since) : null;
+  return {
+    status: group.status,
+    since: since && !Number.isNaN(since.getTime()) ? since : null,
+    sinceEnvironmentId: null,
+    environments: [],
+  };
+}
+
+/** Read the system's triage group through the caller's own client. */
+export async function readTriageStatus({
+  client,
+  systemId,
+  environmentId,
+}: {
+  client: TriageClient;
+  systemId: string;
+  environmentId: string | null;
+}): Promise<SystemHubResult<SystemHubStatusPart | null>> {
+  const result = await client.getIssues({
+    systemId,
+    environmentId,
+    includeAcknowledged: true,
+    includeSnoozed: true,
+  });
+  const group = result.groups.find((g) => g.systemId === systemId);
+  return { accessible: true, value: triageGroupToStatusPart({ group }) };
+}
+
+/** The triage {@link SituationStatusSource}. */
+export function createTriageStatusSource(): SituationStatusSource {
+  return {
+    sourceId: PLATFORM_SOURCE_IDS.triage,
+    read: ({ systemId, environmentId, clients }) =>
+      readTriageStatus({ client: clients.triage, systemId, environmentId }),
   };
 }

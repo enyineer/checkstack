@@ -3,6 +3,7 @@ import { access } from "@checkstack/common";
 import type { CatalogAccessAuth } from "@checkstack/catalog-common";
 import { createSystemHubService, type SystemHubPlatformClients } from "./hub-service";
 import type { SystemHubContributor } from "./extension-point";
+import { createTriageStatusSource } from "./platform-sources";
 import type { RegisteredSystemHubContributor } from "./registry";
 
 const NOW = new Date("2026-12-07T12:00:00Z");
@@ -74,6 +75,7 @@ function clients(
         ],
       }),
     },
+    triage: { getIssues: async () => ({ groups: [] }) as never },
     ...overrides,
   };
 }
@@ -251,6 +253,73 @@ describe("system hub service: situation", () => {
     });
     expect(situation.status).toBe("degraded");
     expect(situation.coverage.checkedSources).toContain("triage");
+    // The contributor's per-environment status survives the replacement.
+    expect(situation.environments.map((e) => e.status)).toEqual(["down"]);
+  });
+
+  it("the triage source reads the caller's triage group and wins over contributors", async () => {
+    const situation = await service([healthcheck], {
+      statusSource: createTriageStatusSource(),
+    }).readSituation({
+      systemId: "sys-1",
+      environmentId: null,
+      user: reader,
+      auth,
+      clients: clients({
+        triage: {
+          getIssues: async () =>
+            ({
+              groups: [
+                {
+                  systemId: "sys-1",
+                  status: "degraded",
+                  since: "2026-12-07T11:00:00.000Z",
+                },
+              ],
+            }) as never,
+        },
+      }),
+    });
+    expect(situation.status).toBe("degraded");
+    expect(situation.since?.toISOString()).toBe("2026-12-07T11:00:00.000Z");
+    expect(situation.coverage.checkedSources).toContain("triage");
+  });
+
+  it("a denied or failing triage source leaves the contributors in charge, unreported", async () => {
+    for (const getIssues of [
+      () => Promise.reject(Object.assign(new Error("no"), { code: "FORBIDDEN" })),
+      () => Promise.reject(new Error("boom")),
+    ]) {
+      const situation = await service([healthcheck], {
+        statusSource: createTriageStatusSource(),
+      }).readSituation({
+        systemId: "sys-1",
+        environmentId: null,
+        user: reader,
+        auth,
+        clients: clients({ triage: { getIssues } }),
+      });
+      expect(situation.status).toBe("down");
+      expect(situation.coverage.inaccessibleSources).not.toContain("triage");
+      expect(situation.coverage.failedSources).not.toContain("triage");
+    }
+  });
+
+  it("a triage group with no status or no group leaves the contributors in charge", async () => {
+    for (const groups of [[], [{ systemId: "sys-1", status: null, since: null }]]) {
+      const situation = await service([healthcheck], {
+        statusSource: createTriageStatusSource(),
+      }).readSituation({
+        systemId: "sys-1",
+        environmentId: null,
+        user: reader,
+        auth,
+        clients: clients({
+          triage: { getIssues: async () => ({ groups }) as never },
+        }),
+      });
+      expect(situation.status).toBe("down");
+    }
   });
 
   it("passes the environment scope to contributors", async () => {

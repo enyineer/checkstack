@@ -13,6 +13,7 @@ import { buildCatalogGuidance } from "./ai/guidance";
 import { systemHubExtensionPoint } from "./system-hub/extension-point";
 import { createSystemHubRegistry } from "./system-hub/registry";
 import { createSystemHubService } from "./system-hub/hub-service";
+import { createTriageStatusSource } from "./system-hub/platform-sources";
 import { resolveSystemEnvironmentNames } from "./system-hub/environment-names";
 import { createCallerPlatformClients } from "./system-hub/caller-clients";
 import { subscribeSystemHubChangeHooks } from "./system-hub/change-hooks";
@@ -586,6 +587,9 @@ export default createBackendPlugin({
         const hubEntityService = new EntityService(typedDb);
         const systemHub = createSystemHubService({
           listContributors: () => systemHubRegistry.list(),
+          // D10: triage owns the banner status (catalog is the more specific
+          // package, so it reads triage; triage never imports catalog).
+          statusSource: createTriageStatusSource(),
           resolveEnvironmentNames: (systemId) =>
             resolveSystemEnvironmentNames({
               entityService: hubEntityService,

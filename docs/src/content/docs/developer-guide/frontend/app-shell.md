@@ -82,7 +82,7 @@ useBreadcrumbLabel({
 });
 ```
 
-The static `ia.label` shows until the runtime label is known. `usePageContext()` returns the current route id, params and breadcrumb trail; `useDeclarePageSubjects()` names the objects a page shows, for page-aware features such as the Assistant, which sends the whole page context with each chat turn (see [Internal chat](/checkstack/developer-guide/ai/chat/#the-assistant-panel-sends-the-current-page)). `useCrossAreaLink()` builds link props that make the target page offer "Back to <this page>".
+The static `ia.label` shows until the runtime label is known. `useBreadcrumbInsert({ crumbs })` adds crumbs between the IA trail and the current page; the system page uses it for Systems > group > system, naming the first of the system's groups by browse order. `usePageContext()` returns the current route id, params and breadcrumb trail; `useDeclarePageSubjects()` names the objects a page shows (each may carry a short `summary` line such as "down since 13:48 · INC-208 investigating"), for page-aware features such as the Assistant, which sends the whole page context with each chat turn (see [Internal chat](/checkstack/developer-guide/ai/chat/#the-assistant-panel-sends-the-current-page)). `useCrossAreaLink()` builds link props that make the target page offer "Back to <this page>".
 
 ## Kiosk mode
 

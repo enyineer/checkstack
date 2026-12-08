@@ -6,7 +6,12 @@ export interface ShellPageContext {
   path: string;
   params: Readonly<Record<string, string>>;
   trail: readonly string[];
-  subjects: readonly { resourceType: string; id: string; label?: string }[];
+  subjects: readonly {
+    resourceType: string;
+    id: string;
+    label?: string;
+    summary?: string;
+  }[];
 }
 
 /**

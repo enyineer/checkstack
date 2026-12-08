@@ -14,6 +14,7 @@ export const PAGE_CONTEXT_LIMITS = {
   path: 512,
   routeId: 128,
   label: 200,
+  summary: 400,
   trail: 8,
   params: 8,
   paramKey: 64,
@@ -31,6 +32,8 @@ export const ChatPageSubjectSchema = z.object({
   resourceType: z.string().min(1).max(L.resourceType),
   id: z.string().min(1).max(L.id),
   label: z.string().max(L.label).optional(),
+  /** Short state line as the page showed it (a hint, not a fact). */
+  summary: z.string().max(L.summary).optional(),
 });
 export type ChatPageSubject = z.infer<typeof ChatPageSubjectSchema>;
 
@@ -64,6 +67,7 @@ export interface PageContextInput {
     resourceType: string;
     id: string;
     label?: string;
+    summary?: string;
   }[];
 }
 
@@ -108,6 +112,9 @@ export function clampPageContext(
       resourceType: subject.resourceType,
       id: subject.id,
       ...(subject.label ? { label: cut(subject.label, L.label) } : {}),
+      ...(subject.summary?.trim()
+        ? { summary: cut(subject.summary.trim(), L.summary) }
+        : {}),
     }));
   return {
     path,

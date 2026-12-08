@@ -63,6 +63,12 @@ export const sloSystemHubExtensions = [
       order: 20,
       readAccess: sloAccess.slo.read,
       configurable: true,
+      emptyState: {
+        title: "No SLOs yet",
+        description:
+          "An SLO sets a target for this system's availability and tracks how much error budget is left. Add the first one to start tracking it.",
+        actionId: "slo.system-action.add-slo",
+      },
       useTabState: useSlosTabState,
       globalLink: () => ({
         href: resolveRoute(sloRoutes.routes.overview),

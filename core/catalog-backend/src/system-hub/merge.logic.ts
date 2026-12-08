@@ -14,6 +14,7 @@ import type {
 } from "@checkstack/catalog-common";
 import type {
   SystemHubResult,
+  SystemHubStatusPart,
   SystemSituationPart,
 } from "./extension-point";
 
@@ -271,4 +272,76 @@ export function mergeActivity({
       .slice(0, limit),
     coverage: buildCoverage(outcomes),
   };
+}
+
+/**
+ * Apply a dedicated status source (triage, PLAN D10) over the contributors.
+ *
+ * - Source not ok (denied, failed, timed out) or no opinion (`null`): the
+ *   contributors stand unchanged and the source is NOT added to the coverage
+ *   (it is an optional enhancer, not a source the caller must see).
+ * - Otherwise the source owns the banner: contributor status slices are
+ *   dropped, but their per-environment statuses are kept (triage groups do
+ *   not carry them) and `since` falls back to the earliest contributor slice
+ *   that reports the same status.
+ */
+export function applyStatusSource({
+  contributed,
+  statusOutcome,
+}: {
+  contributed: ReadonlyArray<SourceOutcome<SystemSituationPart>>;
+  statusOutcome: SourceOutcome<SystemHubStatusPart | null> | undefined;
+}): SourceOutcome<SystemSituationPart>[] {
+  if (
+    !statusOutcome ||
+    statusOutcome.outcome !== "ok" ||
+    statusOutcome.value === null
+  ) {
+    return [...contributed];
+  }
+  const owner = statusOutcome.value;
+  const slices = okValues(contributed).flatMap((v) => (v.status ? [v.status] : []));
+
+  const byEnvironment = new Map<string, SystemDisplayStatus[]>();
+  for (const slice of slices) {
+    for (const env of slice.environments) {
+      const list = byEnvironment.get(env.environmentId) ?? [];
+      list.push(env.status);
+      byEnvironment.set(env.environmentId, list);
+    }
+  }
+  const environments = [...byEnvironment.entries()].map(
+    ([environmentId, statuses]) => ({
+      environmentId,
+      status: worstStatus({ statuses }) ?? ("nodata" as SystemDisplayStatus),
+    }),
+  );
+
+  const fallback = slices
+    .filter((slice) => slice.status === owner.status && slice.since)
+    .toSorted((a, b) => compareSinceAsc(a.since, b.since))[0];
+  const since = owner.since ?? fallback?.since ?? null;
+  const sinceEnvironmentId = owner.since
+    ? owner.sinceEnvironmentId
+    : (fallback?.sinceEnvironmentId ?? null);
+
+  return [
+    ...contributed.map((outcome) =>
+      outcome.outcome === "ok"
+        ? { ...outcome, value: { ...outcome.value, status: undefined } }
+        : outcome,
+    ),
+    {
+      sourceId: statusOutcome.sourceId,
+      outcome: "ok",
+      value: {
+        status: {
+          status: owner.status,
+          since,
+          sinceEnvironmentId,
+          environments,
+        },
+      },
+    },
+  ];
 }

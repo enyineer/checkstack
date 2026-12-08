@@ -4,6 +4,7 @@ import type {
   SystemFailingItem,
 } from "@checkstack/catalog-common";
 import {
+  applyStatusSource,
   buildCoverage,
   mergeActivity,
   mergeDownstream,
@@ -356,5 +357,86 @@ describe("buildCoverage", () => {
         { sourceId: "a", outcome: "ok", value: 2 },
       ]),
     ).toEqual({ checkedSources: ["a", "b"], inaccessibleSources: [], failedSources: [] });
+  });
+});
+
+describe("applyStatusSource", () => {
+  const hc = ok("healthcheck", {
+    status: {
+      status: "degraded",
+      since: t("2026-12-07T10:00:00Z"),
+      sinceEnvironmentId: "env-a",
+      environments: [{ environmentId: "env-a", status: "degraded" }],
+    },
+    failing: [failing({ id: "c1" })],
+  });
+  const triage = (
+    value: Parameters<typeof applyStatusSource>[0]["statusOutcome"],
+  ) => value;
+
+  it("keeps the contributors when the source did not answer or has no opinion", () => {
+    for (const outcome of [
+      triage({ sourceId: "triage", outcome: "inaccessible" }),
+      triage({ sourceId: "triage", outcome: "failed", error: "x" }),
+      triage({ sourceId: "triage", outcome: "ok", value: null }),
+      undefined,
+    ]) {
+      expect(
+        applyStatusSource({ contributed: [hc], statusOutcome: outcome }),
+      ).toEqual([hc]);
+    }
+  });
+
+  it("replaces the status slice but keeps environments, failing items and a same-status since", () => {
+    const merged = applyStatusSource({
+      contributed: [hc],
+      statusOutcome: triage({
+        sourceId: "triage",
+        outcome: "ok",
+        value: {
+          status: "degraded",
+          since: null,
+          sinceEnvironmentId: null,
+          environments: [],
+        },
+      }),
+    });
+    const situation = mergeSituation({
+      systemId: "s",
+      evaluatedAt: t("2026-12-07T12:00:00Z"),
+      parts: merged,
+      environmentNames: new Map([["env-a", "A"]]),
+    });
+    expect(situation.status).toBe("degraded");
+    expect(situation.since).toEqual(t("2026-12-07T10:00:00Z"));
+    expect(situation.environments).toEqual([
+      { environmentId: "env-a", name: "A", status: "degraded" },
+    ]);
+    expect(situation.failing).toHaveLength(1);
+    expect(situation.coverage.checkedSources).toEqual(["healthcheck", "triage"]);
+  });
+
+  it("lets triage win over a better contributor status", () => {
+    const merged = applyStatusSource({
+      contributed: [hc],
+      statusOutcome: triage({
+        sourceId: "triage",
+        outcome: "ok",
+        value: {
+          status: "down",
+          since: t("2026-12-07T11:00:00Z"),
+          sinceEnvironmentId: null,
+          environments: [],
+        },
+      }),
+    });
+    const situation = mergeSituation({
+      systemId: "s",
+      evaluatedAt: t("2026-12-07T12:00:00Z"),
+      parts: merged,
+      environmentNames: new Map(),
+    });
+    expect(situation.status).toBe("down");
+    expect(situation.since).toEqual(t("2026-12-07T11:00:00Z"));
   });
 });

@@ -65,6 +65,12 @@ export const healthCheckSystemHubExtensions = [
       order: 10,
       readAccess: healthCheckAccess.status,
       configurable: true,
+      emptyState: {
+        title: "No health checks yet",
+        description:
+          "Health checks probe this system on a schedule and report whether it is up. Add the first one to start monitoring it.",
+        actionId: "healthcheck.system-action.add-check",
+      },
       useTabState: useChecksTabState,
       globalLink: () => ({
         href: resolveRoute(healthcheckRoutes.routes.config),

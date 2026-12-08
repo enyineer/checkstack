@@ -11,6 +11,7 @@ import type {
   SystemSituationPart,
 } from "./extension-point";
 import {
+  applyStatusSource,
   mergeActivity,
   mergeSituation,
   runSource,
@@ -21,6 +22,7 @@ import {
   PLATFORM_SOURCE_IDS,
   readAutomationActivity,
   readGitopsActivity,
+  readTriageStatus,
   readStatusPageComponents,
 } from "./platform-sources";
 import type { RegisteredSystemHubContributor } from "./registry";
@@ -31,13 +33,16 @@ export interface SystemHubPlatformClients {
   statusPages: Parameters<typeof readStatusPageComponents>[0]["client"];
   automations: Parameters<typeof readAutomationActivity>[0]["client"];
   gitops: Parameters<typeof readGitopsActivity>[0]["client"];
+  triage: Parameters<typeof readTriageStatus>[0]["client"];
 }
 
 /**
- * Seam for the banner state (PLAN D10): once the `triage` platform plugin
- * owns the per-system issue state, it is plugged in here and REPLACES the
- * status slices the contributors report. Until then the hub derives the
- * status from the contributors (the health-check contributor carries it).
+ * Seam for the banner state (PLAN D10): the `triage` platform plugin owns the
+ * per-system issue state, so when it answers it REPLACES the status slices the
+ * contributors report (their per-environment statuses are kept). A source that
+ * is denied, fails, or has no opinion (`null`) leaves the contributors in
+ * charge (see `applyStatusSource`). Wired in `index.ts` with
+ * {@link createTriageStatusSource}.
  */
 export interface SituationStatusSource {
   sourceId: string;
@@ -45,7 +50,8 @@ export interface SituationStatusSource {
     systemId: string;
     environmentId: string | null;
     user: CatalogAccessCaller;
-  }): Promise<SystemHubResult<SystemHubStatusPart>>;
+    clients: SystemHubPlatformClients;
+  }): Promise<SystemHubResult<SystemHubStatusPart | null>>;
 }
 
 export interface SystemHubServiceDeps {
@@ -122,19 +128,11 @@ export function createSystemHubService({
     });
 
     const statusRead = statusSource
-      ? runSource<SystemSituationPart>({
+      ? runSource<SystemHubStatusPart | null>({
           sourceId: statusSource.sourceId,
           timeoutMs,
-          read: async () => {
-            const result = await statusSource.read({
-              systemId,
-              environmentId,
-              user,
-            });
-            return result.accessible
-              ? { accessible: true, value: { status: result.value } }
-              : result;
-          },
+          read: () =>
+            statusSource.read({ systemId, environmentId, user, clients }),
         })
       : undefined;
 
@@ -153,18 +151,12 @@ export function createSystemHubService({
         resolveEnvironmentNames(systemId),
       ]);
 
-    // With a dedicated status source, contributor status slices are dropped
-    // so the banner has exactly one owner.
-    const parts: SourceOutcome<SystemSituationPart>[] = statusOutcome
-      ? [
-          ...contributed.map((o) =>
-            o.outcome === "ok"
-              ? { ...o, value: { ...o.value, status: undefined } }
-              : o,
-          ),
-          statusOutcome,
-        ]
-      : contributed;
+    // With a dedicated status source that answered, contributor status slices
+    // are dropped so the banner has exactly one owner.
+    const parts = applyStatusSource({
+      contributed,
+      statusOutcome,
+    });
 
     return mergeSituation({
       systemId,
