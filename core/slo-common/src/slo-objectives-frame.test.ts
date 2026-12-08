@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { SloObjectivesQuerySchema } from "./dashboard-data-source";
 import {
-  SloObjectivesQuerySchema,
   buildSloSeriesFrame,
   buildSloStatusFrame,
   describeSloQuery,
@@ -9,7 +9,7 @@ import {
   sloDashboardStatus,
   snapshotRangeStart,
   type SloItem,
-} from "./sloObjectives.logic";
+} from "./slo-objectives-frame";
 
 function item({
   id,

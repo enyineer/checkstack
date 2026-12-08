@@ -19,7 +19,7 @@ import {
   METRIC_AGGREGATION_LABELS,
   maxEditableLabelFilters,
   type MetricQuery,
-} from "./metric-data-source.logic";
+} from "@checkstack/metricstream-common";
 
 /** Radix Select forbids an empty item value; this stands in for "none". */
 const NONE = "__none__";

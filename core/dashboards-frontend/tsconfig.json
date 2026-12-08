@@ -26,6 +26,12 @@
       "path": "../test-utils-frontend"
     },
     {
+      "path": "../triage-common"
+    },
+    {
+      "path": "../triage-frontend"
+    },
+    {
       "path": "../ui"
     }
   ]

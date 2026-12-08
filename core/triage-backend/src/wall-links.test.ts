@@ -5,6 +5,7 @@ import {
   WALL_LINK_UNAVAILABLE_LIMIT_PER_MINUTE,
   type WallSnapshot,
 } from "@checkstack/triage-common";
+import type { TriageWallViewRead } from "./extension-points";
 import type * as schema from "./schema";
 import {
   WALL_LINK_RATE_WINDOW_MS,
@@ -100,6 +101,22 @@ describe("authorizeWallLinkScope (create gate)", () => {
     });
     expect(verdict.ok).toBe(false);
     expect(!verdict.ok && verdict.problems.join(" ")).toContain("team-b");
+  });
+
+  it("leaves the choice of a dashboard to the view provider, after the principal checks", () => {
+    const dashboard = { kind: "dashboard" as const, dashboardId: "d1" };
+    expect(
+      authorizeWallLinkScope({ principal: user(), scope: dashboard, readableSystemIds: null }),
+    ).toEqual({ ok: true });
+    for (const principal of [
+      { type: "service", pluginId: "x" } as AuthUser,
+      user({ personalAccessTokenId: "pat-1" }),
+      user({ viaOAuthToken: true }),
+    ]) {
+      expect(
+        authorizeWallLinkScope({ principal, scope: dashboard, readableSystemIds: null }).ok,
+      ).toBe(false);
+    }
   });
 
   it("refuses services, applications, personal access tokens and OAuth tokens", () => {
@@ -199,6 +216,10 @@ const knownCreator = (
   over: Partial<Extract<WallLinkCreatorView, { state: "known" }>> = {},
 ): WallLinkCreatorView => ({
   state: "known",
+  userId: "u1",
+  name: "Ada",
+  roles: ["viewer"],
+  accessRules: ["catalog.system.read"],
   teamIds: ["team-a"],
   readableSystemIds: new Set(["s1", "s2"]),
   ...over,
@@ -245,6 +266,19 @@ describe("decideWallLinkAudience (read-time re-validation)", () => {
         creator: knownCreator({ readableSystemIds: new Set(["unrelated"]) }),
       }),
     ).toEqual({ ok: false, revoke: true });
+  });
+
+  it("a dashboard scope passes through (the provider narrows per panel) while the creator exists", () => {
+    const dashboard = { kind: "dashboard" as const, dashboardId: "d1" };
+    expect(decideWallLinkAudience({ scope: dashboard, creator: knownCreator() })).toEqual({
+      ok: true,
+      scope: dashboard,
+      restrictSystemIds: null,
+    });
+    expect(decideWallLinkAudience({ scope: dashboard, creator: { state: "gone" } })).toEqual({
+      ok: false,
+      revoke: true,
+    });
   });
 
   it("a deleted creator gets the link revoked, for either scope kind", () => {
@@ -396,17 +430,21 @@ describe("readWallLinkSnapshot (handler flow)", () => {
     creator = knownCreator(),
     creatorFails = false,
     probeSeen = 0,
+    view,
   }: {
     row?: Row;
     count?: number;
     creator?: WallLinkCreatorView;
     creatorFails?: boolean;
     probeSeen?: number;
+    /** What the (mock) dashboard provider answers; omit = no provider. */
+    view?: TriageWallViewRead | "throw";
   } = {}) => {
     const calls = {
       countRead: 0,
       revoked: [] as string[],
       readWall: [] as unknown[],
+      readView: [] as unknown[],
       recorded: 0,
       creatorLookups: [] as string[],
     };
@@ -432,6 +470,11 @@ describe("readWallLinkSnapshot (handler flow)", () => {
         calls.readWall.push(args);
         return snapshot;
       },
+      readView: async (args: unknown) => {
+        calls.readView.push(args);
+        if (view === "throw") throw new Error("provider down");
+        return view;
+      },
       probe: {
         clientHash: probeClientHash({ ip: "198.51.100.1" }),
         store: {
@@ -451,6 +494,7 @@ describe("readWallLinkSnapshot (handler flow)", () => {
       store: h.store,
       resolveCreatorView: h.resolveCreatorView,
       readWall: h.readWall,
+      readView: h.readView,
       probe: withProbe ? h.probe : undefined,
       now: NOW,
     });
@@ -543,6 +587,125 @@ describe("readWallLinkSnapshot (handler flow)", () => {
     expect(result).toEqual({ state: "rate_limited", retryAfterSeconds: 30 });
     expect(h.calls.countRead).toBe(0);
     expect(h.calls.readWall).toHaveLength(0);
+  });
+
+  describe("dashboard links (view provider)", () => {
+    const dashboardRow: Row = {
+      ...baseRow,
+      view: "dashboard",
+      scope: { kind: "dashboard", dashboardId: "d1" },
+      environmentId: null,
+    };
+
+    it("reads the dashboard AS the creator, with the creator's live rules and teams", async () => {
+      const h = harness({
+        row: dashboardRow,
+        view: { state: "ok", payload: { panels: 2 } },
+      });
+      expect(await read(h)).toEqual({
+        state: "view",
+        view: {
+          view: "dashboard",
+          title: "Lobby TV",
+          generatedAt: NOW.toISOString(),
+          payload: { panels: 2 },
+        },
+      });
+      expect(h.calls.readView).toEqual([
+        expect.objectContaining({
+          scope: { kind: "dashboard", dashboardId: "d1" },
+          linkName: "Lobby TV",
+          creator: expect.objectContaining({
+            userId: "u1",
+            accessRules: ["catalog.system.read"],
+            teamIds: ["team-a"],
+          }),
+        }),
+      ]);
+      // The Home reader is never involved.
+      expect(h.calls.readWall).toHaveLength(0);
+    });
+
+    it("uses the provider's title when it gives one", async () => {
+      const h = harness({
+        row: dashboardRow,
+        view: { state: "ok", title: "Payments", payload: {} },
+      });
+      const answer = await read(h);
+      expect(answer.state === "view" && answer.view.title).toBe("Payments");
+    });
+
+    it("counts the read and rate-limits like a Home link", async () => {
+      const ok = harness({ row: dashboardRow, view: { state: "ok", payload: {} } });
+      await read(ok);
+      expect(ok.calls.countRead).toBe(1);
+
+      const hammered = harness({
+        row: dashboardRow,
+        count: WALL_LINK_RATE_LIMIT_PER_MINUTE + 1,
+        view: { state: "ok", payload: {} },
+      });
+      expect((await read(hammered)).state).toBe("rate_limited");
+      expect(hammered.calls.readView).toHaveLength(0);
+    });
+
+    it("revokes the link when the provider says nothing is left, and shows nothing", async () => {
+      const h = harness({
+        row: dashboardRow,
+        view: { state: "unavailable", revoke: true },
+      });
+      expect(await read(h)).toEqual({ state: "unavailable" });
+      expect(h.calls.revoked).toEqual([baseRow.id]);
+    });
+
+    it("fails closed WITHOUT revoking on a transient provider answer or error", async () => {
+      const soft = harness({
+        row: dashboardRow,
+        view: { state: "unavailable", revoke: false },
+      });
+      expect(await read(soft)).toEqual({ state: "unavailable" });
+      expect(soft.calls.revoked).toEqual([]);
+
+      const broken = harness({ row: dashboardRow, view: "throw" });
+      expect(await read(broken)).toEqual({ state: "unavailable" });
+      expect(broken.calls.revoked).toEqual([]);
+    });
+
+    it("answers unavailable when no provider serves dashboards", async () => {
+      const h = harness({ row: dashboardRow });
+      expect(await read(h)).toEqual({ state: "unavailable" });
+    });
+
+    it("revokes a link whose creator was deleted, without asking the provider", async () => {
+      const h = harness({
+        row: dashboardRow,
+        creator: { state: "gone" },
+        view: { state: "ok", payload: {} },
+      });
+      expect(await read(h)).toEqual({ state: "unavailable" });
+      expect(h.calls.revoked).toEqual([baseRow.id]);
+      expect(h.calls.readView).toHaveLength(0);
+    });
+
+    it("never reads the dashboard for a wrong secret or a revoked link", async () => {
+      const wrong = harness({ row: dashboardRow, view: { state: "ok", payload: {} } });
+      expect(await read(wrong, `ckwall_${generated.id}_forged`)).toEqual({
+        state: "unavailable",
+      });
+      const revoked = harness({
+        row: { ...dashboardRow, revokedAt: NOW },
+        view: { state: "ok", payload: {} },
+      });
+      expect(await read(revoked)).toEqual({ state: "unavailable" });
+      expect(wrong.calls.readView).toHaveLength(0);
+      expect(revoked.calls.readView).toHaveLength(0);
+    });
+
+    it("counts a dashboard link's unavailable answer against the client", async () => {
+      const h = harness({ row: dashboardRow });
+      expect(await read(h, generated.token, true)).toEqual({ state: "unavailable" });
+      expect(h.calls.recorded).toBe(1);
+    });
   });
 
   it("lists metadata only, never the hash", () => {

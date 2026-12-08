@@ -10,7 +10,7 @@ import { HealthCheckApi } from "../api";
 import {
   buildHealthStatusFrame,
   type HealthStatusQuery,
-} from "./healthStatus.logic";
+} from "@checkstack/healthcheck-common";
 
 /**
  * Runs a `healthcheck.status` query. Status is "now", so the time range is

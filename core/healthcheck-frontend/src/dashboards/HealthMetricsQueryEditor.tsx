@@ -15,7 +15,7 @@ import {
   HEALTH_METRIC_LABELS,
   HealthMetricSchema,
   type HealthMetricsQuery,
-} from "./healthMetrics.logic";
+} from "@checkstack/healthcheck-common";
 
 // Radix Select disallows "" as an item value; map the "all"/"any" sentinels.
 const ALL_CHECKS = "__all__";

@@ -41,6 +41,10 @@ export function wallLinkScopeSummary({
   scope: WallLinkScope;
   names: ReadonlyMap<string, string>;
 }): string {
+  if (scope.kind === "dashboard") {
+    const dashboard = names.get(scope.dashboardId);
+    return dashboard ? `Dashboard: ${dashboard}` : "A dashboard";
+  }
   const ids = scope.kind === "systems" ? scope.systemIds : scope.teamIds;
   const noun =
     scope.kind === "systems"
@@ -67,6 +71,7 @@ export function validateWallLinkDraft({
   kind,
 }: {
   name: string;
+  /** The picked ids (systems, teams, or the one dashboard). */
   selectedIds: readonly string[];
   kind: WallLinkScope["kind"];
 }): { name?: string; scope?: string } {
@@ -76,7 +81,11 @@ export function validateWallLinkDraft({
   else if (trimmed.length > 100) errors.name = "Use at most 100 characters.";
   if (selectedIds.length === 0) {
     errors.scope =
-      kind === "systems" ? "Pick at least one system." : "Pick at least one team.";
+      kind === "systems"
+        ? "Pick at least one system."
+        : kind === "teams"
+          ? "Pick at least one team."
+          : "Pick a dashboard.";
   }
   return errors;
 }

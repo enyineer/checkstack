@@ -1,0 +1,129 @@
+import { describe, expect, it } from "bun:test";
+import type { WallPanelSnapshot } from "@checkstack/dashboards-common";
+import {
+  indexSnapshots,
+  parseDashboardWallPayload,
+  wallTileContent,
+  wallTilePlacement,
+} from "./wall-view";
+
+const frame = { kind: "timeseries" as const, series: [] };
+const ok = { status: "ok" as const, frames: [frame], truncated: false };
+
+function snapshot(
+  queries: WallPanelSnapshot["queries"],
+  widget?: WallPanelSnapshot["widget"],
+): WallPanelSnapshot {
+  return { panelId: "p", queries, ...(widget ? { widget } : {}) };
+}
+
+describe("wallTileContent", () => {
+  it("shows a widget panel as not available on wall screens", () => {
+    const content = wallTileContent({
+      snapshot: snapshot([], { status: "unsupported", message: "Widgets load live." }),
+      acceptsQueries: false,
+    });
+    expect(content).toEqual({
+      kind: "message",
+      title: "Not available on wall screens",
+      description: "Widgets load live.",
+    });
+  });
+
+  it("shows the frames of a panel with data", () => {
+    const content = wallTileContent({
+      snapshot: snapshot([{ refId: "A", state: ok }]),
+      acceptsQueries: true,
+    });
+    expect(content).toEqual({ kind: "frames", frames: [frame], truncated: false });
+  });
+
+  it("shows each reason as its own tile", () => {
+    const reasons = [
+      ["unsupported", "Not available on wall screens"],
+      ["restricted", "No longer available to this link"],
+      ["error", "Could not load this panel"],
+      ["omitted", "Left out to keep the wall light"],
+    ] as const;
+    for (const [status, title] of reasons) {
+      const content = wallTileContent({
+        snapshot: snapshot([{ refId: "A", state: { status, message: "why" } }]),
+        acceptsQueries: true,
+      });
+      expect(content).toEqual({ kind: "message", title, description: "why" });
+    }
+  });
+
+  it("keeps the data of a panel where only one query is unavailable", () => {
+    const content = wallTileContent({
+      snapshot: snapshot([
+        { refId: "A", state: ok },
+        { refId: "B", state: { status: "unsupported", message: "no reader" } },
+      ]),
+      acceptsQueries: true,
+    });
+    expect(content.kind).toBe("frames");
+    if (content.kind === "frames") {
+      expect(content.frames).toHaveLength(1);
+      expect(content.notice).toBe("1 of 2 queries not available on wall screens");
+    }
+  });
+
+  it("renders a panel that takes no queries without frames", () => {
+    expect(
+      wallTileContent({ snapshot: undefined, acceptsQueries: false }),
+    ).toEqual({ kind: "frames", frames: [], truncated: false });
+  });
+
+  it("reports a query panel without a snapshot as having no queries", () => {
+    expect(wallTileContent({ snapshot: undefined, acceptsQueries: true })).toEqual({
+      kind: "message",
+      title: "No queries yet",
+    });
+  });
+
+  it("carries the truncated flag", () => {
+    const content = wallTileContent({
+      snapshot: snapshot([{ refId: "A", state: { ...ok, truncated: true } }]),
+      acceptsQueries: true,
+    });
+    expect(content).toMatchObject({ kind: "frames", truncated: true });
+  });
+});
+
+describe("parseDashboardWallPayload", () => {
+  it("rejects a payload of another shape", () => {
+    expect(parseDashboardWallPayload({ payload: { systems: [] } })).toBeUndefined();
+  });
+
+  it("accepts a dashboard payload", () => {
+    const parsed = parseDashboardWallPayload({
+      payload: {
+        dashboard: {
+          id: "d",
+          title: "Ops",
+          description: null,
+          panels: [],
+          timeRange: { from: "now-6h", to: "now" },
+        },
+        window: { from: "2026-01-01T00:00:00.000Z", to: "2026-01-01T06:00:00.000Z" },
+        snapshots: [],
+        truncated: false,
+      },
+    });
+    expect(parsed?.dashboard.title).toBe("Ops");
+  });
+});
+
+describe("layout helpers", () => {
+  it("indexes snapshots by panel id", () => {
+    const map = indexSnapshots({ snapshots: [snapshot([])] });
+    expect(map.get("p")?.panelId).toBe("p");
+  });
+
+  it("places a panel on the 24-column grid", () => {
+    expect(
+      wallTilePlacement({ panel: { gridPos: { x: 4, y: 2, w: 6, h: 3 } } }),
+    ).toEqual({ gridColumn: "5 / span 6", gridRow: "3 / span 3" });
+  });
+});

@@ -13,6 +13,7 @@ import {
 } from "@checkstack/auth-backend";
 import type { HomePreferencesStore } from "./home-preferences-store";
 import { TriageInputError, type TriageService } from "./service";
+import type { TriageWallViewProvider } from "./extension-points";
 import {
   WallLinkLimitError,
   authorizeWallLinkScope,
@@ -58,6 +59,7 @@ export function createTriageRouter({
   probes,
   resolveCreatorView,
   homePreferences,
+  wallViews,
   now = () => new Date(),
 }: {
   service: TriageService;
@@ -68,6 +70,8 @@ export function createTriageRouter({
   resolveCreatorView: (args: { userId: string }) => Promise<WallLinkCreatorView>;
   /** Per-user Home view / scope (a user only reaches their own row). */
   homePreferences: HomePreferencesStore;
+  /** The provider serving a non-Home wall-link view (`dashboard`), if installed. */
+  wallViews?: (view: string) => TriageWallViewProvider | undefined;
   now?: () => Date;
 }) {
   const trustedProxyHops = trustedProxyHopsFromEnv();
@@ -160,6 +164,22 @@ export function createTriageRouter({
       if (!verdict.ok) {
         throw new ORPCError("FORBIDDEN", { message: verdict.problems.join(" ") });
       }
+      if (input.view !== "home") {
+        // A non-Home view decides for itself who may freeze its target.
+        const provider = wallViews?.(input.view);
+        if (!provider) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Wall links to a ${input.view} are not available on this instance.`,
+          });
+        }
+        const allowed = await provider.authorizeCreate({
+          principal: user,
+          scope: input.scope,
+        });
+        if (!allowed.ok) {
+          throw new ORPCError("FORBIDDEN", { message: allowed.problems.join(" ") });
+        }
+      }
       try {
         return await wallLinks.create({
           name: input.name,
@@ -202,6 +222,21 @@ export function createTriageRouter({
         store: wallLinks,
         resolveCreatorView,
         readWall: (args) => service.getTrustedWall(args),
+        readView: async ({ scope, creator, linkName, now: at }) => {
+          const provider = wallViews?.(scope.kind);
+          return provider?.read({
+            scope,
+            creator: {
+              id: creator.userId,
+              name: creator.name,
+              roles: creator.roles,
+              accessRules: creator.accessRules,
+              teamIds: creator.teamIds,
+            },
+            linkName,
+            now: at,
+          });
+        },
         probe: {
           clientHash: probeClientHash({
             ip: resolveClientIp({

@@ -1,12 +1,18 @@
-import React, { useMemo, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import React, { useCallback, useMemo, useState } from "react";
+import {
+  ExtensionSlot,
+  usePluginClient,
+  useSlotExtensions,
+} from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   TriageApi,
+  WallLinkEnvironmentPickerSlot,
+  WallLinkViewSlot,
   triageRoutes,
+  type HomeWallLinkScope,
   type WallLink,
-  type WallLinkScope,
 } from "@checkstack/triage-common";
 import {
   Button,
@@ -81,14 +87,47 @@ function CreateWallLinkDialog({
   const client = usePluginClient(TriageApi);
   const toast = useToast();
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<WallLinkScope["kind"]>("systems");
+  // What the link shows: Home, or a non-Home view a plugin contributes (a dashboard).
+  const viewExtensions = useSlotExtensions(WallLinkViewSlot);
+  const [view, setView] = useState<string>("home");
+  const [kind, setKind] = useState<HomeWallLinkScope["kind"]>("systems");
   const [systemIds, setSystemIds] = useState<string[]>([]);
   const [teamIds, setTeamIds] = useState<string[]>([]);
+  const [environmentId, setEnvironmentId] = useState<string | undefined>();
+  const [targetId, setTargetId] = useState<string | undefined>();
   const [days, setDays] = useState(0);
   const [touched, setTouched] = useState(false);
   const [createdUrl, setCreatedUrl] = useState<string>();
-  const selectedIds = kind === "systems" ? systemIds : teamIds;
-  const errors = validateWallLinkDraft({ name, selectedIds, kind });
+  const viewChoices = useMemo(
+    () => viewExtensions.toSorted((a, b) => (a.metadata.order ?? 0) - (b.metadata.order ?? 0)),
+    [viewExtensions],
+  );
+  const viewExtension = viewChoices.find((entry) => entry.metadata.view === view);
+  const TargetPicker = viewExtension?.metadata.TargetPicker;
+  const scopeKind = viewExtension ? "dashboard" : kind;
+  const selectedIds = viewExtension
+    ? targetId
+      ? [targetId]
+      : []
+    : kind === "systems"
+      ? systemIds
+      : teamIds;
+  const errors = validateWallLinkDraft({ name, selectedIds, kind: scopeKind });
+  const handleTarget = useCallback(
+    ({ id, name: targetName }: { id: string | undefined; name?: string }) => {
+      setTargetId(id);
+      if (id && targetName) onSystemNames(new Map([[id, targetName]]));
+    },
+    [onSystemNames],
+  );
+  const environmentContext = useMemo(
+    () => ({
+      value: environmentId,
+      onChange: setEnvironmentId,
+      labelledBy: "wall-link-environment-label",
+    }),
+    [environmentId],
+  );
 
   const createMutation = client.createWallLink.useMutation({
     onSuccess: (result) =>
@@ -105,9 +144,12 @@ function CreateWallLinkDialog({
   const close = (next: boolean) => {
     if (!next) {
       setName("");
+      setView("home");
       setKind("systems");
       setSystemIds([]);
       setTeamIds([]);
+      setEnvironmentId(undefined);
+      setTargetId(undefined);
       setDays(0);
       setTouched(false);
       setCreatedUrl(undefined);
@@ -125,7 +167,9 @@ function CreateWallLinkDialog({
           <DialogDescription>
             {createdUrl
               ? "This is the only time the link is shown. Open it on the wall screen; anyone with the link sees this wall without signing in."
-              : "A read-only wall screen for a TV, without signing in. The systems are frozen now, and the screen shows only their names and status."}
+              : view === "home"
+                ? "A read-only wall screen for a TV, without signing in. The systems are frozen now, and the screen shows only their names and status."
+                : "A read-only wall screen of one dashboard for a TV, without signing in. It shows what you can see in the dashboard now, and stops showing what you lose access to."}
           </DialogDescription>
         </DialogHeader>
         {createdUrl ? (
@@ -138,6 +182,16 @@ function CreateWallLinkDialog({
               event.preventDefault();
               setTouched(true);
               if (errors.name || errors.scope) return;
+              const expiry = days > 0 ? { expiresInDays: days } : {};
+              if (viewExtension && targetId) {
+                createMutation.mutate({
+                  name: name.trim(),
+                  view: viewExtension.metadata.view,
+                  scope: { kind: "dashboard", dashboardId: targetId },
+                  ...expiry,
+                });
+                return;
+              }
               createMutation.mutate({
                 name: name.trim(),
                 view: "home",
@@ -145,7 +199,8 @@ function CreateWallLinkDialog({
                   kind === "systems"
                     ? { kind: "systems", systemIds }
                     : { kind: "teams", teamIds },
-                ...(days > 0 ? { expiresInDays: days } : {}),
+                ...(environmentId ? { environmentId } : {}),
+                ...expiry,
               });
             }}
           >
@@ -163,19 +218,47 @@ function CreateWallLinkDialog({
                 <p className="text-sm text-destructive">{errors.name}</p>
               )}
             </div>
+            {viewChoices.length > 0 && (
+              <div className="space-y-2" id="field-view">
+                <Label id="wall-link-view-label">Wall screen</Label>
+                <SegmentedControl
+                  ariaLabel="Wall screen"
+                  size="sm"
+                  value={view}
+                  onValueChange={setView}
+                  options={[
+                    { value: "home", label: "Home" },
+                    ...viewChoices.map((entry) => ({
+                      value: entry.metadata.view,
+                      label: entry.metadata.label,
+                    })),
+                  ]}
+                />
+              </div>
+            )}
             <div className="space-y-2" id="field-scope">
-              <Label id="wall-link-scope-label">Show</Label>
-              <SegmentedControl
-                ariaLabel="Scope kind"
-                size="sm"
-                value={kind}
-                onValueChange={setKind}
-                options={[
-                  { value: "systems", label: "Systems" },
-                  { value: "teams", label: "My teams' systems" },
-                ]}
-              />
-              {kind === "systems" ? (
+              <Label id="wall-link-scope-label">
+                {viewExtension ? viewExtension.metadata.label : "Show"}
+              </Label>
+              {TargetPicker ? (
+                <TargetPicker
+                  value={targetId}
+                  onChange={handleTarget}
+                  labelledBy="wall-link-scope-label"
+                />
+              ) : (
+                <SegmentedControl
+                  ariaLabel="Scope kind"
+                  size="sm"
+                  value={kind}
+                  onValueChange={setKind}
+                  options={[
+                    { value: "systems", label: "Systems" },
+                    { value: "teams", label: "My teams' systems" },
+                  ]}
+                />
+              )}
+              {TargetPicker ? undefined : kind === "systems" ? (
                 <WallLinkSystemPicker
                   selectedIds={systemIds}
                   onChange={setSystemIds}
@@ -194,14 +277,24 @@ function CreateWallLinkDialog({
                 />
               )}
               <p className="text-xs text-muted-foreground">
-                {kind === "systems"
-                  ? "Only systems you can see are offered. The link keeps showing exactly these systems."
-                  : "The link shows the systems these teams own or edit, as they change over time."}
+                {TargetPicker
+                  ? "Only dashboards you can see are offered. Widgets of data sources without a wall reader show a not-available tile."
+                  : kind === "systems"
+                    ? "Only systems you can see are offered. The link keeps showing exactly these systems."
+                    : "The link shows the systems these teams own or edit, as they change over time."}
               </p>
               {touched && errors.scope && (
                 <p className="text-sm text-destructive">{errors.scope}</p>
               )}
             </div>
+            {!viewExtension && (
+              <div className="space-y-2" id="field-environment">
+                <ExtensionSlot
+                  slot={WallLinkEnvironmentPickerSlot}
+                  context={environmentContext}
+                />
+              </div>
+            )}
             <div className="space-y-2" id="field-expires-in-days">
               <Label htmlFor="wall-link-expiry">Expires in</Label>
               <Select
@@ -324,6 +417,11 @@ export function WallLinksSettingsPage(): React.ReactElement {
     for (const team of teams) merged.set(team.id, team.name);
     return merged;
   }, [systemNames, teams]);
+  const mergeNames = useCallback(
+    (next: ReadonlyMap<string, string>) =>
+      setSystemNames((previous) => new Map([...previous, ...next])),
+    [],
+  );
   const { data, isLoading } = client.listWallLinks.useQuery({});
   const revokeMutation = client.revokeWallLink.useMutation({
     onSuccess: () => {
@@ -358,7 +456,7 @@ export function WallLinksSettingsPage(): React.ReactElement {
         open={creating}
         onOpenChange={setCreating}
         teams={teams}
-        onSystemNames={setSystemNames}
+        onSystemNames={mergeNames}
       />
       <ConfirmationModal
         isOpen={revoking !== undefined}

@@ -6,6 +6,7 @@ import type {
   TriageSystemDirectory,
   TriageTaskSource,
   TriageTimelineProvider,
+  TriageWallViewProvider,
 } from "./extension-points";
 import type { LegacySystemSignalsContributor } from "./legacy";
 
@@ -29,6 +30,9 @@ export interface TriageRegistry {
   setDirectory(directory: TriageSystemDirectory, meta: PluginMetadata): void;
   addTaskSource(source: TriageTaskSource, meta: PluginMetadata): void;
   addTimeline(provider: TriageTimelineProvider, meta: PluginMetadata): void;
+  addWallView(provider: TriageWallViewProvider, meta: PluginMetadata): void;
+  /** The provider serving a non-Home wall-link view, if one is installed. */
+  wallView(view: string): TriageWallViewProvider | undefined;
 }
 
 export function createTriageRegistry(): TriageRegistry {
@@ -37,6 +41,7 @@ export function createTriageRegistry(): TriageRegistry {
   const scopes = new Map<TriageScopeName, TriageScopeProvider>();
   const tasks: TriageTaskSource[] = [];
   const timelines: TriageTimelineProvider[] = [];
+  const wallViews = new Map<string, TriageWallViewProvider>();
   let directory: TriageSystemDirectory | undefined;
 
   const assertUniqueSource = (sourceId: string, pluginId: string) => {
@@ -112,5 +117,14 @@ export function createTriageRegistry(): TriageRegistry {
       }
       timelines.push(provider);
     },
+    addWallView(provider, meta) {
+      if (wallViews.has(provider.view)) {
+        throw new Error(
+          `[triage] wall view "${provider.view}" (from ${meta.pluginId}) is already provided`,
+        );
+      }
+      wallViews.set(provider.view, provider);
+    },
+    wallView: (view) => wallViews.get(view),
   };
 }

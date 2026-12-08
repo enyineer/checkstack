@@ -7,11 +7,11 @@ import {
 import {
   describeMetricsQuery,
   type HealthMetricsQuery,
-} from "./healthMetrics.logic";
+} from "@checkstack/healthcheck-common";
 import {
   describeStatusQuery,
   type HealthStatusQuery,
-} from "./healthStatus.logic";
+} from "@checkstack/healthcheck-common";
 import { useHealthMetricsData } from "./useHealthMetricsData";
 import { useHealthStatusData } from "./useHealthStatusData";
 

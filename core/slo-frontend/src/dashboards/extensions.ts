@@ -4,7 +4,7 @@ import { sloObjectivesDataSourceSpec } from "@checkstack/slo-common";
 import {
   describeSloQuery,
   type SloObjectivesQuery,
-} from "./sloObjectives.logic";
+} from "@checkstack/slo-common";
 import { useSloObjectivesData } from "./useSloObjectivesData";
 
 /** `slo.objectives`: SLO status table or daily availability / budget trends. */

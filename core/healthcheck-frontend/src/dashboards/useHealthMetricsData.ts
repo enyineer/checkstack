@@ -16,7 +16,7 @@ import {
   resolveTargetChecks,
   type HealthMetricsQuery,
   type MetricBucket,
-} from "./healthMetrics.logic";
+} from "@checkstack/healthcheck-common";
 
 interface HistoryResult {
   buckets: MetricBucket[];

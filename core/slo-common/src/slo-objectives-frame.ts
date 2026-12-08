@@ -8,8 +8,8 @@ import {
   SLO_MODE_LABELS,
   type SloQueryMode,
   type SloObjectivesQuery,
-} from "@checkstack/slo-common";
-import { classifySloStatus } from "../components/sloDisplay.logic";
+} from "./dashboard-data-source";
+import { classifySloStatus } from "./status-kind";
 
 /**
  * Pure mapping for the `slo.objectives` dashboard data source:
@@ -17,14 +17,6 @@ import { classifySloStatus } from "../components/sloDisplay.logic";
  * objective availability / budget time series. All percentages are already
  * on a 0..100 scale in the SLO API.
  */
-
-export {
-  SloQueryModeSchema,
-  SloObjectivesQuerySchema,
-  SLO_MODE_LABELS,
-  type SloQueryMode,
-  type SloObjectivesQuery,
-} from "@checkstack/slo-common";
 
 /** The subset of a `getObjectivesForSystem` item the mapping reads. */
 export interface SloItem {

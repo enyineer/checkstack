@@ -14,7 +14,7 @@ import {
   type GetWallInput,
   type SearchWallLinkSystemsOutput,
   WALL_LINK_SYSTEM_PAGE_SIZE,
-  type WallLinkScope,
+  type HomeWallLinkScope,
   type WallSnapshot,
 } from "@checkstack/triage-common";
 import {
@@ -97,7 +97,7 @@ export interface TriageService {
    */
   getTrustedWall(args: {
     title: string;
-    scope: WallLinkScope;
+    scope: HomeWallLinkScope;
     environmentId: string | null;
     /** Narrow the scope's systems to these (the creator's current view). */
     restrictSystemIds?: ReadonlySet<string> | null;

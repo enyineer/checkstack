@@ -1,6 +1,10 @@
-import React, { useEffect, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { TriageApi } from "@checkstack/triage-common";
+import React, { useEffect, useMemo, useState } from "react";
+import { usePluginClient, useSlotExtensions } from "@checkstack/frontend-api";
+import {
+  TriageApi,
+  WallLinkViewSlot,
+  type WallLinkViewProps,
+} from "@checkstack/triage-common";
 import { Skeleton, ThemeProvider, useNow } from "@checkstack/ui";
 import {
   WALL_DEFAULT_REFRESH_SECONDS,
@@ -25,8 +29,27 @@ function useHashToken(): string | null {
   return token;
 }
 
+type ViewExtension = ReturnType<typeof useSlotExtensions<typeof WallLinkViewSlot>>[number];
+
+/** Renders a view extension, resolving a lazy one once (not per render). */
+const WallViewExtension: React.FC<
+  WallLinkViewProps & { extension: ViewExtension }
+> = ({ extension, ...props }) => {
+  const Lazy = useMemo(
+    () => (extension.load ? React.lazy(extension.load) : undefined),
+    [extension.load],
+  );
+  const Eager = extension.component;
+  return (
+    <React.Suspense fallback={<Skeleton className="h-64 w-full" />}>
+      {Lazy ? <Lazy {...props} /> : Eager ? <Eager {...props} /> : undefined}
+    </React.Suspense>
+  );
+};
+
 const PublicWallBody: React.FC = () => {
   const token = useHashToken();
+  const viewExtensions = useSlotExtensions(WallLinkViewSlot);
   const now = useNow({ intervalMs: 10_000 });
   const client = usePluginClient(TriageApi);
   const query = client.getWallLinkSnapshot.useQuery(
@@ -84,11 +107,34 @@ const PublicWallBody: React.FC = () => {
   }
   const lastUpdatedAt =
     query.dataUpdatedAt > 0 ? new Date(query.dataUpdatedAt) : undefined;
+  const pausedAt = wallPausedAt({ lastUpdatedAt, refreshMs: REFRESH_MS, now });
+  if (data.state === "view") {
+    // A non-Home view (a dashboard) is drawn by the plugin that owns it.
+    const extension = viewExtensions.find(
+      (entry) => entry.metadata.view === data.view.view,
+    );
+    if (!extension) {
+      return (
+        <WallMessage
+          title="Wall view unavailable"
+          detail="This wall link shows a view this server cannot draw."
+        />
+      );
+    }
+    return (
+      <WallViewExtension
+        extension={extension}
+        view={data.view}
+        lastUpdatedAt={lastUpdatedAt}
+        pausedAt={pausedAt}
+      />
+    );
+  }
   return (
     <WallView
       snapshot={data.snapshot}
       lastUpdatedAt={lastUpdatedAt}
-      pausedAt={wallPausedAt({ lastUpdatedAt, refreshMs: REFRESH_MS, now })}
+      pausedAt={pausedAt}
     />
   );
 };

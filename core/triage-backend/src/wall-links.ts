@@ -6,12 +6,14 @@ import {
 } from "node:crypto";
 import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { AuthUser, SafeDatabase } from "@checkstack/backend-api";
+import type { TriageWallViewRead } from "./extension-points";
 import {
   MAX_ACTIVE_WALL_LINKS,
   WALL_LINK_RATE_LIMIT_PER_MINUTE,
   WALL_LINK_UNAVAILABLE_LIMIT_PER_MINUTE,
   WALL_LINK_TOKEN_PREFIX,
   type GetWallLinkSnapshotOutput,
+  type HomeWallLinkScope,
   type SearchWallLinkSystemsOutput,
   type WallLink,
   type WallLinkScope,
@@ -184,6 +186,9 @@ export function authorizeWallLinkScope({
       ],
     };
   }
+  // A dashboard target is judged by the view's own provider (it owns the
+  // dashboard's visibility rules); the principal checks above still apply.
+  if (scope.kind === "dashboard") return { ok: true };
   const problems: string[] = [];
   if (scope.kind === "systems") {
     const denied = scope.systemIds.filter(
@@ -215,6 +220,10 @@ export type WallLinkCreatorView =
   | { state: "gone" }
   | {
       state: "known";
+      userId: string;
+      name: string;
+      roles: readonly string[];
+      accessRules: readonly string[];
       teamIds: readonly string[];
       readableSystemIds: ReadonlySet<string> | null;
     };
@@ -254,6 +263,11 @@ export function decideWallLinkAudience({
   creator: WallLinkCreatorView;
 }): WallLinkAudience {
   if (creator.state === "gone") return { ok: false, revoke: true };
+  // A dashboard target is narrowed by the view's provider, per panel, at read
+  // time (it needs the dashboard's own rules); the creator must still exist.
+  if (scope.kind === "dashboard") {
+    return { ok: true, scope, restrictSystemIds: null };
+  }
   if (scope.kind === "systems") {
     if (!creator.readableSystemIds) return { ok: false, revoke: false };
     const readable = creator.readableSystemIds;
@@ -560,6 +574,7 @@ export async function readWallLinkSnapshot({
   store,
   resolveCreatorView,
   readWall,
+  readView,
   probe,
   now,
 }: {
@@ -569,10 +584,20 @@ export async function readWallLinkSnapshot({
   resolveCreatorView: (args: { userId: string }) => Promise<WallLinkCreatorView>;
   readWall: (args: {
     title: string;
-    scope: WallLinkScope;
+    scope: HomeWallLinkScope;
     environmentId: string | null;
     restrictSystemIds: ReadonlySet<string> | null;
   }) => Promise<WallSnapshot>;
+  /**
+   * Read a non-Home view (a dashboard) as the link's creator. Resolves to
+   * `undefined` when no provider serves the view.
+   */
+  readView: (args: {
+    scope: WallLinkScope;
+    creator: Extract<WallLinkCreatorView, { state: "known" }>;
+    linkName: string;
+    now: Date;
+  }) => Promise<TriageWallViewRead | undefined>;
   /** Per-client limit for `unavailable` answers; omit to skip. */
   probe?: { clientHash: string; store: Pick<WallLinkProbeStore, "peek" | "record"> };
   now: Date;
@@ -620,6 +645,34 @@ export async function readWallLinkSnapshot({
     if (!audience.ok) {
       if (audience.revoke) await store.revoke({ id: row.id });
       return { state: "unavailable" };
+    }
+    if (audience.scope.kind === "dashboard") {
+      if (creator.state !== "known") return { state: "unavailable" };
+      let read: TriageWallViewRead | undefined;
+      try {
+        read = await readView({
+          scope: audience.scope,
+          creator,
+          linkName: row.name,
+          now,
+        });
+      } catch {
+        return { state: "unavailable" };
+      }
+      if (!read) return { state: "unavailable" };
+      if (read.state === "unavailable") {
+        if (read.revoke) await store.revoke({ id: row.id });
+        return { state: "unavailable" };
+      }
+      return {
+        state: "view",
+        view: {
+          view: "dashboard",
+          title: read.title ?? row.name,
+          generatedAt: now.toISOString(),
+          payload: read.payload,
+        },
+      };
     }
     const snapshot = await readWall({
       title: row.name,

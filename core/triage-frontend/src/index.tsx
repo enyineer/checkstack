@@ -96,3 +96,6 @@ export default triagePlugin;
 // platform, never the other way round.
 export { AcknowledgeButton } from "./components/GroupActions";
 export { acknowledgementText } from "./logic/group.logic";
+
+// The wall header pieces, reused by the dashboard wall view (dashboards plugin).
+export { WallClock, WallFreshness } from "./components/WallView";

@@ -240,6 +240,10 @@ Incident issues carry the incident's `reference` (`INC-<n>`) on the issue, and a
 
 Authorization that a mode cannot express (the scope subset check, the creator re-validation and the token check) is enforced in the handler, pinned by behaviour tests in `wall-links.test.ts`, and documented with `accessNote` on `createWallLink` and `getWallLinkSnapshot`.
 
+### Non-Home views
+
+A wall link has a `view` (`home` or `dashboard`). Triage owns the token, expiry, limits, creator re-validation and the anonymous endpoint for every view, and imports no domain plugin. The `dashboard` view is contributed through `triageWallViewExtensionPoint`: a provider gives `authorizeCreate` (may this principal create a link for this scope) and `read` (the payload, or `unavailable` with a `revoke` decision). The anonymous endpoint answers `{ state: "view", view: { view, title, generatedAt, payload } }`. See [dashboard wall snapshots](/checkstack/developer-guide/backend/dashboard-wall-snapshots/).
+
 ## State and scale
 
 - Issues are derived on read from each owning plugin's durable tables. The per-source global result is cached on the SHARED platform cache (`createCachedScope`, key `source:<id>`, 15 s) and evicted on change, so every pod returns the same answer.

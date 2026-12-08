@@ -54,6 +54,10 @@ describe("createCreatorViewResolver", () => {
 
     expect(view).toEqual({
       state: "known",
+      userId: "u1",
+      name: "Ada",
+      roles: ["viewer"],
+      accessRules: ["catalog.system.read"],
       teamIds: ["team-a"],
       readableSystemIds: new Set(["s1", "s2"]),
     });
@@ -83,6 +87,10 @@ describe("createCreatorViewResolver", () => {
     });
     expect(await resolve({ userId: "u1" })).toEqual({
       state: "known",
+      userId: "u1",
+      name: "Ada",
+      roles: ["viewer"],
+      accessRules: ["catalog.system.read"],
       teamIds: ["team-a"],
       readableSystemIds: null,
     });
