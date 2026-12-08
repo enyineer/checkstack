@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
   Button,
   ChartCard,
@@ -29,7 +30,7 @@ import {
   type SignalsFilterOptions,
 } from "@checkstack/telemetry-common";
 import { SignalsScopeNotice } from "@checkstack/telemetry-frontend";
-import { ScrollText } from "lucide-react";
+import { BellPlus, ScrollText } from "lucide-react";
 import { mergeOlderEvents } from "../../lib/explore-filters";
 import {
   SEVERITY_STACK_LABELS,
@@ -45,6 +46,7 @@ import {
 } from "../../lib/signals-tab.logic";
 import { LogEventRow } from "../LogEventRow";
 import { LinkedToPatternPanel } from "./LinkedToPatternPanel";
+import { CreatePatternAlertDialog } from "./CreatePatternAlertDialog";
 import { PatternTemplate } from "../PatternTemplate";
 
 const PAGE_LIMIT = 100;
@@ -68,6 +70,12 @@ export function LogsSignalsTab({
 }: SignalsExplorerTabContext) {
   const client = usePluginClient(LogstreamApi);
   const catalogClient = usePluginClient(CatalogApi);
+  // One coarse verdict for the whole tab (never per row): may the caller create
+  // a health check at all? The dialog narrows to systems they can manage.
+  const { allowed: canCreateAlert } = useApi(accessApiRef).useSurfaceAccess(
+    HealthCheckApi.contract.createConfiguration,
+  );
+  const [alertPattern, setAlertPattern] = useState<LogPattern | null>(null);
 
   const scope = useMemo(() => toStreamScope({ filters }), [filters]);
   const searchInput = useMemo(
@@ -247,6 +255,25 @@ export function LogsSignalsTab({
         <span className="numeric">{formatNumber(row.pattern.totalCount)}</span>
       ),
     },
+    ...(canCreateAlert
+      ? [
+          {
+            id: "actions",
+            header: "",
+            cell: (row: PatternRow) => (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Alert when this pattern appears"
+                title="Alert when this pattern appears"
+                onClick={() => setAlertPattern(row.pattern)}
+              >
+                <BellPlus className="h-4 w-4" />
+              </Button>
+            ),
+          } satisfies DataTableColumn<PatternRow>,
+        ]
+      : []),
   ];
 
   const selectedPattern = filters.pattern
@@ -387,9 +414,23 @@ export function LogsSignalsTab({
             }
             sampleLine={sampleLine}
             buildHref={buildHref}
+            onCreateAlert={
+              canCreateAlert
+                ? () => setAlertPattern(selectedPattern)
+                : undefined
+            }
           />
         )}
       </div>
+      <CreatePatternAlertDialog
+        pattern={alertPattern}
+        streamName={
+          alertPattern
+            ? (streamNames.get(alertPattern.streamId) ?? alertPattern.streamId)
+            : ""
+        }
+        onClose={() => setAlertPattern(null)}
+      />
     </div>
   );
 }

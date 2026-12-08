@@ -37,11 +37,12 @@ import {
 import {
   pluginMetadata,
   LOGSTREAM_PATTERN_OPTIONS_RESOLVER,
+  PATTERN_OCCURRENCE_COLLECTOR_ID,
 } from "@checkstack/logstream-common";
 import type { LogStreamHealthClient } from "./strategy";
 import { buildPatternOccurrence } from "./window";
 
-export const PATTERN_OCCURRENCE_COLLECTOR_ID = "pattern-occurrence";
+export { PATTERN_OCCURRENCE_COLLECTOR_ID } from "@checkstack/logstream-common";
 
 /**
  * Resolver name for the pattern picker. The pattern list is stream-scoped and

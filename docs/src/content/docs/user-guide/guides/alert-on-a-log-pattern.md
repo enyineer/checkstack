@@ -1,0 +1,49 @@
+---
+title: Alert when a log pattern appears
+description: Create a health check that turns unhealthy when a log pattern shows up, straight from the Signals Logs tab or a stream's Patterns tab.
+---
+
+A log alert in Checkstack is a [health check](/checkstack/user-guide/concepts/health-checks/) that counts one [log pattern](/checkstack/user-guide/concepts/log-streams/) over a window. This guide creates that check from the pattern itself, so you do not have to build it by hand. It assumes logs already flow into a [log stream](/checkstack/user-guide/guides/ship-logs/) and you can manage at least one system.
+
+## Create the alert from a pattern
+
+1. Open **Explore > Signals** and choose the **Logs** tab, or open a log stream and choose its **Patterns** tab.
+2. Find the pattern. In Signals, either use the bell icon in the **Top patterns** table or click the pattern and use **Alert when this pattern appears** in the **Linked to the selected pattern** panel. On the Patterns tab, use the bell icon of the row.
+3. In the dialog, check the suggested **Alert at this many lines** and **Within (minutes)**. Error and fatal patterns start at 1 line in 5 minutes, warnings at 5 and chattier levels at 10.
+4. Pick the **System** the alert belongs to. Systems the stream is linked to are listed first, and you only see systems you can manage.
+5. Choose **Review alert**. Checkstack validates the check against the live health-check registries without saving anything and shows what it would create.
+6. Choose **Create alert**. The dialog links to the new health check.
+
+The bell icons only appear when you may create health checks. The panel also lists the alerts that already watch the selected pattern, so you can open one instead of creating a duplicate.
+
+## What gets created
+
+The alert is a **Log Stream** health check with a **Pattern occurrence** collector, assigned to the system and started immediately. The check runs once per window and asserts that the pattern did not reach your threshold, because an assertion describes the healthy state:
+
+```json
+{
+  "name": "Log alert: Connection to <*> refused (api)",
+  "strategyId": "logstream.logstream",
+  "config": { "streamId": "<stream id>" },
+  "intervalSeconds": 300,
+  "collectors": [
+    {
+      "id": "<generated>",
+      "collectorId": "logstream.pattern-occurrence",
+      "config": { "patternId": "<pattern id>", "windowSeconds": 300 },
+      "assertions": [
+        { "field": "occurrenceCount", "operator": "equals", "value": 0 }
+      ]
+    }
+  ]
+}
+```
+
+A threshold of 1 asserts `occurrenceCount equals 0`; a higher threshold N asserts `occurrenceCount lessThan N`. From there the alert behaves like any health check: the system turns unhealthy, notifications and automations fire, and you can tune thresholds, notification policy and the interval in the health-check editor.
+
+## The same thing from the AI assistant
+
+The assistant and MCP clients build the same check with the `logstream.log-pattern-alerts` guidance: `logstream.listPatterns` finds the pattern (or `logstream.maskLine`, `logstream.testPattern` and `logstream.createPattern` define one that has not happened yet) and `healthcheck.propose` validates and proposes the check for you to confirm.
+
+> [!TIP]
+> To alert on a message that has never occurred, first define the pattern on the stream's **Patterns** tab with **New pattern**. It then appears in the tables and can be alerted on like any other.

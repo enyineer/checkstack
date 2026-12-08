@@ -168,6 +168,7 @@ export function LogStreamDetailPage() {
             <TabPanel id="patterns" activeTab={activeTab}>
               <PatternsTab
                 streamId={stream.id}
+                streamName={stream.name}
                 onExplorePattern={(patternId) => goToExplore({ patternId })}
               />
             </TabPanel>

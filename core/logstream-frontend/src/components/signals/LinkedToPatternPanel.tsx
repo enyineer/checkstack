@@ -8,9 +8,14 @@ import {
   logstreamRoutes,
   type LogPattern,
 } from "@checkstack/logstream-common";
+import {
+  HealthCheckApi,
+  healthcheckRoutes,
+} from "@checkstack/healthcheck-common";
 import { TracestreamApi } from "@checkstack/tracestream-common";
 import type { SignalsFiltersPatch } from "@checkstack/telemetry-common";
 import {
+  Button,
   Skeleton,
   StatusBadge,
   formatDuration,
@@ -20,6 +25,7 @@ import {
   linkedSystemRows,
   linkedTraceWindow,
 } from "../../lib/signals-tab.logic";
+import { findPatternAlerts } from "../../lib/pattern-alert.logic";
 import { severityBandLabel } from "../../lib/severity-tone";
 import { PatternTemplate } from "../PatternTemplate";
 
@@ -55,16 +61,20 @@ export function LinkedToPatternPanel({
   streamName,
   sampleLine,
   buildHref,
+  onCreateAlert,
 }: {
   pattern: LogPattern;
   streamName: string;
   /** A traced line of the pattern the tab already loaded, if any. */
   sampleLine: { traceId: string; ts: Date } | undefined;
   buildHref: (args: { kind: string; filters?: SignalsFiltersPatch }) => string;
+  /** Opens the "alert when this pattern appears" dialog; absent when the caller may not create one. */
+  onCreateAlert?: () => void;
 }) {
   const logClient = usePluginClient(LogstreamApi);
   const traceClient = usePluginClient(TracestreamApi);
   const catalogClient = usePluginClient(CatalogApi);
+  const healthClient = usePluginClient(HealthCheckApi);
 
   const traceId = sampleLine?.traceId;
   const window = sampleLine
@@ -96,6 +106,15 @@ export function LinkedToPatternPanel({
     systemIds: linkedIds,
     systems: systems.data?.systems,
     limit: MAX_SYSTEMS,
+  });
+
+  // One list read for the ONE selected pattern; the caller only gets the
+  // checks it may read (server post-filter), so an empty list is not proof.
+  const checks = healthClient.getConfigurations.useQuery({});
+  const alerts = findPatternAlerts({
+    configurations: checks.data?.configurations ?? [],
+    streamId: pattern.streamId,
+    patternId: pattern.id,
   });
 
   const traceMatch = trace.data?.matches[0];
@@ -132,6 +151,34 @@ export function LinkedToPatternPanel({
           </Link>
         </div>
       </header>
+
+      <PanelSection title="Alerts">
+        {alerts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No alert watches this pattern.
+          </p>
+        ) : (
+          <ul className="space-y-1">
+            {alerts.map((alert) => (
+              <li key={alert.id}>
+                <Link
+                  to={resolveRoute(healthcheckRoutes.routes.edit, {
+                    configId: alert.id,
+                  })}
+                  className={linkClass}
+                >
+                  {alert.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {onCreateAlert && (
+          <Button variant="secondary" size="sm" onClick={onCreateAlert}>
+            Alert when this pattern appears
+          </Button>
+        )}
+      </PanelSection>
 
       <PanelSection title="Trace">
         {traceId === undefined ? (

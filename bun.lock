@@ -1582,6 +1582,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/healthcheck-frontend": "workspace:*",
         "@checkstack/logstream-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
