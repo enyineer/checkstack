@@ -96,7 +96,7 @@ export const TemplateInputToggle: React.FC<TemplateInputToggleProps> = ({
         disabled={disabled}
         onClick={() => setIsTemplate(!isTemplate)}
         className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-border bg-card text-xs font-mono text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
-        aria-label={isTemplate ? "Switch back to typed input" : "Switch to template"}
+        aria-label={isTemplate ? "Switch back to typed input" : "fx: switch to template"}
         title={isTemplate ? "Switch back to typed input" : "Switch to template"}
       >
         {isTemplate ? <X className="h-3 w-3" /> : (

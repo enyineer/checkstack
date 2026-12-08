@@ -31,6 +31,8 @@ export interface DurationInputProps {
   disabled?: boolean;
   id?: string;
   className?: string;
+  /** Accessible name of the unit picker. */
+  unitAriaLabel?: string;
 }
 
 const UNIT_LABELS: Record<DurationUnit, string> = {
@@ -68,6 +70,7 @@ export const DurationInput: React.FC<DurationInputProps> = ({
   disabled,
   id,
   className,
+  unitAriaLabel = "Duration unit",
 }) => {
   const { unit, amount } = decompose(value, defaultUnit);
 
@@ -105,7 +108,7 @@ export const DurationInput: React.FC<DurationInputProps> = ({
         disabled={disabled}
         onValueChange={(nextUnit) => emit(nextUnit as DurationUnit, amount)}
       >
-        <SelectTrigger className="w-32">
+        <SelectTrigger className="w-32" aria-label={unitAriaLabel}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

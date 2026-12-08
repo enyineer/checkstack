@@ -201,6 +201,8 @@ export function StrategyConfigCard({
                 onClick={handleExpandClick}
                 className="text-muted-foreground hover:text-foreground transition-colors"
                 type="button"
+                aria-label={expanded ? "Collapse settings" : "Expand settings"}
+                aria-expanded={expanded}
               >
                 {expanded ? (
                   <ChevronDown className="h-5 w-5" />

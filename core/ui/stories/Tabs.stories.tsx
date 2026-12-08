@@ -22,13 +22,13 @@ const InteractiveTabs = () => {
   return (
     <div className="space-y-4">
       <Tabs items={items} activeTab={active} onTabChange={setActive} />
-      <TabPanel tabId="overview" activeTab={active}>
+      <TabPanel id="overview" activeTab={active}>
         <p className="text-sm text-muted-foreground">Overview content.</p>
       </TabPanel>
-      <TabPanel tabId="history" activeTab={active}>
+      <TabPanel id="history" activeTab={active}>
         <p className="text-sm text-muted-foreground">History content.</p>
       </TabPanel>
-      <TabPanel tabId="config" activeTab={active}>
+      <TabPanel id="config" activeTab={active}>
         <p className="text-sm text-muted-foreground">Configuration content.</p>
       </TabPanel>
     </div>

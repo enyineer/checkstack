@@ -20,7 +20,7 @@ const Demo = () => {
   return (
     <div className="max-w-xs">
       <Select value={value} onValueChange={setValue}>
-        <SelectTrigger>
+        <SelectTrigger aria-label="Environment">
           <SelectValue placeholder="Pick an environment" />
         </SelectTrigger>
         <SelectContent>

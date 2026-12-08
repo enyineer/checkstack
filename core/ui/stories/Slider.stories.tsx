@@ -15,7 +15,7 @@ const Demo = () => {
   const [value, setValue] = useState([60]);
   return (
     <div className="max-w-md space-y-3">
-      <Slider value={value} onValueChange={setValue} min={0} max={100} step={1} />
+      <Slider aria-label="Volume" value={value} onValueChange={setValue} min={0} max={100} step={1} />
       <p className="text-sm text-muted-foreground">Value: {value[0]}</p>
     </div>
   );

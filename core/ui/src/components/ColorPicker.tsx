@@ -44,16 +44,18 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
         style={{ backgroundColor: normalizedValue }}
         onClick={() => colorInputRef.current?.click()}
         aria-label="Pick color"
-      >
-        <input
-          ref={colorInputRef}
-          type="color"
-          value={normalizedValue}
-          onChange={(e) => onChange(e.target.value)}
-          className="sr-only"
-          tabIndex={-1}
-        />
-      </button>
+      />
+      {/* Native picker driven by the swatch button above. It is a sibling,
+          not a child, because a control must not be nested in a button. */}
+      <input
+        ref={colorInputRef}
+        type="color"
+        value={normalizedValue}
+        onChange={(e) => onChange(e.target.value)}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+      />
       <input
         id={id}
         type="text"

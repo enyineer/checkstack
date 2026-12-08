@@ -70,6 +70,23 @@ export const Tabs: React.FC<TabsProps> = ({
     [],
   );
 
+  // `aria-controls` must reference an element that exists. Hosts that use the
+  // tabs as plain navigation or a filter bar render no `TabPanel`, so the
+  // active tab only advertises its panel once that panel is actually mounted.
+  // Written to the DOM (not React state) because the panel is a sibling this
+  // component cannot see; runs after every commit so a late-mounting panel is
+  // picked up on the next render.
+  useEffect(() => {
+    for (const [tabId, element] of tabRefs.current) {
+      const panelId = `tabpanel-${tabId}`;
+      const mounted =
+        tabId === activeTab &&
+        document.querySelector(`#${CSS.escape(panelId)}`) !== null;
+      if (mounted) element.setAttribute("aria-controls", panelId);
+      else element.removeAttribute("aria-controls");
+    }
+  });
+
   const selectTab = (tabId: string) => {
     if (!isLowPower) {
       setFlashId(tabId);
@@ -175,7 +192,6 @@ export const Tabs: React.FC<TabsProps> = ({
               role="tab"
               id={`tab-${item.id}`}
               aria-selected={isActive}
-              aria-controls={`tabpanel-${item.id}`}
               tabIndex={isActive ? 0 : -1}
             >
               {item.icon && (

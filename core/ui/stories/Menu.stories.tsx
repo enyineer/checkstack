@@ -15,7 +15,11 @@ type Story = StoryObj;
 
 export const Items: Story = {
   render: () => (
-    <div className="w-64 rounded-md border border-border bg-popover p-1 shadow-md">
+    <div
+      role="menu"
+      aria-label="Account menu"
+      className="w-64 rounded-md border border-border bg-popover p-1 shadow-md"
+    >
       <DropdownMenuLabel>Account</DropdownMenuLabel>
       <DropdownMenuItem icon={<User className="h-4 w-4" />}>
         Profile

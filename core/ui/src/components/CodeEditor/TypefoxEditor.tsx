@@ -66,6 +66,8 @@ import { monaco as monacoRuntime } from "./monacoGuard";
 import { useTheme } from "../ThemeProvider";
 import {
   MONACO_FONT_FAMILY,
+  MONACO_A11Y_THEME_NAME,
+  MONACO_A11Y_THEMES,
   MONACO_THEME_MAP,
   VARIABLE_TOKEN_COLOR,
 } from "./editorTheme";
@@ -624,9 +626,15 @@ export const TypefoxEditor = ({
   // toggling, which is always after the editor (and thus the API) has started.
   useEffect(() => {
     if (!apiReady) return;
-    monacoRuntime.editor.setTheme(monacoTheme);
+    // Define the accessible variant of the active built-in theme (idempotent)
+    // and switch to it; only legal here, once the services are up.
+    monacoRuntime.editor.defineTheme(
+      MONACO_A11Y_THEME_NAME[resolvedTheme],
+      MONACO_A11Y_THEMES[resolvedTheme],
+    );
+    monacoRuntime.editor.setTheme(MONACO_A11Y_THEME_NAME[resolvedTheme]);
     ensureVariableTokenStyle({ resolvedTheme });
-  }, [apiReady, resolvedTheme, monacoTheme]);
+  }, [apiReady, resolvedTheme]);
 
   useEffect(() => {
     // GATED on `apiReady` for the same reason as the theme effect above:
