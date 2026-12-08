@@ -260,7 +260,7 @@ export function StrategyConfigCard({
                 <Power
                   className={cn(
                     "h-4 w-4 mr-1",
-                    localEnabled ? "text-green-300" : "text-muted-foreground",
+                    !localEnabled && "text-muted-foreground",
                   )}
                 />
                 {localEnabled ? "Enabled" : "Disabled"}

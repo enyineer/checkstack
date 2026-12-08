@@ -636,7 +636,7 @@ const RawEditor: React.FC<{
       />
       {showPopup && filteredProperties.length > 0 && (
         <div
-          className="absolute z-50 w-max min-w-[20rem] max-w-[min(40rem,calc(100vw-2rem))] max-h-48 overflow-y-auto rounded-md border border-border bg-popover shadow-lg"
+          className="absolute z-50 w-max min-w-[20rem] max-w-[min(40rem,calc(100vw-2rem))] max-h-48 overflow-y-auto rounded-md border border-border bg-popover shadow-float"
           style={{ top: popupPosition.top, left: popupPosition.left }}
         >
           <div className="p-1">

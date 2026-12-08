@@ -75,7 +75,7 @@ export const RowAction = React.forwardRef<HTMLButtonElement, RowActionProps>(
     >
       <Icon className="h-3.5 w-3.5" />
       {badge != null && (
-        <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-muted px-1 text-[10px] font-semibold text-muted-foreground">
+        <span className="flex h-4 min-w-4 items-center justify-center rounded bg-muted px-1 text-[10px] font-semibold text-muted-foreground">
           {badge}
         </span>
       )}

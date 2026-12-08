@@ -53,7 +53,7 @@ export const ChartTooltip: React.FC<ChartTooltipProps> = ({
   return (
     <div
       className={cn(
-        "min-w-32 rounded-md border border-border bg-popover p-2 text-xs text-popover-foreground shadow-md",
+        "min-w-32 rounded-md border border-border bg-popover p-2 text-xs text-popover-foreground shadow-float",
         className,
       )}
     >
@@ -64,7 +64,7 @@ export const ChartTooltip: React.FC<ChartTooltipProps> = ({
             {row.tone && (
               <span
                 className={cn(
-                  "h-1.5 w-1.5 shrink-0 rounded-full",
+                  "h-1.5 w-1.5 shrink-0 rounded-sm",
                   toneDotClass[row.tone],
                 )}
                 aria-hidden

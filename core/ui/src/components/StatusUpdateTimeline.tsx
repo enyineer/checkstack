@@ -46,7 +46,7 @@ export function TimelineDot({
   const size = children ? "size-6" : "size-3";
   return (
     <span
-      className={`absolute top-0.5 -translate-x-1/2 inline-flex items-center justify-center rounded-full border-2 border-background ${TIMELINE_RAIL_LEFT} ${size} ${className}`}
+      className={`absolute top-0.5 -translate-x-1/2 inline-flex items-center justify-center rounded-sm border-2 border-background ${TIMELINE_RAIL_LEFT} ${size} ${className}`}
     >
       {children}
     </span>

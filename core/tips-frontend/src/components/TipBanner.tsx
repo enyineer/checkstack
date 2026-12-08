@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, cn, usePerformance } from "@checkstack/ui";
+import { Button, cn } from "@checkstack/ui";
 import type { PluginMetadata } from "@checkstack/common";
 import { Lightbulb, X } from "lucide-react";
 import { useTipState } from "../hooks/useTipState";
@@ -47,28 +47,20 @@ export const TipBanner: React.FC<TipBannerProps> = ({
   className,
 }) => {
   const { isDismissed, isLoading, dismiss } = useTipState({ plugin, id });
-  const { isLowPower } = usePerformance();
 
   if (isDismissed || isLoading) return null;
 
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 p-[var(--d-pad)] transition-colors hover:border-warning/40 @container",
-        isLowPower
-          ? "bg-surface-2"
-          : "bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
+        // Porcelain: a flat opaque card. A tip is not a health state, so it
+        // carries no status hue or accent stripe, just the neutral lightbulb.
+        "relative overflow-hidden rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)] @container",
         className,
       )}
     >
-      {/* Left accent stripe: amber = the insight/lightbulb signal, kept off
-          the ok/warn/down status triad since a tip is not a health state. */}
-      <span
-        aria-hidden
-        className="absolute inset-y-0 left-0 w-1 bg-warning"
-      />
-      <div className="flex items-start gap-3 pl-2">
-        <span className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-warning/10 text-warning @xs:inline-flex">
+      <div className="flex items-start gap-3">
+        <span className="hidden size-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface-inset text-muted-foreground @xs:inline-flex">
           {icon ?? <Lightbulb className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">

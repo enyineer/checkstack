@@ -83,8 +83,8 @@ export const RequestWaterfall: React.FC<RequestWaterfallProps> = ({
             <span className="flex flex-col gap-0.5 text-xs text-muted-foreground font-mono leading-tight">
               <span>{p.label}</span>
               {p.isSlowest && (
-                <span className="w-fit rounded-sm bg-[hsl(var(--status-warn)/0.18)] px-1 text-[10px] font-semibold uppercase tracking-wide text-[hsl(var(--status-warn))]">
-                  slowest
+                <span className="w-fit text-xs font-medium text-status-degraded-text">
+                  Slowest
                 </span>
               )}
             </span>

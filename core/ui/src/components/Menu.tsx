@@ -67,7 +67,7 @@ export const DropdownMenuLabel: React.FC<{
 }> = ({ children, className }) => (
   <div
     className={cn(
-      "px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider col-span-full",
+      "px-4 py-2 text-xs font-medium text-muted-foreground col-span-full",
       className,
     )}
   >

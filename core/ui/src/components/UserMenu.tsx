@@ -57,16 +57,20 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         // Below `md` the trigger collapses to a bare avatar: the name label and
         // the chevron are both dropped, so the pill's horizontal padding would
         // otherwise leave a lopsided tap target around a single 24px circle.
-        "flex items-center gap-2 px-1.5 py-1.5 md:px-3 rounded-full hover:bg-accent transition-all border border-transparent hover:border-border",
+        "flex items-center gap-2 px-1.5 py-1.5 md:px-3 rounded-md hover:bg-accent transition-all border border-transparent hover:border-border",
         isOpen && "bg-accent border-border",
         className,
       )}
       type="button"
     >
-      <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+      <div
+        data-avatar
+        className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-primary"
+      >
         {user.image ? (
           <img
             src={user.image}
+            data-avatar
             alt={user.name || "User"}
             className="w-full h-full rounded-full object-cover"
           />

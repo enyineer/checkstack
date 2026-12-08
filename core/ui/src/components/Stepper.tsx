@@ -64,7 +64,7 @@ export function Stepper({
 
   const connectorClass = (filled: boolean, hidden: boolean) =>
     cn(
-      "h-0.5 flex-1 rounded-full",
+      "h-0.5 flex-1",
       // Edge connectors stay in the layout (keeping each indicator centred in
       // its equal-width column) but are visually hidden.
       hidden ? "invisible" : filled ? "bg-primary" : "bg-border",

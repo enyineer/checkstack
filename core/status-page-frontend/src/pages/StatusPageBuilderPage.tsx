@@ -737,7 +737,7 @@ const CustomDomainSection: React.FC<{
                 href={CUSTOM_DOMAIN_DOCS}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-primary hover:underline"
+                className="text-link hover:underline"
               >
                 Setup guide
               </a>
@@ -809,7 +809,7 @@ const CustomDomainSection: React.FC<{
                   href={CUSTOM_DOMAIN_DOCS}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-primary hover:underline"
+                  className="text-link hover:underline"
                 >
                   How
                 </a>
@@ -825,7 +825,7 @@ const CustomDomainSection: React.FC<{
                   href={`https://${customDomain.domain}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-foreground hover:text-primary hover:underline"
+                  className="font-medium text-foreground hover:text-link hover:underline"
                 >
                   https://{customDomain.domain}
                 </a>
@@ -1384,13 +1384,21 @@ export const StatusPageBuilderPage: React.FC = () => {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="status-page-brand-color">Brand color (HSL)</Label>
+                <Label htmlFor="status-page-brand-color">Link colour (HSL)</Label>
                 <Input
                   id="status-page-brand-color"
                   value={brandColor}
                   onChange={(e) => setBrandColor(e.target.value)}
-                  placeholder="262 83% 58%"
+                  placeholder="226 63% 38%"
+                  aria-describedby="status-page-brand-color-help"
                 />
+                <p
+                  id="status-page-brand-color-help"
+                  className="text-xs text-muted-foreground"
+                >
+                  Your brand colour, used for links and the focus ring. Status
+                  colours and buttons stay unchanged.
+                </p>
               </div>
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="status-page-logo-url">Logo URL</Label>
@@ -1544,7 +1552,7 @@ export const StatusPageBuilderPage: React.FC = () => {
               href={resolveRoute(statusPublicRoutes.routes.page, { slug: page.slug })}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-primary hover:underline"
+              className="text-xs text-link hover:underline"
             >
               Open published page →
             </a>

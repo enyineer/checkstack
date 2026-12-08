@@ -100,7 +100,7 @@ export const statusPageContract = {
     ai: {
       effect: "mutate",
       description:
-        "Update a status page's title, slug, visibility, theme, draft layout, subscription settings or published environments. Changes to the draft layout go live only after {{tool:statuspage.publishStatusPage}}. Find the id with {{tool:statuspage.listStatusPages}}.",
+        "Update a status page's title, slug, visibility, theme, draft layout, subscription settings or published environments. The theme's brand colour (`brandColorHsl`) is the page's link colour: it styles links and the focus ring only, never buttons or status colours. Changes to the draft layout go live only after {{tool:statuspage.publishStatusPage}}. Find the id with {{tool:statuspage.listStatusPages}}.",
     },
     operationType: "mutation",
     userType: "authenticated",

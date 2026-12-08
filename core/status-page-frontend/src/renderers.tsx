@@ -459,7 +459,7 @@ const PastRow: React.FC<{ title: string; at?: string; href?: string }> = ({
       <CheckCircle2 className="size-4 shrink-0 text-status-ok" />
       <MaybeLink
         href={href}
-        className="truncate text-muted-foreground hover:text-primary hover:underline"
+        className="truncate text-muted-foreground hover:text-link hover:underline"
       >
         <span className="truncate text-muted-foreground">{title}</span>
       </MaybeLink>
@@ -497,7 +497,7 @@ const IncidentsRenderer: React.FC<RendererProps> = ({ data, label }) => {
               <div className="flex flex-wrap items-center gap-2">
                 <MaybeLink
                   href={hrefFor(inc.id)}
-                  className="font-semibold hover:text-primary hover:underline"
+                  className="font-semibold hover:text-link hover:underline"
                 >
                   <h4 className="font-semibold">{inc.title}</h4>
                 </MaybeLink>
@@ -584,7 +584,7 @@ const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
                 />
                 <MaybeLink
                   href={hrefFor(m.id)}
-                  className="font-semibold hover:text-primary hover:underline"
+                  className="font-semibold hover:text-link hover:underline"
                 >
                   <h4 className="font-semibold">{m.title}</h4>
                 </MaybeLink>
@@ -678,7 +678,7 @@ const LinksRenderer: React.FC<RendererProps> = ({ data, label }) => {
             href={l.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm font-medium text-primary hover:underline"
+            className="text-sm font-medium text-link hover:underline"
           >
             {l.label}
           </a>

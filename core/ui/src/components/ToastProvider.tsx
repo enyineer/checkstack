@@ -144,7 +144,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
       >
         {overflowCount > 0 && (
           <div className="pointer-events-none self-stretch sm:self-end">
-            <span className="inline-block rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground shadow-sm">
+            <span className="inline-block rounded border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
               +{overflowCount} more
             </span>
           </div>

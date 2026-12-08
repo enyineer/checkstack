@@ -25,6 +25,8 @@ Announcements are written in **Settings > Announcements** (`/settings/announceme
 
 Saving keeps a draft; **Publish** makes the current draft live. You can limit a published page to some environments, require sign-in, and let visitors subscribe to updates by email.
 
+**Link colour** is your brand colour, written as an HSL triple such as `226 63% 38%`. It colours the page's links and focus ring only. Buttons and status colours stay the same on every page, so a brand colour can never make a down system look healthy.
+
 ```text
 /statuspage/view/acme                  the published page
 /statuspage/view/acme/incident/<id>    one published incident

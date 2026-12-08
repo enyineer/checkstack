@@ -20,7 +20,7 @@ const ConventionLegend = () => (
   <div className="col-span-full px-4 py-2 flex flex-col gap-1.5 text-[11px] leading-snug text-muted-foreground">
     <span className="inline-flex items-start gap-2">
       <Lightbulb
-        className="size-3.5 shrink-0 mt-0.5 text-warning"
+        className="size-3.5 shrink-0 mt-0.5 text-muted-foreground"
         aria-hidden="true"
       />
       <span>

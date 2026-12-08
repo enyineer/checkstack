@@ -492,13 +492,13 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
         <div
           ref={popupRef}
           style={{ maxHeight: placement.maxHeight }}
-          className={`absolute z-50 min-w-full w-max max-w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-border bg-popover shadow-lg ${
+          className={`absolute z-50 min-w-full w-max max-w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-border bg-popover shadow-float ${
             placement.openUp ? "bottom-full mb-1" : "top-full mt-1"
           } ${placement.alignRight ? "right-0" : "left-0"}`}
         >
           <div className="p-1">
             {result?.heading && (
-              <p className="px-2 pt-1 text-[10px] uppercase tracking-wide text-muted-foreground/70">
+              <p className="px-2 pt-1 text-xs text-muted-foreground">
                 {result.heading}
               </p>
             )}
