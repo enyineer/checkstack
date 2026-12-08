@@ -366,3 +366,18 @@ Rules for a contributor:
 - A contributor that throws is isolated and listed in `inaccessibleSources`.
 
 `deleteSecret` refuses (CONFLICT) while a secret has any visible or hidden reference, or while any source could not be checked, unless the caller passes `force: true`.
+
+### Indexed reads
+
+Contributors must not scan whole tables on every usage call. The health-check, automation and telemetry tables carry a generated `references_secrets` boolean column (true when the stored JSON mentions `secrets.` or a `secretEnv` mapping, a cheap superset of real references) with a partial index, and their contributors filter on it:
+
+```ts
+const rows = await db
+  .select({ id: t.id, name: t.name, value: t.definition })
+  .from(t)
+  .where(eq(t.referencesSecrets, true));
+```
+
+New contributors storing references in a JSON column should follow the same pattern with a generated migration.
+
+`gitops.getSecretUsage` keeps its own implementation. The dependency direction would allow delegating to `secrets.getSecretUsage`, but the aggregator folds repository and file path into one `fieldPath` string and filters by the caller's provider read access, while the legacy GitOps endpoint returns structured rows to anyone holding `gitops.secret.read`. Delegating would change its contract for an endpoint that is being retired.

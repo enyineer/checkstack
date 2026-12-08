@@ -410,6 +410,17 @@ export const createGitOpsRouter = ({
     }
   });
 
+  // Deliberately NOT delegated to the secrets usage aggregator
+  // (`secrets.getSecretUsage`). The dependency direction would allow it
+  // (gitops-backend already depends on secrets-backend), but the aggregator's
+  // GitOps candidates fold repository and file path into one `fieldPath`
+  // string and filter by the caller's provider read access, while this legacy
+  // endpoint returns the structured rows to anyone holding `gitops.secret.read`
+  // (its original contract). Re-parsing the folded path would be lossy and the
+  // visibility would shift, for an endpoint that is deprecated and removed in
+  // the next minor. The query is one filtered read of the shared `provenance`
+  // table (one row per repository-managed entity), so there is nothing to
+  // optimise either.
   const getSecretUsage = os.getSecretUsage.handler(async ({ input }) => {
     const rows = await db
       .select({

@@ -67,13 +67,13 @@ Other items:
 
 ## P5e backend (settings model, secrets, personal access tokens)
 
-- [ ] No router-level handler tests for the new secrets procedures or the PAT handlers. Only the pure functions are covered.
+- [x] Router-level handler tests added: `secrets-backend/src/router-access.test.ts` (33) and `auth-backend/src/personal-access-tokens-router.test.ts` (19, via a new optional `patStore` seam on `createAuthRouter`).
 - [ ] Notification split contracts were not attempted.
 - [ ] The settings descriptor has no `legacyPaths` (T9).
-- [ ] `gitops.getSecretUsage` keeps its own implementation and does not delegate to the new aggregator.
+- [x] `gitops.getSecretUsage` stays separate on purpose (decision documented in `gitops-backend/src/router.ts` and `secrets.md`): the aggregator folds repo and path into one string and filters by provider read access, which would change the legacy contract of a retiring endpoint.
 - [ ] Risk: `setSecret` on a name that does not exist only works for holders of the global rule; team members must use `createSecret`.
 - [ ] Risk: `deleteSecret` is blocked when any usage source fails, until the user passes `force`.
-- [ ] Risk: the healthcheck, automation and telemetry usage contributors scan full tables on every usage call. Measure this at scale.
+- [x] The healthcheck, automation and telemetry usage contributors now filter on an indexed generated `references_secrets` column (new migrations). Not measured at scale; the partial index keeps the scan to referencing rows. Inline secret values changed through GitOps stay undetectable.
 - [ ] Deviation: owner team is a relation-tuple grant, not a column.
 - [ ] Deviation: secrets and settings AI guidance lives in `ai-backend/src/platform-guidance.ts`.
 
@@ -81,8 +81,8 @@ Other items:
 
 - [ ] The Postgres integration test `relation-tuple-store-teams.it.test.ts` was not run locally. CI runs it.
 - [ ] The log, metric and trace triage sources have no tests of their own; only the shared helper is tested.
-- [ ] Automation issues are not change-notified; they refresh within the 15 s cache TTL.
-- [ ] Suppressing an anomaly through its router does not notify triage; the change shows after the TTL.
+- [x] Automation issues are change-notified (triage source `subscribe` plus run hook).
+- [x] Suppressing or unsuppressing an anomaly now notifies triage and the hub.
 - [ ] Each check issue's `since` is null.
 - [ ] Expired acknowledgements and snoozes are cleaned on read. There is no job, and no hook on system deletion.
 - [ ] The legacy `systemSignalsExtensionPoint` adapter is still registered. Remove it after one release.
@@ -108,10 +108,10 @@ Other items:
 
 ## P5b backend (system hub)
 
-- [ ] No live-update signal for SLO and anomaly changes, or for status pages, automation runs and GitOps syncs. They refresh on the next fetch.
-- [ ] Automation actions that write maintenance through the entity handle do not fire the situation signal.
+- [x] SLO, anomaly, status page, automation run and GitOps changes now emit the hub/triage signal. Risks: a status page's removed systems are only signalled when its `before` index is warm; automation `running` transitions add hook traffic (noisy on busy instances).
+- [x] Automation maintenance writes through the entity handle now broadcast `maintenance.updated` (`MaintenanceActionDeps.onChanged`).
 - [ ] Downstream items carry `since: null`.
-- [ ] Health-check changes that only touch a secret do not appear in the change log diff.
+- [x] Health-check changes that only touch a secret appear in the change log (names only). Needs a visual browser check of the change-log rows.
 - [ ] GitOps sync history covers only the System entity, not its assigned health checks.
 - [ ] Team-grant-only incident readers must pass the uuid to `incident.get`; a reference fails closed for them.
 - [ ] Incidents have no palette search provider; references match through the incident list search.
@@ -455,7 +455,7 @@ Done: the dashboards System health section reads `triage.getIssues` once; incide
 
 Not done or at risk:
 
-- The old `SystemSignalsSlot` fillers in other plugins are still registered, but nothing renders the slot any more. Remove the slot and its fillers, or keep it for third parties.
+- `SystemSignalsSlot` is marked `@deprecated` (catalog-common) and documented as such; its fillers stay because the slot is a published extension point third-party plugins may fill. Remove both in a later minor.
 - The creator re-validation costs one `auth.enrichUserPrincipal` call per creator per 60 s (cached on the shared cache). A creator whose access is lowered keeps the old view for up to 60 s.
 - The per-client `unavailable` limit trusts `resolveClientIp` with the platform's trusted-proxy hop setting. Behind an unconfigured proxy all clients share one address and one bucket.
 - The dashboard System health section shows the empty state when triage cannot say how many systems are in scope and no system has a problem.
