@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 
 /** One option of a {@link SegmentedControl}. */
 export interface SegmentedControlOption<TValue extends string> {
@@ -57,7 +57,7 @@ export function SegmentedControl<TValue extends string>({
               if (!selected) onValueChange(option.value);
             }}
             className={cn(
-              "whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+              focusRing, "whitespace-nowrap transition-colors focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
               size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-sm",
               index > 0 && "border-l border-border-strong",
               selected

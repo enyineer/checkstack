@@ -74,4 +74,43 @@ describe("Tabs", () => {
     });
     expect(onTabChange).toHaveBeenCalledWith("two");
   });
+
+  describe("href tabs", () => {
+    const linkItems = [
+      { id: "one", label: "One", href: "/x/one" },
+      { id: "two", label: "Two", href: "/x/two" },
+    ];
+
+    it("renders a link with tab semantics", () => {
+      const { getByRole } = render(
+        <Tabs items={linkItems} activeTab="one" onTabChange={() => {}} />,
+      );
+      const tab = getByRole("tab", { name: "Two" });
+      expect(tab.tagName).toBe("A");
+      expect(tab.getAttribute("href")).toBe("/x/two");
+      expect(tab.getAttribute("aria-selected")).toBe("false");
+    });
+
+    it("routes a plain click through onTabChange and suppresses navigation", () => {
+      const onTabChange = mock();
+      const { getByRole } = render(
+        <Tabs items={linkItems} activeTab="one" onTabChange={onTabChange} />,
+      );
+      const notPrevented = fireEvent.click(getByRole("tab", { name: "Two" }));
+      expect(onTabChange).toHaveBeenCalledWith("two");
+      expect(notPrevented).toBe(false);
+    });
+
+    it("leaves modified clicks to the browser", () => {
+      const onTabChange = mock();
+      const { getByRole } = render(
+        <Tabs items={linkItems} activeTab="one" onTabChange={onTabChange} />,
+      );
+      const notPrevented = fireEvent.click(getByRole("tab", { name: "Two" }), {
+        ctrlKey: true,
+      });
+      expect(onTabChange).not.toHaveBeenCalled();
+      expect(notPrevented).toBe(true);
+    });
+  });
 });

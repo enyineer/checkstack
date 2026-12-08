@@ -28,3 +28,20 @@ export function formatRelativeTime(value: DateInput | null | undefined): string 
   if (!date) return "";
   return formatDistanceToNow(date, { addSuffix: true });
 }
+
+/**
+ * Compact, deterministic "x ago" for live-ticking labels: "just now", "8s ago",
+ * "3m ago", "2h ago", "4d ago". Unlike {@link formatRelativeTime} it takes an
+ * explicit `now` (so a shared ticker drives re-renders and tests need no fake
+ * clock) and counts seconds, which `formatDistanceToNow` does not.
+ */
+export function formatCompactAgo({ from, now }: { from: Date; now: Date }): string {
+  const seconds = Math.max(0, Math.round((now.getTime() - from.getTime()) / 1000));
+  if (seconds < 5) return "just now";
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}

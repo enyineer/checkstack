@@ -1,5 +1,5 @@
 import React from "react";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { SearchShortcutHint } from "./SearchShortcutHint";
 import { SEARCH_TRIGGER_PLACEHOLDER } from "./searchTrigger";
@@ -44,7 +44,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         "hover:bg-hover",
         !isLowPower && "transition-colors",
         // Focus ring
-        "focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-background",
+        focusRing,
         // Cursor
         "cursor-text",
         className,

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 
 /**
  * Porcelain badge: a 4px-radius 12px label. `default`/`secondary` are an inset
@@ -10,7 +10,7 @@ import { cn } from "../utils";
  * anything that is a status.
  */
 const badgeVariants = cva(
-  "inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  ["inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium transition-colors", focusRing],
   {
     variants: {
       variant: {

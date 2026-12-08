@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useState } from "react";
-import { cn } from "../../utils";
+import { cn, focusRing } from "../../utils";
 import { useNow } from "../../hooks/useNow";
 import { StatusGlyph } from "./StatusGlyph";
 import {
@@ -69,7 +69,7 @@ export const FreshnessIndicator: React.FC<FreshnessIndicatorProps> = ({
       title={mode === "paused" ? "Resume live updates" : "Pause live updates"}
       className={cn(
         classes,
-        "rounded px-1 py-0.5 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        focusRing, "rounded px-1 py-0.5 hover:bg-hover",
       )}
     >
       {mark}

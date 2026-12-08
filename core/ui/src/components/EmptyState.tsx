@@ -49,7 +49,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 
   return (
     <Card
-      className={cn("border-dashed border-2 bg-muted/30", className)}
+      className={cn("border-dashed bg-surface-inset", className)}
       {...props}
     >
       <CardContent

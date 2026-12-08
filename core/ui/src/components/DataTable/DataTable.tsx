@@ -7,7 +7,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
-import { cn } from "../../utils";
+import { cn, focusRing } from "../../utils";
 import {
   Table,
   TableBody,
@@ -179,7 +179,7 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={(event) => column?.getToggleSortingHandler()?.(event)}
-                className="-ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn("-ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium transition-colors hover:text-foreground", focusRing)}
               >
                 {col.header}
                 {sorted === "asc" ? (
@@ -208,6 +208,17 @@ export function DataTable<TData>({
         data-state={selected ? "selected" : undefined}
         className={cn(onRowClick && "cursor-pointer", rowClassName)}
         onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+        tabIndex={onRowClick ? 0 : undefined}
+        onKeyDown={
+          onRowClick
+            ? (event) => {
+                // Only the row itself: Enter on a nested button/link keeps its own meaning.
+                if (event.target === event.currentTarget && event.key === "Enter") {
+                  onRowClick(row.original);
+                }
+              }
+            : undefined
+        }
         {...rowRest}
       >
         {columns.map((col) => (
