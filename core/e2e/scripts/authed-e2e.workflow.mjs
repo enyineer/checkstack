@@ -100,7 +100,7 @@ Prereq: create a system via catalog UI first.`,
   {
     id: "slo",
     title: "SLOs",
-    brief: `Routes: /slos (overview), /slos/config (manage), /slos/:id (detail).
+    brief: `Routes: /slos (index: view and manage), /slos/:id (detail).
 Read source: core/slo-frontend/src, core/slo-common/src.
 Happy paths: overview renders (empty); create an SLO (system + target %) on config; open detail.
 Edge cases: target % out-of-range validation (0-100); required-field validation; empty states.

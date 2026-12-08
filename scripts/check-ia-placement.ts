@@ -28,7 +28,6 @@ const CONFIG_PATH_ALLOWLIST: readonly string[] = [
   "catalog.config",
   "incident.config",
   "maintenance.config",
-  "slo.config",
 ];
 
 function printGaps(gaps: IaGap[]): void {

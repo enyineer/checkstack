@@ -145,7 +145,7 @@ export function buildShots(refs: SeedRefs): Shot[] {
     // ── SLO ───────────────────────────────────────────────────────────────
     { name: "slo-dashboard", route: "/slos", settleMs: 1200 },
     { name: "slo-detail", route: `/slos/${refs.sloId}`, settleMs: 1200 },
-    { name: "slo-editor", route: "/slos/config" },
+    { name: "slo-editor", route: "/slos?action=create" },
 
     // ── Dependencies ──────────────────────────────────────────────────────
     {

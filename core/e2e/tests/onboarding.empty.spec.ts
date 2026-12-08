@@ -160,46 +160,32 @@ test.describe("Announcements (empty state)", () => {
 });
 
 test.describe("SLOs (empty state)", () => {
-  test("overview renders its empty state when no SLOs exist", async ({
+  test("index renders its empty state when no SLOs exist", async ({
     page,
   }) => {
     await page.goto("/slos", { waitUntil: "domcontentloaded" });
 
-    await expect(
-      page.getByRole("heading", { name: "SLO Dashboard" }),
-    ).toBeVisible({ timeout: 30_000 });
-    await expect(
-      page.getByText("Service Level Objective performance across all systems"),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "SLOs" })).toBeVisible({
+      timeout: 30_000,
+    });
 
-    // Empty state copy from SloOverviewPage. The shared EmptyState component
+    // Empty state copy from SlosPage. The shared EmptyState component
     // renders its title as a paragraph, not a heading.
-    await expect(page.getByText("No SLOs configured")).toBeVisible();
-
-    // The empty state links to SLO management.
+    await expect(page.getByText("No SLOs yet")).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Manage SLOs" }).first(),
+      page.getByRole("button", { name: "Create your first SLO" }),
     ).toBeVisible();
 
     // We must not have landed on the catch-all 404.
     await expect(page.locator("body")).not.toContainText("Route not found");
   });
 
-  test("config page renders its empty state when no objectives exist", async ({
+  test("the old management URL redirects to the SLOs index", async ({
     page,
   }) => {
     await page.goto("/slos/config", { waitUntil: "domcontentloaded" });
-
-    await expect(
-      page.getByRole("heading", { name: "SLO Management" }),
-    ).toBeVisible({ timeout: 30_000 });
-
-    // Empty state copy from SloConfigPage. The shared EmptyState component
-    // renders its title as a paragraph, not a heading.
-    await expect(page.getByText("No SLO objectives yet")).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Create your first SLO" }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/slos(\?|$)/, { timeout: 30_000 });
+    await expect(page.getByText("No SLOs yet")).toBeVisible();
   });
 });
 

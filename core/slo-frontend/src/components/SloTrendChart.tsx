@@ -110,7 +110,7 @@ export const SloTrendChart: React.FC<SloTrendChartProps> = ({
               const payloadData = payload[0].payload as (typeof data)[number];
               return (
                 <div
-                  className="rounded-md border bg-popover p-2 text-sm shadow-md"
+                  className="rounded-md border bg-popover p-2 text-sm shadow-float"
                   style={{
                     backgroundColor: "hsl(var(--popover))",
                     border: "1px solid hsl(var(--border))",

@@ -1,4 +1,5 @@
 import {
+  IaLandingStatSlot,
   createFrontendPlugin,
   createSlotExtension,
 } from "@checkstack/frontend-api";
@@ -7,18 +8,17 @@ import {
   sloRoutes,
   pluginMetadata,
   sloAccess,
-  sloResourceTypes,
 } from "@checkstack/slo-common";
 import { SystemSloPanel } from "./components/SystemSloPanel";
 import { SystemSloBadge } from "./components/SystemSloBadge";
 import { CatalogBrowseSloDataFiller } from "./components/CatalogBrowseSloDataFiller";
+import { SloLandingStat } from "./components/SloLandingStat";
 import { sloObjectivesDataSource } from "./dashboards/extensions";
 import {
   SystemDetailsSlot,
   SystemStateBadgesSlot,
   SystemSignalsSlot,
   CatalogBrowseDataBoundarySlot,
-  catalogResourceTypes,
 } from "@checkstack/catalog-common";
 
 export default createFrontendPlugin({
@@ -27,30 +27,16 @@ export default createFrontendPlugin({
     {
       route: sloRoutes.routes.overview,
       load: () =>
-        import("./pages/SloOverviewPage").then((m) => ({
-          default: m.SloOverviewPage,
+        import("./pages/SlosPage").then((m) => ({
+          default: m.SlosPage,
         })),
-      title: "SLO Dashboard",
-      // The ONE sidebar destination for SLOs. Management (/slos/config) is
-      // reached from this page's "Manage SLOs" action; the entry stays
-      // highlighted there (longest-match active state in the sidebar).
+      title: "SLOs",
+      // One index for viewing and managing SLOs. Read-gated; create, edit
+      // and delete are gated per action on the contract (team-scoped users
+      // with a system or SLO grant see them).
+      accessRule: sloAccess.slo.read,
       nav: {
         icon: Target,
-      },
-    },
-    {
-      route: sloRoutes.routes.config,
-      load: () =>
-        import("./pages/SloConfigPage").then((m) => ({
-          default: m.SloConfigPage,
-        })),
-      title: "SLO Management",
-      accessRule: sloAccess.slo.manage,
-      // Team-scoped: managing a system (the SLO's parent) unlocks this surface,
-      // as does creating/managing an SLO via a team.
-      manageCapability: {
-        objectType: sloResourceTypes.slo,
-        parentType: catalogResourceTypes.system,
       },
     },
     {
@@ -66,6 +52,11 @@ export default createFrontendPlugin({
   ],
   apis: [],
   extensions: [
+    createSlotExtension(IaLandingStatSlot, {
+      id: "slo.landing.breaching-count",
+      component: SloLandingStat,
+      metadata: { routeIds: [sloRoutes.routes.overview.id] },
+    }),
     // System dashboard data source (dashboards plugin slot).
     sloObjectivesDataSource,
     createSlotExtension(SystemStateBadgesSlot, {

@@ -14,16 +14,9 @@ export const sloRoutes = createRoutes(
         order: 1,
         keywords: ["objectives", "error budget", "uptime"],
       },
-      legacy: ["/slo"],
-    },
-    /**
-     * SLO management. Interim page: merged into the SLOs view in a later
-     * phase.
-     */
-    config: {
-      path: "/config",
-      ia: { parentRoute: "slo.overview", label: "Manage SLOs" },
-      legacy: ["/slo/config"],
+      // `/slos/config` was the interim management page, now merged into the
+      // SLOs index (`?action=create` is kept by the redirect).
+      legacy: ["/slo", "/slo/config", "/slos/config"],
     },
     detail: {
       path: "/:sloId",

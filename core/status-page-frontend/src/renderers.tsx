@@ -405,7 +405,7 @@ const UptimeRenderer: React.FC<RendererProps> = ({ data, label }) => {
 /**
  * Depth card for an ACTIVE incident / maintenance item: layered surface,
  * soft shadow, and a severity-driven left accent stripe so a live event
- * visually announces itself. Mirrors {@link SloObjectiveCard}.
+ * visually announces itself. Mirrors the SLO status words in slo-common.
  */
 const ActiveEventCard: React.FC<{
   stripe: string;

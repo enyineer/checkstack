@@ -78,7 +78,7 @@ export const AchievementBadge: React.FC<AchievementBadgeProps> = ({
       </Badge>
       {/* Tooltip on hover */}
       <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block z-10">
-        <div className="bg-popover border border-border rounded-md shadow-md px-3 py-2 text-xs whitespace-nowrap">
+        <div className="bg-popover border border-border rounded-md shadow-float px-3 py-2 text-xs whitespace-nowrap">
           <div className="font-medium">{label}</div>
           <div className="text-muted-foreground">{description}</div>
           <div className="text-muted-foreground mt-1">
