@@ -178,12 +178,6 @@
       "path": "./core/incident-frontend"
     },
     {
-      "path": "./core/infrastructure-common"
-    },
-    {
-      "path": "./core/infrastructure-frontend"
-    },
-    {
       "path": "./core/ingest-utils"
     },
     {

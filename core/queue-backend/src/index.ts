@@ -3,7 +3,9 @@ import {
   queueAccessRules,
   pluginMetadata,
   queueContract,
+  queueAndCacheSettingsPage,
 } from "@checkstack/queue-common";
+import { registerSearchProvider } from "@checkstack/command-backend";
 import { createQueueRouter } from "./router";
 
 export default createBackendPlugin({
@@ -23,6 +25,11 @@ export default createBackendPlugin({
         // 4. Register oRPC router
         const queueRouter = createQueueRouter(config);
         rpc.registerRouter(queueRouter, queueContract);
+        // Settings > Platform > Queue and cache (palette, findSettings).
+        registerSearchProvider({
+          pluginMetadata,
+          settings: { pages: [queueAndCacheSettingsPage] },
+        });
       },
     });
   },

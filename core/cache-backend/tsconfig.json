@@ -14,6 +14,9 @@
       "path": "../cache-common"
     },
     {
+      "path": "../command-backend"
+    },
+    {
       "path": "../common"
     }
   ]

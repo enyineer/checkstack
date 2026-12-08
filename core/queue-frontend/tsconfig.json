@@ -11,9 +11,6 @@
       "path": "../frontend-api"
     },
     {
-      "path": "../infrastructure-common"
-    },
-    {
       "path": "../queue-common"
     },
     {

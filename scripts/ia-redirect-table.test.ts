@@ -27,13 +27,16 @@ import { dependencyRoutes } from "../core/dependency-common/src/routes.ts";
 import { gitopsRoutes } from "../core/gitops-common/src/routes.ts";
 import { healthcheckRoutes } from "../core/healthcheck-common/src/routes.ts";
 import { incidentRoutes } from "../core/incident-common/src/routes.ts";
-import { infrastructureRoutes } from "../core/infrastructure-common/src/routes.ts";
 import { integrationRoutes } from "../core/integration-common/src/routes.ts";
 import { logstreamRoutes } from "../core/logstream-common/src/routes.ts";
 import { maintenanceRoutes } from "../core/maintenance-common/src/routes.ts";
 import { metricstreamRoutes } from "../core/metricstream-common/src/routes.ts";
 import { notificationRoutes } from "../core/notification-common/src/routes.ts";
 import { pluginManagerRoutes } from "../core/pluginmanager-common/src/routes.ts";
+import {
+  queueLegacyRedirects,
+  queueRoutes,
+} from "../core/queue-common/src/routes.ts";
 import { satelliteRoutes } from "../core/satellite-common/src/routes.ts";
 import { scriptPackagesRoutes } from "../core/script-packages-common/src/routes.ts";
 import { secretsRoutes } from "../core/secrets-common/src/routes.ts";
@@ -58,13 +61,13 @@ const ALL: PluginRoutes[] = [
   gitopsRoutes,
   healthcheckRoutes,
   incidentRoutes,
-  infrastructureRoutes,
   integrationRoutes,
   logstreamRoutes,
   maintenanceRoutes,
   metricstreamRoutes,
   notificationRoutes,
   pluginManagerRoutes,
+  queueRoutes,
   satelliteRoutes,
   scriptPackagesRoutes,
   secretsRoutes,
@@ -86,10 +89,10 @@ const rules = buildRedirectRules({
     legacy: route.legacy,
   })),
   // Query-aware function redirects the frontend plugins register.
-  pluginRedirects: authLegacyRedirects.map((redirect) => ({
-    pluginId: "auth",
-    redirect,
-  })),
+  pluginRedirects: [
+    ...authLegacyRedirects.map((redirect) => ({ pluginId: "auth", redirect })),
+    ...queueLegacyRedirects.map((redirect) => ({ pluginId: "queue", redirect })),
+  ],
 });
 const canonicalPaths = routes.map((route) => route.fullPath);
 const matchable = routes.map((route) => ({ id: route.id, path: route.fullPath }));
@@ -160,7 +163,12 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ],
   ["/incident/i1?from=s1", "/incidents/i1?from=s1"],
   ["/incident/system/s1/incidents", "/systems/s1/incidents"],
-  ["/infrastructure/config?tab=cache", "/settings/queue-and-cache?tab=cache"],
+  ["/infrastructure/config", "/settings/queue-and-cache"],
+  ["/infrastructure/config?tab=cache", "/settings/queue-and-cache/cache"],
+  [
+    "/infrastructure/config?tab=queue.infrastructure.tab",
+    "/settings/queue-and-cache/queue",
+  ],
   ["/integration/", "/settings/integrations"],
   ["/integration/connections/jira", "/settings/integrations/jira"],
   ["/logstream/", "/signals/logs/streams"],
