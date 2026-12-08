@@ -11,10 +11,7 @@ import {
 } from "@checkstack/script-packages-common";
 import {
   SettingsPageLayout,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
+  SettingsSection,
   Button,
   Input,
   Label,
@@ -131,11 +128,8 @@ const SettingsContent: React.FC = () => {
           </Alert>
         )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Global policy</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm">
+        <SettingsSection id="policy" title="Global policy">
+          <div className="space-y-4 text-sm">
             <p className="text-xs text-muted-foreground">
               This single policy hardens every user-authored script and shell
               run (health checks and automation actions) across all pods and
@@ -182,14 +176,11 @@ const SettingsContent: React.FC = () => {
                 surfaced per run).
               </p>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </SettingsSection>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Network egress</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm">
+        <SettingsSection id="network" title="Network egress">
+          <div className="space-y-4 text-sm">
             <div className="w-64">
               <Label htmlFor="network-mode">Mode</Label>
               <Select
@@ -237,14 +228,11 @@ const SettingsContent: React.FC = () => {
                 metadata IPs
               </span>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </SettingsSection>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Filesystem &amp; privilege</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm">
+        <SettingsSection id="filesystem" title="Filesystem & privilege">
+          <div className="space-y-4 text-sm">
             <div className="w-72">
               <Label htmlFor="fs-mode">Filesystem confinement</Label>
               <Select
@@ -292,14 +280,11 @@ const SettingsContent: React.FC = () => {
                 </SelectContent>
               </Select>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </SettingsSection>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Resource caps</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
+        <SettingsSection id="resources" title="Resource caps">
+          <div className="space-y-3 text-sm">
             <p className="text-xs text-muted-foreground">
               Leave a field blank to not cap that dimension. Memory / output /
               file-size are in MB.
@@ -366,8 +351,8 @@ const SettingsContent: React.FC = () => {
                 />
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </SettingsSection>
 
         {validationError && (
           <p className="text-xs text-destructive">{validationError}</p>
