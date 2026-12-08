@@ -391,3 +391,10 @@ Other notes from the sweep:
 - Decision to confirm: incident `minor` maps to neutral (word only), not to degraded. The plan table says degraded but marks it as open question 3. The other neutral statuses match the status model table.
 - `StatusIconChip` is deprecated and now has no consumers. Delete it, with its story, test and export, before ui 2.0.0 ships (wave 2).
 - Stripes and their padding were removed on the incident and maintenance detail pages, the upcoming-maintenance rows, and the maintenance table and mobile card. Check these visually.
+
+### Settings pages (28744f348)
+- About 75 labels in settings packages are now sentence case, across 15 e2e specs and 11 docs pages. E2E was not run.
+- The script packages page is now reachable for sandbox-only users (the routes carry no `accessRule`; the shell gates each section). Check: a sandbox-only user sees only Sandbox, and a packages-only user sees no Sandbox tab.
+- `/gitops/secrets` goes to `/settings/secrets?usedBy=gitops` (the GitOps secrets tab was folded into Secrets).
+- The `CardTitle` layouts in the auth settings tabs and in the queue and cache tabs were not restructured; only their labels changed.
+- `check:ai-surface` now validates the `aiTools` names in settings descriptors.
