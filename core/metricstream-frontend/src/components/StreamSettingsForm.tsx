@@ -1,12 +1,6 @@
 import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
   Input,
   Label,
   Textarea,
@@ -15,6 +9,7 @@ import {
   toastError,
   useInitOnceForKey,
   formatNumber,
+  SettingsSection,
 } from "@checkstack/ui";
 import {
   MetricstreamApi,
@@ -115,11 +110,8 @@ export function StreamSettingsForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Details</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <SettingsSection id="details" title="Details">
+        <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="stream-name">Name</Label>
             <Input
@@ -144,19 +136,21 @@ export function StreamSettingsForm({
               }
             />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Cardinality and rate</CardTitle>
-          <CardDescription>
+      <SettingsSection
+        id="cardinality-and-rate"
+        title="Cardinality and rate"
+        description={
+          <>
             New series past the cap are dropped (and surfaced as an important
             event); existing series keep updating. Ingest above the soft rate
             limit returns 429.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          </>
+        }
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {numberField(
             "Series cap",
             "seriesCap",
@@ -177,14 +171,11 @@ export function StreamSettingsForm({
             "Hard cap on datapoints accepted in one ingest request.",
             { min: 1, max: 1_000_000 },
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Retention</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <SettingsSection id="retention" title="Retention">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {numberField(
             "Minute buckets (hours)",
             "minuteRetentionHours",
@@ -197,15 +188,15 @@ export function StreamSettingsForm({
             "Hourly buckets and important events.",
             { min: 1, max: 730 },
           )}
-        </CardContent>
+        </div>
         {canManage && (
-          <CardFooter className="justify-end">
+          <div className="mt-4 flex justify-end">
             <Button type="submit" disabled={disabled}>
               {updateMutation.isPending ? "Saving..." : "Save changes"}
             </Button>
-          </CardFooter>
+          </div>
         )}
-      </Card>
+      </SettingsSection>
     </form>
   );
 }

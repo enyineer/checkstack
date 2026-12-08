@@ -104,14 +104,23 @@ export function SignalsFilterBar({
   supported,
   options,
   onChange,
+  onPickerKeyChange,
 }: {
   filters: SignalsFilters;
   supported: readonly SignalsFilterKey[];
   options: SignalsFilterOptions;
   onChange: (patch: SignalsFiltersPatch) => void;
+  /** Reports the key whose value is being picked (lazy option loading). */
+  onPickerKeyChange?: (key: SignalsFilterKey | undefined) => void;
 }): React.ReactElement {
   const [open, setOpen] = useState(false);
-  const [pendingKey, setPendingKey] = useState<SignalsFilterKey | undefined>();
+  const [pendingKey, setPendingKeyState] = useState<
+    SignalsFilterKey | undefined
+  >();
+  const setPendingKey = (key: SignalsFilterKey | undefined) => {
+    setPendingKeyState(key);
+    onPickerKeyChange?.(key);
+  };
   const chips = useMemo(
     () => buildSignalsChips({ filters, supported, options }),
     [filters, supported, options],

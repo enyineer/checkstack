@@ -20,7 +20,9 @@ import {
   SignalsExplorerTabSlot,
   writeSignalsFilters,
   type SignalsExplorerTabContext,
+  type SignalsFilterKey,
   type SignalsFilterOptions,
+  type SignalsTabCount,
   type SignalsFiltersPatch,
   type SignalsOpenAsQuery,
 } from "@checkstack/telemetry-common";
@@ -48,6 +50,34 @@ function TabAccessProbe({
   return null;
 }
 
+function useNoTabCount(): SignalsTabCount | undefined {
+  return undefined;
+}
+
+/**
+ * Mounts one tab's count hook (a single cheap read the stream plugin owns) and
+ * reports it up. Rendered only for tabs that declare `useTabCount`.
+ */
+function TabCountProbe({
+  entry,
+  onResult,
+}: {
+  entry: TabEntry;
+  onResult: (args: { id: string; count: SignalsTabCount | undefined }) => void;
+}): null {
+  const useTabCount = entry.metadata.useTabCount ?? useNoTabCount;
+  const count = useTabCount();
+  const total = count?.total;
+  const problems = count?.problems;
+  useEffect(() => {
+    onResult({
+      id: entry.id,
+      count: total === undefined ? undefined : { total, problems },
+    });
+  }, [entry.id, total, problems, onResult]);
+  return null;
+}
+
 const EMPTY_OPTIONS: SignalsFilterOptions = {};
 
 /**
@@ -72,6 +102,19 @@ export function SignalsPage(): React.ReactElement {
         previous[id]?.loading === loading && previous[id]?.allowed === allowed
           ? previous
           : { ...previous, [id]: { loading, allowed } },
+      ),
+    [],
+  );
+  const [counts, setCounts] = useState<
+    Record<string, SignalsTabCount | undefined>
+  >({});
+  const onCount = useCallback(
+    ({ id, count }: { id: string; count: SignalsTabCount | undefined }) =>
+      setCounts((previous) =>
+        previous[id]?.total === count?.total &&
+        previous[id]?.problems === count?.problems
+          ? previous
+          : { ...previous, [id]: count },
       ),
     [],
   );
@@ -116,10 +159,12 @@ export function SignalsPage(): React.ReactElement {
   const [openAsQuery, setOpenAsQuery] = useState<
     SignalsOpenAsQuery | undefined
   >();
+  const [pickerKey, setPickerKey] = useState<SignalsFilterKey | undefined>();
   const activeKind = active?.kind;
   useEffect(() => {
     setOptions(EMPTY_OPTIONS);
     setOpenAsQuery(undefined);
+    setPickerKey(undefined);
   }, [activeKind]);
 
   const scopeSearch = useMemo(() => {
@@ -156,6 +201,7 @@ export function SignalsPage(): React.ReactElement {
             to,
             live,
             refreshSeconds: scope.refreshSeconds,
+            pickerKey,
             reportFilterOptions: setOptions,
             setOpenAsQuery,
             buildHref,
@@ -164,6 +210,7 @@ export function SignalsPage(): React.ReactElement {
       activeKind,
       filters,
       setFilters,
+      pickerKey,
       scope.environmentId,
       from,
       to,
@@ -198,6 +245,11 @@ export function SignalsPage(): React.ReactElement {
       {entries.map((entry) => (
         <TabAccessProbe key={entry.id} entry={entry} onResult={onAccess} />
       ))}
+      {visible
+        .filter((tab) => tab.useTabCount !== undefined)
+        .map((tab) => (
+          <TabCountProbe key={tab.entry.id} entry={tab.entry} onResult={onCount} />
+        ))}
       {active === undefined ? (
         accessLoading ? (
           <div className="space-y-2" aria-busy="true">
@@ -216,7 +268,11 @@ export function SignalsPage(): React.ReactElement {
           <Tabs
             items={visible
               .toSorted((a, b) => a.order - b.order)
-              .map((tab) => ({ id: tab.kind, label: tab.label }))}
+              .map((tab) => ({
+                id: tab.kind,
+                label: tab.label,
+                count: counts[tab.entry.id],
+              }))}
             activeTab={active.kind}
             onTabChange={(kind) => {
               const target = buildSignalsHref({ kind });
@@ -229,6 +285,7 @@ export function SignalsPage(): React.ReactElement {
             supported={active.supportedFilters}
             options={options}
             onChange={setFilters}
+            onPickerKeyChange={setPickerKey}
           />
           {context && (
             <ExtensionComponent

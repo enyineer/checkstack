@@ -20,6 +20,7 @@ import {
 } from "@checkstack/tracestream-common";
 import { buildTracestreamOptionsResolvers } from "./health-options-resolvers";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
+import { useTracesTabCount } from "./lib/use-signals-tab-count";
 import { TRACES_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { ViewTraceForLogEvent } from "./components/ViewTraceForLogEvent";
 import { ViewTraceForRun } from "./components/ViewTraceForRun";
@@ -64,6 +65,7 @@ export default createFrontendPlugin({
         label: "Traces",
         order: 20,
         supportedFilters: TRACES_SIGNALS_FILTERS,
+        useTabCount: useTracesTabCount,
         access: {
           accessRule: tracestreamAccess.read,
           objectType: tracestreamResourceTypes.stream,

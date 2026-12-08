@@ -236,6 +236,25 @@ export type SignalsFilterOptions = Partial<
   Record<SignalsFilterKey, readonly SignalsFilterOption[]>
 >;
 
+/**
+ * Stream filter options from the lazily listed streams plus the streams the
+ * current reads already covered (authorized, free names). Listed entries win;
+ * covered ones fill in, so chips and table cells have names without loading
+ * the full stream list.
+ */
+export function mergeStreamOptions({
+  listed,
+  covered,
+}: {
+  listed: ReadonlyArray<{ id: string; name: string }> | undefined;
+  covered: ReadonlyArray<{ id: string; name: string }> | undefined;
+}): SignalsFilterOption[] {
+  const byId = new Map<string, string>();
+  for (const stream of covered ?? []) byId.set(stream.id, stream.name);
+  for (const stream of listed ?? []) byId.set(stream.id, stream.name);
+  return [...byId].map(([value, label]) => ({ value, label }));
+}
+
 /** What "Open as query" opens: an ad-hoc dashboard query (built by the tab). */
 export interface SignalsOpenAsQuery {
   /** Absolute app href of the ad-hoc query page, seeded with this view. */
@@ -271,6 +290,12 @@ export interface SignalsExplorerTabContext {
   reportFilterOptions: (options: SignalsFilterOptions) => void;
   /** Report the current view as an ad-hoc query, or `undefined` when it has none. */
   setOpenAsQuery: (query: SignalsOpenAsQuery | undefined) => void;
+  /**
+   * The filter key the user is currently choosing a value for in the "Add
+   * filter" popover, or `undefined`. Tabs use it (with
+   * {@link needsFilterOptions}) to load the choices lazily.
+   */
+  pickerKey?: SignalsFilterKey;
   /** Href of another explorer view, keeping the current global scope. */
   buildHref: (args: { kind: string; filters?: SignalsFiltersPatch }) => string;
 }
@@ -291,6 +316,38 @@ export interface SignalsExplorerTabMetadata {
    * `listKey` scoped, so a team grant on one stream is enough).
    */
   access: { accessRule: AccessRule; objectType: ResourceType };
+  /**
+   * Optional hook returning the count shown on the tab (`total`, plus
+   * `problems` for the red "1/4" look). It must be ONE cheap read (e.g. the
+   * plugin's stream summaries) because the shell mounts it for every visible
+   * tab, not only the active one. Return `undefined` while loading.
+   */
+  useTabCount?: () => SignalsTabCount | undefined;
+}
+
+/** The count a tab shows after its label. */
+export interface SignalsTabCount {
+  total: number;
+  problems?: number;
+}
+
+/**
+ * Whether a tab must load the choices / labels for a filter key: only while
+ * the user is picking a value for it, or when the URL already holds a value of
+ * that key (a chip needs its label). The queryless default view loads none.
+ */
+export function needsFilterOptions({
+  filters,
+  pickerKey,
+  filterKey,
+}: {
+  filters: SignalsFilters;
+  pickerKey: SignalsFilterKey | undefined;
+  filterKey: SignalsFilterKey;
+}): boolean {
+  if (pickerKey === filterKey) return true;
+  const value = filters[filterKey];
+  return Array.isArray(value) ? value.length > 0 : value !== undefined;
 }
 
 /**

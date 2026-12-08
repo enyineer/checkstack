@@ -1,18 +1,13 @@
 import { useRef, useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
   Input,
   Label,
   Button,
   useToast,
   toastError,
   useInitOnceForKey,
+  SettingsSection,
 } from "@checkstack/ui";
 import {
   LogstreamApi,
@@ -80,7 +75,8 @@ function FieldRuleEditor({
       <div className="space-y-2">
         <p className="text-xs text-muted-foreground">
           Attribute paths, tried in order. The first string value found wins
-          (dot notation into the line attributes, e.g. <code>{meta.pathExample}</code>).
+          (dot notation into the line attributes, e.g.{" "}
+          <code>{meta.pathExample}</code>).
         </p>
         <div className="space-y-2">
           {form.attributePaths.map((row) => (
@@ -118,7 +114,9 @@ function FieldRuleEditor({
           type="button"
           variant="outline"
           size="sm"
-          disabled={disabled || form.attributePaths.length >= MAX_TRACE_EXTRACTION_PATHS}
+          disabled={
+            disabled || form.attributePaths.length >= MAX_TRACE_EXTRACTION_PATHS
+          }
           onClick={() =>
             setPaths([...form.attributePaths, { id: mintId(), path: "" }])
           }
@@ -195,17 +193,19 @@ export function TraceExtractionSection({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Trace correlation</CardTitle>
-        <CardDescription>
+    <SettingsSection
+      id="trace-correlation"
+      title="Trace correlation"
+      description={
+        <>
           Pull trace and span ids out of sources that don&apos;t send them
-          natively (plain-text logs, syslog, custom JSON). Rules apply only when a
-          line has no id yet - OTLP ids always win. Extracted ids are normalized
-          (dashes stripped, lowercased) before they are stored.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+          natively (plain-text logs, syslog, custom JSON). Rules apply only when
+          a line has no id yet - OTLP ids always win. Extracted ids are
+          normalized (dashes stripped, lowercased) before they are stored.
+        </>
+      }
+    >
+      <div className="space-y-4">
         {TRACE_EXTRACTION_FIELDS.map((field) => (
           <FieldRuleEditor
             key={field}
@@ -216,14 +216,14 @@ export function TraceExtractionSection({
             onChange={(next) => setForm((f) => ({ ...f, [field]: next }))}
           />
         ))}
-      </CardContent>
+      </div>
       {canManage && (
-        <CardFooter className="justify-end">
+        <div className="mt-4 flex justify-end">
           <Button type="button" onClick={handleSave} disabled={disabled}>
             {updateMutation.isPending ? "Saving..." : "Save trace extraction"}
           </Button>
-        </CardFooter>
+        </div>
       )}
-    </Card>
+    </SettingsSection>
   );
 }

@@ -18,9 +18,11 @@ import {
   type MultiStreamTraceCursor,
   type StreamTraceSummary,
 } from "@checkstack/tracestream-common";
-import type {
-  SignalsExplorerTabContext,
-  SignalsFilterOptions,
+import {
+  mergeStreamOptions,
+  needsFilterOptions,
+  type SignalsExplorerTabContext,
+  type SignalsFilterOptions,
 } from "@checkstack/telemetry-common";
 import { SignalsScopeNotice } from "@checkstack/telemetry-frontend";
 import { Waypoints } from "lucide-react";
@@ -56,6 +58,7 @@ export function TracesSignalsTab({
   setFilters,
   from,
   to,
+  pickerKey,
   reportFilterOptions,
   setOpenAsQuery,
 }: SignalsExplorerTabContext) {
@@ -74,14 +77,29 @@ export function TracesSignalsTab({
     placeholderData: (previous) => previous,
   });
 
-  const { data: streamList } = client.listStreams.useQuery();
-  const { data: systemList } = catalogClient.getSystems.useQuery({});
+  // Choices load lazily: the stream list only while the user picks a stream
+  // (chips and table cells take names from the streams the reads covered),
+  // the system list while picking one or when the URL already holds one (its
+  // chip needs the name). The default view loads neither list.
+  const { data: streamList } = client.listStreams.useQuery(undefined, {
+    enabled: pickerKey === "stream",
+  });
+  const { data: systemList } = catalogClient.getSystems.useQuery(
+    {},
+    {
+      enabled: needsFilterOptions({
+        filters,
+        pickerKey,
+        filterKey: "system",
+      }),
+    },
+  );
   const options = useMemo<SignalsFilterOptions>(
     () => ({
-      stream: (streamList?.streams ?? []).map((stream) => ({
-        value: stream.id,
-        label: stream.name,
-      })),
+      stream: mergeStreamOptions({
+        listed: streamList?.streams,
+        covered: search.data?.streams,
+      }),
       system: (systemList?.systems ?? []).map((system) => ({
         value: system.id,
         label: system.name,
@@ -91,7 +109,7 @@ export function TracesSignalsTab({
         label: service.serviceName,
       })),
     }),
-    [streamList, systemList, services.data],
+    [streamList, search.data, systemList, services.data],
   );
   useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
 

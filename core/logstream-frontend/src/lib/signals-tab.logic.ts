@@ -6,6 +6,7 @@ import {
 import { buildExploreQueryHref } from "@checkstack/dashboards-common";
 import type {
   SignalsFilters,
+  SignalsTabCount,
   StreamScopeInput,
 } from "@checkstack/telemetry-common";
 
@@ -112,4 +113,76 @@ export function logsOpenAsQueryHref({
     },
     ...(filters.system.length === 1 ? { systemId: filters.system[0] } : {}),
   });
+}
+
+/**
+ * The count on the Signals "Logs" tab, from the stream summaries
+ * (one batched read): streams readable, and how many logged errors in the last 24 hours.
+ */
+export function logsTabCount({
+  summaries,
+}: {
+  summaries: ReadonlyArray<{ last24hErrorCount: number }>;
+}): SignalsTabCount {
+  return {
+    total: summaries.length,
+    problems: summaries.filter((summary) => summary.last24hErrorCount > 0).length,
+  };
+}
+
+/** Padding applied around a sample line when looking up its trace's lines. */
+export const LINKED_TRACE_PAD_MS = 5 * 60 * 1000;
+
+/**
+ * The line a "Linked to the selected pattern" panel follows into a trace: the
+ * newest already-loaded line of the pattern that carries a trace id. Uses the
+ * lines the tab has loaded, so it costs no extra read.
+ */
+export function pickSampleTraceLine({
+  events,
+  patternId,
+}: {
+  events: ReadonlyArray<{
+    patternId: string | null;
+    traceId: string | null;
+    ts: Date;
+  }>;
+  patternId: string;
+}): { traceId: string; ts: Date } | undefined {
+  let best: { traceId: string; ts: Date } | undefined;
+  for (const event of events) {
+    if (event.patternId !== patternId || !event.traceId) continue;
+    if (best === undefined || event.ts.getTime() > best.ts.getTime()) {
+      best = { traceId: event.traceId, ts: event.ts };
+    }
+  }
+  return best;
+}
+
+/** Time window for the log lookup of one sample line's trace. */
+export function linkedTraceWindow({ ts }: { ts: Date }): { from: Date; to: Date } {
+  return {
+    from: new Date(ts.getTime() - LINKED_TRACE_PAD_MS),
+    to: new Date(ts.getTime() + LINKED_TRACE_PAD_MS),
+  };
+}
+
+/**
+ * Systems a pattern is linked to, as `{ id, name }` rows: the linked ids of its
+ * stream resolved against the (lazily loaded) system list. Ids without a name
+ * yet keep their id as the label so the panel never shows an empty row.
+ */
+export function linkedSystemRows({
+  systemIds,
+  systems,
+  limit,
+}: {
+  systemIds: readonly string[];
+  systems: ReadonlyArray<{ id: string; name: string }> | undefined;
+  limit: number;
+}): { id: string; name: string }[] {
+  const names = new Map((systems ?? []).map((system) => [system.id, system.name]));
+  return systemIds
+    .slice(0, limit)
+    .map((id) => ({ id, name: names.get(id) ?? id }));
 }

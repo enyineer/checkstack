@@ -1,12 +1,6 @@
 import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
   Input,
   Label,
   Textarea,
@@ -15,6 +9,7 @@ import {
   useToast,
   toastError,
   useInitOnceForKey,
+  SettingsSection,
 } from "@checkstack/ui";
 import {
   TracestreamApi,
@@ -56,7 +51,10 @@ export interface StreamSettingsFormProps {
  * plain-language summary), caps and retention. Seeds once per stream id so a
  * background refetch (signal-driven) never clobbers in-progress edits.
  */
-export function StreamSettingsForm({ stream, canManage }: StreamSettingsFormProps) {
+export function StreamSettingsForm({
+  stream,
+  canManage,
+}: StreamSettingsFormProps) {
   const client = usePluginClient(TracestreamApi);
   const toast = useToast();
   const [form, setForm] = useState<FormState>(() => fromStream(stream));
@@ -109,7 +107,9 @@ export function StreamSettingsForm({ stream, canManage }: StreamSettingsFormProp
         max={props?.max}
         disabled={disabled}
         onChange={(e) =>
-          setConfig({ [key]: Number(e.target.value) } as Partial<TraceStreamConfig>)
+          setConfig({
+            [key]: Number(e.target.value),
+          } as Partial<TraceStreamConfig>)
         }
       />
       <p className="text-xs text-muted-foreground">{hint}</p>
@@ -118,11 +118,8 @@ export function StreamSettingsForm({ stream, canManage }: StreamSettingsFormProp
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Details</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <SettingsSection id="details" title="Details">
+        <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="stream-name">Name</Label>
             <Input
@@ -147,18 +144,20 @@ export function StreamSettingsForm({ stream, canManage }: StreamSettingsFormProp
               }
             />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Sampling</CardTitle>
-          <CardDescription>
+      <SettingsSection
+        id="sampling"
+        title="Sampling"
+        description={
+          <>
             Tail-based sampling decides which completed traces keep their raw
             spans. Every trace always keeps a lightweight summary either way.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+          </>
+        }
+      >
+        <div className="space-y-4">
           {/* Plain-language summary of the current policy. */}
           <ul className="space-y-1 rounded-lg border bg-surface-inset p-3 text-sm text-muted-foreground">
             {describeSamplingPolicy(sampling).map((line) => (
@@ -246,18 +245,20 @@ export function StreamSettingsForm({ stream, canManage }: StreamSettingsFormProp
               </p>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Caps</CardTitle>
-          <CardDescription>
+      <SettingsSection
+        id="caps"
+        title="Caps"
+        description={
+          <>
             Values past a cap are dropped and surfaced as an important event;
             existing services and operations keep updating.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          </>
+        }
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {numberField(
             "Services per stream",
             "serviceCap",
@@ -282,14 +283,11 @@ export function StreamSettingsForm({ stream, canManage }: StreamSettingsFormProp
             "Ingest above this returns 429 with Retry-After.",
             { min: 0, max: 10_000_000 },
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Retention</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <SettingsSection id="retention" title="Retention">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {numberField(
             "Retained spans (days)",
             "retainedTraceRetentionDays",
@@ -314,15 +312,15 @@ export function StreamSettingsForm({ stream, canManage }: StreamSettingsFormProp
             "Hourly buckets and important events.",
             { min: 1, max: 730 },
           )}
-        </CardContent>
+        </div>
         {canManage && (
-          <CardFooter className="justify-end">
+          <div className="mt-4 flex justify-end">
             <Button type="submit" disabled={disabled}>
               {updateMutation.isPending ? "Saving..." : "Save changes"}
             </Button>
-          </CardFooter>
+          </div>
         )}
-      </Card>
+      </SettingsSection>
     </form>
   );
 }

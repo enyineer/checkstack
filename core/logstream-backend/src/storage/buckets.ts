@@ -1,5 +1,5 @@
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
-import { and, eq, gte, lt, asc, sql } from "drizzle-orm";
+import { and, eq, gte, lt, asc, inArray, sql } from "drizzle-orm";
 import type {
   SeverityBand,
   SeverityBucketPoint,
@@ -177,6 +177,50 @@ export async function readSeverityBuckets({
     bucketStart: r.bucketStart,
     band: r.band,
     count: Number(r.count),
+  }));
+}
+
+/**
+ * Read severity buckets for `[from, to)` at a single tier summed over MANY
+ * streams in ONE grouped query (`stream_id = ANY(...)`, grouped by bucket and
+ * band), ascending by bucket. The multi-stream Signals read uses it so the
+ * query count does not grow with the number of streams.
+ */
+export async function readSeverityBucketsForStreams({
+  runner,
+  streamIds,
+  from,
+  to,
+  grain,
+}: {
+  runner: Runner;
+  streamIds: string[];
+  from: Date;
+  to: Date;
+  grain: BucketGrain;
+}): Promise<SeverityBucketPoint[]> {
+  if (streamIds.length === 0) return [];
+  const table = severityTable(grain);
+  const rows = await runner
+    .select({
+      bucketStart: table.bucketStart,
+      band: table.band,
+      total: sql<string>`sum(${table.count})`,
+    })
+    .from(table)
+    .where(
+      and(
+        inArray(table.streamId, streamIds),
+        gte(table.bucketStart, from),
+        lt(table.bucketStart, to),
+      ),
+    )
+    .groupBy(table.bucketStart, table.band)
+    .orderBy(asc(table.bucketStart));
+  return rows.map((r) => ({
+    bucketStart: r.bucketStart,
+    band: r.band,
+    count: Number(r.total),
   }));
 }
 

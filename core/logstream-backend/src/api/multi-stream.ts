@@ -1,8 +1,7 @@
 import { and, desc, eq, gte, ilike, inArray, lt, lte, or, sql } from "drizzle-orm";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { withScopedTransaction, type SafeDatabase } from "@checkstack/backend-api";
 import {
   normalizeTraceId,
-  type GetBuckets,
   type LogPattern,
   type SearchEventsAcrossStreams,
   type SearchEventsResult,
@@ -19,6 +18,12 @@ import {
 import type * as schema from "../schema";
 import { logEvents, logPatterns, logStreams, logStreamSystemLinks } from "../schema";
 import { mapPatternRow } from "./patterns";
+import {
+  planSeverityReads,
+  resolveGrain,
+  sumSeverityPointsByHour,
+} from "./buckets-merge";
+import type { Storage } from "../storage";
 
 /**
  * Multi-stream reads behind the Signals explorer. Authorization is NOT done
@@ -73,14 +78,14 @@ export function sumSeverityPointsAcrossStreams(
 
 export function createLogMultiStreamReads({
   db,
-  getSeverityBuckets,
+  storage,
   mapEventRow,
   escapeLikePattern,
   now,
 }: {
   db: SafeDatabase<typeof schema>;
-  /** The single-stream bucket read (handles the minute / hour boundary). */
-  getSeverityBuckets: (input: GetBuckets) => Promise<SeverityBucketsResult>;
+  /** Grouped severity reads (`readSeverityBucketsForStreams`). */
+  storage: Pick<Storage, "readSeverityBucketsForStreams">;
   mapEventRow: (
     row: typeof logEvents.$inferSelect,
   ) => SearchEventsResult["events"][number];
@@ -160,25 +165,54 @@ export function createLogMultiStreamReads({
     },
 
     async getSeverityBucketsInStreams({ streamIds, from, to, grain }) {
-      if (streamIds.length === 0) {
-        return { grain: grain ?? "minute", points: [] };
-      }
-      // Bounded fan-out (at most MAX_SCOPED_STREAMS): each stream has its own
-      // minute-retention boundary, which the single-stream read already
-      // handles; the results are summed per (bucket, band).
-      const results = await Promise.all(
-        streamIds.map((streamId) =>
-          getSeverityBuckets({
-            streamId,
-            from,
-            to,
-            ...(grain === undefined ? {} : { grain }),
-          }),
-        ),
-      );
+      const resolved = resolveGrain({ from, to, explicit: grain });
+      if (streamIds.length === 0) return { grain: resolved, points: [] };
+      // Grouped reads: ONE `stream_id = ANY(...)` query per (tier, distinct
+      // rollup boundary), never one per stream. Minute grain needs no stream
+      // config at all; hour grain reads each stream's `minuteRetentionHours`
+      // (one query) to place its minute / hour boundary.
+      const streamRows =
+        resolved === "minute"
+          ? []
+          : await db
+              .select({ id: logStreams.id, config: logStreams.config })
+              .from(logStreams)
+              .where(inArray(logStreams.id, streamIds));
+      const streams =
+        resolved === "minute"
+          ? streamIds.map((id) => ({ id, minuteRetentionHours: 0 }))
+          : streamRows.map((row) => ({
+              id: row.id,
+              minuteRetentionHours: row.config.minuteRetentionHours,
+            }));
+      const plan = planSeverityReads({
+        streams,
+        from,
+        to,
+        now: now(),
+        grain: resolved,
+      });
+      const parts = await withScopedTransaction(db, async (tx) => {
+        const collected: SeverityBucketPoint[] = [];
+        // Sequential: one pg client per transaction.
+        for (const read of plan) {
+          collected.push(
+            ...(await storage.readSeverityBucketsForStreams({
+              runner: tx,
+              ...read,
+            })),
+          );
+        }
+        return collected;
+      });
       return {
-        grain: results[0]?.grain ?? grain ?? "minute",
-        points: sumSeverityPointsAcrossStreams(results.map((r) => r.points)),
+        grain: resolved,
+        points:
+          resolved === "minute"
+            ? parts.toSorted(
+                (a, b) => a.bucketStart.getTime() - b.bucketStart.getTime(),
+              )
+            : sumSeverityPointsByHour(parts),
       };
     },
 

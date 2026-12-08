@@ -9,9 +9,11 @@ The Signals explorer at **Explore > Signals** (`/signals`) is where you investig
 
 The explorer has one tab per kind of signal. A tab only appears when you can read at least one stream of its kind, either through a role or through a team grant on a single stream.
 
-- **Logs** (`/signals/logs`) shows the line volume over time stacked by severity, the noisiest patterns, and the matching lines, newest first. Click a pattern to filter to it. Expand a line to see its attributes, its trace id and a **View trace** link.
+- **Logs** (`/signals/logs`) shows the line volume over time stacked by severity, the noisiest patterns, and the matching lines, newest first. Click a pattern to filter to it; a **Linked to the selected pattern** panel then shows a trace of one of its lines, the systems its stream is linked to and a link to their metrics. Expand a line to see its attributes, its trace id and a **View trace** link.
 - **Metrics** (`/signals/metrics`) lists every metric name in scope. A metric carried by several streams appears once with the number of streams. Pick a metric to chart its average and peak per stream. Click an exemplar marker on a chart to open its trace.
 - **Traces** (`/signals/traces`) lists traces newest first with their root service and operation, status, duration and stream. Click a trace to open its waterfall in place; **Back** returns to the list.
+
+The count next to a tab name is the number of streams of that kind you can read; when some of them had errors (or dropped series, for metrics) in the last 24 hours it reads like "1/4" in red. It counts streams, not log lines or traces, so it does not change with the time range.
 
 Each tab shows which streams it covered, for example "Across 4 streams". If a selection covers more than 20 streams, the explorer reads the first 20 and tells you to narrow the selection with a system or stream filter. If you picked a stream you cannot read, it is left out and the explorer says so.
 

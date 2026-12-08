@@ -10,6 +10,7 @@ import {
   selectedTrace,
   toTraceSearchInput,
   tracesOpenAsQueryHref,
+  tracesTabCount,
 } from "./signals-tab.logic";
 
 function filtersOf(patch: SignalsFiltersPatch) {
@@ -95,5 +96,17 @@ describe("tracesOpenAsQueryHref", () => {
       serviceName: "api",
       onlyErrors: true,
     });
+  });
+});
+
+describe("tracesTabCount", () => {
+  it("counts readable streams and those with problems", () => {
+    expect(tracesTabCount({ summaries: [{ errorTraces24h: 0 }, { errorTraces24h: 2 }] })).toEqual(
+      { total: 2, problems: 1 },
+    );
+  });
+
+  it("is zero without streams", () => {
+    expect(tracesTabCount({ summaries: [] })).toEqual({ total: 0, problems: 0 });
   });
 });

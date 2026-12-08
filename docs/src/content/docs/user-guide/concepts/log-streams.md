@@ -262,3 +262,5 @@ Each stream has its own retention policy, editable in its settings. The defaults
 | Hourly aggregates, patterns, important events | 90 days |
 
 Minute buckets are folded into hourly buckets before they expire, so long-range charts survive even after the minute detail is gone. Raw lines age out on their own shorter schedule, and patterns are forgotten only once all of their aggregates have also aged out.
+
+In Signals, select a pattern to open the **Linked to the selected pattern** panel next to its lines. It shows a trace one of the pattern's lines belongs to (with how many log lines that trace has), the systems the stream is linked to, and a link to their metrics. The tab count on **Logs** is the number of log streams you can read, in red with the number that logged errors in the last 24 hours.
