@@ -418,3 +418,33 @@ Other notes from the sweep:
   - `StatTile` grids (values are now mono `text-xl` with a glyph) in the healthcheck, stream and satellite frontends;
   - Skeleton on `bg-card`;
   - the AI tool cards.
+
+### System hub (9cb4e9c5c)
+- Resolved:
+  - an Automations tab (a filler of the existing `automation.listRunsForSystem`);
+  - a shared empty-state call to action (Checks and SLOs);
+  - the group crumb;
+  - `?kind=` focus;
+  - the triage `SituationStatusSource` (catalog-backend calls triage as the caller; it falls back to contributors when denied, failing or with no group);
+  - a situation summary in the Assistant context.
+- The group crumb links to the Groups page, because there is no per-group Systems filter. A system with several groups shows the first by sort order. The inserted crumb sits before the last crumb, so on deeper routes it would appear just before the current page.
+- The Automations tab "View all" link points at the unfiltered automations list.
+- Dependencies has no empty-state call to action.
+- `PageContextController.setInsertedCrumbs` is new and required (BREAKING for custom controllers).
+- Each hub situation read now makes one more triage call (bounded by triage's 15 s cache).
+- Needs a visual check: the empty states, the group crumb, the `?kind=maintenance` focus, and the Automations tab.
+
+### Shell (8710ae664)
+- Resolved:
+  - the health glyph on Starred and Recent systems (`NavItemDecoratorSlot`, one bulk read through `siblingIds`);
+  - Recent in the palette (new `PaletteResultsSlot`);
+  - Starred drag reordering (dnd-kit, keyboard);
+  - the right panel as a sheet on narrow screens;
+  - the Assistant toggle gated on `aiAccess.chatUse`;
+  - read-checked Recent and Starred names;
+  - duplicate back links removed.
+- `NavItemDecoratorContext.siblingIds` is required (BREAKING).
+- Starred and Recent now return only types whose resolver sets `readAccessRuleId` (system, dashboard, incident, maintenance). Add it to any new starrable type.
+- On mobile, `useIsMobile()` starts false, so the docked panel can paint for one frame before the sheet.
+- "Back to automation" on the runs page stays, because e2e clicks it.
+- Needs a visual check: the drag handle and keyboard flow, the sheet height, the palette's Recent group, the sidebar glyphs, and the pages that lost their back links.
