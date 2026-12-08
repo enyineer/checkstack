@@ -48,7 +48,10 @@ async function expandRoot(page: Page, label: string): Promise<void> {
     name: `Expand ${label}`,
     exact: true,
   });
-  if ((await toggle.count()) > 0) await toggle.click();
+  // Wait for the sidebar to render the toggle: counting it right after
+  // navigation races the shell and silently skips the expand.
+  await toggle.waitFor({ state: "visible", timeout: 15_000 });
+  await toggle.click();
 }
 
 test.describe("navigation, sidebar & access", () => {

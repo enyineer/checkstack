@@ -113,7 +113,9 @@ test.describe("announcements (boot-once)", () => {
   test("surfaces the active announcement on the dashboard", async ({
     page,
   }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    // Home opens on the triage view; announcements cards live on the
+    // Dashboard view.
+    await page.goto("/?view=dashboard", { waitUntil: "domcontentloaded" });
 
     // The dashboard renders active dashboard/both-mode announcements as
     // compact cards under an "Announcements" section.
