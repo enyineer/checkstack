@@ -101,7 +101,7 @@ export interface HomeViewContext {
 
 /**
  * A view of the home page (`/`). The shell renders ONE view at a time: the
- * one named by `?view=<id>`, else the user's last choice (kept per browser),
+ * one named by `?view=<id>`, else the user's saved choice (stored on the server, per user),
  * else the view with the lowest `order`. The triage plugin contributes the
  * triage queue (`triage`, order 0); the dashboards plugin contributes the
  * configurable home dashboard (`dashboard`, order 10). With no view at all,

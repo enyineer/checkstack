@@ -11,6 +11,7 @@ import {
   resolveClientIp,
   trustedProxyHopsFromEnv,
 } from "@checkstack/auth-backend";
+import type { HomePreferencesStore } from "./home-preferences-store";
 import { TriageInputError, type TriageService } from "./service";
 import {
   WallLinkLimitError,
@@ -56,6 +57,7 @@ export function createTriageRouter({
   wallLinks,
   probes,
   resolveCreatorView,
+  homePreferences,
   now = () => new Date(),
 }: {
   service: TriageService;
@@ -64,6 +66,8 @@ export function createTriageRouter({
   probes: WallLinkProbeStore;
   /** What a link's creator can see now (re-checked on every public read). */
   resolveCreatorView: (args: { userId: string }) => Promise<WallLinkCreatorView>;
+  /** Per-user Home view / scope (a user only reaches their own row). */
+  homePreferences: HomePreferencesStore;
   now?: () => Date;
 }) {
   const trustedProxyHops = trustedProxyHopsFromEnv();
@@ -119,6 +123,18 @@ export function createTriageRouter({
       });
       return { ok: true as const };
     }),
+
+    getHomePreferences: os.getHomePreferences.handler(({ context }) =>
+      homePreferences.get({ userId: realUserOf(context).id }),
+    ),
+
+    setHomePreferences: os.setHomePreferences.handler(({ input, context }) =>
+      homePreferences.update({
+        userId: realUserOf(context).id,
+        changes: input,
+        now: now(),
+      }),
+    ),
 
     getMyTasks: os.getMyTasks.handler(({ context }) =>
       service.getMyTasks({ principal: principalOf(context) }),

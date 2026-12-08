@@ -6,9 +6,6 @@
 /** `?view=<id>` selects a Home view. */
 export const HOME_VIEW_PARAM = "view";
 
-/** localStorage key of the user's last chosen Home view (per browser). */
-export const HOME_VIEW_STORAGE_KEY = "checkstack.home.view";
-
 export interface HomeViewEntry {
   /** Stable id (URL + stored choice). */
   id: string;
@@ -54,19 +51,20 @@ export function orderHomeViews({
 
 /**
  * The view to render: the URL's `?view=` when it names an installed view,
- * else the stored choice when still installed, else the first view.
+ * else the user's saved choice (server) when still installed, else the first
+ * view.
  * `undefined` when no view is installed.
  */
 export function selectHomeView({
   views,
   requested,
-  stored,
+  saved,
 }: {
   views: readonly HomeViewEntry[];
   requested?: string | null;
-  stored?: string | null;
+  saved?: string | null;
 }): HomeViewEntry | undefined {
   const byId = (id: string | null | undefined) =>
     id ? views.find((view) => view.id === id) : undefined;
-  return byId(requested) ?? byId(stored) ?? views[0];
+  return byId(requested) ?? byId(saved) ?? views[0];
 }

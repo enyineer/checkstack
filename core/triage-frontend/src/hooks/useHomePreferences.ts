@@ -1,0 +1,28 @@
+import { useApi, usePluginClient } from "@checkstack/frontend-api";
+import { authApiRef } from "@checkstack/auth-frontend/api";
+import { TriageApi } from "@checkstack/triage-common";
+
+/**
+ * The signed-in user's saved Home preferences (view and scope), read from the
+ * server. Shared by Home, the sidebar badge and the favicon through one
+ * react-query entry, so every surface agrees and a change anywhere (or on
+ * another device, after a refetch) reaches all of them.
+ *
+ * `isLoading` is true only while the answer is on its way (never for an
+ * anonymous visitor, whose query is disabled), so callers can render a
+ * neutral state instead of a wrong one.
+ */
+export function useHomePreferences() {
+  const authApi = useApi(authApiRef);
+  const { data: session } = authApi.useSession();
+  const userId = session?.user?.id;
+  const client = usePluginClient(TriageApi);
+  const query = client.getHomePreferences.useQuery(undefined, {
+    enabled: !!userId,
+    // Changes here go through `setHomePreferences`, which invalidates the
+    // plugin's queries; the minute lets a change made on another device show
+    // up on the next window focus.
+    staleTime: 60_000,
+  });
+  return { userId, preferences: query.data, isLoading: query.isLoading };
+}

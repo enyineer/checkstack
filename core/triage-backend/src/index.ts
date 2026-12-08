@@ -27,6 +27,7 @@ import {
   triageTimelineExtensionPoint,
 } from "./extension-points";
 import { createWallLinkProbeStore, createWallLinkStore } from "./wall-links";
+import { createHomePreferencesStore } from "./home-preferences-store";
 import { createCreatorViewResolver } from "./creator-view";
 import { runTriageSweep } from "./sweep";
 import { createTriageRegistry } from "./registry";
@@ -62,6 +63,9 @@ const SWEEP_CRON = "*/15 * * * *";
 //   multi-pod deployment) for 15 s and evicted when a source reports a change.
 // - Acknowledgements and snoozes: Postgres (`triage_acknowledgements`,
 //   `triage_snoozes`), so every pod returns the same answer.
+// - Home preferences (view, scope): Postgres (`triage_home_preferences`), one
+//   row per user, so the choice follows the user across devices and the badge
+//   and favicon agree everywhere.
 // - Wall links: Postgres (`triage_wall_links`). The per-link read rate limit
 //   and `lastUsedAt` are one atomic UPDATE on that row, so the limit holds
 //   across every pod.
@@ -192,6 +196,7 @@ export default createBackendPlugin({
             wallLinks: createWallLinkStore({ db }),
             probes,
             resolveCreatorView,
+            homePreferences: createHomePreferencesStore({ db }),
           }),
           triageContract,
         );
@@ -242,6 +247,7 @@ export default createBackendPlugin({
         const typedDb = database as SafeDatabase<typeof schema>;
         const store = createTriageAckStore({ db: typedDb });
         const wallLinks = createWallLinkStore({ db: typedDb });
+        const homePreferences = createHomePreferencesStore({ db: typedDb });
         // A deleted user's personal snoozes go with them, and the wall links
         // they issued stop working (their scope was bounded by that user's view).
         onHook(
@@ -249,6 +255,7 @@ export default createBackendPlugin({
           async ({ userId }) => {
             await store.deleteForUser({ userId });
             await wallLinks.revokeForUser({ userId });
+            await homePreferences.deleteForUser({ userId });
             logger.debug(
               `[triage] removed snoozes and revoked wall links of deleted user ${userId}`,
             );

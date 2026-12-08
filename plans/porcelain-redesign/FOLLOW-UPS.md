@@ -127,7 +127,7 @@ Not done:
 - No render test for `TriageGroupCard` (needs API mocks).
 
 Deviations:
-- Home view and scope choices are saved per browser (localStorage + `?view=` / `?scope=`), not per user on the server; the planned `getHomePreferences` does not exist.
+- [x] Home view and scope are now saved per user on the server (`triage.getHomePreferences` / `setHomePreferences`, table `triage_home_preferences`); URL params override per visit, the old localStorage values are imported once. Badge and favicon follow the saved scope. Needs a browser check: first-load skeleton, switching view/scope on two devices, the import on a browser with old localStorage values.
 - The Triage | Dashboard switch sits in each view's own header (slot context), not in a shell header.
 - The health-check favicon source was removed rather than kept as a fallback; the favicon now follows triage only.
 - `core/e2e/tests/dashboard.empty.spec.ts` now opens `/?view=dashboard`. That spec, `navigation.spec.ts` and `smoke.spec.ts` were not run; the latter two look out of date since P4.
@@ -135,8 +135,8 @@ Deviations:
 Risks:
 - Not seen in a browser against real data.
 - Per-card gated Acknowledge / Snooze hooks: for users without the global rule that is one `listMyAccessibleResources` query per card; batch it if Home lists many systems.
-- The Home badge follows the scope saved in the browser, not the URL, so a shared `?scope=` link changes the page but not the badge.
-- On first load the scope switch shows every scope until the first answer arrives (the server picks My teams or All).
+- [x] The Home badge follows the saved server scope, not the URL (by design: a shared `?scope=` link changes the page, not the badge). The first-load flicker is gone (skeleton until the preference and first answer arrive).
+- Risk: a view or scope changed on another device shows on the next refocus after the 60 s cache window, not live. Anonymous visitors keep their choice in the URL only.
 
 ## P5d Explore (Signals explorer, multi-stream reads, ad-hoc dashboard queries)
 

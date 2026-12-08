@@ -2,6 +2,7 @@ import {
   AppStatusSlot,
   HomeViewSlot,
   IaBadgeSlot,
+  ShellHeadlessSlot,
   createFrontendPlugin,
   createSlotExtension,
 } from "@checkstack/frontend-api";
@@ -59,6 +60,14 @@ export const triagePlugin = createFrontendPlugin({
       load: () =>
         import("./pages/HomeTriagePage").then((m) => ({
           default: m.HomeTriagePage,
+        })),
+    }),
+    // Headless: moves this browser's old Home choices to the server once.
+    createSlotExtension(ShellHeadlessSlot, {
+      id: "triage.shell.home-preferences-sync",
+      load: () =>
+        import("./components/HomePreferencesSynchronizer").then((m) => ({
+          default: m.HomePreferencesSynchronizer,
         })),
     }),
     createSlotExtension(IaBadgeSlot, {

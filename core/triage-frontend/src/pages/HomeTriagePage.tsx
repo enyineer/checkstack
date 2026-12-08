@@ -122,7 +122,7 @@ const HomeTriageQueue: React.FC<SlotContext<typeof HomeViewSlot>> = ({
   );
   const { accessRules } = useAccessRules();
   const globalScope = useGlobalScope();
-  const { requested, setScope } = useHomeScope();
+  const { requested, isLoading: scopeLoading, setScope } = useHomeScope();
   const [showSnoozed, setShowSnoozed] = useState(false);
   const now = useNow({ intervalMs: 30_000 });
 
@@ -134,7 +134,8 @@ const HomeTriageQueue: React.FC<SlotContext<typeof HomeViewSlot>> = ({
       includeSnoozed: showSnoozed,
     },
     {
-      enabled: allowed,
+      // Wait for the saved scope: no request in a scope that may change.
+      enabled: allowed && !scopeLoading,
       refetchInterval: SAFETY_REFETCH_MS,
       // Keep the previous answer on screen while a scope switch loads.
       placeholderData: (previous) => previous,
@@ -159,13 +160,17 @@ const HomeTriageQueue: React.FC<SlotContext<typeof HomeViewSlot>> = ({
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
       {viewSwitch}
-      {shownScope && (
+      {data && shownScope ? (
         <SegmentedControl
           ariaLabel="Scope"
           options={options}
           value={shownScope}
           onValueChange={setScope}
         />
+      ) : (
+        // Neutral until the first answer says which scopes exist (no flash
+        // of every scope).
+        <Skeleton className="h-8 w-44" />
       )}
     </div>
   );
