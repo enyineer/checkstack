@@ -126,9 +126,9 @@ export function OverviewTab({ streamId, onOpenTrace }: OverviewTabProps) {
                         {formatNumber(service.spanCount)}
                       </span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-inset">
+                    <div className="h-1.5 w-full overflow-hidden rounded-sm bg-surface-inset">
                       <div
-                        className="h-full rounded-full bg-[hsl(var(--chart-1))]"
+                        className="h-full bg-[hsl(var(--chart-1))]"
                         style={{
                           width: `${(service.spanCount / maxSpanCount) * 100}%`,
                         }}
