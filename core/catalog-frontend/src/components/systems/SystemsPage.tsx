@@ -1,6 +1,13 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  useApi,
+  useGlobalScopeOptional,
+  usePluginClient,
+  wrapInSuspense,
+} from "@checkstack/frontend-api";
+import { TriageApi, triageAccess } from "@checkstack/triage-common";
 import {
   CatalogApi,
   catalogConfigureHref,
@@ -33,6 +40,7 @@ import { SystemsTable } from "./SystemsTable";
 import { SystemPreviewDrawer } from "./SystemPreviewDrawer";
 import {
   buildSystemsTableRows,
+  overlayVerdicts,
   parseSystemsView,
   SYSTEMS_PARAM,
   type SystemsView,
@@ -68,7 +76,37 @@ const SystemsBrowse: React.FC<{
       healthStatusesEqual(prev, statuses) ? prev : statuses,
     );
   }, []);
-  const healthEnabled = healthStatuses !== null;
+  // The issue verdict (triage): the same status every other surface shows.
+  // A system an open major incident or a breaching SLO takes down is down
+  // here even when every check passes. One batched read for all systems.
+  const accessApi = useApi(accessApiRef);
+  const triageClient = usePluginClient(TriageApi);
+  const triageRead = accessApi.useAccess(triageAccess.issues);
+  const globalScope = useGlobalScopeOptional();
+  const environmentId = globalScope?.environmentId ?? null;
+  const issuesQuery = triageClient.getIssues.useQuery(
+    {
+      scope: "all",
+      environmentId,
+      includeAcknowledged: true,
+      includeSnoozed: true,
+    },
+    { enabled: triageRead.allowed },
+  );
+  const verdicts = useMemo(
+    () =>
+      issuesQuery.data
+        ? new Map(
+            issuesQuery.data.groups.map((group) => [group.systemId, group.status]),
+          )
+        : undefined,
+    [issuesQuery.data],
+  );
+  const statusesWithVerdicts = useMemo(
+    () => overlayVerdicts({ statuses: healthStatuses, verdicts }),
+    [healthStatuses, verdicts],
+  );
+  const healthEnabled = statusesWithVerdicts !== null;
   const systemIds = useMemo(() => systems.map((s) => s.id), [systems]);
   const groupIds = useMemo(() => groups.map((g) => g.id), [groups]);
   const state = useMemo(
@@ -82,23 +120,24 @@ const SystemsBrowse: React.FC<{
         systems,
         groups,
         state,
-        statuses: healthStatuses ?? undefined,
+        statuses: statusesWithVerdicts ?? undefined,
       }),
-    [systems, groups, state, healthStatuses],
+    [systems, groups, state, statusesWithVerdicts],
   );
   const rows = useMemo(() => {
     const filtered = filterManagementLists({
       systems,
       groups,
       state,
-      statuses: healthStatuses ?? undefined,
+      statuses: statusesWithVerdicts ?? undefined,
     });
     return buildSystemsTableRows({
       systems: filtered.systems,
       groups,
       statuses: healthStatuses ?? undefined,
+      verdicts,
     });
-  }, [systems, groups, state, healthStatuses]);
+  }, [systems, groups, state, statusesWithVerdicts, healthStatuses, verdicts]);
 
   const setParam = (key: string, value: string | null) =>
     setSearchParams((prev) => {

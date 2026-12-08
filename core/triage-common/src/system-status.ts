@@ -1,0 +1,89 @@
+import { worstStatus, type StatusKind } from "@checkstack/common";
+
+/**
+ * The ONE system status model.
+ *
+ * A system's status is the worst of two inputs:
+ *
+ * 1. the **issue verdict**: the worst Porcelain status across the system's
+ *    triage issues (failing checks, breaching SLOs, open major or critical
+ *    incidents, anomalies, dependency problems, stream alerts, an active
+ *    maintenance). Neutral issues, such as a minor incident, carry no status
+ *    and never change the verdict;
+ * 2. the **measured health**: what the system's checks report, when it has
+ *    any (`up` / `degraded` / `down`, or `nodata` when nothing is measured).
+ *
+ * `nodata` only wins when nothing else is known: a system with an open major
+ * incident but no checks is `down`, a system with healthy checks and only a
+ * minor incident is `up`, and a system with neither checks nor issues is
+ * `nodata` (never a false `up`).
+ *
+ * Every surface (Systems list, system page header and environment subline,
+ * Home, the sidebar badge, the wall) resolves a status through this function,
+ * so the same system reads the same everywhere.
+ */
+export function resolveSystemStatus({
+  issueStatus,
+  healthStatus,
+}: {
+  /** Worst status across the system's triage issues; `null` = none or all neutral. */
+  issueStatus: StatusKind | null | undefined;
+  /** What the system's checks report; `undefined` = no health source answered. */
+  healthStatus?: StatusKind | null | undefined;
+}): StatusKind {
+  const known = [issueStatus, healthStatus].filter(
+    (status): status is StatusKind => !!status,
+  );
+  const measured = known.filter((status) => status !== "nodata");
+  return (
+    worstStatus({ statuses: measured.length > 0 ? measured : known }) ??
+    "nodata"
+  );
+}
+
+/** One issue's scope and status, the input of {@link resolveEnvironmentStatus}. */
+export interface ScopedIssueStatus {
+  /** The environment the issue belongs to; `null` = the whole system. */
+  environmentId: string | null | undefined;
+  status: StatusKind | null | undefined;
+}
+
+/**
+ * The worst issue status that applies to one environment: its own issues plus
+ * the system-wide ones (an environment-less incident affects every
+ * environment). `null` when none applies.
+ */
+export function issueStatusForEnvironment({
+  environmentId,
+  issues,
+}: {
+  environmentId: string;
+  issues: readonly ScopedIssueStatus[];
+}): StatusKind | null {
+  return (
+    worstStatus({
+      statuses: issues
+        .filter((i) => !i.environmentId || i.environmentId === environmentId)
+        .map((i) => i.status),
+    }) ?? null
+  );
+}
+
+/**
+ * One environment's status: the environment's measured health combined with
+ * the issues that apply to it, by the same rules as {@link resolveSystemStatus}.
+ */
+export function resolveEnvironmentStatus({
+  environmentId,
+  healthStatus,
+  issues,
+}: {
+  environmentId: string;
+  healthStatus?: StatusKind | null | undefined;
+  issues: readonly ScopedIssueStatus[];
+}): StatusKind {
+  return resolveSystemStatus({
+    issueStatus: issueStatusForEnvironment({ environmentId, issues }),
+    healthStatus,
+  });
+}

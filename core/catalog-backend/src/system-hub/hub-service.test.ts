@@ -274,6 +274,7 @@ describe("system hub service: situation", () => {
                   systemId: "sys-1",
                   status: "degraded",
                   since: "2026-12-07T11:00:00.000Z",
+                  issues: [],
                 },
               ],
             }) as never,
