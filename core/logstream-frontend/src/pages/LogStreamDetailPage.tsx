@@ -1,23 +1,17 @@
-import { resolveRoute } from "@checkstack/common";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import {
   PageLayout,
   Tabs,
   TabPanel,
-  BackLink,
   QueryErrorState,
   Skeleton,
 } from "@checkstack/ui";
+import { useParams, useSearchParams } from "react-router";
 import {
-  ScrollText,
-  LayoutDashboard,
-  Search,
-  Boxes,
-  Radio,
-  Settings,
-} from "lucide-react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
-import { LogstreamApi, type ImportantEvent, logstreamRoutes } from "@checkstack/logstream-common";
+  LogstreamApi,
+  type ImportantEvent,
+  logstreamRoutes,
+} from "@checkstack/logstream-common";
 import { EXPLORE_PARAMS, EXPLORE_TAB_VALUE } from "../lib/explore-link";
 import { OverviewTab } from "../components/tabs/OverviewTab";
 import { ExploreTab } from "../components/tabs/ExploreTab";
@@ -25,15 +19,21 @@ import { PatternsTab } from "../components/tabs/PatternsTab";
 import { SourcesTab } from "../components/tabs/SourcesTab";
 import { SettingsTab } from "../components/tabs/SettingsTab";
 
-const TAB_IDS = ["overview", "explore", "patterns", "sources", "settings"] as const;
+const TAB_IDS = [
+  "overview",
+  "explore",
+  "patterns",
+  "sources",
+  "settings",
+] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 const TAB_ITEMS = [
-  { id: "overview", label: "Overview", icon: <LayoutDashboard className="size-4" /> },
-  { id: "explore", label: "Explore", icon: <Search className="size-4" /> },
-  { id: "patterns", label: "Patterns", icon: <Boxes className="size-4" /> },
-  { id: "sources", label: "Sources", icon: <Radio className="size-4" /> },
-  { id: "settings", label: "Settings", icon: <Settings className="size-4" /> },
+  { id: "overview", label: "Overview" },
+  { id: "explore", label: "Explore" },
+  { id: "patterns", label: "Patterns" },
+  { id: "sources", label: "Sources" },
+  { id: "settings", label: "Settings" },
 ];
 
 /**
@@ -45,7 +45,6 @@ const TAB_ITEMS = [
 export function LogStreamDetailPage() {
   const { streamId } = useParams<{ streamId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
   const client = usePluginClient(LogstreamApi);
 
   // gcTime:0 so the Settings form's one-shot seeding never races a warm cache
@@ -60,6 +59,11 @@ export function LogStreamDetailPage() {
     { id: streamId ?? "" },
     { enabled: !!streamId, gcTime: 0 },
   );
+
+  useBreadcrumbLabel({
+    routeId: logstreamRoutes.routes.detail.id,
+    label: stream?.name,
+  });
 
   const requestedTab = searchParams.get(EXPLORE_PARAMS.tab);
   const activeTab: TabId = (TAB_IDS as readonly string[]).includes(
@@ -121,17 +125,9 @@ export function LogStreamDetailPage() {
     <PageLayout
       title={stream?.name ?? "Log stream"}
       subtitle={stream?.description ?? undefined}
-      icon={ScrollText}
       loading={isLoading}
     >
       <div className="space-y-4">
-        {/* onClick + navigate = SPA routing; BackLink's `to` prop renders a
-            raw anchor and would full-page-reload (repo convention: see the
-            healthcheck history pages). */}
-        <BackLink onClick={() => navigate(resolveRoute(logstreamRoutes.routes.home))}>
-          Back to streams
-        </BackLink>
-
         {isLoading ? (
           <div className="space-y-3" aria-busy="true">
             <Skeleton variant="card" />

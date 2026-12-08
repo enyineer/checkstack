@@ -20,6 +20,7 @@ import {
 } from "@checkstack/metricstream-common";
 import { buildMetricstreamOptionsResolvers } from "./health-options-resolvers";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
+import { useMetricsTabCount } from "./lib/use-signals-tab-count";
 import { METRICS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { metricDashboardDataSource } from "./dashboards/metric-data-source";
 
@@ -59,6 +60,7 @@ export default createFrontendPlugin({
         label: "Metrics",
         order: 10,
         supportedFilters: METRICS_SIGNALS_FILTERS,
+        useTabCount: useMetricsTabCount,
         access: {
           accessRule: metricstreamAccess.read,
           objectType: metricstreamResourceTypes.stream,

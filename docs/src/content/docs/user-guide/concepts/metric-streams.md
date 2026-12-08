@@ -47,3 +47,5 @@ Set an optional **denominator** selection to turn the item into a **ratio** chec
 A staleness field reports the seconds since the selection last received a sample, so "this metric stopped arriving" is an ordinary assertion - meaningful from the moment the stream is created. Windows cover complete minutes plus the current one, and reads automatically span the minute and hourly storage tiers, so long windows stay accurate.
 
 Metric names your checks reference, including a ratio's denominator metric, are protected: they never vanish from the registry while a check points at them, even if the metric goes quiet.
+
+The count on the **Metrics** tab is the number of metric streams you can read, in red with the number that dropped series at their cardinality cap.

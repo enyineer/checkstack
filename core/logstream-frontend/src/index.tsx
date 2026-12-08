@@ -20,6 +20,7 @@ import {
   logstreamSettingsSection,
 } from "@checkstack/logstream-common";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
+import { useLogsTabCount } from "./lib/use-signals-tab-count";
 import { buildLogstreamOptionsResolvers } from "./health-options-resolvers";
 import { LOGS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { CorrelatedLogs } from "./components/CorrelatedLogs";
@@ -60,6 +61,7 @@ export default createFrontendPlugin({
         label: "Logs",
         order: 0,
         supportedFilters: LOGS_SIGNALS_FILTERS,
+        useTabCount: useLogsTabCount,
         access: {
           accessRule: logstreamAccess.read,
           objectType: logstreamResourceTypes.stream,

@@ -879,7 +879,7 @@ export function createLogstreamService({
     // router authorizes the stream scope before calling them.
     ...createLogMultiStreamReads({
       db,
-      getSeverityBuckets: singleStream.getSeverityBuckets,
+      storage,
       mapEventRow,
       escapeLikePattern,
       now,

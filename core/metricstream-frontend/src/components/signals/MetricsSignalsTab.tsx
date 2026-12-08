@@ -15,9 +15,11 @@ import {
 } from "@checkstack/ui";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
-import type {
-  SignalsExplorerTabContext,
-  SignalsFilterOptions,
+import {
+  mergeStreamOptions,
+  needsFilterOptions,
+  type SignalsExplorerTabContext,
+  type SignalsFilterOptions,
 } from "@checkstack/telemetry-common";
 import { SignalsScopeNotice } from "@checkstack/telemetry-frontend";
 import { LineChart } from "lucide-react";
@@ -115,6 +117,7 @@ export function MetricsSignalsTab({
   filters,
   from,
   to,
+  pickerKey,
   reportFilterOptions,
   setOpenAsQuery,
   buildHref,
@@ -133,21 +136,36 @@ export function MetricsSignalsTab({
   );
   const selected = groups.find((group) => group.name === filters.metric);
 
-  const { data: streamList } = client.listStreams.useQuery();
-  const { data: systemList } = catalogClient.getSystems.useQuery({});
+  // Choices load lazily: the stream list only while the user picks a stream
+  // (chips and table cells take names from the streams the reads covered),
+  // the system list while picking one or when the URL already holds one (its
+  // chip needs the name). The default view loads neither list.
+  const { data: streamList } = client.listStreams.useQuery(undefined, {
+    enabled: pickerKey === "stream",
+  });
+  const { data: systemList } = catalogClient.getSystems.useQuery(
+    {},
+    {
+      enabled: needsFilterOptions({
+        filters,
+        pickerKey,
+        filterKey: "system",
+      }),
+    },
+  );
   const options = useMemo<SignalsFilterOptions>(
     () => ({
-      stream: (streamList?.streams ?? []).map((stream) => ({
-        value: stream.id,
-        label: stream.name,
-      })),
+      stream: mergeStreamOptions({
+        listed: streamList?.streams,
+        covered: names.data?.streams,
+      }),
       system: (systemList?.systems ?? []).map((system) => ({
         value: system.id,
         label: system.name,
       })),
       metric: groups.map((group) => ({ value: group.name, label: group.name })),
     }),
-    [streamList, systemList, groups],
+    [streamList, names.data, systemList, groups],
   );
   useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
 

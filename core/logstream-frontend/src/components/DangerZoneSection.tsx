@@ -3,18 +3,18 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
   Button,
   ConfirmationModal,
   useToast,
   toastError,
+  SettingsSection,
 } from "@checkstack/ui";
 import { Trash2 } from "lucide-react";
-import { LogstreamApi, type LogStream, logstreamRoutes } from "@checkstack/logstream-common";
+import {
+  LogstreamApi,
+  type LogStream,
+  logstreamRoutes,
+} from "@checkstack/logstream-common";
 
 export interface DangerZoneSectionProps {
   stream: LogStream;
@@ -47,16 +47,19 @@ export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
   if (!deleteMutation.allowed) return null;
 
   return (
-    <Card className="border-destructive/40 bg-card">
-      <CardHeader>
-        <CardTitle className="text-destructive">Danger zone</CardTitle>
-        <CardDescription>
+    <SettingsSection
+      id="danger-zone"
+      title="Danger zone"
+      description={
+        <>
           Deleting a stream permanently removes its logs, patterns, aggregates
           and source tokens. Shippers using its tokens stop being authorized.
           This cannot be undone.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+        </>
+      }
+      className="border-destructive/40"
+    >
+      <div>
         <Button
           variant="destructive"
           onClick={() => setConfirmOpen(true)}
@@ -65,7 +68,7 @@ export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
           <Trash2 className="size-4" />
           Delete stream
         </Button>
-      </CardContent>
+      </div>
 
       <ConfirmationModal
         isOpen={confirmOpen}
@@ -89,6 +92,6 @@ export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
         variant="danger"
         isLoading={deleteMutation.isPending}
       />
-    </Card>
+    </SettingsSection>
   );
 }

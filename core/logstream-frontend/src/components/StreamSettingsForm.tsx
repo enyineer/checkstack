@@ -1,12 +1,6 @@
 import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
   Input,
   Label,
   Textarea,
@@ -21,6 +15,7 @@ import {
   toastError,
   useInitOnceForKey,
   formatNumber,
+  SettingsSection,
 } from "@checkstack/ui";
 import {
   LogstreamApi,
@@ -112,7 +107,9 @@ export function StreamSettingsForm({
         max={props?.max}
         disabled={disabled}
         onChange={(e) =>
-          setConfig({ [key]: Number(e.target.value) } as Partial<LogStreamConfig>)
+          setConfig({
+            [key]: Number(e.target.value),
+          } as Partial<LogStreamConfig>)
         }
       />
       <p className="text-xs text-muted-foreground">{hint}</p>
@@ -121,11 +118,8 @@ export function StreamSettingsForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Details</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <SettingsSection id="details" title="Details">
+        <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="stream-name">Name</Label>
             <Input
@@ -133,9 +127,7 @@ export function StreamSettingsForm({
               value={form.name}
               disabled={disabled}
               maxLength={255}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, name: e.target.value }))
-              }
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               required
             />
           </div>
@@ -152,18 +144,20 @@ export function StreamSettingsForm({
               }
             />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Sampling and caps</CardTitle>
-          <CardDescription>
+      <SettingsSection
+        id="sampling-and-caps"
+        title="Sampling and caps"
+        description={
+          <>
             Aggregates always carry full volume. These knobs govern how many raw
             lines are stored and for how long.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
+          </>
+        }
+      >
+        <div className="space-y-5">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="cfg-sample">Info / debug sample rate</Label>
@@ -207,18 +201,20 @@ export function StreamSettingsForm({
               { min: 0, max: 10_000_000 },
             )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Pattern mining</CardTitle>
-          <CardDescription>
+      <SettingsSection
+        id="pattern-mining"
+        title="Pattern mining"
+        description={
+          <>
             Controls which part of each log body is grouped into message
             patterns. The full body is always stored.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-1.5">
+          </>
+        }
+      >
+        <div className="space-y-1.5">
           <Label htmlFor="cfg-mining-scope">Mine patterns from</Label>
           <Select
             value={form.config.patternMiningScope}
@@ -242,14 +238,11 @@ export function StreamSettingsForm({
             splitting into one pattern per variation. Bodies whose first line is
             only an opening bracket (pretty-printed JSON) are mined in full.
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Retention</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <SettingsSection id="retention" title="Retention">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {numberField(
             "Raw retention (days)",
             "rawRetentionDays",
@@ -268,15 +261,15 @@ export function StreamSettingsForm({
             "Hourly buckets, patterns and events.",
             { min: 1, max: 730 },
           )}
-        </CardContent>
+        </div>
         {canManage && (
-          <CardFooter className="justify-end">
+          <div className="mt-4 flex justify-end">
             <Button type="submit" disabled={disabled}>
               {updateMutation.isPending ? "Saving..." : "Save changes"}
             </Button>
-          </CardFooter>
+          </div>
         )}
-      </Card>
+      </SettingsSection>
     </form>
   );
 }

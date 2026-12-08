@@ -6,6 +6,7 @@ import {
   upsertPatternBuckets,
   upsertPatterns,
   readSeverityBuckets,
+  readSeverityBucketsForStreams,
   readPatternBuckets,
   sumSeverityBands,
 } from "./buckets";
@@ -41,6 +42,7 @@ export function createStorage({ db }: { db: SafeDatabase<typeof schema> }) {
     upsertPatternBuckets,
     upsertPatterns,
     readSeverityBuckets,
+    readSeverityBucketsForStreams,
     readPatternBuckets,
     sumSeverityBands,
     touchStreamActivity,

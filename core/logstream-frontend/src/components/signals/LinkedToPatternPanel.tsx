@@ -1,0 +1,225 @@
+import { Link } from "react-router";
+import { resolveRoute } from "@checkstack/common";
+import { usePluginClient } from "@checkstack/frontend-api";
+import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
+import {
+  logSeverityToKind,
+  LogstreamApi,
+  logstreamRoutes,
+  type LogPattern,
+} from "@checkstack/logstream-common";
+import { TracestreamApi } from "@checkstack/tracestream-common";
+import type { SignalsFiltersPatch } from "@checkstack/telemetry-common";
+import {
+  Skeleton,
+  StatusBadge,
+  formatDuration,
+  formatNumber,
+} from "@checkstack/ui";
+import {
+  linkedSystemRows,
+  linkedTraceWindow,
+} from "../../lib/signals-tab.logic";
+import { severityBandLabel } from "../../lib/severity-tone";
+import { PatternTemplate } from "../PatternTemplate";
+
+const MAX_SYSTEMS = 5;
+
+function PanelSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-1.5 border-t border-border px-4 py-3">
+      <h3 className="text-xs font-bold text-muted-foreground">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+const linkClass = "text-sm text-primary hover:underline";
+
+/**
+ * "Linked to the selected pattern": what a log pattern connects to. Every read
+ * is one call for the ONE selected pattern (no per-row fetching):
+ * `tracestream.findTraceById` and `logstream.findEventsByTraceId` follow a
+ * sample traced line, `listSystemLinks` gives the systems of the pattern's
+ * stream, and the system names come from the shared catalog list. Metrics are
+ * reached through those systems.
+ */
+export function LinkedToPatternPanel({
+  pattern,
+  streamName,
+  sampleLine,
+  buildHref,
+}: {
+  pattern: LogPattern;
+  streamName: string;
+  /** A traced line of the pattern the tab already loaded, if any. */
+  sampleLine: { traceId: string; ts: Date } | undefined;
+  buildHref: (args: { kind: string; filters?: SignalsFiltersPatch }) => string;
+}) {
+  const logClient = usePluginClient(LogstreamApi);
+  const traceClient = usePluginClient(TracestreamApi);
+  const catalogClient = usePluginClient(CatalogApi);
+
+  const traceId = sampleLine?.traceId;
+  const window = sampleLine
+    ? linkedTraceWindow({ ts: sampleLine.ts })
+    : undefined;
+
+  const trace = traceClient.findTraceById.useQuery(
+    { traceId: traceId ?? "" },
+    { enabled: traceId !== undefined },
+  );
+  const traceLines = logClient.findEventsByTraceId.useQuery(
+    {
+      traceId: traceId ?? "",
+      from: window?.from ?? new Date(0),
+      to: window?.to ?? new Date(0),
+      limitPerStream: 50,
+    },
+    { enabled: traceId !== undefined && window !== undefined },
+  );
+  const links = logClient.listSystemLinks.useQuery({
+    streamId: pattern.streamId,
+  });
+  const linkedIds = links.data?.systemIds ?? [];
+  const systems = catalogClient.getSystems.useQuery(
+    {},
+    { enabled: linkedIds.length > 0 },
+  );
+  const systemRows = linkedSystemRows({
+    systemIds: linkedIds,
+    systems: systems.data?.systems,
+    limit: MAX_SYSTEMS,
+  });
+
+  const traceMatch = trace.data?.matches[0];
+  const otherLines = (traceLines.data?.matches ?? []).reduce(
+    (sum, match) => sum + match.events.length,
+    0,
+  );
+
+  return (
+    <aside
+      aria-label="Linked to the selected pattern"
+      className="self-start rounded-md border border-border bg-card"
+    >
+      <header className="space-y-2 px-4 py-3">
+        <h2 className="text-sm font-bold text-foreground">
+          Linked to the selected pattern
+        </h2>
+        <PatternTemplate template={pattern.template} />
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <StatusBadge
+            status={logSeverityToKind({ band: pattern.band })}
+            label={severityBandLabel(pattern.band)}
+          />
+          <span className="numeric">
+            {formatNumber(pattern.totalCount)} lines
+          </span>
+          <Link
+            to={resolveRoute(logstreamRoutes.routes.detail, {
+              streamId: pattern.streamId,
+            })}
+            className={linkClass}
+          >
+            {streamName}
+          </Link>
+        </div>
+      </header>
+
+      <PanelSection title="Trace">
+        {traceId === undefined ? (
+          <p className="text-sm text-muted-foreground">
+            No line of this pattern in view carries a trace id.
+          </p>
+        ) : trace.isLoading ? (
+          <Skeleton variant="text" className="h-4 w-40" />
+        ) : traceMatch ? (
+          <div className="space-y-1 text-sm">
+            <Link
+              to={buildHref({ kind: "traces", filters: { trace: traceId } })}
+              className={linkClass}
+            >
+              {traceMatch.summary.rootServiceName ?? "Trace"}
+              {traceMatch.summary.rootSpanName
+                ? ` ${traceMatch.summary.rootSpanName}`
+                : ""}
+            </Link>
+            <p className="numeric text-xs text-muted-foreground">
+              {formatDuration(traceMatch.summary.durationMs)} ·{" "}
+              {formatNumber(traceMatch.summary.spanCount)} spans
+              {traceMatch.summary.hasError
+                ? ` · ${traceMatch.summary.errorSpanCount} failing`
+                : ""}{" "}
+              · in {traceMatch.streamName}
+            </p>
+            {otherLines > 0 && (
+              <Link
+                to={buildHref({ kind: "logs", filters: { trace: traceId } })}
+                className={linkClass}
+              >
+                {formatNumber(otherLines)} log{" "}
+                {otherLines === 1 ? "line" : "lines"} in this trace
+              </Link>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            The trace is not in any trace stream you can read.
+          </p>
+        )}
+      </PanelSection>
+
+      <PanelSection title="Systems">
+        {links.isLoading ? (
+          <Skeleton variant="text" className="h-4 w-32" />
+        ) : systemRows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            This stream is not linked to a system.
+          </p>
+        ) : (
+          <ul className="space-y-1">
+            {systemRows.map((system) => (
+              <li key={system.id}>
+                <Link
+                  to={resolveRoute(catalogRoutes.routes.systemDetail, {
+                    systemId: system.id,
+                  })}
+                  className={linkClass}
+                >
+                  {system.name}
+                </Link>
+              </li>
+            ))}
+            {linkedIds.length > MAX_SYSTEMS && (
+              <li className="text-xs text-muted-foreground">
+                and {linkedIds.length - MAX_SYSTEMS} more
+              </li>
+            )}
+          </ul>
+        )}
+      </PanelSection>
+
+      {systemRows.length > 0 && (
+        <PanelSection title="Metrics">
+          <Link
+            to={buildHref({
+              kind: "metrics",
+              filters: { system: linkedIds },
+            })}
+            className={linkClass}
+          >
+            Metrics of{" "}
+            {systemRows.length === 1 ? systemRows[0]!.name : "these systems"}
+          </Link>
+        </PanelSection>
+      )}
+    </aside>
+  );
+}

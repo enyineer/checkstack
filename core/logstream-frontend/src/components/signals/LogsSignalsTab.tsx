@@ -22,9 +22,11 @@ import {
   type LogEvent,
   type LogPattern,
 } from "@checkstack/logstream-common";
-import type {
-  SignalsExplorerTabContext,
-  SignalsFilterOptions,
+import {
+  mergeStreamOptions,
+  needsFilterOptions,
+  type SignalsExplorerTabContext,
+  type SignalsFilterOptions,
 } from "@checkstack/telemetry-common";
 import { SignalsScopeNotice } from "@checkstack/telemetry-frontend";
 import { ScrollText } from "lucide-react";
@@ -36,11 +38,13 @@ import {
 import { severityBandLabel } from "../../lib/severity-tone";
 import {
   logsOpenAsQueryHref,
+  pickSampleTraceLine,
   toLogSearchInput,
   toStreamScope,
   topPatternRows,
 } from "../../lib/signals-tab.logic";
 import { LogEventRow } from "../LogEventRow";
+import { LinkedToPatternPanel } from "./LinkedToPatternPanel";
 import { PatternTemplate } from "../PatternTemplate";
 
 const PAGE_LIMIT = 100;
@@ -57,8 +61,10 @@ export function LogsSignalsTab({
   setFilters,
   from,
   to,
+  pickerKey,
   reportFilterOptions,
   setOpenAsQuery,
+  buildHref,
 }: SignalsExplorerTabContext) {
   const client = usePluginClient(LogstreamApi);
   const catalogClient = usePluginClient(CatalogApi);
@@ -82,14 +88,29 @@ export function LogsSignalsTab({
   });
 
   // Filter choices: every readable log stream and system.
-  const { data: streamList } = client.listStreams.useQuery();
-  const { data: systemList } = catalogClient.getSystems.useQuery({});
+  // Choices load lazily: the stream list only while the user picks a stream
+  // (chips and table cells take names from the streams the reads covered),
+  // the system list while picking one or when the URL already holds one (its
+  // chip needs the name). The default view loads neither list.
+  const { data: streamList } = client.listStreams.useQuery(undefined, {
+    enabled: pickerKey === "stream",
+  });
+  const { data: systemList } = catalogClient.getSystems.useQuery(
+    {},
+    {
+      enabled: needsFilterOptions({
+        filters,
+        pickerKey,
+        filterKey: "system",
+      }),
+    },
+  );
   const options = useMemo<SignalsFilterOptions>(
     () => ({
-      stream: (streamList?.streams ?? []).map((stream) => ({
-        value: stream.id,
-        label: stream.name,
-      })),
+      stream: mergeStreamOptions({
+        listed: streamList?.streams,
+        covered: search.data?.streams,
+      }),
       system: (systemList?.systems ?? []).map((system) => ({
         value: system.id,
         label: system.name,
@@ -99,7 +120,7 @@ export function LogsSignalsTab({
         label: pattern.template,
       })),
     }),
-    [streamList, systemList, patterns.data],
+    [streamList, search.data, systemList, patterns.data],
   );
   useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
 
@@ -228,6 +249,19 @@ export function LogsSignalsTab({
     },
   ];
 
+  const selectedPattern = filters.pattern
+    ? (patterns.data?.patterns ?? []).find(
+        (pattern) => pattern.id === filters.pattern,
+      )
+    : undefined;
+  const sampleLine = useMemo(
+    () =>
+      filters.pattern
+        ? pickSampleTraceLine({ events, patternId: filters.pattern })
+        : undefined,
+    [events, filters.pattern],
+  );
+
   if (search.isError) {
     return (
       <QueryErrorState
@@ -240,9 +274,7 @@ export function LogsSignalsTab({
 
   return (
     <div className="space-y-4">
-      {search.data && (
-        <SignalsScopeNotice scope={search.data} />
-      )}
+      {search.data && <SignalsScopeNotice scope={search.data} />}
 
       <ChartCard title="Lines over time">
         {buckets.isLoading ? (
@@ -274,70 +306,90 @@ export function LogsSignalsTab({
         </section>
       )}
 
-      <section aria-label="Log lines" className="space-y-2">
-        <h2 className="text-sm font-bold text-foreground">Lines</h2>
-        {search.isLoading ? (
-          <div className="space-y-2" aria-busy="true">
-            <Skeleton variant="row" />
-            <Skeleton variant="row" />
-            <Skeleton variant="row" />
-          </div>
-        ) : events.length === 0 ? (
-          <EmptyState
-            icon={<ScrollText className="h-8 w-8" />}
-            title="No matching logs"
-            description="No log lines match these filters in the selected range."
-          />
-        ) : (
-          <>
-            <div
-              className={cn(
-                "overflow-hidden rounded-md border border-border bg-card",
-                search.isFetching && "opacity-70",
-              )}
-            >
-              <VirtualList
-                items={events}
-                getKey={({ item }) => item.id}
-                estimateSize={({ item }) => (expandedId === item.id ? 240 : 34)}
-                className="h-[60vh]"
-                renderItem={({ item }) => (
-                  <LogEventRow
-                    event={item}
-                    expanded={expandedId === item.id}
-                    onToggle={() =>
-                      setExpandedId((id) => (id === item.id ? null : item.id))
-                    }
-                    patternTemplate={
-                      item.patternId
-                        ? patternTemplates.get(item.patternId)
-                        : undefined
-                    }
-                    onFilterPattern={(patternId) =>
-                      setFilters({ pattern: patternId })
-                    }
-                  />
-                )}
-              />
-            </div>
-            <div className="flex justify-center">
-              {cursor ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => void loadOlder()}
-                  disabled={loadingOlder}
-                >
-                  {loadingOlder ? "Loading..." : "Load older"}
-                </Button>
-              ) : (
-                <span className="py-2 text-xs text-muted-foreground">
-                  End of results
-                </span>
-              )}
-            </div>
-          </>
+      <div
+        className={cn(
+          selectedPattern &&
+            "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]",
         )}
-      </section>
+      >
+        <section aria-label="Log lines" className="min-w-0 space-y-2">
+          <h2 className="text-sm font-bold text-foreground">Lines</h2>
+          {search.isLoading ? (
+            <div className="space-y-2" aria-busy="true">
+              <Skeleton variant="row" />
+              <Skeleton variant="row" />
+              <Skeleton variant="row" />
+            </div>
+          ) : events.length === 0 ? (
+            <EmptyState
+              icon={<ScrollText className="h-8 w-8" />}
+              title="No matching logs"
+              description="No log lines match these filters in the selected range."
+            />
+          ) : (
+            <>
+              <div
+                className={cn(
+                  "overflow-hidden rounded-md border border-border bg-card",
+                  search.isFetching && "opacity-70",
+                )}
+              >
+                <VirtualList
+                  items={events}
+                  getKey={({ item }) => item.id}
+                  estimateSize={({ item }) =>
+                    expandedId === item.id ? 240 : 34
+                  }
+                  className="h-[60vh]"
+                  renderItem={({ item }) => (
+                    <LogEventRow
+                      event={item}
+                      expanded={expandedId === item.id}
+                      onToggle={() =>
+                        setExpandedId((id) => (id === item.id ? null : item.id))
+                      }
+                      patternTemplate={
+                        item.patternId
+                          ? patternTemplates.get(item.patternId)
+                          : undefined
+                      }
+                      onFilterPattern={(patternId) =>
+                        setFilters({ pattern: patternId })
+                      }
+                    />
+                  )}
+                />
+              </div>
+              <div className="flex justify-center">
+                {cursor ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => void loadOlder()}
+                    disabled={loadingOlder}
+                  >
+                    {loadingOlder ? "Loading..." : "Load older"}
+                  </Button>
+                ) : (
+                  <span className="py-2 text-xs text-muted-foreground">
+                    End of results
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+        {selectedPattern && (
+          <LinkedToPatternPanel
+            pattern={selectedPattern}
+            streamName={
+              streamNames.get(selectedPattern.streamId) ??
+              selectedPattern.streamId
+            }
+            sampleLine={sampleLine}
+            buildHref={buildHref}
+          />
+        )}
+      </div>
     </div>
   );
 }

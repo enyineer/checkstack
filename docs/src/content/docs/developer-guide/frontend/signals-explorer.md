@@ -32,6 +32,8 @@ export interface SignalsExplorerTabContext {
   to: string;
   live: boolean;
   refreshSeconds: number;
+  /** The filter key being picked in "Add filter", for lazy option loading. */
+  pickerKey?: SignalsFilterKey;
   reportFilterOptions: (options: SignalsFilterOptions) => void;
   setOpenAsQuery: (query: SignalsOpenAsQuery | undefined) => void;
   buildHref: (args: { kind: string; filters?: SignalsFiltersPatch }) => string;
@@ -43,6 +45,8 @@ export interface SignalsExplorerTabMetadata {
   order: number;
   supportedFilters: readonly SignalsFilterKey[];
   access: { accessRule: AccessRule; objectType: ResourceType };
+  /** One cheap read returning the count shown on the tab. */
+  useTabCount?: () => { total: number; problems?: number } | undefined;
 }
 
 export const SignalsExplorerTabSlot = createSlot<
@@ -56,6 +60,9 @@ export const SignalsExplorerTabSlot = createSlot<
 - **`reportFilterOptions`** gives the page the choices and labels for your keys (stream names, system names, services). Pass a memoized object; the page uses it for chip labels and the **Add filter** lists.
 - **`setOpenAsQuery`** enables **Open as query**. Build the href with `buildExploreQueryHref` from `@checkstack/dashboards-common`, or pass `undefined` when the view cannot be one dashboard query.
 - **`buildHref`** links to another explorer view while keeping the current time range and environment.
+
+- **`useTabCount`** is optional. The page mounts it for every readable tab (not only the active one) and shows the result as the tab's count, so it must be ONE cheap read. The stream plugins return the number of readable streams (`total`) and how many of them had errors in the last 24 hours (`problems`, the red "1/4" look), both from the batched `listStreamSummaries`, which the streams list shares through the query cache.
+- **`pickerKey`** is the filter key the user is choosing a value for in **Add filter**. Load option lists lazily with `needsFilterOptions({ filters, pickerKey, filterKey })`: it is true only while that key is being picked, or when the URL already holds a value of that key (the chip needs its label). The default view loads neither the stream list nor the catalog system list. Stream names for chips and table cells come free from the `streams` of the reads you already made (`mergeStreamOptions({ listed, covered })`).
 
 Every context value is referentially stable while it does not change, so you can depend on it in effects.
 
@@ -102,6 +109,8 @@ export const StreamScopeInputSchema = z.object({
 | tracestream | `searchTracesAcrossStreams` | `tracestream.searchTracesAcrossStreams` |
 | tracestream | `listServicesAcrossStreams` | `tracestream.listServicesAcrossStreams` |
 
+`getSeverityBucketsAcrossStreams` is grouped, not a fan-out: a minute-grain window is one `stream_id = ANY(...)` query summed per bucket and band (`readSeverityBucketsForStreams`). An hour-grain window splits at each stream's own rollup boundary (it depends on the stream's `minuteRetentionHours`), so the reads are planned by `planSeverityReads`: one hourly and one minute query per DISTINCT retention setting, typically two queries for up to 20 streams, plus one read of the streams' retention config.
+
 Log search is one keyset-paginated SQL query over `(stream_id, ts desc, id desc)` (the existing `log_events_stream_ts_idx`). Show the covered scope above your results with `SignalsScopeNotice` from `@checkstack/telemetry-frontend`.
 
 ## Example filler
@@ -143,7 +152,7 @@ export function ProfilesSignalsTab({
     to: new Date(to),
   });
   const options = useMemo(
-    () => ({ stream: (data?.streams ?? []).map((s) => ({ value: s.id, label: s.name })) }),
+    () => ({ stream: mergeStreamOptions({ listed: undefined, covered: data?.streams }) }),
     [data],
   );
   useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
@@ -157,3 +166,15 @@ The reference fillers are `LogsSignalsTab`, `MetricsSignalsTab` and `TracesSigna
 ## Landing counts
 
 The **Signals** card on `/explore` shows one count per stream kind. Each stream plugin contributes an `IaLandingStatSlot` filler with `metadata: { routeIds: ["telemetry.signals"] }` that renders "N log streams" from its own `listStreams`.
+
+## Linked to the selected pattern
+
+When the Logs tab has a `pattern` filter and the pattern is among the loaded top patterns, a right-hand panel (`LinkedToPatternPanel`) shows what the pattern connects to. Every read is ONE call for the single selected pattern, never per row:
+
+| Section | Read |
+| --- | --- |
+| Trace | `tracestream.findTraceById` on a traced line of the pattern the tab already loaded (`pickSampleTraceLine`), plus `logstream.findEventsByTraceId` for the other lines of that trace |
+| Systems | `logstream.listSystemLinks` for the pattern's stream, named from the catalog system list |
+| Metrics | a link to the Metrics tab filtered to those systems |
+
+The panel does not show incidents (a log plugin does not depend on the incident plugin) and has no alert action yet; ask the assistant to alert on the pattern (the "Alerting on log messages" guidance).

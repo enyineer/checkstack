@@ -178,3 +178,59 @@ export const ZERO_SEVERITY_TOTALS: StreamSeverityTotals = {
   error: 0,
   fatal: 0,
 };
+
+/** One grouped read of the multi-stream severity plan. */
+export interface SeverityReadPlanItem {
+  streamIds: string[];
+  from: Date;
+  to: Date;
+  grain: BucketGrain;
+}
+
+/**
+ * Plan the grouped reads behind a multi-stream severity read. A minute-grain
+ * window is ONE read over every stream. An hour-grain window splits at each
+ * stream's own rollup boundary (it depends on the stream's
+ * `minuteRetentionHours`); streams sharing a boundary are read together, so the
+ * query count is 2 x (distinct retention settings), typically 2, instead of
+ * 2 x (stream count). The plan's points are folded to hours by the caller.
+ */
+export function planSeverityReads({
+  streams,
+  from,
+  to,
+  now,
+  grain,
+}: {
+  streams: ReadonlyArray<{ id: string; minuteRetentionHours: number }>;
+  from: Date;
+  to: Date;
+  now: Date;
+  grain: BucketGrain;
+}): SeverityReadPlanItem[] {
+  if (streams.length === 0) return [];
+  if (grain === "minute") {
+    return [{ streamIds: streams.map((s) => s.id), from, to, grain }];
+  }
+  const byBoundary = new Map<number, string[]>();
+  for (const stream of streams) {
+    const boundary = rollupBoundary({
+      now,
+      minuteRetentionHours: stream.minuteRetentionHours,
+    }).getTime();
+    const ids = byBoundary.get(boundary) ?? [];
+    ids.push(stream.id);
+    byBoundary.set(boundary, ids);
+  }
+  const plan: SeverityReadPlanItem[] = [];
+  for (const [boundaryMs, streamIds] of byBoundary) {
+    const { coarse, fine } = partitionWindowAtBoundary({
+      from,
+      to,
+      boundary: new Date(boundaryMs),
+    });
+    if (coarse) plan.push({ streamIds, ...coarse, grain: "hour" });
+    if (fine) plan.push({ streamIds, ...fine, grain: "minute" });
+  }
+  return plan;
+}

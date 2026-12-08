@@ -1,12 +1,6 @@
 import { useRef, useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
   Input,
   Label,
   Button,
@@ -18,6 +12,7 @@ import {
   useToast,
   toastError,
   useInitOnceForKey,
+  SettingsSection,
 } from "@checkstack/ui";
 import {
   LogstreamApi,
@@ -116,7 +111,8 @@ export function SeverityRulesSection({
   const updateMutation = client.updateStream.useGatedMutation({
     gateInput: { id: stream.id },
     onSuccess: () => toast.success("Severity rules saved"),
-    onError: (error) => toastError(toast, "Failed to save severity rules", error),
+    onError: (error) =>
+      toastError(toast, "Failed to save severity rules", error),
   });
 
   const disabled = !canManage || updateMutation.isPending;
@@ -136,17 +132,20 @@ export function SeverityRulesSection({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Severity rules</CardTitle>
-        <CardDescription>
-          Fix mislabeled severities for this stream. Use a value mapping when your
-          app logs at the wrong level (for example, errors emitted at INFO, or a
-          framework that uses WARNING instead of warn). Use a pattern override to
-          re-band every line of one pattern. Matching is case-insensitive.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <SettingsSection
+      id="severity-rules"
+      title="Severity rules"
+      description={
+        <>
+          Fix mislabeled severities for this stream. Use a value mapping when
+          your app logs at the wrong level (for example, errors emitted at INFO,
+          or a framework that uses WARNING instead of warn). Use a pattern
+          override to re-band every line of one pattern. Matching is
+          case-insensitive.
+        </>
+      }
+    >
+      <div className="space-y-6">
         <div className="space-y-2">
           <Label>Value mapping</Label>
           <p className="text-xs text-muted-foreground">
@@ -301,14 +300,14 @@ export function SeverityRulesSection({
             Add override
           </Button>
         </div>
-      </CardContent>
+      </div>
       {canManage && (
-        <CardFooter className="justify-end">
+        <div className="mt-4 flex justify-end">
           <Button type="button" onClick={handleSave} disabled={disabled}>
             {updateMutation.isPending ? "Saving..." : "Save severity rules"}
           </Button>
-        </CardFooter>
+        </div>
       )}
-    </Card>
+    </SettingsSection>
   );
 }

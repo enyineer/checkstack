@@ -1,38 +1,37 @@
-import { resolveRoute } from "@checkstack/common";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import {
   PageLayout,
   Tabs,
   TabPanel,
-  BackLink,
   QueryErrorState,
   Skeleton,
 } from "@checkstack/ui";
+import { useParams, useSearchParams } from "react-router";
 import {
-  Waypoints,
-  LayoutDashboard,
-  ListTree,
-  Network,
-  Radio,
-  Settings,
-} from "lucide-react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
-import { TracestreamApi, tracestreamRoutes } from "@checkstack/tracestream-common";
+  TracestreamApi,
+  tracestreamRoutes,
+} from "@checkstack/tracestream-common";
 import { OverviewTab } from "../components/tabs/OverviewTab";
 import { TracesTab } from "../components/tabs/TracesTab";
 import { ServicesTab } from "../components/tabs/ServicesTab";
 import { SourcesTab } from "../components/tabs/SourcesTab";
 import { SettingsTab } from "../components/tabs/SettingsTab";
 
-const TAB_IDS = ["overview", "traces", "services", "sources", "settings"] as const;
+const TAB_IDS = [
+  "overview",
+  "traces",
+  "services",
+  "sources",
+  "settings",
+] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 const TAB_ITEMS = [
-  { id: "overview", label: "Overview", icon: <LayoutDashboard className="size-4" /> },
-  { id: "traces", label: "Traces", icon: <ListTree className="size-4" /> },
-  { id: "services", label: "Services", icon: <Network className="size-4" /> },
-  { id: "sources", label: "Sources", icon: <Radio className="size-4" /> },
-  { id: "settings", label: "Settings", icon: <Settings className="size-4" /> },
+  { id: "overview", label: "Overview" },
+  { id: "traces", label: "Traces" },
+  { id: "services", label: "Services" },
+  { id: "sources", label: "Sources" },
+  { id: "settings", label: "Settings" },
 ];
 
 /**
@@ -43,7 +42,6 @@ const TAB_ITEMS = [
 export function TraceStreamDetailPage() {
   const { streamId } = useParams<{ streamId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
   const client = usePluginClient(TracestreamApi);
 
   // gcTime:0 so the Settings form's one-shot seeding never races a warm cache
@@ -58,6 +56,11 @@ export function TraceStreamDetailPage() {
     { id: streamId ?? "" },
     { enabled: !!streamId, gcTime: 0 },
   );
+
+  useBreadcrumbLabel({
+    routeId: tracestreamRoutes.routes.detail.id,
+    label: stream?.name,
+  });
 
   const requestedTab = searchParams.get("tab");
   const activeTab: TabId = (TAB_IDS as readonly string[]).includes(
@@ -95,14 +98,9 @@ export function TraceStreamDetailPage() {
     <PageLayout
       title={stream?.name ?? "Trace stream"}
       subtitle={stream?.description ?? undefined}
-      icon={Waypoints}
       loading={isLoading}
     >
       <div className="space-y-4">
-        <BackLink onClick={() => navigate(resolveRoute(tracestreamRoutes.routes.home))}>
-          Back to streams
-        </BackLink>
-
         {isLoading ? (
           <div className="space-y-3" aria-busy="true">
             <Skeleton variant="card" />
@@ -116,7 +114,11 @@ export function TraceStreamDetailPage() {
           />
         ) : (
           <>
-            <Tabs items={TAB_ITEMS} activeTab={activeTab} onTabChange={selectTab} />
+            <Tabs
+              items={TAB_ITEMS}
+              activeTab={activeTab}
+              onTabChange={selectTab}
+            />
 
             <TabPanel id="overview" activeTab={activeTab}>
               <OverviewTab streamId={stream.id} onOpenTrace={openTrace} />

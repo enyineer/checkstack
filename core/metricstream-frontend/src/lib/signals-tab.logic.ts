@@ -2,6 +2,7 @@ import { buildExploreQueryHref } from "@checkstack/dashboards-common";
 import type { StreamMetricName } from "@checkstack/metricstream-common";
 import type {
   SignalsFilters,
+  SignalsTabCount,
   StreamScopeInput,
 } from "@checkstack/telemetry-common";
 
@@ -100,4 +101,19 @@ export function metricsOpenAsQueryHref({
     },
     ...(filters.system.length === 1 ? { systemId: filters.system[0] } : {}),
   });
+}
+
+/**
+ * The count on the Signals "Metrics" tab, from the stream summaries
+ * (one batched read): streams readable, and how many dropped series at their cardinality cap.
+ */
+export function metricsTabCount({
+  summaries,
+}: {
+  summaries: ReadonlyArray<{ droppedSeriesCount: number }>;
+}): SignalsTabCount {
+  return {
+    total: summaries.length,
+    problems: summaries.filter((summary) => summary.droppedSeriesCount > 0).length,
+  };
 }

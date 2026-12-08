@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
+  mergeStreamOptions,
+  needsFilterOptions,
   applySignalsFiltersPatch,
   buildSignalsHref,
   emptySignalsFilters,
@@ -116,5 +118,62 @@ describe("resolveSignalsTab", () => {
     expect(
       resolveSignalsTab({ tabs: [], requestedKind: "logs" }),
     ).toBeUndefined();
+  });
+});
+
+describe("needsFilterOptions", () => {
+  const empty = emptySignalsFilters();
+
+  it("loads nothing on the queryless default view", () => {
+    for (const filterKey of ["system", "stream", "service"] as const) {
+      expect(
+        needsFilterOptions({ filters: empty, pickerKey: undefined, filterKey }),
+      ).toBe(false);
+    }
+  });
+
+  it("loads the key being picked, and only that key", () => {
+    expect(
+      needsFilterOptions({ filters: empty, pickerKey: "system", filterKey: "system" }),
+    ).toBe(true);
+    expect(
+      needsFilterOptions({ filters: empty, pickerKey: "system", filterKey: "stream" }),
+    ).toBe(false);
+  });
+
+  it("loads a key whose value is already in the URL so its chip has a label", () => {
+    const filters = { ...empty, system: ["s1"], service: "api" };
+    expect(
+      needsFilterOptions({ filters, pickerKey: undefined, filterKey: "system" }),
+    ).toBe(true);
+    expect(
+      needsFilterOptions({ filters, pickerKey: undefined, filterKey: "service" }),
+    ).toBe(true);
+    expect(
+      needsFilterOptions({ filters, pickerKey: undefined, filterKey: "stream" }),
+    ).toBe(false);
+  });
+});
+
+describe("mergeStreamOptions", () => {
+  it("fills names from covered streams when nothing was listed", () => {
+    expect(
+      mergeStreamOptions({
+        listed: undefined,
+        covered: [{ id: "a", name: "api" }],
+      }),
+    ).toEqual([{ value: "a", label: "api" }]);
+  });
+
+  it("lets listed streams win and unions both sets", () => {
+    expect(
+      mergeStreamOptions({
+        listed: [{ id: "a", name: "api (listed)" }, { id: "b", name: "web" }],
+        covered: [{ id: "a", name: "api" }],
+      }),
+    ).toEqual([
+      { value: "a", label: "api (listed)" },
+      { value: "b", label: "web" },
+    ]);
   });
 });

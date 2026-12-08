@@ -5,6 +5,7 @@ import {
 } from "@checkstack/tracestream-common";
 import type {
   SignalsFilters,
+  SignalsTabCount,
   StreamScopeInput,
 } from "@checkstack/telemetry-common";
 
@@ -95,4 +96,19 @@ export function tracesOpenAsQueryHref({
     },
     ...(filters.system.length === 1 ? { systemId: filters.system[0] } : {}),
   });
+}
+
+/**
+ * The count on the Signals "Traces" tab, from the stream summaries
+ * (one batched read): streams readable, and how many saw error traces in the last 24 hours.
+ */
+export function tracesTabCount({
+  summaries,
+}: {
+  summaries: ReadonlyArray<{ errorTraces24h: number }>;
+}): SignalsTabCount {
+  return {
+    total: summaries.length,
+    problems: summaries.filter((summary) => summary.errorTraces24h > 0).length,
+  };
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import {
+  planSeverityReads,
   resolveGrain,
   rollupBoundary,
   partitionWindowAtBoundary,
@@ -152,5 +153,83 @@ describe("addSeverityTotals", () => {
         { ...ZERO_SEVERITY_TOTALS, error: 4, info: 5 },
       ),
     ).toEqual({ trace: 0, debug: 0, info: 5, warn: 1, error: 7, fatal: 0 });
+  });
+});
+
+describe("planSeverityReads", () => {
+  const now = new Date("2026-01-10T12:30:00Z");
+  const from = new Date("2026-01-01T00:00:00Z");
+  const to = new Date("2026-01-10T12:00:00Z");
+
+  it("reads a minute window for every stream in ONE grouped read", () => {
+    const plan = planSeverityReads({
+      streams: [
+        { id: "a", minuteRetentionHours: 48 },
+        { id: "b", minuteRetentionHours: 6 },
+      ],
+      from: new Date("2026-01-10T11:00:00Z"),
+      to,
+      now,
+      grain: "minute",
+    });
+    expect(plan).toEqual([
+      {
+        streamIds: ["a", "b"],
+        from: new Date("2026-01-10T11:00:00Z"),
+        to,
+        grain: "minute",
+      },
+    ]);
+  });
+
+  it("groups hour-grain streams by shared rollup boundary: 2 reads, not 2 per stream", () => {
+    const plan = planSeverityReads({
+      streams: [
+        { id: "a", minuteRetentionHours: 48 },
+        { id: "b", minuteRetentionHours: 48 },
+        { id: "c", minuteRetentionHours: 48 },
+      ],
+      from,
+      to,
+      now,
+      grain: "hour",
+    });
+    expect(plan).toHaveLength(2);
+    expect(plan.map((p) => p.grain)).toEqual(["hour", "minute"]);
+    expect(plan.every((p) => p.streamIds.length === 3)).toBe(true);
+  });
+
+  it("splits streams with different retention into their own boundary", () => {
+    const plan = planSeverityReads({
+      streams: [
+        { id: "a", minuteRetentionHours: 48 },
+        { id: "b", minuteRetentionHours: 6 },
+      ],
+      from,
+      to,
+      now,
+      grain: "hour",
+    });
+    expect(plan).toHaveLength(4);
+    const coarseA = plan.find((p) => p.grain === "hour" && p.streamIds[0] === "a");
+    const coarseB = plan.find((p) => p.grain === "hour" && p.streamIds[0] === "b");
+    expect(coarseA!.to.getTime()).toBeLessThan(coarseB!.to.getTime());
+  });
+
+  it("skips the empty side when the window lies on one side of the boundary", () => {
+    const plan = planSeverityReads({
+      streams: [{ id: "a", minuteRetentionHours: 1 }],
+      from,
+      to: new Date("2026-01-05T00:00:00Z"),
+      now,
+      grain: "hour",
+    });
+    expect(plan.map((p) => p.grain)).toEqual(["hour"]);
+  });
+
+  it("returns no reads without streams", () => {
+    expect(
+      planSeverityReads({ streams: [], from, to, now, grain: "hour" }),
+    ).toEqual([]);
   });
 });
