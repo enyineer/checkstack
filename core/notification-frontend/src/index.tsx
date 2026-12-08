@@ -5,11 +5,14 @@ import {
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
 import {
+  notificationAccess,
   notificationRoutes,
+  notificationRoutingSettingsPage,
+  notificationsSettingsPage,
   pluginMetadata,
 } from "@checkstack/notification-common";
 import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
-import { Bell } from "lucide-react";
+import { Bell, Send } from "lucide-react";
 import { NotificationPreferencesMenuItem } from "./components/NotificationPreferencesMenuItem";
 import { NotificationBell } from "./components/NotificationBell";
 import { BulkSubscriptionStatusProvider } from "./components/BulkSubscriptionStatusProvider";
@@ -43,6 +46,15 @@ export {
   type BulkSubscriptionStatusProviderProps,
 } from "./components/BulkSubscriptionStatusProvider";
 
+const loadPreferences = () =>
+  import("./pages/NotificationSettingsPage").then((m) => ({
+    default: m.NotificationSettingsPage,
+  }));
+const loadRouting = () =>
+  import("./pages/NotificationRoutingPage").then((m) => ({
+    default: m.NotificationRoutingPage,
+  }));
+
 export const notificationPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
@@ -54,41 +66,42 @@ export const notificationPlugin = createFrontendPlugin({
         })),
     },
     {
+      // Settings > Personal > Notifications (channels, subscriptions).
+      // Per-user, so meaningless to anonymous visitors.
       route: notificationRoutes.routes.settings,
-      load: () =>
-        import("./pages/NotificationSettingsPage").then((m) => ({
-          default: m.NotificationSettingsPage,
-        })),
+      load: loadPreferences,
       nav: {
         icon: Bell,
-        // Notifications are per-user (channels + subscriptions), so this page is
-        // meaningless to anonymous users - they can't receive notifications.
-        // Show it only to authenticated users (admin sub-sections inside the
-        // page remain separately gated by notificationAccess.admin).
         isVisible: ({ isAuthenticated }) => isAuthenticated,
       },
     },
+    { route: notificationRoutes.routes.settingsSection, load: loadPreferences },
+    { route: notificationRoutes.routes.subscriptions, load: loadPreferences },
     {
-      route: notificationRoutes.routes.subscriptions,
-      load: () =>
-        import("./pages/NotificationSubscriptionsPage").then((m) => ({
-          default: m.NotificationSubscriptionsPage,
-        })),
-      nav: {
-        icon: Bell,
-        // Subscriptions are per-user, so the surface is meaningless to
-        // anonymous users - mirror the settings page's authenticated-only gate.
-        isVisible: ({ isAuthenticated }) => isAuthenticated,
-      },
+      // Settings > Organization > Notification routing (admin only; the
+      // settings shell gates each section from the descriptor).
+      route: notificationRoutes.routes.routing,
+      load: loadRouting,
+      accessRule: notificationAccess.admin,
+      nav: { icon: Send },
+    },
+    {
+      route: notificationRoutes.routes.routingSection,
+      load: loadRouting,
+      accessRule: notificationAccess.admin,
     },
     {
       route: notificationRoutes.routes.deliveryAttempts,
-      load: () =>
-        import("./pages/DeliveryAttemptsPage").then((m) => ({
-          default: m.DeliveryAttemptsPage,
-        })),
+      load: loadRouting,
+      accessRule: notificationAccess.admin,
     },
   ],
+  settings: {
+    pages: [
+      { descriptor: notificationsSettingsPage, sectionLayout: "tabs" },
+      { descriptor: notificationRoutingSettingsPage, sectionLayout: "tabs" },
+    ],
+  },
   extensions: [
     createSlotExtension(TopBarActionsSlot, {
       id: "notification.topbar.bell",
