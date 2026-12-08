@@ -476,3 +476,9 @@ Not done or at risk:
   - fix the `check:docs-ui-paths` parser;
   - the scaffold should include `@checkstack/eslint-plugin`;
   - a browser click-through of the whole app.
+
+### Wave 1 browser check (coordinator)
+- Found and fixed (dc4bc4bad): the shell crashed on first load with React #310 ("Rendered more hooks than during the previous render"). The shell agent's new panel components call `useRouteAccess`, but the shell mounts while the AccessApi is still the hook-free stub, which the auth plugin then replaces. The fix keys those components on the AccessApi instance, with a regression test. Unit tests, typecheck and the build could not catch this; the screenshot pipeline did. Any new shell-level component that calls AccessApi hooks needs the same key.
+- Clicked through: login, Home, Systems, Monitors, Health checks, SLOs, Anomalies, Incidents, Maintenance, Explore, Automations, Settings, the system page (the group crumb works), and the Assistant panel. No error screens.
+- Open: the login page breadcrumb shows the raw route id `auth.login`. Exempt (`auth-flow`/`public`) routes should render no breadcrumb.
+- README screenshots re-captured with wave 1 in place.
