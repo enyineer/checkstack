@@ -1,0 +1,200 @@
+import React from "react";
+import { CalendarClock, CheckCheck, RefreshCw, Trash2 } from "lucide-react";
+import {
+  RowAction,
+  RowActions,
+  StatusPill,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@checkstack/ui";
+import type { SecretListItem } from "@checkstack/secrets-common";
+import type { ResourceOwnership } from "@checkstack/auth-frontend";
+import { ResourceOwnerBadge } from "@checkstack/auth-frontend";
+import {
+  hiddenUsageLabel,
+  isUnused,
+  rotationDisplay,
+  usageFor,
+  usedByChips,
+  type SecretUsageEntry,
+} from "./secrets.logic";
+
+export interface SecretRowActions {
+  onRotate: (name: string) => void;
+  onMarkRotated: (name: string) => void;
+  onEditPolicy: (secret: SecretListItem) => void;
+  onDelete: (name: string) => void;
+}
+
+/**
+ * The secrets list: name, used by, owner team, rotation, actions. Per-row
+ * actions show only for secrets the caller may manage (`canManage`).
+ */
+export function SecretsTable({
+  secrets,
+  grouped,
+  inaccessibleSources,
+  usageLoading,
+  writable,
+  canManage,
+  ownership,
+  showOwner,
+  actions,
+}: {
+  secrets: readonly SecretListItem[];
+  grouped: Map<string, SecretUsageEntry>;
+  inaccessibleSources: readonly string[];
+  usageLoading: boolean;
+  /** Read-through backends (Vault) reject value writes. */
+  writable: boolean;
+  canManage: (name: string) => boolean;
+  ownership: (name: string) => ResourceOwnership | undefined;
+  showOwner: boolean;
+  actions: SecretRowActions;
+}): React.ReactElement {
+  const now = new Date();
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Name</TableHead>
+          <TableHead>Used by</TableHead>
+          {showOwner && <TableHead>Owner team</TableHead>}
+          <TableHead>Rotation</TableHead>
+          <TableHead className="w-0 text-right">
+            <span className="sr-only">Actions</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {secrets.map((secret) => {
+          const entry = usageFor({ grouped, name: secret.name });
+          const rotation = rotationDisplay({
+            status: secret.rotationStatus,
+            nextRotationAt: secret.nextRotationAt,
+            now,
+          });
+          const manageable = canManage(secret.name);
+          return (
+            <TableRow key={secret.id}>
+              <TableCell>
+                <div className="min-w-0">
+                  <code className="font-mono text-sm font-semibold">
+                    {secret.name}
+                  </code>
+                  {!secret.hasValue && (
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      no value
+                    </span>
+                  )}
+                  {secret.description && (
+                    <p className="truncate text-xs text-muted-foreground">
+                      {secret.description}
+                    </p>
+                  )}
+                </div>
+              </TableCell>
+              <TableCell>
+                <UsedByCell
+                  entry={entry}
+                  loading={usageLoading}
+                  unused={isUnused({ entry, inaccessibleSources })}
+                />
+              </TableCell>
+              {showOwner && (
+                <TableCell>
+                  <ResourceOwnerBadge ownership={ownership(secret.name)} />
+                </TableCell>
+              )}
+              <TableCell>
+                <StatusPill tone={rotation.tone}>{rotation.label}</StatusPill>
+                {secret.rotateEveryDays !== null && (
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    every {secret.rotateEveryDays}d
+                  </span>
+                )}
+              </TableCell>
+              <TableCell>
+                {manageable && (
+                  <RowActions>
+                    {writable ? (
+                      <RowAction
+                        icon={RefreshCw}
+                        label={`Rotate ${secret.name}`}
+                        onClick={() => actions.onRotate(secret.name)}
+                      />
+                    ) : (
+                      <RowAction
+                        icon={CheckCheck}
+                        label={`Mark ${secret.name} rotated`}
+                        title="Record that the value was rotated in the external store"
+                        onClick={() => actions.onMarkRotated(secret.name)}
+                      />
+                    )}
+                    <RowAction
+                      icon={CalendarClock}
+                      label={`Rotation policy for ${secret.name}`}
+                      onClick={() => actions.onEditPolicy(secret)}
+                    />
+                    {writable && (
+                      <RowAction
+                        icon={Trash2}
+                        tone="destructive"
+                        label={`Delete ${secret.name}`}
+                        onClick={() => actions.onDelete(secret.name)}
+                      />
+                    )}
+                  </RowActions>
+                )}
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}
+
+function UsedByCell({
+  entry,
+  loading,
+  unused,
+}: {
+  entry: SecretUsageEntry;
+  loading: boolean;
+  unused: boolean;
+}): React.ReactElement {
+  if (loading) {
+    return <span className="text-xs text-muted-foreground">Loading...</span>;
+  }
+  const chips = usedByChips({ entry });
+  const hidden = hiddenUsageLabel({ hidden: entry.hidden });
+  if (chips.length === 0 && !hidden) {
+    return (
+      <span className="text-xs text-muted-foreground">
+        {unused ? "Not used" : "Unknown"}
+      </span>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {chips.map((chip) => (
+        <span
+          key={chip.sourceId}
+          title={entry.references
+            .filter((r) => r.sourceId === chip.sourceId)
+            .map((r) => r.objectName)
+            .join(", ")}
+          className="rounded border border-border bg-inset px-1.5 py-0.5 text-xs"
+        >
+          {chip.label}
+        </span>
+      ))}
+      {hidden && <span className="text-xs text-muted-foreground">{hidden}</span>}
+    </div>
+  );
+}

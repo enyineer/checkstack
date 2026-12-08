@@ -3,6 +3,7 @@ import {
   secretsRoutes,
   secretsAccess,
   secretsResourceTypes,
+  secretsSettingsPage,
   pluginMetadata,
 } from "@checkstack/secrets-common";
 import { KeyRound } from "lucide-react";
@@ -10,8 +11,9 @@ import { KeyRound } from "lucide-react";
 /**
  * Frontend plugin for the Secrets platform.
  *
- * Route: `/settings/secrets` -> the admin settings page (create / rotate / delete
- * secrets, view the active backend). Gated on `secrets.manage`.
+ * Route: `/settings/secrets` -> Settings > Organization > Secrets (list with
+ * usage, owner team and rotation; storage backend). Gated on `secrets.manage`
+ * or a team grant on a secret.
  *
  * Secret VALUES are write-only: the create/rotate forms accept a value but
  * no endpoint ever returns one. The list shows only name + metadata +
@@ -35,6 +37,9 @@ export default createFrontendPlugin({
       },
     },
   ],
+  settings: {
+    pages: [{ descriptor: secretsSettingsPage, sectionLayout: "stack" }],
+  },
 });
 
 export { useSecretNames } from "./useSecretNames";

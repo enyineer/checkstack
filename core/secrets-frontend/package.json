@@ -28,6 +28,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@checkstack/auth-frontend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/secrets-common": "workspace:*",

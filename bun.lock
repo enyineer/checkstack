@@ -2415,6 +2415,7 @@
       "name": "@checkstack/secrets-frontend",
       "version": "0.4.7",
       "dependencies": {
+        "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
