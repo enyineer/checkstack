@@ -6,6 +6,7 @@ import React, {
   useRef,
 } from "react";
 import { useNavigate } from "react-router";
+import { emitFindabilityEvent } from "@checkstack/frontend-api";
 import {
   Dialog,
   DialogContent,
@@ -47,6 +48,28 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
 
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Findability telemetry (admin opt-in; emitting is a no-op while it is
+  // off): remember the latest query and result count, and report a close
+  // without a choice as an abandoned search.
+  const lastSearchRef = useRef({ query: "", resultCount: 0, chosen: false });
+  const wasOpenRef = useRef(open);
+  useEffect(() => {
+    if (wasOpenRef.current && !open) {
+      const { query: lastQuery, resultCount, chosen } = lastSearchRef.current;
+      if (!chosen && lastQuery.trim() !== "") {
+        emitFindabilityEvent({
+          type: "search.abandoned",
+          query: lastQuery,
+          resultCount,
+        });
+      }
+    }
+    if (open && !wasOpenRef.current) {
+      lastSearchRef.current = { query: "", resultCount: 0, chosen: false };
+    }
+    wasOpenRef.current = open;
+  }, [open]);
+
   // Trigger search when dialog opens or query changes
   useEffect(() => {
     if (open) {
@@ -81,6 +104,13 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
 
   // Flatten for navigation
   const flatResults = Object.values(groupedResults).flat();
+  const resultCount = flatResults.length;
+  useEffect(() => {
+    if (open && !lastSearchRef.current.chosen) {
+      lastSearchRef.current.query = query;
+      lastSearchRef.current.resultCount = resultCount;
+    }
+  }, [open, query, resultCount]);
 
   // Reset selection when results change
   useEffect(() => {
@@ -89,6 +119,12 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
 
   const handleSelect = useCallback(
     (result: SearchResult) => {
+      lastSearchRef.current.chosen = true;
+      emitFindabilityEvent({
+        type: "search.selected",
+        query: lastSearchRef.current.query,
+        resultCount: lastSearchRef.current.resultCount,
+      });
       onOpenChange(false);
       if (result.route) {
         navigate(result.route);

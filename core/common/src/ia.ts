@@ -211,6 +211,7 @@ export const RESERVED_MOUNTS: Readonly<Record<string, readonly string[]>> = {
     "integration",
     "logstream",
     "metricstream",
+    "navigation",
     "notification",
     "pluginmanager",
     "queue",

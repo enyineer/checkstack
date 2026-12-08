@@ -1,4 +1,6 @@
 import {
+  bigint,
+  date,
   index,
   integer,
   jsonb,
@@ -7,6 +9,28 @@ import {
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
+
+/**
+ * Findability telemetry: aggregate daily counters, nothing per user. One row
+ * per (UTC day, metric, route id, bucket); every ingest adds to `count` and
+ * `total_ms` with an atomic upsert, so N pods write the same rows safely.
+ * `bucket` is a normalized search term (only when the admin keeps terms), a
+ * coarse not-found path pattern, or empty. Rows older than the retention
+ * window are deleted by an hourly sweep. The PK's leading `day` column serves
+ * the report's range scan and the sweep's delete.
+ */
+export const findabilityDaily = pgTable(
+  "findability_daily",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    metric: text("metric").notNull(),
+    routeId: text("route_id").notNull(),
+    bucket: text("bucket").notNull(),
+    count: integer("count").notNull().default(0),
+    totalMs: bigint("total_ms", { mode: "number" }).notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.metric, t.routeId, t.bucket] })],
+);
 
 /**
  * A user's Starred (`kind = 'star'`) and Recent (`kind = 'recent'`) items.

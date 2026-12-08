@@ -1,6 +1,14 @@
 import { createClientDefinition, proc } from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
+import { navigationAccess } from "./access";
+import {
+  FindabilityReportInputSchema,
+  FindabilityReportSchema,
+  FindabilitySettingsSchema,
+  FindabilityStatusSchema,
+  RecordFindabilityInputSchema,
+} from "./findability";
 import {
   NavItemSchema,
   NavKeySchema,
@@ -20,6 +28,11 @@ import {
  * (never a user id from the input). It is not team-scopable, so no
  * `instanceAccess` mode applies; the own-user scoping is pinned by the
  * navigation-backend router tests.
+ *
+ * The findability procedures are the exception: the admin settings, report
+ * and clear are gated on `navigation.findability.manage` (instance-wide
+ * aggregate data, deliberately not team-scoped), and the client's ingest
+ * stores counters without any user id.
  */
 export const navigationContract = {
   listStarred: proc({
@@ -116,6 +129,80 @@ export const navigationContract = {
   })
     .input(NavPreferencesSchema.partial())
     .output(NavPreferencesSchema),
+
+  getFindabilityStatus: proc({
+    ai: {
+      exclude:
+        "Tells the app shell whether to collect findability counters; agents read the full settings with navigation.getFindabilitySettings.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+  }).output(FindabilityStatusSchema),
+
+  recordFindability: proc({
+    ai: {
+      exclude:
+        "UI telemetry the app shell sends in batches while findability telemetry is on; it is not a user action an agent should take.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+  })
+    .input(RecordFindabilityInputSchema)
+    .output(z.object({ accepted: z.boolean() })),
+
+  getFindabilitySettings: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the findability telemetry settings: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [navigationAccess.findability],
+    instanceAccess: { global: true },
+  }).output(FindabilitySettingsSchema),
+
+  setFindabilitySettings: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Turn findability telemetry (aggregate, on-instance usage counters for search, dead ends and time to reach pages) on or off, choose whether normalized search terms are kept, and set the retention in days. Only the fields you pass change.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [navigationAccess.findability],
+    instanceAccess: { global: true },
+  })
+    .input(FindabilitySettingsSchema.partial())
+    .output(FindabilitySettingsSchema),
+
+  getFindabilityReport: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Read the findability telemetry report: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led and which searches led nowhere. Aggregate counts only, for the last N days.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [navigationAccess.findability],
+    instanceAccess: { global: true },
+  })
+    .input(FindabilityReportInputSchema)
+    .output(FindabilityReportSchema),
+
+  clearFindabilityData: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete every stored findability telemetry counter. The settings stay as they are. Cannot be undone.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [navigationAccess.findability],
+    instanceAccess: { global: true },
+  }).output(z.object({ deletedRows: z.number() })),
 };
 
 export type NavigationContract = typeof navigationContract;
