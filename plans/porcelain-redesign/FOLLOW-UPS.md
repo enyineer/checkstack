@@ -117,3 +117,23 @@ Other items:
 - [ ] Incidents have no palette search provider; references match through the incident list search.
 - [ ] Risk: the health-check situation reuses the heavy, uncached `getSystemHealthOverview` read.
 - [ ] Risk: a failing check's `since` is estimated from the recent run window.
+
+## P5a Home frontend (triage Home, Starred scope, badge, favicon)
+
+Not done:
+- The dashboards "System health" section still fans out in the browser; it was not moved onto `triage.getIssues`.
+- No kiosk / wall layout for Home.
+- No `home-triage.spec.ts` e2e test and no screenshot manifest update.
+- No render test for `TriageGroupCard` (needs API mocks).
+
+Deviations:
+- Home view and scope choices are saved per browser (localStorage + `?view=` / `?scope=`), not per user on the server; the planned `getHomePreferences` does not exist.
+- The Triage | Dashboard switch sits in each view's own header (slot context), not in a shell header.
+- The health-check favicon source was removed rather than kept as a fallback; the favicon now follows triage only.
+- `core/e2e/tests/dashboard.empty.spec.ts` now opens `/?view=dashboard`. That spec, `navigation.spec.ts` and `smoke.spec.ts` were not run; the latter two look out of date since P4.
+
+Risks:
+- Not seen in a browser against real data.
+- Per-card gated Acknowledge / Snooze hooks: for users without the global rule that is one `listMyAccessibleResources` query per card; batch it if Home lists many systems.
+- The Home badge follows the scope saved in the browser, not the URL, so a shared `?scope=` link changes the page but not the badge.
+- On first load the scope switch shows every scope until the first answer arrives (the server picks My teams or All).
