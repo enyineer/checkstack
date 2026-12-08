@@ -33,12 +33,11 @@ export const NavbarPerformanceToggle = () => {
       onClick={() => setReduceMotion(!reduceMotion)}
       aria-label={reduceMotion ? "Turn off reduce motion" : "Reduce motion"}
       aria-pressed={reduceMotion}
-      className="rounded-full"
     >
       {reduceMotion ? (
         <ZapOff className="h-5 w-5 text-muted-foreground" />
       ) : (
-        <Zap className="h-5 w-5 text-primary" />
+        <Zap className="h-5 w-5 text-foreground" />
       )}
     </Button>
   );
