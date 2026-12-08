@@ -43,3 +43,7 @@ export {
   type TelemetryContract,
 } from "./rpc-contract";
 export * from "./status-kind";
+
+// Multi-stream reads (Signals explorer): shared scope schema + the pure,
+// handler-enforced read authorization decision.
+export * from "./multi-stream";

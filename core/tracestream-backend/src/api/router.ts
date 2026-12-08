@@ -5,6 +5,10 @@ import {
   type RpcContext,
 } from "@checkstack/backend-api";
 import { tracestreamContract } from "@checkstack/tracestream-common";
+import {
+  authorizeStreamScope,
+  scopeResult,
+} from "@checkstack/telemetry-common";
 import type { TracestreamService } from "./service";
 import type { SystemLinkAuthorizer } from "./system-links-auth";
 
@@ -76,6 +80,41 @@ export function createTracestreamRouter({
 
     listServices: os.listServices.handler(async ({ input }) =>
       service.listServices(input),
+    ),
+
+    // ── Multi-stream reads (Signals explorer) ───────────────────────────
+    // Handler-enforced: `authorizeStreamScope` narrows the requested scope to
+    // the caller's readable streams (pure decision + behavioural tests in
+    // telemetry-common `multi-stream.test.ts` and `router.rlac.test.ts`)
+    // BEFORE anything is queried.
+    searchTracesAcrossStreams: os.searchTracesAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, ...query } = input;
+        const scope = await authorizeStreamScope({
+          context,
+          scope: { streamIds, systemIds },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+        });
+        const page = await service.searchTracesInStreams({
+          ...query,
+          streamIds: scope.streamIds,
+        });
+        return { ...scopeResult(scope), ...page };
+      },
+    ),
+
+    listServicesAcrossStreams: os.listServicesAcrossStreams.handler(
+      async ({ input, context }) => {
+        const scope = await authorizeStreamScope({
+          context,
+          scope: input,
+          loadCandidates: (s) => service.resolveStreamScope(s),
+        });
+        const services = await service.listServicesInStreams({
+          streamIds: scope.streamIds,
+        });
+        return { ...scopeResult(scope), services };
+      },
     ),
 
     listOperations: os.listOperations.handler(async ({ input }) =>

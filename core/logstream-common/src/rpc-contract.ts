@@ -2,6 +2,7 @@ import { createClientDefinition, proc } from "@checkstack/common";
 import { z } from "zod";
 import {
   projectLogEventsForModel,
+  projectMultiStreamLogEventsForModel,
   projectPatternsForModel,
   projectTraceCorrelationForModel,
 } from "./ai-projections";
@@ -13,6 +14,8 @@ import {
   ListSystemLinksResultSchema,
   ListSystemLinksSchema,
   SetSystemLinksSchema,
+  MULTI_STREAM_ACCESS_NOTE,
+  STREAM_SCOPE_LIST_KEY,
 } from "@checkstack/telemetry-common";
 import { logstreamAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
@@ -46,6 +49,14 @@ import {
   StreamForPickerSchema,
   ListStreamSummariesResultSchema,
 } from "./schemas";
+import {
+  SearchEventsAcrossStreamsSchema,
+  SearchEventsAcrossStreamsResultSchema,
+  SeverityBucketsAcrossStreamsSchema,
+  SeverityBucketsAcrossStreamsResultSchema,
+  ListPatternsAcrossStreamsSchema,
+  ListPatternsAcrossStreamsResultSchema,
+} from "./multi-stream-schemas";
 import {
   SetPatternMutedSchema,
   SetPatternMutedResultSchema,
@@ -367,6 +378,63 @@ export const logstreamContract = {
   })
     .input(ListPatternsSchema)
     .output(z.array(LogPatternSchema)),
+
+  // ==========================================================================
+  // MULTI-STREAM READS (the Signals explorer). Handler-enforced authorization:
+  // the handler narrows the scope to the caller's readable streams with the
+  // `listKey` read-visibility hook BEFORE it queries (pure decision +
+  // behavioural test in telemetry-common `multi-stream.ts`); the middleware
+  // still post-filters the returned `streams` list.
+  // ==========================================================================
+
+  searchEventsAcrossStreams: proc({
+    ai: {
+      effect: "read",
+      name: "logstream.searchLogsAcrossStreams",
+      description:
+        "Search raw log lines across several log streams at once: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Filter by text, severityBands, patternId, traceId and a required from/to window; results are newest first and each line names its streamId. Keep limit small. For counts prefer {{tool:logstream.severityStatsAcrossStreams}}.",
+      projectResult: projectMultiStreamLogEventsForModel,
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [logstreamAccess.read],
+    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    accessNote: MULTI_STREAM_ACCESS_NOTE,
+  })
+    .input(SearchEventsAcrossStreamsSchema)
+    .output(SearchEventsAcrossStreamsResultSchema),
+
+  getSeverityBucketsAcrossStreams: proc({
+    ai: {
+      effect: "read",
+      name: "logstream.severityStatsAcrossStreams",
+      description:
+        "Summarize log volume by severity band over a from/to window, summed across several log streams: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Use this to see whether a system's logs show errors right now without picking a stream first.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [logstreamAccess.read],
+    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    accessNote: MULTI_STREAM_ACCESS_NOTE,
+  })
+    .input(SeverityBucketsAcrossStreamsSchema)
+    .output(SeverityBucketsAcrossStreamsResultSchema),
+
+  listPatternsAcrossStreams: proc({
+    ai: {
+      effect: "read",
+      name: "logstream.listPatternsAcrossStreams",
+      description:
+        "List the noisiest log patterns (message templates) across several log streams, by volume: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Each pattern names its streamId, worst severity and a sample line. Optionally restrict to severity bands.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [logstreamAccess.read],
+    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    accessNote: MULTI_STREAM_ACCESS_NOTE,
+  })
+    .input(ListPatternsAcrossStreamsSchema)
+    .output(ListPatternsAcrossStreamsResultSchema),
 
   // ==========================================================================
   // CUSTOM PATTERNS (author up front; manage-gated on the owning stream)

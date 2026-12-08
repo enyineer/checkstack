@@ -9,7 +9,13 @@ import {
   ListSystemLinksResultSchema,
   ListSystemLinksSchema,
   SetSystemLinksSchema,
+  MULTI_STREAM_ACCESS_NOTE,
+  STREAM_SCOPE_LIST_KEY,
 } from "@checkstack/telemetry-common";
+import {
+  ListMetricNamesAcrossStreamsSchema,
+  ListMetricNamesAcrossStreamsResultSchema,
+} from "./multi-stream-schemas";
 import { metricstreamAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -180,6 +186,28 @@ export const metricstreamContract = {
   })
     .input(ListMetricNamesSchema)
     .output(ListMetricNamesResultSchema),
+
+  /**
+   * Metric names across several streams (the Signals explorer). Handler-
+   * enforced authorization: the handler narrows the scope to the caller's
+   * readable streams with the `listKey` read-visibility hook BEFORE it queries
+   * (pure decision + behavioural test in telemetry-common `multi-stream.ts`).
+   */
+  listMetricNamesAcrossStreams: proc({
+    ai: {
+      effect: "read",
+      name: "metricstream.listMetricNamesAcrossStreams",
+      description:
+        "List the metric names registered across several metric streams at once: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Each entry names its streamId, type, unit and series count. Use this to find what a system measures before calling {{tool:metricstream.metricBuckets}} on one stream.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [metricstreamAccess.read],
+    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    accessNote: MULTI_STREAM_ACCESS_NOTE,
+  })
+    .input(ListMetricNamesAcrossStreamsSchema)
+    .output(ListMetricNamesAcrossStreamsResultSchema),
 
   /** DISTINCT label keys for a metric (bounded scan of metric_series). */
   listLabelKeys: proc({

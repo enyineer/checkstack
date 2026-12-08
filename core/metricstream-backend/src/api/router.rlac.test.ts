@@ -70,6 +70,23 @@ function stubService(
       { id: STREAM_2.id, name: STREAM_2.name },
     ],
     listMetricNames: async () => ({ names: [] }),
+    resolveStreamScope: async () => [
+      { id: STREAM_1.id, name: STREAM_1.name },
+      { id: STREAM_2.id, name: STREAM_2.name },
+    ],
+    // One metric per AUTHORIZED stream, so a test sees which streams the
+    // handler let through to the query.
+    listMetricNamesInStreams: async ({ streamIds }) =>
+      streamIds.map((streamId) => ({
+        streamId,
+        name: "http_requests_total",
+        type: "counter" as const,
+        counterKind: null,
+        unit: null,
+        help: null,
+        seriesCount: 1,
+        lastSeenAt: new Date("2026-01-01T00:00:00Z"),
+      })),
     listLabelKeys: async () => ({ keys: [] }),
     listLabelValues: async () => ({ values: [] }),
     listMetricSeries: async () => ({ series: [] }),
@@ -368,5 +385,58 @@ describe("system links: setSystemLinks (manage idParam) + readable gate wiring",
       ),
     ).rejects.toThrow(/FORBIDDEN|can only link/i);
     expect(persisted).toBe(false);
+  });
+});
+
+describe("listMetricNamesAcrossStreams (handler-enforced scope)", () => {
+  it("a global read-rule holder lists every stream in scope", async () => {
+    const context = createMockRpcContext({
+      user: { type: "user", id: "admin", accessRules: [READ_RULE] },
+    });
+    const result = await call(
+      buildRouter().listMetricNamesAcrossStreams,
+      { limit: 10 },
+      { context },
+    );
+    expect(result.names.map((n) => n.streamId)).toEqual([
+      "stream-1",
+      "stream-2",
+    ]);
+  });
+
+  it("a team-grant holder lists only granted streams; named others are denied", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-2"]),
+    });
+    const result = await call(
+      buildRouter().listMetricNamesAcrossStreams,
+      { streamIds: ["stream-1", "stream-2"], limit: 10 },
+      { context },
+    );
+    expect(result.names.map((n) => n.streamId)).toEqual(["stream-2"]);
+    expect(result.deniedStreamIds).toEqual(["stream-1"]);
+  });
+
+  it("a caller with neither a rule nor a grant is denied", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth([]),
+    });
+    await expect(
+      call(buildRouter().listMetricNamesAcrossStreams, { limit: 10 }, { context }),
+    ).rejects.toThrow(/FORBIDDEN|Access denied|Not authorized/i);
+  });
+
+  it("a service caller lists every stream in scope", async () => {
+    const context = createMockRpcContext({
+      user: { type: "service" as const, pluginId: "ai" },
+    });
+    const result = await call(
+      buildRouter().listMetricNamesAcrossStreams,
+      { limit: 10 },
+      { context },
+    );
+    expect(result.streams.map((s) => s.id)).toEqual(["stream-1", "stream-2"]);
   });
 });

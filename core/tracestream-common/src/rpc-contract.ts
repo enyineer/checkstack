@@ -13,7 +13,15 @@ import {
   ListSystemLinksResultSchema,
   ListSystemLinksSchema,
   SetSystemLinksSchema,
+  MULTI_STREAM_ACCESS_NOTE,
+  STREAM_SCOPE_LIST_KEY,
 } from "@checkstack/telemetry-common";
+import {
+  SearchTracesAcrossStreamsSchema,
+  SearchTracesAcrossStreamsResultSchema,
+  ListServicesAcrossStreamsSchema,
+  ListServicesAcrossStreamsResultSchema,
+} from "./multi-stream-schemas";
 import { tracestreamAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -321,6 +329,45 @@ export const tracestreamContract = {
   })
     .input(ListServicesSchema)
     .output(ListServicesResultSchema),
+
+  // ==========================================================================
+  // MULTI-STREAM READS (the Signals explorer). Handler-enforced authorization:
+  // the handler narrows the scope to the caller's readable streams with the
+  // `listKey` read-visibility hook BEFORE it queries (pure decision +
+  // behavioural test in telemetry-common `multi-stream.ts`).
+  // ==========================================================================
+
+  searchTracesAcrossStreams: proc({
+    ai: {
+      effect: "read",
+      name: "tracestream.searchTracesAcrossStreams",
+      description:
+        "Search traces across several trace streams at once: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Filter by serviceName, spanName, error or ok status, minDurationMs or an exact traceId within a required from/to window. Each trace names its streamId, which {{tool:tracestream.getTraceSummary}} needs.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [tracestreamAccess.read],
+    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    accessNote: MULTI_STREAM_ACCESS_NOTE,
+  })
+    .input(SearchTracesAcrossStreamsSchema)
+    .output(SearchTracesAcrossStreamsResultSchema),
+
+  listServicesAcrossStreams: proc({
+    ai: {
+      effect: "read",
+      name: "tracestream.listServicesAcrossStreams",
+      description:
+        "List the services that report traces across several trace streams: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call), with the streams each service appears in. Use this to find which services a system's traces cover.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [tracestreamAccess.read],
+    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    accessNote: MULTI_STREAM_ACCESS_NOTE,
+  })
+    .input(ListServicesAcrossStreamsSchema)
+    .output(ListServicesAcrossStreamsResultSchema),
 
   /** Operations (span names) seen for a service (autocomplete). */
   listOperations: proc({

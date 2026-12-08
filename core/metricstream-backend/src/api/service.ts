@@ -48,6 +48,10 @@ import {
 } from "../schema";
 import type { Storage } from "../storage";
 import {
+  createMetricMultiStreamReads,
+  type MetricMultiStreamReads,
+} from "./multi-stream";
+import {
   chunk,
   STORAGE_CHUNK_SIZE,
   listMetricNames as listMetricNamesStorage,
@@ -73,7 +77,7 @@ const MAX_SELECTED_SERIES = 20_000;
 /** Top metric names surfaced on the overview page. */
 const OVERVIEW_TOP_METRICS = 5;
 
-export interface MetricstreamService {
+export interface MetricstreamService extends MetricMultiStreamReads {
   createStream(input: CreateMetricStream): Promise<MetricStream>;
   updateStream(input: { id: string; body: UpdateMetricStream }): Promise<MetricStream>;
   deleteStream(input: { id: string }): Promise<void>;
@@ -178,7 +182,7 @@ export function createMetricstreamService({
     return rows.map((r) => r.id);
   }
 
-  return {
+  const singleStream: Omit<MetricstreamService, keyof MetricMultiStreamReads> = {
     ...systemLinkOps,
 
     async createStream(input) {
@@ -562,6 +566,13 @@ export function createMetricstreamService({
         })),
       };
     },
+  };
+
+  return {
+    ...singleStream,
+    // Multi-stream reads for the Signals explorer (see ./multi-stream). The
+    // router authorizes the stream scope before calling them.
+    ...createMetricMultiStreamReads({ db }),
   };
 }
 

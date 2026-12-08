@@ -22,6 +22,7 @@ export * from "./token";
 
 // Schemas and inferred types
 export * from "./schemas";
+export * from "./multi-stream-schemas";
 
 // Pattern muting (alerting exclusion) schemas + pure helpers
 export * from "./pattern-mute";

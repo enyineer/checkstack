@@ -6,6 +6,10 @@ import {
   type RpcContext,
 } from "@checkstack/backend-api";
 import { logstreamContract } from "@checkstack/logstream-common";
+import {
+  authorizeStreamScope,
+  scopeResult,
+} from "@checkstack/telemetry-common";
 import type { LogstreamService } from "./service";
 import type { SystemLinkAuthorizer } from "./system-links-auth";
 
@@ -84,6 +88,59 @@ export function createLogstreamRouter({
 
     listPatterns: os.listPatterns.handler(async ({ input }) =>
       service.listPatterns(input),
+    ),
+
+    // ── Multi-stream reads (Signals explorer) ───────────────────────────
+    // Handler-enforced: `authorizeStreamScope` narrows the requested scope to
+    // the caller's readable streams (pure decision + behavioural tests in
+    // telemetry-common `multi-stream.test.ts` and `router.rlac.test.ts`)
+    // BEFORE anything is queried.
+    searchEventsAcrossStreams: os.searchEventsAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, ...query } = input;
+        const scope = await authorizeStreamScope({
+          context,
+          scope: { streamIds, systemIds },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+        });
+        const page = await service.searchEventsInStreams({
+          ...query,
+          streamIds: scope.streamIds,
+        });
+        return { ...scopeResult(scope), ...page };
+      },
+    ),
+
+    getSeverityBucketsAcrossStreams: os.getSeverityBucketsAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, ...query } = input;
+        const scope = await authorizeStreamScope({
+          context,
+          scope: { streamIds, systemIds },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+        });
+        const buckets = await service.getSeverityBucketsInStreams({
+          ...query,
+          streamIds: scope.streamIds,
+        });
+        return { ...scopeResult(scope), ...buckets };
+      },
+    ),
+
+    listPatternsAcrossStreams: os.listPatternsAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, ...query } = input;
+        const scope = await authorizeStreamScope({
+          context,
+          scope: { streamIds, systemIds },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+        });
+        const patterns = await service.listPatternsInStreams({
+          ...query,
+          streamIds: scope.streamIds,
+        });
+        return { ...scopeResult(scope), patterns };
+      },
     ),
 
     // ── Custom patterns + pattern variables ─────────────────────────────
