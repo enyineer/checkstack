@@ -1,58 +1,47 @@
 import { describe, expect, test } from "bun:test";
 import {
-  derivedStateTone,
-  impactTypeTone,
-  ownStatusTone,
-  toneStyles,
+  derivedStateStatusKind,
+  impactTypeStatusKind,
+  ownStatusKind,
 } from "./statusPill.logic";
 
-describe("ownStatusTone", () => {
+describe("ownStatusKind", () => {
   test("maps down-like values to down", () => {
     for (const v of ["down", "DOWN", "critical", "error", "unhealthy"]) {
-      expect(ownStatusTone({ ownStatus: v })).toBe("down");
+      expect(ownStatusKind({ ownStatus: v })).toBe("down");
     }
   });
 
-  test("maps degraded-like values to warn", () => {
+  test("maps degraded-like values to degraded", () => {
     for (const v of ["degraded", "warn", "Warning"]) {
-      expect(ownStatusTone({ ownStatus: v })).toBe("warn");
+      expect(ownStatusKind({ ownStatus: v })).toBe("degraded");
     }
   });
 
-  test("maps healthy-like values to ok", () => {
+  test("maps healthy-like values to up", () => {
     for (const v of ["operational", "ok", "Healthy", "up"]) {
-      expect(ownStatusTone({ ownStatus: v })).toBe("ok");
+      expect(ownStatusKind({ ownStatus: v })).toBe("up");
     }
   });
 
   test("falls back to neutral for unknown values", () => {
-    expect(ownStatusTone({ ownStatus: "pending" })).toBe("neutral");
-    expect(ownStatusTone({ ownStatus: "" })).toBe("neutral");
+    expect(ownStatusKind({ ownStatus: "pending" })).toBe("neutral");
+    expect(ownStatusKind({ ownStatus: "" })).toBe("neutral");
   });
 });
 
-describe("derivedStateTone", () => {
-  test("down -> down, degraded -> warn, info -> neutral", () => {
-    expect(derivedStateTone({ state: "down" })).toBe("down");
-    expect(derivedStateTone({ state: "degraded" })).toBe("warn");
-    expect(derivedStateTone({ state: "info" })).toBe("neutral");
+describe("derivedStateStatusKind", () => {
+  test("down -> down, degraded -> degraded, info -> neutral", () => {
+    expect(derivedStateStatusKind({ state: "down" })).toBe("down");
+    expect(derivedStateStatusKind({ state: "degraded" })).toBe("degraded");
+    expect(derivedStateStatusKind({ state: "info" })).toBe("neutral");
   });
 });
 
-describe("impactTypeTone", () => {
-  test("critical -> down, degraded -> warn, informational -> neutral", () => {
-    expect(impactTypeTone({ impactType: "critical" })).toBe("down");
-    expect(impactTypeTone({ impactType: "degraded" })).toBe("warn");
-    expect(impactTypeTone({ impactType: "informational" })).toBe("neutral");
-  });
-});
-
-describe("toneStyles", () => {
-  test("exposes a class set for every tone", () => {
-    for (const tone of ["ok", "warn", "down", "neutral"] as const) {
-      expect(toneStyles[tone].pill).toBeTruthy();
-      expect(toneStyles[tone].dot).toBeTruthy();
-      expect(toneStyles[tone].accent).toBeTruthy();
-    }
+describe("impactTypeStatusKind", () => {
+  test("critical -> down, degraded -> degraded, informational -> neutral", () => {
+    expect(impactTypeStatusKind({ impactType: "critical" })).toBe("down");
+    expect(impactTypeStatusKind({ impactType: "degraded" })).toBe("degraded");
+    expect(impactTypeStatusKind({ impactType: "informational" })).toBe("neutral");
   });
 });

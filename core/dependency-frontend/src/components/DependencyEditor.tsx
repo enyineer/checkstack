@@ -19,10 +19,10 @@ import {
   cn,
   Badge,
   Button,
+  CountPill,
   Label,
   LoadingSpinner,
 } from "@checkstack/ui";
-import { impactTypeTone, toneStyles } from "./statusPill.logic";
 import { ImpactBadge } from "./ImpactBadge";
 import {
   ArrowUpRight,
@@ -279,12 +279,10 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
         <div>
           <h4 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
             <ArrowUpRight className="h-4 w-4" />
-            <span>Depends On</span>{" "}
-            <span className="rounded-full bg-surface-inset px-2 text-xs tabular-nums text-muted-foreground">
-              ({upstreamDeps.length})
-            </span>
+            <span>Depends On</span>
+            <CountPill total={upstreamDeps.length} />
           </h4>
-          <div className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/70">
+          <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
             {upstreamDeps.map((dep) => (
               <DependencyRow
                 key={dep.id}
@@ -306,12 +304,10 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
         <div>
           <h4 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
             <ArrowDownRight className="h-4 w-4" />
-            <span>Depended By</span>{" "}
-            <span className="rounded-full bg-surface-inset px-2 text-xs tabular-nums text-muted-foreground">
-              ({downstreamDeps.length})
-            </span>
+            <span>Depended By</span>
+            <CountPill total={downstreamDeps.length} />
           </h4>
-          <div className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/70">
+          <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
             {downstreamDeps.map((dep) => {
               // The "source" of a downstream edge is *another* system —
               // its lock is what governs editability.
@@ -470,7 +466,6 @@ function DependencyRow({
   }
 
   const interactive = !isLocked;
-  const accentTone = toneStyles[impactTypeTone({ impactType: dependency.impactType })];
   return (
     <div
       className={cn(
@@ -492,11 +487,6 @@ function DependencyRow({
       }
       title={isLocked ? "Managed by GitOps" : undefined}
     >
-      {/* Impact accent stripe: impact severity by position + hue at the row edge. */}
-      <span
-        className={cn("absolute inset-y-0 left-0 w-0.5", accentTone.accent)}
-        aria-hidden
-      />
       <div className="flex items-center gap-2 min-w-0">
         {direction === "upstream" ? (
           <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />

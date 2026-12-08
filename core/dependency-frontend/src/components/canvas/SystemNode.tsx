@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import { cn, pillToneStyles, usePerformance } from "@checkstack/ui";
-import { combineStatus, type NodeStatus } from "../dependencyDisplay.logic";
+import { StatusBadge, cn, usePerformance } from "@checkstack/ui";
+import { combineStatus, nodeStatusKind } from "../dependencyDisplay.logic";
 
 export interface SystemNodeData extends Record<string, unknown> {
   label: string;
@@ -23,23 +23,10 @@ export interface SystemNodeData extends Record<string, unknown> {
 
 export type SystemNode = Node<SystemNodeData, "system">;
 
-/**
- * A node's status mapped onto the colorblind-safe status triad; the classes
- * themselves come from the shared `pillToneStyles` table so a graph node can
- * never drift from the pills the rest of the app renders. The node keeps its
- * own pill markup: it is a denser chip than the shared `StatusPill` and its dot
- * carries an extra "ping" halo while a system is not operational.
- */
-const statusStyles: Record<NodeStatus, (typeof pillToneStyles)["ok"]> = {
-  operational: pillToneStyles.ok,
-  degraded: pillToneStyles.warn,
-  down: pillToneStyles.down,
-};
-
 const ownStatusLabel: Record<string, string> = {
-  operational: "Healthy",
+  operational: "Up",
   degraded: "Degraded",
-  down: "Unhealthy",
+  down: "Down",
 };
 
 const derivedStateLabel: Record<string, string> = {
@@ -50,8 +37,8 @@ const derivedStateLabel: Record<string, string> = {
 
 /**
  * Custom React Flow node representing a system in the dependency graph,
- * styled as a mini premium card: layered depth, a left accent stripe keyed to
- * the worst of own + derived status, a multi-encoded status pill, and the two
+ * styled as a flat Porcelain card: a status badge (glyph + word) keyed to the
+ * worst of own + derived status, with the own status as its word, and the two
  * directional dependency counts promoted to number-led heroes. Color-coded
  * handles preserve directionality.
  */
@@ -64,7 +51,6 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
     status: data.status,
     derivedState: data.derivedState,
   });
-  const styles = statusStyles[effectiveStatus];
   const hasConnections = data.upstreamCount > 0 || data.downstreamCount > 0;
 
   const ownStatus = data.status ?? "operational";
@@ -88,11 +74,6 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
           "cursor-grab active:cursor-grabbing",
         )}
       >
-        {/* Status accent stripe: status by position + hue, not border tint alone. */}
-        <span
-          className={cn("absolute inset-y-0 left-0 w-1", styles.accent)}
-          aria-hidden
-        />
 
         {/* Main body */}
         <div className="py-3 pl-3 pr-3">
@@ -100,28 +81,14 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
             <span className="mt-0.5 truncate text-sm font-medium text-foreground">
               {data.label}
             </span>
-            {/* Status pill */}
-            <span
-              className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium",
-                styles.pill,
-              )}
-            >
-              <span className="relative flex-shrink-0">
-                <span
-                  className={cn("block size-1.5 rounded-full", styles.dot)}
-                />
-                {effectiveStatus !== "operational" && !isLowPower && (
-                  <span
-                    className={cn(
-                      "absolute inset-0 size-1.5 rounded-full opacity-75 animate-ping",
-                      styles.dot,
-                    )}
-                  />
-                )}
-              </span>
-              {ownStatusLabel[ownStatus]}
-            </span>
+            {/* Status: glyph of the worst of own + derived status, own word.
+                Static by design (no ping halo). */}
+            <StatusBadge
+              status={nodeStatusKind({ status: effectiveStatus })}
+              label={ownStatusLabel[ownStatus]}
+              size="sm"
+              className="text-[10px]"
+            />
           </div>
 
           {data.derivedState && (

@@ -6,7 +6,7 @@ import {
   accessApiRef,
   type SlotContext,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { STATUS_WORD, resolveRoute, type StatusKind } from "@checkstack/common";
 import {
   SystemDetailsSlot,
   CatalogApi,
@@ -14,7 +14,11 @@ import {
   catalogResourceTypes,
   catalogRoutes,
 } from "@checkstack/catalog-common";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import {
+  HealthCheckApi,
+  healthStatusToKind,
+  type SystemHealthStatus,
+} from "@checkstack/healthcheck-common";
 import {
   DependencyApi,
   dependencyAccess,
@@ -26,6 +30,7 @@ import {
   CollapsibleDetailCard,
   DetailCard,
   LoadingSpinner,
+  StatusGlyph,
   Tooltip,
 } from "@checkstack/ui";
 import { ArrowUpRight, ArrowDownLeft, Info, Network, Zap } from "lucide-react";
@@ -43,22 +48,9 @@ interface NeighbourRow {
   dependency: Dependency;
 }
 
-/** Health dot colour by the neighbour's own health status. */
-function healthDotClass(status: string | undefined): string {
-  switch (status) {
-    case "unhealthy": {
-      return "bg-status-down";
-    }
-    case "degraded": {
-      return "bg-status-warn";
-    }
-    case "healthy": {
-      return "bg-status-ok";
-    }
-    default: {
-      return "bg-muted-foreground/40";
-    }
-  }
+/** Status kind of the neighbour's own health (no data while unknown / loading). */
+function neighbourStatusKind(status: SystemHealthStatus | undefined): StatusKind {
+  return status ? healthStatusToKind({ status }) : "nodata";
 }
 
 /**
@@ -104,7 +96,7 @@ function ImpactChip({
       <span
         tabIndex={0}
         className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "inline-flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
           impactToneClass[tone],
         )}
       >
@@ -134,14 +126,14 @@ function DependencyRow({
   name: string;
   systemName: string;
   direction: DependencyDirection;
-  healthStatus: string | undefined;
+  healthStatus: SystemHealthStatus | undefined;
 }): React.ReactNode {
   return (
     <div className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-inset">
       <div className="flex min-w-0 items-center gap-2">
-        <span
-          className={cn("size-2 shrink-0 rounded-full", healthDotClass(healthStatus))}
-          aria-hidden
+        <StatusGlyph
+          status={neighbourStatusKind(healthStatus)}
+          label={STATUS_WORD[neighbourStatusKind(healthStatus)]}
         />
         <Link
           to={resolveRoute(catalogRoutes.routes.systemDetail, {
