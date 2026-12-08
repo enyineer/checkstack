@@ -3,7 +3,7 @@ title: "Automation templates"
 description: "Contribute curated example automations to the new-automation picker, and how startup validation keeps them from drifting."
 ---
 
-Automation templates are curated, ready-to-use example automations an operator can start from instead of facing a blank editor. Creating a new automation opens a picker at `/automations/new` that lists templates grouped by category, plus a "Blank automation" option. Selecting a template seeds the editor; the operator still chooses a `runAs` service account and saves it themselves, so a template never creates anything on its own.
+Automation templates are curated, ready-to-use example automations an operator can start from instead of facing a blank editor. Creating a new automation opens the Templates tab of the Automations page (`/automations/templates`; the old `/automations/new` redirects there), which lists templates grouped by category, plus a "Blank automation" option. Selecting a template seeds the editor; the operator still chooses a `runAs` service account and saves it themselves, so a template never creates anything on its own.
 
 A template is just a validated [`AutomationDefinition`](/checkstack/developer-guide/backend/automations/primitives/) plus presentation metadata. Core and external plugins both contribute templates through the `automationTemplateExtensionPoint`, exactly like triggers, actions, and artifact types.
 
