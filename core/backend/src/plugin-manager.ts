@@ -33,7 +33,7 @@ import type { PluginEventRecorder } from "./services/plugin-event-recorder";
 import { installBundleFromArtifacts } from "./services/plugin-installers/install-from-tarball";
 import { verifyAndBackfillArtifactDigest } from "./services/plugin-installers/reload-verification";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
-import { stripPublicSchemaFromMigrations } from "./utils/strip-public-schema";
+import { prepareRuntimeMigrationsFolder } from "./utils/strip-public-schema";
 import { runPluginMigrations } from "./utils/run-plugin-migrations";
 import { createScopedDb } from "./utils/scoped-db";
 
@@ -948,12 +948,16 @@ export class PluginManager {
       // ships its `drizzle/` folder inside the package.
       const migrationsFolder = path.join(pluginPath, "drizzle");
       if (fs.existsSync(migrationsFolder)) {
-        stripPublicSchemaFromMigrations(migrationsFolder);
-        await runPluginMigrations({
-          pool: adminPool,
-          migrationsFolder,
-          migrationsSchema: getPluginSchemaName(metaPluginId),
-        });
+        const runtime = prepareRuntimeMigrationsFolder({ migrationsFolder });
+        try {
+          await runPluginMigrations({
+            pool: adminPool,
+            migrationsFolder: runtime.folder,
+            migrationsSchema: getPluginSchemaName(metaPluginId),
+          });
+        } finally {
+          runtime.cleanup();
+        }
       }
 
       // 3. Initialize plugin (Phase 2)

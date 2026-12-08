@@ -22,7 +22,7 @@ import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import { rootLogger } from "../logger";
 import type { ServiceRegistry } from "../services/service-registry";
 import { plugins } from "../schema";
-import { stripPublicSchemaFromMigrations } from "../utils/strip-public-schema";
+import { prepareRuntimeMigrationsFolder } from "../utils/strip-public-schema";
 import { runPluginMigrations } from "../utils/run-plugin-migrations";
 import { adminPool } from "../db";
 import {
@@ -502,9 +502,10 @@ export async function loadPlugins({
         : undefined;
       const migrationsSchema = getPluginSchemaName(p.metadata.pluginId);
       if (migrationsFolder && fs.existsSync(migrationsFolder)) {
+        // Strip "public". schema references in a temp COPY of the folder;
+        // the plugin's own files are never rewritten.
+        const runtime = prepareRuntimeMigrationsFolder({ migrationsFolder });
         try {
-          // Strip "public". schema references from migration SQL at runtime
-          stripPublicSchemaFromMigrations(migrationsFolder);
           rootLogger.debug(
             `   -> Running migrations for ${p.metadata.pluginId} from ${migrationsFolder}`,
           );
@@ -513,7 +514,7 @@ export async function loadPlugins({
           // one the migration statements actually execute under.
           await runPluginMigrations({
             pool: adminPool,
-            migrationsFolder,
+            migrationsFolder: runtime.folder,
             migrationsSchema,
           });
         } catch (error) {
@@ -524,6 +525,8 @@ export async function loadPlugins({
           throw new Error(`Failed to migrate plugin ${p.metadata.pluginId}`, {
             cause: error,
           });
+        } finally {
+          runtime.cleanup();
         }
       } else {
         rootLogger.debug(
