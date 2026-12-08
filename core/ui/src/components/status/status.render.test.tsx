@@ -3,7 +3,6 @@ import { describe, expect, it, mock } from "bun:test";
 import { fireEvent, render } from "@testing-library/react";
 import { StatusGlyph } from "./StatusGlyph";
 import { StatusBadge } from "./StatusBadge";
-import { StatusIconChip } from "./StatusIconChip";
 import { HeartbeatStrip } from "./HeartbeatStrip";
 import { SloScale } from "./SloScale";
 import { GraduatedScale } from "./GraduatedScale";
@@ -13,7 +12,6 @@ import { CountPill } from "./CountPill";
 import { FreshnessIndicator } from "./FreshnessIndicator";
 import { StatusPill } from "../StatusPill";
 
-const Icon = () => <svg data-testid="icon" />;
 
 describe("StatusGlyph", () => {
   it("is decorative without a label and an image with one", () => {
@@ -68,18 +66,6 @@ describe("StatusBadge", () => {
     );
     expect(getByText("Investigating")).toBeDefined();
     expect(container.querySelector("svg")).toBeNull();
-  });
-});
-
-describe("StatusIconChip", () => {
-  it("keeps the label accessible and carries no tinted fill", () => {
-    const { getByRole } = render(
-      <StatusIconChip tone="error" icon={Icon} label="Critical incident" />,
-    );
-    const img = getByRole("img");
-    expect(img.getAttribute("aria-label")).toBe("Critical incident");
-    expect(img.className).toContain("text-status-down-text");
-    expect(img.className).toContain("bg-card");
   });
 });
 

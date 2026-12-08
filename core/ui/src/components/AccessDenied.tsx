@@ -14,13 +14,13 @@ export const AccessDenied: React.FC<{
         className
       )}
     >
-      <Card className="max-w-md w-full border-destructive/30 bg-destructive/10">
+      <Card className="max-w-md w-full">
         <CardHeader className="flex flex-row items-center gap-4 pb-2">
-          <ShieldAlert className="w-8 h-8 text-destructive" />
-          <CardTitle className="text-destructive">Access Denied</CardTitle>
+          <ShieldAlert className="w-8 h-8 text-status-down" aria-hidden="true" />
+          <CardTitle>Access Denied</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-destructive">{message}</p>
+          <p className="text-muted-foreground">{message}</p>
         </CardContent>
       </Card>
     </div>

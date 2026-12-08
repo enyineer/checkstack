@@ -78,7 +78,6 @@ import { healthStatusToKind } from "@checkstack/healthcheck-common";
 | `StatusGlyph` | The shape alone. Decorative (`aria-hidden`) unless you pass `label`. `statusGlyphSvg` renders it as an SVG string for non-React targets. |
 | `StatusBadge` | Glyph plus word in the AA text colour, with no tinted background. `neutral` renders the word only. |
 | `StatusPill` | Legacy tone API (`ok`, `warn`, `down`, `unknown`, `info`) rendered as glyph plus word. |
-| `StatusIconChip` | Deprecated icon-only chip with no in-repo consumers. The system state badge fillers render `StatusBadge` (use `systemBadgeOrderClass` from `@checkstack/catalog-common` to keep the most urgent badge leftmost). |
 | `HeartbeatStrip` | One tick per time bucket; status is tick HEIGHT (up short, degraded mid, down full, maintenance full and hatched, no data a 1px dot). Carries an aria summary such as "24 h: 92 up, 3 degraded, 1 down". |
 | `SloScale` / `GraduatedScale` | A flat graduated ruler with a bar in the status colour, never the accent. |
 | `CountPill` | A square mono count: a red outlined "1/4" when there are problems, a muted total otherwise. |

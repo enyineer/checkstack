@@ -17,7 +17,7 @@ import {
 } from "@checkstack/catalog-common";
 import { useResourcesManagedBy } from "@checkstack/auth-frontend";
 import { authApiRef } from "@checkstack/auth-frontend/api";
-import { StatusGlyph, Skeleton, formatAgo } from "@checkstack/ui";
+import { StatusGlyph, Skeleton, formatCompactAgo } from "@checkstack/ui";
 import { railContacts } from "./systemRail.logic";
 
 const RailSection: React.FC<{
@@ -187,7 +187,7 @@ const RecentChangesSection: React.FC<{ systemId: string; now: Date }> = ({
                   <span className="text-foreground">{item.title}</span>
                 )}
                 <span className="block font-mono text-xs text-muted-foreground numeric">
-                  {formatAgo({ from: item.at, now })}
+                  {formatCompactAgo({ from: item.at, now })}
                   {item.actor ? ` · ${item.actor}` : ""}
                 </span>
               </span>

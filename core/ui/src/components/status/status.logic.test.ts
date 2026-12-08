@@ -8,7 +8,8 @@ import {
   heartbeatBucketTitle,
   heartbeatTickHeight,
 } from "./HeartbeatStrip.logic";
-import { formatAgo, freshnessText, freshnessTickMs } from "./FreshnessIndicator.logic";
+import { formatCompactAgo } from "../../formatting/relativeTime";
+import { freshnessText, freshnessTickMs } from "./FreshnessIndicator.logic";
 import { countPillIsProblem, countPillText } from "./CountPill";
 import { clampPercent } from "./GraduatedScale";
 
@@ -100,11 +101,11 @@ describe("heartbeat logic", () => {
 describe("freshness logic", () => {
   const now = new Date("2026-01-01T12:00:00Z");
   it("formats compact ages", () => {
-    expect(formatAgo({ from: new Date(now.getTime() - 2000), now })).toBe("just now");
-    expect(formatAgo({ from: new Date(now.getTime() - 8000), now })).toBe("8s ago");
-    expect(formatAgo({ from: new Date(now.getTime() - 180_000), now })).toBe("3m ago");
-    expect(formatAgo({ from: new Date(now.getTime() - 7_200_000), now })).toBe("2h ago");
-    expect(formatAgo({ from: new Date(now.getTime() - 5 * 86_400_000), now })).toBe("5d ago");
+    expect(formatCompactAgo({ from: new Date(now.getTime() - 2000), now })).toBe("just now");
+    expect(formatCompactAgo({ from: new Date(now.getTime() - 8000), now })).toBe("8s ago");
+    expect(formatCompactAgo({ from: new Date(now.getTime() - 180_000), now })).toBe("3m ago");
+    expect(formatCompactAgo({ from: new Date(now.getTime() - 7_200_000), now })).toBe("2h ago");
+    expect(formatCompactAgo({ from: new Date(now.getTime() - 5 * 86_400_000), now })).toBe("5d ago");
   });
 
   it("describes each mode", () => {

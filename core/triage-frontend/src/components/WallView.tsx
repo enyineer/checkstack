@@ -5,7 +5,7 @@ import {
   KpiValue,
   StatusGlyph,
   cn,
-  formatAgo,
+  formatCompactAgo,
   useNow,
   usePerformance,
 } from "@checkstack/ui";
@@ -51,7 +51,7 @@ const WallFreshness: React.FC<{
       {pausedAt
         ? `Paused at ${pausedAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}: no fresh data`
         : lastUpdatedAt
-          ? `Updated ${formatAgo({ from: lastUpdatedAt, now })}`
+          ? `Updated ${formatCompactAgo({ from: lastUpdatedAt, now })}`
           : "Loading"}
       {incomplete && " · some sources could not be read"}
     </p>
