@@ -98,7 +98,11 @@ async function openDashboardWallLinkDialog(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Create link" }).first().click();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.locator("#wall-link-name").fill("Lobby TV");
-  await page.getByRole("combobox", { name: /dashboard/i }).first().click();
+  // The dashboard picker is the dialog's first combobox in the Dashboard view
+  // (the expiry select is the second).
+  const picker = page.getByRole("dialog").getByRole("combobox").first();
+  await picker.waitFor({ state: "visible" });
+  await picker.click();
   await page.getByRole("option").first().click();
   await page.waitForTimeout(400);
 }
