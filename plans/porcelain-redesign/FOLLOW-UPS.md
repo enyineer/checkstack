@@ -206,7 +206,7 @@ Risks:
 ## P5f Automations and Assistant
 
 Not done:
-- "Ask about this system" on the system page: nothing calls `useDeclarePageSubjects` yet, so page context carries route params and breadcrumbs but no subjects. Wire it in the system hub after P5b UI merges.
+- Done in P5b UI: the system hub calls `useDeclarePageSubjects` with the system, and "Ask about this system" opens the panel.
 - Narrow screens: the right panel is hidden rather than shown as a sheet (open since P4).
 - No render tests for `AssistantConversation`, `AssistantPanel`, `AllRunsPanel` (pure logic only); no stories (plugin frontends are outside story coverage).
 
@@ -247,3 +247,26 @@ Risks:
 - Recommended before release: re-validate the creator's CURRENT access at read time (or on a schedule) and auto-revoke or narrow the link when it no longer holds. Today a systems-scoped link keeps showing systems the creator lost access to, and a teams-scoped link grows with the teams' systems.
 - Consider a per-IP limit on `unavailable` answers for the public endpoint (garbage tokens cost one primary-key lookup each).
 - Healthcheck migration 0023 builds its index without `CONCURRENTLY`; on a large `health_check_runs` table it blocks writes during the deploy. Decide whether to document a maintenance window or ship a separate concurrent index step.
+
+## P5b UI (system hub page, Systems table, configure mode)
+
+Not done:
+- No browser check and no e2e run: the hub, Systems table, drawer and configure mode are verified only by typecheck, lint, unit tests and the frontend build. E2E specs were updated by reading the markup, not by running them.
+- Automations tab (`SystemTabIds.automations`): no per-system automation runs read exists; no filler registered.
+- T12 global-index `?systemId=` pre-filters for the tabs' "View all" links: `globalLink` points at the unfiltered index.
+- Backend `SituationStatusSource` seam in catalog-backend hub-service is not wired to triage; only the frontend banner prefers `triage.getIssues` status (D10).
+- Empty configurable tabs (shown to managers with no data) render the plugin's own empty state, not a shared "add the first X" call to action; SLOs and Checks bodies may render blank.
+- Group crumb in the breadcrumb (Systems > group > system) not implemented.
+- `?kind=maintenance` on the Incidents tab is accepted by the redirect but not used to scroll to the Maintenance section.
+- Assistant context is the page subject only (`useDeclarePageSubjects` with the system); no situation summary is passed.
+
+Deviations:
+- `/systems/:systemId/incidents` and `/systems/:systemId/maintenance` routes (incident/maintenance `systemHistory`) removed; catalog owns the tab URL and redirects the old paths (`catalogLegacyRedirects`).
+- `DependencyAlert` (upstream warnings above the old detail page) dropped; the Dependencies tab and "Depends on" rail cover it.
+- SLO tab body and Overview card reuse the same `SystemSloPanel`.
+- "Add health check" is gated on `createConfiguration`, not on `createAndAssign` (parent-scoped).
+
+Risks:
+- Primary/menu action hooks each add access observers per action; fine for one page, not for per-row use.
+- Dependency tab state calls `useAccess(dependencyAccess.map)` in the probe, one extra observer.
+- The `/catalog/config` and `/systems/config` redirects are function redirects; a plugin route at `/systems/config` would be shadowed by the system hub's `/:systemId` (none exists today).

@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Card, CardContent, cn } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { useTipState } from "@checkstack/tips-frontend";
-import { catalogRoutes } from "@checkstack/catalog-common";
+import { catalogConfigureHref } from "@checkstack/catalog-common";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
 import { notificationRoutes } from "@checkstack/notification-common";
 import { ArrowRight, Check, Rocket, X } from "lucide-react";
@@ -59,7 +59,7 @@ export const GettingStartedChecklist: React.FC<
     {
       title: "Add a system",
       description: "Register the first service you want to monitor.",
-      href: resolveRoute(catalogRoutes.routes.config),
+      href: catalogConfigureHref({ create: true }),
       done: systemsCount > 0,
     },
     {

@@ -43,28 +43,11 @@ const NAV_TIMEOUT = 30_000;
  * member count ("… 1 system" / "… N systems"). Mirrors catalog.spec.ts.
  */
 async function expandBrowseSections(page: Page): Promise<void> {
-  const main = page.getByRole("main");
-  const headers = main.getByRole("button", { name: /\d+ systems?$/ });
-  await expect(headers.first()).toBeVisible({ timeout: NAV_TIMEOUT });
-
-  // The health rollup applies asynchronously and collapses all-healthy sections.
-  // We can't wait on the rollup badge to know it settled: a system with no
-  // health data reads "unknown" now and renders NO rollup pill at all. Instead,
-  // poll - open every still-collapsed section until none remain collapsed. A
-  // manual open stores an override that wins over the all-healthy auto-collapse,
-  // so each opened section sticks; one the async rollup collapses later is
-  // re-opened next iteration, and the settle assertion catches it.
-  const collapsed = main.getByRole("button", {
-    name: /\d+ systems?$/,
-    expanded: false,
-  });
-  await expect(async () => {
-    while ((await collapsed.count()) > 0) {
-      await collapsed.first().click();
-    }
-    // SHORT: inside a `toPass` loop, so it must fail fast enough to retry.
-    await expect(collapsed).toHaveCount(0, { timeout: 5000 });
-  }).toPass({ timeout: NAV_TIMEOUT });
+  // The Systems landing is a flat table now (worst status first); there are
+  // no collapsible group sections to open. Wait for the rows to render.
+  await expect(
+    page.getByRole("main").getByTestId("systems-table-row").first(),
+  ).toBeVisible();
 }
 
 /**
@@ -72,7 +55,7 @@ async function expandBrowseSections(page: Page): Promise<void> {
  * catalog browse rows: that view re-renders continuously from the background
  * health slot, detaching freshly-mounted links mid-click. Reading the row's
  * detail href (a stable attribute read) and navigating to it is robust, then
- * the system detail page's incident panel links to history.
+ * the hub's Incidents tab lists the history.
  */
 async function gotoSystemIncidentHistory(page: Page): Promise<void> {
   await page.goto("/systems", { timeout: NAV_TIMEOUT });
@@ -88,20 +71,11 @@ async function gotoSystemIncidentHistory(page: Page): Promise<void> {
     page.getByRole("heading", { name: SYSTEM_NAME }),
   ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-  // The incident panel on the system detail page links to history ("View" when
-  // there are active incidents, "History" once none remain). Read the link's
-  // href and navigate, avoiding the panel's live re-render churn.
-  const historyLink = page
-    .getByRole("link", { name: /^(View|History)$/ })
-    .first();
-  await expect(historyLink).toBeVisible({ timeout: NAV_TIMEOUT });
-  const historyHref = await historyLink.getAttribute("href");
-  expect(historyHref).toMatch(/\/systems\/.+\/incidents/);
-  await page.goto(historyHref ?? "", { timeout: NAV_TIMEOUT });
-
-  await expect(
-    page.getByRole("heading", { name: /Incident History/ }),
-  ).toBeVisible({ timeout: NAV_TIMEOUT });
+  // The system hub's Incidents tab lists the system's incident history.
+  await page.goto(`${href}/incidents`, { timeout: NAV_TIMEOUT });
+  await expect(page.getByTestId("system-incidents-tab")).toBeVisible({
+    timeout: NAV_TIMEOUT,
+  });
 }
 
 test.describe("incidents", () => {
@@ -151,10 +125,10 @@ test.describe("incidents", () => {
   test("creates a system via the catalog so incidents can target it", async ({
     page,
   }) => {
-    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible();
 
     // Empty catalog → "Add your first system"; fall back to "Add System".

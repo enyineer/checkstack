@@ -14,7 +14,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *
  * Routes under test:
  *   - /systems/map            (interactive topology graph)
- *   - /systems/config            (system creation)
+ *   - /systems?configure=1            (system creation)
  *   - /systems/:systemId  (the "Manage dependencies" dialog hosting the
  *                                 dependency editor slot)
  *
@@ -44,7 +44,7 @@ const READONLY_MEMBER = {
 };
 
 /**
- * Create a system through the Catalog Management UI. The shared DB may already
+ * Create a system through the Systems configure mode. The shared DB may already
  * hold systems from other parallel specs, so we always target the stable
  * header "Add System" button rather than any empty-state CTA.
  */
@@ -55,9 +55,9 @@ async function createSystem({
   page: import("@playwright/test").Page;
   name: string;
 }): Promise<void> {
-  await page.goto("/systems/config");
+  await page.goto("/systems?configure=1");
   await expect(
-    page.getByRole("heading", { name: "Catalog Management" }),
+    page.getByRole("heading", { name: "Systems", exact: true }),
   ).toBeVisible({ timeout: 30_000 });
 
   // The "Add System" header button is always present once the page renders;
@@ -122,9 +122,9 @@ test.describe("dependency map", () => {
     // when the Edit System dialog was slimmed down). Reach the detail page
     // through the slimmed editor's wayfinding link - the real user path from
     // the management table.
-    await page.goto("/systems/config");
+    await page.goto("/systems?configure=1");
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole("button", { name: `Edit ${SOURCE_SYSTEM}` }).click();
@@ -142,14 +142,9 @@ test.describe("dependency map", () => {
       page.getByRole("heading", { name: SOURCE_SYSTEM }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Open the focused per-section dialog via the sidebar pencil
-    // (SystemDetailPage.tsx SectionEditButton).
-    await page.getByRole("button", { name: "Manage dependencies" }).click();
-
-    const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.getByRole("heading", { name: "Manage dependencies" }),
-    ).toBeVisible();
+    // The hub's Dependencies tab renders the editor inline for managers.
+    await page.getByRole("tab", { name: /^Dependencies/ }).click();
+    const dialog = page.getByRole("main");
 
     // Reveal the add-dependency form (DependencyEditor.tsx, unchanged).
     await dialog.getByRole("button", { name: "Add", exact: true }).click();
@@ -168,9 +163,6 @@ test.describe("dependency map", () => {
     // The new upstream row renders under "Depends On".
     await expect(dialog.getByText("Depends On (1)")).toBeVisible();
 
-    // Close the focused dialog (it has no Cancel - it is not a form).
-    await dialog.getByRole("button", { name: "Close" }).click();
-    await expect(dialog).toBeHidden();
 
     // The map now shows BOTH of our namespaced systems as graph nodes. The
     // shared DB may also contain systems created by other parallel specs, so

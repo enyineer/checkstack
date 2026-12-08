@@ -21,6 +21,8 @@ import {
 } from "@checkstack/incident-common";
 import {
   CatalogApi,
+  catalogRoutes,
+  SystemTabIds,
   readFromSystemParam,
   safeLinkHref,
 } from "@checkstack/catalog-common";
@@ -220,13 +222,14 @@ const IncidentDetailPageContent: React.FC = () => {
           <BackLink
             onClick={() =>
               navigate(
-                resolveRoute(incidentRoutes.routes.systemHistory, {
+                resolveRoute(catalogRoutes.routes.systemTab, {
                   systemId: sourceSystemId,
+                  tab: SystemTabIds.incidents,
                 }),
               )
             }
           >
-            Back to History
+            Back to system
           </BackLink>
         ) : undefined
       }

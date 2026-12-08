@@ -81,3 +81,9 @@ export const triagePlugin = createFrontendPlugin({
 });
 
 export default triagePlugin;
+
+// Shared triage controls for other pages that show one system's issue state
+// (the system hub's outage banner): a domain plugin imports these from the
+// platform, never the other way round.
+export { AcknowledgeButton } from "./components/GroupActions";
+export { acknowledgementText } from "./logic/group.logic";

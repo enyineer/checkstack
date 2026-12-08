@@ -1,8 +1,11 @@
 import React from "react";
 import { useNavigate } from "react-router";
 import { useApi, accessApiRef, usePluginClient } from "@checkstack/frontend-api";
-import { CatalogApi, catalogRoutes, catalogAccess } from "@checkstack/catalog-common";
-import { resolveRoute } from "@checkstack/common";
+import {
+  CatalogApi,
+  catalogAccess,
+  catalogConfigureHref,
+} from "@checkstack/catalog-common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import { pluginMetadata as dashboardTipMetadata } from "../pluginMetadata";
 import { QueueLagAlert } from "@checkstack/queue-frontend";
@@ -52,9 +55,9 @@ export const DashboardWelcomeSection: React.FC = () => {
         action={
           canManageCatalog
             ? {
-                label: "Open Catalog",
+                label: "Open systems",
                 onClick: () =>
-                  navigate(resolveRoute(catalogRoutes.routes.config)),
+                  navigate(catalogConfigureHref({ create: false })),
               }
             : undefined
         }

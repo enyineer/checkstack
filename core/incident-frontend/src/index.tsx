@@ -15,13 +15,12 @@ import {
   IncidentDetailsSlot,
 } from "@checkstack/incident-common";
 import {
-  SystemDetailsTopSlot,
   SystemStateBadgesSlot,
   SystemSignalsSlot,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
 import { AlertTriangle } from "lucide-react";
-import { SystemIncidentPanel } from "./components/SystemIncidentPanel";
+import { incidentSystemHubExtensions } from "./system-hub";
 import { IncidentMentionRegistrar } from "./components/IncidentMentionRegistrar";
 import { registerIncidentMentions } from "./utils/mentions";
 import { SystemIncidentBadge } from "./components/SystemIncidentBadge";
@@ -72,14 +71,6 @@ export default createFrontendPlugin({
       // admin can revoke it, so the route guard always checks the actual grant.
       accessRule: incidentAccess.incident.read,
     },
-    {
-      route: incidentRoutes.routes.systemHistory,
-      load: () =>
-        import("./pages/SystemIncidentHistoryPage").then((m) => ({
-          default: m.SystemIncidentHistoryPage,
-        })),
-      title: "System Incident History",
-    },
   ],
   // No APIs needed - components use usePluginClient() directly
   apis: [],
@@ -112,10 +103,9 @@ export default createFrontendPlugin({
       id: "incident.system-incident-badge",
       component: SystemIncidentBadge,
     }),
-    createSlotExtension(SystemDetailsTopSlot, {
-      id: "incident.system-details-top.panel",
-      component: SystemIncidentPanel,
-    }),
+    // System hub: Incidents tab, open-incidents Overview card and the
+    // "Open INC-n" / "Declare incident" actions.
+    ...incidentSystemHubExtensions,
     createSlotExtension(SystemSignalsSlot, {
       id: "incident.dashboard.signals",
       load: () =>

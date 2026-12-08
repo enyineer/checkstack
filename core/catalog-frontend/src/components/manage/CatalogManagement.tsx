@@ -5,7 +5,7 @@ import {
   accessApiRef,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { System, Environment, Group, CatalogApi } from "../api";
+import { System, Environment, Group, CatalogApi } from "../../api";
 import {
   catalogAccess,
   catalogResourceTypes,
@@ -15,14 +15,14 @@ import type { CatalogHealthStatuses } from "@checkstack/catalog-common";
 import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
-  PageLayout,
-  Tabs,
   ConfirmationModal,
+  LoadingSpinner,
+  AccessDenied,
   useToast,
   toastSuccess,
   toastError,
 } from "@checkstack/ui";
-import { Server, LayoutGrid, Boxes, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 
 /**
  * In-app deep-link to the Systems and groups concept page (same-origin Starlight
@@ -43,25 +43,36 @@ const CatalogLearnMore = () => (
     <ExternalLink className="h-3 w-3" />
   </a>
 );
-import { SystemEditor } from "./SystemEditor";
-import type { CatalogEditorMode } from "./catalog-clone.logic";
-import { GroupEditor } from "./GroupEditor";
-import { EnvironmentEditor } from "./EnvironmentEditor";
-import { useCatalogBrowseState } from "../hooks/useCatalogBrowseState";
-import { CatalogBrowseToolbar } from "./browse/CatalogBrowseToolbar";
-import { CatalogBrowseHealth } from "./browse/CatalogBrowseHealth";
+import { SystemEditor } from "../SystemEditor";
+import type { CatalogEditorMode } from "../catalog-clone.logic";
+import { GroupEditor } from "../GroupEditor";
+import { EnvironmentEditor } from "../EnvironmentEditor";
+import { useCatalogBrowseState } from "../../hooks/useCatalogBrowseState";
+import { CatalogBrowseToolbar } from "../browse/CatalogBrowseToolbar";
+import { CatalogBrowseHealth } from "../browse/CatalogBrowseHealth";
 import {
   collectTagOptions,
   filterEnvironments,
   filterManagementLists,
-} from "./browse/filterEntities.logic";
-import { SystemsTab } from "./manage/SystemsTab";
-import { GroupsTab } from "./manage/GroupsTab";
-import { EnvironmentsTab } from "./manage/EnvironmentsTab";
+} from "../browse/filterEntities.logic";
+import { SystemsTab } from "./SystemsTab";
+import { GroupsTab } from "./GroupsTab";
+import { EnvironmentsTab } from "./EnvironmentsTab";
 
-type ManageTab = "systems" | "groups" | "environments";
+/** Which management list to show: a mode of the Systems / Groups / Environments pages. */
+export type CatalogManagementSection = "systems" | "groups" | "environments";
 
-export const CatalogConfigPage = () => {
+/**
+ * Systems, groups and environments management (formerly the separate
+ * `/systems/config` page). The Systems page renders the `systems` section in
+ * its Configure mode; the Groups and Environments pages render theirs
+ * inline. Every row action is gated per instance inside the lists.
+ */
+export const CatalogManagement = ({
+  section,
+}: {
+  section: CatalogManagementSection;
+}) => {
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
   const toast = useToast();
@@ -80,8 +91,6 @@ export const CatalogConfigPage = () => {
     });
   // Environment create/manage gating now lives in EnvironmentsTab (create verdict
   // for the Add button, per-instance manage for row actions), matching GroupsTab.
-
-  const [activeTab, setActiveTab] = useState<ManageTab>("systems");
 
   // Dialog state
   const [isSystemEditorOpen, setIsSystemEditorOpen] = useState(false);
@@ -211,7 +220,6 @@ export const CatalogConfigPage = () => {
   // Handle ?action=create URL parameter (from command palette)
   useEffect(() => {
     if (searchParams.get("action") === "create" && canManage) {
-      setActiveTab("systems");
       setIsSystemEditorOpen(true);
       // Clear the URL param after opening
       searchParams.delete("action");
@@ -544,14 +552,21 @@ export const CatalogConfigPage = () => {
 
   const hasContent = systems.length > 0 || groups.length > 0;
 
+  if (loading || accessLoading || surfaceLoading) {
+    return (
+      <div className="flex justify-center py-12">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+  // Configure mode needs the manage rule or a team grant on some system
+  // (matches the old management route's `manageCapability`). Groups and
+  // Environments stay readable; their rows gate each action.
+  if (section === "systems" && !canAccessSurface) return <AccessDenied />;
+
   return (
-    <PageLayout
-      title="Catalog Management"
-      subtitle="Manage systems, logical groups, and environments"
-      icon={Server}
-      loading={loading || accessLoading || surfaceLoading}
-      allowed={canAccessSurface}
-    >
+    <>
+      {section === "systems" && (
       <TipBanner
         plugin={catalogPluginMetadata}
         id="config.intro"
@@ -565,6 +580,7 @@ export const CatalogConfigPage = () => {
           </>
         }
       />
+      )}
 
       {hasContent && (
         <div className="mb-4">
@@ -574,8 +590,8 @@ export const CatalogConfigPage = () => {
             onStatuses={setHealthStatuses}
             onLoading={setHealthLoading}
           />
-          {/* ONE toolbar for all three tabs: the state is lifted to the page,
-              so switching tabs keeps the same search and filters. */}
+          {/* One toolbar: the filter state lives in the URL, so moving between
+              Systems, Groups and Environments keeps the same search. */}
           <CatalogBrowseToolbar
             filters={browse.filters.state}
             onFiltersChange={browse.filters.setState}
@@ -587,22 +603,7 @@ export const CatalogConfigPage = () => {
         </div>
       )}
 
-      <Tabs
-        className="mb-4"
-        activeTab={activeTab}
-        onTabChange={(id) => setActiveTab(id as ManageTab)}
-        items={[
-          { id: "systems", label: "Systems", icon: <Server className="h-4 w-4" /> },
-          { id: "groups", label: "Groups", icon: <LayoutGrid className="h-4 w-4" /> },
-          {
-            id: "environments",
-            label: "Environments",
-            icon: <Boxes className="h-4 w-4" />,
-          },
-        ]}
-      />
-
-      {activeTab === "systems" && (
+      {section === "systems" && (
         <SystemsTab
           systems={visibleSystems}
           totalCount={systems.length}
@@ -636,7 +637,7 @@ export const CatalogConfigPage = () => {
         />
       )}
 
-      {activeTab === "groups" && (
+      {section === "groups" && (
         <GroupsTab
           groups={visibleGroups}
           orderedGroups={groups}
@@ -662,7 +663,7 @@ export const CatalogConfigPage = () => {
         />
       )}
 
-      {activeTab === "environments" && (
+      {section === "environments" && (
         <EnvironmentsTab
           environments={visibleEnvironments}
           totalCount={environments.length}
@@ -761,6 +762,6 @@ export const CatalogConfigPage = () => {
         confirmText="Delete"
         variant="danger"
       />
-    </PageLayout>
+    </>
   );
 };

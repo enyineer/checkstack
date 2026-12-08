@@ -6,10 +6,8 @@ import {
 import { LogEventDetailSlot } from "@checkstack/logstream-common";
 import { RunDetailExtrasSlot } from "@checkstack/healthcheck-common";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
-import {
-  SystemDetailsSlot,
-  SystemSignalsSlot,
-} from "@checkstack/catalog-common";
+import { SystemSignalsSlot } from "@checkstack/catalog-common";
+import { tracestreamSystemHubExtensions } from "./system-hub";
 import {
   tracestreamRoutes,
   pluginMetadata,
@@ -99,13 +97,8 @@ export default createFrontendPlugin({
     // Catalog system detail: a compact "Traces" card of the streams linked to
     // the system (self-hides when none). Lazy so it stays out of the initial
     // bundle and loads when a system-detail page renders.
-    createSlotExtension(SystemDetailsSlot, {
-      id: "tracestream.system-details.traces",
-      load: () =>
-        import("./components/TraceSystemLinksCard").then((m) => ({
-          default: m.TraceSystemLinksCard,
-        })),
-    }),
+    // System hub: traces section of the Signals tab.
+    ...tracestreamSystemHubExtensions,
     // Dashboard "needs attention" overview: report linked streams' recent
     // error-spike / silence events as per-system signals. Lazy: only loads when
     // the dashboard overview mounts the slot.

@@ -25,7 +25,7 @@ export interface LinkedStreamsCardProps {
 
 /**
  * Shared presentational card listing a system's EXPLICITLY linked streams for
- * one signal, embedded by every stream plugin's `SystemDetailsSlot` filler
+ * one signal, embedded by every stream plugin's Signals-tab section
  * (logstream / metricstream / tracestream) so the three cards on a single
  * system detail page share identical chrome. Renders the shared
  * `CollapsibleDetailCard` (`@checkstack/ui`) so the three cards match every

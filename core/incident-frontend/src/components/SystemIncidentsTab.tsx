@@ -1,64 +1,73 @@
 import React from "react";
-import { useParams, useNavigate } from "react-router";
-import { usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
-import { IncidentApi } from "../api";
-import { incidentRoutes } from "@checkstack/incident-common";
-import type { IncidentWithSystems } from "@checkstack/incident-common";
+import { Link, useNavigate } from "react-router";
 import {
-  CatalogApi,
-  catalogRoutes,
+  accessApiRef,
+  useApi,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
+import { resolveRoute } from "@checkstack/common";
+import {
   FROM_SYSTEM_PARAM,
+  SystemTabsSlot,
 } from "@checkstack/catalog-common";
 import {
-  PageLayout,
-  EmptyState,
-  ListEmptyState,
-  BackLink,
+  incidentRoutes,
+  type IncidentWithSystems,
+} from "@checkstack/incident-common";
+import {
+  Button,
   Card,
   DataTable,
+  EmptyState,
+  LoadingSpinner,
+  ListEmptyState,
   type DataTableColumn,
 } from "@checkstack/ui";
-import { Clock, AlertTriangle } from "lucide-react";
+import { Clock, Plus } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { IncidentApi } from "../api";
 import { sortIncidentHistory } from "../utils/incident.logic";
 import {
-  getIncidentStatusBadge,
   getIncidentSeverityBadge,
+  getIncidentStatusBadge,
   incidentSeverityRank,
   incidentStatusRank,
 } from "../utils/badges";
+import {
+  declareIncidentHref,
+  systemIncidentsQueryInput,
+} from "../system-hub.logic";
 
-const SystemIncidentHistoryPageContent: React.FC = () => {
-  const { systemId } = useParams<{ systemId: string }>();
+type Props = SlotContext<typeof SystemTabsSlot>;
+
+/**
+ * The system hub's Incidents tab: every incident reported against the system
+ * (open first), plus a "Report incident" shortcut for whoever may create one.
+ * Replaces the former `/systems/:systemId/incidents` history page; the
+ * maintenance plugin adds its own section below this list.
+ */
+export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
   const navigate = useNavigate();
   const incidentClient = usePluginClient(IncidentApi);
-  const catalogClient = usePluginClient(CatalogApi);
+  const accessApi = useApi(accessApiRef);
+  // Contract-derived: a global incident manager AND a team manager of this
+  // system (the create procedure's `create.parent` gate) may report.
+  const { allowed: canReport } = accessApi.useProcedureAccess(
+    IncidentApi.contract.createIncident,
+  );
 
-  // Fetch incidents with useQuery — kept fresh via SignalAutoInvalidator.
-  const { data: incidentsData, isLoading: incidentsLoading } =
-    incidentClient.listIncidents.useQuery(
-      { systemId, includeResolved: true },
-      { enabled: !!systemId },
-    );
-
-  // Fetch systems with useQuery
-  const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.getSystems.useQuery({});
-
-  // Sort: active incidents (non-resolved) first, then by creation date desc.
-  // Feeds the DataTable in this order; leaving `defaultSort` unset preserves it
-  // until the user clicks a sortable header.
-  const incidents = sortIncidentHistory(incidentsData?.incidents ?? []);
-  const systems = systemsData?.systems ?? [];
-  const system = systems.find((s) => s.id === systemId);
-  const loading = incidentsLoading || systemsLoading;
+  // Same key as the tab's state probe, so the badge and the body share it.
+  const { data, isLoading } = incidentClient.listIncidents.useQuery(
+    systemIncidentsQueryInput({ systemId: system.id }),
+  );
+  const incidents = sortIncidentHistory(data?.incidents ?? []);
 
   const openIncident = (incident: IncidentWithSystems): void => {
     navigate(
       `${resolveRoute(incidentRoutes.routes.detail, {
         incidentId: incident.id,
-      })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(systemId ?? "")}`,
+      })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(system.id)}`,
     );
   };
 
@@ -110,28 +119,24 @@ const SystemIncidentHistoryPageContent: React.FC = () => {
     },
   ];
 
-  // Actions for the page header
-  const headerActions = system && (
-    <BackLink
-      onClick={() =>
-        navigate(
-          resolveRoute(catalogRoutes.routes.systemDetail, {
-            systemId: system.id,
-          }),
-        )
-      }
-    >
-      Back to {system.name}
-    </BackLink>
-  );
-
   return (
-    <PageLayout
-      title={`Incident History${system ? ` - ${system.name}` : ""}`}
-      icon={AlertTriangle}
-      loading={loading}
-      actions={headerActions}
-    >
+    <section className="space-y-3" data-testid="system-incidents-tab">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-foreground">Incidents</h2>
+        {canReport && (
+          <Button variant="secondary" size="sm" asChild>
+            <Link to={declareIncidentHref({ systemId: system.id })}>
+              <Plus className="mr-1 h-3.5 w-3.5" />
+              Report incident
+            </Link>
+          </Button>
+        )}
+      </div>
+      {isLoading ? (
+        <div className="flex justify-center py-8">
+          <LoadingSpinner />
+        </div>
+      ) : (
       <DataTable
         data={incidents}
         columns={columns}
@@ -141,7 +146,7 @@ const SystemIncidentHistoryPageContent: React.FC = () => {
         emptyState={
           <EmptyState
             title="Clean record"
-            description="No incidents have been reported for this system. Incidents in Checkstack are created by hand when a real outage or user-visible issue happens - they aren't auto-generated from failing health checks. Anything reported against this system in the future will show up here."
+            description="No incidents have been reported for this system. Incidents are created by hand when a real outage or user-visible issue happens - they are not generated from failing health checks."
           />
         }
         noResultsState={
@@ -161,11 +166,6 @@ const SystemIncidentHistoryPageContent: React.FC = () => {
               </p>
               {getIncidentStatusBadge(incident.status)}
             </div>
-            {incident.description && (
-              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                {incident.description}
-              </p>
-            )}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {getIncidentSeverityBadge(incident.severity)}
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -180,10 +180,7 @@ const SystemIncidentHistoryPageContent: React.FC = () => {
           </Card>
         )}
       />
-    </PageLayout>
+      )}
+    </section>
   );
 };
-
-export const SystemIncidentHistoryPage = wrapInSuspense(
-  SystemIncidentHistoryPageContent,
-);

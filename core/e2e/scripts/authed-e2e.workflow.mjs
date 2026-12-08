@@ -55,7 +55,7 @@ const GROUPS = [
   {
     id: "catalog",
     title: "Systems & Catalog",
-    brief: `Routes: /systems (browse/search systems), /systems/config (manage systems, groups, environments), /systems/:id (detail).
+    brief: `Routes: /systems (browse/search systems), /systems?configure=1 (manage systems), /systems/groups, /systems/environments, /systems/:id[/:tab] (system hub).
 Read source: core/catalog-frontend/src, core/catalog-common/src.
 Happy paths: empty catalog shows an empty state with a link to config; create a system (name/description/required fields) on the config page; the new system then appears in /systems browse; open the system detail page; edit the system; create a group and view it.
 Edge cases: form validation when required fields (name/description) are empty; duplicate system name rejected; filtered/search empty state ("no matches") with a clear-filters affordance; delete a system with its confirmation.

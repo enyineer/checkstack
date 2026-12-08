@@ -9,7 +9,7 @@ import type { Page } from "@playwright/test";
  * SYSTEM create-capability (the "Allow System creation" toggle) can then, via the
  * `create.alsoAcceptCreatorOf` sibling gate:
  *
- *  - reach `/systems/config` (create capability unlocks the surface);
+ *  - reach `/systems?configure=1` (create capability unlocks the surface);
  *  - see and use "Add Group" / "Add Environment" (the create verdict is true for a
  *    system creator, even with no group/environment grant of its own);
  *  - create a group and an environment, owned by their team (single-team members
@@ -56,11 +56,11 @@ async function registerMember(page: Page): Promise<void> {
 
 /** Create a group through the catalog Groups tab (works for admin and member). */
 async function createGroup(page: Page, name: string): Promise<void> {
-  await page.goto("/systems/config", { timeout: NAV });
+  await page.goto("/systems?configure=1", { timeout: NAV });
   await expect(
-    page.getByRole("heading", { name: "Catalog Management" }),
+    page.getByRole("heading", { name: "Systems", exact: true }),
   ).toBeVisible({ timeout: NAV });
-  await page.getByRole("tab", { name: "Groups" }).click();
+  await page.goto("/systems/groups");
 
   // Empty catalog shows "Add your first group"; otherwise "Add Group".
   const addFirst = page.getByRole("button", { name: "Add your first group" });
@@ -100,7 +100,7 @@ test("a system-creator team may also create & manage its own groups and environm
     await registerMember(memberPage);
 
     // Baseline: with no grant, the member cannot reach catalog management.
-    await memberPage.goto("/systems/config", { timeout: NAV });
+    await memberPage.goto("/systems?configure=1", { timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toBeVisible({
       timeout: NAV,
     });
@@ -164,9 +164,9 @@ test("a system-creator team may also create & manage its own groups and environm
 
     // --- MEMBER: the system-create grant unlocks group/env self-service ----
     // Catalog management is now reachable (was Access Denied above).
-    await memberPage.goto("/systems/config", { timeout: NAV });
+    await memberPage.goto("/systems?configure=1", { timeout: NAV });
     await expect(
-      memberPage.getByRole("heading", { name: "Catalog Management" }),
+      memberPage.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
     // Create a GROUP as the member (single-team owner auto-assigns on the
@@ -191,7 +191,7 @@ test("a system-creator team may also create & manage its own groups and environm
     ).toHaveCount(0);
 
     // Create an ENVIRONMENT as the member via the same sibling gate.
-    await memberPage.getByRole("tab", { name: "Environments" }).click();
+    await memberPage.goto("/systems/environments");
     const addEnvFirst = memberPage.getByRole("button", {
       name: "Add your first environment",
     });
