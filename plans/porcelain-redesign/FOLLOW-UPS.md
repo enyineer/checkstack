@@ -377,3 +377,11 @@ Other notes from the sweep:
 
 - `catalog-and-dashboards.md` still describes the old overview at length. Rewrite it, or merge it into the Home page.
 - `check:docs-ui-paths` does not read `legacy:` entries, and its route parser misses some mounts (it lists the auth routes as `/auth/access`, ignoring the `/settings` mount). So `navigation-changes.md` puts its URL maps in `text` blocks. Fix the checker.
+
+## Follow-up wave 1
+
+### /config fold and hub "View all" pre-filters (01f520118)
+- `?system=` is the canonical filter param. The hub emits it, and every index also accepts `?systemId=` as an alias (Health checks rewrites the alias onto its `system` facet).
+- `incidentRoutes.routes.config` is removed (BREAKING), and the incident palette commands now use `overview`.
+- Maintenance has no hub "View all" link, because it is a section of the Incidents tab.
+- Not checked in a browser: the "View all" chips and the `/health-checks?systemId=` rewrite.
