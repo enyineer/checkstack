@@ -9,9 +9,14 @@ import {
   Alert,
   LoadingSpinner,
   EmptyState,
+  KpiValue,
+  StatusBadge,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { NotificationApi } from "@checkstack/notification-common";
+import {
+  NotificationApi,
+  deliveryAttemptToKind,
+} from "@checkstack/notification-common";
 import type { DeliveryAttempt } from "@checkstack/notification-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { summarizeDeliveryAttempts } from "../components/notificationDisplay.logic";
@@ -36,22 +41,13 @@ const formatAttemptedAt = (raw: Date | string): string => {
   return d.toLocaleString();
 };
 
-const StatusBadge = ({ status }: { status: DeliveryAttempt["status"] }) => {
-  const isSuccess = status === "success";
-  // Colorblind-safe status triad, multi-encoded with a dot + text label.
-  const tone = isSuccess
-    ? "bg-status-ok/10 text-status-ok"
-    : "bg-status-down/10 text-status-down";
-  const dot = isSuccess ? "bg-status-ok" : "bg-status-down";
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}
-    >
-      <span className={`size-1.5 rounded-full ${dot}`} aria-hidden />
-      {isSuccess ? "Success" : "Failure"}
-    </span>
-  );
-};
+const AttemptStatus = ({ status }: { status: DeliveryAttempt["status"] }) => (
+  <StatusBadge
+    size="sm"
+    status={deliveryAttemptToKind({ status })}
+    label={status === "success" ? "Success" : "Failure"}
+  />
+);
 
 /**
  * Admin-only visibility surface for per-channel notification delivery
@@ -82,18 +78,8 @@ export const DeliveryAttemptsSection = () => {
       id: "attemptedAt",
       header: "Attempted at",
       sortValue: (attempt) => new Date(attempt.attemptedAt).getTime(),
-      cellClassName: "relative whitespace-nowrap",
-      cell: (attempt) => (
-        <>
-          {attempt.status !== "success" && (
-            <span
-              className="absolute inset-y-0 left-0 w-0.5 bg-status-down"
-              aria-hidden
-            />
-          )}
-          {formatAttemptedAt(attempt.attemptedAt)}
-        </>
-      ),
+      cellClassName: "whitespace-nowrap",
+      cell: (attempt) => formatAttemptedAt(attempt.attemptedAt),
     },
     {
       id: "strategy",
@@ -106,7 +92,7 @@ export const DeliveryAttemptsSection = () => {
       id: "status",
       header: "Status",
       sortValue: (attempt) => attempt.status,
-      cell: (attempt) => <StatusBadge status={attempt.status} />,
+      cell: (attempt) => <AttemptStatus status={attempt.status} />,
     },
     {
       id: "duration",
@@ -180,22 +166,16 @@ export const DeliveryAttemptsSection = () => {
         <>
           {/* Number-led summary: this page exists to surface failures, so
                 lead with the failure/success counts on the current page. */}
-          <div className="grid grid-cols-2 gap-3 rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] sm:max-w-md">
+          <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-[var(--d-pad)] sm:max-w-md">
             <div>
-              <p
-                className={cn(
-                  "text-3xl font-bold leading-none tabular-nums",
-                  failures > 0 ? "text-status-down" : "text-foreground",
-                )}
-              >
-                {failures}
-              </p>
+              <KpiValue
+                value={failures}
+                status={failures > 0 ? "down" : undefined}
+              />
               <p className="mt-1 text-xs text-muted-foreground">failures</p>
             </div>
             <div>
-              <p className="text-3xl font-bold leading-none tabular-nums text-foreground">
-                {successes}
-              </p>
+              <KpiValue value={successes} />
               <p className="mt-1 text-xs text-muted-foreground">successes</p>
             </div>
           </div>
@@ -214,20 +194,18 @@ export const DeliveryAttemptsSection = () => {
             renderMobileCard={(attempt) => {
               const isFailure = attempt.status !== "success";
               return (
-                <Card className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-                  <span
-                    className={cn(
-                      "absolute inset-y-0 left-0 w-1",
-                      isFailure ? "bg-status-down" : "bg-status-ok",
-                    )}
-                    aria-hidden
-                  />
-                  <div className="pl-2">
+                <Card
+                  className={cn(
+                    "relative overflow-hidden p-3",
+                    isFailure && "border-status-down",
+                  )}
+                >
+                  <div>
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-mono text-xs break-all">
                         {attempt.strategyQualifiedId}
                       </span>
-                      <StatusBadge status={attempt.status} />
+                      <AttemptStatus status={attempt.status} />
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">
                       {formatAttemptedAt(attempt.attemptedAt)} -{" "}
