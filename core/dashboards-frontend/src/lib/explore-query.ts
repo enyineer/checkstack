@@ -1,0 +1,118 @@
+import type {
+  DashboardDataSourceMetadata,
+  DashboardVisualizationMetadata,
+  ExploreQuerySeed,
+  Panel,
+} from "@checkstack/dashboards-common";
+
+/** Panel id of the single panel the ad-hoc query page edits. */
+export const EXPLORE_PANEL_ID = "explore";
+
+type DataSourceLike = Pick<
+  DashboardDataSourceMetadata,
+  "dataSourceId" | "produces" | "normalizeQuery" | "defaultQuery" | "label"
+>;
+type VisualizationLike = Pick<
+  DashboardVisualizationMetadata,
+  | "visualizationId"
+  | "accepts"
+  | "acceptsQueries"
+  | "chrome"
+  | "defaultOptions"
+  | "defaultSize"
+  | "order"
+>;
+
+/**
+ * The visualization a seeded query opens in: the log list for a log-lines
+ * query, otherwise the first (by order) query visualization that renders a
+ * frame kind the data source produces.
+ */
+export function pickVisualization({
+  dataSource,
+  query,
+  visualizations,
+}: {
+  dataSource: DataSourceLike;
+  query: Record<string, unknown>;
+  visualizations: readonly VisualizationLike[];
+}): VisualizationLike | undefined {
+  const candidates = visualizations
+    .filter((v) => v.acceptsQueries && v.chrome !== "none")
+    .toSorted((a, b) => (a.order ?? 100) - (b.order ?? 100));
+  if (query.mode === "events" || query.mode === "traces") {
+    const kind = query.mode === "events" ? "logs" : "table";
+    const exact = candidates.find((v) => v.accepts.includes(kind));
+    if (exact) return exact;
+  }
+  return (
+    candidates.find((v) =>
+      v.accepts.some((kind) => dataSource.produces.includes(kind)),
+    ) ?? candidates[0]
+  );
+}
+
+/**
+ * The single panel of the ad-hoc query page, built from a seed. The query is
+ * normalized by its own data source (untrusted URL input is reduced to the
+ * data source's schema with its defaults).
+ */
+export function seedPanel({
+  seed,
+  dataSource,
+  visualizations,
+}: {
+  seed: ExploreQuerySeed;
+  dataSource: DataSourceLike;
+  visualizations: readonly VisualizationLike[];
+}): Panel {
+  const query =
+    Object.keys(seed.query).length > 0
+      ? dataSource.normalizeQuery(seed.query)
+      : dataSource.defaultQuery({ systemId: seed.systemId ?? "" });
+  const visualization = pickVisualization({
+    dataSource,
+    query,
+    visualizations,
+  });
+  return {
+    id: EXPLORE_PANEL_ID,
+    type: visualization?.visualizationId ?? "dashboards.timeseries",
+    title: dataSource.label,
+    gridPos: {
+      x: 0,
+      y: 0,
+      w: visualization?.defaultSize.w ?? 12,
+      h: visualization?.defaultSize.h ?? 8,
+    },
+    queries: [
+      {
+        refId: "A",
+        dataSourceId: dataSource.dataSourceId,
+        query,
+        hidden: false,
+        ...(seed.systemId ? { systemId: seed.systemId } : {}),
+      },
+    ],
+    options: { ...visualization?.defaultOptions },
+  };
+}
+
+/** Whether the panel can be saved: every visible query names a system. */
+export function isSavablePanel({ panel }: { panel: Panel }): boolean {
+  return (
+    panel.queries.length > 0 &&
+    panel.queries.every((query) => query.hidden || Boolean(query.systemId))
+  );
+}
+
+/**
+ * The system a new dashboard holding this panel belongs to: the queries'
+ * common system when there is exactly one, else none (a global dashboard).
+ */
+export function panelSystemId({ panel }: { panel: Panel }): string | undefined {
+  const ids = new Set(
+    panel.queries.map((query) => query.systemId).filter(Boolean),
+  );
+  return ids.size === 1 ? [...ids][0] : undefined;
+}

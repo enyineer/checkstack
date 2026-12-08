@@ -1,6 +1,7 @@
 import {
   createFrontendPlugin,
   createSlotExtension,
+  IaLandingStatSlot,
 } from "@checkstack/frontend-api";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
 import { TraceCorrelationsSlot } from "@checkstack/tracestream-common";
@@ -43,6 +44,15 @@ export default createFrontendPlugin({
   // component is never rendered (metadata-only contribution).
   extensions: [
     // The Logs tab of Explore > Signals (multi-stream reads).
+    // "N log streams" on the Explore > Signals landing card.
+    createSlotExtension(IaLandingStatSlot, {
+      id: "logstream.signals-landing-stat",
+      metadata: { routeIds: ["telemetry.signals"] },
+      load: () =>
+        import("./components/signals/LogStreamsLandingStat").then((m) => ({
+          default: m.LogStreamsLandingStat,
+        })),
+    }),
     createSlotExtension(SignalsExplorerTabSlot, {
       id: "logstream.signals-tab",
       metadata: {

@@ -63,8 +63,10 @@ export interface DashboardViewProps {
    * `page`: the dashboard's own page (breadcrumbs, full chrome).
    * `home`: the start page (compact header, no breadcrumbs).
    * `public`: read-only, for visitors of a public dashboard.
+   * `kiosk`: wall mode (`?kiosk`): read-only, title only, no toolbar - the
+   *   time range and refresh come from the URL / global scope.
    */
-  variant: "page" | "home" | "public";
+  variant: "page" | "home" | "public" | "kiosk";
   canEdit: boolean;
   saving: boolean;
   /** Persist the draft; resolving leaves edit mode. */
@@ -97,7 +99,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const widgets = useDashboardWidgets();
   const time = useDashboardTime({ defaults: dashboard.settings });
   const fetching = useIsFetching() > 0;
-  const canEdit = canEditProp && variant !== "public";
+  const readOnly = variant === "public" || variant === "kiosk";
+  const canEdit = canEditProp && !readOnly;
 
   // Edit mode works on a draft copy; view mode renders the saved dashboard.
   const [draft, setDraft] = useState<Dashboard | null>(() =>
@@ -269,7 +272,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // row of time controls and one of edit actions instead of a ragged mix.
   // On the dashboard's own page the shell's top bar carries the time range
   // (route `scope.time`); home and public views keep their own controls.
-  const timeControls = variant !== "page" && (hasQueryPanels || editing) && (
+  const timeControls = variant !== "page" &&
+    variant !== "kiosk" &&
+    (hasQueryPanels || editing) && (
     <div className="flex items-center gap-2">
       <TimeRangePicker
         range={time.range}
@@ -351,7 +356,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const body = (
     <>
-      {variant !== "home" && current.tags.length > 0 && (
+      {variant !== "home" && variant !== "kiosk" && current.tags.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-1.5">
           {current.tags.map((tag) => (
             <Badge key={tag} variant="secondary">
@@ -517,6 +522,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       />
     </>
   );
+
+  if (variant === "kiosk") {
+    return (
+      <div className="space-y-3">
+        <h1 className="truncate text-xl font-bold text-foreground">
+          {current.title}
+        </h1>
+        {body}
+      </div>
+    );
+  }
 
   if (variant === "home") {
     return (

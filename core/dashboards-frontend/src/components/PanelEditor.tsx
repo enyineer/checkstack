@@ -119,13 +119,15 @@ const DataSourceSelect: React.FC<{
   </Select>
 );
 
-const QueryRow: React.FC<{
+/** One query of a panel: data source, system, the source's editor, legend. */
+export const QueryRow: React.FC<{
   query: PanelQuery;
   systemId: string | null;
   systems: ReadonlyArray<{ id: string; name: string }>;
   dataSources: ReadonlyMap<string, RegisteredDataSource>;
   onChange: (query: PanelQuery) => void;
-  onRemove: () => void;
+  /** Omit to hide the remove button (a single-query surface). */
+  onRemove?: () => void;
 }> = ({
   query,
   systemId: dashboardSystemId,
@@ -205,17 +207,19 @@ const QueryRow: React.FC<{
               )}
             </Button>
           </Tooltip>
-          <Tooltip content="Remove query">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
-              aria-label="Remove query"
-              onClick={onRemove}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </Tooltip>
+          {onRemove && (
+            <Tooltip content="Remove query">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                aria-label="Remove query"
+                onClick={onRemove}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </Tooltip>
+          )}
         </div>
       </div>
       {!collapsed && (

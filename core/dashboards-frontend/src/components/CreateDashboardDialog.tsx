@@ -12,6 +12,7 @@ import {
 import {
   DashboardVisibilitySchema,
   DashboardsApi,
+  type Panel,
   dashboardsAccess,
   dashboardsRoutes,
   type DashboardVisibility,
@@ -60,6 +61,13 @@ interface CreateDashboardDialogProps {
   systems: System[];
   /** Pre-select (and lock) the system, e.g. from a system page. */
   fixedSystemId?: string;
+  /**
+   * Create the dashboard WITH these panels instead of a template / import
+   * (e.g. "Save to dashboard" on the ad-hoc query page). Hides "Start from".
+   */
+  seedPanels?: Panel[];
+  /** Pre-select (not lock) the system. */
+  initialSystemId?: string;
 }
 
 export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
@@ -67,6 +75,8 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
   onOpenChange,
   systems,
   fixedSystemId,
+  seedPanels,
+  initialSystemId,
 }) => {
   const client = usePluginClient(DashboardsApi);
   const accessApi = useApi(accessApiRef);
@@ -85,7 +95,9 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
     keepIds: fixedSystemId ? [fixedSystemId] : undefined,
   });
 
-  const [systemId, setSystemId] = useState(fixedSystemId ?? "");
+  const [systemId, setSystemId] = useState(
+    fixedSystemId ?? initialSystemId ?? "",
+  );
   const isGlobal = systemId === GLOBAL_DASHBOARD;
   const [visibility, setVisibility] = useState<DashboardVisibility>("authenticated");
   const [title, setTitle] = useState("");
@@ -101,7 +113,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
   const effectiveTitle = title.trim() || (importResult?.ok ? importResult.value.title : "");
 
   const reset = () => {
-    setSystemId(fixedSystemId ?? "");
+    setSystemId(fixedSystemId ?? initialSystemId ?? "");
     setVisibility("authenticated");
     setTitle("");
     setTeamId(null);
@@ -132,12 +144,24 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
   const canSubmit =
     systemId !== "" &&
     effectiveTitle !== "" &&
-    (source.kind === "template" || importResult?.ok === true) &&
+    (seedPanels !== undefined ||
+      source.kind === "template" ||
+      importResult?.ok === true) &&
     !createMutation.isPending;
 
   const submit = () => {
     if (!canSubmit) return;
     const installed = new Set(dataSources.keys());
+    if (seedPanels) {
+      createMutation.mutate({
+        systemId: isGlobal ? undefined : systemId,
+        visibility,
+        title: effectiveTitle,
+        panels: seedPanels,
+        teamId: teamId ?? undefined,
+      });
+      return;
+    }
     if (source.kind === "import" && importResult?.ok) {
       const doc = importResult.value;
       createMutation.mutate({
@@ -255,6 +279,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
             onChange={(next) => setVisibility(DashboardVisibilitySchema.parse(next))}
           />
 
+          {!seedPanels && (
           <div className="grid gap-2">
             <Label>Start from</Label>
             <div className="grid gap-2 sm:grid-cols-3">
@@ -301,7 +326,9 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
             </div>
           </div>
 
-          {source.kind === "import" && (
+          )}
+
+          {!seedPanels && source.kind === "import" && (
             <div className="grid gap-2">
               <Textarea
                 rows={8}

@@ -1,6 +1,7 @@
 import {
   createFrontendPlugin,
   createSlotExtension,
+  IaLandingStatSlot,
 } from "@checkstack/frontend-api";
 import { Waypoints } from "lucide-react";
 import { LogEventDetailSlot } from "@checkstack/logstream-common";
@@ -46,6 +47,15 @@ export default createFrontendPlugin({
   // before querying and self-hides when the id resolves to no readable trace.
   extensions: [
     // The Traces tab of Explore > Signals (multi-stream reads).
+    // "N trace streams" on the Explore > Signals landing card.
+    createSlotExtension(IaLandingStatSlot, {
+      id: "tracestream.signals-landing-stat",
+      metadata: { routeIds: ["telemetry.signals"] },
+      load: () =>
+        import("./components/signals/TraceStreamsLandingStat").then((m) => ({
+          default: m.TraceStreamsLandingStat,
+        })),
+    }),
     createSlotExtension(SignalsExplorerTabSlot, {
       id: "tracestream.signals-tab",
       metadata: {

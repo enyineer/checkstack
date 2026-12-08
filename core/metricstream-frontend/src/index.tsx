@@ -1,6 +1,7 @@
 import {
   createFrontendPlugin,
   createSlotExtension,
+  IaLandingStatSlot,
 } from "@checkstack/frontend-api";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
 import {
@@ -42,6 +43,15 @@ export default createFrontendPlugin({
   // metadata; the component is never rendered (metadata-only contribution).
   extensions: [
     // The Metrics tab of Explore > Signals (multi-stream reads).
+    // "N metric streams" on the Explore > Signals landing card.
+    createSlotExtension(IaLandingStatSlot, {
+      id: "metricstream.signals-landing-stat",
+      metadata: { routeIds: ["telemetry.signals"] },
+      load: () =>
+        import("./components/signals/MetricStreamsLandingStat").then((m) => ({
+          default: m.MetricStreamsLandingStat,
+        })),
+    }),
     createSlotExtension(SignalsExplorerTabSlot, {
       id: "metricstream.signals-tab",
       metadata: {

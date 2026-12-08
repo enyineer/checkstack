@@ -1,7 +1,12 @@
 import React from "react";
 import { useNavigate, useParams } from "react-router";
 import { LayoutDashboard } from "lucide-react";
-import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  useApi,
+  useKioskMode,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
@@ -70,6 +75,8 @@ export const StoredDashboardView: React.FC<
 /** Route component: loads the dashboard (and its system's name). */
 export const DashboardPage: React.FC = () => {
   const { dashboardId = "" } = useParams();
+  // Wall mode (`?kiosk`, the route declares `kiosk: true`): read-only view.
+  const kiosk = useKioskMode();
   const navigate = useNavigate();
   const client = usePluginClient(DashboardsApi);
   const catalogClient = usePluginClient(CatalogApi);
@@ -110,7 +117,7 @@ export const DashboardPage: React.FC = () => {
       key={dashboard.id}
       dashboard={dashboard}
       systemName={system?.name}
-      variant="page"
+      variant={kiosk.active ? "kiosk" : "page"}
       onDeleted={() => navigate(resolveRoute(dashboardsRoutes.routes.list, {}))}
     />
   );
