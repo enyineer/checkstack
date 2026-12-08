@@ -208,6 +208,15 @@ async function checkStory({
     // does not read mid-animation colours or a half-rendered editor.
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(settleMs);
+    // Entry transitions (fades, gauge sweeps, counters) change colours while
+    // they run, and axe would read the blended mid-animation value. Wait for
+    // every running animation and transition to finish first.
+    await page.evaluate(async () => {
+      const finished = Promise.all(
+        document.getAnimations().map((animation) => animation.finished.catch(() => {})),
+      );
+      await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 3000))]);
+    });
     const axe = await new AxeBuilder({ page })
       .include("#storybook-root")
       .withTags(AXE_WCAG_TAGS)

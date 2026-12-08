@@ -120,6 +120,10 @@ const { theme, resolvedTheme, setTheme } = useTheme();
 
 The **Foundations** page in the `@checkstack/ui` Storybook shows the tokens as live swatches in both themes: surfaces, ink and text, borders, status colours, the type scale, radii, spacing and the focus ring. Check it before adding a new colour or size.
 
+## Accessibility baseline in Storybook
+
+`bun run storybook:test` (in `core/ui`) runs axe on every story in both themes and compares the result with `core/ui/.storybook/a11y-baseline.json`. The runner waits for running animations and transitions to finish before it measures, so a colour that is only wrong mid-fade is not reported. The Porcelain text tokens already meet 4.5:1 on every surface, so a contrast failure usually means a component uses a graphic status token for words (use the `-text` variant) or paints a tinted background. No token value changed for this baseline cleanup; `AccessDenied` now renders as a plain card (ink title, muted message, `status-down` glyph) instead of a tinted destructive card. The baseline only shrinks: a story that becomes clean must be removed from it, or CI fails on the stale entry.
+
 ## Tabs as links
 
 A `TabItem` with an `href` renders as `<a role="tab">`, so the tab can be deep-linked and opened in a new tab. A plain left click still calls `onTabChange` (navigation is suppressed so you can route client-side); modified clicks go to the browser. Arrow keys, Home and End keep working.
@@ -137,7 +141,7 @@ A `TabItem` with an `href` renders as `<a role="tab">`, so the tab can be deep-l
 
 ## Relative time
 
-Use `formatRelativeTime` (date-fns wording, "5 minutes ago") for static text and `formatCompactAgo({ from, now })` ("8s ago") for labels that tick on a shared `useNow` clock. `FreshnessIndicator` uses the compact helper; the old `formatAgo` export is a deprecated alias.
+Use `formatRelativeTime` (date-fns wording, "5 minutes ago") for static text and `formatCompactAgo({ from, now })` ("8s ago") for labels that tick on a shared `useNow` clock. `FreshnessIndicator` uses the compact helper.
 
 ## Visual rules
 

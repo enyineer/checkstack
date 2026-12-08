@@ -1,8 +1,5 @@
 import { formatCompactAgo } from "../../formatting/relativeTime";
 
-/** @deprecated Use `formatCompactAgo` (shared formatting helper). */
-export { formatCompactAgo as formatAgo } from "../../formatting/relativeTime";
-
 export type FreshnessMode = "live" | "paused" | "stale";
 
 function formatClock(date: Date): string {

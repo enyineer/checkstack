@@ -5,28 +5,13 @@
       "button-name"
     ],
     "charts-chartcard--wide-actions-wrap:dark": [
-      "button-name",
-      "color-contrast"
-    ],
-    "charts-radialgauge--hero-above-target": [
-      "color-contrast"
-    ],
-    "charts-radialgauge--hero-degraded": [
-      "color-contrast"
-    ],
-    "charts-radialgauge--hero-vs-quiet": [
-      "color-contrast"
-    ],
-    "charts-radialgauge--light-and-dark": [
-      "color-contrast"
+      "button-name"
     ],
     "charts-tracewaterfall--selectable": [
-      "color-contrast",
       "nested-interactive",
       "target-size"
     ],
     "charts-tracewaterfall--selectable:dark": [
-      "color-contrast",
       "nested-interactive",
       "target-size"
     ],
@@ -54,8 +39,7 @@
       "aria-valid-attr-value"
     ],
     "components-data-datatable--standalone-filter-bar:dark": [
-      "aria-valid-attr-value",
-      "color-contrast"
+      "aria-valid-attr-value"
     ],
     "components-data-paginatedlist--default": [
       "button-name"
@@ -63,29 +47,11 @@
     "components-data-paginatedlist--default:dark": [
       "button-name"
     ],
-    "components-display-animatednumber--uptime": [
-      "color-contrast"
-    ],
     "components-display-markdown--sanitizes-unsafe-html": [
       "image-alt"
     ],
     "components-display-markdown--sanitizes-unsafe-html:dark": [
       "image-alt"
-    ],
-    "components-feedback-accessdenied--custom-message": [
-      "color-contrast"
-    ],
-    "components-feedback-accessdenied--default": [
-      "color-contrast"
-    ],
-    "components-feedback-accessgate--show-denied": [
-      "color-contrast"
-    ],
-    "components-feedback-status-empty--health-badges": [
-      "color-contrast"
-    ],
-    "components-feedback-status-empty--health-badges:dark": [
-      "color-contrast"
     ],
     "components-forms-dynamicform--from-schema": [
       "button-name",
@@ -105,8 +71,7 @@
       "button-name"
     ],
     "components-forms-strategyconfigcard--default:dark": [
-      "button-name",
-      "color-contrast"
+      "button-name"
     ],
     "components-inputs-codeeditor--shell": [
       "color-contrast"
@@ -165,12 +130,10 @@
       "button-name"
     ],
     "components-inputs-secretenveditor--unknown-secret": [
-      "button-name",
-      "color-contrast"
+      "button-name"
     ],
     "components-inputs-secretenveditor--unknown-secret:dark": [
-      "button-name",
-      "color-contrast"
+      "button-name"
     ],
     "components-inputs-secretenveditor--with-values": [
       "button-name"
@@ -200,8 +163,7 @@
       "aria-valid-attr-value"
     ],
     "components-navigation-tabs--basic:dark": [
-      "aria-valid-attr-value",
-      "color-contrast"
+      "aria-valid-attr-value"
     ],
     "components-overlays-menu-dropdown-items--items": [
       "aria-required-parent"
