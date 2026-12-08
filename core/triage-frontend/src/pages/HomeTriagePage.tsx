@@ -5,6 +5,7 @@ import {
   accessApiRef,
   useApi,
   useGlobalScope,
+  useKioskMode,
   usePluginClient,
   type HomeViewSlot,
   type SlotContext,
@@ -34,6 +35,7 @@ import {
 import { scopeOptions, scopeSuffix } from "../logic/scope.logic";
 import { MyTasksPanel } from "../components/MyTasksPanel";
 import { TriageGroupCard } from "../components/TriageGroupCard";
+import { SignedInWall } from "../components/SignedInWall";
 
 /** The Systems area (an IA constant: triage imports no catalog package). */
 const SYSTEMS_HREF = iaNodeLanding(IaNodes.systems);
@@ -96,11 +98,22 @@ const AllHealthy: React.FC<{
 };
 
 /**
- * Home's default view: the triage queue. Current problems grouped by system,
- * worst first, in the chosen scope (Starred / My teams / All) and the top
- * bar's environment. Live via `TRIAGE_ISSUES_CHANGED`.
+ * Home's default view: the triage queue, or the wall screen in kiosk mode
+ * (`/?kiosk`, PLAN.md P5g).
  */
-export const HomeTriagePage: React.FC<SlotContext<typeof HomeViewSlot>> = ({
+export const HomeTriagePage: React.FC<SlotContext<typeof HomeViewSlot>> = (
+  props,
+) => {
+  const kiosk = useKioskMode();
+  return kiosk.active ? <SignedInWall /> : <HomeTriageQueue {...props} />;
+};
+
+/**
+ * The triage queue. Current problems grouped by system, worst first, in the
+ * chosen scope (Starred / My teams / All) and the top bar's environment. Live
+ * via `TRIAGE_ISSUES_CHANGED`.
+ */
+const HomeTriageQueue: React.FC<SlotContext<typeof HomeViewSlot>> = ({
   viewSwitch,
 }) => {
   const accessApi = useApi(accessApiRef);

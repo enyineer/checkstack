@@ -1,3 +1,4 @@
+import type { HeartbeatReader } from "./heartbeat";
 import { implement, ORPCError } from "@orpc/server";
 import {
   autoAuthMiddleware,
@@ -72,8 +73,11 @@ import type { SystemHealthStatusResponse } from "@checkstack/healthcheck-common"
  * Auth and access rules are automatically enforced via autoAuthMiddleware
  * based on the contract's meta.userType and meta.access.
  */
+
 export const createHealthCheckRouter = (opts: {
   database: SafeDatabase<typeof schema>;
+  /** Bulk heartbeat reads (shared-cache backed). Optional so tests can omit it. */
+  heartbeatReader?: HeartbeatReader;
   registry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
   gitOpsClient: InferClient<typeof GitOpsApi>;
@@ -1072,6 +1076,14 @@ export const createHealthCheckRouter = (opts: {
         // (but non-identical) system sets share cache entries.
         const statuses = await cache.readBulk(input.systemIds);
         return { statuses: await foldIncidentOverrides(statuses) };
+      },
+    ),
+
+    getBulkSystemHeartbeat: os.getBulkSystemHeartbeat.handler(
+      async ({ input }) => {
+        const reader = opts.heartbeatReader;
+        if (!reader) return { heartbeats: {} };
+        return { heartbeats: await reader.read(input) };
       },
     ),
 

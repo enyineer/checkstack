@@ -6,19 +6,52 @@ import {
   createSlotExtension,
 } from "@checkstack/frontend-api";
 import { IaNodes } from "@checkstack/common";
-import { pluginMetadata } from "@checkstack/triage-common";
+import { Tv } from "lucide-react";
+import {
+  pluginMetadata,
+  triageAccess,
+  triageRoutes,
+  wallLinksSettingsPage,
+} from "@checkstack/triage-common";
 
 /**
  * Home (`/`): the triage queue, the Home sidebar badge and the live favicon.
  * Triage is a platform plugin: everything it shows comes from
  * `triage.getIssues` / `getIssueCount` / `getMyTasks`, which domain plugins
- * feed on the backend. No routes of its own: the shell renders Home's views
- * from `HomeViewSlot`. Live updates come from the plugin's own
+ * feed on the backend. The shell renders Home's views from `HomeViewSlot`;
+ * triage's own routes are the wall-link pages (Settings > Organization > Wall
+ * links, and the anonymous wall a link opens). Live updates come from the plugin's own
  * `TRIAGE_ISSUES_CHANGED` signal (auto-invalidates `[[triage]]` queries).
  */
 export const triagePlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [],
+  routes: [
+    {
+      route: triageRoutes.routes.wallLinks,
+      load: () =>
+        import("./pages/WallLinksSettingsPage").then((m) => ({
+          default: m.WallLinksSettingsPage,
+        })),
+      title: "Wall links",
+      accessRule: triageAccess.wallLinks,
+      nav: { icon: Tv },
+    },
+    {
+      // PUBLIC: no access rule, no chrome. The page calls only
+      // `getWallLinkSnapshot`, whose trusted reader returns the public-safe
+      // wall DTO for the link's frozen scope.
+      route: triageRoutes.routes.wall,
+      load: () =>
+        import("./pages/PublicWallPage").then((m) => ({
+          default: m.PublicWallPage,
+        })),
+      title: "Wall",
+      chrome: "none",
+    },
+  ],
+  settings: {
+    pages: [{ descriptor: wallLinksSettingsPage, sectionLayout: "stack" }],
+  },
   extensions: [
     createSlotExtension(HomeViewSlot, {
       id: "triage.home-view",

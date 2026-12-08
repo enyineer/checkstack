@@ -271,6 +271,14 @@ export const healthCheckRuns = pgTable(
       t.environmentId,
       t.timestamp,
     ),
+    // Bulk heartbeat (getBulkSystemHeartbeat): WHERE system_id IN (...) AND
+    // timestamp in a window, across every check. The two indexes above lead
+    // with (system_id, configuration_id), so a cross-check window read would
+    // scan each system's whole history without this one.
+    systemTimeIdx: index("health_check_runs_system_time_idx").on(
+      t.systemId,
+      t.timestamp,
+    ),
   }),
 );
 

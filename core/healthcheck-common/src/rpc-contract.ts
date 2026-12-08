@@ -25,6 +25,10 @@ import {
   RunStatsSchema,
   NotificationPolicySchema,
 } from "./schemas";
+import {
+  GetBulkSystemHeartbeatInputSchema,
+  GetBulkSystemHeartbeatOutputSchema,
+} from "./heartbeat";
 
 // --- Response Schemas for Evaluated Status ---
 
@@ -1177,6 +1181,22 @@ export const healthCheckContract = {
         statuses: z.record(z.string(), SystemHealthStatusResponseSchema),
       }),
     ),
+
+  getBulkSystemHeartbeat: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get a compact status strip per system over a time window: the window split into equal buckets, each the worst health-check run status in it (healthy, degraded, unhealthy or no_data). Use it to see when systems were down over the last hours or days. Resolve system ids with {{tool:catalog.listSystems}}.",
+    },
+    operationType: "query",
+    userType: "public",
+    access: [healthCheckAccess.status],
+    // Post-filtered per system id like the other bulk status reads.
+    instanceAccess: { recordKey: "heartbeats" },
+  })
+    .route({ method: "POST" })
+    .input(GetBulkSystemHeartbeatInputSchema)
+    .output(GetBulkSystemHeartbeatOutputSchema),
 
   getBulkSystemHealthMatrix: proc({
     ai: {

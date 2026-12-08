@@ -29,8 +29,10 @@ import {
   createTriageChangeNotifier,
   triageIssuesExtensionPoint,
   triageTasksExtensionPoint,
+  triageTimelineExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend";
+import { createMaintenanceTimelineProvider } from "./triage-timeline";
 import { buildMaintenanceAiTools } from "./ai/register-ai-tools";
 import {
   automationActionExtensionPoint,
@@ -267,6 +269,11 @@ export default createBackendPlugin({
             service: maintenanceService,
             notifier: triageNotifier,
           }),
+          pluginMetadata,
+        );
+        // The wall screen: hatched buckets and "Maintenance in 2 h".
+        env.getExtensionPoint(triageTimelineExtensionPoint).contribute(
+          createMaintenanceTimelineProvider({ service: maintenanceService }),
           pluginMetadata,
         );
         // "My tasks": windows starting within 24 h, for their managers.

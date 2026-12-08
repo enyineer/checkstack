@@ -1,10 +1,14 @@
 import {
   index,
+  integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
   timestamp,
+  uuid,
 } from "drizzle-orm/pg-core";
+import type { WallLinkScope } from "@checkstack/triage-common";
 
 /**
  * Shared, per-system acknowledgement (PLAN.md M9). UI-only: it changes no
@@ -40,5 +44,43 @@ export const triageSnoozes = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.userId, t.systemId] }),
     untilIdx: index("triage_snoozes_until_idx").on(t.until),
+  }),
+);
+
+/**
+ * Wall links (04 K3): revocable, read-only, anonymous kiosk URLs for Home.
+ * Only a SHA-256 hash of the secret is stored. The scope is FROZEN at
+ * creation (bounded by what the creator could see then).
+ *
+ * The read rate limit is a fixed one-minute window counted ON THE ROW
+ * (`rate_window_start`, `rate_window_count`) with one atomic UPDATE per read,
+ * so the limit holds across every pod (state-and-scale: never pod-local), and
+ * the same statement records `last_used_at`.
+ */
+export const triageWallLinks = pgTable(
+  "triage_wall_links",
+  {
+    id: uuid("id").primaryKey(),
+    name: text("name").notNull(),
+    /** Display prefix (`ckwall_` + the first characters of the id). */
+    prefix: text("prefix").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    view: text("view").notNull().default("home"),
+    scope: jsonb("scope").$type<WallLinkScope>().notNull(),
+    environmentId: text("environment_id"),
+    createdByUserId: text("created_by_user_id").notNull(),
+    /** Display name snapshot, so the list needs no user lookup. */
+    createdByName: text("created_by_name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    rateWindowStart: timestamp("rate_window_start", { withTimezone: true }),
+    rateWindowCount: integer("rate_window_count").notNull().default(0),
+  },
+  (t) => ({
+    creatorIdx: index("triage_wall_links_creator_idx").on(t.createdByUserId),
   }),
 );

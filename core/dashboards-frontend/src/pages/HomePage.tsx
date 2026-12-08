@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import {
   accessApiRef,
   useApi,
+  useKioskMode,
   usePluginClient,
   type HomeViewSlot,
   type SlotContext,
@@ -40,7 +41,8 @@ const DefaultHome: React.FC<{
   dashboard: Dashboard;
   canManageHome: boolean;
   viewSwitch: React.ReactNode;
-}> = ({ dashboard, canManageHome, viewSwitch }) => {
+  kiosk: boolean;
+}> = ({ dashboard, canManageHome, viewSwitch, kiosk }) => {
   const client = usePluginClient(DashboardsApi);
   const toast = useToast();
   const createMutation = client.createDashboard.useMutation({
@@ -65,9 +67,9 @@ const DefaultHome: React.FC<{
   return (
     <DashboardView
       dashboard={dashboard}
-      variant="home"
+      variant={kiosk ? "kiosk" : "home"}
       titleBadge={<SourceBadge source="default" />}
-      canEdit={canManageHome}
+      canEdit={canManageHome && !kiosk}
       saving={createMutation.isPending || setGlobal.isPending}
       onSave={save}
       extraActions={
@@ -94,6 +96,8 @@ export const HomePage: React.FC<SlotContext<typeof HomeViewSlot>> = ({
   // everyone's home - both need the global manage rule.
   const { allowed: canManageHome } = accessApi.useAccess(dashboardsAccess.dashboard.manage);
   const widgets = useDashboardWidgets();
+  // Wall mode (`/?kiosk&view=dashboard`): the read-only kiosk layout.
+  const kiosk = useKioskMode();
 
   // gcTime 0: a customize draft seeds from this query; never serve a stale copy.
   const { data: home, isLoading } = client.getHomeDashboard.useQuery({}, { enabled: canRead, gcTime: 0 });
@@ -117,7 +121,7 @@ export const HomePage: React.FC<SlotContext<typeof HomeViewSlot>> = ({
       <StoredDashboardView
         key={home.dashboard.id}
         dashboard={home.dashboard}
-        variant="home"
+        variant={kiosk.active ? "kiosk" : "home"}
         titleBadge={<SourceBadge source={home.source} />}
         leadingActions={viewSwitch}
       />
@@ -129,6 +133,7 @@ export const HomePage: React.FC<SlotContext<typeof HomeViewSlot>> = ({
       dashboard={defaultHome}
       canManageHome={canManageHome && canRead}
       viewSwitch={viewSwitch}
+      kiosk={kiosk.active}
     />
   );
 };

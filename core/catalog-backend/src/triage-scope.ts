@@ -100,6 +100,36 @@ export function createTriageSystemDirectory({
   reader: TriageSystemReader;
   authClient: TriageAuthClient;
 }): TriageSystemDirectory {
+  /**
+   * Every system the principal can read: all for a service, the RPC
+   * middleware's own engine (private systems, team grants) for a user or
+   * application, `null` for anyone else.
+   */
+  const listReadableSystemIds = async ({
+    principal,
+  }: {
+    principal: AuthUser;
+  }): Promise<string[] | null> => {
+    const allIds = await reader.listAllSystemIds();
+    if (principal.type === "service") return allIds;
+    if (principal.type !== "user" && principal.type !== "application") {
+      return null;
+    }
+    if (allIds.length === 0) return [];
+    const hasGlobalAccess = isAccessRuleSatisfied(
+      principalGrantedRuleIds(principal),
+      catalogAccess.system.read,
+    );
+    return authClient.listAccessibleObjectIds({
+      userId: principal.id,
+      userType: principal.type,
+      objectType: SYSTEM_OBJECT_TYPE,
+      objectIds: allIds,
+      action: "read",
+      hasGlobalAccess,
+    });
+  };
+
   return {
     describeSystems: async ({ systemIds }) => {
       if (systemIds.length === 0) return [];
@@ -125,27 +155,19 @@ export function createTriageSystemDirectory({
       );
     },
     countReadableSystems: async ({ principal }) => {
-      const allIds = await reader.listAllSystemIds();
-      if (principal.type === "service") return allIds.length;
-      if (principal.type !== "user" && principal.type !== "application") {
-        return null;
-      }
-      const hasGlobalAccess = isAccessRuleSatisfied(
-        principalGrantedRuleIds(principal),
-        catalogAccess.system.read,
-      );
-      if (allIds.length === 0) return 0;
-      // Same engine the RPC middleware uses: honours private systems and
-      // team grants, so the count matches what the principal can open.
-      const readable = await authClient.listAccessibleObjectIds({
-        userId: principal.id,
-        userType: principal.type,
+      const readable = await listReadableSystemIds({ principal });
+      return readable === null ? null : readable.length;
+    },
+    listReadableSystemIds,
+    listSystemIdsForTeams: async ({ teamIds }) => {
+      if (teamIds.length === 0) return [];
+      // The same owner/editor relation the "My teams" scope reads.
+      const { objectIds } = await authClient.listObjectsForTeams({
         objectType: SYSTEM_OBJECT_TYPE,
-        objectIds: allIds,
-        action: "read",
-        hasGlobalAccess,
+        teamIds,
+        relations: ["owner", "editor"],
       });
-      return readable.length;
+      return objectIds;
     },
   };
 }

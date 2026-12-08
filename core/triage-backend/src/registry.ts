@@ -5,6 +5,7 @@ import type {
   TriageScopeProvider,
   TriageSystemDirectory,
   TriageTaskSource,
+  TriageTimelineProvider,
 } from "./extension-points";
 import type { LegacySystemSignalsContributor } from "./legacy";
 
@@ -21,11 +22,13 @@ export interface TriageRegistry {
   readonly scopes: ReadonlyMap<TriageScopeName, TriageScopeProvider>;
   readonly directory: TriageSystemDirectory | undefined;
   readonly tasks: readonly TriageTaskSource[];
+  readonly timelines: readonly TriageTimelineProvider[];
   addSource(source: TriageIssueSource, meta: PluginMetadata): void;
   addLegacy(contributor: LegacySystemSignalsContributor): void;
   addScope(provider: TriageScopeProvider, meta: PluginMetadata): void;
   setDirectory(directory: TriageSystemDirectory, meta: PluginMetadata): void;
   addTaskSource(source: TriageTaskSource, meta: PluginMetadata): void;
+  addTimeline(provider: TriageTimelineProvider, meta: PluginMetadata): void;
 }
 
 export function createTriageRegistry(): TriageRegistry {
@@ -33,6 +36,7 @@ export function createTriageRegistry(): TriageRegistry {
   const legacy: LegacySystemSignalsContributor[] = [];
   const scopes = new Map<TriageScopeName, TriageScopeProvider>();
   const tasks: TriageTaskSource[] = [];
+  const timelines: TriageTimelineProvider[] = [];
   let directory: TriageSystemDirectory | undefined;
 
   const assertUniqueSource = (sourceId: string, pluginId: string) => {
@@ -61,6 +65,9 @@ export function createTriageRegistry(): TriageRegistry {
     },
     get tasks() {
       return tasks;
+    },
+    get timelines() {
+      return timelines;
     },
     addSource(source, meta) {
       assertUniqueSource(source.sourceId, meta.pluginId);
@@ -96,6 +103,14 @@ export function createTriageRegistry(): TriageRegistry {
         );
       }
       tasks.push(source);
+    },
+    addTimeline(provider, meta) {
+      if (timelines.some((t) => t.sourceId === provider.sourceId)) {
+        throw new Error(
+          `[triage] timeline "${provider.sourceId}" (from ${meta.pluginId}) is already registered`,
+        );
+      }
+      timelines.push(provider);
     },
   };
 }

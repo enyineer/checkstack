@@ -1,5 +1,9 @@
 import { createExtensionPoint, type AuthUser } from "@checkstack/backend-api";
-import type { AccessRule, PluginMetadata } from "@checkstack/common";
+import type {
+  AccessRule,
+  PluginMetadata,
+  StatusKind,
+} from "@checkstack/common";
 import type {
   TriageIssueDraft,
   TriageIssueKind,
@@ -92,6 +96,15 @@ export interface TriageSystemDirectory {
   }): Promise<TriageSystemDescription[]>;
   /** How many systems the principal can read (for the "N systems are up" line). */
   countReadableSystems?(args: { principal: AuthUser }): Promise<number | null>;
+  /**
+   * Ids of every system the principal can read (the wall's "All" scope and the
+   * wall-link create gate), or `null` when the principal cannot read systems.
+   */
+  listReadableSystemIds?(args: {
+    principal: AuthUser;
+  }): Promise<string[] | null>;
+  /** Systems the given teams own or edit (a wall link's frozen team scope). */
+  listSystemIdsForTeams?(args: { teamIds: string[] }): Promise<string[]>;
 }
 
 export interface TriageScopeExtensionPoint {
@@ -107,6 +120,56 @@ export interface TriageScopeExtensionPoint {
 
 export const triageScopeExtensionPoint =
   createExtensionPoint<TriageScopeExtensionPoint>("triage.scopeExtensionPoint");
+
+// ─── Wall timelines ──────────────────────────────────────────────────────────
+
+/** The time window of a wall's heartbeat strips. */
+export interface TriageTimelineWindow {
+  from: Date;
+  to: Date;
+  buckets: number;
+}
+
+/** One system's strip from one provider. */
+export interface TriageTimeline {
+  /** Exactly `window.buckets` entries, oldest first; `null` = nothing known. */
+  buckets: Array<StatusKind | null>;
+  /** Start of the next maintenance within a day (ISO), if the provider knows one. */
+  nextMaintenanceAt?: string | null;
+}
+
+/**
+ * A contributor of per-system status strips for the wall screen (health
+ * checks contribute run history, maintenance contributes its windows).
+ * Registered by the OWNING domain plugin; triage merges the strips (a
+ * maintenance bucket wins, otherwise the worst status) and gates each provider
+ * per principal on `accessRule` exactly like an issue source.
+ */
+export interface TriageTimelineProvider {
+  sourceId: string;
+  accessRule: AccessRule;
+  /** Team-scoped type the gate checks system ids against (default: from `accessRule`). */
+  resourceType?: string;
+  /** Read strips for `systemIds` (already gated) from shared, durable storage. */
+  readTimelines(args: {
+    systemIds: string[];
+    window: TriageTimelineWindow;
+    environmentId: string | null;
+    now: Date;
+  }): Promise<Record<string, TriageTimeline>>;
+}
+
+export interface TriageTimelineExtensionPoint {
+  contribute(
+    provider: TriageTimelineProvider,
+    pluginMetadata: PluginMetadata,
+  ): void;
+}
+
+export const triageTimelineExtensionPoint =
+  createExtensionPoint<TriageTimelineExtensionPoint>(
+    "triage.timelineExtensionPoint",
+  );
 
 // ─── My tasks ────────────────────────────────────────────────────────────────
 
