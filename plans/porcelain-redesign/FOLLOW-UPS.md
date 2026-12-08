@@ -493,3 +493,9 @@ Not done or at risk:
   - the `navigation.spec.ts` user-menu test now asserts the real dialog and its items.
 - The scaffold pins `@checkstack/eslint-plugin@^0.1.0`, which is unpublished until this release ships. A freshly scaffolded workspace cannot `bun install` until then.
 - "A legacy URL shows Not found while plugins load" could not be reproduced in the code. One possible case remains: a URL for a plugin installed after startup. Needs a browser check.
+
+### E2E (9f00bedf3)
+- The full suite is green locally on c3410d122: 215 passed, 0 failed, 0 flaky. Only specs changed (strict-mode duplicates and sentence-case labels); no product bugs were found.
+- The e2e agent ran on c3410d122, before the db09560fe shell merge. The `navigation.spec.ts` user-menu changes have not been run; CI runs them.
+- `/settings/satellites` shows "Create satellite" twice when empty (header action and empty-state call to action). Decide whether the header action should hide while the list is empty.
+- Running e2e locally needs `core/frontend/dist`, `docs/dist` and `bun run build:public-remotes` first; CI builds them in `e2e_build`.
