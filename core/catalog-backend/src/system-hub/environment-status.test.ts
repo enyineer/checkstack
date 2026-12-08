@@ -73,8 +73,10 @@ describe("applyStatusSource environment statuses", () => {
   });
 
   it("a neutral issue (minor incident) changes nothing", () => {
+    // A neutral issue never raises the system's own status either
+    // (`resolveSystemStatus`), so the owner reports "up" here.
     const situation = situationFor({
-      status: "degraded",
+      status: "up",
       scopedStatuses: [{ environmentId: null, status: null }],
     });
     expect(situation.environments.map((e) => e.status)).toEqual(["up", "up"]);
