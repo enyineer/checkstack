@@ -4,6 +4,7 @@ import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   IncidentApi,
   incidentAccess,
+  incidentSeverityLabel,
   pluginMetadata,
 } from "@checkstack/incident-common";
 import type { AiProposalPreview } from "@checkstack/ai-common";
@@ -52,7 +53,7 @@ export function createIncidentDeleteTool(): RegisteredAiTool<
       );
     }
     return {
-      summary: `Delete incident "${incident.title}" (severity ${incident.severity}). This is permanent and also removes its updates, links, and system associations.`,
+      summary: `Delete incident "${incident.title}" (severity ${incidentSeverityLabel({ severity: incident.severity })}). This is permanent and also removes its updates, links, and system associations.`,
       payload: { id: input.id },
     };
   };

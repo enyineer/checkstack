@@ -3,6 +3,7 @@ import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   IncidentApi,
   incidentAccess,
+  incidentSeverityLabel,
   pluginMetadata,
   UpdateIncidentInputSchema,
   type UpdateIncidentInput,
@@ -69,7 +70,7 @@ export function createIncidentUpdateTool(): RegisteredAiTool<
     };
     const diff = computeFieldDiff({ before, after });
     return {
-      summary: `Update incident "${after.title}" (severity ${after.severity}, ${after.systemIds.length} system(s)).`,
+      summary: `Update incident "${after.title}" (severity ${incidentSeverityLabel({ severity: after.severity })}, ${after.systemIds.length} system(s)).`,
       payload: input,
       diff,
     };
@@ -78,7 +79,7 @@ export function createIncidentUpdateTool(): RegisteredAiTool<
   return {
     name: "incident.update",
     description:
-      "Update an existing incident by id with the provided fields (title, description, severity, suppressNotifications, systemIds). Only provided fields change. Find the id with the incident read tools first.",
+      "Update an existing incident by id with the provided fields (title, description, severity - stored as minor/major/critical, where minor is shown as 'Informational' - suppressNotifications, systemIds). Only provided fields change. Find the id with the incident read tools first.",
     effect: "mutate",
     input: UpdateIncidentInputSchema,
     requiredAccessRules: [

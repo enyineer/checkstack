@@ -148,7 +148,7 @@ export const PublicIncidentDetailView: React.FC<{
           size="sm"
           className="capitalize"
         >
-          {data.severity}
+          {data.severityLabel ?? data.severity}
         </StatusPill>
         {/* The lifecycle status, COLOURED by its status (was a neutral grey
             pill) so a reader can see the incident's current stage at a glance. */}

@@ -126,6 +126,18 @@ return (
 );
 ```
 
+A list page that shows the same create action in its header and in its empty state passes `emptyStateOwnsActions` while the list is empty. The layout then hides the header actions, so "Create satellite" appears once; they return as soon as the list has a row:
+
+```tsx
+<SettingsPageLayout
+  title="Satellites"
+  actions={createAction}
+  emptyStateOwnsActions={!isLoading && !isError && satellites.length === 0}
+>
+  {satellites.length === 0 ? <EmptyState actions={createAction} /> : <DataTable />}
+</SettingsPageLayout>
+```
+
 `useSettingsPage()` returns the resolved view (visible sections, the active section and each section's `href`) when a page needs more than a yes/no per section.
 
 A page may own sub-routes below its path that are not sections, such as `/settings/plugins/install` or `/settings/integrations/<provider>`. On a sub-route the view's `subRoute` flag is set, and `SettingsPageLayout` shows the `title` and `description` you pass instead of the page's, so the sub-page does not read as its parent:

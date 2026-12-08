@@ -19,6 +19,13 @@ export interface SettingsPageLayoutProps {
   description?: string;
   /** The page's ONE filled primary action (plus secondary outline buttons). */
   actions?: React.ReactNode;
+  /**
+   * Set while the page shows an `EmptyState` whose call to action is the same
+   * as the header's primary action (an empty list). The header actions are then
+   * not rendered, so "Create x" appears ONCE; they return as soon as the list
+   * has a row. Pass `list.length === 0` (and not loading / not errored).
+   */
+  emptyStateOwnsActions?: boolean;
   loading?: boolean;
   allowed?: boolean;
   children: React.ReactNode;
@@ -35,6 +42,7 @@ export function SettingsPageLayout({
   title,
   description,
   actions,
+  emptyStateOwnsActions = false,
   loading,
   allowed,
   children,
@@ -56,7 +64,7 @@ export function SettingsPageLayout({
     <PageLayout
       title={pageTitle}
       subtitle={subtitle}
-      actions={actions}
+      actions={emptyStateOwnsActions ? undefined : actions}
       loading={loading}
       allowed={allowed}
       maxWidth="full"

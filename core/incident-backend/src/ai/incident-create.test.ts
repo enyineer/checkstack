@@ -48,6 +48,19 @@ describe("incident.create tool", () => {
     expect(preview.payload).toEqual(input);
   });
 
+  test("dryRun presents a minor incident as Informational but keeps the stored value", async () => {
+    const rpcClient = fakeRpcClient({ createIncident: mock(() => Promise.resolve({})) });
+    const tool = createIncidentCreateTool();
+    const preview = await tool.dryRun!({
+      input: { ...input, severity: "minor" },
+      principal,
+      rpcClient,
+    });
+    expect(preview.summary).toContain("Informational");
+    expect(preview.summary).not.toContain("minor");
+    expect(preview.payload).toEqual({ ...input, severity: "minor" });
+  });
+
   test("execute (apply) creates via createIncident", async () => {
     const created: IncidentWithSystems = {
       id: "inc1",

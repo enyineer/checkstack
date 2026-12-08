@@ -21,6 +21,37 @@ export function incidentSeverityToKind({ severity }: { severity: IncidentSeverit
   return INCIDENT_SEVERITY_KIND[severity];
 }
 
+/**
+ * The user-facing word for an incident severity. THE one place the label lives:
+ * every surface (lists, detail, status page, signals, AI summaries) calls this
+ * instead of printing the raw enum value.
+ *
+ * The stored/API value stays `minor` (DB enum, REST/MCP payloads, automations
+ * and GitOps configs all match on it, so renaming would be a breaking data
+ * migration); only the presentation says "Informational", because a minor
+ * incident carries no status colour and reads as information, not as a
+ * smaller outage.
+ */
+const INCIDENT_SEVERITY_LABEL: Readonly<Record<IncidentSeverity, string>> = {
+  critical: "Critical",
+  major: "Major",
+  minor: "Informational",
+};
+
+export function incidentSeverityLabel({ severity }: { severity: IncidentSeverity }): string {
+  return INCIDENT_SEVERITY_LABEL[severity];
+}
+
+/**
+ * Like {@link incidentSeverityLabel} for an untyped severity string (e.g. a
+ * public DTO field). Unknown values fall back to the raw string.
+ */
+export function incidentSeverityLabelOrRaw({ severity }: { severity: string }): string {
+  return severity in INCIDENT_SEVERITY_LABEL
+    ? INCIDENT_SEVERITY_LABEL[severity as IncidentSeverity]
+    : severity;
+}
+
 const INCIDENT_STATUS_KIND: Readonly<Record<IncidentStatus, StatusOrNeutral>> = {
   investigating: "neutral",
   identified: "neutral",

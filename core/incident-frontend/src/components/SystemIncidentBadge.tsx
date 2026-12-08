@@ -91,7 +91,7 @@ export const SystemIncidentBadge: React.FC<Props> = ({ system }) => {
     <StatusBadge
       status="neutral"
       size="sm"
-      label="Incident"
+      label="Informational incident"
       className={systemBadgeOrderClass({ status: "neutral" })}
     />
   );

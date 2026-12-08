@@ -195,6 +195,32 @@ describe("incidents widget — environment filtering", () => {
     expect(result.incidents.map((i) => i.id)).toEqual(["prod-inc"]);
   });
 
+  test("resolvePublic labels a minor incident as Informational and keeps severity minor", async () => {
+    const incidents: IncidentFixture[] = [
+      {
+        id: "stage-only",
+        title: "Stage outage",
+        status: "investigating",
+        severity: "minor",
+        systemIds: ["prod-sys"],
+        createdAt: "2026-07-01T00:00:00Z",
+        updatedAt: "2026-07-01T00:00:00Z",
+      },
+    ];
+    const widget = capture();
+    const result = (await widget.resolvePublic({
+      config: { systemIds: ["prod-sys"], showUpdates: false },
+      ctx: makeCtx({
+        publishedEnvironmentIds: ["prod"],
+        incidents,
+        envSystems,
+        systems,
+      }),
+    })) as { incidents: Array<{ severity: string; severityLabel?: string }> };
+    expect(result.incidents[0]?.severity).toBe("minor");
+    expect(result.incidents[0]?.severityLabel).toBe("Informational");
+  });
+
   test("multi-env incident is kept but labels only its published-env systems", async () => {
     const incidents: IncidentFixture[] = [
       {

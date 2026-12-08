@@ -51,7 +51,7 @@ Each domain maps its own vocabulary onto the model in its `*-common` package (a 
 |---|---|---|
 | `healthcheck-common` | `healthStatusToKind({ status, paused? })` | `unhealthy` is `down`, `unknown` is `nodata`, a paused check is `paused`. |
 | `status-page-common` | `publicStatusToKind({ status })` | `partial_outage` is `degraded`, `major_outage` is `down`. |
-| `incident-common` | `incidentSeverityToKind`, `incidentStatusToKind`, `incidentHealthOverrideToKind` | A minor incident is neutral; lifecycle is always neutral. |
+| `incident-common` | `incidentSeverityToKind`, `incidentSeverityLabel`, `incidentStatusToKind`, `incidentHealthOverrideToKind` | A minor incident is neutral and labelled "Informational" (the stored value stays `minor`); lifecycle is always neutral. |
 | `maintenance-common` | `maintenanceStatusToKind` | Only `in_progress` is `maintenance`. |
 | `slo-common` | `sloTierToKind({ tier, hasData? })` | Breaching is `down`, at risk and degraded are `degraded`. |
 | `logstream-common` | `logEventToKind`, `logSeverityToKind` | A log error spike is `degraded`, silence is `nodata`. |

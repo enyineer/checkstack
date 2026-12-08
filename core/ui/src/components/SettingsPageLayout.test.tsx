@@ -55,3 +55,29 @@ describe("SettingsPageLayout title", () => {
     expect(queryByText("Plugins running on this instance.")).toBeNull();
   });
 });
+
+describe("SettingsPageLayout header actions", () => {
+  function renderActions({ emptyStateOwnsActions }: { emptyStateOwnsActions?: boolean }) {
+    return render(
+      <MemoryRouter>
+        <SettingsPageLayout
+          title="Satellites"
+          actions={<button type="button">Create satellite</button>}
+          emptyStateOwnsActions={emptyStateOwnsActions}
+        >
+          <p>body</p>
+        </SettingsPageLayout>
+      </MemoryRouter>,
+    );
+  }
+
+  it("renders the header actions by default", () => {
+    const { getAllByRole } = renderActions({});
+    expect(getAllByRole("button", { name: "Create satellite" })).toHaveLength(1);
+  });
+
+  it("hides the header actions while the empty state owns the call to action", () => {
+    const { queryByRole } = renderActions({ emptyStateOwnsActions: true });
+    expect(queryByRole("button", { name: "Create satellite" })).toBeNull();
+  });
+});

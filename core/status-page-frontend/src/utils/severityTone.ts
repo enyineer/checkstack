@@ -9,7 +9,7 @@ import {
  *
  * Kept in lock-step with the canonical incident mapping in
  * `core/incident-frontend/src/utils/badges.logic.ts` (`presentIncidentSeverity`):
- * `critical` -> down (red), `major` -> warn (amber), `minor` -> info (blue).
+ * `critical` -> down (red), `major` -> warn (amber), `minor` -> info (neutral, no status hue; labelled "Informational").
  * A `minor` incident used to fall through to the neutral grey `unknown` tone,
  * which read as "inert/unknown" rather than "lowest-impact problem".
  *

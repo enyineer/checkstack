@@ -192,27 +192,35 @@ const SatelliteListPageContent: React.FC = () => {
     },
   ];
 
+  // The create action lives in the header; while the list is empty the empty
+  // state carries it instead (SettingsPageLayout hides the header copy), so the
+  // button shows once.
+  const listIsEmpty =
+    !isLoading && !satellitesQuery.isError && satelliteList.length === 0;
+  const createAction = (
+    <Tip
+      plugin={satellitePluginMetadata}
+      id="create"
+      title="Run checks from anywhere"
+      description="A satellite is a small Checkstack agent you deploy somewhere this server can't reach directly - another region, a customer site, an air-gapped network. Once registered, you can pin specific health checks to it."
+      side="bottom"
+      align="end"
+    >
+      <Button onClick={() => setCreateOpen(true)}>
+        <Plus className="h-4 w-4 mr-2" />
+        Create satellite
+      </Button>
+    </Tip>
+  );
+
   return (
     <SettingsPageLayout
       title="Satellites"
       description="Manage distributed satellite nodes for remote health check execution"
       loading={accessLoading}
       allowed={canManage}
-      actions={
-        <Tip
-          plugin={satellitePluginMetadata}
-          id="create"
-          title="Run checks from anywhere"
-          description="A satellite is a small Checkstack agent you deploy somewhere this server can't reach directly - another region, a customer site, an air-gapped network. Once registered, you can pin specific health checks to it."
-          side="bottom"
-          align="end"
-        >
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Create satellite
-          </Button>
-        </Tip>
-      }
+      actions={createAction}
+      emptyStateOwnsActions={listIsEmpty}
     >
       <SettingsSection
         id="satellites"
@@ -246,14 +254,7 @@ const SatelliteListPageContent: React.FC = () => {
                 "Deploy the satellite container or binary on the target machine using that token.",
                 "Once it's online, assign health checks to it on a per-check basis - TCP, HTTP, ping etc. all support satellite execution.",
               ]}
-              actions={
-                canManage ? (
-                  <Button onClick={() => setCreateOpen(true)}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Create satellite
-                  </Button>
-                ) : undefined
-              }
+              actions={canManage ? createAction : undefined}
             />
           ) : (
             <DataTable

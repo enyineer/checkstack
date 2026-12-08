@@ -14,7 +14,11 @@ import type {
   IncidentSeverity,
   IncidentHealthOverride,
 } from "@checkstack/incident-common";
-import { incidentAccess, incidentRoutes } from "@checkstack/incident-common";
+import {
+  incidentAccess,
+  incidentRoutes,
+  incidentSeverityLabel,
+} from "@checkstack/incident-common";
 import type { System } from "@checkstack/catalog-common";
 import {
   catalogAccess,
@@ -390,7 +394,9 @@ export const IncidentEditor: React.FC<Props> = ({
                   <SelectValue placeholder="Select severity" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="minor">Minor</SelectItem>
+                  <SelectItem value="minor">
+                    {incidentSeverityLabel({ severity: "minor" })}
+                  </SelectItem>
                   <SelectItem value="major">Major</SelectItem>
                   <SelectItem value="critical">Critical</SelectItem>
                 </SelectContent>

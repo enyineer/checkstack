@@ -73,7 +73,7 @@ test.describe("integrations & connections", () => {
       page.getByRole("heading", { name: "Webex Connections" }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole("button", { name: "New connection" }).click();
+    await page.getByRole("button", { name: /^(New connection|Create connection)$/ }).click();
 
     // The create dialog opens.
     const dialog = page.getByRole("dialog");
@@ -106,7 +106,7 @@ test.describe("integrations & connections", () => {
       page.getByRole("heading", { name: "Webex Connections" }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole("button", { name: "New connection" }).click();
+    await page.getByRole("button", { name: /^(New connection|Create connection)$/ }).click();
     const dialog = page.getByRole("dialog");
     await expect(
       dialog.getByRole("heading", { name: "New connection" }),

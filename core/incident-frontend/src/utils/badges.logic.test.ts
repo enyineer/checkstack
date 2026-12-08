@@ -37,7 +37,7 @@ describe("presentIncidentSeverity", () => {
   const cases: Array<[IncidentSeverity, StatusTone, string]> = [
     ["critical", "down", "Critical"],
     ["major", "warn", "Major"],
-    ["minor", "info", "Minor"],
+    ["minor", "info", "Informational"],
   ];
 
   test.each(cases)(

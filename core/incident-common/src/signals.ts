@@ -32,7 +32,7 @@ const severityToTone = {
 const severityToLabel = {
   critical: "Critical incident",
   major: "Major incident",
-  minor: "Incident",
+  minor: "Informational incident",
 } as const;
 
 /**
