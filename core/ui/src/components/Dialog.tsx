@@ -7,6 +7,7 @@ import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { PortalContainerContext } from "./portalContainer";
 import { OVERLAY_ENTER_ANIMATION } from "./overlayAnimation";
+import { dialogWrapperClass, type DialogAnchor } from "./dialogAnchor";
 
 const Dialog = DialogPrimitive.Root;
 
@@ -63,12 +64,17 @@ interface DialogContentProps
 
 interface DialogContentExtraProps {
   hideCloseButton?: boolean;
+  /**
+   * Vertical placement. Use `"top"` for a dialog whose content grows after it
+   * opens (async pickers), so its controls do not jump under the pointer.
+   */
+  anchor?: DialogAnchor;
 }
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps & DialogContentExtraProps
->(({ className, children, size, hideCloseButton, onEscapeKeyDown, ...props }, ref) => {
+>(({ className, children, size, hideCloseButton, anchor = "center", onEscapeKeyDown, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   // Expose the content element so popovers/comboboxes inside the dialog portal
   // INTO it, otherwise the modal scroll-lock blocks their internal scrolling.
@@ -84,7 +90,7 @@ const DialogContent = React.forwardRef<
   return (
     <DialogPortal>
       <DialogOverlay />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+      <div className={dialogWrapperClass({ anchor })}>
         <DialogPrimitive.Content
           ref={setRefs}
           className={cn(

@@ -177,7 +177,10 @@ function CreateWallLinkDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent>
+      {/* Top-anchored: the system list and environment picker load after the
+          dialog opens, and a centred dialog would re-centre under the pointer
+          mid-click (the Home/Dashboard segment click was swallowed). */}
+      <DialogContent anchor="top">
         <DialogHeader>
           <DialogTitle>
             {createdUrl ? "Copy your wall link" : "Create a wall link"}
@@ -233,13 +236,14 @@ function CreateWallLinkDialog({
                 onBlur={() => setNameTouched(true)}
                 aria-invalid={errors.name !== undefined}
               />
-              {errors.name && (
-                <p className="text-sm text-destructive">{errors.name}</p>
-              )}
+              {/* Always occupies its line: the error appears on blur, and a
+                  late-growing layout moves the control under the pointer
+                  between mouse-down and mouse-up (the click is swallowed). */}
+              <p className="min-h-5 text-sm text-destructive">{errors.name}</p>
             </div>
             {viewChoices.length > 0 && (
               <div className="space-y-2" id="field-view">
-                <Label id="wall-link-view-label">Wall screen</Label>
+                <Label id="wall-link-view-label" className="block">Wall screen</Label>
                 <SegmentedControl
                   ariaLabel="Wall screen"
                   size="sm"
@@ -256,7 +260,7 @@ function CreateWallLinkDialog({
               </div>
             )}
             <div className="space-y-2" id="field-scope">
-              <Label id="wall-link-scope-label">
+              <Label id="wall-link-scope-label" className="block">
                 {viewExtension ? viewExtension.metadata.label : "Show"}
               </Label>
               {TargetPicker ? (
