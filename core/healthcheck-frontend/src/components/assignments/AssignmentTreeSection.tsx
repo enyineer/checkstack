@@ -162,10 +162,10 @@ export const AssignmentTreeSection: React.FC<AssignmentTreeSectionProps> = ({
       <button
         type="button"
         onClick={() => onSelectNode(ASSIGNMENT_PICKER_NODE)}
-        className={`flex items-center gap-2 w-full px-3 py-2 pl-7 text-sm text-left transition-colors text-muted-foreground hover:text-foreground hover:bg-muted/50 border-l-2 ${
+        className={`flex items-center gap-2 w-full px-3 py-2 pl-7 text-sm text-left transition-colors text-muted-foreground hover:text-foreground hover:bg-hover ${
           selectedNode === ASSIGNMENT_PICKER_NODE
-            ? "border-primary bg-primary/10 text-primary"
-            : "border-transparent"
+            ? "bg-selection text-foreground"
+            : ""
         }`}
       >
         <Plus className="h-4 w-4 shrink-0" />
