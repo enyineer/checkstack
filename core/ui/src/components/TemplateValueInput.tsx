@@ -498,7 +498,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
         >
           <div className="p-1">
             {result?.heading && (
-              <p className="px-2 pt-1 text-[10px] uppercase tracking-wide text-muted-foreground/70">
+              <p className="px-2 pt-1 text-xs text-muted-foreground">
                 {result.heading}
               </p>
             )}

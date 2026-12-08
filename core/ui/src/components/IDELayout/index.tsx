@@ -105,7 +105,7 @@ export const IDETreeNode: React.FC<IDETreeNodeProps> = ({
  */
 export const IDETreeSection: React.FC<{ label: string }> = ({ label }) => (
   <div className="px-3 pt-4 pb-1">
-    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+    <span className="text-xs font-medium text-muted-foreground">
       {label}
     </span>
   </div>

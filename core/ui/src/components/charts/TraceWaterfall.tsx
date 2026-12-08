@@ -162,7 +162,7 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
         style={{ gridTemplateColumns: GRID_TEMPLATE }}
         aria-hidden
       >
-        <span className="pl-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span className="pl-1 text-xs font-medium text-muted-foreground">
           Span
         </span>
         <div className="relative h-4">
@@ -184,7 +184,7 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
             </span>
           ))}
         </div>
-        <span className="pr-1 text-right text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span className="pr-1 text-right text-xs font-medium text-muted-foreground">
           Duration
         </span>
       </div>

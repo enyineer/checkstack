@@ -160,7 +160,7 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
         className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left"
         aria-expanded={panelOpen}
       >
-        <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <FlaskConical className="h-3.5 w-3.5" />
           Test script
           {/* When collapsed, surface the last run's outcome as a hint. */}
@@ -205,7 +205,7 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
           {secretNames.length > 0 && (
             <div className="space-y-2 rounded-md border border-border/60 bg-card p-3">
               <div className="space-y-0.5">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs font-medium text-muted-foreground">
                   Secret test overrides
                 </span>
                 <p className="text-xs text-muted-foreground">
@@ -321,7 +321,7 @@ const ResultBlock: React.FC<{
   tone?: "error";
 }> = ({ label, value, tone }) => (
   <div className="space-y-1">
-    <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+    <span className="text-xs font-medium text-muted-foreground">
       {label}
     </span>
     <pre
@@ -376,7 +376,7 @@ export const ContextSampleEditor: React.FC<ContextSampleEditorProps> = ({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="text-xs font-medium text-muted-foreground">
           {label}
         </span>
         {runPicker}
