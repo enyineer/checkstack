@@ -523,3 +523,22 @@ Not done or at risk:
   - `references_secrets` is a loose superset, not measured at scale.
   - Status page removals signal only when the "before" index is warm.
 - Needs a browser check: live refresh of the system page and Home after those changes, and secret rows in the change log.
+
+## Follow-up wave 3
+
+### Widened Porcelain lint rule (e40121964)
+- The rule now catches:
+  - class strings in any string literal (a utility-token heuristic);
+  - uppercase and mono eyebrows;
+  - emoji;
+  - `rounded-xl` and larger;
+  - tinted `bg-primary/<n>`;
+  - hex colours in plain strings (`allowHardcodedColors` for the token files and the Monaco theme).
+- It found 132 violations, all fixed in 17 packages.
+- Limits: classes concatenated at runtime and eyebrows split across components are not seen. A one-word hyphenated string such as `"rounded-full"` is flagged anywhere.
+- Visible changes to check:
+  - neutral selected states (time controls, panel editor, widget picker, pattern chips, Slider track);
+  - SLO achievement badges with lucide icons and sentence-case names ("Iron uptime"), and "Recent milestones";
+  - the status page hero at `rounded-lg`;
+  - the upcoming-maintenance panel without its shadow;
+  - the `TerminalFeed` warning glyph `!`.
