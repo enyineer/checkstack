@@ -5,9 +5,18 @@ import {
   combineStatus,
   getBadgeLabel,
   getBadgeTone,
+  nodeStatusKind,
   type SavedNodePosition,
   sugiyamaLayout,
 } from "./dependencyDisplay.logic";
+
+describe("nodeStatusKind", () => {
+  test("maps the combined node status onto a Porcelain status kind", () => {
+    expect(nodeStatusKind({ status: "operational" })).toBe("up");
+    expect(nodeStatusKind({ status: "degraded" })).toBe("degraded");
+    expect(nodeStatusKind({ status: "down" })).toBe("down");
+  });
+});
 
 describe("combineStatus", () => {
   test("defaults to operational when nothing is provided", () => {

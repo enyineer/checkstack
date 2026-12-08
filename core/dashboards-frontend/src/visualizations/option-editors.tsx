@@ -256,7 +256,8 @@ export const BarGaugeOptionsEditor: React.FC<
           label="Display"
           value={o.displayMode}
           options={[
-            { id: "gradient", label: "Gradient" },
+            // Stored value kept for existing panels; it renders segmented.
+            { id: "gradient", label: "Segmented" },
             { id: "basic", label: "Solid" },
           ]}
           onChange={(displayMode) => set({ displayMode })}

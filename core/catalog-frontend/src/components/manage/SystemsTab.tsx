@@ -210,7 +210,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
         // Hold a placeholder until the shared health fetch settles, so the
         // status badges swap in instead of popping onto an empty cell.
         props.healthLoading ? (
-          <Skeleton className="h-5 w-16 rounded-full" />
+          <Skeleton className="h-5 w-16 rounded" />
         ) : (
           <div className="flex items-center gap-1">
             <ExtensionSlot slot={SystemStateBadgesSlot} context={{ system }} />

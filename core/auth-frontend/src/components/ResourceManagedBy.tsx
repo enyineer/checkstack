@@ -147,7 +147,7 @@ export const ResourceManagedBy: React.FC<ResourceManagedByProps> = ({
 
   return (
     <div>
-      <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <h3 className="mb-1 text-xs font-medium text-muted-foreground">
         Access
       </h3>
       <div className="flex items-center gap-1.5 text-sm text-foreground">

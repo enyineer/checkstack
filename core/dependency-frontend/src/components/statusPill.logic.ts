@@ -1,42 +1,21 @@
 /**
- * Pure, DOM-free helpers for mapping dependency status/impact values onto the
- * colorblind-safe status triad (ok / warn / down) plus a neutral fallback.
- *
- * These keep the status-pill and accent-stripe styling DRY across the dependency
- * alert banner and the upstream/downstream editor rows. They only return
- * Tailwind class strings and a tone token, never DOM, so they stay trivially
- * unit-testable. The triad classes come from the shared `pillToneStyles` table
- * rather than a private copy.
+ * Pure, DOM-free helpers for mapping dependency status / impact values onto the
+ * Porcelain status model (`StatusKind`, rendered by `StatusBadge` /
+ * `StatusGlyph`). Informational values are not a status, so they read
+ * `neutral` (word only, no glyph). These return plain values, never DOM, so
+ * they stay trivially unit-testable.
  */
 
-import { neutralToneStyle, pillToneStyles } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
 import type { DerivedState, ImpactType } from "@checkstack/dependency-common";
 
-/** Tone token for the triad plus a neutral fallback. */
-export type StatusTone = "ok" | "warn" | "down" | "neutral";
-
 /**
- * Per-tone class sets for a status pill (background + text + dot) and a left
- * accent stripe. Full literal strings so Tailwind's JIT keeps them.
+ * Map a free-form upstream `ownStatus` string onto a status kind. Anything that
+ * reads as healthy/operational/ok/up is `up`; degraded/warn-like is
+ * `degraded`; down/critical/error/unhealthy is `down`; everything else is
+ * `neutral`.
  */
-export const toneStyles: Record<
-  StatusTone,
-  { pill: string; dot: string; accent: string }
-> = {
-  ok: pillToneStyles.ok,
-  warn: pillToneStyles.warn,
-  down: pillToneStyles.down,
-  // `neutral` is NOT a status tone - it is the absence of one - so it lives
-  // beside the table rather than in it.
-  neutral: neutralToneStyle,
-};
-
-/**
- * Map a free-form upstream `ownStatus` string onto a triad tone. Anything that
- * reads as healthy/operational/ok/up is `ok`; degraded/warn-like is `warn`;
- * down/critical/error/unhealthy is `down`; everything else is `neutral`.
- */
-export function ownStatusTone({ ownStatus }: { ownStatus: string }): StatusTone {
+export function ownStatusKind({ ownStatus }: { ownStatus: string }): StatusOrNeutral {
   const value = ownStatus.toLowerCase();
   if (
     value === "down" ||
@@ -47,7 +26,7 @@ export function ownStatusTone({ ownStatus }: { ownStatus: string }): StatusTone 
     return "down";
   }
   if (value === "degraded" || value === "warn" || value === "warning") {
-    return "warn";
+    return "degraded";
   }
   if (
     value === "operational" ||
@@ -55,19 +34,23 @@ export function ownStatusTone({ ownStatus }: { ownStatus: string }): StatusTone 
     value === "healthy" ||
     value === "up"
   ) {
-    return "ok";
+    return "up";
   }
   return "neutral";
 }
 
-/** Accent-stripe tone for a derived dependency state. */
-export function derivedStateTone({ state }: { state: DerivedState }): StatusTone {
+/** Status kind of a derived dependency state (info is neutral). */
+export function derivedStateStatusKind({
+  state,
+}: {
+  state: DerivedState;
+}): StatusOrNeutral {
   switch (state) {
     case "down": {
       return "down";
     }
     case "degraded": {
-      return "warn";
+      return "degraded";
     }
     default: {
       return "neutral";
@@ -75,18 +58,18 @@ export function derivedStateTone({ state }: { state: DerivedState }): StatusTone
   }
 }
 
-/** Accent-stripe tone for a dependency impact type (row-edge encoding). */
-export function impactTypeTone({
+/** Status kind of a dependency impact type (informational is neutral). */
+export function impactTypeStatusKind({
   impactType,
 }: {
   impactType: ImpactType;
-}): StatusTone {
+}): StatusOrNeutral {
   switch (impactType) {
     case "critical": {
       return "down";
     }
     case "degraded": {
-      return "warn";
+      return "degraded";
     }
     default: {
       return "neutral";

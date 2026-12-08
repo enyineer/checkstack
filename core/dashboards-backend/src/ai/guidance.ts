@@ -25,7 +25,11 @@ export const DASHBOARD_BUILDING_INSTRUCTION =
   'Section header panel ("dashboards.section", w 24, h 2, the title is the ' +
   "heading). Give every panel a short title that says what it shows, set " +
   'units (ms, percent) and use style "bars" for counts and "line" for ' +
-  "measurements. Prefer fewer, meaningful panels over one per metric. Panels " +
+  "measurements. Thresholds colour a value by status: ok = up, warn = " +
+  "degraded, down = down, muted = neutral (no status); colour is only for " +
+  "status, so leave thresholds off for a plain measurement. Bar gauges draw " +
+  "segmented bars (one flat segment per threshold band) by default. " +
+  "Prefer fewer, meaningful panels over one per metric. Panels " +
   "sit on a 24-column grid, must not overlap and must fit (x + w <= 24). " +
   "3) Propose with {{tool:dashboards.propose}}. It validates the draft and " +
   "returns every problem at once; fix them all and propose again. The " +

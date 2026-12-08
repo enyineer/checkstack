@@ -435,12 +435,12 @@ function TraceSummaryRow({
         </div>
       </div>
       <div className="hidden w-40 shrink-0 items-center gap-2 sm:flex">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-inset">
+        <div className="h-1.5 flex-1 overflow-hidden rounded-sm bg-surface-inset">
           <div
             className={cn(
-              "h-full rounded-full",
+              "h-full",
               trace.hasError
-                ? "bg-[hsl(var(--destructive))]"
+                ? "bg-status-down"
                 : "bg-[hsl(var(--chart-1))]",
             )}
             style={{ width: `${widthPct}%` }}

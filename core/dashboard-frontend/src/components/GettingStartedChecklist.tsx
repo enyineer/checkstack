@@ -106,17 +106,17 @@ export const GettingStartedChecklist: React.FC<
               <Link
                 to={step.href}
                 className={cn(
-                  "group flex items-center gap-3 rounded-md border border-border/60 bg-background/40 px-3 py-2.5",
-                  "transition-colors hover:border-primary/40 hover:bg-primary/5",
+                  "group flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5",
+                  "transition-colors hover:border-border-strong hover:bg-hover",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
                 )}
               >
                 <span
                   className={cn(
-                    "inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+                    "inline-flex size-6 shrink-0 items-center justify-center rounded border font-mono text-xs font-semibold",
                     step.done
-                      ? "bg-success/15 text-success"
-                      : "bg-primary/10 text-primary",
+                      ? "border-status-up text-status-up-text"
+                      : "border-border-strong text-foreground",
                   )}
                   aria-hidden="true"
                 >

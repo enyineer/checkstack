@@ -227,14 +227,8 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                 const isUserRole = userRoleIds.includes(role.id);
                 return (
                   <div className="group">
-                    <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl">
-                      {isUserRole && (
-                        <span
-                          className="absolute inset-y-0 left-0 w-1 bg-primary/60"
-                          aria-hidden
-                        />
-                      )}
-                      <div className="flex items-start justify-between gap-3 pl-2">
+                    <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)] transition-colors group-hover:border-border-strong">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex items-baseline gap-1.5">
                             <span className="text-3xl font-bold leading-none tabular-nums text-foreground">
@@ -310,9 +304,8 @@ export const RolesTab: React.FC<RolesTabProps> = ({
 };
 
 /**
- * Pill-shaped role tag. The neutral variant marks a System role; the accent
- * variant marks the viewer's own role, pairing with the card's left accent
- * stripe so the "this is yours" signal reads at a glance.
+ * Flat role tag. The neutral variant marks a System role; the accent variant
+ * (stronger border, ink text) marks the viewer's own role.
  */
 const RoleTag: React.FC<{ children: React.ReactNode; accent?: boolean }> = ({
   children,
@@ -321,8 +314,8 @@ const RoleTag: React.FC<{ children: React.ReactNode; accent?: boolean }> = ({
   <span
     className={
       accent
-        ? "inline-flex w-fit items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary"
-        : "inline-flex w-fit items-center rounded-full border border-border/70 px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+        ? "inline-flex w-fit items-center rounded border border-border-strong bg-card px-2 py-0.5 text-xs font-medium text-foreground"
+        : "inline-flex w-fit items-center rounded border border-border bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground"
     }
   >
     {children}

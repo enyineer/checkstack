@@ -50,7 +50,7 @@ export const CatalogSystemRow: React.FC<CatalogSystemRowProps> = ({
   return (
     <div
       className={cn(
-        "group flex items-center rounded-md border border-transparent bg-surface/40 pr-1.5 transition-all hover:border-primary/40 hover:bg-surface-inset hover:shadow-[0_1px_2px_hsl(var(--foreground)/0.04)]",
+        "group flex items-center rounded-md border border-transparent pr-1.5 transition-colors hover:border-border hover:bg-hover",
       )}
     >
       <Link

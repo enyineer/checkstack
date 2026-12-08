@@ -65,6 +65,7 @@ import {
   type DependencyEdge,
   type DependencyEdgeData,
 } from "./canvas/DependencyEdge";
+import { impactLegendSwatch } from "./canvas/dependencyEdge.logic";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   autoLayout,
@@ -546,18 +547,18 @@ function DependencyMapContent() {
         <Background gap={20} size={1} className="!bg-background" />
         <Controls
           showInteractive={false}
-          className="!bg-card !border-border !shadow-lg [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground [&>button:hover]:!bg-muted"
+          className="!bg-card !border-border !shadow-float [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground [&>button:hover]:!bg-muted"
         />
         <MiniMap
-          className="!bg-card !border-border !shadow-lg"
+          className="!bg-card !border-border !shadow-float"
           nodeColor={(n) => {
             const data = n.data as SystemNodeData;
             const status = data.derivedState ?? data.status ?? "operational";
             if (status === "down") return "hsl(var(--status-down))";
-            if (status === "degraded") return "hsl(var(--status-warn))";
-            return "hsl(var(--status-ok))";
+            if (status === "degraded") return "hsl(var(--status-degraded))";
+            return "hsl(var(--status-up))";
           }}
-          maskColor="rgba(0, 0, 0, 0.2)"
+          maskColor="hsl(var(--foreground) / 0.12)"
         />
 
         {/* Top-right panel with actions */}
@@ -645,13 +646,13 @@ function DependencyMapContent() {
             {/* Direction legend */}
             <div className="space-y-1.5 mb-3">
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-muted-foreground/40 border-2 border-background shrink-0" />
+                <div className="w-3 h-3 rounded-sm bg-muted-foreground/40 border-2 border-background shrink-0" />
                 <span className="text-xs text-muted-foreground">
                   Used by (incoming)
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-link border-2 border-background shrink-0" />
+                <div className="w-3 h-3 rounded-sm bg-link border-2 border-background shrink-0" />
                 <span className="text-xs text-muted-foreground">
                   Depends on (outgoing)
                 </span>
@@ -659,22 +660,22 @@ function DependencyMapContent() {
             </div>
 
             {/* Impact legend */}
-            <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">
+            <p className="text-xs font-semibold text-muted-foreground mb-2">
               Impact
             </p>
             <div className="space-y-1.5">
               <div className="flex items-center gap-2">
-                <div className="w-6 h-0.5 bg-sky-400/60 rounded" />
+                <div className={cn("w-6 h-0.5", impactLegendSwatch.informational)} />
                 <span className="text-xs text-muted-foreground">
                   Informational
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-6 h-0.5 bg-amber-400/70 rounded" />
+                <div className={cn("w-6 h-0.5", impactLegendSwatch.degraded)} />
                 <span className="text-xs text-muted-foreground">Degraded</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-6 h-0.5 bg-red-400/80 rounded" />
+                <div className={cn("w-6 h-0.5", impactLegendSwatch.critical)} />
                 <span className="text-xs text-muted-foreground">Critical</span>
               </div>
               <div className="flex items-center gap-2">
@@ -697,7 +698,7 @@ function DependencyMapContent() {
                   <p className="text-destructive">
                     A ⟶<sup>multi</sup> B ⟶ C<sub>down</sub> → A warned
                   </p>
-                  <p className="text-emerald-400">
+                  <p className="text-status-up-text">
                     A ⟶<sup>single</sup> B ⟶ C<sub>down</sub> → A safe
                   </p>
                 </div>

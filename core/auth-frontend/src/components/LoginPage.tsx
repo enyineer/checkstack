@@ -223,7 +223,7 @@ export const LoginPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <AuthLandingCard>
           <CardHeader className="flex flex-col space-y-1 items-center">
-            <div className="grid size-12 place-items-center rounded-full bg-surface-inset">
+            <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
               <Lock className="h-5 w-5 text-muted-foreground" />
             </div>
             <CardTitle>Authentication Unavailable</CardTitle>
@@ -251,7 +251,7 @@ export const LoginPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <AuthLandingCard>
         <CardHeader className="flex flex-col space-y-1 items-center">
-          <div className="grid size-12 place-items-center rounded-full bg-surface-inset">
+          <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
             <Lock className="h-5 w-5 text-muted-foreground" />
           </div>
           <CardTitle>Sign in to your account</CardTitle>
@@ -340,7 +340,7 @@ export const LoginPage = () => {
                     <div className="absolute inset-0 flex items-center">
                       <span className="w-full border-t border-border/60" />
                     </div>
-                    <div className="relative flex justify-center text-xs uppercase">
+                    <div className="relative flex justify-center text-xs">
                       <span className="bg-surface-2 px-2 text-muted-foreground">
                         Or continue with
                       </span>

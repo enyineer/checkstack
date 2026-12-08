@@ -31,7 +31,7 @@ export const ResourceOwnerBadge: React.FC<ResourceOwnerBadgeProps> = ({
   return (
     <span
       title={title}
-      className="inline-flex max-w-[12rem] items-center gap-1 rounded-full bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground"
+      className="inline-flex max-w-[12rem] items-center gap-1 rounded bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground"
     >
       <Icon aria-hidden className="h-3 w-3 shrink-0 text-muted-foreground" />
       <span className="truncate">{label}</span>

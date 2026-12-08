@@ -142,7 +142,7 @@ const StrategyPickerPageContent = () => {
             const meta = STRATEGY_CATEGORY_META[category];
             return (
               <section key={category}>
-                <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+                <h2 className="text-sm font-semibold text-muted-foreground mb-3">
                   {meta?.label ?? category}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

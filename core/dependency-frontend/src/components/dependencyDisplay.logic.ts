@@ -1,3 +1,4 @@
+import type { StatusKind } from "@checkstack/common";
 import type { DerivedState } from "@checkstack/dependency-common";
 import type { StatusTone } from "@checkstack/ui";
 
@@ -41,6 +42,21 @@ export function combineStatus({
   if (level >= 2) return "down";
   if (level >= 1) return "degraded";
   return "operational";
+}
+
+/** Porcelain status kind of a combined graph-node status. */
+export function nodeStatusKind({ status }: { status: NodeStatus }): StatusKind {
+  switch (status) {
+    case "down": {
+      return "down";
+    }
+    case "degraded": {
+      return "degraded";
+    }
+    default: {
+      return "up";
+    }
+  }
 }
 
 /**

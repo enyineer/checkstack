@@ -101,7 +101,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
         <div className="space-y-6">
           {builtInCollectors.length > 0 && (
             <section>
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              <h3 className="text-xs font-semibold text-muted-foreground mb-3">
                 Built-in
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -112,7 +112,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
 
           {externalCollectors.length > 0 && (
             <section>
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              <h3 className="text-xs font-semibold text-muted-foreground mb-3">
                 External
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

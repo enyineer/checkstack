@@ -59,7 +59,7 @@ The grid has 24 columns, so a panel can span the full width, half (12), a third 
 - **Section headers** label the row below them with the panel title and an optional subtitle. Pick small, medium or large text, left or centered, with or without a line.
 - **Dividers** draw a solid, dashed or dotted line between groups. Give one a title to show a label in the middle.
 
-Thresholds color values (green, amber, red, blue, primary or muted) from a base color upward through your steps; time-series panels can draw them as lines or bands.
+Thresholds color values by status (**Up**, **Degraded**, **Down**, or a neutral **Neutral**, **Ink** or **Muted**) from a base color upward through your steps; time-series panels can draw them as lines or bands. Bar gauges draw **Segmented** bars (one flat segment per threshold band the value crosses) or **Solid** bars.
 
 > [!TIP]
 > **Settings** > **Copy JSON** or **Download** exports a dashboard without its system, so you can import it into another system to reuse a layout.

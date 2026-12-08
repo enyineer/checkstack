@@ -386,14 +386,8 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
                 }
                 renderMobileCard={(team) => (
                   <div className="group">
-                    <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl">
-                      {team.isManager && (
-                        <span
-                          className="absolute inset-y-0 left-0 w-1 bg-status-ok"
-                          aria-hidden
-                        />
-                      )}
-                      <div className="flex items-start justify-between gap-3 pl-2">
+                    <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)] transition-colors group-hover:border-border-strong">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex items-baseline gap-1.5">
                             <span className="text-3xl font-bold leading-none tabular-nums text-foreground">
@@ -627,13 +621,11 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
 };
 
 /**
- * Multi-encoded "you manage this team" affordance: a status pill (ok tone +
- * dot + Crown glyph + label) that pairs with the card's left accent stripe so
- * the signal survives a grayscale render. Uses the colorblind-safe ok tone.
+ * "You manage this team" tag: a flat bordered label with the Crown icon. It
+ * is a role, not a status, so it carries no status colour.
  */
 const ManagerPill: React.FC = () => (
-  <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full bg-status-ok/10 px-2.5 py-1 text-xs font-medium text-status-ok">
-    <span className="size-1.5 rounded-full bg-status-ok" aria-hidden />
+  <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded border border-border-strong bg-card px-2 py-0.5 text-xs font-medium text-foreground">
     <Crown className="h-3 w-3" />
     Manager
   </span>
