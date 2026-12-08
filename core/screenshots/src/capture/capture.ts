@@ -69,16 +69,15 @@ async function openAuthenticatedPage(browser: Browser): Promise<Page> {
     viewport: VIEWPORT,
     deviceScaleFactor: DEVICE_SCALE_FACTOR,
     colorScheme: "dark",
-    // Keep the full-power aesthetic (blurs, ambient background, animations); do
-    // not let the app fall back to reduced motion.
-    reducedMotion: "no-preference",
+    // Porcelain is flat: reduced motion skips entry transitions so every frame
+    // shows the settled UI, deterministically.
+    reducedMotion: "reduce",
     baseURL: BASE_URL,
   });
   // Seed UI preferences before any app code runs:
   //  - dark theme (the ThemeProvider reads this key), and
-  //  - "Reduce motion" off in the localStorage cache, so the first paint keeps
-  //    the blurs/animations we want in a marketing shot. (The signed-in
-  //    admin's server-stored preference defaults to off as well.)
+  //  - the low-power cache off, so the app renders its normal (full-power)
+  //    variant; motion is suppressed by `reducedMotion` above.
   await context.addInitScript(
     ([themeKey, lowPowerKey]) => {
       globalThis.localStorage.setItem(themeKey, "dark");
@@ -111,7 +110,11 @@ async function captureShot({
   if (shot.preActions) {
     await shot.preActions(page);
   }
-  // Let entry animations, charts, and layout settle before the frame.
+  // Wait for the self-hosted fonts so text metrics match the real UI.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  // Let charts and layout settle before the frame.
   await page.waitForTimeout(shot.settleMs ?? 900);
 
   // Hide the "Preview instance" strip the namespaced backend renders (the

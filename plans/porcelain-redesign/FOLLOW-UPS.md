@@ -342,3 +342,8 @@ Risks:
 - Close-out: every package reached zero, so `checkstack/porcelain-visual-rules` now runs at `error`. The style budget was deleted (script, JSON, CI step, docs section).
 - `checkstack/no-inline-detail-card-chrome` is still enabled, although porcelain-visual-rules supersedes it (F7). Decide in P9 whether to drop it.
 - E2E did not run locally after the close-out: this worktree has no `.env`. CI covers it.
+
+## F10 screenshots
+
+- I re-captured all 34 manifest screens with the Porcelain UI and copied them into `assets/screenshots/`. Capture now uses reduced motion and waits for `document.fonts.ready`.
+- 19 older images in `assets/screenshots/` are not in the manifest and nothing in the repo references them, so they still show the old UI. Examples: `catalog-management.png`, `incident-management.png`, `team-management.png`, `example-telegram-notification.png`. I kept them in case something outside the repo links to them. Delete them, or add them to the manifest.
