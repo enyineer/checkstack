@@ -109,10 +109,10 @@ export function SegmentedField<T extends string>({
             type="button"
             onClick={() => onChange(o.id)}
             className={cn(
-              "flex-1 rounded px-2 py-1 text-xs font-medium transition-colors",
+              "flex-1 rounded border px-2 py-1 text-xs font-medium transition-colors",
               o.id === value
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
+                ? "border-border bg-card text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             {o.label}
@@ -233,7 +233,7 @@ const COLOR_OPTIONS = ThresholdColorSchema.options.map((c) => ({
 
 const ColorDot: React.FC<{ color: ThresholdColor }> = ({ color }) => (
   <span
-    className="inline-block h-3 w-3 shrink-0 rounded-full ring-1 ring-border"
+    className="inline-block h-3 w-3 shrink-0 rounded-sm ring-1 ring-border"
     style={{ background: THRESHOLD_CSS[color] }}
   />
 );

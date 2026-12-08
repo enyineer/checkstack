@@ -1,26 +1,21 @@
 import React, { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Table2 } from "lucide-react";
 import {
+  dashboardStatusToKind,
   framesToTable,
   toDashboardStatus,
   type TableCell,
   type TableColumn,
   type VisualizationProps,
 } from "@checkstack/dashboards-common";
-import { cn } from "@checkstack/ui";
+import { StatusBadge, cn } from "@checkstack/ui";
 import { formatTimestamp, formatValue } from "../lib/format";
-import { STATUS_CSS, STATUS_LABEL } from "../lib/palette";
 import { TableOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
 
 export const StatusChip: React.FC<{ raw: TableCell }> = ({ raw }) => {
   const status = toDashboardStatus(typeof raw === "string" ? raw : null);
-  return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium">
-      <span className="h-2 w-2 rounded-full" style={{ background: STATUS_CSS[status] }} />
-      {STATUS_LABEL[status]}
-    </span>
-  );
+  return <StatusBadge status={dashboardStatusToKind({ status })} size="sm" />;
 };
 
 function renderCell({

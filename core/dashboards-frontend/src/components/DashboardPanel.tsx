@@ -223,8 +223,9 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
           ? editing &&
               `rounded-lg border border-dashed border-primary/40 bg-card px-1 ${PANEL_DRAG_HANDLE} cursor-move`
           : cn(
-              "rounded-lg border border-border bg-card shadow-sm",
-              !isLowPower && "transition-shadow hover:shadow-md",
+              "rounded-lg border border-border bg-card",
+              !isLowPower && "transition-colors",
+              "hover:border-border-strong",
             ),
         className,
       )}

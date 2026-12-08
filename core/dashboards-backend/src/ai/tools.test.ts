@@ -212,4 +212,33 @@ describe("dashboards guidance", () => {
       expect(section.body).toContain(`{{tool:${tool}}}`);
     }
   });
+
+  it("describes thresholds as statuses and bar gauges as segmented", () => {
+    const [section] = buildDashboardsGuidance();
+    expect(section.body).toContain("ok = up, warn = degraded, down = down");
+    expect(section.body).toContain("segmented");
+    expect(section.body).not.toMatch(/gradient|primary|brand/i);
+  });
+});
+
+describe("building blocks colour vocabulary", () => {
+  it("explains threshold colours as statuses, with a valid example", () => {
+    const blocks = describeBuildingBlocks({ registry: testRegistry() });
+    expect(blocks.thresholds?.colours).toContain("ok = up");
+    expect(blocks.thresholds?.colours).not.toMatch(/gradient|primary|brand/i);
+    expect(blocks.thresholds?.example.base).toBe("ok");
+  });
+
+  it("calls the bar gauge segmented, never a gradient", () => {
+    const blocks = describeBuildingBlocks({ registry: testRegistry() });
+    const bargauge = blocks.visualizations?.find(
+      (v) => v.type === "dashboards.bargauge",
+    );
+    expect(bargauge?.description).toContain("segmented");
+    const schema = JSON.stringify(bargauge?.optionsSchema);
+    expect(schema).toContain("segmented bars");
+    for (const viz of blocks.visualizations ?? []) {
+      expect(viz.description).not.toMatch(/gradient/i);
+    }
+  });
 });

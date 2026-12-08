@@ -60,6 +60,18 @@ export function describeBuildingBlocks({
       rules:
         "gridPos {x,y,w,h}: x+w <= 24, panels must not overlap, y grows downward. Common widths: 24 (full), 12 (half), 8 (third), 6 (quarter).",
     },
+    thresholds: {
+      colours:
+        "Threshold colours are statuses: ok = up, warn = degraded, down = down, muted = neutral (no status). info and the other values also render neutral.",
+      example: {
+        mode: "absolute",
+        base: "ok",
+        steps: [
+          { value: 70, color: "warn" },
+          { value: 90, color: "down" },
+        ],
+      },
+    },
     visualizations: Object.values(BUILTIN_VISUALIZATION_SPECS).map((spec) => ({
       type: spec.visualizationId,
       label: spec.label,

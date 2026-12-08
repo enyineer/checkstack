@@ -13,16 +13,16 @@ export const DashboardCard: React.FC<{ dashboard: DashboardSummary }> = ({ dashb
     <Link
       to={resolveRoute(dashboardsRoutes.routes.view, { dashboardId: dashboard.id })}
       className={cn(
-        "group flex flex-col gap-2 rounded-lg border border-border bg-card p-4 no-underline shadow-sm hover:border-primary/50",
-        !isLowPower && "transition-[border-color,box-shadow] hover:shadow-md",
+        "group flex flex-col gap-2 rounded-lg border border-border bg-card p-4 no-underline hover:border-border-strong hover:bg-hover",
+        !isLowPower && "transition-colors",
       )}
     >
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 rounded-md bg-primary/10 p-1.5 text-primary">
+        <span className="mt-0.5 rounded-md bg-surface-inset p-1.5 text-muted-foreground">
           <LayoutDashboard className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-foreground group-hover:text-primary">
+          <p className="truncate font-medium text-foreground group-hover:underline">
             {dashboard.title}
           </p>
           {dashboard.description && (

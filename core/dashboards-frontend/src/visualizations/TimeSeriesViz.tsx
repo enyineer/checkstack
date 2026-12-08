@@ -119,7 +119,7 @@ const Legend: React.FC<LegendProps> = ({
                   title={s.name}
                 >
                   <span
-                    className="mr-1.5 inline-block h-[3px] w-3 rounded-full align-middle"
+                    className="mr-1.5 inline-block h-[3px] w-3 align-middle"
                     style={{ background: colors.get(s.id) }}
                   />
                   <span className="align-middle text-foreground">{s.name}</span>
@@ -367,7 +367,7 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
               .filter((p) => typeof p.value === "number")
               .toSorted((a, b) => Number(b.value) - Number(a.value));
             return (
-              <div className="min-w-44 rounded-md border border-border bg-popover p-2 text-xs shadow-lg">
+              <div className="min-w-44 rounded-md border border-border bg-popover p-2 text-xs shadow-float">
                 {t !== undefined && (
                   <p className="mb-1.5 font-medium text-foreground">
                     {bucketMs === undefined
@@ -387,7 +387,7 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
                         className="flex items-center gap-2"
                       >
                         <span
-                          className="h-2 w-2 shrink-0 rounded-full"
+                          className="h-2 w-2 shrink-0"
                           style={{ background: colors.get(String(p.dataKey)) }}
                         />
                         <span className="max-w-48 flex-1 truncate text-muted-foreground">
@@ -485,9 +485,9 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
           <ReferenceArea
             x1={Math.min(drag.from, drag.to)}
             x2={Math.max(drag.from, drag.to)}
-            fill="hsl(var(--primary))"
+            fill="hsl(var(--link))"
             fillOpacity={0.12}
-            stroke="hsl(var(--primary))"
+            stroke="hsl(var(--link))"
             strokeOpacity={0.4}
           />
         )}

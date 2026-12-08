@@ -1,3 +1,6 @@
+import type { StatusOrNeutral } from "@checkstack/common";
+import type { LogEntry } from "@checkstack/dashboards-common";
+
 /**
  * Series colors: the Porcelain categorical chart tokens (no violet, no
  * status hues - green/amber/red always mean status). Ordered for maximum
@@ -16,30 +19,17 @@ export function seriesColor(index: number): string {
   return SERIES_COLORS[index % SERIES_COLORS.length];
 }
 
-/** Colors of the dashboard status vocabulary. */
-export const STATUS_CSS = {
-  healthy: "hsl(var(--status-up))",
-  degraded: "hsl(var(--status-degraded))",
-  unhealthy: "hsl(var(--status-down))",
-  maintenance: "hsl(var(--status-maintenance))",
-  unknown: "hsl(var(--status-nodata))",
-} as const;
-
-export const STATUS_LABEL = {
-  healthy: "Healthy",
-  degraded: "Degraded",
-  unhealthy: "Unhealthy",
-  maintenance: "Maintenance",
-  unknown: "Unknown",
-} as const;
-
-/** Log level colors: fatal/error down, warn degraded, the rest muted. */
-export const LOG_LEVEL_CSS = {
-  trace: "hsl(var(--muted-foreground))",
-  debug: "hsl(var(--muted-foreground))",
-  info: "hsl(var(--muted-foreground))",
-  warn: "hsl(var(--status-degraded))",
-  error: "hsl(var(--status-down))",
-  fatal: "hsl(var(--status-down))",
-  unknown: "hsl(var(--muted-foreground))",
-} as const;
+/**
+ * Log level status kinds: fatal/error down, warn degraded, the rest neutral
+ * (no glyph). Dashboard `status` columns map through dashboards-common's
+ * `dashboardStatusToKind` and render with `StatusBadge`.
+ */
+export const LOG_LEVEL_STATUS: Readonly<Record<LogEntry["level"], StatusOrNeutral>> = {
+  trace: "neutral",
+  debug: "neutral",
+  info: "neutral",
+  warn: "degraded",
+  error: "down",
+  fatal: "down",
+  unknown: "neutral",
+};

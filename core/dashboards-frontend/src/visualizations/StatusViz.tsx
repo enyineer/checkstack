@@ -2,14 +2,14 @@ import React, { useMemo } from "react";
 import { Activity } from "lucide-react";
 import {
   collectSeries,
+  dashboardStatusToKind,
   reduceSeries,
   toDashboardStatus,
   type DashboardStatus,
   type DataFrame,
   type VisualizationProps,
 } from "@checkstack/dashboards-common";
-import { cn } from "@checkstack/ui";
-import { STATUS_CSS, STATUS_LABEL } from "../lib/palette";
+import { StatusBadge } from "@checkstack/ui";
 import { StatusOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
 
@@ -91,11 +91,8 @@ export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, 
             key={item.key}
             className="flex items-center gap-2 border-b border-border/50 px-1 py-1.5 last:border-0"
           >
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STATUS_CSS[item.status] }} />
             <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
-            <span className="text-xs font-medium" style={{ color: STATUS_CSS[item.status] }}>
-              {STATUS_LABEL[item.status]}
-            </span>
+            <StatusBadge status={dashboardStatusToKind({ status: item.status })} size="sm" />
           </div>
         ))}
       </div>
@@ -111,17 +108,12 @@ export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, 
       {items.map((item) => (
         <div
           key={item.key}
-          className={cn(
-            "flex min-h-14 flex-col justify-between rounded-md border-l-4 bg-surface-inset px-3 py-2",
-          )}
-          style={{ borderLeftColor: STATUS_CSS[item.status] }}
+          className="flex min-h-14 flex-col justify-between rounded-md border border-border bg-surface-inset px-3 py-2"
         >
           <span className="truncate text-sm font-medium text-foreground" title={item.label}>
             {item.label}
           </span>
-          <span className="text-xs font-semibold" style={{ color: STATUS_CSS[item.status] }}>
-            {STATUS_LABEL[item.status]}
-          </span>
+          <StatusBadge status={dashboardStatusToKind({ status: item.status })} size="sm" />
         </div>
       ))}
     </div>

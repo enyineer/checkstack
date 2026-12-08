@@ -152,7 +152,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
   stat: builtinViz({
     id: "stat",
     label: "Stat",
-    description: "One big number per series, colored by thresholds",
+    description: "One big number per series, coloured by status thresholds (up / degraded / down)",
     acceptsQueries: true,
     accepts: ["timeseries"],
     defaultSize: { w: 6, h: 5 },
@@ -163,7 +163,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
   gauge: builtinViz({
     id: "gauge",
     label: "Gauge",
-    description: "Radial gauge against a min/max with threshold bands",
+    description: "Radial gauge against a min/max with status threshold bands",
     acceptsQueries: true,
     accepts: ["timeseries"],
     defaultSize: { w: 6, h: 7 },
@@ -173,7 +173,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
   bargauge: builtinViz({
     id: "bargauge",
     label: "Bar gauge",
-    description: "Horizontal bars comparing series side by side",
+    description: "Horizontal segmented bars comparing series side by side",
     acceptsQueries: true,
     accepts: ["timeseries"],
     defaultSize: { w: 8, h: 7 },
@@ -188,7 +188,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
     accepts: ["table"],
     defaultSize: { w: 8, h: 6 },
     optionsSchema: StatusOptionsSchema,
-    useFor: "Current health of checks or SLOs as colored tiles.",
+    useFor: "Current health of checks or SLOs as status tiles (glyph + word).",
   }),
   table: builtinViz({
     id: "table",
