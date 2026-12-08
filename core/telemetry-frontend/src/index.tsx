@@ -32,11 +32,16 @@ import {
  * cache invalidation to the changed instance; list queries opt back into
  * whole-plugin refresh with `meta: { signalScope: "plugin" }`.
  */
-import {
-  createFrontendPlugin,
-  createSlotExtension,
-} from "@checkstack/frontend-api";
-import { Cable, Radio } from "lucide-react";
+const loadSources = () =>
+  import("./pages/SourcesPage").then((m) => ({
+    default: m.SourcesPage,
+  }));
+
+const loadSignalsPage = () =>
+  import("./pages/signals/SignalsPage").then((m) => ({
+    default: m.SignalsPage,
+  }));
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   settings: {

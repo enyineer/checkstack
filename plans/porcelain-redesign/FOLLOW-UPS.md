@@ -181,3 +181,24 @@ Risks:
 
 - Unit and integration CI pass as of `ed94c5bf1`. Storybook a11y fixed after that (VirtualList focus, no-data scale role, 81 stale baseline entries pruned).
 - E2E on `ed94c5bf1` had 8 failing specs, deferred until the Settings agent merges (it owns the `/auth/settings` redirects): automation invalid YAML, healthcheck empty-name validation, markdown-editor mentions on maintenance + keyboard picker, status-page event feed summary, dependency map create, navigation sidebar groups, theme selector in user menu, legacy redirect `/auth/settings?tab=applications`, rlac healthcheck-anomaly editor, user-guide sidebar Docs link.
+
+## P5e Settings UI (settings shell, 21 pages, redirects)
+
+Not done:
+- No browser check of any settings page; e2e specs edited but not run.
+- `aiTools` strings in settings descriptors are not validated by any CI check (checked once by script).
+- `docs/.../user-guide/troubleshooting/plugins.md` line 34 still says "Settings -> Infrastructure" for npm registry credentials; confirm the owning page and fix.
+- The comment in e2e `infrastructure.empty.spec.ts` still mentions infrastructure.
+- Plugins, Integrations, Satellites, Announcements and Script packages were only rewrapped in `SettingsPageLayout`, not redesigned to Porcelain (P5h visual sweep).
+
+Deviations:
+- Queue owns the Queue and cache page; `infrastructure-frontend` and `infrastructure-common` were deleted (BREAKING).
+- About has no descriptor; reachable from the settings shell footer.
+- Script sandbox is a tab of Script packages (own static route kept).
+- `command-backend` registers descriptors for api-docs and the plugin manager (no backend plugin of their own) and gained deps on `api-docs-common` and `pluginmanager-common`. Check this against the dependency-direction rule (command-backend is a platform package; these are platform-level commons, but confirm).
+
+Risks:
+- The descriptor title overrides the page title, so plugin install / plugin events sub-routes and integration connections show the parent title.
+- Script packages route is gated on `scriptPackagesAccess.manage`; a sandbox-only user can open `/settings/script-packages/sandbox` but not the parent.
+- BREAKING removals: infrastructure packages, GitOps secret components (`SecretList`, `SecretEditor`, `SecretRotateDialog`), old auth settings pages.
+- Merge needed a hand fix in `telemetry-frontend/src/index.tsx` (Signals + Sources routes); both loaders kept.
