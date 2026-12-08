@@ -703,27 +703,35 @@ const AnnouncementManageContent: React.FC = () => {
     },
   ];
 
+  // The header carries "New announcement"; while the list is empty the empty
+  // state's own call to action replaces it (SettingsPageLayout hides the header
+  // copy), so a create button shows once.
+  const listIsEmpty =
+    !isLoading && !announcementsQuery.isError && announcements.length === 0;
+  const createAction = (
+    <Tip
+      plugin={announcementPluginMetadata}
+      id="create"
+      title="Broadcast portal-wide"
+      description="An announcement is a top-of-portal banner - different from incidents (which are about specific systems) and notifications (which target subscribers). Use them for planned maintenance windows users should know about, new feature rollouts, or important policy changes."
+      side="bottom"
+      align="end"
+    >
+      <Button onClick={handleCreate}>
+        <Plus className="h-4 w-4 mr-2" />
+        {listIsEmpty ? "Create your first announcement" : "New announcement"}
+      </Button>
+    </Tip>
+  );
+
   return (
     <SettingsPageLayout
       title="Announcements"
       description="Banners and messages shown to everyone in your organization."
       loading={accessLoading}
       allowed={canManage}
-      actions={
-        <Tip
-          plugin={announcementPluginMetadata}
-          id="create"
-          title="Broadcast portal-wide"
-          description="An announcement is a top-of-portal banner - different from incidents (which are about specific systems) and notifications (which target subscribers). Use them for planned maintenance windows users should know about, new feature rollouts, or important policy changes."
-          side="bottom"
-          align="end"
-        >
-          <Button onClick={handleCreate}>
-            <Plus className="h-4 w-4 mr-2" />
-            New announcement
-          </Button>
-        </Tip>
-      }
+      actions={createAction}
+      emptyStateOwnsActions={listIsEmpty}
     >
       {!isLoading &&
       !announcementsQuery.isError &&
@@ -756,12 +764,7 @@ const AnnouncementManageContent: React.FC = () => {
               "Pick a severity (info, warning, critical) - this controls colour and prominence.",
               "Choose visibility (everyone, or signed-in users only) and where it shows (banner, dashboard or both).",
             ]}
-            actions={
-              <Button onClick={handleCreate}>
-                <Plus className="h-4 w-4 mr-2" />
-                Create your first announcement
-              </Button>
-            }
+            actions={createAction}
           />
         ) : (
           <DataTable

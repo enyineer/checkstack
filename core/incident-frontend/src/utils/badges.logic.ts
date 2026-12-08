@@ -1,3 +1,4 @@
+import { incidentSeverityLabel } from "@checkstack/incident-common";
 import type {
   IncidentStatus,
   IncidentSeverity,
@@ -83,17 +84,15 @@ export function presentIncidentSeverity(severity: IncidentSeverity): {
 } {
   switch (severity) {
     case "critical": {
-      return { tone: "down", label: "Critical" };
+      return { tone: "down", label: incidentSeverityLabel({ severity }) };
     }
     case "major": {
-      return { tone: "warn", label: "Major" };
+      return { tone: "warn", label: incidentSeverityLabel({ severity }) };
     }
     case "minor": {
-      // Blue "info" tone: a minor incident is the lowest-impact problem, sitting
-      // below major on the severity ramp. Mapping it to info gives a clean ramp
-      // blue(minor) -> amber(major) -> red(critical) with no minor/major amber
-      // collision (Item 7 fix).
-      return { tone: "info", label: "Minor" };
+      // The stored value stays `minor`; it is PRESENTED as "Informational".
+      // The `info` pill tone maps to the neutral status kind (no status hue).
+      return { tone: "info", label: incidentSeverityLabel({ severity }) };
     }
     default: {
       return { tone: "unknown", label: severity };

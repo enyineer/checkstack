@@ -3,6 +3,7 @@ import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   IncidentApi,
   incidentAccess,
+  incidentSeverityLabel,
   pluginMetadata,
   CreateIncidentInputSchema,
   type CreateIncidentInput,
@@ -41,7 +42,7 @@ export function createIncidentCreateTool(): RegisteredAiTool<
   }): Promise<AiProposalPreview<CreateIncidentInput>> => {
     const systemCount = input.systemIds.length;
     return {
-      summary: `Create ${input.severity} incident "${input.title}" affecting ${systemCount} system(s)${input.suppressNotifications ? " (notifications suppressed)" : ""}.`,
+      summary: `Create ${incidentSeverityLabel({ severity: input.severity })} incident "${input.title}" affecting ${systemCount} system(s)${input.suppressNotifications ? " (notifications suppressed)" : ""}.`,
       payload: input,
     };
   };
@@ -49,7 +50,7 @@ export function createIncidentCreateTool(): RegisteredAiTool<
   return {
     name: "incident.create",
     description:
-      "Open a new incident affecting one or more systems. Provide a title, severity (minor/major/critical), and the affected systemIds. Find systemIds with the catalog read tools first.",
+      "Open a new incident affecting one or more systems. Provide a title, severity (minor/major/critical; a minor incident is shown to users as 'Informational'), and the affected systemIds. Find systemIds with the catalog read tools first.",
     effect: "mutate",
     input: CreateIncidentInputSchema,
     requiredAccessRules: [

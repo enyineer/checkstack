@@ -2,6 +2,7 @@ import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-
 import {
   IncidentApi,
   INCIDENT_MENTION_TYPE,
+  incidentSeverityLabel,
 } from "@checkstack/incident-common";
 import {
   pluginMetadata as statusPagePluginMetadata,
@@ -225,6 +226,7 @@ const incidents: WidgetTypeDefinition = {
         title: i.title,
         status: i.status,
         severity: i.severity,
+        severityLabel: incidentSeverityLabel({ severity: i.severity }),
         systems: i.systemIds
           .map((id) => labelOf(id))
           .filter((l): l is string => l !== undefined),
@@ -261,6 +263,7 @@ const incidents: WidgetTypeDefinition = {
       title: found.title,
       status: found.status,
       severity: found.severity,
+      severityLabel: incidentSeverityLabel({ severity: found.severity }),
       systems: found.systemIds
         .map((sid) => labelOf(sid))
         .filter((l): l is string => l !== undefined),

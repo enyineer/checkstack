@@ -210,6 +210,11 @@ export const IncidentDtoItemSchema = z.object({
   title: z.string(),
   status: z.string(),
   severity: z.string(),
+  /**
+   * Human label for `severity`, supplied by the owning plugin (a `minor`
+   * incident reads "Informational"). Renderers fall back to the raw value.
+   */
+  severityLabel: z.string().optional(),
   systems: z.array(z.string()),
   startedAt: z.string(),
   /** When the incident was resolved (present only for resolved incidents). */

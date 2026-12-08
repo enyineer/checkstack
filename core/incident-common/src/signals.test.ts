@@ -68,7 +68,8 @@ describe("deriveIncidentSignals", () => {
     expect(result["sys-1"][0].tone).toBe("warn");
     expect(result["sys-1"][0].label).toBe("Major incident");
     expect(result["sys-2"][0].tone).toBe("info");
-    expect(result["sys-2"][0].label).toBe("Incident");
+    expect(result["sys-2"][0].label).toBe("Informational incident");
+    expect(result["sys-2"][0].status).toBeUndefined();
   });
 
   test("skips resolved incidents and systems with no open problem", () => {

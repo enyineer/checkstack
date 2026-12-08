@@ -60,7 +60,7 @@ describe("incident.update tool", () => {
     expect(getIncident).toHaveBeenCalledWith({ id: "inc1" });
     expect(updateIncident).not.toHaveBeenCalled();
     expect(preview.diff).toBeDefined();
-    expect(preview.summary).toContain("critical");
+    expect(preview.summary).toContain("Critical");
   });
 
   test("dryRun throws a clear error when the id is unknown", async () => {

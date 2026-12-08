@@ -12,7 +12,7 @@ Each incident has:
 - A **reference** such as `INC-208`: a number assigned in creation order, unique on your instance. Use it to talk about an incident ("we are on INC-208"), to find it in the incident search (type `INC-208`, `208` or `#208`) and to open it with the API or the AI assistant (`incident.get` accepts the reference in place of the id). Incidents created before references existed were numbered in the order they were created.
 - A **title** and an optional **description** to summarise the situation.
 - A **status** that moves through the lifecycle below.
-- A **severity**: `minor`, `major`, or `critical`.
+- A **severity**: **Informational**, **Major**, or **Critical**. Informational is stored and sent through the API, MCP and automations as `minor`; only the label differs.
 - A list of **affected systems** (the catalog systems impacted by the disruption).
 - An optional **health override** that forces the affected systems' health status while the incident is active, covered below.
 - A timeline of **status updates** posted as the response progresses.
@@ -130,11 +130,11 @@ For the full read-side contract see the developer-facing [Alert silencing](/chec
 
 ## Severity
 
-Severity is a label, not an automation. The platform does not change behaviour between minor and critical incidents; it is there so your team can filter and report on patterns. Use whatever scheme your team agrees on:
+Severity is a label, not an automation. The platform does not change behaviour between informational and critical incidents; it is there so your team can filter and report on patterns. Use whatever scheme your team agrees on:
 
-- **minor**: limited impact, no customer effect.
-- **major**: real customer impact, but not a full outage.
-- **critical**: full outage or data-loss risk.
+- **Informational** (`minor`): worth recording, with no status colour because it is not a degraded or down state. Limited impact, no customer effect.
+- **Major**: real customer impact, but not a full outage.
+- **Critical**: full outage or data-loss risk.
 
 ## Hotlinks
 

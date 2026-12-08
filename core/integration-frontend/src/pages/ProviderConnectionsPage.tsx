@@ -365,6 +365,7 @@ export const ProviderConnectionsPage = () => {
           New connection
         </Button>
       }
+      emptyStateOwnsActions={connections.length === 0}
     >
       <SettingsSection
         id="connections"

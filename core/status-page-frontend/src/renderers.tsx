@@ -501,7 +501,7 @@ const IncidentsRenderer: React.FC<RendererProps> = ({ data, label }) => {
                   size="sm"
                   className="capitalize"
                 >
-                  {inc.severity}
+                  {inc.severityLabel ?? inc.severity}
                 </StatusPill>
                 <StatusPill tone="neutral" size="sm" className="capitalize">
                   {inc.status}
