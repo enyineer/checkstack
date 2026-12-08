@@ -13,7 +13,7 @@ import type { Page } from "@playwright/test";
  * counts - every assertion is scoped to this file's own namespaced data). Tests
  * within this file still run serially (the create -> edit -> delete chain).
  *
- * Routes (plugin-prefixed): /systems (browse), /systems/config (manage),
+ * Routes (plugin-prefixed): /systems (browse), /systems?configure=1 (manage),
  * /systems/:systemId (detail).
  */
 test.describe.configure({ mode: "serial" });
@@ -39,37 +39,16 @@ const NAV_TIMEOUT = 30_000;
  * expanding one can reflow the set of remaining collapsed buttons.
  */
 async function expandBrowseSections(page: Page): Promise<void> {
-  // Scope to the page main and to section headers only: their accessible name
-  // ends with the member count ("… 1 system" / "… N systems"), which the
-  // navbar/menu disclosure buttons never carry.
-  const main = page.getByRole("main");
-  const headers = main.getByRole("button", { name: /\d+ systems?$/ });
-  await expect(headers.first()).toBeVisible();
-
-  // The health rollup applies ASYNCHRONOUSLY: sections render expanded, then an
-  // all-healthy section collapses once the slot reports its rollup. We can't
-  // wait on the rollup badge to know it settled: a system with no health data
-  // reads "unknown" now and renders NO rollup pill at all. Instead, poll - open
-  // every still-collapsed section until none remain collapsed. A manual open
-  // stores an explicit override that wins over the all-healthy auto-collapse, so
-  // each opened section sticks; a section the async rollup collapses later is
-  // re-opened on the next iteration, and the settle assertion catches it.
-  const collapsed = main.getByRole("button", {
-    name: /\d+ systems?$/,
-    expanded: false,
-  });
-  await expect(async () => {
-    while ((await collapsed.count()) > 0) {
-      await collapsed.first().click();
-    }
-    // SHORT: inside a `toPass` loop, so it must fail fast enough to retry.
-    await expect(collapsed).toHaveCount(0, { timeout: 5000 });
-  }).toPass({ timeout: NAV_TIMEOUT });
+  // The Systems landing is a flat table now (worst status first); there are
+  // no collapsible group sections to open. Wait for the rows to render.
+  await expect(
+    page.getByRole("main").getByTestId("systems-table-row").first(),
+  ).toBeVisible();
 }
 
 test.describe("Systems & Catalog", () => {
   test("creating a system requires a name", async ({ page }) => {
-    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
     await page.getByRole("button", { name: "Add System" }).click();
 
@@ -101,7 +80,7 @@ test.describe("Systems & Catalog", () => {
   test("creating a system adds it to management and browse", async ({
     page,
   }) => {
-    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
     await page.getByRole("button", { name: "Add System" }).click();
 
@@ -139,7 +118,7 @@ test.describe("Systems & Catalog", () => {
   // entityService.getSystemByName). A second create with an existing name must
   // be refused with an error and must not add a second row.
   test("rejects a duplicate system name", async ({ page }) => {
-    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
     // The first system must already be present from the previous test. Scope to
     // the desktop `<table>`: the ResponsiveTable's display:none MobileCardList
@@ -197,9 +176,11 @@ test.describe("Systems & Catalog", () => {
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(page).toHaveURL(/\/systems\/(?!config|map)/);
 
-    // The "About" context panel renders the description. Target the panel
-    // heading by role: a plain getByText("About") also substring-matches the
-    // AI-memory panel prose ("...saved about this system").
+    // The hub's Settings tab carries the "About" section with the
+    // description. Target the heading by role: a plain getByText("About")
+    // also substring-matches the AI-memory prose ("...saved about this
+    // system").
+    await page.getByRole("tab", { name: "Settings" }).click();
     await expect(
       page.getByRole("heading", { name: "About" }),
     ).toBeVisible();
@@ -207,7 +188,7 @@ test.describe("Systems & Catalog", () => {
   });
 
   test("edits a system name", async ({ page }) => {
-    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
     // Each system row exposes an aria-labelled edit button.
     await page
@@ -235,9 +216,9 @@ test.describe("Systems & Catalog", () => {
   });
 
   test("creates a group and views it", async ({ page }) => {
-    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
-    await page.getByRole("tab", { name: "Groups" }).click();
+    await page.goto("/systems/groups");
     await page.getByRole("button", { name: "Add Group" }).click();
 
     const dialog = page.getByRole("dialog");
@@ -265,8 +246,8 @@ test.describe("Systems & Catalog", () => {
     // Guards the regression where the assign popover, rendered inside the table's
     // overflow-auto wrapper, was clipped and unclickable. The picker is portaled
     // now, so the option is clickable and the chip lands.
-    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
-    await page.getByRole("tab", { name: "Groups" }).click();
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems/groups");
 
     await page
       .getByRole("button", { name: `Add a system to ${GROUP_NAME}` })
@@ -286,10 +267,10 @@ test.describe("Systems & Catalog", () => {
     page,
   }) => {
     const ENV_NAME = `Production ${NS}`;
-    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
     // Create an environment on the Environments tab.
-    await page.getByRole("tab", { name: "Environments" }).click();
+    await page.goto("/systems/environments");
     await page.getByRole("button", { name: "Add Environment" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
@@ -321,7 +302,7 @@ test.describe("Systems & Catalog", () => {
     // collapse into a "N systems" count pill (MembershipChips) whose names live
     // in a popover, so open the env row's pill to reveal the member name. Scope
     // to the desktop table (the MobileCardList duplicates the row).
-    await page.getByRole("tab", { name: "Environments" }).click();
+    await page.goto("/systems/environments");
     const envRow = page
       .getByRole("table")
       .getByRole("row")
@@ -372,7 +353,7 @@ test.describe("Systems & Catalog", () => {
   });
 
   test("deletes a system with confirmation", async ({ page }) => {
-    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
     // Scope to the desktop table (the MobileCardList duplicates the name).
     await expect(

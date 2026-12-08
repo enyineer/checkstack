@@ -18,7 +18,7 @@ import { test, expect, type Page } from "@checkstack/test-utils-frontend/playwri
  * edit -> delete chain). Parallelism is ACROSS spec files.
  *
  * Routes exercised:
- *   /systems/config              - create the prerequisite system
+ *   /systems?configure=1              - create the prerequisite system
  *   /systems                    - resolve the created system's id from its row link
  *   /maintenance                 - list, create, edit and delete windows
   *   /systems/:id/maintenance  - history list (the only UI path into detail)
@@ -71,10 +71,10 @@ test.describe("maintenance windows", () => {
   test("creates the prerequisite system via the catalog UI", async ({
     page,
   }) => {
-    await page.goto("/systems/config", { waitUntil: "commit" });
+    await page.goto("/systems?configure=1", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     // The shared DB may already contain systems from sibling specs, so the
@@ -235,15 +235,15 @@ test.describe("maintenance windows", () => {
   test("opens the detail page from the system history", async ({ page }) => {
     expect(systemId).not.toBe("");
 
-    await page.goto(`/systems/${systemId}/maintenance`, {
+    await page.goto(`/systems/${systemId}/incidents?kind=maintenance`, {
       waitUntil: "commit",
     });
 
-    await expect(
-      page.getByRole("heading", {
-        name: new RegExp(`Maintenance History: ${SYSTEM_NAME}`),
-      }),
-    ).toBeVisible({ timeout: 30_000 });
+    // The per-system history is the Maintenance section of the system
+    // hub's Incidents tab now.
+    await expect(page.getByTestId("system-maintenance-section")).toBeVisible({
+      timeout: 30_000,
+    });
 
     const row = page.getByRole("row", { name: new RegExp(WINDOW_TITLE) });
     await expect(row).toBeVisible();

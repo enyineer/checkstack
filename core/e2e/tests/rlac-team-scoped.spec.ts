@@ -9,7 +9,7 @@ import type { Page } from "@playwright/test";
  * on ONLY that system - the behaviour the platform's capability gating and
  * picker filtering are supposed to deliver:
  *
- *  - before any grant, the member is blocked from `/systems/config` and
+ *  - before any grant, the member is blocked from `/systems?configure=1` and
  *    the Incidents page shows no "Report incident" action - capability
  *    gating;
  *  - after the grant, the member can reach catalog management and the incidents
@@ -45,9 +45,9 @@ const NAV = 60_000;
 
 /** Create a catalog system as the admin. */
 async function createSystem(page: Page, name: string): Promise<void> {
-  await page.goto("/systems/config", { timeout: NAV });
+  await page.goto("/systems?configure=1", { timeout: NAV });
   await expect(
-    page.getByRole("heading", { name: "Catalog Management" }),
+    page.getByRole("heading", { name: "Systems", exact: true }),
   ).toBeVisible({ timeout: NAV });
 
   // Empty catalog shows "Add your first system"; otherwise "Add System".
@@ -107,7 +107,7 @@ test("a team member manages only the systems their team is granted", async ({
     // Baseline: with no grant, the member cannot reach catalog management.
     // The Incidents page is read-gated and visible to everyone, but a
     // non-manager gets no "Report incident" action on it.
-    await memberPage.goto("/systems/config", { timeout: NAV });
+    await memberPage.goto("/systems?configure=1", { timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toBeVisible({
       timeout: NAV,
     });
@@ -186,9 +186,9 @@ test("a team member manages only the systems their team is granted", async ({
 
     // --- MEMBER: the grant unlocks exactly the granted system --------------
     // Catalog management is now reachable (was Access Denied above).
-    await memberPage.goto("/systems/config", { timeout: NAV });
+    await memberPage.goto("/systems?configure=1", { timeout: NAV });
     await expect(
-      memberPage.getByRole("heading", { name: "Catalog Management" }),
+      memberPage.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
     // Per-resource NEGATIVE path: the member can act on ONLY the system their

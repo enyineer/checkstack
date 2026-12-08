@@ -1131,7 +1131,30 @@ createSlotExtension(SystemTabsSlot, {
 });
 ```
 
-Tab ids match `/^[a-z][a-z0-9-]{1,31}$/` (`isValidSystemTabId`); order tabs with `orderSystemTabs` and hide unavailable ones with `isSystemTabVisible`. The data behind the overview comes from the [system hub](/checkstack/developer-guide/backend/system-hub/). `SystemDetailsTopSlot`, `SystemDetailsSlot`, `SystemMetaSlot` and `SystemEditorSlot` are deprecated and still rendered for one release.
+Tab ids match `/^[a-z][a-z0-9-]{1,31}$/` (`isValidSystemTabId`); order tabs with `orderSystemTabs` and hide unavailable ones with `isSystemTabVisible`. The data behind the overview comes from the [system hub](/checkstack/developer-guide/backend/system-hub/).
+
+How the page (`SystemHubPage` in `catalog-frontend`) uses the slots:
+
+- **Tab bar.** Each tab's `useTabState` (and each section's `useSectionState`) runs in its own probe component. A tab shows when it, or any of its sections, reports `visible: true`, or when the caller manages the system and the tab is `configurable`. Counts are summed; `problemCount` renders red. The bar stays on skeleton chips until every probe has settled (bounded by a short grace period), so tabs do not pop in one by one. An unknown or hidden tab in the URL redirects (replace) to Overview.
+- **Banner and header.** The status banner reads `catalog.getSystemSituation` and, when the caller holds `triage.issues`, the triage group's status (so acknowledgement and the banner agree). Every `SystemActionsSlot` entry's `useAction` runs in a probe; the highest-`priority` visible, enabled `primary` action becomes the banner button, `menu` actions fill the header overflow menu grouped `respond`, `monitor`, `manage`, `danger`.
+- **Overview.** `SystemOverviewCardsSlot` cards render in a grid (`full` / `half` width) and reveal together once every card reported `onLoadingChange(sourceId, false)`.
+- **Settings.** `SystemSettingsSectionsSlot` sections render under their `title` after the built-in About, Contacts, Links, Groups, Ownership and access, and Notifications sections, gated by `readAccess`.
+
+The deprecated `SystemDetailsSlot` (rendered as a legacy block on Overview) and `SystemMetaSlot` (on Settings) still render for third-party fillers for one release; no core plugin fills them any more. `SystemDetailsTopSlot` and `SystemEditorSlot` are no longer rendered.
+
+Contributions in the tree, as a reference:
+
+| Plugin | Contribution |
+| --- | --- |
+| `healthcheck-frontend` | Checks tab, Overview card, "Add health check" menu action |
+| `slo-frontend` | SLOs tab, half-width Overview card, "Add SLO" |
+| `incident-frontend` | Incidents tab, open-incidents card, "Open INC-n" and "Declare incident" (primary) and "Declare incident" (menu) |
+| `maintenance-frontend` | Maintenance section of the Incidents tab, "Open maintenance" (primary), "Schedule maintenance" |
+| `anomaly-frontend` | Anomalies tab |
+| `catalog-frontend` | Signals container tab, "Assistant memory" settings section |
+| `logstream` / `metricstream` / `tracestream-frontend` | Sections of the Signals tab |
+| `dependency-frontend` | Dependencies tab (inline editor for managers), "Depends on" rail section |
+| `dashboards-frontend` | Dashboards tab |
 
 ## Creating Custom Extension Points
 

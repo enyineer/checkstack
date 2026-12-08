@@ -27,9 +27,9 @@ test.describe("SLOs", () => {
     page,
   }) => {
     // --- Seed a system via the catalog UI (SLOs target a system) ----------
-    await page.goto("/systems/config", { waitUntil: "domcontentloaded" });
+    await page.goto("/systems?configure=1", { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     // The "Add your first system" CTA only renders on an empty catalog; on a

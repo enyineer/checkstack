@@ -74,9 +74,9 @@ export const SystemActionsMenu: React.FC<{
       {item.label}
     </button>
   );
-  const sections: React.ReactNode[] = groups.map((group) => group.map(renderAction));
-  if (builtInManage.length > 0) sections.push(builtInManage.map(renderBuiltIn));
-  if (builtInDanger.length > 0) sections.push(builtInDanger.map(renderBuiltIn));
+  const sections: React.ReactNode[] = groups.map((group) => group.map((action) => renderAction(action)));
+  if (builtInManage.length > 0) sections.push(builtInManage.map((item) => renderBuiltIn(item)));
+  if (builtInDanger.length > 0) sections.push(builtInDanger.map((item) => renderBuiltIn(item)));
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

@@ -59,9 +59,10 @@ operator explicitly clicks to add; nothing is ever auto-applied.
 
 ## Catalog surfaces
 
-- **System detail page**: each stream plugin fills `SystemDetailsSlot`
-  with a compact card (Logs / Metrics / Traces) listing the system's
-  linked streams; the card self-hides when the system has none.
+- **System page**: each stream plugin fills `SystemTabSectionsSlot`
+  with a section of the hub's **Signals** tab (Logs / Metrics / Traces)
+  listing the system's linked streams. The section's state hook counts the
+  streams, so the Signals tab hides when no plugin has any.
 - **Dashboard signals**: each plugin fills `SystemSignalsSlot` with a
   headless bulk filler backed by `listLinkedStreamStatuses` - one query
   for all visible systems. The mapping is deliberately conservative
