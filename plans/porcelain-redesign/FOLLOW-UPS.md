@@ -462,3 +462,17 @@ Not done or at risk:
 - The failing-since query looks back 30 days only; a check failing for longer shows the 30-day mark.
 - Needs a visual browser check: the System health cards (reference in the label), the wall-link picker dialog (search, paging, chips), wall tiles with an incident reference.
 - e2e specs were not run. `dashboard.empty.spec.ts` only matches the "System health" heading, which is unchanged.
+
+### Wave 1 merge verification (coordinator)
+- All 8 branches are merged. Full checks pass: unit tests 13503 + 704, 0 fail; frontend build OK.
+- IT tests against Postgres 16 pass: navigation stores, catalog entity service, healthcheck bulk reads, logstream storage and service. The healthcheck schedule reconciler IT tests need a real Redis and were not run.
+- Wave 2 candidates:
+  - delete `StatusIconChip` and the `formatAgo` alias;
+  - widen the lint rule (variable class strings, uppercase/mono eyebrows, emoji, large radii, primary fills, hex in TS strings);
+  - work down the a11y baseline (57 stories);
+  - remove the dead `SystemSignalsSlot` fillers;
+  - router-level tests for secrets and PATs;
+  - live-update signals for SLO, anomaly, status pages, automation runs and GitOps;
+  - fix the `check:docs-ui-paths` parser;
+  - the scaffold should include `@checkstack/eslint-plugin`;
+  - a browser click-through of the whole app.
