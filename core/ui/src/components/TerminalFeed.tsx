@@ -26,7 +26,7 @@ const variantConfig = {
     textClass: "text-status-up-text",
   },
   warning: {
-    symbol: "⚠",
+    symbol: "!",
     textClass: "text-status-degraded-text",
   },
   error: {

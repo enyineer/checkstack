@@ -60,7 +60,7 @@ Other items:
 
 - [ ] Rule severity is `warn`, with the style budget as the CI gate. D9 says `error` once the sweep reaches zero; switch it then.
 - [ ] `@storybook/test-runner` was replaced by a custom Playwright + axe runner, because it is unsupported in Storybook 10 and crashed locally.
-- [ ] The lint rule does not cover: uppercase or mono eyebrows, emoji, large radii, primary fills, and hex inside plain TS strings.
+- [x] The lint rule now also covers: class strings in any variable (shape heuristic), uppercase or mono eyebrows, emoji, large radii, tinted primary fills, and hex / rgb inside plain strings. Limits: eyebrow detection only sees tokens inside ONE className / helper call; the shape heuristic needs two or more utility-shaped tokens (or one hyphenated one); class strings built by concatenating pieces at runtime are not seen.
 - [ ] 149 story renders have baselined axe violations, mostly colour contrast. Work them down.
 - [ ] `check:docs-ui-paths` lists 82 breadcrumb phrases but cannot validate them yet. Use the IA tree as a label source.
 - [ ] The `create-checkstack-plugin` scaffold does not include `@checkstack/eslint-plugin` yet; only the docs mention it.
@@ -355,7 +355,7 @@ Risks:
   - The Overview tab no longer renders legacy fillers.
 - `getIncidentSeverityAccentClass` and `getMaintenanceToneAccentClass` now always return `"bg-border"`. Their grey stripes still render on other cards and rows; remove the stripes, or drop the helpers.
 - Third-party plugins that fill a removed slot, or import `pillToneStyles` or `useAnimatedNumber`, no longer compile. The changesets say so.
-- (Fixed: `toolCardShell` is flat now. `porcelain-visual-rules` still does not see class strings in such variables.) `core/ai-frontend/src/components/tool-card-styles.ts` `toolCardShell` had a hand-rolled gradient and shadow (this predates P9). `porcelain-visual-rules` does not see it because the variable name does not match its class-container pattern. Fix the shell, and consider widening the pattern.
+- (Fixed: `toolCardShell` is flat now. `porcelain-visual-rules` now sees class strings in any variable by shape.) `core/ai-frontend/src/components/tool-card-styles.ts` `toolCardShell` had a hand-rolled gradient and shadow (this predates P9). `porcelain-visual-rules` does not see it because the variable name does not match its class-container pattern. Fix the shell, and consider widening the pattern.
 - `IncidentsPage.tsx` and `MaintenancesPage.tsx` were kept (04 X1 expected them to be dead): they are still the routed overview pages.
 - The `system_issues` AI tool and `system-signals-contributor` were kept: the MCP instructions and the chat prompt still point to `system_issues`.
 - The old URL `/dependency/system/:id` now redirects to the system's Dependencies tab (`/systems/:id/dependencies`).

@@ -430,7 +430,7 @@ function EndpointCard({
             />
             {/* The HTTP method as a mono code token (uppercase is fine in
                 code): a hairline box, no palette fill. */}
-            <code className="inline-flex w-16 shrink-0 justify-center rounded border border-border bg-surface-inset px-1.5 py-0.5 text-xs font-bold uppercase text-foreground">
+            <code className="inline-flex w-16 shrink-0 justify-center rounded border border-border bg-surface-inset px-1.5 py-0.5 text-xs font-bold font-mono uppercase text-foreground">
               {method}
             </code>
             <div className="flex min-w-0 flex-1 flex-col text-left">

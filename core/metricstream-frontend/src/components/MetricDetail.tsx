@@ -34,7 +34,7 @@ export function MetricDetail({ streamId, metricName }: MetricDetailProps) {
   return (
     <div className="space-y-4 pl-2">
       <div>
-        <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="mb-1.5 text-xs font-medium text-muted-foreground">
           Label keys
         </p>
         {keysLoading ? (
@@ -53,7 +53,7 @@ export function MetricDetail({ streamId, metricName }: MetricDetailProps) {
       </div>
 
       <div>
-        <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="mb-1.5 text-xs font-medium text-muted-foreground">
           Sample series
         </p>
         {seriesLoading ? (

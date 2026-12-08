@@ -280,7 +280,7 @@ const VisualizationPicker: React.FC<{
             className={cn(
               "flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm",
               active
-                ? "border-primary bg-primary/10 text-primary"
+                ? "border-primary bg-hover text-foreground"
                 : "border-border bg-card hover:border-primary/50 hover:bg-accent",
             )}
           >

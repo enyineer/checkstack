@@ -68,7 +68,7 @@ const OverallStatusBanner: React.FC<{ summary: OverallStatusSummary }> = ({
   return (
     <div
       role="status"
-      className="relative mb-8 overflow-hidden rounded-2xl border border-border/70 bg-card"
+      className="relative mb-8 overflow-hidden rounded-lg border border-border/70 bg-card"
     >
       {/* Status hue as a left accent stripe + a faint full-bleed wash so the
           hue still dominates the page's one hero moment. */}
@@ -131,7 +131,7 @@ const FreshnessLine: React.FC<{
         key={dataUpdatedAt}
         aria-hidden
         className={cn(
-          "inline-block size-1.5 rounded-sm bg-primary/60",
+          "inline-block size-1.5 rounded-sm bg-muted-foreground",
           !isLowPower && "animate-ping",
         )}
       />

@@ -238,7 +238,7 @@ const IncidentDetailPageContent: React.FC = () => {
             metadata zone beneath. Static depth - this is a detail page. */}
         <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)]">
           <div>
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <h3 className="mb-3 text-xs font-semibold text-muted-foreground">
               Incident Details
             </h3>
             <div className="flex flex-wrap items-start justify-between gap-4">

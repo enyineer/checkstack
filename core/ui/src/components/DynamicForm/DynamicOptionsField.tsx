@@ -214,7 +214,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                     setCatalogOpen(false);
                   }}
                   className={`w-full rounded-md border px-3 py-2 text-left text-sm text-muted-foreground hover:border-primary ${
-                    valueString ? "" : "border-primary bg-primary/5"
+                    valueString ? "" : "border-primary bg-hover"
                   }`}
                 >
                   None
@@ -229,7 +229,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                     setCatalogOpen(false);
                   }}
                   className={`flex w-full flex-col gap-1 rounded-md border p-3 text-left transition-colors hover:border-primary ${
-                    opt.value === valueString ? "border-primary bg-primary/5" : ""
+                    opt.value === valueString ? "border-primary bg-hover" : ""
                   }`}
                 >
                   <div className="flex items-center gap-2">

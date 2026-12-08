@@ -86,7 +86,7 @@ export function ConfirmCardView({
         {/* For an update we show the before -> after diff (what changes);
             otherwise the full ready-to-apply payload (what will be created). */}
         <div className={cn(toolCardInset, "overflow-hidden")}>
-          <p className="px-2 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="px-2 pt-2 text-xs font-medium text-muted-foreground">
             Preview
           </p>
           {card.diff && card.diff.length > 0 ? (

@@ -46,7 +46,7 @@ export function AppliedCardView({ card }: { card: AppliedCard }) {
 
         {hasDiff ? (
           <div className={cn(toolCardInset, "overflow-hidden")}>
-            <p className="px-2 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="px-2 pt-2 text-xs font-medium text-muted-foreground">
               Changes
             </p>
             <div className="p-2 pt-1">
@@ -55,7 +55,7 @@ export function AppliedCardView({ card }: { card: AppliedCard }) {
           </div>
         ) : card.result !== undefined && card.result !== null ? (
           <div className={cn(toolCardInset, "overflow-hidden")}>
-            <p className="px-2 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="px-2 pt-2 text-xs font-medium text-muted-foreground">
               Result
             </p>
             <pre className="max-h-48 overflow-auto p-2 pt-1 text-xs">

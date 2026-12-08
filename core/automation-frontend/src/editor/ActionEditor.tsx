@@ -68,7 +68,7 @@ export interface ActionEditorProps {
 }
 
 /**
- * Compact, uppercase "eyebrow" label for the action's secondary metadata
+ * Compact "eyebrow" label for the action's secondary metadata
  * fields (type / id / description / failure behaviour). Deliberately
  * smaller and quieter than the `DynamicForm` config field labels so the
  * action's own configuration stays the focal point of the card.
@@ -81,7 +81,7 @@ const MetaField: React.FC<{
   <div className="space-y-1.5">
     <label
       htmlFor={htmlFor}
-      className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
+      className="block text-xs font-medium text-muted-foreground"
     >
       {label}
     </label>
@@ -231,7 +231,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         >
           <AccordionItem value="advanced" className="border-b-0">
             <AccordionTrigger className="py-2 text-xs hover:no-underline">
-              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 Advanced
               </span>
             </AccordionTrigger>

@@ -227,7 +227,7 @@ const BannerRenderer: React.FC<RendererProps> = ({ data }) => {
   const meta = STATUS[parsed.data.status];
   return (
     <div
-      className={`flex items-center gap-4 rounded-2xl px-6 py-5 ring-1 ${meta.hero}`}
+      className={`flex items-center gap-4 rounded-lg px-6 py-5 ring-1 ${meta.hero}`}
     >
       <span
         className={`flex size-11 shrink-0 items-center justify-center rounded-sm ${meta.soft}`}

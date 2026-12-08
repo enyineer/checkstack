@@ -342,7 +342,10 @@ export const FormField: React.FC<FormFieldProps> = ({
             value={(value as string) || ""}
             onChange={(val) => onChange(val)}
             placeholder={
-              propSchema.default ? String(propSchema.default) : "#000000"
+              propSchema.default
+                ? String(propSchema.default)
+                : // eslint-disable-next-line checkstack/porcelain-visual-rules -- placeholder text of a colour input, not styling
+                  "#000000"
             }
           />
         </div>

@@ -189,7 +189,7 @@ export function UserChannelCard({
             {/* Warning for OAuth strategies about shared targets */}
             {requiresOAuth && isLinked && (
               <p className="text-xs text-warning mt-1">
-                ⚠️ Avoid shared targets (group chats) - transactional messages
+                Avoid shared targets (group chats) - transactional messages
                 (e.g., password resets) may also be sent here.
               </p>
             )}

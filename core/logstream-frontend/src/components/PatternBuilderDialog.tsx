@@ -306,7 +306,7 @@ function ChipEditor({
                     : "Detected as a value - always a wildcard"
                 }
                 className={cn(
-                  "inline-flex items-center gap-1 rounded border border-primary/40 bg-primary/15 px-2 py-1 font-mono text-xs text-primary transition-colors",
+                  "inline-flex items-center gap-1 rounded border border-border-strong bg-surface-inset px-2 py-1 font-mono text-xs text-primary transition-colors",
                   chip.toggleable
                     ? "cursor-pointer hover:bg-primary/25"
                     : "cursor-default",

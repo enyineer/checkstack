@@ -120,7 +120,7 @@ export const TimeRangePicker: React.FC<{
                     onClick={() => apply(preset.range)}
                     className={cn(
                       "block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-accent",
-                      active && "bg-primary/10 font-medium text-primary",
+                      active && "bg-hover font-medium text-foreground",
                     )}
                   >
                     {preset.label}
@@ -196,7 +196,7 @@ export const RefreshPicker: React.FC<{
               }}
               className={cn(
                 "block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-accent",
-                interval.seconds === refreshSeconds && "bg-primary/10 font-medium text-primary",
+                interval.seconds === refreshSeconds && "bg-hover font-medium text-foreground",
               )}
             >
               {interval.label}

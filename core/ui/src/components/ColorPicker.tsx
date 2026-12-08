@@ -9,18 +9,21 @@ interface ColorPickerProps {
   className?: string;
 }
 
+// eslint-disable-next-line checkstack/porcelain-visual-rules -- user-chosen colour DATA (the native color input requires a #rrggbb value), not styling
+const DEFAULT_COLOR = "#000000";
+
 export const ColorPicker: React.FC<ColorPickerProps> = ({
   id,
   value,
   onChange,
-  placeholder = "#000000",
+  placeholder = DEFAULT_COLOR,
   className,
 }) => {
   const colorInputRef = React.useRef<HTMLInputElement>(null);
 
   // Normalize hex color (add # if missing, ensure valid format for color input)
   const normalizedValue = React.useMemo(() => {
-    if (!value) return "#000000";
+    if (!value) return DEFAULT_COLOR;
     const hex = value.startsWith("#") ? value : `#${value}`;
     // Validate hex format for the color input (must be #RRGGBB)
     if (/^#[0-9A-Fa-f]{6}$/.test(hex)) {
@@ -33,7 +36,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
       const b = hex[3];
       return `#${r}${r}${g}${g}${b}${b}`;
     }
-    return "#000000";
+    return DEFAULT_COLOR;
   }, [value]);
 
   return (

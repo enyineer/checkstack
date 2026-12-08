@@ -88,6 +88,29 @@ const STRIPE_REGEX = /^border-(?:l|s)-(?:[2-9]|\[[^\]]+\])$/;
 /** Infinite, attention-grabbing animations. */
 const ANIMATION_REGEX = /^animate-(?:pulse|spin|ping|bounce)$/;
 
+/** `rounded-xl` and larger, plus per-side / per-corner forms. */
+const LARGE_RADIUS_REGEX =
+  /^rounded(?:-(?:t|b|l|r|s|e|tl|tr|bl|br|ss|se|es|ee))?-(?:xl|2xl|3xl|4xl)$/;
+
+/**
+ * A tinted primary fill: `bg-primary/10`, `bg-primary/[0.08]`. In Porcelain
+ * `primary` is the ink fill of THE primary button; a translucent tint of it is
+ * the legacy "accent chip / icon bubble / selected row" look. A solid
+ * `bg-primary` stays allowed (the ink button, switch thumb, progress bar) and
+ * so do tints inside an interaction-state variant (`hover:bg-primary/90` is
+ * only the ink button darkening).
+ */
+const PRIMARY_TINT_REGEX = /^bg-primary\/(?!100$)(?:\d+|\[[^\]]+\])$/;
+const INTERACTION_VARIANT_REGEX =
+  /(?:^|:)(?:hover|active|focus|focus-visible|focus-within|disabled|group-hover[^:]*|peer-[^:]*|aria-[^:]*|data-\[[^\]]*\]):/;
+
+/** Text sizes at or below 12px: `text-xs`, `text-[11px]`, `text-[0.7rem]`. */
+const SMALL_TEXT_REGEX =
+  /^text-(?:xs|2xs|3xs|\[(?:[0-9]|1[0-2])(?:\.\d+)?px\]|\[0?\.[5-7]\d*rem\])$/;
+/** Wide letter-spacing: `tracking-wide|wider|widest` or an arbitrary >= .05em. */
+const WIDE_TRACKING_REGEX =
+  /^tracking-(?:wide|wider|widest|\[(?:0?\.(?:0[5-9]|[1-9]\d*)|[1-9]\d*(?:\.\d+)?)em\])$/;
+
 export const DEFAULT_ALLOWED_SHADOWS = ["shadow-float", "shadow-none"];
 
 /**
@@ -180,7 +203,7 @@ export function suggestTokenForHue(hue) {
 
 /**
  * @typedef {object} Violation
- * @property {"gradient" | "shadow" | "blur" | "glow" | "aurora" | "paletteColor" | "arbitraryColor" | "roundedFull" | "stripe" | "animation"} family
+ * @property {"gradient" | "shadow" | "blur" | "glow" | "aurora" | "paletteColor" | "arbitraryColor" | "roundedFull" | "largeRadius" | "primaryFill" | "eyebrow" | "stripe" | "animation"} family
  * @property {string} token     the original token as written
  * @property {string} [suggestion]
  */
@@ -240,6 +263,13 @@ export function classifyClassToken(token, options = {}) {
   }
 
   if (ROUNDED_FULL_REGEX.test(base)) return { family: "roundedFull", token };
+  if (LARGE_RADIUS_REGEX.test(base)) return { family: "largeRadius", token };
+  if (
+    PRIMARY_TINT_REGEX.test(base) &&
+    !INTERACTION_VARIANT_REGEX.test(token)
+  ) {
+    return { family: "primaryFill", token };
+  }
   if (STRIPE_REGEX.test(base)) return { family: "stripe", token };
   if (ANIMATION_REGEX.test(base)) return { family: "animation", token };
 
@@ -247,7 +277,44 @@ export function classifyClassToken(token, options = {}) {
 }
 
 /**
- * Classify every token of a class string.
+ * Detect an uppercase / mono "eyebrow" among the tokens of ONE class set.
+ *
+ * Eyebrow = a small label shouted in capitals or tracked out. Precisely:
+ *
+ *   - `uppercase` + (text <= 12px OR wide tracking), unless the set is
+ *     monospace WITHOUT wide tracking (`uppercase font-mono text-xs` is a code
+ *     token such as a log level and stays allowed);
+ *   - `font-mono` + wide tracking + (`uppercase` OR text <= 12px): the mono
+ *     eyebrow.
+ *
+ * Variants are stripped (`sm:uppercase` counts). Returns the token to report,
+ * or undefined.
+ * @param {string[]} tokens
+ * @returns {Violation | undefined}
+ */
+export function classifyEyebrow(tokens) {
+  let uppercase;
+  let mono = false;
+  let small = false;
+  let wide = false;
+  for (const token of tokens) {
+    const base = baseUtility(token);
+    if (base === "uppercase") uppercase ??= token;
+    else if (base === "font-mono") mono = true;
+    else if (SMALL_TEXT_REGEX.test(base)) small = true;
+    else if (WIDE_TRACKING_REGEX.test(base)) wide = true;
+  }
+  if (uppercase !== undefined) {
+    if (!mono && (small || wide)) return { family: "eyebrow", token: uppercase };
+    if (mono && wide) return { family: "eyebrow", token: uppercase };
+    return;
+  }
+  if (mono && wide && small) return { family: "eyebrow", token: "font-mono" };
+  return;
+}
+
+/**
+ * Classify every token of a class string (token-level families only).
  * @param {string} value
  * @param {ClassifyOptions} [options]
  * @returns {Violation[]}
@@ -259,4 +326,121 @@ export function classifyClassString(value, options = {}) {
     if (violation) violations.push(violation);
   }
   return violations;
+}
+
+// ---------------------------------------------------------------------------
+// "Does this arbitrary string look like a Tailwind class string?"
+// ---------------------------------------------------------------------------
+
+const UTILITY_PREFIXES = [
+  "bg", "text", "border", "rounded", "shadow", "ring", "fill", "stroke",
+  "outline", "divide", "p", "px", "py", "pt", "pr", "pb", "pl", "ps", "pe",
+  "m", "mx", "my", "mt", "mr", "mb", "ml", "ms", "me", "gap", "gap-x", "gap-y",
+  "space-x", "space-y", "w", "h", "min-w", "min-h", "max-w", "max-h", "size",
+  "flex", "grid", "col", "row", "inset", "inset-x", "inset-y", "top", "right",
+  "bottom", "left", "z", "opacity", "font", "leading", "tracking", "items",
+  "justify", "self", "content", "place", "overflow", "object", "cursor",
+  "select", "pointer-events", "transition", "duration", "ease", "delay",
+  "animate", "translate", "rotate", "scale", "origin", "order", "basis",
+  "grow", "shrink", "line-clamp", "whitespace", "break", "aspect", "columns",
+  "backdrop", "blur", "drop-shadow", "decoration", "underline-offset",
+  "accent", "caret", "resize", "snap", "scroll", "touch", "list", "table",
+  "placeholder", "mix-blend", "sr", "float", "clear", "tabular", "hyphens",
+];
+
+const UTILITY_KEYWORDS = new Set([
+  "flex", "grid", "block", "inline", "inline-block", "inline-flex",
+  "inline-grid", "hidden", "contents", "relative", "absolute", "fixed",
+  "sticky", "static", "truncate", "uppercase", "lowercase", "capitalize",
+  "italic", "underline", "overline", "line-through", "no-underline", "border",
+  "rounded", "shadow", "transition", "container", "sr-only", "not-sr-only",
+  "grow", "shrink", "visible", "invisible", "isolate", "antialiased",
+  "outline", "ring", "blur", "resize", "tabular-nums", "ordinal", "prose",
+]);
+
+const PREFIX_SOURCE = UTILITY_PREFIXES.join("|");
+const UTILITY_REGEX = new RegExp(
+  String.raw`^(?:${PREFIX_SOURCE})-[\w./%#()\[\]:,-]+$`,
+);
+/** `from-*` / `via-*` / `to-*` only count with a colour or a position value. */
+const GRADIENT_STOP_STRICT_REGEX = new RegExp(
+  String.raw`^(?:from|via|to)-(?:\[[^\]]+\]|\d+%|(?:${PALETTE_HUES.join("|")})-\d+(?:/\d+)?|(?:primary|secondary|surface|ink|background|foreground|card|muted|accent|border)(?:-[a-z]+)*(?:/\d+)?)$`,
+);
+
+/**
+ * Is this ONE token, variants stripped, shaped like a Tailwind utility?
+ * @param {string} token
+ * @returns {boolean}
+ */
+export function looksLikeClassToken(token) {
+  const base = baseUtility(token);
+  if (base.length === 0) return false;
+  if (UTILITY_KEYWORDS.has(base)) return true;
+  if (GRADIENT_STOP_STRICT_REGEX.test(base)) return true;
+  if (/^(?:from|via|to)-/.test(base)) return false;
+  return UTILITY_REGEX.test(base);
+}
+
+/**
+ * Heuristic: does an arbitrary string literal look like a Tailwind class
+ * string? True when it is not a URL / path / sentence and at least 60% of its
+ * whitespace-separated tokens look like utilities (two or more tokens), or the
+ * single token is a hyphenated utility (`bg-violet-500`, `rounded-xl`).
+ * Plain words (`blur`, `uppercase`) alone are NOT class strings, so event names
+ * and enum values never match.
+ * @param {string} value
+ * @returns {boolean}
+ */
+export function looksLikeClassString(value) {
+  const trimmed = value.trim();
+  if (trimmed.length < 5 || trimmed.length > 2000) return false;
+  if (/^[a-z][a-z\d+.-]*:\/\//i.test(trimmed) || trimmed.startsWith("/")) {
+    return false;
+  }
+  const tokens = trimmed.split(/\s+/);
+  if (tokens.length === 1) {
+    return trimmed.includes("-") && looksLikeClassToken(trimmed);
+  }
+  // Prose ends sentences with punctuation and capitalises: class strings do not.
+  if (/[.!?]$/.test(trimmed)) return false;
+  const matching = tokens.filter((token) => looksLikeClassToken(token)).length;
+  return matching >= 2 && matching / tokens.length >= 0.6;
+}
+
+// ---------------------------------------------------------------------------
+// Emoji and hard-coded hex colours in plain strings
+// ---------------------------------------------------------------------------
+
+const EMOJI_REGEX =
+  /\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F|[\u26A0\u2714\u2716\u2757\u2764]/u;
+
+/**
+ * First emoji in a string, or undefined. Typographic symbols (arrows, bullets,
+ * checkmarks without emoji presentation) are not emoji.
+ * @param {string} value
+ * @returns {string | undefined}
+ */
+export function findEmoji(value) {
+  return EMOJI_REGEX.exec(value)?.[0];
+}
+
+const HEX_WHOLE_REGEX = /^#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{4}|[\da-f]{3})$/i;
+const HEX_IN_STYLE_REGEX =
+  /(?:color|background|fill|stroke|border|shadow|outline)[\w-]*\s*:\s*[^;]*#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3})\b/i;
+const COLOR_FUNCTION_WHOLE_REGEX =
+  /^(?:rgba?|hsla?|oklch|oklab|lab|lch)\((?!\s*var\()/i;
+
+/**
+ * Is this plain string a hard-coded colour value used for styling: a whole
+ * `#rrggbb` / `#rgb` / `rgb(...)` value, or a CSS declaration containing one?
+ * @param {string} value
+ * @returns {string | undefined} the offending snippet
+ */
+export function findHardcodedColor(value) {
+  const trimmed = value.trim();
+  if (HEX_WHOLE_REGEX.test(trimmed)) return trimmed;
+  if (COLOR_FUNCTION_WHOLE_REGEX.test(trimmed)) return trimmed;
+  const inStyle = HEX_IN_STYLE_REGEX.exec(value);
+  if (inStyle) return inStyle[0].slice(-12);
+  return;
 }

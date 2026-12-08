@@ -140,7 +140,7 @@ export const AddActionDialog: React.FC<AddActionDialogProps> = ({
                   <div className="space-y-3">
                     {groupedActions.map(([category, list]) => (
                       <div key={category} className="space-y-1">
-                        <p className="px-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        <p className="px-1 text-xs font-medium text-muted-foreground">
                           {category}
                         </p>
                         {list.map((action) => (

@@ -1,65 +1,18 @@
 import React from "react";
 import { Award } from "lucide-react";
 import { Badge, formatDate } from "@checkstack/ui";
+import {
+  ACHIEVEMENT_META,
+  FALLBACK_ACHIEVEMENT_ICON,
+} from "./achievement-meta";
 
 interface AchievementBadgeProps {
   achievement: string;
   unlockedAt: Date;
 }
 
-const ACHIEVEMENT_META: Record<
-  string,
-  { label: string; emoji: string; description: string }
-> = {
-  first_steps: {
-    label: "First Steps",
-    emoji: "🎯",
-    description: "First SLO defined",
-  },
-  iron_uptime: {
-    label: "Iron Uptime",
-    emoji: "🛡️",
-    description: "7-day compliance streak",
-  },
-  diamond_uptime: {
-    label: "Diamond Uptime",
-    emoji: "💎",
-    description: "30-day compliance streak",
-  },
-  budget_miser: {
-    label: "Budget Miser",
-    emoji: "💰",
-    description: ">90% budget remaining at window end",
-  },
-  clean_sheet: {
-    label: "Clean Sheet",
-    emoji: "✨",
-    description: "Zero downtime in the rolling window",
-  },
-  nines_club: {
-    label: "Nines Club",
-    emoji: "🏆",
-    description: "99.99% availability over 365 days",
-  },
-  cascade_breaker: {
-    label: "Cascade Breaker",
-    emoji: "🛑",
-    description: "Upstream resolved before SLO impact",
-  },
-  full_coverage: {
-    label: "Full Coverage",
-    emoji: "🔒",
-    description: "3+ SLOs configured on a system",
-  },
-  rapid_recovery: {
-    label: "Rapid Recovery",
-    emoji: "⚡",
-    description: "SLO compliance restored within 5 min",
-  },
-};
-
 /**
- * Renders an achievement badge with emoji, label, and tooltip description.
+ * Renders an achievement badge with icon, label, and tooltip description.
  */
 export const AchievementBadge: React.FC<AchievementBadgeProps> = ({
   achievement,
@@ -67,13 +20,13 @@ export const AchievementBadge: React.FC<AchievementBadgeProps> = ({
 }) => {
   const meta = ACHIEVEMENT_META[achievement];
   const label = meta?.label ?? achievement;
-  const emoji = meta?.emoji ?? "🏅";
+  const Icon = meta?.icon ?? FALLBACK_ACHIEVEMENT_ICON;
   const description = meta?.description ?? "";
 
   return (
     <div className="group relative inline-flex" title={description}>
       <Badge variant="outline" className="gap-1.5 cursor-default">
-        <span>{emoji}</span>
+        <Icon className="size-3.5" aria-hidden="true" />
         <span>{label}</span>
       </Badge>
       {/* Tooltip on hover */}

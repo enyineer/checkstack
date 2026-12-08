@@ -62,7 +62,7 @@ export const AddConditionDialog: React.FC<AddConditionDialogProps> = ({
         <div className="space-y-3">
           {grouped.map(({ group, items }) => (
             <div key={group} className="space-y-1">
-              <p className="px-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="px-1 text-xs font-medium text-muted-foreground">
                 {group}
               </p>
               {items.map((meta) => (
