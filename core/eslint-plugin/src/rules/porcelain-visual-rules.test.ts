@@ -24,12 +24,9 @@ ruleTester.run("porcelain-visual-rules", porcelainVisualRules, {
     // Floating layer token.
     `const x = <div className="shadow-float bg-popover" />;`,
     // Non-class strings are never inspected.
-    `const label = "bg-violet-500 shadow-lg";`,
-    `const style = { color: "#7c3aed", background: "white" };`,
+    `const label = "Open the settings";`,
     `input.addEventListener("blur", onBlur);`,
-    `const x = <div title="rounded-full shadow-lg" />;`,
     // Helper that is not a class helper.
-    `const x = format("bg-gradient-to-r");`,
     // Animations behind the motion guard.
     `const x = <div className={cn("size-4", !isLowPower && "animate-spin")} />;`,
     `const x = <div className={isLowPower ? "" : "animate-pulse"} />;`,
@@ -57,13 +54,140 @@ ruleTester.run("porcelain-visual-rules", porcelainVisualRules, {
       code: `const x = <div className={cn(motionOff ? "" : "animate-spin")} />;`,
       options: [{ guardIdentifiers: ["motionOff"] }],
     },
+    // Plain strings are not class strings.
+    `const url = "https://example.com/bg-violet-500/shadow-lg";`,
+    `const path = "/settings/to-do/from-now";`,
+    `const sentence = "Move the to-do items from the top-level list.";`,
+    `input.addEventListener("blur", () => {});`,
+    `const event = "blur";`,
+    `const kind = "uppercase";`,
+    `const t = "text-input-label";`,
+    `const importance = "from-here to-there";`,
+    // Allowed radii and solid / interaction-state primary.
+    `const x = <div className="rounded-lg rounded-md rounded" />;`,
+    `const x = <div className="bg-primary text-primary-foreground hover:bg-primary/90" />;`,
+    `const x = <div className="bg-primary/100" />;`,
+    // Mono code-like uppercase tokens (log levels) are allowed.
+    `const x = <span className="font-mono text-xs uppercase" />;`,
+    `const x = <span className="uppercase">Title</span>;`,
+    `const x = <span className="text-xs font-medium text-muted-foreground" />;`,
+    // Typographic symbols are not emoji.
+    `const x = <span title="Next → step • done ✓">→ Next</span>;`,
+    // Colours via CSS variables and non-style attributes.
+    `const x = <a href="#fff">anchor</a>;`,
+    `const x = <div style={{ color: "hsl(var(--status-up))" }} />;`,
     {
-      code: `const x = myCn("bg-violet-500");`,
+      code: `const t = { bg: "#F3F3EF" };`,
+      options: [{ allowHardcodedColors: true }],
     },
     // Arbitrary values that reference a CSS variable are tokens.
     `const x = <div className="bg-[hsl(var(--surface))]" />;`,
   ],
   invalid: [
+    // Any string shaped like classes is checked, wherever it appears.
+    {
+      code: `const x = <div title="rounded-full shadow-lg" />;`,
+      errors: [{ messageId: "roundedFull" }, { messageId: "shadow" }],
+    },
+    {
+      code: `const x = format("bg-gradient-to-r");`,
+      errors: [{ messageId: "gradient" }],
+    },
+    // Class strings in variables with ANY name are found by shape.
+    {
+      code: `const toolCardShell = "rounded-lg border bg-gradient-to-br from-violet-500/10 to-transparent shadow-md";`,
+      errors: [
+        { messageId: "gradient" },
+        { messageId: "gradient" },
+        { messageId: "gradient" },
+        { messageId: "shadow" },
+      ],
+    },
+    {
+      code: `const label = "bg-violet-500 shadow-lg";`,
+      errors: [{ messageId: "paletteColor" }, { messageId: "shadow" }],
+    },
+    {
+      code: `function f() { return flag ? "px-2 text-white" : "px-2 text-ink"; }`,
+      errors: [{ messageId: "paletteColor" }],
+    },
+    {
+      code: `const x = <Thing variantClassish={\`flex gap-2 rounded-full\`} />;`,
+      errors: [{ messageId: "roundedFull" }],
+    },
+    {
+      code: `const cls = "bg-violet-500";`,
+      errors: [{ messageId: "paletteColor" }],
+    },
+    // Large radii.
+    {
+      code: `const x = <div className="rounded-xl border" />;`,
+      errors: [{ messageId: "largeRadius", data: { token: "rounded-xl" } }],
+    },
+    {
+      code: `const x = <div className={cn("rounded-t-2xl", "md:rounded-3xl")} />;`,
+      errors: [{ messageId: "largeRadius" }, { messageId: "largeRadius" }],
+    },
+    // Tinted primary fills.
+    {
+      code: `const x = <div className="bg-primary/10 p-2" />;`,
+      errors: [{ messageId: "primaryFill", data: { token: "bg-primary/10" } }],
+    },
+    {
+      code: `const x = <div className="dark:bg-primary/[0.08] p-2" />;`,
+      errors: [{ messageId: "primaryFill" }],
+    },
+    // Eyebrows.
+    {
+      code: `const x = <div className="text-xs uppercase tracking-wide text-muted-foreground" />;`,
+      errors: [{ messageId: "eyebrow" }],
+    },
+    {
+      code: `const x = <div className="uppercase text-[11px]" />;`,
+      errors: [{ messageId: "eyebrow" }],
+    },
+    {
+      code: `const x = <div className={cn("uppercase", "text-xs")} />;`,
+      errors: [{ messageId: "eyebrow" }],
+    },
+    {
+      code: `const x = <div className="sm:uppercase text-xs font-semibold" />;`,
+      errors: [{ messageId: "eyebrow" }],
+    },
+    {
+      code: `const x = <div className="font-mono text-xs uppercase tracking-widest" />;`,
+      errors: [{ messageId: "eyebrow" }],
+    },
+    {
+      code: `const x = <div className="font-mono text-[10px] tracking-wider" />;`,
+      errors: [{ messageId: "eyebrow" }],
+    },
+    // Emoji.
+    {
+      code: `const x = <div>\u2705 Saved</div>;`,
+      errors: [{ messageId: "emoji" }],
+    },
+    {
+      code: `const x = <Button title="Heads up \u26A0\uFE0F" label="\u{1F3AF} Goal" />;`,
+      errors: [{ messageId: "emoji" }, { messageId: "emoji" }],
+    },
+    {
+      code: `const badge = { icon: "\u{1F3C6}", name: "Winner" };`,
+      errors: [{ messageId: "emoji" }],
+    },
+    // Hard-coded colours in plain strings.
+    {
+      code: `const style = { color: "#7c3aed" };`,
+      errors: [{ messageId: "hexColor", data: { token: "#7c3aed" } }],
+    },
+    {
+      code: `const x = <rect fill="#fff" stroke="rgb(0, 0, 0)" />;`,
+      errors: [{ messageId: "hexColor" }, { messageId: "hexColor" }],
+    },
+    {
+      code: `const css = "color: #7c3aed; padding: 4px";`,
+      errors: [{ messageId: "hexColor" }],
+    },
     {
       code: `const x = <div className="bg-gradient-to-r from-violet-500 to-fuchsia-500" />;`,
       errors: [

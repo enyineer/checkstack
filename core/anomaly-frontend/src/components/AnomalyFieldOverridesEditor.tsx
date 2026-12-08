@@ -415,7 +415,7 @@ function FieldAccordionItem({
         <div className="flex items-center justify-between flex-1 gap-4 mr-4">
           <div className="space-y-1 text-left">
             {pathParts.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground font-mono">
+              <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground font-mono">
                 {pathParts.map((part, idx) => (
                   <React.Fragment key={idx}>
                     {idx > 0 && <span className="opacity-40">▶</span>}
@@ -436,7 +436,7 @@ function FieldAccordionItem({
               <button
                 type="button"
                 onClick={handleResetClick}
-                className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
                 title="Reset this field to plugin defaults"
               >
                 <RotateCcw className="w-3 h-3" />
@@ -446,14 +446,14 @@ function FieldAccordionItem({
             {isOverridden ? (
               <Badge
                 variant={fieldEnabled ? "default" : "secondary"}
-                className="text-[10px] uppercase tracking-wider font-semibold"
+                className="text-xs font-semibold"
               >
                 {fieldEnabled ? "Custom" : "Ignored"}
               </Badge>
             ) : (
               <Badge
                 variant="outline"
-                className="text-[10px] uppercase tracking-wider font-semibold opacity-50"
+                className="text-xs font-semibold opacity-50"
               >
                 Default
               </Badge>
@@ -560,7 +560,7 @@ function PresetSelector({ value, onChange, disabled }: PresetSelectorProps) {
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <Label className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+        <Label className="text-xs font-semibold text-muted-foreground">
           Sensitivity preset
         </Label>
         <Tooltip content="Presets bundle sensitivity, confirmation window, and noise floors into one choice. Pick Custom to fine-tune each value." />
@@ -615,7 +615,7 @@ function BehaviorSelector({
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <Label className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+        <Label className="text-xs font-semibold text-muted-foreground">
           Behavior
         </Label>
         <Tooltip content="Tells the detector which direction is bad. Auto-detect uses the plugin's recommendation." />
@@ -631,7 +631,7 @@ function BehaviorSelector({
               <Icon className="w-4 h-4 text-muted-foreground shrink-0" />
               <span className="truncate">{selectedOption.label}</span>
               {value === "auto" && pluginDefault && (
-                <span className="text-[10px] text-muted-foreground italic ml-1 truncate">
+                <span className="text-xs text-muted-foreground italic ml-1 truncate">
                   (plugin: {DIRECTION_OPTIONS.find((o) => o.value === pluginDefault)?.label})
                 </span>
               )}
@@ -678,7 +678,7 @@ function AdvancedDisclosure({
       <button
         type="button"
         onClick={onToggle}
-        className="flex items-center justify-between w-full px-3 py-2 text-xs font-semibold tracking-wider uppercase text-muted-foreground hover:text-foreground transition-colors"
+        className="flex items-center justify-between w-full px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
       >
         <span>Advanced</span>
         <ChevronDown
@@ -726,7 +726,7 @@ function AdvancedControls({
       <div className="grid gap-5 lg:grid-cols-2 pt-4">
         <div className="flex flex-col space-y-2">
           <div className="flex items-center justify-between">
-            <Label className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+            <Label className="text-xs font-semibold text-muted-foreground">
               {isCategorical ? "Stability threshold" : "Sensitivity"}
             </Label>
             <Tooltip
@@ -747,7 +747,7 @@ function AdvancedControls({
               disabled={disabled}
             />
           </div>
-          <div className="flex justify-between items-center text-[10px] font-mono text-muted-foreground pt-1">
+          <div className="flex justify-between items-center text-xs font-mono text-muted-foreground pt-1">
             <span>0.5 (more alerts)</span>
             <span className="font-semibold text-foreground bg-muted px-1.5 py-0.5 rounded">
               {effective.sensitivity.toFixed(1)}x
@@ -758,7 +758,7 @@ function AdvancedControls({
 
         <div className="flex flex-col space-y-2">
           <div className="flex items-center justify-between">
-            <Label className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+            <Label className="text-xs font-semibold text-muted-foreground">
               Confirmation window
             </Label>
             <Tooltip content="Number of consecutive bad checks required before raising an alert. Higher = fewer false positives from one-off blips." />
@@ -775,7 +775,7 @@ function AdvancedControls({
               disabled={disabled}
             />
           </div>
-          <div className="flex justify-between items-center text-[10px] font-mono text-muted-foreground pt-1">
+          <div className="flex justify-between items-center text-xs font-mono text-muted-foreground pt-1">
             <span>1 run</span>
             <span className="font-semibold text-foreground bg-muted px-1.5 py-0.5 rounded">
               {effective.confirmationWindow} runs
@@ -789,7 +789,7 @@ function AdvancedControls({
         <div className="grid gap-5 pt-4 border-t lg:grid-cols-2 border-border/30">
           <div className="flex flex-col space-y-2">
             <div className="flex items-center justify-between">
-              <Label className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+              <Label className="text-xs font-semibold text-muted-foreground">
                 Min absolute Δ {fieldMeta.unit ? `(${fieldMeta.unit})` : ""}
               </Label>
               <Tooltip content="Anomaly only fires when the value differs from the recent average by at least this amount. Suppresses tiny absolute swings on low-baseline metrics." />
@@ -831,7 +831,7 @@ function AdvancedControls({
 
           <div className="flex flex-col space-y-2">
             <div className="flex items-center justify-between">
-              <Label className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+              <Label className="text-xs font-semibold text-muted-foreground">
                 Min relative Δ (%)
               </Label>
               <Tooltip content="Anomaly only fires when the proportional change exceeds this percentage of the recent average. Suppresses small proportional changes on high-magnitude metrics." />
@@ -878,7 +878,7 @@ function AdvancedControls({
         <div className="grid gap-5 pt-4 border-t lg:grid-cols-3 border-border/30">
           <div className="flex flex-col space-y-2">
             <div className="flex items-center justify-between">
-              <Label className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+              <Label className="text-xs font-semibold text-muted-foreground">
                 Trend drift
               </Label>
               <Tooltip content="Catches gradual degradation that never triggers a single-spike alert." />
@@ -897,7 +897,7 @@ function AdvancedControls({
 
           <div className="flex flex-col space-y-2 lg:col-span-2">
             <div className="flex items-center justify-between">
-              <Label className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+              <Label className="text-xs font-semibold text-muted-foreground">
                 Drift threshold
               </Label>
               <Tooltip content="|slope × n| > threshold × σ × sensitivity. Higher = only sharper trends qualify as drift." />
@@ -914,7 +914,7 @@ function AdvancedControls({
                 disabled={disabled || !effective.driftEnabled}
               />
             </div>
-            <div className="flex justify-between items-center text-[10px] font-mono text-muted-foreground pt-1">
+            <div className="flex justify-between items-center text-xs font-mono text-muted-foreground pt-1">
               <span>1.0 (more)</span>
               <span className="font-semibold text-foreground bg-muted px-1.5 py-0.5 rounded">
                 {effective.driftThreshold.toFixed(1)}σ

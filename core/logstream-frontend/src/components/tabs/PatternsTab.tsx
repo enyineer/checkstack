@@ -368,7 +368,7 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
             className: cn(
               p.hidden && "opacity-60",
               highlightId === p.id &&
-                "bg-primary/10 ring-1 ring-inset ring-primary/40",
+                "bg-hover ring-1 ring-inset ring-border-strong",
             ),
           })}
         />

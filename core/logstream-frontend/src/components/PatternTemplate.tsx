@@ -25,7 +25,7 @@ export function PatternTemplate({
         <Fragment key={index}>
           {part}
           {index < parts.length - 1 && (
-            <span className="mx-0.5 rounded bg-primary/15 px-1 text-primary">
+            <span className="mx-0.5 rounded bg-surface-inset px-1 text-foreground">
               {"<*>"}
             </span>
           )}

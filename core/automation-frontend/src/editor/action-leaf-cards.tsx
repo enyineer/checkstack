@@ -150,17 +150,17 @@ export const ProviderActionBody: React.FC<{
   return (
     <div className="space-y-3">
       {selected.consumes && selected.consumes.length > 0 && (
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Consumes:{" "}
           <code className="font-mono">{selected.consumes.join(", ")}</code>
         </p>
       )}
       <div className="space-y-1">
-        <span className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="block text-xs font-medium text-muted-foreground">
           Configuration
         </span>
         {selected.connectionProviderId && (
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Connections are managed under{" "}
             <Link
               to={resolveRoute(integrationRoutes.routes.list)}
@@ -237,12 +237,12 @@ export const VariablesActionBody: React.FC<{
         valuePlaceholder='"literal" or {{ template }}'
         templateProperties={templateProperties}
       />
-      <p className="text-[10px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Values parsed as JSON when possible; otherwise treated as a string
         / template. Disabled state from the parent card is honoured.
       </p>
       {disabled && (
-        <p className="text-[10px] italic text-muted-foreground">
+        <p className="text-xs italic text-muted-foreground">
           Read-only.
         </p>
       )}

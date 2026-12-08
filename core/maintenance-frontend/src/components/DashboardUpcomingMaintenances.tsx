@@ -18,9 +18,6 @@ import {
 import { summarizeSystemNames } from "../pages/maintenanceConfig.logic";
 import { selectUpcomingMaintenances } from "./dashboardUpcoming.logic";
 
-const PANEL_SHADOW =
-  "shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]";
-
 /**
  * Dashboard section that surfaces scheduled (not-yet-started) maintenance
  * windows.
@@ -117,7 +114,6 @@ const UpcomingMaintenanceRow: React.FC<{
       })}
       className={cn(
         "group relative block overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)]",
-        PANEL_SHADOW,
         !isLowPower &&
           "transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40",
       )}

@@ -16,6 +16,20 @@
  *   - status stripes       `border-l-2..9` / `border-s-*` (thick left border)
  *   - infinite animations  `animate-pulse|spin|ping|bounce` unless guarded by
  *                          `isLowPower` / `reduceMotion` in the same expression
+ *   - large radii          `rounded-xl|2xl|3xl|4xl` (and per-side forms)
+ *   - tinted primary fills `bg-primary/10` (solid `bg-primary` and
+ *                          `hover:bg-primary/90` stay allowed)
+ *   - eyebrows             `uppercase` with text <= 12px or wide tracking, or
+ *                          `font-mono` + wide tracking + small/uppercase.
+ *                          Allowed: `uppercase font-mono text-xs` (code-like
+ *                          tokens such as log levels) without wide tracking.
+ *   - emoji                in JSX text and in any string literal
+ *   - hard-coded colours   `"#7c3aed"`, `"rgb(...)"`, `"color: #fff"` in plain
+ *                          strings (not only in `bg-[#...]` arbitrary values)
+ *
+ * Class strings are also found anywhere: ANY string literal / template quasi
+ * whose tokens look like Tailwind utilities (see `looksLikeClassString`) is
+ * checked, regardless of the variable name.
  *
  * ## Where it looks
  *
@@ -39,11 +53,17 @@
  *     When the guard lives elsewhere, disable the line WITH a reason:
  *     `// eslint-disable-next-line checkstack/porcelain-visual-rules -- spinner is hidden when isLowPower (see Spinner.tsx)`.
  *   - `allowedClasses` / `allowedShadows` options for project-specific tokens.
+ *   - `allowHardcodedColors: true` for token-definition files only.
  */
 
 import {
   DEFAULT_ALLOWED_SHADOWS,
+  baseUtility,
   classifyClassString,
+  classifyEyebrow,
+  findEmoji,
+  findHardcodedColor,
+  looksLikeClassString,
 } from "../class-tokens.mjs";
 
 const DEFAULT_CLASS_HELPERS = [
@@ -67,6 +87,19 @@ const CLASS_CONTAINER_NAME_REGEX =
   /(?:class(?:names?|es)?|cls|styles?|chip|pill|variants?|tones?)$/i;
 
 const AVATAR_REGEX = /avatar/i;
+
+/** JSX attributes whose string value is an id / path / selector, not a colour. */
+const NON_COLOR_ATTRIBUTES = new Set([
+  "href",
+  "to",
+  "id",
+  "htmlFor",
+  "xlinkHref",
+  "d",
+  "points",
+  "viewBox",
+  "key",
+]);
 
 /**
  * Does an AST node reference one of the guard identifiers?
@@ -244,6 +277,38 @@ function propertyKeyName(key) {
   return;
 }
 
+/** Strings that are never UI text or styling. */
+function isInertString(node) {
+  const parent = node.parent;
+  if (!parent) return true;
+  switch (parent.type) {
+    case "ImportDeclaration":
+    case "ExportAllDeclaration":
+    case "ExportNamedDeclaration":
+    case "ImportExpression":
+    case "TSLiteralType":
+    case "TSExternalModuleReference":
+    case "TSImportType":
+    case "TSModuleDeclaration": {
+      return true;
+    }
+    case "ExpressionStatement": {
+      return typeof parent.directive === "string";
+    }
+    default: {
+      return false;
+    }
+  }
+}
+
+function isNonStyleJsxAttribute(node) {
+  const attribute = node.parent;
+  if (attribute?.type !== "JSXAttribute") return false;
+  const name = attribute.name?.type === "JSXIdentifier" ? attribute.name.name : "";
+  return NON_COLOR_ATTRIBUTES.has(name);
+}
+
+
 /** @type {import("eslint").Rule.RuleModule} */
 export const porcelainVisualRules = {
   meta: {
@@ -271,6 +336,16 @@ export const porcelainVisualRules = {
         "'{{token}}' makes a pill / circle. Porcelain uses 4px (rounded / rounded-md) for controls and 6px (rounded-lg) for cards; circles are for avatars only (mark them with an *Avatar* element or data-avatar). Use StatusGlyph for status dots.",
       stripe:
         "'{{token}}' is a left-border status stripe. Show status with a StatusGlyph / StatusBadge next to the text and keep the container's 1px border.",
+      largeRadius:
+        "'{{token}}' is a large radius. Porcelain uses rounded (4px) or rounded-md for controls and rounded-lg (6px) for cards and panels.",
+      primaryFill:
+        "'{{token}}' is a tinted primary fill. In Porcelain `primary` is the ink fill of the one primary button: use bg-surface-inset / bg-hover for a quiet fill, or a StatusGlyph / text-link for emphasis.",
+      eyebrow:
+        "This is an uppercase / tracked-out eyebrow. Porcelain labels are sentence case at normal tracking (text-xs font-medium text-muted-foreground). Monospace code-like tokens (uppercase font-mono, no wide tracking) are the only exception.",
+      emoji:
+        "'{{emoji}}' is an emoji in UI text. Porcelain uses lucide icons, StatusGlyph / StatusBadge or plain words instead.",
+      hexColor:
+        "'{{token}}' hard-codes a colour in a string. Use a design token (a class such as text-ink / text-status-up-text, or a CSS variable: hsl(var(--status-up))) so light/dark themes and brand overrides apply.",
       animation:
         "'{{token}}' is an infinite animation. Gate it behind the motion guard (e.g. `!isLowPower && \"{{token}}\"`), use a static indicator, or disable this line with a reason (`-- reason`) when the guard lives elsewhere.",
     },
@@ -282,6 +357,9 @@ export const porcelainVisualRules = {
           allowedShadows: { type: "array", items: { type: "string" } },
           classHelpers: { type: "array", items: { type: "string" } },
           guardIdentifiers: { type: "array", items: { type: "string" } },
+          // Token-definition files (the theme source of truth, an editor syntax
+          // palette) legitimately hold raw hex values.
+          allowHardcodedColors: { type: "boolean" },
         },
         additionalProperties: false,
       },
@@ -299,6 +377,35 @@ export const porcelainVisualRules = {
 
     /** Literal nodes already inspected (a literal can be reached twice). */
     const seen = new WeakSet();
+    const eyebrowReported = new WeakSet();
+    /** @type {{ node: object, value: string }[] | undefined} */
+    let bucket;
+
+    /** Run `fn` collecting every inspected string, then check eyebrows once. */
+    function withBucket(fn) {
+      const outer = bucket;
+      bucket = [];
+      fn();
+      const entries = bucket;
+      bucket = outer;
+      if (outer) outer.push(...entries);
+      else checkEyebrow(entries);
+    }
+
+    function checkEyebrow(entries) {
+      const tokens = entries.flatMap((entry) => entry.value.split(/\s+/));
+      const violation = classifyEyebrow(tokens);
+      if (!violation) return;
+      const target =
+        entries.find((entry) =>
+          entry.value
+            .split(/\s+/)
+            .some((token) => baseUtility(token) === violation.token),
+        ) ?? entries[0];
+      if (!target || eyebrowReported.has(target.node)) return;
+      eyebrowReported.add(target.node);
+      context.report({ node: target.node, messageId: "eyebrow" });
+    }
 
     /**
      * @param {object} reportNode  Literal or TemplateElement to report on
@@ -306,6 +413,7 @@ export const porcelainVisualRules = {
      * @param {object} guardNode   node used for the guard climb
      */
     function inspect(reportNode, value, guardNode) {
+      bucket?.push({ node: reportNode, value });
       if (seen.has(reportNode)) return;
       seen.add(reportNode);
       for (const violation of classifyClassString(value, classifyOptions)) {
@@ -391,24 +499,45 @@ export const porcelainVisualRules = {
       }
     }
 
+    function reportEmoji(node, value) {
+      const emoji = findEmoji(value);
+      if (emoji) context.report({ node, messageId: "emoji", data: { emoji } });
+    }
+
+    function inspectAnywhere(node, value) {
+      if (isInertString(node)) return;
+      reportEmoji(node, value);
+      // Object property KEYS other than clsx-style class maps are identifiers
+      // in string clothing; keep them out of the colour check.
+      if (looksLikeClassString(value)) inspect(node, value, node);
+      if (!options.allowHardcodedColors && !isNonStyleJsxAttribute(node)) {
+        const colour = findHardcodedColor(value);
+        if (colour) {
+          context.report({ node, messageId: "hexColor", data: { token: colour } });
+        }
+      }
+    }
+
     return {
       JSXAttribute(node) {
         const name =
           node.name?.type === "JSXIdentifier" ? node.name.name : undefined;
         if (name !== "className" && name !== "class") return;
-        collect(node.value);
+        withBucket(() => collect(node.value));
       },
 
       CallExpression(node) {
         const name = calleeName(node.callee);
         if (name === undefined || !helpers.has(name)) return;
-        for (const argument of node.arguments) collect(argument);
+        withBucket(() => {
+          for (const argument of node.arguments) collect(argument);
+        });
       },
 
       VariableDeclarator(node) {
         if (node.id.type !== "Identifier") return;
         if (!CLASS_CONTAINER_NAME_REGEX.test(node.id.name)) return;
-        collect(node.init);
+        withBucket(() => collect(node.init));
       },
 
       Property(node) {
@@ -417,7 +546,24 @@ export const porcelainVisualRules = {
         if (name === undefined || !CLASS_CONTAINER_NAME_REGEX.test(name)) {
           return;
         }
-        collect(node.value);
+        withBucket(() => collect(node.value));
+      },
+
+      // Anywhere else: any string that LOOKS like a class string is checked,
+      // whatever it is named (`const toolCardShell = "..."`), plus emoji and
+      // hard-coded colours in plain strings.
+      Literal(node) {
+        if (typeof node.value !== "string") return;
+        inspectAnywhere(node, node.value);
+      },
+
+      TemplateElement(node) {
+        const raw = node.value.cooked ?? node.value.raw;
+        if (typeof raw === "string") inspectAnywhere(node, raw);
+      },
+
+      JSXText(node) {
+        reportEmoji(node, node.value);
       },
     };
   },

@@ -15,7 +15,7 @@ const Slider = React.forwardRef<
     )}
     {...props}
   >
-    <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-sm bg-primary/20">
+    <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-sm bg-hover">
       <SliderPrimitive.Range className="absolute h-full bg-primary" />
     </SliderPrimitive.Track>
     <SliderPrimitive.Thumb className={cn("block h-4 w-4 rounded border border-input bg-background transition-colors disabled:pointer-events-none disabled:opacity-50", focusRing)} />

@@ -4,6 +4,10 @@ import {
   baseUtility,
   classifyClassString,
   classifyClassToken,
+  classifyEyebrow,
+  findEmoji,
+  findHardcodedColor,
+  looksLikeClassString,
 } from "./class-tokens.mjs";
 
 const family = (token: string) => classifyClassToken(token)?.family;
@@ -167,5 +171,92 @@ describe("classifyClassString", () => {
 
   it("handles extra whitespace", () => {
     expect(classifyClassString("  \n bg-surface   text-ink \t")).toEqual([]);
+  });
+});
+
+describe("looksLikeClassString", () => {
+  it("accepts utility strings", () => {
+    expect(looksLikeClassString("flex items-center gap-2")).toBe(true);
+    expect(looksLikeClassString("hover:bg-surface md:p-4")).toBe(true);
+    expect(looksLikeClassString("rounded-xl")).toBe(true);
+    expect(looksLikeClassString("bg-gradient-to-r from-violet-500 to-fuchsia-500")).toBe(true);
+  });
+
+  it("rejects prose, URLs, ids and plain words", () => {
+    expect(looksLikeClassString("Move to-do items from the list")).toBe(false);
+    expect(looksLikeClassString("https://example.com/text-sm bg-red-500")).toBe(false);
+    expect(looksLikeClassString("/health-checks/text-sm")).toBe(false);
+    expect(looksLikeClassString("blur")).toBe(false);
+    expect(looksLikeClassString("uppercase")).toBe(false);
+    expect(looksLikeClassString("from-here to-there")).toBe(false);
+    expect(looksLikeClassString("health-check-runs")).toBe(false);
+    expect(looksLikeClassString("Text size: text-sm is the default.")).toBe(false);
+  });
+});
+
+describe("classifyEyebrow", () => {
+  const run = (value: string) => classifyEyebrow(value.split(/\s+/));
+
+  it("flags uppercase with small text or wide tracking", () => {
+    expect(run("uppercase text-xs")?.family).toBe("eyebrow");
+    expect(run("uppercase tracking-wider")?.family).toBe("eyebrow");
+    expect(run("uppercase text-[10px]")?.family).toBe("eyebrow");
+  });
+
+  it("flags the mono eyebrow (mono + wide tracking + small or uppercase)", () => {
+    expect(run("font-mono uppercase tracking-widest")?.family).toBe("eyebrow");
+    expect(run("font-mono text-xs tracking-wider")?.family).toBe("eyebrow");
+  });
+
+  it("allows code-like monospace uppercase tokens", () => {
+    expect(run("font-mono text-xs uppercase")).toBeUndefined();
+    expect(run("uppercase font-mono")).toBeUndefined();
+  });
+
+  it("ignores big uppercase and plain small text", () => {
+    expect(run("uppercase text-lg")).toBeUndefined();
+    expect(run("text-xs tracking-normal")).toBeUndefined();
+  });
+});
+
+describe("findEmoji", () => {
+  it("finds pictographs", () => {
+    expect(findEmoji("Goal \u{1F3AF}")).toBe("\u{1F3AF}");
+    expect(findEmoji("\u26A0\uFE0F careful")).toBeDefined();
+    expect(findEmoji("\u2705 ok")).toBe("\u2705");
+  });
+
+  it("ignores typographic symbols", () => {
+    expect(findEmoji("a \u2192 b \u2022 c \u2713 \u00A9 \u2014 ...")).toBeUndefined();
+  });
+});
+
+describe("findHardcodedColor", () => {
+  it("finds whole hex / rgb values and css declarations", () => {
+    expect(findHardcodedColor("#7c3aed")).toBe("#7c3aed");
+    expect(findHardcodedColor("#fff")).toBe("#fff");
+    expect(findHardcodedColor("rgb(0, 0, 0)")).toBeDefined();
+    expect(findHardcodedColor("color: #7c3aed; padding: 4px")).toBeDefined();
+  });
+
+  it("ignores variables, prose and non-colour hashes", () => {
+    expect(findHardcodedColor("hsl(var(--ink))")).toBeUndefined();
+    expect(findHardcodedColor("#section-title")).toBeUndefined();
+    expect(findHardcodedColor("Use #7c3aed as the brand")).toBeUndefined();
+  });
+});
+
+describe("new token families", () => {
+  it("flags large radii but not rounded-lg", () => {
+    expect(classifyClassToken("rounded-2xl")?.family).toBe("largeRadius");
+    expect(classifyClassToken("md:rounded-b-xl")?.family).toBe("largeRadius");
+    expect(classifyClassToken("rounded-lg")).toBeUndefined();
+  });
+
+  it("flags tinted primary fills but not solid or hover", () => {
+    expect(classifyClassToken("bg-primary/10")?.family).toBe("primaryFill");
+    expect(classifyClassToken("bg-primary")).toBeUndefined();
+    expect(classifyClassToken("hover:bg-primary/90")).toBeUndefined();
+    expect(classifyClassToken("text-primary/80")).toBeUndefined();
   });
 });

@@ -65,7 +65,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
     >
       <div
         data-avatar
-        className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-primary"
+        className="w-6 h-6 rounded-full bg-hover flex items-center justify-center text-primary"
       >
         {user.image ? (
           <img

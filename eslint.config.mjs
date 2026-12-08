@@ -262,6 +262,20 @@ export default tseslint.config(
       "checkstack/porcelain-visual-rules": "error",
     },
   },
+  // Token-definition files are the one place raw hex values belong: the theme
+  // source of truth and the code editor's syntax palette.
+  {
+    files: [
+      "core/ui/src/tokens/**/*.ts",
+      "core/ui/src/components/CodeEditor/editorTheme.ts",
+    ],
+    rules: {
+      "checkstack/porcelain-visual-rules": [
+        "error",
+        { allowHardcodedColors: true },
+      ],
+    },
+  },
   // Gate-fusion nudge (PROTOTYPE scope): prefer `.useGatedMutation()` over raw
   // `.useMutation()` so authorization is fused into the call and cannot drift.
   // Scoped to the automation pages where the gate-fused hooks are wired as a

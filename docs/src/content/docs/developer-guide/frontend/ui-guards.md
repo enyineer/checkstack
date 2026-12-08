@@ -27,8 +27,15 @@ The ESLint rule `checkstack/porcelain-visual-rules` flags Tailwind classes that 
 | Pills and circles | `rounded-full` | `rounded` / `rounded-md` (controls), `rounded-lg` (cards) |
 | Status stripes | `border-l-2` ... `border-l-9`, `border-s-*`, `border-l-[3px]` | a `StatusGlyph` or `StatusBadge` next to the text |
 | Infinite animations | `animate-pulse`, `animate-spin`, `animate-ping`, `animate-bounce` | a static indicator, or the motion guard |
+| Large radii | `rounded-xl`, `rounded-2xl`, `rounded-3xl`, `rounded-t-xl` | `rounded-lg` (6px) at most |
+| Tinted primary fills | `bg-primary/10`, `bg-primary/[0.08]` (solid `bg-primary` and `hover:bg-primary/90` stay allowed: that is the ink button) | `bg-hover`, `bg-surface-inset`, or `text-link` for selection |
+| Eyebrows | `uppercase` with text of 12px or less or wide tracking; `font-mono` with wide tracking and small text. Allowed: `uppercase font-mono text-xs` without wide tracking (code-like tokens such as log levels) | sentence case, `text-xs font-medium text-muted-foreground` |
+| Emoji | any emoji in JSX text or a string literal | a lucide icon, `StatusGlyph` or plain words |
+| Hard-coded colours in strings | `"#7c3aed"`, `"rgb(...)"`, `"color: #fff"` in a plain string or SVG prop | a token class or `hsl(var(--token))` |
 
-The rule reads JSX `className` values, the arguments of `cn`, `clsx`, `cva`, `twMerge`, `twJoin`, `classNames` and `tv`, and the initialisers of variables and properties named like class containers (`*Class`, `*ClassName`, `*Classes`, `*Styles`, `*Chip`, `*Pill`, `*Variants`, `*Tone`).
+The rule reads JSX `className` values, the arguments of `cn`, `clsx`, `cva`, `twMerge`, `twJoin`, `classNames` and `tv`, and the initialisers of variables and properties named like class containers (`*Class`, `*ClassName`, `*Classes`, `*Styles`, `*Chip`, `*Pill`, `*Variants`, `*Tone`). It also checks any other string whose tokens look like Tailwind utilities, whatever the variable is called, so a constant such as `toolCardShell` is covered. A string counts as a class string when it is not a URL or path and at least 60% of its tokens are utility-shaped. Prose, URLs, ids and plain words such as `blur` never match. Emoji and hard-coded colours are checked in every string and in JSX text.
+
+Token-definition files (the theme source and the code editor's syntax palette) may hold raw hex values: set the rule option `allowHardcodedColors: true` for those files in `eslint.config.mjs`. A colour value that is user data (a colour input's default) takes a targeted disable with a reason.
 
 Two escape hatches exist:
 

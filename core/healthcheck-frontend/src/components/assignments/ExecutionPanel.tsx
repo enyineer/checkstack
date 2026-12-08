@@ -131,7 +131,7 @@ export const ExecutionPanel: React.FC<ExecutionPanelProps> = ({
         </div>
         {!includeLocal && !hasSatellites && (
           <p className="text-xs text-warning mt-2">
-            ⚠ Enable at least one execution source (local or satellite)
+            Enable at least one execution source (local or satellite)
           </p>
         )}
       </div>

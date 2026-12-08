@@ -65,6 +65,11 @@ message names the token to use instead.
 | Pills / circles | `rounded-full` (any side) | `rounded` / `rounded-md` (4px controls), `rounded-lg` (6px cards) |
 | Status stripes | `border-l-2..9`, `border-s-4`, `border-l-[3px]` | a `StatusGlyph` / `StatusBadge` next to the text |
 | Infinite animations | `animate-pulse`, `animate-spin`, `animate-ping`, `animate-bounce` | a static indicator, or gate it behind the motion guard |
+| Large radii | `rounded-xl`, `rounded-2xl`, `rounded-3xl`, `rounded-t-xl` | `rounded-lg` (6px) at most |
+| Tinted primary fills | `bg-primary/10`, `bg-primary/[0.08]` (solid `bg-primary` and `hover:bg-primary/90` stay allowed: that is the ink button) | `bg-hover`, `bg-surface-inset`, or `text-link` for selection |
+| Eyebrows | `uppercase` with text of 12px or less or wide tracking; `font-mono` with wide tracking and small text. Allowed: `uppercase font-mono text-xs` without wide tracking (code-like tokens such as log levels) | sentence case, `text-xs font-medium text-muted-foreground` |
+| Emoji | any emoji in JSX text or a string literal | a lucide icon, `StatusGlyph` or plain words |
+| Hard-coded colours in strings | `"#7c3aed"`, `"rgb(...)"`, `"color: #fff"` in a plain string or SVG prop | a token class or `hsl(var(--token))` |
 
 ### Where it looks
 
@@ -76,6 +81,15 @@ message names the token to use instead.
   `class`, `className(s)`, `classes`, `cls`, `style(s)`, `chip`, `pill`,
   `variant(s)` or `tone(s)`: style maps such as `toneStyles` and constants such
   as `NEUTRAL_CHIP`.
+- Any other string literal or template literal whose tokens LOOK like Tailwind
+  utilities, whatever the variable is called (`const toolCardShell = "..."`).
+  A string counts as a class string when it is not a URL or path and at least
+  60% of its (two or more) tokens are utility-shaped (`flex`, `gap-2`,
+  `hover:bg-surface`); a single token counts only when it is hyphenated
+  (`rounded-xl`). Prose, URLs, ids and plain words such as `blur` never match.
+- Emoji and hard-coded colours are checked in every string and in JSX text.
+  Token-definition files can opt out of the colour check with the
+  `allowHardcodedColors: true` option.
 
 ### Escape hatches
 

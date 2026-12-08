@@ -294,7 +294,7 @@ export function AboutPage() {
 
       {/* Footer Attribution */}
       <p className="text-center text-xs text-muted-foreground py-4">
-        Built with ❤️ for reliability engineers everywhere
+        Built for reliability engineers everywhere
       </p>
     </PageLayout>
   );

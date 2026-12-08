@@ -77,7 +77,7 @@ export const GettingStartedChecklist: React.FC<
   ];
 
   return (
-    <Card className="border border-primary/30 bg-primary/5">
+    <Card className="border border-border-strong bg-surface">
       <CardContent className="py-4">
         <div className="flex items-start gap-3">
           <div className="text-primary mt-0.5">
