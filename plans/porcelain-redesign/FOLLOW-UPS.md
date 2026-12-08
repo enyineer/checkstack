@@ -240,3 +240,10 @@ Risks:
 - No per-IP limit on invalid-token lookups; the per-link limit only applies once a link id resolves. Brute force is infeasible (random secret), but the endpoint can be hammered with garbage tokens (each costs one indexed primary-key lookup).
 - Rate limit: one atomic `UPDATE` on the link row, correct across pods. Pod clock skew can shift a window boundary by the skew.
 - healthcheck migration 0023 builds `health_check_runs_system_time_idx` without `CONCURRENTLY`; on a large `health_check_runs` table it blocks writes during the build.
+
+### Coordinator review of wall links (after merge)
+
+- Token handling checked: 256-bit random secret, SHA-256 hash stored, constant-time compare, input bounded to 200 chars, every failure mode returns the same `unavailable`, rate limit is one atomic `UPDATE ... RETURNING` on the shared row (scale-correct).
+- Recommended before release: re-validate the creator's CURRENT access at read time (or on a schedule) and auto-revoke or narrow the link when it no longer holds. Today a systems-scoped link keeps showing systems the creator lost access to, and a teams-scoped link grows with the teams' systems.
+- Consider a per-IP limit on `unavailable` answers for the public endpoint (garbage tokens cost one primary-key lookup each).
+- Healthcheck migration 0023 builds its index without `CONCURRENTLY`; on a large `health_check_runs` table it blocks writes during the deploy. Decide whether to document a maintenance window or ship a separate concurrent index step.
