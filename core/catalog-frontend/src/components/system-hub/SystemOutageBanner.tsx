@@ -1,18 +1,10 @@
 import React from "react";
 import { Link } from "react-router";
-import type { StatusKind } from "@checkstack/common";
 import type { TriageAcknowledgement } from "@checkstack/triage-common";
 import { AcknowledgeButton, acknowledgementText } from "@checkstack/triage-frontend";
-import { Button, StatusGlyph, cn } from "@checkstack/ui";
+import { Button, StatusGlyph } from "@checkstack/ui";
 import type { OutageBannerModel } from "./outageBanner.logic";
 import type { ReportedAction } from "./systemActions.logic";
-
-/** Left rule in the status colour: structure, not a fill. */
-const RULE_CLASSES: Partial<Record<StatusKind, string>> = {
-  down: "border-l-status-down",
-  degraded: "border-l-status-degraded",
-  maintenance: "border-l-status-maintenance",
-};
 
 /**
  * The outage banner (down, degraded, maintenance): one headline and up to
@@ -47,10 +39,9 @@ export const SystemOutageBanner: React.FC<{
     <section
       aria-label="System status"
       data-testid="system-outage-banner"
-      className={cn(
-        "mb-4 flex flex-wrap items-start gap-x-6 gap-y-3 rounded-md border border-l-4 border-border bg-card px-4 py-3",
-        RULE_CLASSES[banner.status],
-      )}
+      // Flat card; the status is carried by the headline's glyph + words,
+      // never by a coloured left stripe.
+      className="mb-4 flex flex-wrap items-start gap-x-6 gap-y-3 rounded-md border border-border bg-card px-4 py-3"
     >
       <div className="min-w-0 flex-1 space-y-1">
         <p className="flex items-center gap-2 text-base font-semibold text-foreground">
