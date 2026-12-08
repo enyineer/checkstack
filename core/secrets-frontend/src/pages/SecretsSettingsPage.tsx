@@ -32,7 +32,7 @@ import {
   teamCreateErrorMessage,
   useResourcesManagedBy,
 } from "@checkstack/auth-frontend";
-import { BackendConfigCard } from "../components/BackendConfigCard";
+import { StorageStatusStrip } from "../components/StorageStatusStrip";
 import { SecretsTable } from "../components/SecretsTable";
 import {
   AddSecretDialog,
@@ -60,9 +60,9 @@ const SettingsContent: React.FC = () => {
 
   const secretsQuery = client.listSecrets.useQuery();
   const usageQuery = client.getSecretUsage.useQuery({});
-  // gcTime:0: this config seeds BackendConfigCard's editable form once via
-  // useInitOnceForKey; drop the cache on unmount so a warm cache cannot race
-  // the one-shot seed on reopen (see query-invalidation docs).
+  // gcTime:0: this config seeds the Change storage drawer's editable form once
+  // via useInitOnceForKey; drop the cache on unmount so a warm cache cannot
+  // race the one-shot seed on reopen (see query-invalidation docs).
   const backendQuery = client.getBackendConfig.useQuery(undefined, {
     gcTime: 0,
   });
@@ -149,7 +149,12 @@ const SettingsContent: React.FC = () => {
   // Read-through backends (Vault) reject value writes. Default to writable
   // while the config loads so the local backend never flickers read-only.
   const writable = backend?.writable ?? true;
-  const options = filterOptions({ usage: usageQuery.data });
+  const options = filterOptions({
+    usage: usageQuery.data,
+    secrets,
+    grouped,
+    inaccessibleSources,
+  });
   const visible = filterSecrets({
     secrets,
     grouped,
@@ -180,7 +185,16 @@ const SettingsContent: React.FC = () => {
       actions={addButton}
       loading={secretsQuery.isLoading}
     >
-      <div className="space-y-6">
+      <div className="space-y-4">
+        {showStorage && (
+          <StorageStatusStrip
+            config={backend}
+            onError={(message) => {
+              if (message) toast.error(message);
+            }}
+          />
+        )}
+
         {showList && (
           <SettingsSection
             id="list"
@@ -223,7 +237,10 @@ const SettingsContent: React.FC = () => {
                         : "bg-card text-muted-foreground hover:bg-hover",
                     )}
                   >
-                    {option.label}
+                    {option.label}{" "}
+                    <span className="font-mono text-xs tabular-nums">
+                      {option.count}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -259,18 +276,11 @@ const SettingsContent: React.FC = () => {
                 }}
               />
             )}
+            <p className="mt-3 text-sm text-muted-foreground">
+              Values are never shown here. Rotating a secret updates every place
+              listed under Used by.
+            </p>
           </SettingsSection>
-        )}
-
-        {showStorage && (
-          <div id="section-storage" className="scroll-mt-4">
-            <BackendConfigCard
-              config={backend}
-              onError={(message) => {
-                if (message) toast.error(message);
-              }}
-            />
-          </div>
         )}
       </div>
 
