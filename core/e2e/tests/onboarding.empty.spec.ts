@@ -205,9 +205,7 @@ test.describe("Health checks (empty state)", () => {
     await expect(
       page.getByRole("button", { name: "Quick start" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "View History" }),
-    ).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Runs" })).toBeVisible();
 
     // ListEmptyState renders "No {resource} yet" (a styled <p>, not a heading)
     // plus the descriptive copy and a guided-setup CTA.
@@ -222,17 +220,18 @@ test.describe("Health checks (empty state)", () => {
     ).toBeVisible();
   });
 
-  test("history page renders its empty run table initially", async ({
+  test("runs tab renders its empty run table initially", async ({
     page,
   }) => {
     await page.goto("/health-checks/runs", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Health Check History", level: 2 }),
+      page.getByRole("heading", { name: "Health checks", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(
-      page.getByRole("heading", { name: "Run History" }),
-    ).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Runs" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     // Empty-state message from HealthCheckRunsTable's default. It now renders in
     // the DataTable's empty-state Card (not a table cell), so match by text.
     await expect(

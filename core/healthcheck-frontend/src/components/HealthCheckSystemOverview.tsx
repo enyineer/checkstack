@@ -240,7 +240,7 @@ export function HealthCheckSystemOverview(props: SlotProps) {
                       <span className="flex items-center gap-2">
                         <Archive className="h-3.5 w-3.5" />
                         Old checks
-                        <span className="rounded-full bg-surface-inset px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
+                        <span className="rounded-sm bg-surface-inset px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
                           {oldRows.length}
                         </span>
                       </span>

@@ -172,7 +172,7 @@ export const ExecutionPanel: React.FC<ExecutionPanelProps> = ({
                     </p>
                   </div>
                   <span
-                    className={`text-xs px-1.5 py-0.5 rounded-full ${
+                    className={`text-xs px-1.5 py-0.5 rounded-sm ${
                       sat.status === "online"
                         ? "bg-success/10 text-success"
                         : "bg-muted text-muted-foreground"

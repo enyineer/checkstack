@@ -194,7 +194,7 @@ When the loader uses paging/filter state, build the key from the
 same state variables the `useQuery` reads, in the same render. The
 two call sites currently using this pattern do exactly that - see
 `core/notification-frontend/src/pages/NotificationsPage.tsx` and
-`core/healthcheck-frontend/src/pages/HealthCheckConfigPage.tsx`.
+`core/healthcheck-frontend/src/pages/HealthChecksPage.tsx`.
 
 ## What auto-invalidation still does
 

@@ -1,10 +1,13 @@
 import React from "react";
+import { Link } from "react-router";
 import {
   HealthCheckConfiguration,
   HealthCheckStrategyDto,
   healthCheckAccess,
   healthCheckResourceTypes,
+  healthcheckRoutes,
 } from "@checkstack/healthcheck-common";
+import { STATUS_RANK, STATUS_WORD, resolveRoute } from "@checkstack/common";
 import { accessApiRef, useApi } from "@checkstack/frontend-api";
 import {
   Table,
@@ -21,7 +24,7 @@ import {
   RowActions,
   RowAction,
   Card,
-  cn,
+  StatusGlyph,
 } from "@checkstack/ui";
 import { Trash2, Edit, Pause, Play } from "lucide-react";
 import { useProvenanceLocks } from "@checkstack/gitops-frontend";
@@ -30,8 +33,10 @@ import {
   HEALTHCHECK_STATUS_OPTIONS,
   strategyFilterOptions,
 } from "./healthCheckFacets";
-import { HealthStatusPill } from "./HealthStatusPill";
-import { pausedToTone, toneStyles } from "./healthcheckDisplay.logic";
+import {
+  checkRowKind,
+  type CheckRollup,
+} from "../pages/healthChecksIndex.logic";
 
 interface HealthCheckListProps {
   /** The FULL row set. The table filters; do not pre-filter this. */
@@ -52,6 +57,11 @@ interface HealthCheckListProps {
   facets?: ReadonlyArray<DataTableFacetControl>;
   /** Shown when the filters leave no rows. */
   noResultsState?: React.ReactNode;
+  /**
+   * Per-check status rollup (worst over the systems it runs on, in the
+   * selected environment). Missing entries render as No data.
+   */
+  rollups?: ReadonlyMap<string, CheckRollup>;
 }
 
 export const HealthCheckList: React.FC<HealthCheckListProps> = ({
@@ -66,6 +76,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
   onClearFilters,
   facets,
   noResultsState,
+  rollups,
 }) => {
   const accessApi = useApi(accessApiRef);
   // Per-resource action gate: ORs the global manage rule with a team grant on
@@ -84,14 +95,43 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
     return strategies.find((s) => s.id === id)?.displayName || id;
   };
 
+  const rowKind = (config: HealthCheckConfiguration) =>
+    checkRowKind({ paused: config.paused, rollup: rollups?.get(config.id) });
+
   const columns: DataTableColumn<HealthCheckConfiguration>[] = [
+    {
+      id: "health",
+      header: "Status",
+      sortValue: (config) => STATUS_RANK[rowKind(config)],
+      cell: (config) => {
+        const kind = rowKind(config);
+        return (
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <StatusGlyph status={kind} />
+            {STATUS_WORD[kind]}
+          </span>
+        );
+      },
+    },
     {
       id: "name",
       header: "Name",
       cellClassName: "font-medium",
       sortValue: (config) => config.name,
       searchValue: (config) => config.name,
-      cell: (config) => config.name,
+      cell: (config) =>
+        canAccess(config.id) ? (
+          <Link
+            to={resolveRoute(healthcheckRoutes.routes.edit, {
+              configId: config.id,
+            })}
+            className="text-foreground hover:underline"
+          >
+            {config.name}
+          </Link>
+        ) : (
+          config.name
+        ),
     },
     {
       id: "strategy",
@@ -102,33 +142,32 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       filterValue: (config) => config.strategyId,
       filterOptions: strategyFilterOptions({ strategies }),
       filterAnyLabel: "All strategies",
+      cellClassName: "text-muted-foreground",
       cell: (config) => getStrategyName(config.strategyId),
     },
     {
-      id: "interval",
-      header: "Interval (s)",
-      sortValue: (config) => config.intervalSeconds,
-      cell: (config) => config.intervalSeconds,
-    },
-    {
+      // Keeps the `status` facet id (URL `?status=active|paused`): the
+      // schedule column is where running vs paused is stated.
       id: "status",
-      header: "Status",
-      sortValue: (config) => (config.paused ? "Paused" : "Active"),
-      // Active/paused is DERIVED from `paused`; there is no run-level health
-      // status on this surface.
+      header: "Schedule",
+      sortValue: (config) => (config.paused ? -1 : config.intervalSeconds),
       filterValue: (config) => (config.paused ? "paused" : "active"),
       filterOptions: HEALTHCHECK_STATUS_OPTIONS,
-      filterAnyLabel: "All statuses",
-      cell: (config) => (
-        <HealthStatusPill
-          tone={pausedToTone({ paused: config.paused })}
-          label={config.paused ? "Paused" : "Active"}
-        />
-      ),
+      filterAnyLabel: "Active and paused",
+      cellClassName: "numeric whitespace-nowrap text-muted-foreground",
+      cell: (config) =>
+        config.paused ? "Paused" : `Every ${config.intervalSeconds}s`,
+    },
+    {
+      id: "systems",
+      header: "Systems",
+      sortValue: (config) => rollups?.get(config.id)?.systemCount ?? 0,
+      cellClassName: "numeric text-muted-foreground",
+      cell: (config) => rollups?.get(config.id)?.systemCount ?? 0,
     },
     {
       id: "actions",
-      header: "Actions",
+      header: "",
       headClassName: "text-right",
       cellClassName: "text-right",
       cell: (config) => (
@@ -164,12 +203,10 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       // table, and a stable reading order beats insertion order here.
       defaultSort={{ columnId: "name", direction: "asc" }}
       noResultsState={noResultsState}
-      getRowProps={(config) => ({
-        className: config.paused ? "opacity-60" : undefined,
-      })}
       renderMobileCard={(config) => (
         <HealthCheckMobileCard
           config={config}
+          kind={rowKind(config)}
           strategyName={getStrategyName(config.strategyId)}
           isLocked={
             getLock({ kind: "Healthcheck", entityId: config.id }).isLocked
@@ -208,16 +245,19 @@ export const HealthCheckListSkeleton: React.FC<
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Status</TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Strategy</TableHead>
-              <TableHead>Interval (s)</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>Schedule</TableHead>
+              <TableHead className="text-right" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {Array.from({ length: rows }, (_, index) => (
               <TableRow key={index}>
+                <TableCell>
+                  <Skeleton className="h-4 w-16" />
+                </TableCell>
                 <TableCell>
                   <Skeleton className="h-4 w-32" />
                 </TableCell>
@@ -225,10 +265,7 @@ export const HealthCheckListSkeleton: React.FC<
                   <Skeleton className="h-4 w-24" />
                 </TableCell>
                 <TableCell>
-                  <Skeleton className="h-4 w-12" />
-                </TableCell>
-                <TableCell>
-                  <Skeleton className="h-5 w-16 rounded-full" />
+                  <Skeleton className="h-4 w-16" />
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-1">
@@ -248,7 +285,7 @@ export const HealthCheckListSkeleton: React.FC<
           <Card key={index} className="p-3">
             <div className="flex items-center justify-between gap-2">
               <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-5 w-16 rounded-full" />
+              <Skeleton className="h-4 w-16" />
             </div>
             <div className="mt-2 flex items-center gap-2">
               <Skeleton className="h-3 w-24" />
@@ -268,6 +305,7 @@ export const HealthCheckListSkeleton: React.FC<
 
 interface HealthCheckMobileCardProps {
   config: HealthCheckConfiguration;
+  kind: ReturnType<typeof checkRowKind>;
   strategyName: string;
   isLocked: boolean;
   onEdit: (config: HealthCheckConfiguration) => void;
@@ -279,6 +317,7 @@ interface HealthCheckMobileCardProps {
 
 const HealthCheckMobileCard: React.FC<HealthCheckMobileCardProps> = ({
   config,
+  kind,
   strategyName,
   isLocked,
   onEdit,
@@ -286,46 +325,34 @@ const HealthCheckMobileCard: React.FC<HealthCheckMobileCardProps> = ({
   onPause,
   onResume,
   canManage,
-}) => {
-  const tone = pausedToTone({ paused: config.paused });
-  return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
-        config.paused && "opacity-60",
-      )}
-    >
-      {/* Status accent stripe keyed to active/paused. */}
-      <span
-        className={cn("absolute inset-y-0 left-0 w-1", toneStyles[tone].accent)}
-        aria-hidden
-      />
-      <div className="flex items-start justify-between gap-2 pl-2">
-        <span className="truncate font-medium text-foreground">
-          {config.name}
-        </span>
-        <HealthStatusPill
-          tone={tone}
-          label={config.paused ? "Paused" : "Active"}
-        />
-      </div>
-      <div className="mt-1 pl-2 text-xs text-muted-foreground">
-        {strategyName} &middot; every {config.intervalSeconds}s
-      </div>
-      <div className="mt-3 flex justify-end gap-2">
-        <HealthCheckActionButtons
-          config={config}
-          isLocked={isLocked}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onPause={onPause}
-          onResume={onResume}
-          canManage={canManage}
-        />
-      </div>
+}) => (
+  <div className="rounded-md border border-border bg-card p-3">
+    <div className="flex items-start justify-between gap-2">
+      <span className="truncate font-medium text-foreground">
+        {config.name}
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-2 text-sm">
+        <StatusGlyph status={kind} />
+        {STATUS_WORD[kind]}
+      </span>
     </div>
-  );
-};
+    <div className="mt-1 text-xs text-muted-foreground">
+      {strategyName} &middot;{" "}
+      {config.paused ? "paused" : `every ${config.intervalSeconds}s`}
+    </div>
+    <div className="mt-3 flex justify-end gap-2">
+      <HealthCheckActionButtons
+        config={config}
+        isLocked={isLocked}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onPause={onPause}
+        onResume={onResume}
+        canManage={canManage}
+      />
+    </div>
+  </div>
+);
 
 interface HealthCheckActionButtonsProps {
   config: HealthCheckConfiguration;

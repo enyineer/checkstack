@@ -49,9 +49,9 @@ export const RunTimestamp: React.FC<{
 /** Neutral metadata chip on surface tokens; the table's signal hue is reserved
  * for the remote/satellite source so the data reads consistently. */
 const NEUTRAL_CHIP =
-  "inline-flex items-center gap-1 rounded-full border border-border/60 bg-surface-inset px-1.5 py-0.5 text-xs text-muted-foreground";
+  "inline-flex items-center gap-1 rounded-sm border border-border/60 bg-surface-inset px-1.5 py-0.5 text-xs text-muted-foreground";
 const SIGNAL_CHIP =
-  "inline-flex items-center gap-1 rounded-full bg-status-warn/10 px-1.5 py-0.5 text-xs text-status-warn";
+  "inline-flex items-center gap-1 rounded-sm bg-status-warn/10 px-1.5 py-0.5 text-xs text-status-warn";
 
 export const RunEnvironmentChip: React.FC<{
   environmentId?: string;
@@ -352,7 +352,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
               tabIndex={interactive ? 0 : undefined}
               aria-current={selected ? "true" : undefined}
               className={cn(
-                "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
+                "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)]",
                 interactive &&
                   "cursor-pointer transition-colors hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 selected && "bg-surface-inset",

@@ -55,7 +55,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
         onClick={() => onAdd(collector.id)}
         className={`flex flex-col items-start gap-1.5 rounded-lg border p-4 text-left transition-all ${
           canAdd
-            ? "hover:border-primary/50 hover:shadow-md hover:shadow-primary/5 cursor-pointer"
+            ? "hover:border-primary/50 cursor-pointer"
             : "opacity-50 cursor-not-allowed"
         }`}
       >

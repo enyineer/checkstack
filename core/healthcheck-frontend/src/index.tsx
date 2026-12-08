@@ -1,11 +1,13 @@
 import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
 import { buildHealthCheckAutomationResolvers } from "./automation-options-resolvers";
 import {
+  IaLandingStatSlot,
   createFrontendPlugin,
   createSlotExtension,
   AppStatusSlot,
 } from "@checkstack/frontend-api";
 import { Activity } from "lucide-react";
+import { HealthCheckLandingStat } from "./components/HealthCheckLandingStat";
 import { SystemHealthCheckAssignment } from "./components/SystemHealthCheckAssignment";
 import { CatalogBrowseHealthCheckDataFiller } from "./components/CatalogBrowseHealthCheckDataFiller";
 import { SystemHealthBadge } from "./components/SystemHealthBadge";
@@ -66,10 +68,10 @@ export default createFrontendPlugin({
     {
       route: healthcheckRoutes.routes.config,
       load: () =>
-        import("./pages/HealthCheckConfigPage").then((m) => ({
-          default: m.HealthCheckConfigPage,
+        import("./pages/HealthChecksPage").then((m) => ({
+          default: m.HealthChecksPage,
         })),
-      title: "Health Checks",
+      title: "Health checks",
       // The health check index is a READ surface (D16): a `configuration.read`
       // holder opens the list (create/edit/pause/delete are gated per action
       // inside the page). Before, the nav entry showed on read while the route
@@ -127,10 +129,10 @@ export default createFrontendPlugin({
     {
       route: healthcheckRoutes.routes.history,
       load: () =>
-        import("./pages/HealthCheckHistoryPage").then((m) => ({
-          default: m.HealthCheckHistoryPage,
+        import("./pages/HealthChecksPage").then((m) => ({
+          default: m.HealthCheckRunsPage,
         })),
-      title: "Health Check History",
+      title: "Health check runs",
       // Detailed run history is a MANAGER surface: global manage, a team
       // grant on a configuration, or manage on a SYSTEM (a system's owning
       // team sees its runs) - matches the page gate and the backend's
@@ -174,6 +176,11 @@ export default createFrontendPlugin({
   // No APIs needed - components use usePluginClient() directly
   apis: [],
   extensions: [
+    createSlotExtension(IaLandingStatSlot, {
+      id: "healthcheck.landing.failing-count",
+      component: HealthCheckLandingStat,
+      metadata: { routeIds: [healthcheckRoutes.routes.config.id] },
+    }),
     // System dashboard data sources (dashboards plugin slot).
     healthMetricsDataSource,
     healthStatusDataSource,

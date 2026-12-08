@@ -150,7 +150,7 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
     return (
       <div className="space-y-4" aria-busy="true">
         <div className="flex items-center gap-3">
-          <Skeleton className="h-6 w-24 rounded-full" />
+          <Skeleton className="h-6 w-24 rounded-sm" />
           <Skeleton variant="text" className="w-48" />
         </div>
         <Skeleton variant="chart" />

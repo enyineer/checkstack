@@ -1,0 +1,48 @@
+import React, { useMemo } from "react";
+import { useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { CatalogApi } from "@checkstack/catalog-common";
+import {
+  countFailingChecks,
+  rollupByCheck,
+} from "../pages/healthChecksIndex.logic";
+
+/**
+ * Count on the Monitors landing card for Health checks: how many checks are
+ * Down on at least one system in the selected environment. Uses the same
+ * reads (and query keys) as the Health checks index - the systems list and
+ * one bulk status matrix - so opening the page afterwards is instant.
+ * Renders nothing while loading or when the caller cannot read status.
+ */
+export const HealthCheckLandingStat: React.FC = () => {
+  const healthCheckClient = usePluginClient(HealthCheckApi);
+  const catalogClient = usePluginClient(CatalogApi);
+  const scope = useGlobalScope();
+
+  const systemsQuery = catalogClient.getSystems.useQuery({});
+  const systemIds = useMemo(
+    () => (systemsQuery.data?.systems ?? []).map((system) => system.id),
+    [systemsQuery.data],
+  );
+  const matrixQuery = healthCheckClient.getBulkSystemHealthMatrix.useQuery(
+    { systemIds },
+    { enabled: systemIds.length > 0 },
+  );
+
+  if (!systemsQuery.data) return <></>;
+  if (systemIds.length > 0 && !matrixQuery.data) return <></>;
+
+  const failing = countFailingChecks({
+    rollups: rollupByCheck({
+      matrix: matrixQuery.data?.statuses ?? {},
+      environmentId: scope.environmentId,
+    }),
+  });
+  return (
+    <span className={failing > 0 ? "text-status-down-text" : undefined}>
+      {failing === 0
+        ? "No checks failing"
+        : `${failing} ${failing === 1 ? "check" : "checks"} failing`}
+    </span>
+  );
+};

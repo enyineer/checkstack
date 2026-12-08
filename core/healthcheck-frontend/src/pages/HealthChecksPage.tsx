@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router";
 import {
   usePluginClient,
   useQueryClient,
+  useGlobalScope,
   wrapInSuspense,
   accessApiRef,
   useApi,
@@ -27,19 +28,28 @@ import {
   selectedSystemId,
 } from "../components/healthCheckFacets";
 import { FirstCheckWizard } from "../components/FirstCheckWizard";
+import { HealthCheckRunsPanel } from "../components/HealthCheckRunsPanel";
+import { PlatformDefaultsPanel } from "../components/PlatformDefaultsPanel";
 import {
   Button,
   ConfirmationModal,
   ListEmptyState,
   PageLayout,
   QueryErrorState,
+  TabPanel,
+  Tabs,
   useDataTableFilters,
   useToast,
   toastError,
 } from "@checkstack/ui";
-import { Plus, History, Activity, ExternalLink, Sparkles } from "lucide-react";
-import { Link } from "react-router";
+import { Plus, ExternalLink, Sparkles } from "lucide-react";
 import { resolveRoute, APP_DOC_SLUGS, docsPath } from "@checkstack/common";
+import {
+  countFailingChecks,
+  healthCheckTabFromSearch,
+  rollupByCheck,
+  type HealthCheckTab,
+} from "./healthChecksIndex.logic";
 
 /**
  * In-app deep-link to the Health checks concept page (same-origin Starlight
@@ -60,7 +70,6 @@ const HealthCheckLearnMore = () => (
     <ExternalLink className="h-3 w-3" />
   </a>
 );
-import { useState } from "react";
 
 /**
  * Shape of the `healthcheck.getConfigurations` query output. Threaded
@@ -71,7 +80,23 @@ type ConfigurationsQueryData = {
   configurations: HealthCheckConfiguration[];
 };
 
-const HealthCheckConfigPageContent = () => {
+/**
+ * The Health checks index (Monitors > Health checks) with three tabs:
+ *
+ * - Checks: every check with its current status (worst over the systems it
+ *   runs on, in the selected environment), for anyone who may read checks.
+ *   Read-only callers get the secret-redacted list and no row actions.
+ * - Runs: the run history across checks (manage capability).
+ * - Configure: platform-wide notification defaults (global manage).
+ *
+ * `/health-checks/runs` opens the Runs tab; Configure is `?tab=configure`.
+ */
+const HealthChecksPageContent = ({
+  routeTab,
+}: {
+  /** The tab the current route stands for (the Runs route opens on Runs). */
+  routeTab: HealthCheckTab;
+}) => {
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const catalogClient = usePluginClient(CatalogApi);
   const queryClient = useQueryClient();
@@ -116,6 +141,30 @@ const HealthCheckConfigPageContent = () => {
   const { allowed: canManage } = accessApi.useProcedureAccess(
     HealthCheckApi.contract.createConfiguration,
   );
+  const { allowed: canConfigure } = accessApi.useProcedureAccess(
+    HealthCheckApi.contract.setPlatformNotificationDefaults,
+  );
+  const scope = useGlobalScope();
+
+  const visibleTabs = useMemo(() => {
+    const tabs = new Set<HealthCheckTab>(["checks"]);
+    if (canManageSurface) tabs.add("runs");
+    if (canConfigure) tabs.add("configure");
+    return tabs;
+  }, [canManageSurface, canConfigure]);
+  const tab = healthCheckTabFromSearch({
+    searchParams,
+    fallback: routeTab,
+    visible: visibleTabs,
+  });
+  const changeTab = (next: string) => {
+    if (next === "runs") {
+      navigate(resolveRoute(healthcheckRoutes.routes.history));
+      return;
+    }
+    const base = resolveRoute(healthcheckRoutes.routes.config);
+    navigate(next === "configure" ? `${base}?tab=configure` : base);
+  };
 
   // Delete modal state
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -143,10 +192,7 @@ const HealthCheckConfigPageContent = () => {
     {},
     { enabled: configPlaneReader },
   );
-  const {
-    data: configurationsData,
-    refetch: refetchConfigurations,
-  } = configurationsQuery;
+  const { data: configurationsData } = configurationsQuery;
 
   // Fetch strategies with useQuery (typeScoped on the healthcheck type -
   // same config-plane gate as the list; the strategy filter/labels degrade
@@ -175,10 +221,10 @@ const HealthCheckConfigPageContent = () => {
       { enabled: systemFilterActive },
     );
 
-  // Systems list for the "assigned to system X" filter. Lazily loaded: only
-  // once there are configurations to filter (so a fresh install with no
-  // checks doesn't ping the catalog backend), or immediately when a system
-  // filter is already in the URL (to resolve its display name).
+  // Systems list for the "assigned to system X" filter and the status
+  // rollup. Lazily loaded: only once there are configurations (so a fresh
+  // install with no checks doesn't ping the catalog backend), or immediately
+  // when a system filter is already in the URL (to resolve its display name).
   const systemsQuery = catalogClient.getSystems.useQuery(
     {},
     {
@@ -190,6 +236,26 @@ const HealthCheckConfigPageContent = () => {
   // every render would rebuild the controls (and so the whole bar) each time.
   const systemsData = systemsQuery.data;
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
+  const systemIds = useMemo(
+    () => systems.map((system) => system.id),
+    [systems],
+  );
+
+  // Current per-check status: one bulk read over the visible systems, rolled
+  // up per check (worst status across its systems) in the selected
+  // environment.
+  const matrixQuery = healthCheckClient.getBulkSystemHealthMatrix.useQuery(
+    { systemIds },
+    { enabled: systemIds.length > 0 },
+  );
+  const rollups = useMemo(
+    () =>
+      rollupByCheck({
+        matrix: matrixQuery.data?.statuses ?? {},
+        environmentId: scope.environmentId,
+      }),
+    [matrixQuery.data, scope.environmentId],
+  );
 
   // The rows to hand the table: system-scoped when that filter is active (the
   // server applies it by swapping the data source), otherwise everything. The
@@ -222,7 +288,6 @@ const HealthCheckConfigPageContent = () => {
     onSuccess: () => {
       setIsDeleteModalOpen(false);
       setIdToDelete(undefined);
-      void refetchConfigurations();
     },
     onError: (error) => {
       toastError(toast, "Failed to delete health check", error);
@@ -331,55 +396,82 @@ const HealthCheckConfigPageContent = () => {
   // in one go), surfaced from the empty state for new operators.
   const [isWizardOpen, setIsWizardOpen] = useState(false);
 
+  const pausedIds = useMemo(
+    () => new Set(configurations.filter((c) => c.paused).map((c) => c.id)),
+    [configurations],
+  );
+  const failing = countFailingChecks({ rollups, pausedIds });
+
   return (
     <PageLayout
-      title="Health Checks"
-      subtitle="Manage health check configurations"
-      icon={Activity}
+      title="Health checks"
+      subtitle="Scheduled probes that decide whether your systems are up"
       loading={accessLoading}
       allowed={canRead || canManageSurface}
       actions={
-        <div className="flex gap-2">
-          {/* History is usable by anyone with the manage CAPABILITY (global
-              manage, or any team grant) - not just create-capable users - so
-              it gates on the same surface capability as the history route. */}
-          {canManageSurface && (
-            <Button variant="outline" asChild>
-              <Link to={resolveRoute(healthcheckRoutes.routes.history)}>
-                <History className="mr-2 h-4 w-4" /> View History
-              </Link>
-            </Button>
-          )}
-          {canManage && (
-            <Button variant="outline" onClick={() => setIsWizardOpen(true)}>
-              <Sparkles className="mr-2 h-4 w-4" /> Quick start
-            </Button>
-          )}
-          <Tip
-            plugin={healthcheckPluginMetadata}
-            id="create"
-            title="Health checks bring systems to life"
-            description={
-              <>
-                Each check decides what 'healthy' means for one of your systems -
-                an HTTP endpoint returning 200, a TCP port being open, a Postgres
-                query succeeding, anything you can express. Failed checks flip
-                the system's health status, notify subscribers, and burn SLO
-                error budget. They do NOT auto-open incidents - those are
-                reported by hand when there's a real outage.{" "}
-                <HealthCheckLearnMore />
-              </>
-            }
-            side="bottom"
-            align="end"
-          >
-            <Button onClick={handleCreate}>
-              <Plus className="mr-2 h-4 w-4" /> Create Check
-            </Button>
-          </Tip>
-        </div>
+        tab === "checks" ? (
+          <div className="flex gap-2">
+            {canManage && (
+              <Button variant="outline" onClick={() => setIsWizardOpen(true)}>
+                <Sparkles className="mr-2 h-4 w-4" /> Quick start
+              </Button>
+            )}
+            {canManage && (
+              <Tip
+                plugin={healthcheckPluginMetadata}
+                id="create"
+                title="Health checks bring systems to life"
+                description={
+                  <>
+                    Each check decides what healthy means for your systems: an
+                    HTTP endpoint returning 200, a TCP port being open, a
+                    Postgres query succeeding. Failed checks change the
+                    system's status, notify subscribers and burn SLO error
+                    budget. They do not open incidents.{" "}
+                    <HealthCheckLearnMore />
+                  </>
+                }
+                side="bottom"
+                align="end"
+              >
+                <Button onClick={handleCreate}>
+                  <Plus className="mr-2 h-4 w-4" /> Create check
+                </Button>
+              </Tip>
+            )}
+          </div>
+        ) : undefined
       }
     >
+      {visibleTabs.size > 1 && (
+        <Tabs
+          items={[
+            {
+              id: "checks",
+              label: "Checks",
+              count: configPlaneReader
+                ? { problems: failing, total: configurations.length }
+                : undefined,
+            },
+            ...(visibleTabs.has("runs") ? [{ id: "runs", label: "Runs" }] : []),
+            ...(visibleTabs.has("configure")
+              ? [{ id: "configure", label: "Configure" }]
+              : []),
+          ]}
+          activeTab={tab}
+          onTabChange={changeTab}
+        />
+      )}
+
+      <TabPanel id="runs" activeTab={tab}>
+        <HealthCheckRunsPanel />
+      </TabPanel>
+
+      <TabPanel id="configure" activeTab={tab}>
+        <PlatformDefaultsPanel />
+      </TabPanel>
+
+      <TabPanel id="checks" activeTab={tab} className="space-y-4">
       <TipBanner
         plugin={healthcheckPluginMetadata}
         id="config.intro"
@@ -387,9 +479,9 @@ const HealthCheckConfigPageContent = () => {
         description={
           <>
             A health check is a probe that runs on a schedule and decides whether
-            one of your systems is healthy. Failing checks flip that system's
-            status, notify subscribers, and burn SLO error budget - but they do
-            not open incidents automatically. <HealthCheckLearnMore />
+            one of your systems is healthy. Failing checks change that system's
+            status, notify subscribers and burn SLO error budget, but they do
+            not open incidents. <HealthCheckLearnMore />
           </>
         }
       />
@@ -422,7 +514,7 @@ const HealthCheckConfigPageContent = () => {
           description="The quickest way to start is the guided setup: name a system, paste a URL, and we create and start monitoring it for you."
           actions={
             canManage ? (
-              <Button onClick={() => setIsWizardOpen(true)}>
+              <Button variant="outline" onClick={() => setIsWizardOpen(true)}>
                 <Plus className="mr-2 h-4 w-4" /> Create your first check
               </Button>
             ) : undefined
@@ -435,6 +527,7 @@ const HealthCheckConfigPageContent = () => {
             // system dimension is applied before this point, by swapping the
             // data source (it is authorized by system READ).
             configurations={listedConfigurations}
+            rollups={rollups}
             strategies={strategies}
             filters={filters.state}
             onFiltersChange={filters.setState}
@@ -463,13 +556,14 @@ const HealthCheckConfigPageContent = () => {
           />
         </div>
       )}
+      </TabPanel>
 
       <ConfirmationModal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
         onConfirm={confirmDelete}
-        title="Delete Health Check"
-        message="Are you sure you want to delete this health check configuration? This action cannot be undone."
+        title="Delete health check"
+        message="Delete this health check and stop it on every system it runs on? This cannot be undone."
         confirmText="Delete"
         variant="danger"
         isLoading={deleteMutation.isPending}
@@ -484,6 +578,16 @@ const HealthCheckConfigPageContent = () => {
   );
 };
 
-export const HealthCheckConfigPage = wrapInSuspense(
-  HealthCheckConfigPageContent,
-);
+function ChecksRoute() {
+  return <HealthChecksPageContent routeTab="checks" />;
+}
+
+function RunsRoute() {
+  return <HealthChecksPageContent routeTab="runs" />;
+}
+
+/** `/health-checks`: the index, Checks tab (or `?tab=configure`). */
+export const HealthChecksPage = wrapInSuspense(ChecksRoute);
+
+/** `/health-checks/runs`: the same index, opened on the Runs tab. */
+export const HealthCheckRunsPage = wrapInSuspense(RunsRoute);
