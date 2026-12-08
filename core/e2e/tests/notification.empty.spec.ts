@@ -161,7 +161,7 @@ test.describe("notifications & subscriptions", () => {
 
     // App shell mounted.
     await expect(
-      page.getByRole("heading", { name: "Checkstack" }),
+      page.getByRole("banner"),
     ).toBeVisible({ timeout: 15_000 });
 
     // The bell renders in the navbar-right slot as an icon-only Popover

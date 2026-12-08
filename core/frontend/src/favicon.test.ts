@@ -13,7 +13,13 @@ const svg = fs.readFileSync(
   "utf8",
 );
 
-describe("static favicon", () => {
+/**
+ * `*.svg` is stored in Git LFS, and the unit-test CI job checks out without
+ * LFS, so there the file is a pointer. Only assert on the real file.
+ */
+const isLfsPointer = svg.startsWith("version https://git-lfs.github.com/spec/");
+
+describe.skipIf(isLfsPointer)("static favicon", () => {
   it("is the flat ink mark (no gradient, no filter, no violet)", () => {
     expect(svg).not.toContain("Gradient");
     expect(svg).not.toContain("<filter");

@@ -37,7 +37,7 @@ test.describe("command palette", () => {
     // Wait for the app shell to be ready before asserting the slot-mounted
     // trigger - the navbar renders after the SPA boots.
     await expect(
-      page.getByRole("heading", { name: "Checkstack", level: 1 }),
+      page.getByRole("banner"),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     const trigger = page.getByRole("button", { name: "Open search" });

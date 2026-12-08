@@ -27,7 +27,7 @@ test.describe("navigation, sidebar & access", () => {
     await page.goto("/");
 
     await expect(
-      page.getByRole("heading", { name: "Checkstack", level: 1 }),
+      page.getByRole("banner"),
     ).toBeVisible();
 
     const search = page.getByRole("button", { name: "Open search" });
@@ -171,7 +171,7 @@ test.describe("navigation, sidebar & access", () => {
       page.getByRole("heading", { name: "Route not found", level: 2 }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      page.getByRole("heading", { name: "Checkstack", level: 1 }),
+      page.getByRole("banner"),
     ).toBeVisible();
   });
 

@@ -13,7 +13,7 @@ test.describe("app shell", () => {
 
     // The navbar logo renders only once the SPA has mounted - a white screen
     // (boot failure) would never show it.
-    await expect(page.getByRole("heading", { name: "Checkstack" })).toBeVisible();
+    await expect(page.getByRole("banner")).toBeVisible();
 
     // The global search box is always present in the shell.
     await expect(page.getByText(/Search/)).toBeVisible();
