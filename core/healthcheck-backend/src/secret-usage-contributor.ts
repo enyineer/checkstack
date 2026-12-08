@@ -1,4 +1,5 @@
 import type { SafeDatabase } from "@checkstack/backend-api";
+import { eq } from "drizzle-orm";
 import { resolveRoute } from "@checkstack/common";
 import {
   healthCheckAccess,
@@ -64,7 +65,10 @@ export function createHealthCheckSecretReferenceContributor({
           config: t.config,
           collectors: t.collectors,
         })
-        .from(t);
+        .from(t)
+        // Partial index `references_secrets`: only checks that mention a
+        // secret are read, not the whole table.
+        .where(eq(t.referencesSecrets, true));
       return healthChecksToSecretCandidates({ rows, secretNames });
     },
   };

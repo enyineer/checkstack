@@ -11,6 +11,7 @@ import {
   unique,
   index,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type {
   StateThresholds,
   CollectorConfigEntry,
@@ -51,7 +52,21 @@ export const healthCheckConfigurations = pgTable(
     paused: boolean("paused").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    /**
+     * True when the strategy config or a collector config mentions a secret
+     * reference (`${{ secrets.NAME }}` or a `secretEnv` mapping). Generated, so
+     * it can never drift from the config. The secret-usage contributor reads
+     * only these rows (a partial index) instead of scanning every check.
+     */
+    referencesSecrets: boolean("references_secrets").generatedAlwaysAs(
+      sql`(("config")::text LIKE '%secrets.%' OR ("config")::text LIKE '%secretEnv%' OR coalesce(("collectors")::text, '') LIKE '%secrets.%' OR coalesce(("collectors")::text, '') LIKE '%secretEnv%')`,
+    ),
   },
+  (t) => [
+    index("health_check_configurations_references_secrets_idx")
+      .on(t.id)
+      .where(sql`${t.referencesSecrets}`),
+  ],
 );
 
 /**

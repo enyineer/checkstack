@@ -6,7 +6,9 @@ import {
   integer,
   index,
   uniqueIndex,
+  boolean,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /**
  * Automations — top-level entity. The `definition` column holds the full
@@ -48,8 +50,20 @@ export const automations = pgTable(
     managedBy: text("managed_by"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    /**
+     * True when the definition mentions a secret reference (`${{ secrets.NAME }}`
+     * or a `secretEnv` mapping). Generated, so it can never drift from the
+     * definition. The secret-usage contributor reads only these rows (a partial
+     * index) instead of scanning every automation.
+     */
+    referencesSecrets: boolean("references_secrets").generatedAlwaysAs(
+      sql`(("definition")::text LIKE '%secrets.%' OR ("definition")::text LIKE '%secretEnv%')`,
+    ),
   },
   (t) => ({
+    referencesSecretsIdx: index("automations_references_secrets_idx")
+      .on(t.id)
+      .where(sql`${t.referencesSecrets}`),
     statusIdx: index("automations_status_idx").on(t.status),
     managedByIdx: index("automations_managed_by_idx").on(t.managedBy),
     groupIdx: index("automations_group_idx").on(t.group),

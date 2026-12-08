@@ -1,4 +1,5 @@
 import type { SafeDatabase } from "@checkstack/backend-api";
+import { eq } from "drizzle-orm";
 import { resolveRoute } from "@checkstack/common";
 import {
   pluginMetadata,
@@ -56,7 +57,10 @@ export function createTelemetrySecretReferenceContributor({
       const t = schema.telemetrySources;
       const rows = await db
         .select({ id: t.id, name: t.name, config: t.config })
-        .from(t);
+        .from(t)
+        // Partial index `references_secrets`: only sources that mention a
+        // secret are read, not the whole table.
+        .where(eq(t.referencesSecrets, true));
       return telemetrySourcesToSecretCandidates({ rows, secretNames });
     },
   };
