@@ -52,7 +52,9 @@ test.describe("satellites", () => {
 
     // The header action button to register a satellite.
     await expect(
-      page.getByRole("button", { name: "Create satellite", exact: true }),
+      page
+        .getByRole("button", { name: "Create satellite", exact: true })
+        .first(),
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
@@ -66,6 +68,7 @@ test.describe("satellites", () => {
 
     await page
       .getByRole("button", { name: "Create satellite", exact: true })
+      .first()
       .click();
 
     const dialog = page.getByRole("dialog");
@@ -99,6 +102,7 @@ test.describe("satellites", () => {
 
     await page
       .getByRole("button", { name: "Create satellite", exact: true })
+      .first()
       .click();
 
     const dialog = page.getByRole("dialog");
@@ -111,6 +115,7 @@ test.describe("satellites", () => {
     // header action, so scope the click to the dialog.
     await dialog
       .getByRole("button", { name: "Create satellite", exact: true })
+      .first()
       .click();
 
     // On success the dialog switches to the credentials view (it does not
