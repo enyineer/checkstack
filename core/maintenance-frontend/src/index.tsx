@@ -15,12 +15,11 @@ import {
   MaintenanceDetailsSlot,
 } from "@checkstack/maintenance-common";
 import {
-  SystemDetailsTopSlot,
   SystemStateBadgesSlot,
   SystemSignalsSlot,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
-import { SystemMaintenancePanel } from "./components/SystemMaintenancePanel";
+import { maintenanceSystemHubExtensions } from "./system-hub";
 import { MaintenanceMentionRegistrar } from "./components/MaintenanceMentionRegistrar";
 import { registerMaintenanceMentions } from "./utils/mentions";
 import { SystemMaintenanceBadge } from "./components/SystemMaintenanceBadge";
@@ -52,14 +51,6 @@ export default createFrontendPlugin({
         parentType: catalogResourceTypes.system,
       },
       nav: { icon: Wrench },
-    },
-    {
-      route: maintenanceRoutes.routes.systemHistory,
-      load: () =>
-        import("./pages/SystemMaintenanceHistoryPage").then((m) => ({
-          default: m.SystemMaintenanceHistoryPage,
-        })),
-      title: "System Maintenance History",
     },
     {
       route: maintenanceRoutes.routes.detail,
@@ -102,10 +93,9 @@ export default createFrontendPlugin({
       id: "maintenance.system-maintenance-badge",
       component: SystemMaintenanceBadge,
     }),
-    createSlotExtension(SystemDetailsTopSlot, {
-      id: "maintenance.system-details-top.panel",
-      component: SystemMaintenancePanel,
-    }),
+    // System hub: Maintenance section of the Incidents tab and the
+    // "Open maintenance" / "Schedule maintenance" actions.
+    ...maintenanceSystemHubExtensions,
     createSlotExtension(SystemSignalsSlot, {
       id: "maintenance.dashboard.signals",
       load: () =>

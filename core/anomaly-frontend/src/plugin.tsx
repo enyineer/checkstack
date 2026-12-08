@@ -15,7 +15,6 @@ import {
 } from "@checkstack/healthcheck-frontend";
 import {
   SystemStateBadgesSlot,
-  SystemDetailsSlot,
   SystemSignalsSlot,
   CatalogBrowseDataBoundarySlot,
 } from "@checkstack/catalog-common";
@@ -27,7 +26,7 @@ import {
 } from "@checkstack/anomaly-common";
 import { SystemAnomalyBadge } from "./components/SystemAnomalyBadge";
 import { CatalogBrowseAnomalyDataFiller } from "./components/CatalogBrowseAnomalyDataFiller";
-import { SystemAnomalyWidget } from "./components/SystemAnomalyWidget";
+import { anomalySystemHubExtensions } from "./system-hub";
 import { AnomalyFieldMuteList } from "./components/AnomalyFieldMuteList";
 import { IDETreeNode } from "@checkstack/ui";
 import { Activity, ScanSearch } from "lucide-react";
@@ -90,10 +89,8 @@ export const plugin: FrontendPlugin = {
           default: m.AnomalySignalsFiller,
         })),
     }),
-    createSlotExtension(SystemDetailsSlot, {
-      id: "anomaly.system-details.widget",
-      component: SystemAnomalyWidget,
-    }),
+    // System hub: Anomalies tab.
+    ...anomalySystemHubExtensions,
     createSlotExtension(HealthCheckConfigIDENodeSlot, {
       id: "anomaly.config-ide.node",
       component: (context: HealthCheckConfigIDEContext) => (

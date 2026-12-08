@@ -25,6 +25,7 @@ import {
 } from "@checkstack/maintenance-common";
 import {
   catalogRoutes,
+  SystemTabIds,
   CatalogApi,
   safeLinkHref,
   readFromSystemParam,
@@ -224,13 +225,14 @@ const MaintenanceDetailPageContent: React.FC = () => {
           <BackLink
             onClick={() =>
               navigate(
-                resolveRoute(maintenanceRoutes.routes.systemHistory, {
+                resolveRoute(catalogRoutes.routes.systemTab, {
                   systemId: sourceSystemId,
+                  tab: SystemTabIds.incidents,
                 }),
               )
             }
           >
-            Back to History
+            Back to system
           </BackLink>
         ) : undefined
       }

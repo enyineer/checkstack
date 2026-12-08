@@ -5,7 +5,7 @@ import {
   createSlotExtension,
 } from "@checkstack/frontend-api";
 import { LayoutDashboard } from "lucide-react";
-import { SystemDetailsSlot } from "@checkstack/catalog-common";
+import { dashboardsSystemHubExtensions } from "./system-hub";
 import {
   dashboardsAccess,
   dashboardsResourceTypes,
@@ -82,12 +82,7 @@ export default createFrontendPlugin({
       load: () =>
         import("./pages/HomePage").then((m) => ({ default: m.HomePage })),
     }),
-    createSlotExtension(SystemDetailsSlot, {
-      id: "dashboards.system-details.card",
-      load: () =>
-        import("./components/SystemDashboardsCard").then((m) => ({
-          default: m.SystemDashboardsCard,
-        })),
-    }),
+    // System hub: Dashboards tab.
+    ...dashboardsSystemHubExtensions,
   ],
 });

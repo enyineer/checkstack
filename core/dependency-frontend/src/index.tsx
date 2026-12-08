@@ -12,15 +12,12 @@ import {
 } from "@checkstack/dependency-common";
 import { SYSTEM_STATUS_CHANGED } from "@checkstack/healthcheck-common";
 import {
-  SystemDetailsSlot,
-  SystemDetailsTopSlot,
   SystemStateBadgesSlot,
-  SystemEditorSlot,
   SystemSignalsSlot,
   CatalogBrowseDataBoundarySlot,
 } from "@checkstack/catalog-common";
 import { DependencyBadge } from "./components/DependencyBadge";
-import { DependencyAlert } from "./components/DependencyAlert";
+import { dependencySystemHubExtensions } from "./system-hub";
 import { CatalogBrowseDependencyDataFiller } from "./components/CatalogBrowseDependencyDataFiller";
 
 export default createFrontendPlugin({
@@ -61,29 +58,9 @@ export default createFrontendPlugin({
       id: "dependency.catalog.browse-dependency-data",
       component: CatalogBrowseDependencyDataFiller,
     }),
-    createSlotExtension(SystemDetailsTopSlot, {
-      id: "dependency.system-details-top.alert",
-      component: DependencyAlert,
-    }),
-    createSlotExtension(SystemDetailsSlot, {
-      id: "dependency.system-details.up-downstream",
-      // Read-only up/downstream list, gated to dependency-map readers and
-      // team managers of the system. Lazy-loaded to keep it off the initial
-      // bundle until a system detail page renders.
-      load: () =>
-        import("./components/SystemDependenciesPanel").then((m) => ({
-          default: m.SystemDependenciesPanel,
-        })),
-    }),
-    createSlotExtension(SystemEditorSlot, {
-      id: "dependency.system-editor",
-      // Heavy editor form — lazy-loaded so it stays out of the initial bundle
-      // and loads only when a system's editor slot renders.
-      load: () =>
-        import("./components/DependencyEditor").then((m) => ({
-          default: m.DependencyEditor,
-        })),
-    }),
+    // System hub: Dependencies tab (inline editor for managers) and the
+    // right-rail "Depends on" list.
+    ...dependencySystemHubExtensions,
     createSlotExtension(SystemSignalsSlot, {
       id: "dependency.dashboard.signals",
       load: () =>

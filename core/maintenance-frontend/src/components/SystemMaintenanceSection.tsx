@@ -1,26 +1,30 @@
 import React from "react";
-import { useParams, useNavigate } from "react-router";
-import { usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
+import { Link, useNavigate } from "react-router";
+import {
+  accessApiRef,
+  useApi,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { MaintenanceApi } from "../api";
 import { maintenanceRoutes } from "@checkstack/maintenance-common";
 import type { MaintenanceWithSystems } from "@checkstack/maintenance-common";
 import {
-  catalogRoutes,
-  CatalogApi,
   FROM_SYSTEM_PARAM,
+  SystemTabSectionsSlot,
 } from "@checkstack/catalog-common";
 import {
+  Button,
   EmptyState,
   ListEmptyState,
+  LoadingSpinner,
   Card,
   DataTable,
   type DataTableColumn,
-  PageLayout,
-  BackLink,
 } from "@checkstack/ui";
 import { cn } from "@checkstack/ui";
-import { Calendar, Clock, History } from "lucide-react";
+import { Calendar, Clock, Plus } from "lucide-react";
 import { format } from "date-fns";
 import {
   getMaintenanceStatusBadge,
@@ -28,24 +32,35 @@ import {
   getMaintenanceToneAccentClass,
   maintenanceStatusRank,
 } from "../utils/badges";
-import { MaintenanceScheduleHero } from "../components/MaintenanceScheduleHero";
+import { MaintenanceScheduleHero } from "./MaintenanceScheduleHero";
+import {
+  scheduleMaintenanceHref,
+  systemMaintenancesQueryInput,
+} from "../system-hub.logic";
 
-const SystemMaintenanceHistoryPageContent: React.FC = () => {
-  const { systemId } = useParams<{ systemId: string }>();
+type Props = SlotContext<typeof SystemTabSectionsSlot>;
+
+/**
+ * Maintenance section of the system hub's Incidents tab: every maintenance
+ * window of the system (active and scheduled first). Replaces the former
+ * `/systems/:systemId/maintenance` history page.
+ */
+export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
+  const systemId = system.id;
   const navigate = useNavigate();
   const maintenanceClient = usePluginClient(MaintenanceApi);
-  const catalogClient = usePluginClient(CatalogApi);
+  const accessApi = useApi(accessApiRef);
+  // Contract-derived: global maintenance managers AND team managers of this
+  // system (the create procedure's `create.parent` gate).
+  const { allowed: canSchedule } = accessApi.useProcedureAccess(
+    MaintenanceApi.contract.createMaintenance,
+  );
 
-  // Fetch maintenances with useQuery
-  const { data: maintenancesData, isLoading: maintenancesLoading } =
+  // Same key as the section's state probe.
+  const { data: maintenancesData, isLoading: loading } =
     maintenanceClient.listMaintenances.useQuery(
-      { systemId, includeCompleted: true },
-      { enabled: !!systemId },
+      systemMaintenancesQueryInput({ systemId }),
     );
-
-  // Fetch systems with useQuery
-  const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.getSystems.useQuery({});
 
   // Sort: active maintenances (scheduled / in_progress) first, then by
   // creation date desc. Feeds the DataTable in this order; leaving
@@ -60,16 +75,12 @@ const SystemMaintenanceHistoryPageContent: React.FC = () => {
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     },
   );
-  const systems = systemsData?.systems ?? [];
-  const system = systems.find((s) => s.id === systemId);
-  const systemName = system?.name ?? "Unknown System";
-  const loading = maintenancesLoading || systemsLoading;
 
   const openMaintenance = (maintenance: MaintenanceWithSystems): void => {
     navigate(
       `${resolveRoute(maintenanceRoutes.routes.detail, {
         maintenanceId: maintenance.id,
-      })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(systemId ?? "")}`,
+      })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(systemId)}`,
     );
   };
 
@@ -139,34 +150,23 @@ const SystemMaintenanceHistoryPageContent: React.FC = () => {
     },
   ];
 
-  if (!systemId) {
-    return (
-      <EmptyState
-        title="System not found"
-        description="No system ID was provided."
-      />
-    );
-  }
-
   return (
-    <PageLayout
-      title={`Maintenance History: ${systemName}`}
-      subtitle="All past and scheduled maintenances for this system"
-      icon={History}
-      loading={loading}
-      allowed={true}
-      actions={
-        <BackLink
-          onClick={() =>
-            navigate(
-              resolveRoute(catalogRoutes.routes.systemDetail, { systemId }),
-            )
-          }
-        >
-          Back to System
-        </BackLink>
-      }
-    >
+    <div className="space-y-3" data-testid="system-maintenance-section">
+      {canSchedule && (
+        <div className="flex justify-end">
+          <Button variant="secondary" size="sm" asChild>
+            <Link to={scheduleMaintenanceHref({ systemId })}>
+              <Plus className="mr-1 h-3.5 w-3.5" />
+              Schedule maintenance
+            </Link>
+          </Button>
+        </div>
+      )}
+      {loading ? (
+        <div className="flex justify-center py-8">
+          <LoadingSpinner />
+        </div>
+      ) : (
       <DataTable
         data={maintenances}
         columns={columns}
@@ -233,10 +233,7 @@ const SystemMaintenanceHistoryPageContent: React.FC = () => {
           </Card>
         )}
       />
-    </PageLayout>
+      )}
+    </div>
   );
 };
-
-export const SystemMaintenanceHistoryPage = wrapInSuspense(
-  SystemMaintenanceHistoryPageContent,
-);

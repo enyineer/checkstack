@@ -1,31 +1,22 @@
-import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes } from "@checkstack/common";
 
 /**
  * Route definitions for the maintenance plugin.
+ *
+ * The per-system history page (`/systems/:systemId/maintenance`) is now a
+ * section of the system hub's Incidents tab; catalog redirects the old URLs
+ * (`/systems/:systemId/maintenance`, `/maintenance/system/:systemId/history`).
  */
-export const maintenanceRoutes = mergeRoutes(
-  createRoutes("maintenance", {
-    overview: {
-      path: "/",
-      ia: { parent: IaNodes.incidents, label: "Maintenance", order: 1 },
-      // The former management page folded into the index (the query is kept,
-      // so `?action=create&systemId=` still opens the editor).
-      legacy: ["/maintenance/config"],
-    },
-    detail: {
-      path: "/:maintenanceId",
-      ia: { parentRoute: "maintenance.overview", label: "Maintenance window" },
-    },
-  }),
-  createRoutes(
-    "maintenance",
-    {
-      systemHistory: {
-        path: "/:systemId/maintenance",
-        ia: { parentRoute: "catalog.systemDetail", label: "Maintenance" },
-        legacy: ["/maintenance/system/:systemId/history"],
-      },
-    },
-    { mount: "/systems" },
-  ),
-);
+export const maintenanceRoutes = createRoutes("maintenance", {
+  overview: {
+    path: "/",
+    ia: { parent: IaNodes.incidents, label: "Maintenance", order: 1 },
+    // The former management page folded into the index (the query is kept,
+    // so `?action=create&systemId=` still opens the editor).
+    legacy: ["/maintenance/config"],
+  },
+  detail: {
+    path: "/:maintenanceId",
+    ia: { parentRoute: "maintenance.overview", label: "Maintenance window" },
+  },
+});

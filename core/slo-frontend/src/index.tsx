@@ -9,13 +9,12 @@ import {
   pluginMetadata,
   sloAccess,
 } from "@checkstack/slo-common";
-import { SystemSloPanel } from "./components/SystemSloPanel";
+import { sloSystemHubExtensions } from "./system-hub";
 import { SystemSloBadge } from "./components/SystemSloBadge";
 import { CatalogBrowseSloDataFiller } from "./components/CatalogBrowseSloDataFiller";
 import { SloLandingStat } from "./components/SloLandingStat";
 import { sloObjectivesDataSource } from "./dashboards/extensions";
 import {
-  SystemDetailsSlot,
   SystemStateBadgesSlot,
   SystemSignalsSlot,
   CatalogBrowseDataBoundarySlot,
@@ -70,10 +69,8 @@ export default createFrontendPlugin({
       id: "slo.catalog.browse-slo-data",
       component: CatalogBrowseSloDataFiller,
     }),
-    createSlotExtension(SystemDetailsSlot, {
-      id: "slo.system-details.panel",
-      component: SystemSloPanel,
-    }),
+    // System hub: SLOs tab, Overview card and "Add SLO".
+    ...sloSystemHubExtensions,
     createSlotExtension(SystemSignalsSlot, {
       id: "slo.dashboard.signals",
       load: () =>
