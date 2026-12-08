@@ -17,6 +17,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@checkstack/auth-frontend": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/catalog-frontend": "workspace:*",
     "@checkstack/command-common": "workspace:*",
@@ -30,6 +31,7 @@
     "@checkstack/queue-frontend": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
     "@checkstack/tips-frontend": "workspace:*",
+    "@checkstack/triage-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.17.0",

@@ -8,3 +8,4 @@ export * from "./severity";
 export * from "./wall";
 export * from "./routes";
 export * from "./settings";
+export * from "./rule-grant";

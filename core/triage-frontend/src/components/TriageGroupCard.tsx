@@ -69,6 +69,11 @@ const IssueRow: React.FC<{
         {KIND_LABEL[issue.kind]}
       </span>
       <span className="order-last col-span-2 min-w-0 sm:order-none sm:col-span-1">
+        {issue.reference && (
+          <span className="mr-2 font-mono text-xs text-muted-foreground">
+            {issue.reference}
+          </span>
+        )}
         <IssueTitle issue={issue} canOpen={canOpen} />
         {issue.detail && (
           <span className="ml-2 text-sm text-muted-foreground">

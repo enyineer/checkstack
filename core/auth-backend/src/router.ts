@@ -39,6 +39,7 @@ import { eq, inArray, and, or, ilike, sql } from "drizzle-orm";
 import type { SafeDatabase, ResourceResolver } from "@checkstack/backend-api";
 import { authHooks } from "./hooks";
 import {
+  enrichUser,
   enrichApplicationPrincipal as resolveApplicationPrincipal,
   resolveAllApplicationAccessRules,
 } from "./utils/user";
@@ -1960,6 +1961,30 @@ export const createAuthRouter = (
     },
   );
 
+  // S2S: a user's live roles, rules and teams (same enrichment as a session).
+  const enrichUserPrincipal = os.enrichUserPrincipal.handler(
+    async ({ input }) => {
+      const [row] = await internalDb
+        .select()
+        .from(schema.user)
+        .where(eq(schema.user.id, input.userId))
+        .limit(1);
+      if (!row) return null;
+      const enriched = await enrichUser({
+        user: row,
+        db: internalDb,
+        authCache,
+      });
+      return {
+        id: enriched.id,
+        name: enriched.name ?? row.name,
+        roles: enriched.roles ?? [],
+        accessRules: enriched.accessRules ?? [],
+        teamIds: enriched.teamIds ?? [],
+      };
+    },
+  );
+
   // S2S: resolve an application principal live for the app-principal token path.
   const enrichApplicationPrincipal = os.enrichApplicationPrincipal.handler(
     async ({ input }) => {
@@ -3341,6 +3366,7 @@ export const createAuthRouter = (
     deleteApplication,
     regenerateApplicationSecret,
     enrichApplicationPrincipal,
+    enrichUserPrincipal,
     getBindableApplications,
     getOwnStrategyConfig,
     checkLoginThrottle,

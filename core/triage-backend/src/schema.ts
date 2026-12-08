@@ -84,3 +84,22 @@ export const triageWallLinks = pgTable(
     creatorIdx: index("triage_wall_links_creator_idx").on(t.createdByUserId),
   }),
 );
+
+/**
+ * Per-client-address count of `unavailable` answers on the public wall-link
+ * endpoint, in fixed one-minute windows. One row per address hash, bumped by
+ * a single atomic upsert, so the limit holds across every pod (never pod
+ * memory). Only a SHA-256 hash of the address is stored. Rows of past
+ * windows are purged by the periodic sweep.
+ */
+export const triageWallLinkProbes = pgTable(
+  "triage_wall_link_probes",
+  {
+    clientHash: text("client_hash").primaryKey(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => ({
+    windowIdx: index("triage_wall_link_probes_window_idx").on(t.windowStart),
+  }),
+);

@@ -18,6 +18,7 @@ const EXPECTED_EFFECTS: Record<string, "read" | "mutate" | "destructive"> = {
   unsnoozeSystem: "mutate",
   getMyTasks: "read",
   listWallLinks: "read",
+  searchWallLinkSystems: "read",
   revokeWallLink: "destructive",
 };
 

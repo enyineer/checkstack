@@ -3,7 +3,7 @@ import {
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import { coreServices } from "@checkstack/backend-api";
-import { inArray, ilike } from "drizzle-orm";
+import { and, asc, inArray, ilike, sql } from "drizzle-orm";
 import {
   aiGuidanceExtensionPoint,
   aiToolExtensionPoint,
@@ -83,7 +83,12 @@ export let db: SafeDatabase<typeof schema> | undefined;
 // Reactive catalog entity handles (§10.4). Defined in register() via the
 // entity extension point; mutate from init()/afterPluginsReady onward.
 let systemEntity: EntityHandle<CatalogSystemState> | undefined;
+
 let groupEntity: EntityHandle<CatalogGroupState> | undefined;
+
+/** Escape LIKE wildcards so user input matches literally inside an ILIKE pattern. */
+const escapeLike = (value: string): string =>
+  value.replaceAll("\\", "\\\\").replaceAll("%", String.raw`\%`).replaceAll("_", String.raw`\_`);
 
 // The catalog EntityService is created in init() (it needs the resolved
 // database), but the PLUGIN-BACKED entity `read` accessors must be supplied
@@ -138,6 +143,11 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerAccessRules(catalogAccessRules);
+
+    // Listeners (triage) told once per cluster when a system is deleted.
+    const systemDeletedListeners: Array<
+      (args: { systemId: string }) => Promise<void>
+    > = [];
 
     // ─── System hub ────────────────────────────────────────────────────
     // Domain plugins contribute their per-system situation + activity here
@@ -562,7 +572,36 @@ export default createBackendPlugin({
         triageScopes.provideDirectory(
           createTriageSystemDirectory({
             authClient,
+            onSystemDeleted: (listener) => {
+              systemDeletedListeners.push(listener);
+            },
             reader: {
+              searchSystemNames: async ({ systemIds, query, limit, offset }) => {
+                if (systemIds.length === 0) return { systems: [], total: 0 };
+                const where = and(
+                  inArray(schema.systems.id, systemIds),
+                  query === ""
+                    ? undefined
+                    : ilike(schema.systems.name, `%${escapeLike(query)}%`),
+                );
+                const [systems, [counted]] = await Promise.all([
+                  typedDb
+                    .select({
+                      id: schema.systems.id,
+                      name: schema.systems.name,
+                    })
+                    .from(schema.systems)
+                    .where(where)
+                    .orderBy(asc(schema.systems.name), asc(schema.systems.id))
+                    .limit(limit)
+                    .offset(offset),
+                  typedDb
+                    .select({ total: sql<number>`count(*)::int` })
+                    .from(schema.systems)
+                    .where(where),
+                ]);
+                return { systems, total: Number(counted?.total ?? 0) };
+              },
               listSystemNames: async ({ systemIds }) =>
                 typedDb
                   .select({ id: schema.systems.id, name: schema.systems.name })
@@ -718,6 +757,28 @@ export default createBackendPlugin({
         })) {
           automationActions.registerAction(action, pluginMetadata);
         }
+
+        // Tell subscribers (triage) once per cluster when a system is deleted:
+        // the `catalog-system` entity tombstone, delivered work-queue style.
+        entityPoint.onEntityChanged({
+          kind: CATALOG_SYSTEM_ENTITY_KIND,
+          handler: async (change) => {
+            if (change.next !== null) return; // tombstone only
+            for (const listener of systemDeletedListeners) {
+              try {
+                await listener({ systemId: change.id });
+              } catch (error) {
+                logger.warn(
+                  `System-deleted listener failed for ${change.id}: ${String(error)}`,
+                );
+              }
+            }
+          },
+          delivery: {
+            mode: "work-queue",
+            workerGroup: "catalog-system-deleted-listeners",
+          },
+        });
 
         // Subscribe to user deletion to clean up user contacts
         onHook(

@@ -10,6 +10,7 @@ import {
   systemSignalsExtensionPoint,
 } from "@checkstack/ai-backend";
 import { authHooks } from "@checkstack/auth-backend";
+import { AuthApi } from "@checkstack/auth-common";
 import {
   pluginMetadata,
   TRIAGE_ISSUES_CHANGED,
@@ -25,7 +26,9 @@ import {
   triageTasksExtensionPoint,
   triageTimelineExtensionPoint,
 } from "./extension-points";
-import { createWallLinkStore } from "./wall-links";
+import { createWallLinkProbeStore, createWallLinkStore } from "./wall-links";
+import { createCreatorViewResolver } from "./creator-view";
+import { runTriageSweep } from "./sweep";
 import { createTriageRegistry } from "./registry";
 import {
   createDebouncedEmitter,
@@ -39,6 +42,12 @@ import { buildTriageGuidance } from "./guidance";
 
 /** One `TRIAGE_ISSUES_CHANGED` per second at most, per pod. */
 const SIGNAL_DEBOUNCE_MS = 1000;
+
+/** Recurring housekeeping of expired / stale shared state. */
+const SWEEP_QUEUE = "triage-state-sweep";
+const SWEEP_JOB_ID = "triage-state-sweep";
+const SWEEP_WORKER_GROUP = "triage-state-sweep-worker";
+const SWEEP_CRON = "*/15 * * * *";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Triage platform plugin
@@ -56,6 +65,12 @@ const SIGNAL_DEBOUNCE_MS = 1000;
 // - Wall links: Postgres (`triage_wall_links`). The per-link read rate limit
 //   and `lastUsedAt` are one atomic UPDATE on that row, so the limit holds
 //   across every pod.
+// - Wall-link probe counters: Postgres (`triage_wall_link_probes`), one atomic
+//   upsert per `unavailable` answer, so the per-client limit holds across pods.
+// - Housekeeping (expired snoozes, stale acknowledgements, old probe windows)
+//   is a recurring queue job on a work-queue group: one pod runs each fire and
+//   every statement is idempotent. A deleted system's rows go on the catalog's
+//   work-queue system-deleted delivery.
 // - The source registry and the 1 s signal debounce are pod-local but derived
 //   (rebuilt identically at boot) or pure timing, never a source of truth.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -72,6 +87,8 @@ export default createBackendPlugin({
     let onSourceChanged:
       | ((args: { sourceId: string; systemIds?: string[] }) => void)
       | undefined;
+    // Set in init, used by afterPluginsReady (system deletion cleanup).
+    let forgetSystem: ((args: { systemId: string }) => Promise<void>) | undefined;
 
     env.registerExtensionPoint(triageIssuesExtensionPoint, {
       contribute: (source, meta) => {
@@ -106,6 +123,7 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         cacheManager: coreServices.cacheManager,
         signalService: coreServices.signalService,
+        queueManager: coreServices.queueManager,
       },
       init: async ({
         logger,
@@ -114,6 +132,7 @@ export default createBackendPlugin({
         rpcClient,
         cacheManager,
         signalService,
+        queueManager,
       }) => {
         const db = database as SafeDatabase<typeof schema>;
 
@@ -154,12 +173,56 @@ export default createBackendPlugin({
           void service.notifyChanged(args);
         };
 
+        forgetSystem = (args) => service.forgetSystem(args);
+
+        const probes = createWallLinkProbeStore({ db });
+        const authClient = rpcClient.forPlugin(AuthApi);
+        const resolveCreatorView = createCreatorViewResolver({
+          authClient,
+          readableSystemIds: (args) => service.readableSystemIds(args),
+          cache: {
+            read: ({ userId, ttlMs, load }) =>
+              scope.wrap(`wall-creator:${userId}`, load, { ttlMs }),
+          },
+        });
+
         rpc.registerRouter(
           createTriageRouter({
             service,
             wallLinks: createWallLinkStore({ db }),
+            probes,
+            resolveCreatorView,
           }),
           triageContract,
+        );
+
+        // Periodic cleanup of expired snoozes, stale acknowledgements and old
+        // probe windows (previously only cleaned when someone read Home).
+        const sweepQueue = queueManager.getQueue<Record<string, never>>(SWEEP_QUEUE);
+        await sweepQueue.consume(
+          async () => {
+            try {
+              const swept = await runTriageSweep({
+                service,
+                probes,
+                now: new Date(),
+              });
+              if (swept.snoozes + swept.acks + swept.probes > 0) {
+                logger.debug(
+                  `[triage] sweep removed ${swept.snoozes} snooze(s), ${swept.acks} stale acknowledgement(s), ${swept.probes} probe window(s)`,
+                );
+              }
+            } catch (error) {
+              logger.warn(
+                `[triage] sweep failed: ${extractErrorMessage(error)}`,
+              );
+            }
+          },
+          { consumerGroup: SWEEP_WORKER_GROUP, maxRetries: 0 },
+        );
+        await sweepQueue.scheduleRecurring(
+          {},
+          { jobId: SWEEP_JOB_ID, cronPattern: SWEEP_CRON },
         );
 
         const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
@@ -192,6 +255,16 @@ export default createBackendPlugin({
           },
           { mode: "work-queue", workerGroup: "triage-user-cleanup" },
         );
+
+        // A deleted system's acknowledgement and every snooze of it go with
+        // it. The catalog (the directory's owner) delivers the deletion once
+        // per cluster; triage imports no catalog package.
+        registry.directory?.onSystemDeleted?.(async ({ systemId }) => {
+          await forgetSystem?.({ systemId });
+          logger.debug(
+            `[triage] removed acknowledgement and snoozes of deleted system ${systemId}`,
+          );
+        });
       },
     });
   },

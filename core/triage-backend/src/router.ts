@@ -7,11 +7,18 @@ import {
   type RpcContext,
 } from "@checkstack/backend-api";
 import { triageContract } from "@checkstack/triage-common";
+import {
+  resolveClientIp,
+  trustedProxyHopsFromEnv,
+} from "@checkstack/auth-backend";
 import { TriageInputError, type TriageService } from "./service";
 import {
   WallLinkLimitError,
   authorizeWallLinkScope,
+  probeClientHash,
   readWallLinkSnapshot,
+  type WallLinkCreatorView,
+  type WallLinkProbeStore,
   type WallLinkStore,
 } from "./wall-links";
 
@@ -47,12 +54,19 @@ async function asBadRequest<T>(run: () => Promise<T>): Promise<T> {
 export function createTriageRouter({
   service,
   wallLinks,
+  probes,
+  resolveCreatorView,
   now = () => new Date(),
 }: {
   service: TriageService;
   wallLinks: WallLinkStore;
+  /** Per-client counter of `unavailable` answers on the public endpoint. */
+  probes: WallLinkProbeStore;
+  /** What a link's creator can see now (re-checked on every public read). */
+  resolveCreatorView: (args: { userId: string }) => Promise<WallLinkCreatorView>;
   now?: () => Date;
 }) {
+  const trustedProxyHops = trustedProxyHopsFromEnv();
   const os = implement(triageContract)
     .$context<RpcContext>()
     .use(correlationMiddleware)
@@ -148,6 +162,16 @@ export function createTriageRouter({
       }
     }),
 
+    searchWallLinkSystems: os.searchWallLinkSystems.handler(
+      ({ input, context }) =>
+        service.searchWallLinkSystems({
+          principal: realUserOf(context),
+          query: input.query,
+          limit: input.limit,
+          offset: input.offset,
+        }),
+    ),
+
     listWallLinks: os.listWallLinks.handler(async () => ({
       wallLinks: await wallLinks.list(),
     })),
@@ -156,11 +180,21 @@ export function createTriageRouter({
       revoked: await wallLinks.revoke({ id: input.id }),
     })),
 
-    getWallLinkSnapshot: os.getWallLinkSnapshot.handler(({ input }) =>
+    getWallLinkSnapshot: os.getWallLinkSnapshot.handler(({ input, context }) =>
       readWallLinkSnapshot({
         token: input.token,
         store: wallLinks,
+        resolveCreatorView,
         readWall: (args) => service.getTrustedWall(args),
+        probe: {
+          clientHash: probeClientHash({
+            ip: resolveClientIp({
+              headers: context.requestHeaders ?? new Headers(),
+              trustedProxyHops,
+            }),
+          }),
+          store: probes,
+        },
         now: now(),
       }),
     ),

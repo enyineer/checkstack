@@ -25,6 +25,10 @@ export interface TriageAckStore {
   deleteSnooze(args: { userId: string; systemId: string }): Promise<void>;
   deleteExpiredSnoozes(args: { now: Date }): Promise<void>;
   deleteForUser(args: { userId: string }): Promise<void>;
+  /** Drop a deleted system's acknowledgement and every user's snooze of it. */
+  deleteForSystem(args: { systemId: string }): Promise<void>;
+  /** Number of rows removed, so the sweep can report what it cleaned. */
+  deleteStaleSnoozes(args: { now: Date }): Promise<number>;
 }
 
 export function createTriageAckStore({
@@ -118,6 +122,23 @@ export function createTriageAckStore({
       await db
         .delete(schema.triageSnoozes)
         .where(lte(schema.triageSnoozes.until, now));
+    },
+
+    async deleteForSystem({ systemId }) {
+      await db
+        .delete(schema.triageAcknowledgements)
+        .where(eq(schema.triageAcknowledgements.systemId, systemId));
+      await db
+        .delete(schema.triageSnoozes)
+        .where(eq(schema.triageSnoozes.systemId, systemId));
+    },
+
+    async deleteStaleSnoozes({ now }) {
+      const rows = await db
+        .delete(schema.triageSnoozes)
+        .where(lte(schema.triageSnoozes.until, now))
+        .returning({ userId: schema.triageSnoozes.userId });
+      return rows.length;
     },
 
     async deleteForUser({ userId }) {

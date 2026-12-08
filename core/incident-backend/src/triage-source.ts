@@ -70,7 +70,11 @@ export function deriveIncidentTriageDrafts({
           kind: "incident",
           severity: SEVERITY[incident.severity],
           signal: { ...signal, label: incident.title, detail: signal.label },
-          extra: { relatedIncidentId: incident.id, gateResourceId: incident.id },
+          extra: {
+            relatedIncidentId: incident.id,
+            gateResourceId: incident.id,
+            reference: incident.reference,
+          },
         }),
       );
     }

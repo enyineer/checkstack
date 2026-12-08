@@ -24,6 +24,8 @@ import {
   GetWallLinkSnapshotOutputSchema,
   RevokeWallLinkInputSchema,
   RevokeWallLinkOutputSchema,
+  SearchWallLinkSystemsInputSchema,
+  SearchWallLinkSystemsOutputSchema,
   WallLinkSchema,
   WallSnapshotSchema,
 } from "./wall";
@@ -47,14 +49,22 @@ const WALL_LINK_CREATE_NOTE =
   "global catalog read rule or a team grant), and every team must be one of " +
   "the creator's teams. Only interactive user sessions may create a link.";
 
+/** Handler-enforced picker gate: the same view the create gate uses. */
+const WALL_LINK_PICKER_NOTE =
+  "Lists only systems the caller can read (a global catalog read rule or a " +
+  "team grant), the same set a wall link may freeze.";
+
 /** Handler-enforced anonymous read, pinned by `wall-links.test.ts`. */
 const WALL_LINK_READ_NOTE =
   "Anyone holding an active link's token (the anonymous role holds the rule " +
   "by default). Unknown, revoked and expired tokens answer `unavailable` " +
-  "alike; each link is limited to a fixed number of reads per minute across " +
-  "all servers. The answer is the link's FROZEN scope read with trusted " +
-  "access and reduced to a public-safe allow-list: system names, statuses, " +
-  "times and heartbeat strips only.";
+  "alike; each link, and each client address for `unavailable` answers, is " +
+  "limited to a fixed number of reads per minute across all servers. The " +
+  "answer is the link's FROZEN scope, narrowed at every read to what its " +
+  "creator can still read (a link whose creator lost all access, or no " +
+  "longer exists, is revoked), read with trusted access and reduced to a " +
+  "public-safe allow-list: system names, statuses, incident numbers, times " +
+  "and heartbeat strips only.";
 
 /** The AI tool name kept from the former hand-authored ai-backend tool. */
 export const SYSTEM_ISSUES_TOOL_NAME = "system.issues";
@@ -213,6 +223,21 @@ export const triageContract = {
   })
     .input(CreateWallLinkInputSchema)
     .output(CreateWallLinkOutputSchema),
+
+  searchWallLinkSystems: proc({
+    operationType: "query",
+    userType: "user",
+    access: [triageAccess.wallLinks],
+    instanceAccess: { global: true },
+    accessNote: { summary: WALL_LINK_PICKER_NOTE },
+    ai: {
+      effect: "read",
+      description:
+        "Search the systems you could put on a wall link by name, one page at a time (query, limit, offset). Returns system ids and names; use it to find the ids for a wall link scope.",
+    },
+  })
+    .input(SearchWallLinkSystemsInputSchema)
+    .output(SearchWallLinkSystemsOutputSchema),
 
   listWallLinks: proc({
     operationType: "query",

@@ -1,14 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
 import { formatDistanceToNow } from "date-fns";
-import { resolveRoute, type AccessRule } from "@checkstack/common";
-import { useApi, accessApiRef } from "@checkstack/frontend-api";
-import {
-  catalogRoutes,
-  signalStatusKind,
-  type System,
-  type SystemSignal,
-} from "@checkstack/catalog-common";
+import { isQualifiedRuleGranted } from "@checkstack/triage-common";
 import {
   Card,
   CardContent,
@@ -18,7 +11,11 @@ import {
   statusKindStyles,
 } from "@checkstack/ui";
 import { ChevronRight } from "lucide-react";
-import type { ProblemSystem } from "../logic/systemSignals";
+import {
+  signalStatusOf,
+  type ProblemSignal,
+  type ProblemSystem,
+} from "../logic/triageProblems";
 import {
   resolveProblemToneStyle,
   signalCountCaption,
@@ -26,7 +23,7 @@ import {
 
 /** The icon + label + detail (+ hover chevron when `interactive`) of a signal. */
 const SignalInner: React.FC<{
-  signal: SystemSignal;
+  signal: ProblemSignal;
   isLowPower: boolean;
   interactive: boolean;
 }> = ({ signal, isLowPower, interactive }) => (
@@ -36,7 +33,7 @@ const SignalInner: React.FC<{
         // Neutral inset well; the icon takes the signal's status text colour
         // (the card's StatusBadge carries the worst status as glyph + word).
         "flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-inset",
-        statusKindStyles[signalStatusKind({ signal })].text,
+        statusKindStyles[signalStatusOf({ signal })].text,
       )}
     >
       <DynamicIcon name={signal.iconName} className="h-3.5 w-3.5" />
@@ -62,7 +59,7 @@ const SignalInner: React.FC<{
 );
 
 /** Plain, non-clickable row (no href, or the user can't access the target). */
-const SignalTextRow: React.FC<{ signal: SystemSignal; isLowPower: boolean }> = ({
+const SignalTextRow: React.FC<{ signal: ProblemSignal; isLowPower: boolean }> = ({
   signal,
   isLowPower,
 }) => (
@@ -75,7 +72,7 @@ const SignalTextRow: React.FC<{ signal: SystemSignal; isLowPower: boolean }> = (
 
 /** Clickable deep-link row. */
 const SignalLinkRow: React.FC<{
-  signal: SystemSignal;
+  signal: ProblemSignal;
   href: string;
   isLowPower: boolean;
 }> = ({ signal, href, isLowPower }) => (
@@ -92,47 +89,23 @@ const SignalLinkRow: React.FC<{
   </li>
 );
 
-/**
- * A signal whose target page is permission-gated: render it as a link only when
- * the user satisfies its access rule, otherwise as plain text (so the user is
- * never sent to an "Access Denied" page). Own component so the `useAccess` hook
- * is called in a stable position regardless of the surrounding list.
- */
-const GatedSignalRow: React.FC<{
-  signal: SystemSignal;
-  href: string;
-  accessRule: AccessRule;
+const SignalRow: React.FC<{
+  signal: ProblemSignal;
+  grantedRules: readonly string[];
   isLowPower: boolean;
-}> = ({ signal, href, accessRule, isLowPower }) => {
-  const accessApi = useApi(accessApiRef);
-  const { allowed } = accessApi.useAccess(accessRule);
-  return allowed ? (
-    <SignalLinkRow signal={signal} href={href} isLowPower={isLowPower} />
-  ) : (
-    <SignalTextRow signal={signal} isLowPower={isLowPower} />
-  );
-};
-
-const SignalRow: React.FC<{ signal: SystemSignal; isLowPower: boolean }> = ({
-  signal,
-  isLowPower,
-}) => {
+}> = ({ signal, grantedRules, isLowPower }) => {
   // No destination -> plain text.
   if (!signal.href) {
     return <SignalTextRow signal={signal} isLowPower={isLowPower} />;
   }
-  // Gated destination -> link only if the user can actually open it.
-  if (signal.accessRule) {
-    return (
-      <GatedSignalRow
-        signal={signal}
-        href={signal.href}
-        accessRule={signal.accessRule}
-        isLowPower={isLowPower}
-      />
-    );
+  // Gated destination -> link only if the user can actually open it, so the
+  // user is never sent to an "Access Denied" page.
+  if (
+    signal.accessRule &&
+    !isQualifiedRuleGranted({ granted: grantedRules, ruleId: signal.accessRule })
+  ) {
+    return <SignalTextRow signal={signal} isLowPower={isLowPower} />;
   }
-  // Destination needs no specific permission -> always a link.
   return <SignalLinkRow signal={signal} href={signal.href} isLowPower={isLowPower} />;
 };
 
@@ -143,10 +116,11 @@ const SignalRow: React.FC<{ signal: SystemSignal; isLowPower: boolean }> = ({
  * originates from. Signals are pre-sorted worst-first by the aggregator.
  */
 export const ProblemSystemCard: React.FC<{
-  system: System;
   problem: ProblemSystem;
+  /** The caller's granted qualified rule ids (gates the row links). */
+  grantedRules: readonly string[];
   isLowPower: boolean;
-}> = ({ system, problem, isLowPower }) => {
+}> = ({ problem, grantedRules, isLowPower }) => {
   const tone = resolveProblemToneStyle(problem.worstTone);
   const signalCount = problem.signals.length;
 
@@ -169,18 +143,22 @@ export const ProblemSystemCard: React.FC<{
                 {signalCountCaption(signalCount)}
               </span>
             </div>
-            <Link
-              to={resolveRoute(catalogRoutes.routes.systemDetail, {
-                systemId: system.id,
-              })}
-              className={cn(
-                "mt-1.5 block min-w-0 truncate text-[15px] font-semibold text-foreground",
-                !isLowPower && "transition-colors",
-                "hover:underline",
-              )}
-            >
-              {system.name}
-            </Link>
+            {problem.systemHref ? (
+              <Link
+                to={problem.systemHref}
+                className={cn(
+                  "mt-1.5 block min-w-0 truncate text-[15px] font-semibold text-foreground",
+                  !isLowPower && "transition-colors",
+                  "hover:underline",
+                )}
+              >
+                {problem.systemName}
+              </Link>
+            ) : (
+              <span className="mt-1.5 block min-w-0 truncate text-[15px] font-semibold text-foreground">
+                {problem.systemName}
+              </span>
+            )}
             {problem.oldestSince && (
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {formatDistanceToNow(new Date(problem.oldestSince), {
@@ -202,6 +180,7 @@ export const ProblemSystemCard: React.FC<{
             <SignalRow
               key={`${signal.source}-${index}`}
               signal={signal}
+              grantedRules={grantedRules}
               isLowPower={isLowPower}
             />
           ))}

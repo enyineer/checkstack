@@ -51,6 +51,7 @@ describe("deriveIncidentTriageDrafts", () => {
       kind: "incident",
       relatedIncidentId: "inc-1",
       gateResourceId: "inc-1",
+      reference: "INC-1",
       href: "/incidents/inc-1",
       since: "2026-06-01T10:00:00.000Z",
     });

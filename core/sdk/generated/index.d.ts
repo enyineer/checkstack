@@ -25,6 +25,7 @@ import type { SecretsApi } from "@checkstack/secrets-common";
 import type { SloApi } from "@checkstack/slo-common";
 import type { ThemeApi } from "@checkstack/theme-common";
 import type { TipsApi } from "@checkstack/tips-common";
+import type { TriageApi } from "@checkstack/triage-common";
 
 export interface CheckstackClient {
   announcement: InferClient<typeof AnnouncementApi>;
@@ -49,6 +50,7 @@ export interface CheckstackClient {
   slo: InferClient<typeof SloApi>;
   theme: InferClient<typeof ThemeApi>;
   tips: InferClient<typeof TipsApi>;
+  triage: InferClient<typeof TriageApi>;
 }
 
 export interface CreateCheckstackClientOptions {
@@ -82,6 +84,7 @@ export { SecretsApi } from "@checkstack/secrets-common";
 export { SloApi } from "@checkstack/slo-common";
 export { ThemeApi } from "@checkstack/theme-common";
 export { TipsApi } from "@checkstack/tips-common";
+export { TriageApi } from "@checkstack/triage-common";
 
 // Script-authoring helpers (also available under the per-subpath exports).
 /** Result emitted by an inline health-check script. */

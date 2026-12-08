@@ -27,6 +27,7 @@ import { SecretsApi } from "@checkstack/secrets-common";
 import { SloApi } from "@checkstack/slo-common";
 import { ThemeApi } from "@checkstack/theme-common";
 import { TipsApi } from "@checkstack/tips-common";
+import { TriageApi } from "@checkstack/triage-common";
 
 /**
  * The fully-typed Checkstack API client. One entry per plugin id, mirroring
@@ -56,6 +57,7 @@ export interface CheckstackClient {
   slo: InferClient<typeof SloApi>;
   theme: InferClient<typeof ThemeApi>;
   tips: InferClient<typeof TipsApi>;
+  triage: InferClient<typeof TriageApi>;
 }
 
 /** Options for {@link createCheckstackClient}. */
@@ -93,6 +95,7 @@ const checkstackContract = {
   slo: SloApi.contract,
   theme: ThemeApi.contract,
   tips: TipsApi.contract,
+  triage: TriageApi.contract,
 };
 
 /**

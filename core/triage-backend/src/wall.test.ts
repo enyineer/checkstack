@@ -9,6 +9,7 @@ import { computeSystemIssues } from "./aggregate";
 import {
   buildWallSnapshot,
   countKpis,
+  incidentReferenceOf,
   mergeTimelines,
   planWallWindow,
   selectWallSystems,
@@ -194,6 +195,7 @@ describe("countKpis", () => {
       name: "n",
       since: null,
       issueCount: 0,
+      incidentReference: null,
       viaName: null,
       nextMaintenanceAt: null,
       heartbeat: [],
@@ -206,5 +208,49 @@ describe("countKpis", () => {
         ],
       }),
     ).toEqual({ down: 0, degraded: 0, maintenance: 1, up: 0, nodata: 1 });
+  });
+});
+
+describe("incident references on tiles", () => {
+  const window = planWallWindow({ now: NOW });
+  const incidents = issuesOf(
+    [
+      { systemId: "api", dedupeKey: "a", severity: "error", reference: "INC-12", since: "2026-12-08T10:00:00Z" },
+      { systemId: "api", dedupeKey: "b", severity: "critical", reference: "INC-30", since: "2026-12-08T11:00:00Z" },
+      { systemId: "api", dedupeKey: "c", severity: "critical", reference: "INC-9", since: "2026-12-08T09:00:00Z" },
+      { systemId: "web", dedupeKey: "d", severity: "warn" },
+    ],
+    "incident",
+    "check",
+  );
+
+  it("names the most severe incident, the oldest first among equals", () => {
+    // The helper only looks at `kind: "incident"` issues, so re-kind them.
+    const api = (incidents.get("api") ?? []).map((i) => ({ ...i, kind: "incident" as const }));
+    expect(incidentReferenceOf({ issues: api })).toBe("INC-9");
+  });
+
+  it("is null without an incident reference", () => {
+    expect(incidentReferenceOf({ issues: [] })).toBeNull();
+    expect(incidentReferenceOf({ issues: incidents.get("web") ?? [] })).toBeNull();
+  });
+
+  it("puts only the bare reference on the (public) tile, never the title", () => {
+    const api = (incidents.get("api") ?? []).map((i) => ({
+      ...i,
+      kind: "incident" as const,
+      title: "Payments database is on fire",
+    }));
+    const snapshot = buildWallSnapshot({
+      title: "Lobby",
+      window,
+      now: NOW,
+      revealIds: false,
+      truncated: false,
+      incomplete: false,
+      systems: [{ systemId: "api", name: "API", issues: api, timelines: [] }],
+    });
+    expect(snapshot.tiles[0]?.incidentReference).toBe("INC-9");
+    expect(JSON.stringify(snapshot)).not.toContain("on fire");
   });
 });

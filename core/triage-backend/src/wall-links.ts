@@ -4,13 +4,15 @@ import {
   randomUUID,
   timingSafeEqual,
 } from "node:crypto";
-import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { AuthUser, SafeDatabase } from "@checkstack/backend-api";
 import {
   MAX_ACTIVE_WALL_LINKS,
   WALL_LINK_RATE_LIMIT_PER_MINUTE,
+  WALL_LINK_UNAVAILABLE_LIMIT_PER_MINUTE,
   WALL_LINK_TOKEN_PREFIX,
   type GetWallLinkSnapshotOutput,
+  type SearchWallLinkSystemsOutput,
   type WallLink,
   type WallLinkScope,
   type WallSnapshot,
@@ -204,6 +206,136 @@ export function authorizeWallLinkScope({
   return problems.length === 0 ? { ok: true } : { ok: false, problems };
 }
 
+/**
+ * The creator's CURRENT view, as the read-time check needs it. `gone` means the
+ * user no longer exists; `readableSystemIds` is `null` when the directory
+ * cannot tell which systems the creator reads.
+ */
+export type WallLinkCreatorView =
+  | { state: "gone" }
+  | {
+      state: "known";
+      teamIds: readonly string[];
+      readableSystemIds: ReadonlySet<string> | null;
+    };
+
+/** What a read may show: the narrowed scope, or why there is nothing to show. */
+export type WallLinkAudience =
+  | {
+      ok: true;
+      /** The frozen scope, narrowed to what the creator still holds. */
+      scope: WallLinkScope;
+      /** Extra filter on the systems the scope resolves to (`null` = none). */
+      restrictSystemIds: ReadonlySet<string> | null;
+    }
+  | {
+      ok: false;
+      /** The creator keeps nothing the link may show: revoke it for good. */
+      revoke: boolean;
+    };
+
+/**
+ * PURE: narrow a link's FROZEN scope to what its creator can still see, at read
+ * time. The create gate bounds a link by the creator's view THEN; this keeps it
+ * bounded NOW (a removed team grant or role must not keep leaking names and
+ * statuses to the URL).
+ * - the creator no longer exists: revoke;
+ * - `systems`: keep the systems the creator can still read; none left: revoke;
+ *   when the directory cannot tell, fail closed without revoking (it may be a
+ *   transient outage);
+ * - `teams`: keep the teams the creator is still a member of (none: revoke) and
+ *   restrict the teams' systems to what the creator can read (none: revoke).
+ */
+export function decideWallLinkAudience({
+  scope,
+  creator,
+}: {
+  scope: WallLinkScope;
+  creator: WallLinkCreatorView;
+}): WallLinkAudience {
+  if (creator.state === "gone") return { ok: false, revoke: true };
+  if (scope.kind === "systems") {
+    if (!creator.readableSystemIds) return { ok: false, revoke: false };
+    const readable = creator.readableSystemIds;
+    const kept = scope.systemIds.filter((id) => readable.has(id));
+    if (kept.length === 0) return { ok: false, revoke: true };
+    return {
+      ok: true,
+      scope: { kind: "systems", systemIds: kept },
+      restrictSystemIds: null,
+    };
+  }
+  const mine = new Set(creator.teamIds);
+  const keptTeams = scope.teamIds.filter((id) => mine.has(id));
+  if (keptTeams.length === 0) return { ok: false, revoke: true };
+  if (creator.readableSystemIds && creator.readableSystemIds.size === 0) {
+    return { ok: false, revoke: true };
+  }
+  return {
+    ok: true,
+    scope: { kind: "teams", teamIds: keptTeams },
+    restrictSystemIds: creator.readableSystemIds,
+  };
+}
+
+/**
+ * PURE: one page of a name search over systems (case-insensitive substring,
+ * sorted by name then id). The in-memory fallback of the picker when the
+ * directory cannot search by itself.
+ */
+export function pageSystemOptions({
+  systems,
+  query,
+  limit,
+  offset,
+}: {
+  systems: ReadonlyArray<{ id: string; name: string }>;
+  query: string | undefined;
+  limit: number;
+  offset: number;
+}): SearchWallLinkSystemsOutput {
+  const needle = (query ?? "").trim().toLowerCase();
+  const matching = systems
+    .filter((s) => needle === "" || s.name.toLowerCase().includes(needle))
+    .toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const page = matching.slice(offset, offset + limit);
+  return {
+    systems: page,
+    total: matching.length,
+    hasMore: offset + page.length < matching.length,
+  };
+}
+
+/** PURE: the stored key of a client address (a hash, never the address). */
+export function probeClientHash({ ip }: { ip: string | undefined }): string {
+  return createHash("sha256")
+    .update(ip && ip.length > 0 ? ip : "unknown", "utf8")
+    .digest("hex");
+}
+
+/**
+ * PURE: may this client address cause another `unavailable` answer? `count` is
+ * how many it already caused in the current window.
+ */
+export function probeVerdict({
+  count,
+  windowStart,
+  now,
+  limit = WALL_LINK_UNAVAILABLE_LIMIT_PER_MINUTE,
+}: {
+  count: number;
+  windowStart: Date;
+  now: Date;
+  limit?: number;
+}): { allowed: true } | { allowed: false; retryAfterSeconds: number } {
+  if (count < limit) return { allowed: true };
+  const resetMs = windowStart.getTime() + WALL_LINK_RATE_WINDOW_MS - now.getTime();
+  return {
+    allowed: false,
+    retryAfterSeconds: Math.max(1, Math.ceil(resetMs / 1000)),
+  };
+}
+
 type WallLinkRow = typeof schema.triageWallLinks.$inferSelect;
 
 /** PURE: a row as listed (never the hash). */
@@ -357,42 +489,144 @@ export function createWallLinkStore({
   };
 }
 
+/** Per-client count of `unavailable` answers (shared Postgres: every pod agrees). */
+export interface WallLinkProbeStore {
+  /** `unavailable` answers this client caused in the window containing `now`. */
+  peek(args: { clientHash: string; now: Date }): Promise<number>;
+  /** Count one `unavailable` answer; ONE atomic upsert. Returns the new count. */
+  record(args: { clientHash: string; now: Date }): Promise<number>;
+  /** Drop windows that ended before `before`. */
+  purgeBefore(args: { before: Date }): Promise<number>;
+}
+
+export function createWallLinkProbeStore({
+  db,
+}: {
+  db: SafeDatabase<typeof schema>;
+}): WallLinkProbeStore {
+  const t = schema.triageWallLinkProbes;
+  return {
+    async peek({ clientHash, now }) {
+      const [row] = await db
+        .select({ windowStart: t.windowStart, count: t.count })
+        .from(t)
+        .where(eq(t.clientHash, clientHash))
+        .limit(1);
+      if (!row) return 0;
+      return row.windowStart.getTime() === rateWindowStart({ now }).getTime()
+        ? row.count
+        : 0;
+    },
+
+    async record({ clientHash, now }) {
+      const windowStart = rateWindowStart({ now });
+      const [row] = await db
+        .insert(t)
+        .values({ clientHash, windowStart, count: 1 })
+        .onConflictDoUpdate({
+          target: t.clientHash,
+          set: {
+            // Right-hand sides see the OLD row: same window -> +1, else restart.
+            count: sql`case when ${t.windowStart} = ${windowStart.toISOString()}::timestamptz then ${t.count} + 1 else 1 end`,
+            windowStart,
+          },
+        })
+        .returning({ count: t.count });
+      return row?.count ?? 1;
+    },
+
+    async purgeBefore({ before }) {
+      const rows = await db
+        .delete(t)
+        .where(lt(t.windowStart, before))
+        .returning({ clientHash: t.clientHash });
+      return rows.length;
+    },
+  };
+}
+
 /**
  * The anonymous read, end to end (the handler is a thin shell around it):
- * parse -> look up by id -> verify secret and lifecycle -> count the read on
- * the shared row (rate limit + lastUsedAt) -> read the FROZEN scope through
- * the trusted reader. Unknown, wrong, revoked and expired tokens all answer
- * `unavailable`; nothing is written for them.
+ * per-client limit on `unavailable` answers -> parse -> look up by id -> verify
+ * secret and lifecycle -> count the read on the shared row (rate limit +
+ * lastUsedAt) -> re-validate the CREATOR's current view and narrow the frozen
+ * scope to it (revoking a link that has nothing left) -> read the narrowed
+ * scope through the trusted reader. Unknown, wrong, revoked and expired tokens
+ * all answer `unavailable`; nothing is written for them except the client's
+ * own `unavailable` counter.
  */
 export async function readWallLinkSnapshot({
   token,
   store,
+  resolveCreatorView,
   readWall,
+  probe,
   now,
 }: {
   token: string;
-  store: Pick<WallLinkStore, "findById" | "countRead">;
+  store: Pick<WallLinkStore, "findById" | "countRead" | "revoke">;
+  /** The creator's CURRENT view; may throw (answered as `unavailable`, no revoke). */
+  resolveCreatorView: (args: { userId: string }) => Promise<WallLinkCreatorView>;
   readWall: (args: {
     title: string;
     scope: WallLinkScope;
     environmentId: string | null;
+    restrictSystemIds: ReadonlySet<string> | null;
   }) => Promise<WallSnapshot>;
+  /** Per-client limit for `unavailable` answers; omit to skip. */
+  probe?: { clientHash: string; store: Pick<WallLinkProbeStore, "peek" | "record"> };
   now: Date;
 }): Promise<GetWallLinkSnapshotOutput> {
-  const parsed = parseWallLinkToken({ token });
-  const row = parsed ? await store.findById({ id: parsed.id }) : undefined;
-  const decision = decideWallLinkRead({ row, secret: parsed?.secret ?? "", now });
-  if (!decision.ok || !row) return { state: "unavailable" };
-  const counted = await store.countRead({ id: row.id, now });
-  if (!counted) return { state: "unavailable" };
-  const rate = rateVerdict({ ...counted, now });
-  if (!rate.allowed) {
-    return { state: "rate_limited", retryAfterSeconds: rate.retryAfterSeconds };
+  if (probe) {
+    const seen = await probe.store.peek({ clientHash: probe.clientHash, now });
+    const verdict = probeVerdict({
+      count: seen,
+      windowStart: rateWindowStart({ now }),
+      now,
+    });
+    if (!verdict.allowed) {
+      return { state: "rate_limited", retryAfterSeconds: verdict.retryAfterSeconds };
+    }
   }
-  const snapshot = await readWall({
-    title: row.name,
-    scope: row.scope,
-    environmentId: row.environmentId,
-  });
-  return { state: "ok", snapshot };
+
+  const answer = await readOnce();
+  if (answer.state === "unavailable" && probe) {
+    try {
+      await probe.store.record({ clientHash: probe.clientHash, now });
+    } catch {
+      // Counting is best effort; the answer is already decided.
+    }
+  }
+  return answer;
+
+  async function readOnce(): Promise<GetWallLinkSnapshotOutput> {
+    const parsed = parseWallLinkToken({ token });
+    const row = parsed ? await store.findById({ id: parsed.id }) : undefined;
+    const decision = decideWallLinkRead({ row, secret: parsed?.secret ?? "", now });
+    if (!decision.ok || !row) return { state: "unavailable" };
+    const counted = await store.countRead({ id: row.id, now });
+    if (!counted) return { state: "unavailable" };
+    const rate = rateVerdict({ ...counted, now });
+    if (!rate.allowed) {
+      return { state: "rate_limited", retryAfterSeconds: rate.retryAfterSeconds };
+    }
+    let creator: WallLinkCreatorView;
+    try {
+      creator = await resolveCreatorView({ userId: row.createdByUserId });
+    } catch {
+      return { state: "unavailable" };
+    }
+    const audience = decideWallLinkAudience({ scope: row.scope, creator });
+    if (!audience.ok) {
+      if (audience.revoke) await store.revoke({ id: row.id });
+      return { state: "unavailable" };
+    }
+    const snapshot = await readWall({
+      title: row.name,
+      scope: audience.scope,
+      environmentId: row.environmentId,
+      restrictSystemIds: audience.restrictSystemIds,
+    });
+    return { state: "ok", snapshot };
+  }
 }

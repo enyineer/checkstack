@@ -51,6 +51,13 @@ export interface TriageSystemReader {
     systemIds: string[];
   }): Promise<Array<{ id: string; name: string }>>;
   listAllSystemIds(): Promise<string[]>;
+  /** Name search over the given systems: sorted by name, one page, plus the match count. */
+  searchSystemNames?(args: {
+    systemIds: string[];
+    query: string;
+    limit: number;
+    offset: number;
+  }): Promise<{ systems: Array<{ id: string; name: string }>; total: number }>;
 }
 
 /** The principal's team ids, or `null` when it has none / cannot have any. */
@@ -96,9 +103,12 @@ export function createTeamsTriageScope({
 export function createTriageSystemDirectory({
   reader,
   authClient,
+  onSystemDeleted,
 }: {
   reader: TriageSystemReader;
   authClient: TriageAuthClient;
+  /** Subscribe to system deletions (delivered once per cluster by the catalog). */
+  onSystemDeleted?: TriageSystemDirectory["onSystemDeleted"];
 }): TriageSystemDirectory {
   /**
    * Every system the principal can read: all for a service, the RPC
@@ -131,6 +141,10 @@ export function createTriageSystemDirectory({
   };
 
   return {
+    onSystemDeleted,
+    searchSystemNames: reader.searchSystemNames
+      ? (args) => reader.searchSystemNames!(args)
+      : undefined,
     describeSystems: async ({ systemIds }) => {
       if (systemIds.length === 0) return [];
       const [rows, { owners }] = await Promise.all([

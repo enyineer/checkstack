@@ -29,3 +29,4 @@ export { SecretsApi } from "@checkstack/secrets-common";
 export { SloApi } from "@checkstack/slo-common";
 export { ThemeApi } from "@checkstack/theme-common";
 export { TipsApi } from "@checkstack/tips-common";
+export { TriageApi } from "@checkstack/triage-common";

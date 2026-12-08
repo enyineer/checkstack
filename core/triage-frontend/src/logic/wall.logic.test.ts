@@ -21,6 +21,7 @@ const tile = (over: Partial<WallTile>): WallTile => ({
   since: null,
   issueCount: 0,
   viaName: null,
+  incidentReference: null,
   nextMaintenanceAt: null,
   heartbeat: [],
   ...over,
@@ -48,6 +49,20 @@ describe("tileStateLine", () => {
         now: NOW,
       }),
     ).toBe("Down 34 min · via checkout-api");
+  });
+
+  it("names the incident after the duration", () => {
+    expect(
+      tileStateLine({
+        tile: tile({
+          status: "down",
+          since: "2026-12-08T11:26:00Z",
+          issueCount: 2,
+          incidentReference: "INC-208",
+        }),
+        now: NOW,
+      }),
+    ).toBe("Down 34 min · INC-208");
   });
 
   it("counts several issues when there is no upstream", () => {

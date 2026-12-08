@@ -12,7 +12,10 @@ import {
   type TriageSourceCache,
 } from "./service";
 import type { SystemAccessResolver } from "./gate";
-import { createTriageChangeNotifier } from "./extension-points";
+import {
+  createTriageChangeNotifier,
+  type TriageSystemDirectory,
+} from "./extension-points";
 
 const meta = { pluginId: "test" };
 const NOW = new Date("2026-12-07T12:00:00Z");
@@ -76,6 +79,22 @@ function memoryStore(): TriageAckStore & {
     deleteForUser: async ({ userId }) => {
       snoozes.delete(userId);
     },
+    deleteForSystem: async ({ systemId }) => {
+      acks.delete(systemId);
+      for (const mine of snoozes.values()) mine.delete(systemId);
+    },
+    deleteStaleSnoozes: async ({ now }) => {
+      let removed = 0;
+      for (const mine of snoozes.values()) {
+        for (const [systemId, snooze] of mine) {
+          if (new Date(snooze.until).getTime() <= now.getTime()) {
+            mine.delete(systemId);
+            removed++;
+          }
+        }
+      }
+      return removed;
+    },
   };
 }
 
@@ -91,6 +110,7 @@ function setup({
   ] as TriageIssueDraft[],
   incidentRead = async (): Promise<TriageIssueDraft[]> => [],
   grants = [] as string[],
+  directoryExtras = {} as Partial<TriageSystemDirectory>,
 } = {}) {
   const registry = createTriageRegistry();
   const hcRead = mock(async () => hcDrafts);
@@ -107,6 +127,7 @@ function setup({
       describeSystems: async ({ systemIds }) =>
         systemIds.map((id) => ({ id, name: `name-${id}`, href: `/s/${id}`, ownerTeam: null })),
       countReadableSystems: async () => 10,
+      ...directoryExtras,
     },
     meta,
   );
@@ -400,5 +421,155 @@ describe("createTriageChangeNotifier", () => {
   it("buffers nothing without listeners", () => {
     const notifier = createTriageChangeNotifier();
     expect(() => notifier.notify()).not.toThrow();
+  });
+});
+
+describe("housekeeping of shared state", () => {
+  const fingerprint = "healthcheck:error";
+
+  it("sweepStaleState drops expired snoozes and acks of recovered or escalated systems", async () => {
+    const { service, store } = setup({
+      // s1 keeps its error, s2 recovered (no draft), s3 escalated past its ack.
+      hcDrafts: [
+        { systemId: "s1", dedupeKey: "c1", severity: "error", title: "down" },
+        { systemId: "s3", dedupeKey: "c1", severity: "critical", title: "worse" },
+      ],
+    });
+    const at = NOW.toISOString();
+    for (const [systemId, fp] of [
+      ["s1", fingerprint],
+      ["s2", fingerprint],
+      ["s3", "healthcheck:warn"],
+    ] as const) {
+      store.acks.set(systemId, {
+        byUserId: "u",
+        byName: "Ada",
+        at,
+        note: null,
+        fingerprint: fp,
+      });
+    }
+    store.snoozes.set(
+      "u1",
+      new Map([
+        ["s1", { until: new Date(NOW.getTime() - 1000).toISOString(), fingerprint }],
+        ["s2", { until: new Date(NOW.getTime() + 60_000).toISOString(), fingerprint }],
+      ]),
+    );
+
+    const swept = await service.sweepStaleState();
+
+    expect(swept).toEqual({ snoozes: 1, acks: 2 });
+    expect([...store.acks.keys()]).toEqual(["s1"]);
+    expect([...(store.snoozes.get("u1")?.keys() ?? [])]).toEqual(["s2"]);
+  });
+
+  it("sweepStaleState leaves acks alone while a source could not be read", async () => {
+    const { service, store } = setup({
+      incidentRead: async () => {
+        throw new Error("db down");
+      },
+      hcDrafts: [],
+    });
+    store.acks.set("s2", {
+      byUserId: "u",
+      byName: "Ada",
+      at: NOW.toISOString(),
+      note: null,
+      fingerprint,
+    });
+    expect(await service.sweepStaleState()).toEqual({ snoozes: 0, acks: 0 });
+    expect(store.acks.has("s2")).toBe(true);
+  });
+
+  it("forgetSystem removes the ack and everyone's snooze, and signals clients", async () => {
+    const { service, store, emitted } = setup();
+    store.acks.set("s1", {
+      byUserId: "u",
+      byName: "Ada",
+      at: NOW.toISOString(),
+      note: null,
+      fingerprint,
+    });
+    store.snoozes.set("u1", new Map([["s1", { until: NOW.toISOString(), fingerprint }]]));
+    store.snoozes.set("u2", new Map([["s1", { until: NOW.toISOString(), fingerprint }]]));
+
+    await service.forgetSystem({ systemId: "s1" });
+
+    expect(store.acks.has("s1")).toBe(false);
+    expect(store.snoozes.get("u1")?.has("s1")).toBe(false);
+    expect(store.snoozes.get("u2")?.has("s1")).toBe(false);
+    expect(emitted).toEqual([{ systemIds: ["s1"] }]);
+  });
+});
+
+describe("TriageService wall-link picker and narrowed wall", () => {
+  const caller: AuthUser = { type: "user", id: "m", accessRules: [], teamIds: [] };
+  const readable = ["s1", "s2", "s3"];
+  const names: Record<string, string> = { s1: "Billing", s2: "Checkout", s3: "Billing worker" };
+
+  it("pages through readable systems by name with the directory's own search", async () => {
+    const searchSystemNames = mock(
+      async ({ systemIds, query }: { systemIds: string[]; query: string }) => {
+        const systems = systemIds
+          .map((id) => ({ id, name: names[id] }))
+          .filter((s) => s.name.toLowerCase().includes(query.toLowerCase()));
+        return { systems: systems.slice(0, 1), total: systems.length };
+      },
+    );
+    const { service } = setup({
+      directoryExtras: {
+        listReadableSystemIds: async () => readable,
+        searchSystemNames,
+      },
+    });
+    const page = await service.searchWallLinkSystems({ principal: caller, query: "bill" });
+    expect(page).toEqual({
+      systems: [{ id: "s1", name: "Billing" }],
+      total: 2,
+      hasMore: true,
+    });
+    expect(searchSystemNames).toHaveBeenCalledWith({
+      systemIds: readable,
+      query: "bill",
+      limit: 25,
+      offset: 0,
+    });
+  });
+
+  it("falls back to paging in memory when the directory cannot search", async () => {
+    const { service } = setup({
+      directoryExtras: {
+        listReadableSystemIds: async () => readable,
+        describeSystems: async ({ systemIds }) =>
+          systemIds.map((id) => ({ id, name: names[id], href: null, ownerTeam: null })),
+      },
+    });
+    const page = await service.searchWallLinkSystems({ principal: caller, limit: 2 });
+    expect(page.systems.map((s) => s.name)).toEqual(["Billing", "Billing worker"]);
+    expect(page.total).toBe(3);
+    expect(page.hasMore).toBe(true);
+  });
+
+  it("offers nothing when the caller can read no system or the directory cannot tell", async () => {
+    const none = setup({ directoryExtras: { listReadableSystemIds: async () => [] } });
+    expect((await none.service.searchWallLinkSystems({ principal: caller })).total).toBe(0);
+    const unknown = setup({ directoryExtras: { listReadableSystemIds: async () => null } });
+    expect(await unknown.service.searchWallLinkSystems({ principal: caller })).toEqual({
+      systems: [],
+      total: 0,
+      hasMore: false,
+    });
+  });
+
+  it("the trusted wall shows only systems inside the creator's restriction", async () => {
+    const { service } = setup();
+    const wall = await service.getTrustedWall({
+      title: "Lobby",
+      scope: { kind: "systems", systemIds: ["s1", "s2"] },
+      environmentId: null,
+      restrictSystemIds: new Set(["s2"]),
+    });
+    expect(wall.tiles.map((t) => t.name)).toEqual(["name-s2"]);
   });
 });
