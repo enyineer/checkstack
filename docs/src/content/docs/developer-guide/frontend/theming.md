@@ -149,7 +149,7 @@ export function PaymentsCard() {
 
 The Checkstack mark is an ink square with a check notched out (`AppMark` in `@checkstack/ui`). The app header shows it next to the ink wordmark, and `core/frontend/public/favicon.svg` is the same mark (flipping to light ink in dark mode).
 
-The favicon is live. The app shell mounts the headless `AppStatusSlot` (from `@checkstack/frontend-api`) once; domain plugins fill it with a component that reports the worst status the user can see, and the shell combines the reports with `worstStatus` and calls `useDocumentStatusIcon`. A degraded, down or maintenance status adds that glyph to the mark's corner and prefixes the tab title (`(down) `). No data, paused and up show the plain mark. Today the health-check plugin reports the worst visible system health. Public status pages without a custom logo show their overall status the same way.
+The favicon is live. The app shell mounts the headless `AppStatusSlot` (from `@checkstack/frontend-api`) once; domain plugins fill it with a component that reports the worst status the user can see, and the shell combines the reports with `worstStatus` and calls `useDocumentStatusIcon`. A degraded, down or maintenance status adds that glyph to the mark's corner and prefixes the tab title (`(down) `). No data, paused and up show the plain mark. The triage plugin reports the worst status on the user's Home (`triage.getIssueCount().worstStatus` in their chosen scope, snoozed systems excluded), so the tab icon matches Home and covers every issue source, not only health checks. Public status pages without a custom logo show their overall status the same way.
 
 ```tsx
 import { useDocumentStatusIcon } from "@checkstack/ui";

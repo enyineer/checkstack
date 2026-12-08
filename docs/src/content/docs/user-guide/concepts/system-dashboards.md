@@ -76,14 +76,14 @@ Choose **No system (global dashboard)** when you create a dashboard to build one
 
 ## Your home dashboard
 
-The start page is a dashboard too. Out of the box it shows the built-in layout of widgets. Use the **Home** menu on any dashboard to:
+[Home](/checkstack/user-guide/concepts/home/) has a **Dashboard** view next to the triage list: switch with **Triage | Dashboard** in its header or open `/?view=dashboard`, and Home remembers the view you picked. Out of the box the Dashboard view shows the built-in layout of widgets. Use the **Home** menu on any dashboard to:
 
-- **Use as my home**: show this dashboard on your start page.
-- **Use as home for everyone**: make it the organization-wide start page (needs the global dashboard manage permission).
+- **Use as my home**: show this dashboard in Home's Dashboard view.
+- **Use as home for everyone**: make it the organization-wide home dashboard (needs the global dashboard manage permission).
 - **Choose home dashboard**: pick any dashboard you can view, for you or for everyone.
 - **Reset my home** or **Reset everyone to the built-in home**.
 
-Your own choice wins over the organization-wide one. If you lose access to a chosen dashboard, the start page falls back to the next level. Admins can click **Customize** on the built-in layout to rearrange, remove or add widgets and panels; saving stores it as a global dashboard and makes it everyone's home.
+Your own choice wins over the organization-wide one. If you lose access to a chosen dashboard, the Dashboard view falls back to the next level. Admins can click **Customize** on the built-in layout to rearrange, remove or add widgets and panels; saving stores it as a global dashboard and makes it everyone's home.
 
 ## Who can view a dashboard
 

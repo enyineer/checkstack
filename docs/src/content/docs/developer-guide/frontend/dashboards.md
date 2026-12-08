@@ -12,7 +12,7 @@ Dashboards are extended entirely through two frontend slots in `@checkstack/dash
 - Built-in visualizations (time series, stat, gauge, bar gauge, table, logs, status, text) register through the same slot third-party plugins use.
 - A dashboard either belongs to a catalog system or is **global** (`systemId: null`). The backend deletes a system's dashboards when the system is deleted (an `onEntityChanged` subscription on the catalog system entity).
 - On a global dashboard each query names its own system (`PanelQuery.systemId`). The panel resolves the query context's `systemId` from the query first, then the dashboard, so data sources keep receiving one system id.
-- The start page is a dashboard too: the plugin fills `HomePageSlot` and renders the caller's home dashboard, or the built-in layout made of widgets (see below).
+- Home's **Dashboard** view is a dashboard too: the plugin fills `HomeViewSlot` (view id `dashboard`, order 10, so `/?view=dashboard`) and renders the caller's home dashboard, or the built-in layout made of widgets (see below). It shows the shell's view switch next to the home menu. The default Home view is the triage queue (see [triage](/checkstack/developer-guide/backend/triage/)).
 
 ## Widgets
 
