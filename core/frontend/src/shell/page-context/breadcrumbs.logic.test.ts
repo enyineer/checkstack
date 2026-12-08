@@ -34,6 +34,22 @@ describe("buildBreadcrumbs", () => {
     ]);
   });
 
+  it("inserts page crumbs before the current page", () => {
+    const crumbs = buildBreadcrumbs({
+      tree,
+      routeId: "catalog.systemDetail",
+      pathname: "/systems/s1",
+      params: { systemId: "s1" },
+      labels: { "catalog.systemDetail": "checkout-api" },
+      inserted: [{ label: "Payments", to: "/systems/groups" }],
+    });
+    expect(crumbs).toEqual([
+      { label: "Systems", to: "/systems" },
+      { label: "Payments", to: "/systems/groups" },
+      { label: "checkout-api" },
+    ]);
+  });
+
   it("collapses the duplicate level-1 crumb of a landing list", () => {
     expect(
       buildBreadcrumbs({

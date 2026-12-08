@@ -7,6 +7,7 @@ import {
 import { AutomationApi } from "@checkstack/automation-common";
 import { GitOpsApi } from "@checkstack/gitops-common";
 import { StatusPageApi } from "@checkstack/status-page-common";
+import { TriageApi } from "@checkstack/triage-common";
 import type { CatalogAccessCaller } from "@checkstack/catalog-common";
 import type { SystemHubPlatformClients } from "./hub-service";
 
@@ -57,6 +58,7 @@ export function createCallerPlatformClients({
       statusPages: client.forPlugin(StatusPageApi),
       automations: client.forPlugin(AutomationApi),
       gitops: client.forPlugin(GitOpsApi),
+      triage: client.forPlugin(TriageApi),
     };
   };
 }

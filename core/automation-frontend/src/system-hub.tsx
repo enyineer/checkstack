@@ -1,0 +1,56 @@
+import { createSlotExtension, usePluginClient } from "@checkstack/frontend-api";
+import { resolveRoute } from "@checkstack/common";
+import {
+  SystemTabIds,
+  SystemTabsSlot,
+  type SystemTabState,
+  type SystemTabStateInput,
+} from "@checkstack/catalog-common";
+import {
+  AutomationApi,
+  automationAccess,
+  automationRoutes,
+} from "@checkstack/automation-common";
+import { automationsTabState, systemRunsQueryInput } from "./system-hub.logic";
+
+/** Automations tab badge: the same query (and key) the tab body issues. */
+function useAutomationsTabState({
+  systemId,
+}: SystemTabStateInput): SystemTabState {
+  const client = usePluginClient(AutomationApi);
+  const { data, isLoading } = client.listRunsForSystem.useQuery(
+    systemRunsQueryInput({ systemId }),
+    { enabled: systemId !== "" },
+  );
+  return automationsTabState({
+    automations: data?.automations,
+    loading: isLoading,
+  });
+}
+
+/**
+ * Every system hub contribution of the automation plugin: the Automations tab
+ * (shown only when an automation ran for the system; not configurable, since
+ * automations are not authored per system).
+ */
+export const automationSystemHubExtensions = [
+  createSlotExtension(SystemTabsSlot, {
+    id: "automation.system-tab.automations",
+    load: () =>
+      import("./components/SystemAutomationsTab").then((m) => ({
+        default: m.SystemAutomationsTab,
+      })),
+    metadata: {
+      id: SystemTabIds.automations,
+      label: "Automations",
+      order: 90,
+      readAccess: automationAccess.read,
+      useTabState: useAutomationsTabState,
+      globalLink: () => ({
+        href: resolveRoute(automationRoutes.routes.list),
+        label: "All automations",
+        accessRule: automationAccess.read,
+      }),
+    },
+  }),
+];

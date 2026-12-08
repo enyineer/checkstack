@@ -95,6 +95,9 @@ const unavailablePlatformClients: SystemHubPlatformClients = {
     listProvenanceEvents: () =>
       Promise.reject(new Error("gitops history unavailable")),
   },
+  triage: {
+    getIssues: () => Promise.reject(new Error("triage unavailable")),
+  },
 };
 
 export const createCatalogRouter = ({

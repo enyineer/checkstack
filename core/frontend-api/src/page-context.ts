@@ -11,6 +11,12 @@ export interface PageSubject {
   resourceType: string;
   id: string;
   label?: string;
+  /**
+   * One short line on the object's current state ("down since 13:48 · INC-208
+   * investigating · 1 SLO breaching"), as the page shows it. The Assistant
+   * receives it as a hint and must confirm with its tools before relying on it.
+   */
+  summary?: string;
 }
 
 /** The current page, as shell features read it. */
@@ -27,11 +33,23 @@ export interface PageContextValue {
   subjects: PageSubject[];
 }
 
+/** A breadcrumb a page inserts between the IA trail and the current page. */
+export interface PageCrumb {
+  label: string;
+  /** Link target; omit for plain text. */
+  to?: string;
+}
+
 /** The writer side the shell provides next to the value. */
 export interface PageContextController {
   value: PageContextValue;
   /** Set (or clear with `undefined`) the dynamic label of a route's crumb. */
   setRouteLabel: (params: { routeId: string; label: string | undefined }) => void;
+  /** Set (or clear) the crumbs one component inserts before the current page. */
+  setInsertedCrumbs: (params: {
+    ownerId: string;
+    crumbs: PageCrumb[] | undefined;
+  }) => void;
   /** Set (or clear) the subjects one component declares. */
   setSubjects: (params: {
     ownerId: string;
@@ -74,6 +92,27 @@ export function useBreadcrumbLabel({
     setRouteLabel({ routeId, label });
     return () => setRouteLabel({ routeId, label: undefined });
   }, [setRouteLabel, routeId, label]);
+}
+
+let crumbOwnerSeq = 0;
+
+/**
+ * Insert crumbs between the IA trail and the current page, e.g. the group a
+ * system belongs to: Systems > Payments > checkout-api. Pass an empty array
+ * for no extra crumb.
+ */
+export function useBreadcrumbInsert({ crumbs }: { crumbs: PageCrumb[] }): void {
+  const setInsertedCrumbs = useContext(PageContextContext)?.setInsertedCrumbs;
+  const ownerId = useMemo(() => `crumbs-${++crumbOwnerSeq}`, []);
+  const serialized = JSON.stringify(crumbs);
+  useEffect(() => {
+    if (!setInsertedCrumbs) return;
+    setInsertedCrumbs({
+      ownerId,
+      crumbs: JSON.parse(serialized) as PageCrumb[],
+    });
+    return () => setInsertedCrumbs({ ownerId, crumbs: undefined });
+  }, [setInsertedCrumbs, ownerId, serialized]);
 }
 
 let subjectOwnerSeq = 0;

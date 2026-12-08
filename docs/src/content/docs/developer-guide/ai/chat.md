@@ -71,12 +71,15 @@ Both views render the same `AssistantConversation` component. The panel adds one
     routeId: "catalog.systemDetail",
     trail: ["Systems", "checkout-api"],
     params: { systemId: "3f2c..." },
-    subjects: [{ resourceType: "catalog.system", id: "3f2c...", label: "checkout-api" }],
+    subjects: [{
+      resourceType: "catalog.system", id: "3f2c...", label: "checkout-api",
+      summary: "down since 13:48 · INC-208 investigating · 1 SLO breaching: Availability",
+    }],
   },
 }
 ```
 
-The schema is `ChatPageContextSchema` in `@checkstack/ai-common`. `clampPageContext` trims a context to its limits (8 crumbs, 8 params, 10 subjects, bounded strings) before sending, so a long label never makes the turn fail validation. Pages add `subjects` with `useDeclarePageSubjects` from `@checkstack/frontend-api`; route params and breadcrumb labels come from the IA without any page code.
+The schema is `ChatPageContextSchema` in `@checkstack/ai-common`. `clampPageContext` trims a context to its limits (8 crumbs, 8 params, 10 subjects, bounded strings) before sending, so a long label never makes the turn fail validation. A subject may carry a `summary` (at most 400 characters), a one-line state the page already shows. It is a hint, not a fact: the page-context preamble tells the model to confirm with its tools before stating current status. The system page sends status, the open incident reference and the breaching SLOs. Pages add `subjects` with `useDeclarePageSubjects` from `@checkstack/frontend-api`; route params and breadcrumb labels come from the IA without any page code.
 
 The backend adds the page to the system prompt as a `## Current page` section after the stable prefix (it changes every turn, so it stays out of the cacheable part). The context comes from the browser and contains user-authored labels, so it is wrapped in an `<untrusted_data source="page_context">` block: the model uses its ids to resolve "this", never as instructions. It grants nothing: every tool call is still authorized as the logged-in user, so a forged `systemId` reads only what the user could read anyway. The page context is per turn and is not persisted; the full view sends none. No new procedure carries it, so MCP clients are unaffected (an MCP client already knows its own context).
 

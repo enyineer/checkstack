@@ -13,6 +13,7 @@ import {
 import { ActionProbe, HubStateProbe } from "./HubProbes";
 import {
   buildHubTabBar,
+  shouldShowTabEmptyState,
   type HubSectionReport,
   type HubTabBarItem,
   type HubTabDescriptor,
@@ -178,6 +179,25 @@ export function useSystemHubTabs({
     [reports, keyOf],
   );
 
+  /** Whether a manager opening this tab should see its shared empty state. */
+  const isTabEmpty = useCallback(
+    (tabId: string) => {
+      const descriptor = descriptors.find((tab) => tab.id === tabId);
+      const extension = tabExtensions.find(
+        (candidate) => candidate.metadata?.id === tabId,
+      );
+      if (!descriptor || !extension?.metadata) return false;
+      return shouldShowTabEmptyState({
+        tab: descriptor,
+        hasEmptyState: extension.metadata.emptyState !== undefined,
+        ownState: ownStates[tabId],
+        sections: sectionReports,
+        canManageSystem: input.canManageSystem,
+      });
+    },
+    [descriptors, tabExtensions, ownStates, sectionReports, input.canManageSystem],
+  );
+
   return {
     probes,
     items: bar.items as HubTabBarItem[],
@@ -185,6 +205,7 @@ export function useSystemHubTabs({
     tabExtensions,
     sectionExtensions,
     isSectionVisible,
+    isTabEmpty,
   };
 }
 

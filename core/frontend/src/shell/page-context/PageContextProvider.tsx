@@ -3,6 +3,7 @@ import {
   PageContextContext,
   pluginRegistry,
   type PageContextController,
+  type PageCrumb,
   type PageSubject,
 } from "@checkstack/frontend-api";
 import type { CurrentRoute } from "../current-route";
@@ -40,6 +41,26 @@ export function PageContextProvider({
     },
     [],
   );
+  const [insertedByOwner, setInsertedByOwner] = useState<
+    Record<string, PageCrumb[]>
+  >({});
+  const setInsertedCrumbs = useCallback(
+    ({
+      ownerId,
+      crumbs,
+    }: {
+      ownerId: string;
+      crumbs: PageCrumb[] | undefined;
+    }) => {
+      setInsertedByOwner((prev) => {
+        const next = { ...prev };
+        if (crumbs === undefined) delete next[ownerId];
+        else next[ownerId] = crumbs;
+        return next;
+      });
+    },
+    [],
+  );
   const setSubjects = useCallback(
     ({
       ownerId,
@@ -67,8 +88,16 @@ export function PageContextProvider({
         pathname: current.pathname,
         params: current.params,
         labels,
+        inserted: Object.values(insertedByOwner).flat(),
       }),
-    [tree, current.route?.id, current.pathname, current.params, labels],
+    [
+      tree,
+      current.route?.id,
+      current.pathname,
+      current.params,
+      labels,
+      insertedByOwner,
+    ],
   );
 
   const controller = useMemo<PageContextController>(
@@ -81,9 +110,17 @@ export function PageContextProvider({
         subjects: Object.values(subjectsByOwner).flat(),
       },
       setRouteLabel,
+      setInsertedCrumbs,
       setSubjects,
     }),
-    [current, crumbs, subjectsByOwner, setRouteLabel, setSubjects],
+    [
+      current,
+      crumbs,
+      subjectsByOwner,
+      setRouteLabel,
+      setInsertedCrumbs,
+      setSubjects,
+    ],
   );
 
   return (

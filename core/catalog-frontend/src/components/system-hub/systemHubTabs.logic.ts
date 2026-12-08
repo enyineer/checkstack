@@ -131,6 +131,40 @@ export function mergeTabState({
 }
 
 /**
+ * Whether a tab opened by a manager should render the shared "add the first X"
+ * empty state instead of its (blank) body: the tab declares one, the caller
+ * manages the system, every report (own and sections) has settled, and none
+ * of them has content. Read-only viewers never reach an empty tab (it is
+ * hidden for them), and a pending tab keeps its body so nothing flashes.
+ */
+export function shouldShowTabEmptyState({
+  tab,
+  hasEmptyState,
+  ownState,
+  sections,
+  canManageSystem,
+}: {
+  tab: HubTabDescriptor;
+  hasEmptyState: boolean;
+  ownState: SystemTabState | undefined;
+  sections: readonly HubSectionReport[];
+  canManageSystem: boolean;
+}): boolean {
+  if (!hasEmptyState || !canManageSystem || tab.kind === "container") {
+    return false;
+  }
+  const reports = [
+    ownState,
+    ...sections.filter((s) => s.tabId === tab.id).map((s) => s.state),
+  ];
+  const known = reports.filter(
+    (state): state is SystemTabState => state !== undefined,
+  );
+  if (known.length < reports.length) return false;
+  return known.every((state) => !state.loading && !state.visible);
+}
+
+/**
  * The tab bar: Overview first, contributed tabs in `order`, Settings pinned
  * to the right. Hidden tabs are dropped; a pending tab stays out until it
  * reports (the page shows skeleton chips until every tab has settled).

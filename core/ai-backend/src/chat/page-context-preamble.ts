@@ -21,8 +21,10 @@ export function buildPageContextPreamble({
     "The operator sent this message while looking at the page below in the " +
       "Checkstack UI. When they say \"this\", \"here\" or \"this system\" " +
       "without naming it, they mean the page's subject: use the ids in it " +
-      "with your tools instead of asking. If the question is about something " +
-      "else, ignore the page.",
+      "with your tools instead of asking. A subject's `summary` is what the " +
+      "page showed when it loaded: a hint, so confirm with your tools before " +
+      "stating current status. If the question is about something else, " +
+      "ignore the page.",
     wrapUntrustedData({ source: "page_context", data: pageContext }),
   ].join("\n");
 }

@@ -116,5 +116,27 @@ Every configuration and assignment write appends a row to `health_check_config_c
 
 `@checkstack/catalog-common` (`system-tabs.ts`) defines the slots the system page renders, so plugins can add to the hub without catalog knowing them: `SystemTabsSlot` (tabs, owned or container), `SystemTabSectionsSlot`, `SystemOverviewCardsSlot`, `SystemActionsSlot`, `SystemSettingsSectionsSlot` and `SystemRailSectionsSlot`, with `orderSystemTabs` and `isSystemTabVisible` helpers. Tab ids match `/^[a-z][a-z0-9-]{1,31}$/`. The older `SystemDetailsTopSlot`, `SystemDetailsSlot`, `SystemMetaSlot` and `SystemEditorSlot` were removed.
 
-> [!NOTE]
-> The hub's banner status is designed to come from the triage platform later: `createSystemHubService` accepts a `statusSource` that replaces the contributors' status slices without changing the contract.
+## The banner status comes from triage
+
+The `triage` platform plugin owns the per-system issue state, so `catalog.getSystemSituation` takes its status from the system's triage group (`triage.getIssues` with `systemId`), read through a client bound to the caller. catalog-backend is the more specific package, so it imports `@checkstack/triage-common` (platform) and triage never imports catalog: no cycle. The seam is `createSystemHubService({ statusSource })` with the `SituationStatusSource` interface; `index.ts` wires `createTriageStatusSource()`.
+
+The merge rule (`applyStatusSource`, pure and tested):
+
+- A triage group with a status wins: the contributors' status slices are dropped, but their per-environment statuses are kept (triage does not carry them) and `since` falls back to the earliest contributor slice with the same status.
+- No group, a group whose issues are all neutral, a denied read (the caller lacks `triage.issues`), a failed read or a timeout leave the contributors in charge. The `triage` source is then NOT listed in `coverage`, because it is an optional enhancer: a system with no data must not turn "up" just because triage lists no issue for it.
+
+```ts
+export interface SituationStatusSource {
+  sourceId: string;
+  read(context: {
+    systemId: string;
+    environmentId: string | null;
+    user: CatalogAccessCaller;
+    clients: SystemHubPlatformClients; // bound to the caller
+  }): Promise<SystemHubResult<SystemHubStatusPart | null>>; // null = no opinion
+}
+```
+
+## Automation runs for one system
+
+`automation.listRunsForSystem` returns the runs whose context is the system (`context_key`, served by the `automation_runs_context_started_idx` index), newest first and grouped by automation. It is `instanceAccess: { listKey: "automations" }`: a team-scoped reader sees only the automations they can read, and the handler scans in batches so the post-filter never leaves them with a short page while readable runs exist further down. The hub's activity feed and the **Automations** tab of the system page both read it.

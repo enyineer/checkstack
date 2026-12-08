@@ -4,6 +4,7 @@ import {
   mergeTabState,
   resolveActiveTab,
   sanitizeHubTabs,
+  shouldShowTabEmptyState,
   type HubTabDescriptor,
 } from "./systemHubTabs.logic";
 
@@ -187,5 +188,66 @@ describe("resolveActiveTab", () => {
       kind: "redirect",
       tabId: "overview",
     });
+  });
+});
+
+describe("shouldShowTabEmptyState", () => {
+  const empty = { visible: false, loading: false };
+  const base = {
+    tab: checks,
+    hasEmptyState: true,
+    ownState: empty,
+    sections: [],
+    canManageSystem: true,
+  };
+
+  it("shows for a manager when everything settled empty", () => {
+    expect(shouldShowTabEmptyState(base)).toBe(true);
+  });
+
+  it("never shows without a declared empty state or without manage rights", () => {
+    expect(shouldShowTabEmptyState({ ...base, hasEmptyState: false })).toBe(false);
+    expect(shouldShowTabEmptyState({ ...base, canManageSystem: false })).toBe(false);
+  });
+
+  it("keeps the body while loading or while a report is missing", () => {
+    expect(
+      shouldShowTabEmptyState({
+        ...base,
+        ownState: { visible: false, loading: true },
+      }),
+    ).toBe(false);
+    expect(shouldShowTabEmptyState({ ...base, ownState: undefined })).toBe(false);
+    expect(
+      shouldShowTabEmptyState({
+        ...base,
+        sections: [{ tabId: "checks", state: undefined }],
+      }),
+    ).toBe(false);
+  });
+
+  it("keeps the body when the tab or a section of it has content", () => {
+    expect(
+      shouldShowTabEmptyState({
+        ...base,
+        ownState: { visible: true, count: 2, loading: false },
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowTabEmptyState({
+        ...base,
+        sections: [{ tabId: "checks", state: { visible: true, loading: false } }],
+      }),
+    ).toBe(false);
+  });
+
+  it("ignores sections of other tabs and container tabs", () => {
+    expect(
+      shouldShowTabEmptyState({
+        ...base,
+        sections: [{ tabId: "incidents", state: { visible: true, loading: false } }],
+      }),
+    ).toBe(true);
+    expect(shouldShowTabEmptyState({ ...base, tab: signals })).toBe(false);
   });
 });
