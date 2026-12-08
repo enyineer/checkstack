@@ -104,7 +104,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
     <Dialog open onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit Satellite</DialogTitle>
+          <DialogTitle>Edit satellite</DialogTitle>
           <DialogDescription>
             Update the satellite&apos;s name and region. The token is not
             affected.
@@ -183,7 +183,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={updateMutation.isPending}>
-            {updateMutation.isPending ? "Saving..." : "Save Changes"}
+            {updateMutation.isPending ? "Saving..." : "Save changes"}
           </Button>
         </DialogFooter>
       </DialogContent>

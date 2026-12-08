@@ -5,7 +5,7 @@
  * Uses the provider's connectionSchema with DynamicForm for the configuration UI.
  */
 import { useState } from "react";
-import { useParams, useNavigate } from "react-router";
+import { useParams } from "react-router";
 import {
   Plus,
   Settings2,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   SettingsPageLayout,
+  SettingsSection,
   StatusBadge,
   Button,
   Dialog,
@@ -34,7 +35,6 @@ import {
   Label,
   useToast,
   ConfirmationModal,
-  BackLink,
   toastError,
   Spinner,
   deriveServerFieldErrors,
@@ -44,18 +44,15 @@ import {
   type FieldErrorMap,
   type LucideIconName,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { usePluginClient, useBreadcrumbLabel } from "@checkstack/frontend-api";
 import {
   IntegrationApi,
-  integrationRoutes,
   type ProviderConnectionRedacted,
 } from "@checkstack/integration-common";
 import { presentConnectionStatus } from "../components/connectionStatus.logic";
 
 export const ProviderConnectionsPage = () => {
   const { providerId } = useParams<{ providerId: string }>();
-  const navigate = useNavigate();
 
   const client = usePluginClient(IntegrationApi);
   const toast = useToast();
@@ -99,6 +96,12 @@ export const ProviderConnectionsPage = () => {
 
   const loading = providersLoading || connectionsLoading;
   const provider = providers.find((p) => p.qualifiedId === providerId);
+  // The breadcrumb names the provider (Integrations / Webex), not a generic
+  // "Connections".
+  useBreadcrumbLabel({
+    routeId: "integration.connections",
+    label: provider?.displayName,
+  });
   // Provider glyph used as the leading identity chip on each connection row.
   const providerIcon: LucideIconName =
     (provider?.icon as LucideIconName | undefined) ?? "Settings2";
@@ -329,7 +332,7 @@ export const ProviderConnectionsPage = () => {
 
   if (!loading && !provider) {
     return (
-      <SettingsPageLayout title="Provider Not Found">
+      <SettingsPageLayout title="Provider not found">
         <EmptyState
           icon={<Settings2 className="h-12 w-12" />}
           title="Provider not found"
@@ -353,21 +356,21 @@ export const ProviderConnectionsPage = () => {
 
   return (
     <SettingsPageLayout
-      title={`${provider?.displayName ?? "Provider"} Connections`}
-      description="Manage site-wide connections for this integration provider"
+      title={`${provider?.displayName ?? "Provider"} connections`}
+      description="Site-wide connections for this integration provider."
       loading={loading}
       actions={
-        <div className="flex items-center gap-2">
-          <BackLink onClick={() => navigate(resolveRoute(integrationRoutes.routes.list))}>
-            Back to Integrations
-          </BackLink>
-          <Button onClick={openCreateDialog}>
-            <Plus className="h-4 w-4 mr-2" />
-            New Connection
-          </Button>
-        </div>
+        <Button onClick={openCreateDialog}>
+          <Plus className="h-4 w-4 mr-2" />
+          New connection
+        </Button>
       }
     >
+      <SettingsSection
+        id="connections"
+        title="Connections"
+        description="Each connection holds the credentials and base configuration this provider needs. Automations and subscriptions pick one by name."
+      >
       {connections.length === 0 ? (
         <EmptyState
           icon={
@@ -379,11 +382,11 @@ export const ProviderConnectionsPage = () => {
             />
           }
           title="No connections configured"
-          description={`A connection holds the credentials and base configuration that ${provider?.displayName ?? "this provider"} needs in order to deliver events from Checkstack. Once a connection exists you can subscribe to events from the Integrations page.`}
+          description={`A connection holds the credentials and base configuration that ${provider?.displayName ?? "this provider"} needs in order to deliver events from Checkstack. Once a connection exists automations and subscriptions can use it.`}
           steps={[
-            "Click “Create Connection” and fill in the credentials this provider needs.",
-            "Give the connection a name that says where it points (e.g. “Prod Jira” vs. “Sandbox Jira”).",
-            "Head back to Integrations and create a webhook subscription that uses this connection.",
+            "Click “New connection” and fill in the credentials this provider needs.",
+            "Give the connection a name that says where it points (for example “Prod Jira” and “Sandbox Jira”).",
+            "Use the connection from an automation or an integration subscription.",
           ]}
           actions={
             <Button onClick={openCreateDialog}>
@@ -398,6 +401,8 @@ export const ProviderConnectionsPage = () => {
           columns={columns}
           getRowId={(conn) => conn.id}
           searchPlaceholder="Search connections..."
+          // Inside the opaque SettingsSection: no second panel surface.
+          surface={false}
           noResultsState={
             <ListEmptyState
               resource="connections"
@@ -441,18 +446,20 @@ export const ProviderConnectionsPage = () => {
         />
       )}
 
-      {/* Create Dialog */}
+      </SettingsSection>
+
+      {/* Create dialog */}
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>New Connection</DialogTitle>
+            <DialogTitle>New connection</DialogTitle>
             <DialogDescription>
               Create a new {provider?.displayName} connection
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="connection-name">Connection Name</Label>
+              <Label htmlFor="connection-name">Connection name</Label>
               <Input
                 id="connection-name"
                 placeholder="e.g., Production Server"
@@ -489,16 +496,16 @@ export const ProviderConnectionsPage = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Edit Dialog */}
+      {/* Edit dialog */}
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Edit Connection</DialogTitle>
+            <DialogTitle>Edit connection</DialogTitle>
             <DialogDescription>Update connection settings</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="edit-connection-name">Connection Name</Label>
+              <Label htmlFor="edit-connection-name">Connection name</Label>
               <Input
                 id="edit-connection-name"
                 value={formName}
@@ -523,17 +530,17 @@ export const ProviderConnectionsPage = () => {
             </Button>
             <Button onClick={handleUpdate} disabled={!configValid || saving}>
               {saving && <Spinner size="sm" className="mr-2" />}
-              Save Changes
+              Save changes
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
+      {/* Delete confirmation */}
       <ConfirmationModal
         isOpen={deleteConfirmOpen}
         onClose={() => setDeleteConfirmOpen(false)}
-        title="Delete Connection"
+        title="Delete connection"
         message={`Are you sure you want to delete "${selectedConnection?.name}"? This action cannot be undone.`}
         confirmText="Delete"
         variant="danger"

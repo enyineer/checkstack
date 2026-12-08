@@ -37,16 +37,16 @@ async function createServiceAccount({
 }): Promise<void> {
   await page.goto("/settings/access/applications");
   await expect(
-    page.getByRole("heading", { name: "External Applications" }),
+    page.getByRole("heading", { name: "External applications" }),
   ).toBeVisible({ timeout: 20_000 });
 
-  await page.getByRole("button", { name: "Create Application" }).click();
+  await page.getByRole("button", { name: "Create application" }).click();
 
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("Create Application")).toBeVisible();
+  await expect(dialog.getByText("Create application")).toBeVisible();
   await dialog.getByPlaceholder("My Application").fill(name);
   // The dialog's confirm button is the only "Create" (the page's opener button
-  // reads "Create Application").
+  // reads "Create application").
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
 
   // On success the one-time secret dialog appears; dismiss it.

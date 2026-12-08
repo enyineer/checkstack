@@ -180,10 +180,10 @@ export const RoleDialog: React.FC<RoleDialogProps> = ({
           <DialogHeader>
             <DialogTitle>
               {isEditing
-                ? "Edit Role"
+                ? "Edit role"
                 : isCloning
-                  ? "Clone Role"
-                  : "Create Role"}
+                  ? "Clone role"
+                  : "Create role"}
             </DialogTitle>
             <DialogDescription className="sr-only">
               {isEditing
@@ -220,7 +220,7 @@ export const RoleDialog: React.FC<RoleDialogProps> = ({
             </div>
 
             <div>
-              <Label className="text-base">Access Rules</Label>
+              <Label className="text-base">Access rules</Label>
               <p className="text-sm text-muted-foreground mt-1 mb-3">
                 Select access rules to grant to this role. Access rules are
                 organized by plugin.

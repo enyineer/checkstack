@@ -63,11 +63,11 @@ async function createServiceAccount(page: Page, name: string): Promise<void> {
   await page.goto("/settings/access", { timeout: NAV });
   await page.getByRole("tab", { name: "Applications" }).click();
   await page
-    .getByRole("button", { name: "Create Application" })
+    .getByRole("button", { name: "Create application" })
     .click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Create Application" }),
+    dialog.getByRole("heading", { name: "Create application" }),
   ).toBeVisible();
   await dialog.getByPlaceholder("My Application").fill(name);
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
@@ -120,10 +120,10 @@ test("a team with automation-create rights gets the full create flow incl. servi
     await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible({
       timeout: NAV,
     });
-    await page.getByRole("button", { name: "Create Team" }).click();
+    await page.getByRole("button", { name: "Create team" }).click();
     const createDialog = page.getByRole("dialog");
     await expect(
-      createDialog.getByRole("heading", { name: "Create Team" }),
+      createDialog.getByRole("heading", { name: "Create team" }),
     ).toBeVisible();
     await createDialog.getByLabel("Name").fill(TEAM_NAME);
     await createDialog

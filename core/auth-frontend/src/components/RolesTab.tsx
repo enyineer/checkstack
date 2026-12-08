@@ -148,7 +148,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
             )}
             <div className="flex gap-2 mt-1">
               {role.isSystem && <RoleTag>System</RoleTag>}
-              {isUserRole && <RoleTag accent>Your Role</RoleTag>}
+              {isUserRole && <RoleTag accent>Your role</RoleTag>}
             </div>
           </div>
         );
@@ -156,7 +156,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
     },
     {
       id: "accessRules",
-      header: "Access Rules",
+      header: "Access rules",
       headClassName: "text-right",
       cellClassName: "text-right",
       sortValue: (role) => role.accessRules?.length ?? 0,
@@ -195,11 +195,11 @@ export const RolesTab: React.FC<RolesTabProps> = ({
       <Card>
         <CardHeader>
           <CardHeaderRow>
-            <CardTitle>Role Management</CardTitle>
+            <CardTitle>Role management</CardTitle>
             {canCreateRoles && (
               <Button onClick={handleCreateRole} size="sm">
                 <Plus className="h-4 w-4 mr-2" />
-                Create Role
+                Create role
               </Button>
             )}
           </CardHeaderRow>
@@ -248,7 +248,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                           )}
                           <div className="mt-2 flex flex-wrap gap-2">
                             {role.isSystem && <RoleTag>System</RoleTag>}
-                            {isUserRole && <RoleTag accent>Your Role</RoleTag>}
+                            {isUserRole && <RoleTag accent>Your role</RoleTag>}
                           </div>
                         </div>
                         <RoleActions
@@ -296,7 +296,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
         isOpen={!!roleToDelete}
         onClose={() => setRoleToDelete(undefined)}
         onConfirm={handleDeleteRole}
-        title="Delete Role"
+        title="Delete role"
         message="Are you sure you want to delete this role? This action cannot be undone."
       />
     </>

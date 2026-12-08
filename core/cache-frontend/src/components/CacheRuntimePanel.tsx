@@ -59,7 +59,7 @@ const SUB_TABS = [
 ] as const;
 
 /**
- * Cache Runtime panel. A number-led hit-rate hero plus supporting counts on
+ * Cache runtime panel. A number-led hit-rate hero plus supporting counts on
  * top, then a paginated table of keys sorted by size or recency. Values are
  * never returned (PII risk).
  */
@@ -83,7 +83,7 @@ export const CacheRuntimePanel = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Activity className="h-5 w-5" />
-            Cache Runtime
+            Cache runtime
           </CardTitle>
           <CardDescription>
             {data?.pluginId ? (

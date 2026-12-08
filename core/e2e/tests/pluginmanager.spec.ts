@@ -107,13 +107,13 @@ test.describe("plugin manager", () => {
     // All four source tabs are present.
     await expect(page.getByRole("tab", { name: "NPM" })).toBeVisible();
     await expect(
-      page.getByRole("tab", { name: "Tarball Upload" }),
+      page.getByRole("tab", { name: "Tarball upload" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("tab", { name: "GitHub Release" }),
+      page.getByRole("tab", { name: "GitHub release" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("tab", { name: "Catalog (Coming Soon)" }),
+      page.getByRole("tab", { name: "Catalog (coming soon)" }),
     ).toBeVisible();
 
     // NPM is the default tab: its package-name field is shown.
@@ -150,10 +150,10 @@ test.describe("plugin manager", () => {
   }) => {
     await page.goto("/settings/plugins/install", { timeout: 30_000 });
 
-    await expect(page.getByRole("tab", { name: "GitHub Release" })).toBeVisible({
+    await expect(page.getByRole("tab", { name: "GitHub release" })).toBeVisible({
       timeout: 30_000,
     });
-    await page.getByRole("tab", { name: "GitHub Release" }).click();
+    await page.getByRole("tab", { name: "GitHub release" }).click();
 
     const previewButton = page.getByRole("button", { name: "Preview install" });
 
@@ -175,13 +175,13 @@ test.describe("plugin manager", () => {
     await page.goto("/settings/plugins/install", { timeout: 30_000 });
 
     const catalogTab = page.getByRole("tab", {
-      name: "Catalog (Coming Soon)",
+      name: "Catalog (coming soon)",
     });
     await expect(catalogTab).toBeVisible({ timeout: 30_000 });
 
     // The catalog tab is intentionally inert until the backend ships: clicking
     // it is ignored by onTabChange, so the NPM source fields stay on screen and
-    // no catalog "Coming Soon" panel body is rendered.
+    // no catalog "Coming soon" panel body is rendered.
     await catalogTab.click();
     await expect(page.getByLabel("Package name")).toBeVisible();
     await expect(

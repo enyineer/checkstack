@@ -11,7 +11,7 @@ For the full access model, read [Teams and access](/checkstack/user-guide/concep
 
 Open **Settings > Organization > Teams and access** and stay on its **Teams** tab (`/settings/access/teams`). Team managers can reach this tab without platform-admin access: it is shown to anyone holding `auth.teams.read` and to anyone who is a member or manager of at least one team, and lists the teams you can see (every team if you hold `auth.teams.read`, otherwise just the ones you belong to or manage). Creating and deleting teams still requires an admin, but managing an existing team's members and managers does not.
 
-The page lists existing teams with member count and manager flag. Click **Create Team**.
+The page lists existing teams with member count and manager flag. Click **Create team**.
 
 ## 2. Create the team
 

@@ -11,8 +11,8 @@ Checkstack ships a runtime Plugin Manager that installs plugins from npm, GitHub
 2. Click **Install plugin**.
 3. Pick a tab:
    - **NPM** - paste the package name and (optionally) version + custom registry.
-   - **Tarball Upload** - drag-and-drop a `.tgz`.
-   - **GitHub Release** - owner / repo / tag, plus optional GitHub Enterprise fields.
+   - **Tarball upload** - drag-and-drop a `.tgz`.
+   - **GitHub release** - owner / repo / tag, plus optional GitHub Enterprise fields.
 4. Click **Preview install**. The platform fetches metadata and runs the compatibility check. The confirmation modal shows what will be installed, security warnings, and any blockers.
 5. Type the plugin name to confirm. Install proceeds; the page refreshes to the Installed Plugins list when complete.
 

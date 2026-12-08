@@ -251,9 +251,9 @@ sessions. Leave it unset to keep the previous behavior. Set it too high and
 clients can again pick their IP; set it too low and all clients share the IP of
 one of your proxies.
 
-## API tokens (External Applications)
+## API tokens (External applications)
 
-For machine-to-machine access, create **External Applications** in **Settings > Organization > Teams and access > Applications** (`/settings/access/applications`):
+For machine-to-machine access, create **External applications** in **Settings > Organization > Teams and access > Applications** (`/settings/access/applications`):
 
 - Each application receives an API key (`ck_<appId>_<secret>`)
 - Assign roles to control what the application can access

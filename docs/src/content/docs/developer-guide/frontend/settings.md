@@ -40,7 +40,7 @@ export const secretsSettingsPage = defineSettingsPage({
 });
 ```
 
-`defineSettingsPage` validates at module load: kebab-case ids, unique section and field ids, at least one gate clause per section, no sub-route that collides with a section id, and `aiTools` in `<pluginId>.<procedure>` form.
+`defineSettingsPage` validates at module load: kebab-case ids, unique section and field ids, at least one gate clause per section, no sub-route that collides with a section id, and `aiTools` in `<pluginId>.<procedure>` form. The form is only a shape check: `bun run check:ai-surface` also builds the real AI tool set and fails when an `aiTools` name does not resolve to a registered tool or alias (a typo, a renamed procedure, or a procedure marked `ai.exclude`).
 
 Another plugin can add a section to an existing page with `defineSettingsSection({ pageId, pluginId, section })`.
 
@@ -152,3 +152,25 @@ When a settings page replaces an older page, keep the old path working: list it 
 ## Deep links and search
 
 `resolveSettingsPath({ page, section?, subRoute?, field? })` builds `/settings/<page>[/<section>][#field-<id>]`. Field ids also become the anchor the UI scrolls to. `searchSettings` ranks label matches above keywords, fields and descriptions, matches every word as a prefix and ignores case and diacritics. To derive fields from a zod config schema, use `settingsFieldsFromSchema({ schema })`, which reads each property's title.
+
+## Pages reachable by one of several permissions
+
+A page whose sections have different gates (Script packages: Packages on `script-packages.manage`, Sandbox on `script-sandbox.manage`) must not put an `accessRule` on its route. The route guard takes one rule, so it would lock out a caller who may only see another section. Leave the rule off, let the settings shell gate each section from the descriptor, and render the body of the section the shell activated (`useSettingsPage().activeSectionId`). Give the sidebar entry an `isVisible` that accepts either permission.
+
+```ts
+{
+  route: scriptPackagesRoutes.routes.settings,
+  load: loadLandingPage, // renders the active section's body
+  nav: {
+    icon: Package,
+    isVisible: ({ accessRules }) =>
+      isAccessRuleSatisfied(accessRules, scriptPackagesAccess.manage) ||
+      isAccessRuleSatisfied(accessRules, scriptSandboxAccess.manage),
+  },
+},
+```
+
+## Sub-route titles and breadcrumbs
+
+A sub-route of a settings page (`/settings/plugins/install`, `/settings/integrations/:providerId`) is its own page: `SettingsPageLayout` shows the sub-route's own `title` and `description`, not the parent's. The breadcrumb comes from the route's `ia.parentRoute`; call `useBreadcrumbLabel({ routeId, label })` to replace a static crumb label with a runtime name (the integration provider's display name).
+

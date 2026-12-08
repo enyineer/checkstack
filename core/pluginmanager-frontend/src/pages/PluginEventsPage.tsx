@@ -2,6 +2,7 @@ import React from "react";
 import { History } from "lucide-react";
 import {
   SettingsPageLayout,
+  SettingsSection,
   DataTable,
   type DataTableColumn,
   EmptyState,
@@ -118,7 +119,16 @@ const PluginEventsPageContent: React.FC = () => {
   ];
 
   return (
-    <SettingsPageLayout title="Plugin events" allowed={allowed}>
+    <SettingsPageLayout
+      title="Plugin events"
+      description="Install, uninstall and load events of every plugin, newest first."
+      allowed={allowed}
+    >
+      <SettingsSection
+        id="events"
+        title="Lifecycle events"
+        description="Phase, status and any error message for each plugin lifecycle step."
+      >
       {events.length === 0 ? (
         <EmptyState
           icon={<History className="w-12 h-12" />}
@@ -132,6 +142,8 @@ const PluginEventsPageContent: React.FC = () => {
           getRowId={(e) => e.id}
           defaultSort={{ columnId: "when", direction: "desc" }}
           searchPlaceholder="Search events..."
+          // Inside the opaque SettingsSection: no second panel surface.
+          surface={false}
           noResultsState={
             <ListEmptyState
               resource="plugin events"
@@ -164,6 +176,7 @@ const PluginEventsPageContent: React.FC = () => {
           )}
         />
       )}
+      </SettingsSection>
     </SettingsPageLayout>
   );
 };

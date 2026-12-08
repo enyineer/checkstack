@@ -9,6 +9,7 @@ import {
   checkPlaceholders,
   checkProviderSafeNames,
   checkReservedNames,
+  checkSettingsAiTools,
   checkInstructionsLength,
   checkSchemaDescriptions,
   collectSchemaDescriptions,
@@ -329,6 +330,37 @@ describe("checkApprovalClaims", () => {
             text: "Deletes the group and its system memberships; this cannot be undone.",
           },
         ],
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("checkSettingsAiTools", () => {
+  const pages = [
+    {
+      id: "incidents",
+      sections: [
+        { id: "list", aiTools: ["incident.list", "incident.nope"] },
+        { id: "other" },
+      ],
+    },
+  ];
+
+  test("flags an aiTools entry that resolves to no tool", () => {
+    const problems = checkSettingsAiTools({ pages, resolveName });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({
+      kind: "settings-ai-tool",
+      subject: "settings incidents/list",
+    });
+    expect(problems[0]?.message).toContain("incident.nope");
+  });
+
+  test("passes when every entry resolves, and for sections without aiTools", () => {
+    expect(
+      checkSettingsAiTools({
+        pages: [{ id: "p", sections: [{ id: "s", aiTools: ["incident_list"] }, { id: "t" }] }],
+        resolveName,
       }),
     ).toEqual([]);
   });

@@ -351,11 +351,11 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
       <Card>
         <CardHeader>
           <CardHeaderRow>
-            <CardTitle>Team Management</CardTitle>
+            <CardTitle>Team management</CardTitle>
             {canManageTeams && (
               <Button onClick={handleCreateTeam} size="sm">
                 <Plus className="h-4 w-4 mr-2" />
-                Create Team
+                Create team
               </Button>
             )}
           </CardHeaderRow>
@@ -430,12 +430,12 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
         </CardContent>
       </Card>
 
-      {/* Create/Edit Team Dialog */}
+      {/* Create/Edit team dialog */}
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {editingTeam ? "Edit Team" : "Create Team"}
+              {editingTeam ? "Edit team" : "Create team"}
             </DialogTitle>
             <DialogDescription>
               {editingTeam
@@ -612,7 +612,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
         onClose={() => setTeamToDelete(undefined)}
         onConfirm={handleDeleteTeam}
         isLoading={deleteTeamMutation.isPending}
-        title="Delete Team"
+        title="Delete team"
         message="Are you sure you want to delete this team? All resource access grants associated with this team will be removed. This action cannot be undone."
         variant="danger"
       />

@@ -72,7 +72,7 @@ test.describe("Cache admin", () => {
 
     // The Runtime card heading.
     await expect(
-      page.getByRole("heading", { name: "Cache Runtime" }),
+      page.getByRole("heading", { name: "Cache runtime" }),
     ).toBeVisible();
 
     // The four always-present stat tiles (labels are static; their values are
@@ -125,10 +125,10 @@ test.describe("Cache admin", () => {
 
     // The Configuration card heading and its static info card.
     await expect(
-      page.getByRole("heading", { name: "Cache Configuration" }),
+      page.getByRole("heading", { name: "Cache configuration" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Cache Usage" }),
+      page.getByRole("heading", { name: "Cache usage" }),
     ).toBeVisible();
 
     // The default in-memory backend surfaces its warning alert.
@@ -137,8 +137,8 @@ test.describe("Cache admin", () => {
     ).toBeVisible();
 
     // The always-present save control. Admin has manage access, so it is
-    // enabled (label is "Save Configuration" when idle).
-    const save = page.getByRole("button", { name: "Save Configuration" });
+    // enabled (label is "Save configuration" when idle).
+    const save = page.getByRole("button", { name: "Save configuration" });
     await expect(save).toBeVisible();
     await expect(save).toBeEnabled();
   });

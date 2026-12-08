@@ -7,7 +7,6 @@ import {
   AlertIcon,
   AlertContent,
   Badge,
-  Button,
   ConfirmationModal,
   useToast,
   toastError,
@@ -84,6 +83,7 @@ const InstallPluginPageContent: React.FC = () => {
   return (
     <SettingsPageLayout
       title="Install plugin"
+      description="Add a plugin from npm, a GitHub release or an uploaded tarball."
       loading={accessLoading}
       allowed={allowed}
     >
@@ -230,7 +230,5 @@ const InstallDescription: React.FC<{ preview: InstallPreview }> = ({
     </div>
   );
 };
-
-void Button; // imported for future per-issue action buttons
 
 export const InstallPluginPage = wrapInSuspense(InstallPluginPageContent);

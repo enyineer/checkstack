@@ -127,7 +127,7 @@ interface CachePlugin<Config = unknown> {
 | `displayName` | Human-readable name shown in the cache backend selector. |
 | `description` | Optional one-line description shown next to the selector. |
 | `configVersion` | Current version of the plugin's `configSchema`. Increment when changing the schema in a non-additive way. |
-| `configSchema` | Zod schema validating the operator-supplied configuration. The Cache Configuration tab renders form controls from this schema. |
+| `configSchema` | Zod schema validating the operator-supplied configuration. The Cache configuration tab renders form controls from this schema. |
 | `migrations` | Optional list of `Migration` objects allowing old persisted configs to be upgraded to the latest version. |
 | `createProvider(config, logger)` | Build and return a fresh provider for the given config. Called once per `setActiveBackend`. |
 

@@ -265,7 +265,7 @@ test.describe("Satellites (empty state)", () => {
 
     // The header action button to register a satellite.
     await expect(
-      page.getByRole("button", { name: "Create Satellite", exact: true }),
+      page.getByRole("button", { name: "Create satellite", exact: true }),
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
@@ -320,14 +320,14 @@ test.describe("Auth admin (empty state)", () => {
     await tab.click();
 
     await expect(
-      page.getByRole("heading", { name: "External Applications" }),
+      page.getByRole("heading", { name: "External applications" }),
     ).toBeVisible();
     // Brand-new DB: no external applications yet.
     await expect(
       page.getByText("No external applications configured yet."),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Create Application" }),
+      page.getByRole("button", { name: "Create application" }),
     ).toBeVisible();
   });
 
@@ -344,13 +344,13 @@ test.describe("Auth admin (empty state)", () => {
       "true",
     );
     await expect(
-      page.getByRole("heading", { name: "Team Management" }),
+      page.getByRole("heading", { name: "Team management" }),
     ).toBeVisible();
 
     // Fresh DB: no teams exist yet.
     await expect(page.getByText("No teams found.")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Create Team" }),
+      page.getByRole("button", { name: "Create team" }),
     ).toBeVisible();
   });
 });

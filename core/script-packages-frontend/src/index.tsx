@@ -6,11 +6,12 @@ import {
   scriptPackagesSettingsPage,
   pluginMetadata,
 } from "@checkstack/script-packages-common";
+import { isAccessRuleSatisfied } from "@checkstack/common";
 import { Package } from "lucide-react";
 
-const loadPackagesPage = () =>
-  import("./pages/ScriptPackagesSettingsPage").then((m) => ({
-    default: m.ScriptPackagesSettingsPage,
+const loadLandingPage = () =>
+  import("./pages/ScriptPackagesLanding").then((m) => ({
+    default: m.ScriptPackagesLanding,
   }));
 
 /**
@@ -18,8 +19,10 @@ const loadPackagesPage = () =>
  *
  * Routes:
  *  - `/settings/script-packages` -> the admin settings page (allowlist,
- *    registry/storage summary, install state + size, satellite sync). Gated
- *    on `script-packages.manage`.
+ *    registry/storage summary, install state + size, satellite sync). The
+ *    Packages section is gated on `script-packages.manage` and the Sandbox
+ *    section on `script-sandbox.manage` by the settings shell; the route has
+ *    no rule of its own so either permission reaches the page.
  *  - `/settings/script-packages/sandbox` -> the global script-sandbox policy editor,
  *    gated on the dedicated admin `script-sandbox.manage` permission.
  *
@@ -32,18 +35,23 @@ export default createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
     {
+      // No route-level access rule: the settings shell gates each section
+      // (Packages on `manage`, Sandbox on the sandbox permission), so a
+      // sandbox-only caller reaches the page. The sidebar entry shows for
+      // either permission.
       route: scriptPackagesRoutes.routes.settings,
-      load: loadPackagesPage,
+      load: loadLandingPage,
       title: "Script packages",
-      accessRule: scriptPackagesAccess.manage,
       nav: {
         icon: Package,
+        isVisible: ({ accessRules }) =>
+          isAccessRuleSatisfied(accessRules, scriptPackagesAccess.manage) ||
+          isAccessRuleSatisfied(accessRules, scriptSandboxAccess.manage),
       },
     },
     {
       route: scriptPackagesRoutes.routes.section,
-      load: loadPackagesPage,
-      accessRule: scriptPackagesAccess.manage,
+      load: loadLandingPage,
     },
     {
       route: scriptPackagesRoutes.routes.sandbox,

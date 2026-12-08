@@ -23,7 +23,8 @@ export type SurfaceProblemKind =
   | "input-schema"
   | "output-schema"
   | "approval-claim"
-  | "instructions-length";
+  | "instructions-length"
+  | "settings-ai-tool";
 
 export interface SurfaceProblem {
   kind: SurfaceProblemKind;
@@ -534,6 +535,42 @@ export function checkApprovalClaims({
         subject: source,
         message: `mentions "${phrase}": tool text is served to MCP clients too, where no confirmation card exists; state the effect plainly and keep approval wording in the chat prompt sections`,
       });
+    }
+  }
+  return problems;
+}
+
+/** The part of a settings page descriptor the `aiTools` check reads. */
+export interface SettingsAiToolsPage {
+  id: string;
+  sections: ReadonlyArray<{ id: string; aiTools?: readonly string[] }>;
+}
+
+/**
+ * Every `aiTools` entry of a settings section must name a real AI tool (or an
+ * alias that resolves to one). `command.findSettings` hands these names to an
+ * agent, so a typo, a renamed procedure or an `ai.exclude`d procedure would
+ * send it to a tool that does not exist.
+ */
+export function checkSettingsAiTools({
+  pages,
+  resolveName,
+}: {
+  pages: readonly SettingsAiToolsPage[];
+  resolveName: (name: string) => string | undefined;
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const page of pages) {
+    for (const section of page.sections) {
+      for (const tool of section.aiTools ?? []) {
+        if (resolveName(tool) === undefined) {
+          problems.push({
+            kind: "settings-ai-tool",
+            subject: `settings ${page.id}/${section.id}`,
+            message: `aiTools names "${tool}", which is not a registered AI tool or alias`,
+          });
+        }
+      }
     }
   }
   return problems;

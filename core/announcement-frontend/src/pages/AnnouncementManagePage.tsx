@@ -195,7 +195,7 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>
-            {isEdit ? "Edit Announcement" : "Create Announcement"}
+            {isEdit ? "Edit announcement" : "Create announcement"}
           </DialogTitle>
           <DialogDescription>
             {isEdit
@@ -229,7 +229,7 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
             />
           </div>
 
-          {/* Severity + Visibility + Display Mode row */}
+          {/* Severity + Visibility + Display mode row */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>Severity</Label>
@@ -262,14 +262,14 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
                 <SelectContent>
                   <SelectItem value="all">Everyone</SelectItem>
                   <SelectItem value="authenticated">
-                    Authenticated Only
+                    Authenticated only
                   </SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-2">
-              <Label>Display Mode</Label>
+              <Label>Display mode</Label>
               <Select
                 value={displayMode}
                 onValueChange={(v) =>
@@ -280,8 +280,8 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="banner">Banner Only</SelectItem>
-                  <SelectItem value="dashboard">Dashboard Only</SelectItem>
+                  <SelectItem value="banner">Banner only</SelectItem>
+                  <SelectItem value="dashboard">Dashboard only</SelectItem>
                   <SelectItem value="both">Both</SelectItem>
                 </SelectContent>
               </Select>
@@ -307,7 +307,7 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="ann-starts">Starts At (optional)</Label>
+              <Label htmlFor="ann-starts">Starts at (optional)</Label>
               <Input
                 id="ann-starts"
                 type="datetime-local"
@@ -317,7 +317,7 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="ann-expires">Expires At (optional)</Label>
+              <Label htmlFor="ann-expires">Expires at (optional)</Label>
               <Input
                 id="ann-expires"
                 type="datetime-local"
@@ -720,7 +720,7 @@ const AnnouncementManageContent: React.FC = () => {
         >
           <Button onClick={handleCreate}>
             <Plus className="h-4 w-4 mr-2" />
-            New Announcement
+            New announcement
           </Button>
         </Tip>
       }
@@ -752,9 +752,9 @@ const AnnouncementManageContent: React.FC = () => {
             title="No announcements yet"
             description="Announcements appear at the top of the portal and let you broadcast information to anyone using Checkstack - planned downtime, new features, or status updates that don't fit the incident model."
             steps={[
-              "Click “New Announcement” and write a short, clear title.",
+              "Click “New announcement” and write a short, clear title.",
               "Pick a severity (info, warning, critical) - this controls colour and prominence.",
-              "Choose visibility: public, signed-in users only, or specific roles.",
+              "Choose visibility (everyone, or signed-in users only) and where it shows (banner, dashboard or both).",
             ]}
             actions={
               <Button onClick={handleCreate}>
@@ -857,7 +857,7 @@ const AnnouncementManageContent: React.FC = () => {
       <ConfirmationModal
         isOpen={!!deleteId}
         onClose={() => setDeleteId(undefined)}
-        title="Delete Announcement"
+        title="Delete announcement"
         message="Are you sure you want to delete this announcement? This action cannot be undone."
         confirmText="Delete"
         variant="danger"
