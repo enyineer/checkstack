@@ -16,7 +16,14 @@ export const healthcheckRoutes = mergeRoutes(
           label: "Health checks",
           order: 0,
           keywords: ["checks", "probes", "monitoring"],
-          sections: [{ id: "runs", label: "Runs" }],
+          sections: [
+            { id: "runs", label: "Runs" },
+            {
+              id: "configure",
+              label: "Configure",
+              keywords: ["notification defaults"],
+            },
+          ],
         },
         legacy: ["/healthcheck/config"],
       },

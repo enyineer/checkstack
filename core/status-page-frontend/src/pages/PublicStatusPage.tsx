@@ -67,7 +67,7 @@ const OverallStatusBanner: React.FC<{ summary: OverallStatusSummary }> = ({
   return (
     <div
       role="status"
-      className="relative mb-8 overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]"
+      className="relative mb-8 overflow-hidden rounded-2xl border border-border/70 bg-card"
     >
       {/* Status hue as a left accent stripe + a faint full-bleed wash so the
           hue still dominates the page's one hero moment. */}
@@ -81,7 +81,7 @@ const OverallStatusBanner: React.FC<{ summary: OverallStatusSummary }> = ({
       />
       <div className="relative flex items-center gap-4 px-5 py-4 pl-6 sm:px-6 sm:py-5 sm:pl-7">
         <span
-          className={`flex size-11 shrink-0 items-center justify-center rounded-full ${meta.soft}`}
+          className={`flex size-11 shrink-0 items-center justify-center rounded-sm ${meta.soft}`}
         >
           <meta.Icon className="size-6" />
         </span>
@@ -130,7 +130,7 @@ const FreshnessLine: React.FC<{
         key={dataUpdatedAt}
         aria-hidden
         className={cn(
-          "inline-block size-1.5 rounded-full bg-primary/60",
+          "inline-block size-1.5 rounded-sm bg-primary/60",
           !isLowPower && "animate-ping",
         )}
       />
@@ -434,10 +434,6 @@ export const PublicStatusPageView: React.FC<{
     <div style={style} className="min-h-screen bg-background text-foreground">
       {/* Brand accent + a soft wash behind the header for depth. */}
       <div className="relative">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-primary/[0.07] to-transparent"
-        />
         <div className="relative mx-auto w-full max-w-3xl px-4 pb-16 pt-14 sm:px-6">
           <header className="mb-10 flex flex-col items-center gap-4 text-center">
             {data.theme.logoUrl && (

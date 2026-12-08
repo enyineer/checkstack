@@ -90,7 +90,7 @@ export const UpdatesTimeline: React.FC<{
               entry older than every change in the window falls back to the
               event's own tone. */}
           <span
-            className={`absolute -left-[21px] top-1.5 size-2 rounded-full ${pillToneStyles[dotTone].dot}`}
+            className={`absolute -left-[21px] top-1.5 size-2 rounded-sm ${pillToneStyles[dotTone].dot}`}
           />
           {u.statusChange && (
             // `block`, NOT `inline-block`: the message below renders as block

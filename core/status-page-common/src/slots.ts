@@ -22,6 +22,21 @@ export interface StatusWidgetRendererProps {
 export interface StatusWidgetRendererMetadata {
   /** The qualified widget-type id, e.g. `myplugin.latency` (matches the block type). */
   widgetTypeId: string;
+  /**
+   * Where the widget's CONTENT is managed, shown as a link on the widget's
+   * block in the status-page builder (e.g. the announcements widget links to
+   * the Announcements settings page). The owning plugin supplies it, so the
+   * builder never needs to know the domain.
+   */
+  manageLink?: StatusWidgetManageLink;
+}
+
+/** A builder link to the page that manages a widget's content. */
+export interface StatusWidgetManageLink {
+  /** Sentence-case link text, e.g. "Manage announcements". */
+  label: string;
+  /** In-app path, e.g. `resolveRoute(announcementRoutes.routes.manage)`. */
+  href: string;
 }
 
 /**
@@ -71,12 +86,16 @@ export function defineStatusWidgetRenderer(input: {
   /** Local widget-type id, e.g. `latency` (qualified to `${pluginId}.latency`). */
   id: string;
   component: React.ComponentType<StatusWidgetRendererProps>;
+  /** Optional builder link to where the widget's content is managed. */
+  manageLink?: StatusWidgetManageLink;
 }) {
   const widgetTypeId = `${input.pluginMetadata.pluginId}.${input.id}`;
   return createSlotExtension(StatusWidgetRendererSlot, {
     id: `${widgetTypeId}.renderer`,
     component: input.component,
-    metadata: { widgetTypeId },
+    metadata: input.manageLink
+      ? { widgetTypeId, manageLink: input.manageLink }
+      : { widgetTypeId },
   });
 }
 
