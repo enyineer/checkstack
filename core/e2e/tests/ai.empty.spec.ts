@@ -22,7 +22,7 @@ test.describe("AI assistant shell", () => {
     await page.goto("/assistant", { waitUntil: "domcontentloaded" });
 
     await expect(
-      page.getByRole("heading", { name: "AI assistant", level: 2 }),
+      page.getByRole("heading", { name: "Assistant", level: 2, exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     // With no OpenAI-compatible connection, the composer surface guides the

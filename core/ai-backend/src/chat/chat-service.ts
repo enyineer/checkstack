@@ -11,7 +11,9 @@ import type { AuthUser, SafeDatabase, Logger } from "@checkstack/backend-api";
 import type {
   OpenAiCompatibleConnection,
   AiPermissionMode,
+  ChatPageContext,
 } from "@checkstack/ai-common";
+import { buildPageContextPreamble } from "./page-context-preamble";
 import type { AiToolResolver } from "../resolver";
 import type { ProposeApplyService } from "../propose-apply/service";
 import { enforceToolBudget } from "../rate-limit/tool-budget";
@@ -271,6 +273,8 @@ export interface ChatTurnInput {
   timeZone?: string;
   /** Optional active skill (reusable prompt) whose system-prompt seeds this turn. */
   skillId?: string;
+  /** The page the operator is looking at (Assistant panel), untrusted. */
+  pageContext?: ChatPageContext;
 }
 
 /**
@@ -793,6 +797,7 @@ export function createChatService({
     memoryPreamble,
     skillPreamble,
     summaryPreamble,
+    pageContextPreamble,
     resultCharBudget,
     staleSinceMs,
   }: {
@@ -822,6 +827,8 @@ export function createChatService({
      * dropped from the verbatim `modelMessages` to fit the context window.
      */
     summaryPreamble?: string;
+    /** The operator's current page as an untrusted block (may be ""). */
+    pageContextPreamble?: string;
     /**
      * Idle time (ms) since the conversation's last activity before this turn.
      * When it crosses the staleness threshold, the system prompt tells the model
@@ -888,6 +895,7 @@ export function createChatService({
         memoryPreamble,
         skillPreamble,
         summaryPreamble,
+        pageContextPreamble,
       ]
         .filter(Boolean)
         .join("\n\n"),
@@ -1038,6 +1046,7 @@ export function createChatService({
         userText,
         timeZone,
         skillId,
+        pageContext,
       } = input;
 
       // Ownership: the conversation MUST belong to the principal.
@@ -1200,6 +1209,7 @@ export function createChatService({
         memoryPreamble,
         skillPreamble,
         summaryPreamble,
+        pageContextPreamble: buildPageContextPreamble({ pageContext }),
         resultCharBudget: toolResultCharBudget({
           contextWindowTokens: connection.contextWindowTokens,
         }),
