@@ -168,11 +168,15 @@ describe.skipIf(!isIntegrationEnabled())(
         const a = await service.createEnvironment({ name: "default-d" });
         const b = await service.createEnvironment({ name: "default-e" });
         await service.setDefaultEnvironment({ environmentId: a.id });
+        // A drizzle query is a thenable, not a Promise: run it inside an
+        // async function so `expect(...).rejects` gets a real Promise.
         await expect(
-          testDb.db
-            .update(schema.environments)
-            .set({ isDefault: true })
-            .where(eq(schema.environments.id, b.id)),
+          (async () => {
+            await testDb.db
+              .update(schema.environments)
+              .set({ isDefault: true })
+              .where(eq(schema.environments.id, b.id));
+          })(),
         ).rejects.toThrow();
       });
     });

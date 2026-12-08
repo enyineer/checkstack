@@ -1,0 +1,119 @@
+# Porcelain redesign: follow-ups
+
+This file collects every item the phase agents reported as not done, deviated or risky, so you can review them before the redesign ships. Each phase adds its items when it is merged into this branch.
+
+Mark an item `[x]` when it is resolved, and say how (commit or decision).
+
+## Cross-cutting
+
+- [ ] **Nothing has been checked in a running app yet.** The local dev stack could not start, because the ports 5432 and 6379 are taken by another project's containers. Storybook was checked: status glyphs, table, buttons and dark mode look right. Before merge: run the app, click through every IA section, light and dark, rail and docked sidebar, mobile drawer, kiosk.
+- [ ] **E2E specs** were migrated to the new URLs (P3, P4) but never run locally. CI runs them.
+- [ ] **New migrations have not been applied to a populated database:** theme 0001, auth 0014/0015, secrets 0000, catalog 0009, incident 0008 (`INC-<n>` backfill), healthcheck 0022, navigation, triage.
+- [ ] **Satellite-backend -> healthcheck-backend** is a pruned dependency back-edge. It predates this work.
+
+## P1 foundation (tokens, fonts, status model, primitives, favicon)
+
+Not done:
+- [ ] Restyle Table / DataTable, IDELayout, Accordion, EmptyState, Skeleton, TerminalFeed, and the Stepper / timeline glyphs.
+- [ ] ChartCard gradients and the dashboard problem-card glow (`from-status-*`).
+- [ ] `StatTile` is not built on `KpiValue`.
+- [ ] `focusRing` is not used across all primitives.
+- [ ] No Storybook Foundations page.
+- [ ] `TabItem.href` was not implemented.
+- [ ] `pillToneStyles` is flattened and deprecated, not removed. About 39 consumers.
+
+Deviations to confirm:
+- [ ] The old `StatusBadge` became `StatusIconChip`. The per-system badge fillers (incident, anomaly, maintenance, health, SLO, dependency) still use these icon chips.
+- [ ] `GraduatedScale` was added as the generic base under `SloScale`.
+- [ ] `info` maps to neutral grey and `unknown` to nodata. This changes, for example, the "monitoring" dot on the public status timeline. Confirm grey is right for maintenance-like and monitoring states.
+- [ ] `FreshnessIndicator` uses its own `formatAgo`.
+
+Risks:
+- [ ] Global visual shift for about 94 `Card` consumers (type scale, shadows, padding, title size). Not checked visually.
+- [ ] A user without catalog read access sees a static favicon.
+
+## P2 user preferences
+
+- [ ] There is a narrow race: if a user changes a preference before the first server load finishes, that load can overwrite the change locally. The server keeps the user's choice.
+- [ ] `core/frontend/src/public-app.tsx` still has a stale comment saying `PerformanceProvider` needs `ToastProvider`.
+- [ ] `getUiPreferences` also returns a `saved` flag (deliberate, needed for the one-time localStorage import).
+
+## P3 IA as data
+
+Interim redirects, which differ from the plan's redirect table (section 2.14):
+- [ ] `/auth/settings?tab=*` goes to `/settings/access?tab=*`, not to the split pages. The Settings frontend phase is doing the function redirects.
+- [ ] `/catalog/config` goes to `/systems/config`. Fold it into Systems, then remove the `check:ia` allowlist entry.
+- [ ] `/incident/config` goes to `/incidents/config`; `/maintenance/config` and `/slo/config` (now `/slos/config`) are interim too. The Monitors/Incidents phase folds these.
+- [ ] `/infrastructure/config?tab=x` goes to `/settings/queue-and-cache?tab=x`, not per-extension paths.
+- [ ] `/maintenance/system/:id/history` goes to `/systems/:id/maintenance`, not `/systems/:id/incidents?kind=maintenance` (D14).
+- [ ] `/dependency/system/:id` goes to `/systems/:id`, not to a dependencies tab.
+- [ ] `/gitops/providers`, `/gitops/secrets` and `/gitops/status` all go to `/settings/gitops`.
+
+Other items:
+- [ ] Some routes have no access rule today and still have none: catalog home, system detail, SLO overview, system histories, delivery attempts. Adding one could lock out team-scoped users, so decide per route.
+- [ ] Run history stays manage-gated, because its backend only allows managers.
+- [ ] `user-guide/reference/navigation-changes.md` (old-to-new locations for users) was not written.
+- [ ] Not checked: a legacy URL may show "Not found" instead of the skeleton while plugins are still loading.
+- [ ] `navigation.spec.ts` assumes each sidebar section the admin sees has at least two entries.
+
+## P6 guards
+
+- [ ] Rule severity is `warn`, with the style budget as the CI gate. D9 says `error` once the sweep reaches zero; switch it then.
+- [ ] `@storybook/test-runner` was replaced by a custom Playwright + axe runner, because it is unsupported in Storybook 10 and crashed locally.
+- [ ] The lint rule does not cover: uppercase or mono eyebrows, emoji, large radii, primary fills, and hex inside plain TS strings.
+- [ ] 149 story renders have baselined axe violations, mostly colour contrast. Work them down.
+- [ ] `check:docs-ui-paths` lists 82 breadcrumb phrases but cannot validate them yet. Use the IA tree as a label source.
+- [ ] The `create-checkstack-plugin` scaffold does not include `@checkstack/eslint-plugin` yet; only the docs mention it.
+
+## P5e backend (settings model, secrets, personal access tokens)
+
+- [ ] No router-level handler tests for the new secrets procedures or the PAT handlers. Only the pure functions are covered.
+- [ ] Notification split contracts were not attempted.
+- [ ] The settings descriptor has no `legacyPaths` (T9).
+- [ ] `gitops.getSecretUsage` keeps its own implementation and does not delegate to the new aggregator.
+- [ ] Risk: `setSecret` on a name that does not exist only works for holders of the global rule; team members must use `createSecret`.
+- [ ] Risk: `deleteSecret` is blocked when any usage source fails, until the user passes `force`.
+- [ ] Risk: the healthcheck, automation and telemetry usage contributors scan full tables on every usage call. Measure this at scale.
+- [ ] Deviation: owner team is a relation-tuple grant, not a column.
+- [ ] Deviation: secrets and settings AI guidance lives in `ai-backend/src/platform-guidance.ts`.
+
+## P5a backend (triage)
+
+- [ ] The Postgres integration test `relation-tuple-store-teams.it.test.ts` was not run locally. CI runs it.
+- [ ] The log, metric and trace triage sources have no tests of their own; only the shared helper is tested.
+- [ ] Automation issues are not change-notified; they refresh within the 15 s cache TTL.
+- [ ] Suppressing an anomaly through its router does not notify triage; the change shows after the TTL.
+- [ ] Each check issue's `since` is null.
+- [ ] Expired acknowledgements and snoozes are cleaned on read. There is no job, and no hook on system deletion.
+- [ ] The legacy `systemSignalsExtensionPoint` adapter is still registered. Remove it after one release.
+- [ ] Triage is not in the SDK manifest (the manifest is an explicit list).
+- [ ] Incident triage titles do not show the `INC-<n>` reference yet.
+
+## P4 shell
+
+- [ ] Not checked in a browser: layout, rail flyouts (they depend on `overflow-visible` with `z-30`), kiosk theme, mobile drawer.
+- [ ] No landing-page counts yet: `IaLandingStatSlot` has no fillers. The Monitors and Explore phases add them.
+- [ ] No `IaBadgeSlot` fillers yet. The Home and Incidents phases add them.
+- [ ] No health-check `NavItemDecoratorSlot` filler.
+- [ ] No Recent provider in the palette.
+- [ ] No drag reordering of Starred (the backend supports it).
+- [ ] On narrow screens the right panel is hidden instead of shown as a sheet.
+- [ ] Stale user guides still say "From the user menu, open GitOps / Satellites / Script Packages".
+- [ ] Risk: pages with a hand-rolled header or breadcrumbs may now show them twice. Only DashboardView was found and fixed.
+- [ ] Risk: the organization default environment only applies once the environment picker has mounted, so not in kiosk mode.
+- [ ] Risk: sticky scope carries a time range chosen on one page to the next page that uses one.
+- [ ] Risk: the Assistant toggle shows for everyone; users without access see "no access" inside the panel.
+- [ ] Deviation: Recent labels are refreshed without a read-access check.
+- [ ] Deviation: added `BreadcrumbActionsSlot` and `IaLandingStatSlot`; the open panel is stored in the URL as `?panel=`.
+
+## P5b backend (system hub)
+
+- [ ] No live-update signal for SLO and anomaly changes, or for status pages, automation runs and GitOps syncs. They refresh on the next fetch.
+- [ ] Automation actions that write maintenance through the entity handle do not fire the situation signal.
+- [ ] Downstream items carry `since: null`.
+- [ ] Health-check changes that only touch a secret do not appear in the change log diff.
+- [ ] GitOps sync history covers only the System entity, not its assigned health checks.
+- [ ] Team-grant-only incident readers must pass the uuid to `incident.get`; a reference fails closed for them.
+- [ ] Incidents have no palette search provider; references match through the incident list search.
+- [ ] Risk: the health-check situation reuses the heavy, uncached `getSystemHealthOverview` read.
+- [ ] Risk: a failing check's `since` is estimated from the recent run window.

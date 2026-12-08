@@ -17,6 +17,8 @@
  * Gated behind `CHECKSTACK_IT=1`; connection from `CHECKSTACK_IT_PG_URL`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -43,6 +45,26 @@ import { buildMcpProviderOptions } from "./mcp-provider-options";
 import { hashOAuthToken, introspectOpaqueToken } from "./oauth-branch";
 import { createAuthCache } from "./auth-cache";
 import { resolveLiveBrowserSession } from "./browser-session-guard";
+
+/**
+ * The backend's plugin loader strips `"public".` schema qualifiers from
+ * migration SQL before running it (`stripPublicSchemaFromMigrations`), so every
+ * table resolves through the plugin schema's search_path. Mirror that here on a
+ * temp copy, never on the checked-in files.
+ */
+function runtimeMigrationsFolder(): string {
+  const source = path.join(import.meta.dir, "..", "drizzle");
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), "auth-migrations-"));
+  fs.cpSync(source, target, { recursive: true });
+  for (const file of fs.readdirSync(target)) {
+    if (!file.endsWith(".sql")) continue;
+    const filePath = path.join(target, file);
+    const content = fs.readFileSync(filePath, "utf8");
+    fs.writeFileSync(filePath, content.replaceAll('"public".', ""), "utf8");
+  }
+  return target;
+}
+
 
 const PG_URL =
   process.env.CHECKSTACK_IT_PG_URL ??
@@ -145,7 +167,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       try {
         await client.query(`SET search_path = "${SCHEMA}"`);
         await migrate(drizzle(client), {
-          migrationsFolder: path.join(import.meta.dir, "..", "drizzle"),
+          migrationsFolder: runtimeMigrationsFolder(),
           migrationsSchema: SCHEMA,
         });
       } finally {
