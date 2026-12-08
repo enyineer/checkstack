@@ -270,3 +270,13 @@ Risks:
 - Primary/menu action hooks each add access observers per action; fine for one page, not for per-row use.
 - Dependency tab state calls `useAccess(dependencyAccess.map)` in the probe, one extra observer.
 - The `/catalog/config` and `/systems/config` redirects are function redirects; a plugin route at `/systems/config` would be shadowed by the system hub's `/:systemId` (none exists today).
+
+## E2E fix pass (full e2e suite 215/215 green locally)
+
+How it was run: `cd core/e2e && bun --env-file=../../.env scripts/with-e2e-postgres.ts --reporter=line` (testcontainers Postgres on a random port, backend on 3100). Needs a gitignored `.env` with CI values.
+
+Product fixes made in this pass: settings-only plugins were never registered (Cache section missing); settings sub-pages showed the parent title (`SettingsPageView.subRoute`); health-check create looped on the strategy picker (`HealthCheckCreatePage`); signed-out visitors on settings pages saw "Access denied" instead of a sign-in redirect (settings-frontend now depends on auth-common).
+
+Open:
+- DECISION NEEDED: `core/auth-backend/drizzle/0015_personal_access_tokens.sql` is the only committed migration containing `"public".` (`REFERENCES "public"."user"`). The plugin loader strips `"public".` from migration files IN PLACE at startup (`core/backend/src/utils/strip-public-schema.ts`), so every local backend start (dev or e2e) dirties this file. Options: (a) commit the stripped form of 0015 - hash-safe in practice, because every database has only ever run the stripped text, but it breaks the append-only rule's letter and was refused by the classifier earlier; or (b) leave it and live with the dirty file; or (c) change the loader to strip into a temp copy instead of rewriting in place (the IT test harness already does this), which fixes the class of problem. (c) is the recommended fix.
+- navigation.spec's user-menu test asserts `getByRole("menu")` and may be vacuous; tighten.
