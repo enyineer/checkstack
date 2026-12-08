@@ -1,4 +1,11 @@
-import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import {
+  dashboardBuildingBlocksExtensionPoint,
+  dashboardSnapshotExtensionPoint,
+} from "@checkstack/dashboards-backend";
+import {
+  healthMetricsSnapshotReader,
+  healthStatusSnapshotReader,
+} from "./dashboard-snapshot-readers";
 import {
   setupHealthCheckWorker,
   recomputeSystemRollupHealth,
@@ -132,6 +139,10 @@ export default createBackendPlugin({
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerDataSource(healthMetricsDataSourceSpec, pluginMetadata);
     dashboardBlocks.registerDataSource(healthStatusDataSourceSpec, pluginMetadata);
+    // ... and let a dashboard wall link show them (server-side snapshots).
+    const dashboardSnapshots = env.getExtensionPoint(dashboardSnapshotExtensionPoint);
+    dashboardSnapshots.registerSnapshotReader(healthStatusSnapshotReader, pluginMetadata);
+    dashboardSnapshots.registerSnapshotReader(healthMetricsSnapshotReader, pluginMetadata);
 
     env.registerAccessRules(healthCheckAccessRules);
     env.registerSubscriptionSpecs([

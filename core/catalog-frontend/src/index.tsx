@@ -18,6 +18,8 @@ import {
   SystemTabsSlot,
 } from "@checkstack/catalog-common";
 import { StatusPageScopeSourceSlot } from "@checkstack/status-page-common";
+import { WallLinkEnvironmentPickerSlot } from "@checkstack/triage-common";
+import { WallLinkEnvironmentPicker } from "./components/WallLinkEnvironmentPicker";
 import { loadSystemMemoryButton } from "@checkstack/ai-frontend";
 import { loadCatalogStatusPageScope } from "./status-page-scope-source";
 import { BulkScopeToTeamSystems } from "./components/BulkScopeToTeamSystems";
@@ -119,6 +121,12 @@ export const catalogPlugin = createFrontendPlugin({
       id: "catalog.status-page-scope-source",
       component: () => null,
       metadata: { loadScopeOptions: loadCatalogStatusPageScope },
+    }),
+    // Triage (platform) cannot import environments: the wall-link create
+    // dialog takes its environment picker from this slot.
+    createSlotExtension(WallLinkEnvironmentPickerSlot, {
+      id: "catalog.wall-link-environment-picker",
+      component: WallLinkEnvironmentPicker,
     }),
     createSlotExtension(CatalogSystemBulkActionsSlot, {
       id: "catalog.system-bulk-scope-to-team",

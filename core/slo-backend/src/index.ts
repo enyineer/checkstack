@@ -1,4 +1,8 @@
-import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import {
+  dashboardBuildingBlocksExtensionPoint,
+  dashboardSnapshotExtensionPoint,
+} from "@checkstack/dashboards-backend";
+import { sloObjectivesSnapshotReader } from "./dashboard-snapshot-readers";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { z } from "zod";
@@ -139,6 +143,10 @@ export default createBackendPlugin({
     // Describe this plugin's dashboard building blocks to AI agents.
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerDataSource(sloObjectivesDataSourceSpec, pluginMetadata);
+    // ... and let a dashboard wall link show it (server-side snapshots).
+    env
+      .getExtensionPoint(dashboardSnapshotExtensionPoint)
+      .registerSnapshotReader(sloObjectivesSnapshotReader, pluginMetadata);
 
     env.registerAccessRules(sloAccessRules);
 

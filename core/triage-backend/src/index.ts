@@ -25,6 +25,7 @@ import {
   triageScopeExtensionPoint,
   triageTasksExtensionPoint,
   triageTimelineExtensionPoint,
+  triageWallViewExtensionPoint,
 } from "./extension-points";
 import { createWallLinkProbeStore, createWallLinkStore } from "./wall-links";
 import { createCreatorViewResolver } from "./creator-view";
@@ -109,6 +110,9 @@ export default createBackendPlugin({
     env.registerExtensionPoint(triageTimelineExtensionPoint, {
       contribute: (provider, meta) => registry.addTimeline(provider, meta),
     });
+    env.registerExtensionPoint(triageWallViewExtensionPoint, {
+      registerWallView: (provider, meta) => registry.addWallView(provider, meta),
+    });
     // Deprecated (one release): third-party contributors of ai-backend's old
     // `systemSignalsExtensionPoint` keep working, read per principal (no cache).
     env.registerExtensionPoint(systemSignalsExtensionPoint, {
@@ -192,6 +196,7 @@ export default createBackendPlugin({
             wallLinks: createWallLinkStore({ db }),
             probes,
             resolveCreatorView,
+            wallViews: (view) => registry.wallView(view),
           }),
           triageContract,
         );
@@ -275,6 +280,7 @@ export {
   triageScopeExtensionPoint,
   triageTasksExtensionPoint,
   triageTimelineExtensionPoint,
+  triageWallViewExtensionPoint,
   createTriageChangeNotifier,
 } from "./extension-points";
 export type {
@@ -293,6 +299,10 @@ export type {
   TriageTimelineExtensionPoint,
   TriageTimelineProvider,
   TriageTimelineWindow,
+  TriageWallCreator,
+  TriageWallViewExtensionPoint,
+  TriageWallViewProvider,
+  TriageWallViewRead,
 } from "./extension-points";
 export { withTriageNotify } from "./notify";
 export {

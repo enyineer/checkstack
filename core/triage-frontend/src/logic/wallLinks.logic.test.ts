@@ -98,4 +98,21 @@ describe("wallLinks.logic", () => {
     expect(url).toBe(`https://checkstack.example/triage/wall#${token}`);
     expect(wallTokenFromHash({ hash: new URL(url).hash })).toBe(token);
   });
+
+  it("summarizes a dashboard link by its name, or generically when unknown", () => {
+    const scope = { kind: "dashboard" as const, dashboardId: "d1" };
+    expect(
+      wallLinkScopeSummary({ scope, names: new Map([["d1", "Ops"]]) }),
+    ).toBe("Dashboard: Ops");
+    expect(wallLinkScopeSummary({ scope, names: new Map() })).toBe("A dashboard");
+  });
+
+  it("asks for a dashboard when none is picked", () => {
+    expect(
+      validateWallLinkDraft({ name: "TV", selectedIds: [], kind: "dashboard" }).scope,
+    ).toBe("Pick a dashboard.");
+    expect(
+      validateWallLinkDraft({ name: "TV", selectedIds: ["d1"], kind: "dashboard" }),
+    ).toEqual({});
+  });
 });

@@ -47,7 +47,8 @@ const WALL_LINK_CREATE_NOTE =
   "Needs the wall-link manage rule, and the frozen scope may not exceed the " +
   "creator's own view: every system must be readable by the creator (a " +
   "global catalog read rule or a team grant), and every team must be one of " +
-  "the creator's teams. Only interactive user sessions may create a link.";
+  "the creator's teams. A dashboard link additionally needs a dashboard the " +
+  "creator can view. Only interactive user sessions may create a link.";
 
 /** Handler-enforced picker gate: the same view the create gate uses. */
 const WALL_LINK_PICKER_NOTE =
@@ -64,7 +65,12 @@ const WALL_LINK_READ_NOTE =
   "creator can still read (a link whose creator lost all access, or no " +
   "longer exists, is revoked), read with trusted access and reduced to a " +
   "public-safe allow-list: system names, statuses, incident numbers, times " +
-  "and heartbeat strips only.";
+  "and heartbeat strips only. A dashboard link is read the same way, as its " +
+  "creator: the dashboard must still be viewable by the creator (otherwise " +
+  "the link is revoked), and every panel query is narrowed to the systems " +
+  "and streams the creator can still read; a panel with nothing left, or " +
+  "whose data source has no server-side snapshot reader, is returned as a " +
+  "placeholder instead of data.";
 
 /** The AI tool name kept from the former hand-authored ai-backend tool. */
 export const SYSTEM_ISSUES_TOOL_NAME = "system.issues";
@@ -218,7 +224,7 @@ export const triageContract = {
     accessNote: { summary: WALL_LINK_CREATE_NOTE },
     ai: {
       exclude:
-        "Mints an anonymous credential that shows systems to anyone holding the URL. An agent must never create credentials; managers create wall links under Settings > Organization > Wall links.",
+        "Mints an anonymous credential that shows systems or a dashboard to anyone holding the URL. An agent must never create credentials; managers create wall links (Home or dashboard) under Settings > Organization > Wall links.",
     },
   })
     .input(CreateWallLinkInputSchema)
@@ -247,7 +253,7 @@ export const triageContract = {
     ai: {
       effect: "read",
       description:
-        "List the wall links (anonymous kiosk URLs for Home): name, frozen scope, expiry, last use and whether each is active, expired or revoked. Never returns the link secrets.",
+        "List the wall links (anonymous kiosk URLs for Home or for one dashboard): name, view (home or dashboard), frozen scope (systems, teams or a dashboard id), expiry, last use and whether each is active, expired or revoked. Never returns the link secrets. For a dashboard link, find the dashboard with {{tool:dashboards.listDashboards}}.",
     },
   })
     .input(z.object({}).optional())

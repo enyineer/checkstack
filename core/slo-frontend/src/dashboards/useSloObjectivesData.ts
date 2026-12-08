@@ -20,7 +20,7 @@ import {
   snapshotRangeStart,
   type SloObjectivesQuery,
   type SnapshotPoint,
-} from "./sloObjectives.logic";
+} from "@checkstack/slo-common";
 
 interface SnapshotsResult {
   snapshots: SnapshotPoint[];

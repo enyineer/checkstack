@@ -15,7 +15,15 @@ export interface CreatorPrincipalReader {
 /** JSON-safe form of a view, so it can live on the shared platform cache. */
 type StoredCreatorView =
   | { state: "gone" }
-  | { state: "known"; teamIds: string[]; readableSystemIds: string[] | null };
+  | {
+      state: "known";
+      userId: string;
+      name: string;
+      roles: string[];
+      accessRules: string[];
+      teamIds: string[];
+      readableSystemIds: string[] | null;
+    };
 
 /** How long a creator's resolved view is reused (bounds how stale a revoke can be). */
 export const CREATOR_VIEW_TTL_MS = 60_000;
@@ -64,6 +72,10 @@ export function createCreatorViewResolver({
         });
         return {
           state: "known",
+          userId: enriched.id,
+          name: enriched.name,
+          roles: enriched.roles,
+          accessRules: enriched.accessRules,
           teamIds: enriched.teamIds,
           readableSystemIds: readable ? [...readable] : null,
         };
@@ -72,6 +84,10 @@ export function createCreatorViewResolver({
     if (stored.state === "gone") return { state: "gone" };
     return {
       state: "known",
+      userId: stored.userId,
+      name: stored.name,
+      roles: stored.roles,
+      accessRules: stored.accessRules,
       teamIds: stored.teamIds,
       readableSystemIds: stored.readableSystemIds
         ? new Set(stored.readableSystemIds)

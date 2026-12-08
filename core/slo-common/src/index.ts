@@ -93,4 +93,5 @@ export const SLO_ACHIEVEMENT_UNLOCKED = createSignal({
   }),
 });
 export * from "./dashboard-data-source";
+export * from "./slo-objectives-frame";
 export * from "./status-kind";

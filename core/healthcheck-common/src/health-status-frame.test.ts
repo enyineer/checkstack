@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test";
+import { HealthStatusQuerySchema } from "./dashboard-data-sources";
 import {
-  HealthStatusQuerySchema,
   buildHealthStatusFrame,
   describeStatusQuery,
   type HealthStatusInput,
-} from "./healthStatus.logic";
+} from "./health-status-frame";
 
 const response: HealthStatusInput = {
   status: "degraded",

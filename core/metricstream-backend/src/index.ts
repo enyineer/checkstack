@@ -1,4 +1,8 @@
-import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import {
+  dashboardBuildingBlocksExtensionPoint,
+  dashboardSnapshotExtensionPoint,
+} from "@checkstack/dashboards-backend";
+import { metricSnapshotReader } from "./dashboard-snapshot-readers";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import {
   createBackendPlugin,
@@ -67,6 +71,10 @@ export default createBackendPlugin({
     // Describe this plugin's dashboard building blocks to AI agents.
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerDataSource(metricDataSourceSpec, pluginMetadata);
+    // ... and let a dashboard wall link show it (server-side snapshots).
+    env
+      .getExtensionPoint(dashboardSnapshotExtensionPoint)
+      .registerSnapshotReader(metricSnapshotReader, pluginMetadata);
 
     // How to build a metric health check well (ratios, the no-data trap).
     const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);

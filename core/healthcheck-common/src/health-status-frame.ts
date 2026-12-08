@@ -3,7 +3,7 @@ import {
   type TableColumn,
   type TableFrame,
 } from "@checkstack/dashboards-common";
-import type { HealthStatusQuery } from "@checkstack/healthcheck-common";
+import type { HealthStatusQuery } from "./dashboard-data-sources";
 
 /**
  * Pure mapping for the `healthcheck.status` dashboard data source:
@@ -12,11 +12,6 @@ import type { HealthStatusQuery } from "@checkstack/healthcheck-common";
  * first `status` column and labels them by the first `string` column, so
  * `check` / `status` lead.
  */
-
-export {
-  HealthStatusQuerySchema,
-  type HealthStatusQuery,
-} from "@checkstack/healthcheck-common";
 
 /** The subset of `getSystemHealthStatus`'s output the mapping reads. */
 export interface HealthStatusInput {

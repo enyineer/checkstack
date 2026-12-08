@@ -18,3 +18,4 @@ export * from "./visualization-options";
 export * from "./building-blocks";
 export * from "./status-kind";
 export * from "./explore-query";
+export * from "./wall";

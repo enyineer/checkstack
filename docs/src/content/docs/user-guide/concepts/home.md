@@ -70,6 +70,8 @@ If your session expires, the wall says **Session expired** instead of showing st
 
 ## Wall links
 
+This page covers Home links. For dashboard links, the environment picker and the details of what a wall hides, see [Wall links for TVs and dashboards](/checkstack/user-guide/guides/wall-links/).
+
 A wall link is a read-only address that shows Home's wall screen for chosen systems **without signing in**, for a lobby or team TV. Manage them under **Settings > Organization > Wall links** (you need the "Create and revoke wall links" permission).
 
 1. Click **Create link**.

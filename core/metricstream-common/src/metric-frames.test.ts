@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import {
-  MAX_LABEL_FILTERS,
-  type MetricBucketPoint,
-} from "@checkstack/metricstream-common";
-import {
   MAX_GROUP_BY_VALUES,
   MetricQuerySchema,
+  type MetricQuery,
+} from "./dashboard-data-source";
+import { MAX_LABEL_FILTERS, type MetricBucketPoint } from "./schemas";
+import {
   bucketValues,
   buildMetricFrames,
   computeRates,
@@ -18,8 +18,7 @@ import {
   readAggregate,
   resolveGroupValues,
   seriesUnit,
-  type MetricQuery,
-} from "./metric-data-source.logic";
+} from "./metric-frames";
 
 const MIN = 60_000;
 const T0 = Date.UTC(2026, 0, 1, 12, 0, 0);

@@ -21,7 +21,7 @@ import {
   planMetricSeries,
   resolveGroupValues,
   type MetricQuery,
-} from "./metric-data-source.logic";
+} from "@checkstack/metricstream-common";
 
 interface CombinedBuckets {
   data: Array<GetMetricBucketsResult | undefined>;

@@ -101,12 +101,24 @@ export const WALL_LINK_UNAVAILABLE_LIMIT_PER_MINUTE = 20;
 /** Systems the wall-link picker returns per page. */
 export const WALL_LINK_SYSTEM_PAGE_SIZE = 25;
 
-/** What a link shows. Only Home's wall today; dashboards may follow. */
-export const WallLinkViewSchema = z.enum(["home"]);
+/**
+ * What a link shows: Home's wall, or one dashboard. The `dashboard` view is
+ * supplied by the dashboards plugin through the triage wall-view extension
+ * point; triage itself stays ignorant of dashboards.
+ */
+export const WallLinkViewSchema = z.enum(["home", "dashboard"]);
 export type WallLinkView = z.infer<typeof WallLinkViewSchema>;
 
-/** The frozen scope: these systems, or the systems of these teams. */
+/**
+ * The frozen scope: these systems, the systems of these teams, or (view
+ * `dashboard`) one dashboard. A dashboard link reads that dashboard's layout
+ * and widget snapshots as its creator, narrowed at every read.
+ */
 export const WallLinkScopeSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("dashboard"),
+    dashboardId: z.string().min(1).max(128),
+  }),
   z.object({
     kind: z.literal("systems"),
     systemIds: z.array(z.string().min(1)).min(1).max(MAX_WALL_LINK_SCOPE_IDS),
@@ -117,6 +129,8 @@ export const WallLinkScopeSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 export type WallLinkScope = z.infer<typeof WallLinkScopeSchema>;
+/** The scopes a Home wall link may freeze (the dashboard scope has no systems). */
+export type HomeWallLinkScope = Exclude<WallLinkScope, { kind: "dashboard" }>;
 
 export const WallLinkStatusSchema = z.enum(["active", "expired", "revoked"]);
 export type WallLinkStatus = z.infer<typeof WallLinkStatusSchema>;
@@ -139,14 +153,53 @@ export const WallLinkSchema = z.object({
 });
 export type WallLink = z.infer<typeof WallLinkSchema>;
 
-export const CreateWallLinkInputSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  view: WallLinkViewSchema.default("home"),
-  scope: WallLinkScopeSchema,
-  environmentId: z.string().nullish(),
-  /** Omit for a link that lasts until it is revoked. */
-  expiresInDays: z.number().int().min(1).max(MAX_WALL_LINK_DAYS).optional(),
-});
+/**
+ * PURE: the problems of a view / scope pairing (a `dashboard` view takes a
+ * dashboard scope and no environment; a `home` view takes systems or teams).
+ * Empty when consistent. Shared by the contract refinement and the UI.
+ */
+export function wallLinkViewProblems({
+  view,
+  scope,
+  environmentId,
+}: {
+  view: WallLinkView;
+  scope: WallLinkScope;
+  environmentId?: string | null;
+}): string[] {
+  if (view === "dashboard") {
+    const problems: string[] = [];
+    if (scope.kind !== "dashboard") {
+      problems.push(
+        'A dashboard wall link needs a dashboard scope: { kind: "dashboard", dashboardId }.',
+      );
+    }
+    if (environmentId) {
+      problems.push(
+        "A dashboard wall link takes no environment: the dashboard's own queries pick theirs.",
+      );
+    }
+    return problems;
+  }
+  return scope.kind === "dashboard"
+    ? ["A Home wall link needs a systems or teams scope."]
+    : [];
+}
+
+export const CreateWallLinkInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    view: WallLinkViewSchema.default("home"),
+    scope: WallLinkScopeSchema,
+    environmentId: z.string().nullish(),
+    /** Omit for a link that lasts until it is revoked. */
+    expiresInDays: z.number().int().min(1).max(MAX_WALL_LINK_DAYS).optional(),
+  })
+  .superRefine((input, ctx) => {
+    for (const message of wallLinkViewProblems(input)) {
+      ctx.addIssue({ code: "custom", path: ["scope"], message });
+    }
+  });
 export type CreateWallLinkInput = z.infer<typeof CreateWallLinkInputSchema>;
 
 export const CreateWallLinkOutputSchema = z.object({
@@ -162,9 +215,24 @@ export const GetWallLinkSnapshotInputSchema = z.object({
   token: z.string().min(1).max(200),
 });
 
+/**
+ * A non-Home view a link resolved to (today: a dashboard). `payload` is the
+ * contributing plugin's own public-safe document; the frontend slot that
+ * renders `view` validates it against that plugin's schema.
+ */
+export const WallViewPayloadSchema = z.object({
+  view: WallLinkViewSchema,
+  title: z.string(),
+  generatedAt: z.string(),
+  payload: z.record(z.string(), z.unknown()),
+});
+export type WallViewPayload = z.infer<typeof WallViewPayloadSchema>;
+
 /** The anonymous read: the snapshot, or why there is none. */
 export const GetWallLinkSnapshotOutputSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("ok"), snapshot: WallSnapshotSchema }),
+  /** A link to a non-Home view (a dashboard). */
+  z.object({ state: z.literal("view"), view: WallViewPayloadSchema }),
   /** Unknown, revoked or expired: indistinguishable on purpose. */
   z.object({ state: z.literal("unavailable") }),
   z.object({

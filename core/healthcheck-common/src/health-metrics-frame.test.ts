@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { HealthMetricsQuerySchema } from "./dashboard-data-sources";
 import {
-  HealthMetricsQuerySchema,
   bucketValue,
   buildMetricsFrame,
   clampTargetPoints,
@@ -8,7 +8,7 @@ import {
   metricUnit,
   resolveTargetChecks,
   type MetricBucket,
-} from "./healthMetrics.logic";
+} from "./health-metrics-frame";
 
 function bucket(overrides: Partial<MetricBucket> & { hour: number }): MetricBucket {
   const { hour, ...rest } = overrides;

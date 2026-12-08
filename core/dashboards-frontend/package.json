@@ -22,6 +22,8 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/triage-common": "workspace:*",
+    "@checkstack/triage-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "@tanstack/react-query": "^5.100.14",
     "date-fns": "^4.4.0",

@@ -16,7 +16,7 @@ import {
 } from "../logic/wall.logic";
 
 /** Clock: second ticks normally, minute ticks on low-power devices. */
-const WallClock: React.FC = () => {
+export const WallClock: React.FC = () => {
   const { isLowPower } = usePerformance();
   const now = useNow({ intervalMs: isLowPower ? 60_000 : 1000 });
   return (
@@ -34,7 +34,7 @@ const WallClock: React.FC = () => {
 };
 
 /** "Updated 3s ago", or "Paused at 14:22" once fresh data stopped. */
-const WallFreshness: React.FC<{
+export const WallFreshness: React.FC<{
   lastUpdatedAt: Date | undefined;
   pausedAt: Date | null;
   incomplete: boolean;

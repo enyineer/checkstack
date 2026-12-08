@@ -5,7 +5,7 @@ import {
   defaultMetricQuery,
   describeMetricQuery,
   type MetricQuery,
-} from "./metric-data-source.logic";
+} from "@checkstack/metricstream-common";
 import { useMetricQueryData } from "./useMetricQueryData";
 
 /**

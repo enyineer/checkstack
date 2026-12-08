@@ -14,7 +14,7 @@ import {
   SloQueryModeSchema,
   objectiveLabel,
   type SloObjectivesQuery,
-} from "./sloObjectives.logic";
+} from "@checkstack/slo-common";
 
 // Radix Select disallows "" as an item value.
 const ALL_OBJECTIVES = "__all__";

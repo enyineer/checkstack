@@ -6,16 +6,18 @@
  */
 import {
   MAX_GROUP_BY_VALUES,
-  MAX_LABEL_FILTERS,
-  type BucketGrain,
   type MetricQuery,
   type MetricAggregation,
+} from "./dashboard-data-source";
+import {
+  MAX_LABEL_FILTERS,
+  type BucketGrain,
   type CounterKind,
   type GetMetricBuckets,
   type LabelFilter,
   type MetricBucketPoint,
   type MetricType,
-} from "@checkstack/metricstream-common";
+} from "./schemas";
 import type {
   DashboardUnit,
   DataFrame,
@@ -26,16 +28,6 @@ import type {
 // =============================================================================
 // QUERY SCHEMA
 // =============================================================================
-
-export {
-  METRIC_AGGREGATIONS,
-  METRIC_AGGREGATION_LABELS,
-  MAX_GROUP_BY_VALUES,
-  MetricQueryLabelFilterSchema,
-  MetricQuerySchema,
-  type MetricAggregation,
-  type MetricQuery,
-} from "@checkstack/metricstream-common";
 
 export function defaultMetricQuery(): MetricQuery {
   return {

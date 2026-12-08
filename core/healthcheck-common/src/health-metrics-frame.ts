@@ -3,24 +3,13 @@ import type {
   TimeSeries,
   TimeSeriesFrame,
 } from "@checkstack/dashboards-common";
-import type {
-  AggregatedBucketBase,
-  HealthMetric,
-  HealthMetricsQuery,
-} from "@checkstack/healthcheck-common";
+import type { HealthMetric, HealthMetricsQuery } from "./dashboard-data-sources";
+import type { AggregatedBucketBase } from "./schemas";
 
 /**
  * Pure mapping for the `healthcheck.metrics` dashboard data source:
  * `getAggregatedHistory` buckets -> one timeseries frame.
  */
-
-export {
-  HEALTH_METRICS,
-  HealthMetricSchema,
-  HealthMetricsQuerySchema,
-  type HealthMetric,
-  type HealthMetricsQuery,
-} from "@checkstack/healthcheck-common";
 
 export const HEALTH_METRIC_LABELS: Record<HealthMetric, string> = {
   latencyAvg: "Latency (avg)",

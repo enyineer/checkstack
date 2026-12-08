@@ -556,10 +556,24 @@ Not done or at risk:
   - incident `minor` maps to neutral or degraded;
   - should "Create satellite" show twice on an empty list;
   - should Home preferences be stored per user on the server (today they are per browser);
-  - dashboard wall links need a server-side widget snapshot contract;
-  - wall-link environment picker (blocked by dependency direction);
+  - (done in follow-up wave 4) dashboard wall links and the wall-link environment picker;
   - Signals "Alert when this pattern appears" (needs an alert-creation flow);
   - per-kind counts for Signals tabs.
 - A visual review of everything marked "needs a visual check" above, in light and dark, rail and docked, mobile and kiosk.
 - Release mechanics: the final `main` merge; the scaffold depends on `@checkstack/eslint-plugin@^0.1.0`, which is published by this release.
 - Older items not addressed: P5e notification split contracts; the satellite -> healthcheck back-edge; layering inversion M13; light-mode status colours.
+
+## Follow-up wave 4: dashboard wall links and the environment picker
+
+Done:
+- Dashboard wall links. Triage owns `triageWallViewExtensionPoint` (a provider per wall-link view); the dashboards plugin registers the `dashboard` provider and owns `dashboardSnapshotExtensionPoint` (a snapshot reader per data source). Panels resolve as the link's creator, re-validated on every read, bounded, cached 30 s on the shared cache. Health status, health metrics, SLO objectives and metric streams have readers.
+- The create dialog chooses Home or a dashboard (`WallLinkViewSlot`) and shows an environment picker for Home links (`WallLinkEnvironmentPickerSlot`, filled by the catalog).
+- Docs: user guide `guides/wall-links`, developer page `backend/dashboard-wall-snapshots`.
+
+Not done / risks:
+- No snapshot reader for logs and traces panels (they would need summary-only readers: raw log lines and attributes must not go to an anonymous page) and there is no incidents data source. They render the "Not available on wall screens" tile, as do all widget panels (including `dashboard.system-health`).
+- A cache hit skips the reader's own `gate` for up to 30 s, and a team-grant change that leaves the creator's rules, teams and roles unchanged is not in the cache fingerprint, so such a change shows within 30 s.
+- Revoke-on-lost-access depends on the access-check liveness probe: if the probe fails during an outage the link stays (answering `unavailable`) instead of being revoked.
+- `createWallLink` stays `ai.exclude` for both views (a link is an anonymous credential and the token is shown once), so agents list and revoke dashboard links but do not create them.
+- Needs a browser check: the create dialog (view switch, dashboard picker, environment picker), a dashboard wall on a TV-sized screen (grid, tile sizes, dark theme, the "not available" tiles), the paused/updated line.
+- The wall dashboard grid is a plain CSS grid (24 columns, 30 px rows), not react-grid-layout, so very tall widget panels do not auto-size.

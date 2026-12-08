@@ -5,6 +5,8 @@ import {
   createSlotExtension,
 } from "@checkstack/frontend-api";
 import { LayoutDashboard } from "lucide-react";
+import { WallLinkViewSlot } from "@checkstack/triage-common";
+import { WallDashboardPicker } from "./components/WallDashboardPicker";
 import { dashboardsSystemHubExtensions } from "./system-hub";
 import {
   dashboardsAccess,
@@ -81,6 +83,21 @@ export default createFrontendPlugin({
       metadata: { id: "dashboard", title: "Dashboard", order: 10 },
       load: () =>
         import("./pages/HomePage").then((m) => ({ default: m.HomePage })),
+    }),
+    // Wall links to a dashboard: the create dialog's picker and the kiosk
+    // renderer of the anonymous wall page (triage owns the slot).
+    createSlotExtension(WallLinkViewSlot, {
+      id: "dashboards.wall-link-view",
+      metadata: {
+        view: "dashboard",
+        label: "Dashboard",
+        order: 10,
+        TargetPicker: WallDashboardPicker,
+      },
+      load: () =>
+        import("./components/DashboardWallView").then((m) => ({
+          default: m.DashboardWallView,
+        })),
     }),
     // System hub: Dashboards tab.
     ...dashboardsSystemHubExtensions,

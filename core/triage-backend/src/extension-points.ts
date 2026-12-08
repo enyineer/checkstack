@@ -8,6 +8,8 @@ import type {
   TriageIssueDraft,
   TriageIssueKind,
   TriageScope,
+  WallLinkScope,
+  WallLinkView,
 } from "@checkstack/triage-common";
 
 // ─── Issue sources ───────────────────────────────────────────────────────────
@@ -224,6 +226,82 @@ export interface TriageTasksExtensionPoint {
 
 export const triageTasksExtensionPoint =
   createExtensionPoint<TriageTasksExtensionPoint>("triage.tasksExtensionPoint");
+
+// ─── Wall-link views ─────────────────────────────────────────────────────────
+
+/**
+ * The creator of a wall link as of NOW (re-resolved at every read, cached for
+ * a minute): a view provider reads on their behalf and may never exceed it.
+ */
+export interface TriageWallCreator {
+  id: string;
+  name: string;
+  roles: readonly string[];
+  accessRules: readonly string[];
+  teamIds: readonly string[];
+}
+
+/** What a non-Home view answers for one read of a link. */
+export type TriageWallViewRead =
+  | {
+      state: "ok";
+      /** Header label (defaults to the link's name). */
+      title?: string;
+      /** The view's own PUBLIC-SAFE document; its frontend slot renders it. */
+      payload: Record<string, unknown>;
+    }
+  | {
+      state: "unavailable";
+      /**
+       * The creator can no longer be served anything by this link (the target
+       * was deleted, or the creator lost access to it): revoke it for good.
+       * `false` = fail closed only (a transient problem).
+       */
+      revoke: boolean;
+    };
+
+/**
+ * A non-Home view a wall link may show (the dashboards plugin contributes
+ * `dashboard`). Triage owns the token, lifecycle, rate limits and the
+ * creator re-validation; the provider owns what the view contains and who may
+ * be shown it. Registered by the OWNING plugin; triage imports no domain
+ * package.
+ */
+export interface TriageWallViewProvider {
+  /** The wall-link `view` this provider serves, e.g. `dashboard`. */
+  view: Exclude<WallLinkView, "home">;
+  /**
+   * May `principal` freeze `scope` into a link of this view? Called at create
+   * time, after triage has checked that the principal is an interactive user.
+   * Report every problem at once.
+   */
+  authorizeCreate(args: {
+    principal: AuthUser;
+    scope: WallLinkScope;
+  }): Promise<{ ok: true } | { ok: false; problems: string[] }>;
+  /**
+   * Read the view for one fetch of a link, AS `creator`: narrowed to what the
+   * creator can still read now, bounded in size and public-safe.
+   */
+  read(args: {
+    scope: WallLinkScope;
+    creator: TriageWallCreator;
+    linkName: string;
+    now: Date;
+  }): Promise<TriageWallViewRead>;
+}
+
+export interface TriageWallViewExtensionPoint {
+  registerWallView(
+    provider: TriageWallViewProvider,
+    pluginMetadata: PluginMetadata,
+  ): void;
+}
+
+export const triageWallViewExtensionPoint =
+  createExtensionPoint<TriageWallViewExtensionPoint>(
+    "triage.wallViewExtensionPoint",
+  );
 
 // ─── Change notifier helper ──────────────────────────────────────────────────
 

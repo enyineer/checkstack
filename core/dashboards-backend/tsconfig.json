@@ -20,6 +20,9 @@
       "path": "../backend-api"
     },
     {
+      "path": "../cache-utils"
+    },
+    {
       "path": "../catalog-backend"
     },
     {
@@ -39,6 +42,9 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../triage-backend"
     }
   ]
 }

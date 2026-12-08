@@ -8,6 +8,14 @@ import { entityExtensionPoint } from "@checkstack/automation-backend";
 import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
+import { createCachedScope } from "@checkstack/cache-utils";
+import { filterCatalogIdsForCaller } from "@checkstack/catalog-common";
+import {
+  createSystemAccessResolver,
+  filterAccessibleIds,
+  triageWallViewExtensionPoint,
+  type TriageWallViewProvider,
+} from "@checkstack/triage-backend";
 import {
   dashboardsAccess,
   dashboardsAccessRules,
@@ -31,6 +39,13 @@ import { createInspectDashboardTool } from "./ai/inspect-tool";
 import { appBaseUrl } from "./ai/view-links";
 import { buildDashboardsGuidance } from "./ai/guidance";
 import { createRouter } from "./router";
+import { filterDashboardsForCaller } from "./read-access";
+import {
+  createSnapshotReaderRegistry,
+  dashboardSnapshotExtensionPoint,
+  type DashboardSnapshotReader,
+} from "./snapshots";
+import { createDashboardWallView } from "./wall-view";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -52,6 +67,37 @@ export default createBackendPlugin({
         }),
       registerWidget: (spec) => buildingBlocks.registerWidget(spec),
     });
+
+    // Server-side widget snapshot readers, contributed by the data source
+    // plugins, so a wall link to a dashboard can serve their panels.
+    const snapshotReaders = createSnapshotReaderRegistry();
+    env.registerExtensionPoint(dashboardSnapshotExtensionPoint, {
+      registerSnapshotReader: (reader) =>
+        // Erase the query type: the wall view parses each query with the
+        // data source spec's own schema before calling the reader.
+        snapshotReaders.register(reader as unknown as DashboardSnapshotReader),
+    });
+
+    // The `dashboard` view of triage's wall links. The provider is bound to
+    // the plugin's services at init (buffered registration cannot see them).
+    let wallView: TriageWallViewProvider | undefined;
+    env.getExtensionPoint(triageWallViewExtensionPoint).registerWallView(
+      {
+        view: "dashboard",
+        authorizeCreate: (args) =>
+          wallView
+            ? wallView.authorizeCreate(args)
+            : Promise.resolve({
+                ok: false as const,
+                problems: ["Dashboards are still starting. Try again in a moment."],
+              }),
+        read: (args) =>
+          wallView
+            ? wallView.read(args)
+            : Promise.resolve({ state: "unavailable" as const, revoke: false }),
+      },
+      pluginMetadata,
+    );
 
     const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
     aiToolExt.registerTool(
@@ -77,12 +123,74 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         rpc: coreServices.rpc,
         resourceResolverRegistry: coreServices.resourceResolverRegistry,
+        auth: coreServices.auth,
+        rpcClient: coreServices.rpcClient,
+        cacheManager: coreServices.cacheManager,
       },
-      init: async ({ logger, database, rpc, resourceResolverRegistry }) => {
+      init: async ({
+        logger,
+        database,
+        rpc,
+        resourceResolverRegistry,
+        auth,
+        rpcClient,
+        cacheManager,
+      }) => {
         const service = new DashboardService(
           database as SafeDatabase<typeof schema>,
         );
         rpc.registerRouter(createRouter({ service }), dashboardsContract);
+
+        const snapshotCache = createCachedScope({
+          cacheManager,
+          pluginId: pluginMetadata.pluginId,
+          onError: (op, error) =>
+            logger.warn(`[dashboards] cache ${op} failed: ${String(error)}`),
+        });
+        const accessResolver = createSystemAccessResolver(rpcClient);
+        wallView = createDashboardWallView({
+          getDashboard: ({ id }) => service.get({ id }),
+          canViewDashboard: async ({ principal, dashboard }) => {
+            const visible = await filterDashboardsForCaller({
+              user: principal,
+              auth,
+              rows: [dashboard],
+            });
+            return visible.length > 0;
+          },
+          readableSystemIds: ({ principal, ids }) =>
+            filterCatalogIdsForCaller({
+              user: principal,
+              auth,
+              kind: "system",
+              ids,
+            }),
+          accessChecksAlive: async () => {
+            await auth.getAnonymousAccessRules();
+            return true;
+          },
+          dataSourceSpec: (id) => buildingBlocks.getDataSource(id),
+          snapshotReader: (id) => snapshotReaders.get(id),
+          gate: async ({ principal, accessRule, resourceType, ids }) => {
+            const accessible = await filterAccessibleIds({
+              principal,
+              accessRule,
+              resourceType,
+              ids,
+              resolver: accessResolver,
+            });
+            return accessible.ids;
+          },
+          cache: {
+            read: ({ key, ttlMs, load }) =>
+              snapshotCache.wrap(key, load, { ttlMs }),
+          },
+          rpcClient,
+          onReaderError: ({ dataSourceId, error }) =>
+            logger.warn(
+              `[dashboards] wall snapshot reader ${dataSourceId} failed: ${String(error)}`,
+            ),
+        });
 
         // Lets the Teams admin UI render/search dashboard grants by title.
         resourceResolverRegistry.register(dashboardsResourceTypes.dashboard, {
@@ -141,3 +249,10 @@ export {
   dashboardBuildingBlocksExtensionPoint,
   type DashboardBuildingBlocksExtensionPoint,
 } from "./building-blocks";
+export {
+  dashboardSnapshotExtensionPoint,
+  type DashboardSnapshotExtensionPoint,
+  type DashboardSnapshotReadArgs,
+  type DashboardSnapshotReader,
+  type DashboardSnapshotResult,
+} from "./snapshots";
