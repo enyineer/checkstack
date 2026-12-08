@@ -1,0 +1,63 @@
+---
+title: "Settings pages"
+description: "Every page under Settings, grouped into Personal, Organization and Platform, with what each one controls and who sees it."
+---
+
+Settings collects everything you configure in Checkstack under `/settings`, in three groups. **Personal** pages change only your own account. **Organization** pages are for admins and team managers. **Platform** pages are for the people who operate the instance. You only see the pages and sections your role or team grants allow; the server still checks every change.
+
+## Find a setting
+
+- Open any settings page from the sidebar. The settings navigation lists the groups and pages; type in its search box to filter pages, sections and individual fields.
+- Press `Cmd/Ctrl+K` anywhere and type what you want to change (for example `rotate`, `dark mode` or `sync`). Settings results show the breadcrumb and open the right section directly.
+- Every section has its own address, so you can bookmark or share a deep link such as `/settings/access/roles` or `/settings/telemetry/log-streams`.
+
+On a page with several sections, the sections appear as tabs at the top; each tab changes the address.
+
+## Personal
+
+| Page | Address | What it controls |
+| --- | --- | --- |
+| Profile | `/settings/profile` | Your name, email and password, sessions and connected apps |
+| API tokens | `/settings/api-tokens` | [Personal access tokens](/checkstack/user-guide/reference/personal-access-tokens/) that act as you |
+| Notifications | `/settings/notifications` | Your delivery channels and what you are subscribed to |
+| Appearance | `/settings/appearance` | Theme (light, dark, system), density, reduced motion, and resetting dismissed tips |
+
+## Organization
+
+| Page | Address | What it controls |
+| --- | --- | --- |
+| Teams and access | `/settings/access` | Teams, users, roles and API keys (External Applications) |
+| Sign-in | `/settings/sign-in` | Sign-in strategies, self-registration and the MCP server |
+| Announcements | `/settings/announcements` | Banners shown to every signed-in user |
+| Secrets | `/settings/secrets` | Every secret with its owner team, rotation status and where it is used |
+| Integrations | `/settings/integrations` | Connections to Jira, Slack, webhooks and other providers |
+| GitOps | `/settings/gitops` | Git providers and the sync status of GitOps-managed objects |
+| Notification routing | `/settings/notification-routing` | Organization delivery channels, retention and delivery attempts |
+| Telemetry | `/settings/telemetry` | Telemetry sources and the log, metric and trace stream lists |
+
+> [!NOTE]
+> Secrets used by GitOps providers are managed on the Secrets page. Open it filtered with `/settings/secrets?usedBy=gitops`; the old GitOps **Secrets** tab redirects there.
+
+On **Secrets**, the **Used by** column shows which health checks, automations, integrations or GitOps providers reference each secret. Use the filters to show secrets that are due for rotation or unused. Deleting a secret that is still in use asks for confirmation and lists the references that will break.
+
+## Platform
+
+| Page | Address | What it controls |
+| --- | --- | --- |
+| Plugins | `/settings/plugins` | Installed plugins, installing new ones and the plugin event log |
+| Satellites | `/settings/satellites` | Remote agents that run health checks from other networks |
+| Script packages | `/settings/script-packages` | npm packages scripts may import, and the script sandbox policy |
+| Queue and cache | `/settings/queue-and-cache` | Job queue and shared cache backends with their live state |
+| Developer tools | `/settings/developer` | The REST API reference and the GitOps kind registry |
+| About | `/settings/about` | Version and build information (linked from the bottom of the Settings navigation) |
+
+## Old addresses
+
+Addresses from earlier versions keep working and redirect to the new pages, keeping the query string. For example:
+
+```text
+/auth/settings?tab=roles        -> /settings/access/roles
+/infrastructure/config?tab=cache -> /settings/queue-and-cache/cache
+/gitops/kinds                   -> /settings/developer/kind-registry
+/settings/telemetry-sources     -> /settings/telemetry
+```

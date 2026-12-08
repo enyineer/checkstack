@@ -332,9 +332,9 @@ spec:
 
 A ref that does not resolve to an existing environment fails the reconcile. Omitting the `environments` namespace (or supplying an empty list) leaves the system's current membership untouched; to detach a system from every environment, manage it from the catalog UI rather than via an empty GitOps spec.
 
-## Kind Registry Browser
+## Kind registry browser
 
-The **Kind Registry** page (accessible from the user menu) provides a live view of every registered kind on your instance, with the merged base + extension schema and an auto-generated YAML example. Use it to discover what kinds are available on your install, including those from third-party plugins.
+The **Kind registry** tab of **Settings > Platform > Developer tools** (`/settings/developer/kind-registry`) provides a live view of every registered kind on your instance, with the merged base + extension schema and an auto-generated YAML example. Use it to discover what kinds are available on your install, including those from third-party plugins.
 
 ## See also
 

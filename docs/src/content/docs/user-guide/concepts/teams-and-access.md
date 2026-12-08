@@ -30,7 +30,7 @@ Checkstack ships with these built-in roles:
 | `users` | The default authenticated user. Holds read-level access rules. |
 | `anonymous` | Logged-out users. Used for public default access rules. |
 
-You can create additional roles under **Infrastructure -> Auth -> Roles**. Roles you create are deletable and assignable. The built-in `anonymous` role is filtered out of the role-assignment UI so admins do not accidentally hand it to a person.
+You can create additional roles under **Settings -> Teams and access -> Roles**. Roles you create are deletable and assignable. The built-in `anonymous` role is filtered out of the role-assignment UI so admins do not accidentally hand it to a person.
 
 > [!TIP]
 > Pick role granularity at the team-coordinator level. "Editor", "Viewer", "On-call manager" works well. Avoid one role per individual capability; that path leads to dozens of nearly-identical roles.

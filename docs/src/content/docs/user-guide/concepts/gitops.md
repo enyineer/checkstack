@@ -153,9 +153,9 @@ A few honest trade-offs:
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Infrastructure -> GitOps -> Providers** | Connect a Git repo, set the branch and path. |
+| **Settings -> GitOps -> Providers** | Connect a Git repo, set the branch and path. |
 | **Settings -> Secrets** | Manage the secrets that `${{ secrets.NAME }}` references resolve to (platform-wide). |
-| **Infrastructure -> GitOps -> Entities** | See which resources are GitOps-managed and their last sync status. |
+| **Settings -> GitOps -> Sync status** | See which resources are GitOps-managed and their last sync status. |
 | **Sync now** button | Trigger an immediate reconciliation outside the schedule. |
 
 ## Where to go next

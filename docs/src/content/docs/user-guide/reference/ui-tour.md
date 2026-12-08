@@ -19,11 +19,11 @@ The sidebar groups pages by what you are doing:
 | **Incidents** | Incidents, Maintenance, Status pages | `/incidents`, `/maintenance`, `/status-pages` |
 | **Explore** | Dashboards | `/dashboards` |
 | **Automations** | Automations, Assistant, Assistant memory, Assistant skills | `/automations`, `/assistant` |
-| **Settings: Personal** | Profile, Notifications, Notification subscriptions | `/settings/profile`, `/settings/notifications` |
-| **Settings: Organization** | Users and access, Teams, Announcements, Secrets, Integrations, GitOps, Telemetry sources, Log / Metric / Trace streams | `/settings/...`, `/signals/...` |
-| **Settings: Platform** | Queue and cache, Plugins, Satellites, Script packages, Script sandbox, Kind registry, API and developer tools | `/settings/...` |
+| **Settings: Personal** | Profile, API tokens, Notifications, Appearance | `/settings/profile`, `/settings/api-tokens`, `/settings/notifications`, `/settings/appearance` |
+| **Settings: Organization** | Teams and access, Sign-in, Announcements, Secrets, Integrations, GitOps, Notification routing, Telemetry (sources and log, metric and trace streams) | `/settings/...` |
+| **Settings: Platform** | Plugins, Satellites, Script packages, Queue and cache, Developer tools, About | `/settings/...` |
 
-**Settings: Platform** starts collapsed; click a section heading to expand or collapse it, and Checkstack remembers your choice in this browser. Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The section holding the page you are on opens automatically. The **Docs** link at the bottom opens this user guide in a new tab, and the search box (`Cmd/Ctrl+K`) jumps to any page or command.
+**Settings: Platform** starts collapsed; click a section heading to expand or collapse it, and Checkstack remembers your choice in this browser. Every settings page also shows a settings navigation with a search box that lists each settings page you can open (see [Settings pages](/checkstack/user-guide/reference/settings/)). Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The section holding the page you are on opens automatically. The **Docs** link at the bottom opens this user guide in a new tab, and the search box (`Cmd/Ctrl+K`) jumps to any page or command.
 
 Each feature has a single entry. **Incidents** and **Maintenances** show the full management view (create, edit, resolve, bulk actions) when you are allowed to manage them, and a read-only list otherwise. **SLOs** opens the SLO dashboard, with a **Manage SLOs** link when you can manage objectives.
 
