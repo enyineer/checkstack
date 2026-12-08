@@ -163,8 +163,16 @@ function isFrontendPlugin(candidate: unknown): candidate is FrontendPlugin {
   const metadata = p.metadata as Record<string, unknown>;
   if (typeof metadata.pluginId !== "string") return false;
 
-  // Must have at least one frontend-specific property
-  return "extensions" in p || "routes" in p || "apis" in p;
+  // Must have at least one frontend-specific property. A plugin may contribute
+  // ONLY settings (e.g. the cache plugin's section on Queue and cache) or only
+  // legacy redirects, so those count too.
+  return (
+    "extensions" in p ||
+    "routes" in p ||
+    "apis" in p ||
+    "settings" in p ||
+    "redirects" in p
+  );
 }
 
 /**

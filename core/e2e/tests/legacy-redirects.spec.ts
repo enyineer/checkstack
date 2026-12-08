@@ -19,7 +19,7 @@ const NAV_TIMEOUT = 30_000;
 
 const CASES: ReadonlyArray<{ from: string; to: RegExp }> = [
   { from: "/catalog/", to: /\/systems$/ },
-  { from: "/incident/config", to: /\/incidents\/config$/ },
+  { from: "/incident/config", to: /\/incidents$/ },
   {
     from: "/auth/settings?tab=applications",
     to: /\/settings\/access\/applications$/,
@@ -28,7 +28,7 @@ const CASES: ReadonlyArray<{ from: string; to: RegExp }> = [
   { from: "/ai/chat", to: /\/assistant$/ },
   {
     from: "/infrastructure/config?tab=cache",
-    to: /\/settings\/queue-and-cache\?tab=cache$/,
+    to: /\/settings\/queue-and-cache\/cache$/,
   },
 ];
 

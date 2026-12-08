@@ -59,7 +59,7 @@ test.describe("GitOps & kind registry", () => {
     ).toBeVisible();
   });
 
-  test("providers page exposes Secrets and Sync Status tabs", async ({
+  test("providers page exposes Providers and Sync status tabs; secrets moved to Settings > Secrets", async ({
     page,
   }) => {
     await page.goto("/settings/gitops");
@@ -68,24 +68,32 @@ test.describe("GitOps & kind registry", () => {
       page.getByRole("heading", { name: "GitOps" }),
     ).toBeVisible({ timeout: 15_000 });
 
-    // The three tabs from the GitOps page.
+    // The settings shell renders one tab per section of the GitOps page.
     await expect(page.getByRole("tab", { name: "Providers" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Secrets" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Sync Status" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Sync status" })).toBeVisible();
+    // GitOps secrets are managed on Settings > Secrets now, not in a tab here.
+    await expect(page.getByRole("tab", { name: "Secrets" })).toHaveCount(0);
+
+    // The old Secrets tab URL lands on Settings > Secrets filtered to GitOps.
+    await page.goto("/gitops/secrets");
+    await expect(page).toHaveURL(/\/settings\/secrets\?usedBy=gitops$/, {
+      timeout: 15_000,
+    });
+    await expect(
+      page.getByRole("heading", { name: "Secrets", level: 2 }).first(),
+    ).toBeVisible();
   });
 
   test("kind registry page lists registered entity kinds", async ({ page }) => {
-    await page.goto("/settings/kind-registry");
+    // The kind registry is a section of Settings > Developer tools.
+    await page.goto("/settings/developer/kind-registry");
 
     await expect(
-      page.getByRole("heading", { name: "Entity Kind Registry" }),
+      page.getByRole("heading", { name: "Developer tools", level: 2 }),
     ).toBeVisible({ timeout: 15_000 });
-
     await expect(
-      page.getByText(
-        /Browse registered entity kinds, their spec schemas, and extensions/i,
-      ),
-    ).toBeVisible();
+      page.getByRole("tab", { name: "Kind registry" }),
+    ).toHaveAttribute("aria-selected", "true");
 
     // Plugins register kinds during startup, so the registry must NOT show the
     // "no entity kinds are registered" empty state, and must NOT 404. At least
@@ -105,10 +113,10 @@ test.describe("GitOps & kind registry", () => {
   });
 
   test("a kind card expands to reveal its YAML example", async ({ page }) => {
-    await page.goto("/settings/kind-registry");
+    await page.goto("/settings/developer/kind-registry");
 
     await expect(
-      page.getByRole("heading", { name: "Entity Kind Registry" }),
+      page.getByRole("heading", { name: "Developer tools", level: 2 }),
     ).toBeVisible({ timeout: 15_000 });
 
     // Expand the first kind card by clicking its description header.

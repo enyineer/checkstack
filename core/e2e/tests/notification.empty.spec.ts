@@ -85,28 +85,33 @@ test.describe("notifications & subscriptions", () => {
   }) => {
     await page.goto("/settings/notifications", { waitUntil: "load" });
 
+    // Settings > Personal > Notifications: the shell titles the page from its
+    // descriptor and shows one tab per section.
     await expect(
-      page.getByRole("heading", { name: "Notification Settings" }),
+      page.getByRole("heading", { name: "Notifications", level: 2 }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("body")).not.toContainText("Route not found");
 
-    // Channels section header (how the user is reached).
+    // The first section (how the user is reached) is active by default.
     await expect(
-      page.getByRole("heading", { name: "Your Notification Channels" }),
+      page.getByRole("tab", { name: "Your channels" }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByRole("heading", { name: "Your channels" }),
     ).toBeVisible();
 
-    // Subscriptions were moved off the settings page onto their own surface
-    // (`/settings/notifications/subscriptions`), so the settings page no longer renders
-    // the subscription-manager heading.
+    // Subscriptions are their own section (`/settings/notifications/
+    // subscriptions`), so the channels view does not render them.
     await expect(
-      page.getByRole("heading", { name: "Your Subscriptions" }),
+      page.getByRole("heading", { name: "Subscriptions" }),
     ).toHaveCount(0);
 
     // The subscription manager (what the user is reached about) + its empty
-    // state render on the dedicated subscriptions page.
-    await page.goto("/settings/notifications/subscriptions", { waitUntil: "load" });
+    // state render on the section's own deep link.
+    await page.getByRole("tab", { name: "Subscriptions" }).click();
+    await expect(page).toHaveURL(/\/settings\/notifications\/subscriptions$/);
     await expect(
-      page.getByRole("heading", { name: "Your Subscriptions" }).first(),
+      page.getByRole("heading", { name: "Subscriptions" }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("body")).not.toContainText("Route not found");
 
@@ -114,19 +119,22 @@ test.describe("notifications & subscriptions", () => {
     await expect(page.getByText("No active subscriptions")).toBeVisible();
   });
 
-  test("settings page shows admin delivery + retention sections for the admin", async ({
+  test("notification routing shows delivery, retention and attempts sections for the admin", async ({
     page,
   }) => {
-    await page.goto("/settings/notifications", { waitUntil: "load" });
+    // Organization-wide delivery channels, retention and the delivery
+    // attempts inspector live on Settings > Organization > Notification
+    // routing, not on the personal Notifications page.
+    await page.goto("/settings/notification-routing", { waitUntil: "load" });
     await expect(
-      page.getByRole("heading", { name: "Notification Settings" }),
+      page.getByRole("heading", { name: "Notification routing", level: 2 }),
     ).toBeVisible({ timeout: 15_000 });
 
-    // The admin-only divider and delivery-channel admin section render for an
-    // admin session.
-    await expect(page.getByText("Admin Settings")).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Delivery Channels" }),
+      page.getByRole("tab", { name: "Delivery channels" }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByRole("heading", { name: "Delivery channels" }),
     ).toBeVisible();
 
     // The bundled delivery strategies (Slack, Discord, SMTP, ...) are
@@ -140,18 +148,15 @@ test.describe("notifications & subscriptions", () => {
     ).toBeVisible();
     await expect(page.getByText("Disabled").first()).toBeVisible();
 
-    // The delivery-attempts inspector link is present for admins.
+    // The retention policy section.
+    await page.getByRole("tab", { name: "Retention" }).click();
     await expect(
-      page.getByRole("heading", { name: "Delivery Attempts" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Open inspector" }),
+      page.getByRole("heading", { name: "Retention" }),
     ).toBeVisible();
 
-    // The retention policy admin section renders below the inspector.
-    await expect(
-      page.getByRole("heading", { name: "Retention Policy" }),
-    ).toBeVisible();
+    // The delivery-attempts inspector is a section too; empty on a fresh DB.
+    await page.getByRole("tab", { name: "Delivery attempts" }).click();
+    await expect(page.getByText("No delivery attempts yet")).toBeVisible();
   });
 
   test("the navbar notification bell is present and links to the inbox", async ({

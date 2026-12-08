@@ -6,9 +6,10 @@ import {
 } from "@checkstack/test-utils-frontend/playwright";
 
 /**
- * The left tab-rail entry ("Queue" / "Cache"), scoped to the tab-rail nav so it
- * never collides with a same-named column-header sort button in the active
- * tab's data table (e.g. the Queue runtime table's "Queue" column).
+ * A section tab of the settings page ("Queue" / "Cache"). The section tabs are
+ * the first tablist on the page; scoping to it keeps the locator from
+ * colliding with the job-state sub-tabs or a same-named column-header sort
+ * button in the Queue runtime table.
  */
 const infraTab = (page: Page, name: string): Locator =>
   page
@@ -17,12 +18,13 @@ const infraTab = (page: Page, name: string): Locator =>
     .getByRole("tab", { name, exact: true });
 
 /**
- * Infrastructure Settings (queue / cache) E2E.
+ * Settings > Platform > Queue and cache E2E.
  *
- * The page at `/settings/queue-and-cache` is a plugin-agnostic shell that renders
- * a vertical tab bar; each tab is contributed by a plugin via the
- * `InfrastructureTabsSlot` (queue → "Queue", cache → "Cache"). The admin used
- * by the harness has every access rule, so all registered tabs are visible.
+ * The page at `/settings/queue-and-cache` is owned by the queue plugin; the
+ * cache plugin contributes the Cache section through the settings descriptors.
+ * The settings shell renders one tab per visible section ("Queue", "Cache"),
+ * each a deep link `/settings/queue-and-cache/<section>`. The admin used by the
+ * harness has every access rule, so both sections are visible.
  *
  * These tests assert the shell + tabs render, the Queue tab shows its runtime
  * status (counts + job sub-tabs) without crashing, tab switching works, and the
