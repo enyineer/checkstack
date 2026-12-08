@@ -9,13 +9,13 @@ This walkthrough mints a registration token in the UI, boots the satellite conta
 
 ## 1. Open the Satellites page
 
-From the user menu, open **Satellites**. The page lists every satellite registered on this instance, with name, region, status (online or offline), and version.
+Open **Settings > Platform > Satellites** (`/settings/satellites`). The page lists every satellite registered on this instance, with name, region, status (online or offline), and version.
 
-If this is your first satellite, the list shows an empty state explaining what satellites are and a **Create satellite** button.
+If this is your first satellite, the list shows an empty state explaining what satellites are and a **Create Satellite** button.
 
 ## 2. Create the satellite record
 
-1. Click **Create satellite**.
+1. Click **Create Satellite**.
 2. Fill in the dialog:
    - **Name** - human-readable, for example `EU West Production`.
    - **Region** - a descriptive identifier for the geographic location, for example `eu-west-1`, `us-east-2`, or `datacenter-fra`. This is free text, not an AWS region.
@@ -123,17 +123,17 @@ The status updates in real time via WebSocket signals. If the satellite drops th
 
 ## 8. Assign a health check to the satellite
 
-The point of the satellite is to run checks from its vantage point. Execution is a per-**assignment** property (a check on a specific system), NOT a property of the check template you edit under the **Health Checks** sidebar. So you pin execution from the system the check is assigned to:
+The point of the satellite is to run checks from its vantage point. Execution is a per-**assignment** property (a check on a specific system), NOT a property of the check template itself. So you pin execution on the check's assignment to the system:
 
-1. Open **Catalog** and open the system whose check you want to run from the satellite.
-2. On that system, click **Health Checks** to open its assignment editor.
-3. In the sidebar, select the assigned check, then open its **Execution** node.
+1. Open **Monitors > Health checks** (`/health-checks`) and click the check to open its editor (`/health-checks/<configId>`).
+2. In the editor's **Assignment** section, find the system the check should run from the satellite for.
+3. Open that assignment's **Execution** panel.
 4. Under **Execution Sources**, enable your new satellite in the **Assigned Satellites** list. Leave **Execute this health check on the core server** on to run from both, or turn it off to run only from the satellite (you must keep at least one source enabled).
 5. Click **Save**.
 
 Only network strategies can run remotely (HTTP, TCP, ping, DNS, and similar). A check that must run on the core server does not offer a satellite.
 
-The next run executes on the satellite. The result returns through the WebSocket and lands in the check history alongside core-executed runs. The history detail page shows which satellite produced each run.
+The next run executes on the satellite. The result returns through the WebSocket and lands in the check history alongside core-executed runs. The run's page (open a run from the system's **Checks** tab) shows which satellite produced it.
 
 ## Telemetry forwarding and scraping
 
@@ -174,7 +174,7 @@ Whichever you enable, publish the matching ports so producers inside the zone ca
 reach them, for example `-p 4318:4318` for the HTTP receivers and `-p 6514:6514`
 for syslog when you boot the container in step 6. The satellite advertises the
 capabilities it can serve (`telemetry`, `log-receivers`, `syslog`, `telemetry-pull`)
-to the core, and they appear as badges on the satellite detail page.
+to the core, and they appear as badges next to the satellite in the list.
 
 > [!NOTE]
 > Pull execution needs no port published: the satellite polls the target outbound

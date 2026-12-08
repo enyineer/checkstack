@@ -7,7 +7,7 @@ This page walks you from "I didn't get a notification" to a concrete fix. Notifi
 
 ## Step 1: confirm a notification was attempted
 
-The platform records every dispatch attempt in the **Delivery Attempts** page (Notifications -> Delivery Attempts in the sidebar) and, for integration providers, in **Delivery Logs** (Integrations -> Delivery Logs).
+The platform records every dispatch attempt on the **Delivery attempts** page (**Settings > Organization > Notification routing > Delivery attempts**, `/settings/notification-routing/attempts`). Integration actions run from automations, so their results are on the automation's run (**Automations > Runs**, `/automations/runs`).
 
 What to look for:
 
@@ -25,7 +25,7 @@ What to look for:
 
 A user only receives a notification if they (or their team) are subscribed to the event source.
 
-1. Open **Settings -> Notification settings**.
+1. Open **Settings > Personal > Notifications** (`/settings/notifications`, or **Notification preferences** in the account menu).
 2. Confirm the target type you expect (email, Slack, ...) is enabled and the address/channel is correct.
 3. Confirm a subscription exists for the source: a system, system group, or an event type that covers the failing check.
 
@@ -66,7 +66,7 @@ An incident with `suppressNotifications = true` silences downstream alerts for i
 
 1. Open **Incidents** and filter by status `open`.
 2. Look for an incident whose affected systems include the one you expected an alert about.
-3. If the incident exists and is silencing, either resolve it or toggle off `suppressNotifications` on the incident detail page.
+3. If the incident exists and is silencing, either resolve it or toggle off `suppressNotifications` on the incident's page (`/incidents/<id>`).
 
 For the full silencing contract (which read sites honour it and which don't) see [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 

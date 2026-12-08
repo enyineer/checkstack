@@ -5,24 +5,24 @@ description: "Walk through creating your first system, attaching an HTTP health 
 
 This walkthrough takes you from a fresh Checkstack install to a running HTTP health check returning live data. The HTTP strategy is the easiest to demo because it only needs a URL, but every other strategy follows the same flow.
 
-## 1. Open the dashboard
+## 1. Sign in
 
 Sign in to Checkstack as a user with the `catalog.systems.manage` and `healthcheck.configuration.manage` access rules. Both rules are included in the built-in administrator role.
 
-The first thing you see is the dashboard. Use the main sidebar to navigate; the guide below references its menu entries by name.
+You land on [Home](/checkstack/user-guide/concepts/home/), which lists what needs attention right now. On a fresh install it is empty. The sidebar on the left has six areas (**Home**, **Systems**, **Monitors**, **Incidents**, **Explore**, **Automations**) and **Settings** at the bottom; this guide uses **Systems** and **Monitors**. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/) for a tour.
 
 ## 2. Create a system
 
 A system is the unit of organisation in Checkstack: it groups one or more health checks, tracks an overall health status, and is the thing notifications and incidents reference. Read [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) for the full mental model.
 
-1. Open the **Catalog** page from the sidebar.
-2. Click **Create System**.
+1. Open **Systems** in the sidebar (`/systems`).
+2. Click **Add system** in the page header (or **Add your first system** on an empty install). The **Create System** dialog opens.
 3. Fill in the form:
    - **Name** - for example `Payments API`.
    - **Description** - optional, one or two sentences describing what the system does.
-4. Click **Create**.
+4. Click **Create System**.
 
-The new system appears in the catalog with status `unknown`. It stays in `unknown` until the first health check returns a result.
+The new system appears in the Systems table with the status **No data**. It stays there until the first health check returns a result.
 
 > [!TIP]
 > Need prod **and** staging? Do not clone the system. Attach
@@ -32,13 +32,13 @@ The new system appears in the catalog with status `unknown`. It stays in `unknow
 
 ## 3. Start the health check wizard
 
-1. Open the **Health Checks** page from the sidebar.
-2. Click **Create Check** in the top-right corner.
+1. Open **Monitors > Health checks** in the sidebar (`/health-checks`).
+2. Click **Create check** in the page header. The address changes to `/health-checks/new`.
 
 You land on the Strategy Picker, a grid of every strategy installed on this instance grouped by category (Network, HTTP, Database, Script, and so on). Hover any card to see its description; use the search box if the list is long.
 
 > [!TIP]
-> The strategies in the picker come from installed plugins. If you do not see a strategy you need, install the corresponding plugin from the [Plugin Manager](/checkstack/user-guide/guides/install-a-plugin/) and refresh.
+> The strategies in the picker come from installed plugins. If you do not see a strategy you need, install the corresponding plugin from **Settings > Platform > Plugins** (see [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/)) and refresh.
 
 ## 4. Pick the HTTP strategy
 
@@ -115,9 +115,9 @@ Click **Save** in the top-right corner. The editor validates the config, persist
 
 The first execution kicks off within a few seconds:
 
-1. Open the **Catalog** and click into the `Payments API` system.
-2. The system detail page shows the new health check with status `running` briefly, then `healthy` or `unhealthy` once the first run completes.
-3. Click the check name to see the run history, a latency chart, and per-collector charts.
+1. Open **Systems** and click the `Payments API` system. Its page opens at `/systems/<id>`.
+2. Open the **Checks** tab (`/systems/<id>/checks`). It lists the new health check, which shows a result once the first run completes. The tab's count turns red ("1/1") while the check fails.
+3. Click the check name to see the run history, a latency chart, and per-collector charts (`/systems/<id>/health-checks/<configId>`).
 
 If the result is unhealthy, the detail panel surfaces the error message returned by the collector (HTTP status, timeout, connection refused, and so on).
 

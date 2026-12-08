@@ -200,7 +200,7 @@ without a chunk fetch (e.g. a login page on the unauthenticated critical path).
 Register UI to inject into extension slots. Provide exactly one of:
 
 - `component` - an eagerly-bundled component. Use for LIGHT, always-on
-  contributions (navbar items, user-menu links, badges) where code-splitting
+  contributions (top bar items, user-menu links, badges) where code-splitting
   would just add a load flash.
 - `load` - a lazy loader (same shape as a route's `load`). Use for HEAVY or
   page-scoped contributions (dashboards, editors, chart panels); the framework
@@ -536,13 +536,15 @@ extensions: [
 
 ```typescript
 import { DropdownMenuItem } from "@checkstack/ui";
+import { resolveRoute } from "@checkstack/common";
+import { myFeatureRoutes } from "@checkstack/myfeature-common";
 import { Link } from "react-router";
 
 export const MyUserMenuItems = () => {
   return (
     <>
       <DropdownMenuItem asChild>
-        <Link to="/items/config">Item Settings</Link>
+        <Link to={resolveRoute(myFeatureRoutes.routes.home)}>My features</Link>
       </DropdownMenuItem>
     </>
   );
@@ -553,16 +555,24 @@ export const MyUserMenuItems = () => {
 
 ### Navigation
 
+Never hard-code a path. Resolve it from the route definition in your common package, so a moved route moves every link with it (old paths redirect through the route's `legacy` list):
+
 ```typescript
 import { Link, useNavigate } from "react-router";
+import { resolveRoute } from "@checkstack/common";
+import { myFeatureRoutes } from "@checkstack/myfeature-common";
 
 // Using Link
-<Link to="/items/123">View Item</Link>
+<Link to={resolveRoute(myFeatureRoutes.routes.detail, { id: item.id })}>
+  View item
+</Link>
 
 // Using navigate
 const navigate = useNavigate();
-navigate("/items/123");
+navigate(resolveRoute(myFeatureRoutes.routes.detail, { id: item.id }));
 ```
+
+Each route in `createRoutes` declares where it sits in the app with `ia` (a sidebar node, a parent route, or an exemption). See [Information architecture](/checkstack/developer-guide/frontend/information-architecture/) and [Frontend routing](/checkstack/developer-guide/frontend/routing/).
 
 ### Route Parameters
 
@@ -1056,6 +1066,7 @@ Check that:
 1. Routes are registered in plugin `routes` array
 2. Route definitions use `route:` with RouteDefinition from common
 3. Element is a valid React component
+4. Every route spec declares `ia` and mounts where it may: run `bun run check:ia`
 
 ### Access Errors
 

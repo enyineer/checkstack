@@ -131,12 +131,12 @@ Silencing checks happen before subscriber resolution; if a system is silenced, t
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Bell icon** (top nav) | Read in-app notifications, dismiss, jump to subjects. |
-| **Notification settings** (profile menu) | Configure external strategies (Slack token, SMTP password, ...). |
-| **Notification subscriptions** | Subscribe to systems, groups, and event families. |
-| **Catalog page -> bell** | Subscribe directly from the browse page: a bell on each group header covers every system in the group, and a bell on each system row subscribes to that one system (showing when it is already inherited from a group). |
-| **System detail page -> Subscribe** | Subscribe to all notification families for one system in one click. |
-| **Settings -> Notification routing -> Delivery attempts** | Admin view of every external delivery attempt. |
+| **Bell icon** (top bar) | Read in-app notifications, dismiss, jump to subjects. |
+| **Settings > Personal > Notifications** (`/settings/notifications`, or **Notification preferences** in the account menu) | Link your delivery channels (Slack, email, ...) and manage what you are subscribed to. |
+| **Settings > Personal > Notifications > Subscriptions** (`/settings/notifications/subscriptions`) | Subscribe to systems, groups, and event families. |
+| **Systems page, Grouped view -> bell** | Subscribe directly from the Systems page (`/systems?view=grouped`): a bell on each group header covers every system in the group, and a bell on each system row subscribes to that one system (showing when it is already inherited from a group). |
+| **System page -> Settings tab -> Notifications** | Subscribe to all notification families for one system in one click. |
+| **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) | Admin view of every external delivery attempt. |
 
 ## Where to go next
 

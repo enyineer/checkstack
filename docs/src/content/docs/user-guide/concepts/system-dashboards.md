@@ -7,7 +7,7 @@ A system dashboard is a grid of panels that charts everything Checkstack knows a
 
 ## Dashboards, panels and queries
 
-- A **dashboard** belongs to one system, or is **global** and spans systems. Open the **Dashboards** page in the sidebar to see every dashboard you can view, grouped by system with global dashboards first, or use the **Dashboards** card on a system's page.
+- A **dashboard** belongs to one system, or is **global** and spans systems. Open **Explore > Dashboards** (`/dashboards`) to see every dashboard you can view, grouped by system with global dashboards first, or use the **Dashboards** tab on a system's page (`/systems/<id>/dashboards`).
 - A **panel** is one tile on the 24-column grid. It has a title, an optional description, a **visualization** (how it draws) and one or more **queries** (what it draws).
 - A **query** asks one **data source** for data. Each query has a letter (`A`, `B`, ...), an optional **legend** override (`{{name}}` inserts the original series name), and can be hidden without deleting it.
 

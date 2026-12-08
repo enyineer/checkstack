@@ -38,13 +38,13 @@ Everyone else, including anonymous visitors and users who only view the catalog,
 
 ## Managing environments
 
-You can manage environments from the catalog config page, or declaratively with [GitOps](/checkstack/user-guide/concepts/gitops/).
+You can manage environments on **Systems > Environments** (`/systems/environments`), or declaratively with [GitOps](/checkstack/user-guide/concepts/gitops/).
 
-In the UI, open **Catalog management**, use the **Environments** panel to create, edit, and delete environments and their custom fields, and set which environments a system belongs to from the **Systems** tab (the per-row environment chips) or by attaching systems from the **Environments** panel.
+In the UI, open **Systems > Environments** to create, edit, and delete environments and their custom fields, and to attach systems to an environment. You can also set which environments a system belongs to from the Systems page in **Configure** mode (`/systems?configure=1`), with the per-row environment chips.
 
 Everyone still **sees** every environment (they are a shared browse facet), but **creating, editing, and deleting** them is team-scoped: you need the global environment-manage rule, an environment create-capability grant, or - because a system creator may also create environments - a System create-capability grant. New environments are owned by your team, and you can only edit or delete the ones your team owns. Attaching a system to an environment is authorized by managing the **system**, so you can attach any environment, including one another team owns. For an environment you cannot edit (or one managed by GitOps), the row offers a read-only **View fields** action that lists its key/value pairs, so you can check which `{{ environment.<key> }}` values your checks will resolve to before you attach it. See [Who can read custom fields](#who-can-read-custom-fields). See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/).
 
-Each row on the **Catalog -> Environments** manage page carries an **owned by \<team\>** badge showing which team may edit or delete it, and a team admin can re-assign an environment to another team with the per-row **Scope to team** action (the same control systems have). Selecting the checkbox on rows you manage reveals a bulk bar to **scope to team**, **attach a system to**, or **delete** many environments at once.
+Each row on the **Systems > Environments** page carries an **owned by \<team\>** badge showing which team may edit or delete it, and a team admin can re-assign an environment to another team with the per-row **Scope to team** action (the same control systems have). Selecting the checkbox on rows you manage reveals a bulk bar to **scope to team**, **attach a system to**, or **delete** many environments at once.
 
 With GitOps, declare an environment with the `Environment` kind and attach systems with the `System.environments` extension:
 
@@ -70,6 +70,17 @@ spec:
 ```
 
 See the [GitOps kinds reference](/checkstack/user-guide/reference/gitops-kinds/) for the full `Environment` kind and `System.environments` extension.
+
+## The environment picker
+
+The **Environment** picker in the top bar limits pages that understand environments to one environment, for example Home and a system's page and tabs. **All environments** removes the filter. The choice is part of the URL (`?env=<id>`, or `?env=all`), so a shared link opens with the same environment, and it follows you to the next page that uses the picker.
+
+Without a choice in the URL, the picker starts on your own default environment, else on the organization's default. Pick an environment and click **Make this my default** to save your own. The organization default is set through the `catalog.setDefaultEnvironment` tool (from the assistant, an MCP client or the API); there is no settings page for it.
+
+```text
+/systems?env=all
+/systems/<system-id>/checks?env=<environment-id>
+```
 
 ## Per-environment fan-out
 

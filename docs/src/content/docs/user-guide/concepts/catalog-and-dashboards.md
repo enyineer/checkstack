@@ -7,7 +7,7 @@ The **catalog** is your inventory of what to monitor, and the **dashboard** is t
 
 ## The catalog in one paragraph
 
-The catalog holds your **systems** (the logical services you monitor), the **groups** that organise them, and the **dependencies** between them. A system is a logical unit, not a host or a pod: a database, an API, a worker, a third-party endpoint. Systems carry contacts and links so responders know who owns a service and where its runbook is, and dependencies record which systems rely on which. The catalog browse page lists everything by group with health rollups; [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) covers all of that in depth.
+The catalog holds your **systems** (the logical services you monitor), the **groups** that organise them, and the **dependencies** between them. A system is a logical unit, not a host or a pod: a database, an API, a worker, a third-party endpoint. Systems carry contacts and links so responders know who owns a service and where its runbook is, and dependencies record which systems rely on which. The **Systems** page (`/systems`) lists every system worst first, as a table or grouped with health rollups; [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) covers all of that in depth.
 
 ## The dashboard
 
@@ -56,7 +56,7 @@ When you ask the chat assistant "what is wrong?" or "what needs attention?", it 
 
 ## Planned maintenances on the dashboard
 
-Per-system signals are about what needs attention *now*, so a scheduled (future) maintenance is not a signal - the system isn't broken yet. But you still need to see that planned work is coming, so the dashboard also renders a "Planned maintenances" section: the soonest scheduled [maintenance](/checkstack/user-guide/concepts/maintenances/) windows (not yet started), each linking into its detail page. It renders nothing when there is nothing upcoming, so the dashboard stays calm. In-progress windows are surfaced separately as per-system signals; this section is the forward-looking companion. See [Maintenances](/checkstack/user-guide/concepts/maintenances/) for the full lifecycle.
+Per-system signals are about what needs attention *now*, so a scheduled (future) maintenance is not a signal - the system isn't broken yet. But you still need to see that planned work is coming, so the dashboard also offers an **Upcoming maintenance** widget: the soonest scheduled [maintenance](/checkstack/user-guide/concepts/maintenances/) windows (not yet started), each linking into its detail page. It renders nothing when there is nothing upcoming. In-progress windows are surfaced separately as per-system signals; this widget is the forward-looking companion. See [Maintenances](/checkstack/user-guide/concepts/maintenances/) for the full lifecycle.
 
 ## Where to go next
 

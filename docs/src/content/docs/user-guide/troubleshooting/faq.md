@@ -82,14 +82,14 @@ For generation, rotation, and the contract guarantees see [Secret encryption](/c
 From the UI:
 
 1. Sign in as the admin.
-2. Open **Settings -> Profile**.
-3. Use the **Change password** action and supply the old + new password.
+2. Open **Settings > Personal > Profile** and its **Password** tab (`/settings/profile/password`).
+3. Use the **Change password** form and supply the old + new password.
 
 For a forgotten admin password where you're the only admin: if you have the credential auth strategy enabled, use **Forgot password** on the login page; the reset link is dispatched through your configured notification strategy. If you can't get the reset email out (no notification plugin yet), you'll need to reset the user record directly in Postgres - the user table is `auth_user`, the credential rows are in `auth_account`. Restart the container after editing so cached sessions are dropped.
 
 ## How do I disable a compromised user?
 
-1. Open **Settings -> Authentication -> Users**.
+1. Open **Settings > Organization > Teams and access > Users** (`/settings/access/users`).
 2. Find the user and use the **Delete user** action. Deleting removes their access rules everywhere and invalidates their sessions.
 
 If you only want to lock them out temporarily without losing their team memberships, remove them from every team they belong to (in the Teams tab). They keep the row but lose all access.

@@ -107,9 +107,39 @@ A quick post-flight check:
 
 1. **Hit `/.checkstack/ready`.** It should return 200. If it returns 503 for more than a few minutes, see [Installation troubleshooting](/checkstack/user-guide/troubleshooting/).
 2. **Log in.** Open `BASE_URL` and confirm the UI loads. New features from the release notes should be visible.
-3. **Verify health checks still run.** Open a system detail page and confirm the latest run timestamp is recent.
-4. **Verify external delivery still works.** Send a test notification or check the integrations delivery log for recent success entries.
+3. **Verify health checks still run.** Open a system's **Checks** tab (`/systems/<id>/checks`) and confirm the latest run timestamp is recent.
+4. **Verify external delivery still works.** Send a test notification, or check **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) for recent successful entries.
 5. **Watch the logs for an hour.** Some misconfigurations only surface under traffic.
+
+## Upgrading to the redesigned navigation
+
+The release that introduces the redesigned navigation moves most pages to a new place and a new address. Nothing is lost and no data changes; only where you find things changes:
+
+- The sidebar has six areas (**Home**, **Systems**, **Monitors**, **Incidents**, **Explore**, **Automations**) and **Settings** at the bottom, split into **Personal**, **Organization** and **Platform**.
+- The landing page is **Home**, a triage list of what needs attention. The old dashboard is Home's **Dashboard** view.
+- Every old URL redirects to its new address and keeps its query string. Bookmarks, links in stored notifications and emails, and links from other tools keep working. You do not need to change anything for them.
+- Public status pages, public dashboards, sign-in pages and the REST API keep their addresses.
+
+The most common moves:
+
+```text
+Dashboard           /                       ->  Home                                   /
+Catalog             /catalog                ->  Systems                                /systems
+Catalog management  /catalog/config         ->  Systems, Configure mode                /systems?configure=1
+System detail       /catalog/system/<id>    ->  System page                            /systems/<id>
+Dependency map      /dependency/map         ->  Systems > Dependency map               /systems/map
+Health checks       /healthcheck/config     ->  Monitors > Health checks               /health-checks
+SLOs                /slo                    ->  Monitors > SLOs                        /slos
+Incidents           /incident               ->  Incidents                              /incidents
+Status pages        /statuspage             ->  Incidents > Status pages               /status-pages
+Log streams         /logstream              ->  Settings > Organization > Telemetry    /settings/telemetry/log-streams
+AI chat             /ai/chat                ->  Assistant                              /assistant
+Auth settings       /auth/settings          ->  Settings > Teams and access, Sign-in   /settings/access
+Plugin manager      /pluginmanager          ->  Settings > Platform > Plugins          /settings/plugins
+Infrastructure      /infrastructure/config  ->  Settings > Platform > Queue and cache  /settings/queue-and-cache
+```
+
+The full list is on [Navigation changes](/checkstack/user-guide/reference/navigation-changes/), and [Glossary](/checkstack/user-guide/reference/glossary/) lists the name each object has now. If you link to Checkstack pages from runbooks or wikis, update those links at your own pace; the redirects stay in place.
 
 ## Rolling back
 

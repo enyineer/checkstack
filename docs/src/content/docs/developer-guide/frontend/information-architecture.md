@@ -11,11 +11,11 @@ Level-1 nodes are the places a user goes to do something. Each has a landing URL
 
 | Node (`IaNodes.*`) | Label | Landing | What lives there |
 |--------------------|-------|---------|------------------|
-| `home` | Home | `/` | The dashboard |
-| `systems` | Systems | `/systems` | The catalog, system detail, dependency map |
-| `monitors` | Monitors | `/monitors` | Health checks, SLOs |
+| `home` | Home | `/` | The triage list (`HomeViewSlot` views, e.g. the Dashboard view at `/?view=dashboard`) |
+| `systems` | Systems | `/systems` | The Systems table, the system page and its tabs, dependency map, groups, environments |
+| `monitors` | Monitors | `/monitors` | Health checks, SLOs, anomalies |
 | `incidents` | Incidents | `/incidents` | Incidents, maintenance, status pages |
-| `explore` | Explore | `/explore` | Dashboards (signal exploration later) |
+| `explore` | Explore | `/explore` | Dashboards, the Signals explorer and stream detail pages |
 | `automations` | Automations | `/automations` | Automations, the assistant, its memory and skills |
 | `settings` | Settings | `/settings` | Everything configured rather than operated |
 
@@ -24,24 +24,24 @@ Settings has three sections, chosen by audience:
 | Node | Section | Audience |
 |------|---------|----------|
 | `settings.personal` | Personal | You (profile, API tokens, notifications, appearance) |
-| `settings.organization` | Organization | Managers (teams and access, sign-in, announcements, secrets, integrations, GitOps, notification routing, telemetry) |
-| `settings.platform` | Platform | Admins (queue and cache, plugins, satellites, script packages, developer tools, about) |
+| `settings.organization` | Organization | Managers (teams and access, sign-in, announcements, notification routing, secrets, integrations, GitOps, telemetry, wall links) |
+| `settings.platform` | Platform | Admins (queue and cache, plugins, satellites, script packages, developer tools, findability) |
 
 Each settings page is also described by a settings descriptor that drives the settings navigation, search and agent tools; see [Settings descriptors](/checkstack/developer-guide/frontend/settings/).
 
-> [!NOTE]
-> `/monitors` and `/explore` exist as IA nodes so pages can be placed under them; their landing pages arrive with the new app shell.
+`/monitors`, `/explore` and `/settings` are landing pages rendered by the app shell: they list the child pages the caller can open, with counts from `IaLandingStatSlot` (see [App shell](/checkstack/developer-guide/frontend/app-shell/)). `/settings/about` hangs off `settings` directly and is unlisted; the account menu links to it.
 
 ## URL rules
 
 - **Flat nouns.** Top-level URLs are plural nouns a user would say: `/systems`, `/health-checks`, `/slos`, `/incidents`, `/status-pages`, `/automations`. Detail pages append an id (`/incidents/:incidentId`), and per-system views nest under the system (`/systems/:systemId/health-checks/:configurationId`).
 - **Settings under `/settings/<page>`.** Configuration pages live at `/settings/<page>` regardless of which plugin owns them (`/settings/secrets`, `/settings/integrations`, `/settings/plugins`).
 - **The assistant** lives at `/assistant`.
+- **Stream detail pages** live under the Signals explorer (`/signals/logs/streams/:streamId`), while the stream lists that configure them are settings pages (`/settings/telemetry/log-streams`).
 - **Public and sign-in pages** keep their own URLs (`/statuspage/view/...`, `/auth/login`) and are exempt from the IA.
 
 ## Reserved mounts
 
-`RESERVED_MOUNTS` maps each reserved noun to the core plugins allowed to mount routes under it. The first plugin listed owns the noun; the others contribute nested pages (for example `incident` serves `/systems/:systemId/incidents`).
+`RESERVED_MOUNTS` maps each reserved noun to the core plugins allowed to mount routes under it. The first plugin listed owns the noun; the others contribute nested pages (for example `healthcheck` serves `/systems/:systemId/health-checks/:configurationId`, and the stream plugins serve their detail pages under `/signals`).
 
 ```ts
 export const RESERVED_MOUNTS: Readonly<Record<string, readonly string[]>> = {
@@ -65,5 +65,7 @@ These rules are also in `.claude/rules/ia-placement.md`:
 3. Labels are sentence-case glossary names. The same thing has the same name in the sidebar, breadcrumbs and page title.
 4. A feature has one listed entry. Management is a mode of the landing page, not a second entry.
 5. Old URLs get a `legacy` entry (or a function redirect) when a path changes; never delete a path without a redirect.
+
+The user-facing names are collected in the [Glossary](/checkstack/user-guide/reference/glossary/), and the old-to-new URL map users see is [Navigation changes](/checkstack/user-guide/reference/navigation-changes/). When you add a `legacy` entry, add the row to `scripts/ia-redirect-table.test.ts` and, for a user-visible page, to that map. Pages read the shared environment and time range through [Global scope](/checkstack/developer-guide/frontend/global-scope/).
 
 `bun run check:ia` audits all of this on every PR.

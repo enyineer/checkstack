@@ -26,7 +26,7 @@ For OpenLDAP, create an entry like `cn=checkstack,ou=services,dc=example,dc=com`
 
 ## 3. Open the Checkstack auth settings
 
-Sign in to Checkstack as an administrator. From the user menu, open **Settings -> Authentication -> Strategies** and select the **LDAP** strategy.
+Sign in to Checkstack as an administrator. Open **Settings > Organization > Sign-in > Sign-in strategies** (`/settings/sign-in/strategies`) and select the **LDAP** strategy.
 
 ## 4. Fill in the connection settings
 

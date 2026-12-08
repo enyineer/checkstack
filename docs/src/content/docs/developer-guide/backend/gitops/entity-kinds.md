@@ -369,7 +369,7 @@ reconcile: async ({ entity, context }) => {
 
 ## Kind Registry Browser
 
-The **Kind Registry** page (accessible from the user menu) provides a live view of all registered kinds, their base spec schemas, extensions, and auto-generated YAML examples. This is useful for:
+The **Kind registry** page (**Settings > Platform > Developer tools > Kind registry**, `/settings/developer/kind-registry`) provides a live view of all registered kinds, their base spec schemas, extensions, and auto-generated YAML examples. This is useful for:
 
 - Discovering what entity kinds are available
 - Understanding the full spec schema (base + extensions)

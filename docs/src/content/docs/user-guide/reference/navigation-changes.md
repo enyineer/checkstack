@@ -1,0 +1,163 @@
+---
+title: "Navigation changes"
+description: "Where every page moved in the redesigned navigation: old sidebar groups and old URLs mapped to their new place and address."
+---
+
+The redesigned navigation gives every page one place in a fixed tree and a short, plural address such as `/systems` or `/health-checks`. This page maps the old sidebar groups and the old URLs to where the pages live now. Every old URL still works: it redirects to the new address and keeps its query string, so bookmarks, links in old notifications and emails, and links in other tools keep working.
+
+## The new sidebar
+
+The sidebar has six areas and **Settings** at the bottom. Settings has three sections, by audience.
+
+| Area | Pages |
+| --- | --- |
+| **Home** | What needs attention right now (triage), with a Dashboard view |
+| **Systems** | Systems, Dependency map, Groups, Environments |
+| **Monitors** | Health checks, SLOs, Anomalies |
+| **Incidents** | Incidents, Maintenance, Status pages |
+| **Explore** | Dashboards, Signals |
+| **Automations** | Automations, Assistant memory, Assistant skills |
+| **Settings > Personal** | Profile, Notifications, API tokens, Appearance |
+| **Settings > Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry, Wall links |
+| **Settings > Platform** | Queue and cache, Plugins, Satellites, Script packages, Developer tools, Findability |
+
+The assistant is not a sidebar entry: open it from the top bar (`Ctrl+J` / `Cmd+J`) or go to `/assistant`. **About** is in the account menu and at `/settings/about`. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/) for the top bar, Starred and Recent.
+
+## Old sidebar groups
+
+| Old group or entry | Where it is now |
+| --- | --- |
+| Dashboard (home page) | **Home**. The old overview is Home's **Dashboard** view (`/?view=dashboard`) |
+| Catalog | **Systems** |
+| Catalog management, "Manage systems" | **Systems**, **Configure** mode (`/systems?configure=1`) |
+| Monitoring: Health checks, SLOs | **Monitors** |
+| Monitoring: Dependency map | **Systems > Dependency map** |
+| Response: Incidents, Maintenances, Status pages | **Incidents** |
+| Telemetry: Log streams, Metric streams, Trace streams, Sources | Searching: **Explore > Signals**. Stream setup: **Settings > Organization > Telemetry** |
+| Automation and AI: Automations, AI chat, Memories, Skills | **Automations**; the chat is the Assistant panel |
+| Configuration, Auth settings, Teams | **Settings > Organization > Teams and access** and **Sign-in** |
+| Platform and Developer pages (Plugins, Satellites, Script packages, Infrastructure, API docs) | **Settings > Platform** |
+| User menu: Profile, Notification settings, Theme | **Settings > Personal** (the account menu links to them) |
+
+## Systems
+
+```text
+/catalog                                                     ->  /systems
+/catalog/config, /systems/config                             ->  /systems?configure=1
+/catalog/config?tab=groups                                   ->  /systems/groups
+/catalog/config?tab=environments                             ->  /systems/environments
+/catalog/config?action=create                                ->  /systems?configure=1&action=create
+/catalog/system/<id>, /dependency/system/<id>                ->  /systems/<id>
+/incident/system/<id>/incidents                              ->  /systems/<id>/incidents
+/maintenance/system/<id>/history, /systems/<id>/maintenance  ->  /systems/<id>/incidents?kind=maintenance
+/dependency/map                                              ->  /systems/map
+```
+
+The old system detail page is now the system page with tabs (Overview, Checks, SLOs, Incidents, Anomalies, Signals, Dependencies, Dashboards, Settings). See [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/#the-system-page).
+
+## Monitors
+
+```text
+/healthcheck/config                                 ->  /health-checks
+/healthcheck/config/create                          ->  /health-checks/new
+/healthcheck/config/<configId>/edit                 ->  /health-checks/<configId>
+/healthcheck/history                                ->  /health-checks/runs
+/healthcheck/history/<systemId>/<configId>          ->  /systems/<systemId>/health-checks/<configId>
+/healthcheck/history/<systemId>/<configId>/<runId>  ->  /systems/<systemId>/health-checks/<configId>/runs/<runId>
+/slo, /slo/config, /slos/config                     ->  /slos
+/slo/<id>, /slo/config/<id>                         ->  /slos/<id>
+```
+
+**Anomalies** (`/anomalies`) is new: one list of every detected anomaly, plus the detection rules.
+
+## Incidents
+
+```text
+/incident, /incident/config, /incidents/config  ->  /incidents
+/incident/<id>                                  ->  /incidents/<id>
+/maintenance/config                             ->  /maintenance
+/statuspage                                     ->  /status-pages
+/statuspage/<id>                                ->  /status-pages/<id>
+```
+
+Published status pages keep their public addresses (`/statuspage/view/<slug>` and custom domains).
+
+## Explore
+
+```text
+/logstream/<streamId>     ->  /signals/logs/streams/<streamId>
+/metricstream/<streamId>  ->  /signals/metrics/streams/<streamId>
+/tracestream/<streamId>   ->  /signals/traces/streams/<streamId>
+```
+
+**Signals** (`/signals`) is new: one explorer that searches logs, metrics and traces across every stream you can read. See [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/). Dashboards keep their addresses (`/dashboards`, `/dashboards/<id>`, and the public `/dashboards/public/<id>`).
+
+## Automations
+
+```text
+/automation                        ->  /automations
+/automation/new, /automations/new  ->  /automations/templates
+/automation/new/blank              ->  /automations/new/blank
+/automation/playground             ->  /automations/playground
+/automation/<id>                   ->  /automations/<id>
+/automation/<id>/runs              ->  /automations/<id>/runs
+/automation/<id>/runs/<runId>      ->  /automations/<id>/runs/<runId>
+/ai/chat                           ->  /assistant
+/ai/memories                       ->  /automations/assistant/memory
+/ai/skills                         ->  /automations/assistant/skills
+```
+
+## Settings
+
+```text
+/auth/profile                                               ->  /settings/profile
+/auth/change-password                                       ->  /settings/profile/password
+/notification                                               ->  /notifications (your inbox)
+/notification/settings                                      ->  /settings/notifications
+/notification/subscriptions                                 ->  /settings/notifications/subscriptions
+/notification/delivery-attempts                             ->  /settings/notification-routing/attempts
+/auth/settings                                              ->  /settings/access
+/auth/settings?tab=users (also roles, applications, teams)  ->  /settings/access/users (and so on)
+/auth/settings?tab=strategies (also registration, mcp)      ->  /settings/sign-in/strategies (and so on)
+/auth/teams                                                 ->  /settings/access/teams
+/announcement/manage                                        ->  /settings/announcements
+/secrets                                                    ->  /settings/secrets
+/integration                                                ->  /settings/integrations
+/integration/connections/<providerId>                       ->  /settings/integrations/<providerId>
+/gitops                                                     ->  /settings/gitops
+/gitops/providers                                           ->  /settings/gitops/providers
+/gitops/status                                              ->  /settings/gitops/status
+/gitops/secrets                                             ->  /settings/secrets?usedBy=gitops
+/gitops/kinds, /settings/kind-registry                      ->  /settings/developer/kind-registry
+/telemetry/sources, /settings/telemetry-sources             ->  /settings/telemetry
+/logstream                                                  ->  /settings/telemetry/log-streams
+/metricstream                                               ->  /settings/telemetry/metric-streams
+/tracestream                                                ->  /settings/telemetry/trace-streams
+/pluginmanager                                              ->  /settings/plugins
+/pluginmanager/install                                      ->  /settings/plugins/install
+/pluginmanager/events                                       ->  /settings/plugins/events
+/satellite                                                  ->  /settings/satellites
+/script-packages                                            ->  /settings/script-packages
+/script-packages/sandbox                                    ->  /settings/script-packages/sandbox
+/infrastructure/config                                      ->  /settings/queue-and-cache
+/infrastructure/config?tab=cache                            ->  /settings/queue-and-cache/cache
+/api-docs                                                   ->  /settings/developer
+/about                                                      ->  /settings/about
+```
+
+See [Settings pages](/checkstack/user-guide/reference/settings/) for what each page controls.
+
+## What did not move
+
+- Sign-in pages (`/auth/login`, `/auth/register`, `/auth/forgot-password`, `/auth/reset-password`) keep their addresses, so emailed reset links still work.
+- Public status pages and public dashboards keep their addresses.
+- The REST API (`/rest/...`) and the RPC endpoints are unchanged; only app page addresses moved.
+
+## Find a page quickly
+
+Press `Ctrl+K` / `Cmd+K` anywhere and type what you are looking for, an old name included: "catalog" finds Systems, "infrastructure" finds Queue and cache. Settings pages also have a search box in the settings navigation.
+
+```text
+Ctrl+K  ->  "catalog"         ->  Systems
+Ctrl+K  ->  "infrastructure"  ->  Settings > Platform > Queue and cache
+```

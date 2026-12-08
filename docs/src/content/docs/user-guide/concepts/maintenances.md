@@ -62,7 +62,7 @@ Notifications about the maintenance itself (started, ending soon, completed) are
 
 Maintenances **do not pause** the underlying health checks. The probes still run; the results still flow into history; the platform's evaluator still sees the failures. What changes is the notification fan-out: the platform consults active maintenances before firing health-state-change notifications.
 
-If you want to actually stop a check from running during a maintenance (because the work involves the check target being unreachable in a way that would pollute history), pause the check assignment directly from the system detail page. That is a separate setting from maintenances and is not driven by maintenance status.
+If you want to actually stop a check from running during a maintenance (because the work involves the check target being unreachable in a way that would pollute history), pause the check assignment from the health check editor's **Assignment** section (open it from the system's **Checks** tab). That is a separate setting from maintenances and is not driven by maintenance status.
 
 ## Maintenances vs incidents
 
@@ -84,20 +84,20 @@ The two can coexist. If a planned maintenance turns into an actual outage that e
 
 Attach the catalog systems the maintenance affects. This drives:
 
-- Discoverability from the system detail page (anyone looking at a system sees upcoming and active maintenances).
+- Discoverability from the system page: the system's **Incidents** tab lists its maintenance windows, and an active window shows in the status banner (**Open maintenance**).
 - The scope of notification suppression while the maintenance is `in_progress`.
 
 ## Where maintenances surface
 
 A maintenance is visible from several places depending on its status:
 
-- **The dashboard** shows a "Planned maintenances" section listing the soonest scheduled (not-yet-started) maintenance windows (up to a small cap, soonest first). Each row deep-links into the maintenance's detail page. The section renders nothing when there is no upcoming work, so the dashboard stays calm. In-progress windows are surfaced separately as per-system signals in the "System health" overview; this section is the forward-looking companion.
-- **The system detail page** shows upcoming and active maintenances for that system.
-- **The Maintenances list** (main nav) shows every window, past and future, with status filtering.
+- **Home's Dashboard view** can show the **Upcoming maintenance** widget, listing the soonest scheduled (not-yet-started) maintenance windows (up to a small cap, soonest first). Each row deep-links into the maintenance's detail page. The widget renders nothing when there is no upcoming work. In-progress windows show on Home's triage list instead, and a window on your systems that starts within a day appears under **Your tasks** on Home.
+- **The system page** lists upcoming and active maintenances on its **Incidents** tab (`/systems/<id>/incidents?kind=maintenance`).
+- **Incidents > Maintenance** (`/maintenance`) shows every window, past and future, with status filtering.
 
 ## Hotlinks
 
-Standard hotlink slots, identical to incidents: free-form URL labels for change tickets, runbooks, chat threads, or anything else worth attaching. The maintenance detail page has a **Links** section for managing them; each change saves immediately.
+Standard hotlink slots, identical to incidents: free-form URL labels for change tickets, runbooks, chat threads, or anything else worth attaching. The maintenance page has a **Links** section for managing them; each change saves immediately.
 
 ## Maintenances and integrations
 
@@ -123,11 +123,11 @@ qualified (already completed/cancelled, deleted, or not yours to manage).
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Dashboard** | See the soonest upcoming (scheduled) maintenances at a glance. |
+| **Home** | Active windows on the system cards, and windows starting within a day under **Your tasks**. The Dashboard view's **Upcoming maintenance** widget lists the soonest scheduled ones. |
 | **Maintenance** (`/maintenance`) | One list for everyone: status, title, systems and the window with its length. Filter by status, show completed windows, or add `?system=<id>` to list one system's windows. If you may manage maintenance you also get **Create maintenance**, the row actions and the checkboxes for mass complete / mass delete. The old `/maintenance/config` URL redirects here. |
 | **Create maintenance** | Create one. Pick the time window, attach systems, decide on suppression. |
-| **Maintenance detail** | Complete, post updates, manage hotlinks, and restrict team access - all self-persisting. Use the edit dialog for the deferred-save fields (title, schedule, affected systems). |
-| **System detail** | See the upcoming and active maintenances for this system. |
+| **Maintenance page** (`/maintenance/<id>`) | Complete, post updates, manage hotlinks, and restrict team access - all self-persisting. Use the edit dialog for the deferred-save fields (title, schedule, affected systems). |
+| **System page, Incidents tab** | See the upcoming and active maintenances for this system. **Schedule maintenance** in the system's header menu creates one with the system preselected. |
 
 ## Where to go next
 

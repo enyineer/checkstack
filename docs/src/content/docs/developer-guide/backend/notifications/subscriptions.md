@@ -239,7 +239,7 @@ env.getExtensionPoint(notificationResourceAccessExtensionPoint)
 ## Frontend
 
 The frontend renders no per-spec rows in plugin code. Every host
-surface - system detail page, the catalog browse page (both the group
+surface - the system page's Settings tab, the Systems page's grouped view (both the group
 header and each system row), dashboard group cards, future SLO pages
  - mounts a single component:
 

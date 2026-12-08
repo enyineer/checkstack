@@ -625,7 +625,7 @@ The automation editor's bridge
   the selected `connectionId`, passing the live form values as `context`.
 
 Operators create the connections the picker lists under
-**Integrations** in the user menu.
+**Settings > Organization > Integrations** (`/settings/integrations`).
 
 ### Dependency Tracking
 

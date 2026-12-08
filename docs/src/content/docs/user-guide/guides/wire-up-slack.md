@@ -28,8 +28,8 @@ In Slack, mint an incoming webhook for the channel that should receive notificat
 
 Each user configures their own webhook from their notification settings:
 
-1. Click your avatar in the top-right corner and open **Notification settings**.
-2. In the **Channels** section, find **Slack** and click **Configure**.
+1. Open the account menu (your avatar at the right of the top bar) and click **Notification preferences**. This opens **Settings > Personal > Notifications** (`/settings/notifications`).
+2. On the **Your channels** tab, find **Slack** and click **Configure**.
 3. Paste the webhook URL into the **Slack Incoming Webhook URL** field.
 4. Click **Save**.
 
@@ -39,8 +39,8 @@ Checkstack validates that the URL is well-formed and stores it encrypted at rest
 
 A configured channel is dormant until you subscribe it to something:
 
-1. Open the system you want notifications for from the **Catalog**.
-2. Click **Subscribe** in the system header.
+1. Open the system you want notifications for from **Systems**.
+2. Switch to its **Settings** tab (`/systems/<id>/settings`) and click **Subscribe** in the **Notifications** section.
 3. Pick **Slack** as the channel.
 4. Choose what to receive:
    - **Status changes** - notify when the system flips between healthy, degraded, or unhealthy.
@@ -60,8 +60,8 @@ Trigger a low-stakes notification to verify the wiring before you rely on it:
 
 If nothing arrives:
 
-- Re-open **Notification settings** and confirm the webhook URL is correct.
-- Open the **Delivery log** (from the user menu) and look for a row matching the test attempt. The log records every dispatch, including failures with the response body Slack returned.
+- Re-open **Settings > Personal > Notifications** and confirm the webhook URL is correct.
+- Ask an admin to open **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) and look for a row matching the test attempt. The log records every dispatch, including failures with the response body Slack returned.
 - Confirm the Slack app is still installed in your workspace and the webhook has not been revoked.
 
 ## 6. Tune the noise level

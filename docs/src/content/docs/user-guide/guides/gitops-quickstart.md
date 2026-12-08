@@ -104,7 +104,7 @@ After the sync, the log shows a new entry for `payments-api`:
 - **Provenance** - the file path and commit SHA the entity was reconciled from.
 - **Status** - `applied` if the reconcile succeeded.
 
-Open the **Catalog** page. The `Payments API` system appears in the list, with a small GitOps badge next to its name indicating it is managed declaratively.
+Open **Systems** (`/systems`). The `Payments API` system appears in the list, with a small GitOps badge next to its name indicating it is managed declaratively.
 
 ## 8. Try an update
 

@@ -7,8 +7,8 @@ Every way your Checkstack account is signed in is listed in one place: browser s
 
 ## Review your own sessions
 
-1. Open your **Profile** (click your avatar, then **Profile**).
-2. Scroll to **Sessions & connected apps**.
+1. Open your profile: click your avatar at the right of the top bar, then **Profile** (`/settings/profile`).
+2. Open the **Sessions and connected apps** tab (`/settings/profile/sessions`).
 
 The card shows two groups:
 
@@ -34,7 +34,7 @@ Click **Sign out of all other sessions** and confirm. This signs out every other
 
 You need `auth.users.manage` (part of the admin role).
 
-1. Open **Settings -> Authentication -> Users & Roles**.
+1. Open **Settings > Organization > Teams and access > Users** (`/settings/access/users`).
 2. Click the sessions icon in the user's row.
 3. Revoke single entries, or click **Sign out everywhere** to end every browser session and connected app of that user.
 
@@ -42,7 +42,7 @@ Signing a user out does not lock them out: they can sign in again unless you als
 
 ## Remove an OAuth client for everyone (admins)
 
-You need `auth.strategies.manage`. Open **Settings -> Authentication -> MCP Server**. The **Connected clients** table lists every registered client with the number of users connected through it and when it was last used. Deleting a client signs it out for every user and removes its registration; it has to register again to reconnect.
+You need `auth.strategies.manage`. Open **Settings > Organization > Sign-in > MCP server** (`/settings/sign-in/mcp`). The **Connected clients** table lists every registered client with the number of users connected through it and when it was last used. Deleting a client signs it out for every user and removes its registration; it has to register again to reconnect.
 
 ## Example: revoke over the REST API
 

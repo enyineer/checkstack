@@ -50,7 +50,7 @@ Finish the wizard. Open the **Sign On** tab and either:
 
 ## 3. Open the Checkstack auth settings
 
-Sign in to Checkstack as an administrator. From the user menu, open **Settings -> Authentication -> Strategies** and select the **SAML 2.0** strategy.
+Sign in to Checkstack as an administrator. Open **Settings > Organization > Sign-in > Sign-in strategies** (`/settings/sign-in/strategies`) and select the **SAML 2.0** strategy.
 
 ## 4. Fill in the IdP configuration
 

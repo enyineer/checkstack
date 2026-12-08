@@ -39,7 +39,7 @@ that is fixed - there is now exactly one writer and one provider.
 
 ### Admin settings UI
 
-An administrator edits the global policy at **Settings -> Script Sandbox**
+An administrator edits the global policy at **Settings > Platform > Script packages > Sandbox**
 (`/settings/script-packages/sandbox`). The page exposes every layer: `enabled`,
 `onUnavailable` (degrade / fail), network mode (deny / allowlist / unrestricted)
 with the allow list and the link-local/metadata block, filesystem mode,
@@ -430,7 +430,7 @@ example in [`deploy/k8s/checkstack-sandbox.yaml`](https://github.com/enyineer/ch
 ### Option 2: Native dev with the degrade policy (fast iteration)
 
 For a fast native `bun dev` loop on macOS / Windows, set the global Script
-Sandbox policy to `degrade` in **Admin -> Settings -> Script Sandbox** (or via
+Sandbox policy to `degrade` in **Settings > Platform > Script packages > Sandbox** (or via
 the `setSandboxPolicy` RPC). Scripts then run with the portable subset
 (wall-clock timeout + output truncation, NO OS isolation). This is fine for your
 own development scripts but is NOT a security boundary, so leave the production

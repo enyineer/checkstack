@@ -28,7 +28,7 @@ The flip side of a target is the downtime it allows. A 99.9% target over 30 days
 
 ## Status
 
-At any moment an objective is in one of these states, which surface as a signal on the [dashboard](/checkstack/user-guide/concepts/catalog-and-dashboards/):
+At any moment an objective is in one of these states, which surface as a signal on [Home](/checkstack/user-guide/concepts/home/):
 
 | Status | Meaning |
 |--------|---------|
@@ -44,7 +44,7 @@ A system is often down only because something it depends on is down. Counting th
 - **Strict** (default): count all downtime, whoever caused it. Use this for a user-facing promise where the cause does not matter.
 - **Self-only**: exclude downtime caused by an unhealthy upstream [dependency](/checkstack/user-guide/concepts/systems-and-groups/). The outage is still recorded and attributed, but it does not consume this system's budget.
 
-You can also exclude specific upstream systems explicitly. The objective's detail page shows the attribution breakdown, so you can see exactly which minutes were charged to the system itself versus an upstream.
+You can also exclude specific upstream systems explicitly. The objective's page shows the attribution breakdown, so you can see exactly which minutes were charged to the system itself versus an upstream.
 
 > [!NOTE]
 > Attribution is decided as outages happen, and can split mid-outage: if an upstream goes down partway through a self-caused outage, the remaining minutes are re-attributed to the upstream.
@@ -72,16 +72,17 @@ you can tell them apart in the downtime history.
 
 ## Notifications and history
 
-- A breaching or recovering objective broadcasts a signal that surfaces on the dashboard and feeds the assistant's "what is wrong?" view.
+- A breaching or recovering objective broadcasts a signal that surfaces on [Home](/checkstack/user-guide/concepts/home/) and feeds the assistant's "what is wrong?" view.
 - A periodic **digest** summarises objectives across all systems (how many are breaching, at risk, and healthy, plus the best and worst performers) through your configured [notification](/checkstack/user-guide/concepts/notifications/) channels.
-- Each objective's detail page keeps a trend chart from daily snapshots, a downtime timeline, the attribution breakdown, and streaks, so you can see reliability over time, not just right now.
+- Each objective's page keeps a trend chart from daily snapshots, a downtime timeline, the attribution breakdown, and streaks, so you can see reliability over time, not just right now.
 
 ## Managing SLOs
 
 | Where to go | What you do there |
 |-------------|-------------------|
 | **Monitors > SLOs** (`/slos`) | One table of every objective: status, system, target, error budget left and burn rate, worst first. **Create SLO** and the row actions (edit, delete) appear when you hold the SLO manage permission or manage the system through a team. Add `?system=<id>` to the URL to list one system's objectives. |
-| **An objective's detail page** | Drill into one objective: trend, downtime timeline, attribution, streaks. |
+| **An objective's page** (`/slos/<id>`) | Drill into one objective: trend, downtime timeline, attribution, streaks. |
+| **System page, SLOs tab** (`/systems/<id>/slos`) | The system's objectives and their error budgets. **Add SLO** in the system's header menu creates one for the system. |
 
 The **Monitors** landing page shows how many SLOs are breaching. The old management URL, `/slos/config`, redirects to `/slos`.
 

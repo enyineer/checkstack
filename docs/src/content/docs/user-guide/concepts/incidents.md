@@ -19,7 +19,7 @@ Each incident has:
 - Optional **hotlinks** (Jira ticket, runbook, chat thread, ...).
 - A **suppress notifications** toggle, covered below.
 
-Incidents live under **Incidents** in the main nav, with a list view, a detail view, and an editor.
+Incidents live under **Incidents** in the sidebar (`/incidents`), with a list view, a page per incident (`/incidents/<id>`), and an editor.
 
 ## Incidents are manual
 
@@ -64,7 +64,7 @@ Every status change is recorded as a status update on the timeline. You can also
 
 Attach the catalog systems the incident covers. This drives two things:
 
-- It makes the incident discoverable from the system detail page; anyone looking at a system can see active incidents touching it.
+- It makes the incident discoverable from the system page: the system's **Incidents** tab lists it, and while it is open the status banner at the top of the system page links to it (**Open INC-208**).
 - It scopes notification silencing (covered next).
 
 You can attach systems when opening the incident or any time after.
@@ -138,7 +138,7 @@ Severity is a label, not an automation. The platform does not change behaviour b
 
 ## Hotlinks
 
-The incident detail page has a **Links** section for free-form URL hotlinks. Common uses:
+The incident's page has a **Links** section for free-form URL hotlinks. Common uses:
 
 - The Jira or Linear ticket tracking remediation work.
 - The chat thread where responders are coordinating.
@@ -180,8 +180,9 @@ qualified (already resolved, deleted, or not yours to manage).
 |-------------|-------------------|
 | **Incidents** (`/incidents`) | One list for everyone: severity, title, status, systems and start time. Filter by status or severity, show resolved incidents, or add `?system=<id>` to list one system's incidents. If you may manage incidents (globally, or through a team that manages the incident or its system) you also get **Report incident**, the row actions and the checkboxes for mass resolve / mass delete. The old `/incidents/config` URL redirects here. |
 | **Report incident** | Create a new incident. Set title, description, severity, attach systems, optionally override system health. |
-| **Incident detail** | Post updates, change status, manage hotlinks, and restrict team access - all self-persisting. Use the edit dialog for the deferred-save fields (title, severity, affected systems, health override). |
-| **System detail** | See the active incidents currently touching this system. |
+| **Incident page** (`/incidents/<id>`) | Post updates, change status, manage hotlinks, and restrict team access - all self-persisting. Use the edit dialog for the deferred-save fields (title, severity, affected systems, health override). |
+| **System page, Incidents tab** (`/systems/<id>/incidents`) | Every incident reported against this system, with its maintenance windows in the same tab. **Declare incident** in the system's header menu opens the create dialog with the system preselected. |
+| **Home** | Open incidents show up as rows on the affected system's card, with the incident as the card's main action. |
 
 The **Incidents** entry in the sidebar shows how many incidents are open.
 
