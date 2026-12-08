@@ -1,0 +1,61 @@
+import { automationHooks } from "@checkstack/automation-backend";
+import { gitopsHooks } from "@checkstack/gitops-backend";
+import { statusPageHooks } from "@checkstack/status-page-backend";
+import { systemHubChangeHook } from "./extension-point";
+import { GITOPS_SYSTEM_KIND, PLATFORM_SOURCE_IDS } from "./platform-sources";
+import type { RegisteredSystemHubContributor } from "./registry";
+
+/**
+ * Change feeds of the PLATFORM sources the hub reads itself (status pages,
+ * automation runs, GitOps syncs). These platforms define their own hooks and
+ * know nothing about systems or the hub (platform never imports domain), so
+ * catalog adapts them here into the same shape a domain contributor declares.
+ * `subscribeSystemHubChangeHooks` then re-emits
+ * `catalog.system.situation_changed` for the systems each event names.
+ */
+export function createPlatformChangeContributors(): RegisteredSystemHubContributor[] {
+  return [
+    {
+      pluginId: "status-page",
+      contributor: {
+        sourceId: PLATFORM_SOURCE_IDS.statusPages,
+        access: { kind: "system" },
+        changeHooks: [
+          systemHubChangeHook({
+            hook: statusPageHooks.systemReferencesChanged,
+            systemIds: (payload) => payload.systemIds,
+          }),
+        ],
+      },
+    },
+    {
+      pluginId: "automation",
+      contributor: {
+        sourceId: PLATFORM_SOURCE_IDS.automations,
+        access: { kind: "system" },
+        changeHooks: [
+          systemHubChangeHook({
+            hook: automationHooks.runChanged,
+            // System-scoped runs use the system id as their context key.
+            systemIds: (payload) => [payload.contextKey],
+          }),
+        ],
+      },
+    },
+    {
+      pluginId: "gitops",
+      contributor: {
+        sourceId: PLATFORM_SOURCE_IDS.gitops,
+        access: { kind: "system" },
+        changeHooks: [
+          systemHubChangeHook({
+            hook: gitopsHooks.syncEventRecorded,
+            // Only the System kind has a hub; other kinds change nothing here.
+            systemIds: (payload) =>
+              payload.kind === GITOPS_SYSTEM_KIND ? [payload.entityId] : [],
+          }),
+        ],
+      },
+    },
+  ];
+}

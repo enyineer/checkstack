@@ -10,6 +10,7 @@ import type { TriageIssueDraft } from "@checkstack/triage-common";
 import {
   filterAccessibleIds,
   type SystemAccessResolver,
+  type TriageChangeNotifier,
   type TriageIssueSource,
   type TriageTaskDraft,
   type TriageTaskSource,
@@ -122,16 +123,20 @@ export function deriveAutomationTriageDrafts({
  * The automation triage source: recently failed runs whose trigger carried a
  * `systemId`. Read from the durable runs table (identical on every pod);
  * triage gates it on `automation.read` per AUTOMATION id. Change detection is
- * TTL-bound (15 s): dispatched runs do not broadcast a signal.
+ * announced by the run store when a run finishes (the 15 s cache TTL bounds the rest).
  */
 export function createAutomationTriageSource({
   reader,
+  notifier,
   now = () => new Date(),
 }: {
   reader: AutomationRunReader;
+  /** Told by the run store when a run finishes, so Home refreshes at once. */
+  notifier?: Pick<TriageChangeNotifier, "subscribe">;
   now?: () => Date;
 }): TriageIssueSource {
   return {
+    subscribe: notifier ? (listener) => notifier.subscribe(listener) : undefined,
     sourceId: AUTOMATION_TRIAGE_SOURCE_ID,
     kind: "automation",
     accessRule: automationAccess.read,

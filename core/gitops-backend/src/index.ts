@@ -23,6 +23,8 @@ import type {
 import { createEntityKindRegistry } from "./kind-registry";
 import { createGitOpsRouter } from "./router";
 import { setupSyncWorker } from "./sync/sync-worker";
+import { bindSyncEventListener } from "./sync/provenance-events";
+import { gitopsHooks } from "./hooks";
 import {
   secretResolverRef,
   secretAdminRef,
@@ -164,7 +166,14 @@ export default createBackendPlugin({
         database,
         queueManager,
         secretResolver,
+        emitHook,
       }) => {
+        // Tell subscribers (the system hub) when a sync-history event lands.
+        bindSyncEventListener((event) => {
+          void emitHook(gitopsHooks.syncEventRecorded, event).catch((error) => {
+            logger.warn(`gitops sync event hook failed: ${String(error)}`);
+          });
+        });
         const registeredKinds = kindRegistry.getKinds();
         logger.debug(
           `🔄 GitOps: ${registeredKinds.length} entity kinds registered: ${registeredKinds.map((k) => k.kind).join(", ")}`,
@@ -192,6 +201,8 @@ export default createBackendPlugin({
     });
   },
 });
+
+export { gitopsHooks } from "./hooks";
 
 // Re-export types for consumer plugins
 export type {

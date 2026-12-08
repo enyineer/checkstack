@@ -39,6 +39,7 @@ import type {
 import { resolveSubscribableSystems } from "./scoped-systems";
 import {
   buildSystemReferenceIndex,
+  changedSystemIds,
   selectSystemReferences,
   type SystemReferenceCache,
   type SystemReferencePage,
@@ -135,6 +136,15 @@ export interface StatusPageServiceDeps {
    * invalidates it. Optional so unit tests can omit it (then uncached).
    */
   systemRefsCache?: SystemReferenceCache;
+  /**
+   * Called after a page write with the systems the page showed before or shows
+   * now (the system hub refreshes exactly those). A failure is logged and never
+   * fails the write. Needs `systemRefsCache`.
+   */
+  onSystemReferencesChanged?: (args: {
+    pageId: string;
+    systemIds: string[];
+  }) => Promise<void>;
 }
 
 export class StatusPageService {
@@ -196,7 +206,7 @@ export class StatusPageService {
             : null,
       })
       .returning();
-    await this.invalidateSystemReferences();
+    await this.invalidateSystemReferences(row.id);
     return rowToPage(row);
   }
 
@@ -244,7 +254,7 @@ export class StatusPageService {
       .set(set)
       .where(eq(statusPages.id, input.id))
       .returning();
-    await this.invalidateSystemReferences();
+    await this.invalidateSystemReferences(input.id);
     return rowToPage(row);
   }
 
@@ -292,7 +302,7 @@ export class StatusPageService {
       .set({ publishedLayout: row.draftLayout, publishedAt: now, updatedAt: now })
       .where(eq(statusPages.id, input.id))
       .returning();
-    await this.invalidateSystemReferences();
+    await this.invalidateSystemReferences(input.id);
     return { page: rowToPage(updated), exposed: bound };
   }
 
@@ -303,7 +313,7 @@ export class StatusPageService {
       .set({ publishedLayout: null, publishedAt: null, updatedAt: new Date() })
       .where(eq(statusPages.id, id))
       .returning();
-    await this.invalidateSystemReferences();
+    await this.invalidateSystemReferences(id);
     return rowToPage(row);
   }
 
@@ -458,7 +468,7 @@ export class StatusPageService {
       .delete(statusPages)
       .where(eq(statusPages.id, id))
       .returning({ id: statusPages.id });
-    await this.invalidateSystemReferences();
+    await this.invalidateSystemReferences(id);
     return deleted.length > 0;
   }
 
@@ -489,8 +499,33 @@ export class StatusPageService {
   }
 
   /** Drop the cached system-references index after any page write. */
-  private async invalidateSystemReferences(): Promise<void> {
-    await this.deps.systemRefsCache?.invalidate();
+  private async invalidateSystemReferences(pageId: string): Promise<void> {
+    const { systemRefsCache, onSystemReferencesChanged } = this.deps;
+    if (!systemRefsCache) return;
+    if (!onSystemReferencesChanged) {
+      await systemRefsCache.invalidate();
+      return;
+    }
+    try {
+      // The cached index still holds the page's OLD systems until it is
+      // invalidated; the reload afterwards holds the NEW ones.
+      const before = await systemRefsCache.wrapIndex(() =>
+        this.loadSystemReferenceIndex(),
+      );
+      await systemRefsCache.invalidate();
+      const after = await systemRefsCache.wrapIndex(() =>
+        this.loadSystemReferenceIndex(),
+      );
+      const systemIds = changedSystemIds({ before, after, pageId });
+      if (systemIds.length > 0) {
+        await onSystemReferencesChanged({ pageId, systemIds });
+      }
+    } catch (error) {
+      this.deps.logger.warn(
+        `status-page: could not announce system reference change for ${pageId}: ${extractErrorMessage(error)}`,
+      );
+      await systemRefsCache.invalidate();
+    }
   }
 
   /**

@@ -17,6 +17,7 @@ import { createTriageStatusSource } from "./system-hub/platform-sources";
 import { resolveSystemEnvironmentNames } from "./system-hub/environment-names";
 import { createCallerPlatformClients } from "./system-hub/caller-clients";
 import { subscribeSystemHubChangeHooks } from "./system-hub/change-hooks";
+import { createPlatformChangeContributors } from "./system-hub/platform-changes";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
@@ -134,6 +135,11 @@ export {
   type SystemHubStatusPart,
   type SystemSituationPart,
 } from "./system-hub/extension-point";
+export {
+  situationRelay,
+  withSystemSituationRelay,
+  type SituationRelay,
+} from "./system-hub/signal-relay";
 
 // Re-export the reactive catalog entity kind ids so cross-plugin consumers
 // (incident, dependency, slo) can subscribe via onEntityChanged (§10.4).
@@ -740,7 +746,12 @@ export default createBackendPlugin({
         // Re-emit `catalog.system.situation_changed` for every hub source's
         // change hooks, so open system pages refresh their hub reads.
         subscribeSystemHubChangeHooks({
-          contributors: systemHubRegistry.list(),
+          contributors: [
+            ...systemHubRegistry.list(),
+            // Status pages, automation runs and GitOps syncs: platform hooks
+            // adapted to the same shape (see platform-changes.ts).
+            ...createPlatformChangeContributors(),
+          ],
           onHook,
           signalService,
           logger,

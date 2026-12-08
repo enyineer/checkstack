@@ -54,7 +54,9 @@ function capturingDb(captured: Captured) {
           captured.updates.push(v);
           return {
             where() {
-              return Promise.resolve();
+              return Object.assign(Promise.resolve(), {
+                returning: () => Promise.resolve([{ contextKey: null }]),
+              });
             },
           };
         },

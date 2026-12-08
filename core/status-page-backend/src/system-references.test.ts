@@ -5,7 +5,9 @@ import type { CacheManager, CacheProvider } from "@checkstack/cache-api";
 import type { StatusPageLayout } from "@checkstack/status-page-common";
 import {
   buildSystemReferenceIndex,
+  changedSystemIds,
   createSystemReferenceCache,
+  type SystemReferencePage,
   effectiveReferenceLayout,
   selectSystemReferences,
   SYSTEM_REFERENCE_INDEX_KEY,
@@ -301,5 +303,146 @@ describe("StatusPageService invalidates the index on page writes", () => {
     await service.unpublish("p1");
     await service.remove("p1");
     expect(cache.invalidations).toBe(3);
+  });
+});
+
+describe("changedSystemIds", () => {
+  const page = (id: string, systems: string[]): SystemReferencePage => ({
+    id,
+    name: id,
+    slug: id,
+    published: true,
+    components: [
+      {
+        widgetType: "test.systems",
+        systems: systems.map((s) => ({ id: s, label: s })),
+      },
+    ],
+  });
+
+  test("unions the systems before and after for the written page only", () => {
+    expect(
+      changedSystemIds({
+        before: [page("p1", ["a", "b"]), page("p2", ["z"])],
+        after: [page("p1", ["b", "c"]), page("p2", ["y"])],
+        pageId: "p1",
+      }),
+    ).toEqual(["a", "b", "c"]);
+  });
+
+  test("a deleted page still reports the systems it showed", () => {
+    expect(
+      changedSystemIds({
+        before: [page("p1", ["a"])],
+        after: [],
+        pageId: "p1",
+      }),
+    ).toEqual(["a"]);
+  });
+
+  test("a page that shows no system reports nothing", () => {
+    expect(changedSystemIds({ before: [], after: [], pageId: "p1" })).toEqual([]);
+  });
+});
+
+describe("StatusPageService announces system reference changes", () => {
+  const row = {
+    id: "p1",
+    slug: "s",
+    title: "T",
+    visibility: "public",
+    theme: {},
+    draftLayout: [],
+    publishedLayout: null,
+    publishedAt: null,
+    publishedEnvironmentIds: null,
+    customDomain: null,
+    customDomainVerifiedAt: null,
+    emailSubscriptionsEnabled: false,
+    emailSubscribersHourlyQuota: null,
+    emailVerificationRequired: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  function writeDb(): SafeDatabase<typeof schema> {
+    const chain: Record<string, unknown> = {};
+    for (const name of ["from", "where", "set", "values"]) {
+      chain[name] = () => chain;
+    }
+    chain.limit = () => Promise.resolve([row]);
+    chain.returning = () => Promise.resolve([row]);
+    chain.then = (resolve: (v: unknown[]) => void) => resolve([]);
+    return {
+      select: () => chain,
+      insert: () => chain,
+      update: () => chain,
+      delete: () => chain,
+    } as unknown as SafeDatabase<typeof schema>;
+  }
+  const pageIndex = (systems: string[]): SystemReferencePage[] => [
+    {
+      id: "p1",
+      name: "T",
+      slug: "s",
+      published: false,
+      components: [
+        {
+          widgetType: "test.systems",
+          systems: systems.map((id) => ({ id, label: id })),
+        },
+      ],
+    },
+  ];
+
+  function build({
+    indexes,
+    announce,
+    warnings,
+  }: {
+    indexes: SystemReferencePage[][];
+    announce: (args: { pageId: string; systemIds: string[] }) => Promise<void>;
+    warnings: string[];
+  }) {
+    let call = 0;
+    const cache: SystemReferenceCache = {
+      wrapIndex: async () => indexes[Math.min(call++, indexes.length - 1)]!,
+      invalidate: async () => {},
+    };
+    return new StatusPageService({
+      db: writeDb(),
+      registry: registryOf([]),
+      rpcClient: { forPlugin: () => ({}) as never } as RpcClient,
+      logger: { warn: (m: string) => warnings.push(m) } as unknown as Logger,
+      txtResolver: async () => [],
+      primaryHost: null,
+      systemRefsCache: cache,
+      onSystemReferencesChanged: announce,
+    });
+  }
+
+  test("announces the union of the old and the new systems", async () => {
+    const announced: Array<{ pageId: string; systemIds: string[] }> = [];
+    const service = build({
+      indexes: [pageIndex(["a"]), pageIndex(["b"])],
+      announce: async (change) => {
+        announced.push(change);
+      },
+      warnings: [],
+    });
+    await service.update({ id: "p1", title: "New" });
+    expect(announced).toEqual([{ pageId: "p1", systemIds: ["a", "b"] }]);
+  });
+
+  test("a failing announcement is logged and never fails the write", async () => {
+    const warnings: string[] = [];
+    const service = build({
+      indexes: [pageIndex(["a"])],
+      announce: async () => {
+        throw new Error("bus down");
+      },
+      warnings,
+    });
+    await service.unpublish("p1");
+    expect(warnings[0]).toContain("bus down");
   });
 });

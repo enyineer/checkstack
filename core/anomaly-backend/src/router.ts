@@ -10,11 +10,27 @@ import {
 } from "@checkstack/backend-api";
 import type { AnomalyRouterCache } from "./router-cache";
 
+export interface AnomalyRouterHooks {
+  /**
+   * Called after an anomaly was suppressed or un-suppressed (no state
+   * transition signal covers it). A failure is logged, never thrown.
+   */
+  onSuppressionChanged?: (args: { systemId: string }) => Promise<void>;
+}
+
 export function createRouter(
   service: AnomalyService,
   logger: Logger,
   cache: AnomalyRouterCache,
+  hooks: AnomalyRouterHooks = {},
 ) {
+  const announceSuppression = async (systemId: string): Promise<void> => {
+    try {
+      await hooks.onSuppressionChanged?.({ systemId });
+    } catch (error) {
+      logger.warn("Failed to announce anomaly suppression change", { error });
+    }
+  };
   const os = implement(anomalyContract)
     .$context<RpcContext>()
     .use(correlationMiddleware)
@@ -105,6 +121,7 @@ export function createRouter(
           systemId: input.systemId,
         });
         await cache.invalidateAnomalies();
+        if (success) await announceSuppression(input.systemId);
         return { success };
       },
     ),
@@ -116,6 +133,7 @@ export function createRouter(
           systemId: input.systemId,
         });
         await cache.invalidateAnomalies();
+        if (success) await announceSuppression(input.systemId);
         return { success };
       },
     ),

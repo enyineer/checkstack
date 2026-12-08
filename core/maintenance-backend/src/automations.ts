@@ -270,6 +270,20 @@ export interface MaintenanceActionDeps {
    * default uses the real wall clock.
    */
   now?: () => Date;
+  /**
+   * Called after every successful write an action drove through the entity
+   * handle. The entity handle only fires reactive automation events, so this is
+   * where the router's follow-ups (cache invalidation, the
+   * `maintenance.updated` signal that also re-announces the system hub /
+   * triage situation) run for automation writes too.
+   */
+  onChanged?: (change: MaintenanceChange) => Promise<void>;
+}
+
+export interface MaintenanceChange {
+  maintenanceId: string;
+  systemIds: string[];
+  action: "created" | "updated" | "closed";
 }
 
 function toArtifact(maint: {
@@ -331,6 +345,11 @@ export function createMaintenanceActions(
           return toMaintenanceEntityState(created);
         },
       });
+      await deps.onChanged?.({
+        maintenanceId: created.id,
+        systemIds: created.systemIds,
+        action: "created",
+      });
       const artifact = toArtifact(created);
       logger.info(`Automation scheduled maintenance ${created.id}`);
       return {
@@ -389,6 +408,11 @@ export function createMaintenanceActions(
           return toMaintenanceEntityState(updated);
         },
       });
+      await deps.onChanged?.({
+        maintenanceId: updated.id,
+        systemIds: [...new Set([...exists.systemIds, ...updated.systemIds])],
+        action: "updated",
+      });
       const artifact = toArtifact(updated);
       logger.info(`Automation updated maintenance ${updated.id}`);
       return { success: true, externalId: updated.id, artifact };
@@ -445,6 +469,11 @@ export function createMaintenanceActions(
           error: `Maintenance ${config.maintenanceId} not found after update`,
         };
       }
+      await deps.onChanged?.({
+        maintenanceId: refreshed.id,
+        systemIds: refreshed.systemIds,
+        action: config.statusChange === "completed" ? "closed" : "updated",
+      });
       const artifact = toArtifact(refreshed);
       logger.info(`Automation added update to maintenance ${refreshed.id}`);
       return { success: true, externalId: refreshed.id, artifact };
@@ -494,6 +523,11 @@ export function createMaintenanceActions(
           return toMaintenanceEntityState(created);
         },
       });
+      await deps.onChanged?.({
+        maintenanceId: created.id,
+        systemIds: created.systemIds,
+        action: "created",
+      });
       const artifact = toArtifact(created);
       logger.info(
         `Automation parked system ${config.systemId} via maintenance ${created.id}`,
@@ -541,6 +575,11 @@ export function createMaintenanceActions(
         });
         if (!closed) continue;
         closedIds.push(closed.id);
+        await deps.onChanged?.({
+          maintenanceId: closed.id,
+          systemIds: closed.systemIds,
+          action: "closed",
+        });
       }
       logger.info(
         `Automation cleared maintenance for system ${config.systemId} (${closedIds.length} window(s))`,

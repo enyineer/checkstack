@@ -5,15 +5,19 @@ import {
   withTriageNotify,
 } from "@checkstack/triage-backend";
 import { createAnomalyTriageSource } from "./triage-source";
-import { systemHubExtensionPoint } from "@checkstack/catalog-backend";
-import { createAnomalyHubContributor } from "./system-hub";
+import {
+  situationRelay,
+  systemHubExtensionPoint,
+  withSystemSituationRelay,
+} from "@checkstack/catalog-backend";
+import { ANOMALY_HUB_SOURCE_ID, createAnomalyHubContributor } from "./system-hub";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { buildAnomalyGuidance } from "./ai/guidance";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend";
 import { setupBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
 import { processCheckCompleted } from "./detector";
 import * as schema from "./schema";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import { AnomalyService } from "./service";
 import { createRouter } from "./router";
@@ -52,13 +56,24 @@ export const plugin = createBackendPlugin({
     // Every ANOMALY_STATE_CHANGED broadcast (the inline spike detector and the
     // drift evaluator) also tells triage its anomaly issues may have changed.
     const triageNotifier = createTriageChangeNotifier();
+    // The same broadcast also re-announces the system hub situation of the
+    // anomaly's system, so an open system page refreshes its failing list.
     const notifyingSignals = (
       signalService: Parameters<typeof withTriageNotify>[0]["signalService"],
     ) =>
-      withTriageNotify({
-        signalService,
-        signals: [ANOMALY_STATE_CHANGED],
-        notifier: triageNotifier,
+      withSystemSituationRelay({
+        signalService: withTriageNotify({
+          signalService,
+          signals: [ANOMALY_STATE_CHANGED],
+          notifier: triageNotifier,
+        }),
+        relays: [
+          situationRelay({
+            signal: ANOMALY_STATE_CHANGED,
+            sourceId: ANOMALY_HUB_SOURCE_ID,
+            systemIds: (payload) => [payload.systemId],
+          }),
+        ],
       });
     // Declared subscription specs feed the plugin loader's
     // dependency sorter — each spec's target.ownerPlugin becomes an
@@ -154,7 +169,17 @@ export const plugin = createBackendPlugin({
           pluginMetadata,
         );
 
-        const router = createRouter(service, logger, cacheForRouter);
+        const router = createRouter(service, logger, cacheForRouter, {
+          // Suppressing / un-suppressing changes which anomalies are active
+          // without a state transition, so announce it explicitly.
+          onSuppressionChanged: async ({ systemId }) => {
+            triageNotifier.notify({ systemIds: [systemId] });
+            await signalService.broadcast(SYSTEM_SITUATION_CHANGED, {
+              systemId,
+              sourceId: ANOMALY_HUB_SOURCE_ID,
+            });
+          },
+        });
         rpc.registerRouter(router, anomalyContract);
 
         logger.debug("Anomaly Detection Backend initialized.");

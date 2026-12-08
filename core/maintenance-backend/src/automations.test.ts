@@ -371,3 +371,101 @@ describe("maintenance.clear_system", () => {
     expect(entityHandle.mutates).toHaveLength(0);
   });
 });
+
+describe("onChanged (signal + cache follow-ups for automation writes)", () => {
+  const run = async ({
+    actionIndex,
+    config,
+    service,
+  }: {
+    actionIndex: number;
+    config: unknown;
+    service: ReturnType<typeof makeService>;
+  }) => {
+    const changes: Array<{
+      maintenanceId: string;
+      systemIds: string[];
+      action: string;
+    }> = [];
+    const actions = createMaintenanceActions({
+      service,
+      entityHandle: makeEntityHandle(),
+      onChanged: async (change) => {
+        changes.push(change);
+      },
+    });
+    await actions[actionIndex]!.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: config as never,
+    });
+    return changes;
+  };
+
+  it("reports a created window", async () => {
+    const changes = await run({
+      actionIndex: 0,
+      service: makeService({ rowToReturn: sampleRow }),
+      config: {
+        title: "Deploy",
+        systemIds: ["sys-1"],
+        startAt: "2026-05-29T11:00:00Z",
+        endAt: "2026-05-29T12:00:00Z",
+      },
+    });
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ systemIds: ["sys-1"], action: "created" });
+  });
+
+  it("reports the union of old and new systems on update", async () => {
+    const changes = await run({
+      actionIndex: 1,
+      service: makeService({
+        getMaintenanceReturn: sampleRow,
+        updateReturn: { ...sampleRow, systemIds: ["sys-2"] },
+      }),
+      config: { maintenanceId: "m-1", systemIds: ["sys-2"] },
+    });
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.action).toBe("updated");
+    expect([...changes[0]!.systemIds].toSorted()).toEqual(["sys-1", "sys-2"]);
+  });
+
+  it("reports a completing add_update as closed", async () => {
+    const changes = await run({
+      actionIndex: 2,
+      service: makeService({
+        getMaintenanceReturn: { ...sampleRow, status: "completed" },
+      }),
+      config: { maintenanceId: "m-1", message: "done", statusChange: "completed" },
+    });
+    expect(changes[0]!.action).toBe("closed");
+  });
+
+  it("reports one change per closed window and none on a miss", async () => {
+    const closed = await run({
+      actionIndex: 4,
+      service: makeService({
+        activeForSystem: [sampleRow, { ...sampleRow, id: "m-2" }],
+        closeReturn: sampleRow,
+      }),
+      config: { systemId: "sys-1" },
+    });
+    expect(closed).toHaveLength(2);
+    const none = await run({
+      actionIndex: 4,
+      service: makeService({ activeForSystem: [] }),
+      config: { systemId: "sys-1" },
+    });
+    expect(none).toHaveLength(0);
+  });
+
+  it("does not report anything when the update target is missing", async () => {
+    const changes = await run({
+      actionIndex: 1,
+      service: makeService({ updateReturn: undefined }),
+      config: { maintenanceId: "missing", title: "x" },
+    });
+    expect(changes).toHaveLength(0);
+  });
+});

@@ -171,6 +171,12 @@ export default createBackendPlugin({
 
     // Store service reference for afterPluginsReady
     let maintenanceService: MaintenanceService;
+    // Follow-ups of a write that bypassed the router (automation actions):
+    // cache invalidation + the maintenance.updated signal (which also
+    // re-announces the hub situation and notifies triage). Set in init().
+    let onAutomationWrite: NonNullable<
+      Parameters<typeof createMaintenanceActions>[0]["onChanged"]
+    > = async () => {};
     // Store clients for afterPluginsReady
     let catalogClient: InferClient<typeof CatalogApi>;
     let maintenanceClient: InferClient<typeof MaintenanceApi>;
@@ -258,6 +264,13 @@ export default createBackendPlugin({
           entityHandle: maintenanceEntityHandle,
         });
         rpc.registerRouter(router, maintenanceContract);
+
+        const hubSignals = relaySystemSituationChanges(signalService);
+        onAutomationWrite = async (change) => {
+          // Same invariant as the router: write -> invalidate -> signal.
+          await cache.invalidateForMutation(change);
+          await hubSignals.broadcast(MAINTENANCE_UPDATED, change);
+        };
 
         // Register this plugin's AI tools (create/update/delete/addUpdate/
         // close/addLink/removeLink) into the AI registry via the extension
@@ -350,6 +363,7 @@ export default createBackendPlugin({
         for (const action of createMaintenanceActions({
           service: maintenanceService,
           entityHandle: maintenanceEntityHandle,
+          onChanged: (change) => onAutomationWrite(change),
         })) {
           automationActions.registerAction(action, pluginMetadata);
         }

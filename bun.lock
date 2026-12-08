@@ -655,6 +655,7 @@
         "@checkstack/notification-backend": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/status-page-backend": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
