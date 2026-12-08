@@ -202,3 +202,21 @@ Risks:
 - Script packages route is gated on `scriptPackagesAccess.manage`; a sandbox-only user can open `/settings/script-packages/sandbox` but not the parent.
 - BREAKING removals: infrastructure packages, GitOps secret components (`SecretList`, `SecretEditor`, `SecretRotateDialog`), old auth settings pages.
 - Merge needed a hand fix in `telemetry-frontend/src/index.tsx` (Signals + Sources routes); both loaders kept.
+
+## P5f Automations and Assistant
+
+Not done:
+- "Ask about this system" on the system page: nothing calls `useDeclarePageSubjects` yet, so page context carries route params and breadcrumbs but no subjects. Wire it in the system hub after P5b UI merges.
+- Narrow screens: the right panel is hidden rather than shown as a sheet (open since P4).
+- No render tests for `AssistantConversation`, `AssistantPanel`, `AllRunsPanel` (pure logic only); no stories (plugin frontends are outside story coverage).
+
+Deviations:
+- The global Runs tab is hidden from team-scoped users: `listRuns` without an `automationId` stays global-only (`parentScope` fails closed). Team users keep per-automation runs.
+- Runs tab resolves automation names from `listAutomations` (limit 100); others show "Automation <short id>".
+- Renames: "AI assistant" -> "Assistant", "AI skills" -> "Assistant skills". `/assistant` is unlisted (reached from the panel and palette). `/automations/new` and `/automation/new` redirect to `/automations/templates`.
+
+Risks:
+- Panel height chain untested visually; the message list may scroll the whole panel.
+- A remembered (sessionStorage) conversation that was archived fails quietly to an empty chat.
+- On an already-open `/assistant`, changing `?conversation=` externally does not reload the conversation.
+- `pageContext` is user-controlled; it is wrapped as `<untrusted_data>` and grants nothing, but adds about 1-2 KB per panel turn.
