@@ -66,8 +66,8 @@ export const healthCheckSystemHubExtensions = [
       readAccess: healthCheckAccess.status,
       configurable: true,
       useTabState: useChecksTabState,
-      globalLink: () => ({
-        href: resolveRoute(healthcheckRoutes.routes.config),
+      globalLink: ({ systemId }) => ({
+        href: `${resolveRoute(healthcheckRoutes.routes.config)}?system=${encodeURIComponent(systemId)}`,
         label: "All health checks",
         accessRule: healthCheckAccess.configuration.read,
       }),
