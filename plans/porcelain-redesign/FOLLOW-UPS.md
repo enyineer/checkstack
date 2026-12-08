@@ -499,3 +499,12 @@ Not done or at risk:
 - The e2e agent ran on c3410d122, before the db09560fe shell merge. The `navigation.spec.ts` user-menu changes have not been run; CI runs them.
 - `/settings/satellites` shows "Create satellite" twice when empty (header action and empty-state call to action). Decide whether the header action should hide while the list is empty.
 - Running e2e locally needs `core/frontend/dist`, `docs/dist` and `bun run build:public-remotes` first; CI builds them in `e2e_build`.
+
+### UI cleanup and a11y baseline (8826ad984)
+- `StatusIconChip` and `formatAgo` are removed. `StatusTone` moved to its own file and is still exported (about 10 plugins use it).
+- The axe baseline went from 57 to 54 entries. `AccessDenied` is a flat card now. The runner waits for animations to finish, which cleared 15 entries that were measured mid-fade. No token values changed.
+- Remaining baseline items (structural; wave 3):
+  - 32 `button-name` (icon-only buttons);
+  - 4 `label` and 4 `label-content-name-mismatch` (template input toggle, variable picker);
+  - 4 `nested-interactive`, 4 `target-size`, 4 `aria-valid-attr-value`, 2 `aria-input-field-name`, 2 `aria-required-parent`, 2 `scrollable-region-focusable`, 2 `image-alt`;
+  - 2 `color-contrast` in the Monaco shell theme (needs a custom Monaco theme).
