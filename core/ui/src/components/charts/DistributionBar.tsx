@@ -99,7 +99,7 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
       >
         <div
           className={cn(
-            "flex w-full overflow-hidden rounded-full bg-[hsl(var(--surface-inset))]",
+            "flex w-full overflow-hidden rounded-sm bg-[hsl(var(--surface-inset))]",
             !isLowPower && "animate-in fade-in duration-300",
           )}
           style={{ height }}
@@ -144,7 +144,7 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
         {layout.slices.map((slice, i) => (
           <li key={slice.id} className="flex items-center gap-1.5">
             <span
-              className="h-2 w-2 shrink-0 rounded-full"
+              className="h-2 w-2 shrink-0 rounded-sm"
               style={{ backgroundColor: sliceFill({ slice, index: i }) }}
               aria-hidden
             />

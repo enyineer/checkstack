@@ -75,7 +75,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
                 className="flex items-start gap-3 text-sm text-foreground"
               >
                 <span
-                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-semibold"
+                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-surface-inset text-foreground text-xs font-semibold"
                   aria-hidden="true"
                 >
                   {index + 1}

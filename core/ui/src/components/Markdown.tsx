@@ -299,7 +299,7 @@ export function MarkdownBlock({
 
     // Blockquotes
     blockquote: ({ children }) => (
-      <blockquote className="border-l-4 border-muted pl-4 italic text-muted-foreground mb-4">
+      <blockquote className="border-l border-border-strong pl-4 italic text-muted-foreground mb-4">
         {children}
       </blockquote>
     ),

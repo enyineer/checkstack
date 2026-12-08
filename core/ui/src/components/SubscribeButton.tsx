@@ -3,6 +3,7 @@ import { Button } from "./Button";
 import { Bell } from "lucide-react";
 import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
+import { Spinner } from "./Spinner";
 
 export interface SubscribeButtonProps {
   /**
@@ -93,14 +94,7 @@ export const SubscribeButton: React.FC<SubscribeButtonProps> = ({
       aria-pressed={isSubscribed}
     >
       {loading ? (
-        <span
-          role="status"
-          aria-label="Loading"
-          className={cn(
-            "h-4 w-4 rounded-full border-2 border-current border-t-transparent",
-            !isLowPower && "animate-spin"
-          )}
-        />
+        <Spinner aria-label="Loading" />
       ) : (
         <Bell
           aria-hidden="true"

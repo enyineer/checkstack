@@ -312,7 +312,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                 "rounded px-2 py-1 text-xs font-medium capitalize transition-colors",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 tab === mode
-                  ? "bg-card text-foreground shadow-sm"
+                  ? "bg-card text-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >

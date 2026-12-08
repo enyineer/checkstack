@@ -275,7 +275,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
             <ChevronDown className="h-4 w-4 opacity-50" />
           </button>
           {open && (
-            <div className="absolute z-[100] mt-1 w-full rounded-md border border-border bg-popover shadow-lg">
+            <div className="absolute z-[100] mt-1 w-full rounded-md border border-border bg-popover shadow-float">
               <div className="p-2 border-b border-border">
                 <Input
                   type="text"

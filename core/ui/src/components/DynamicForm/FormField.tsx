@@ -857,13 +857,13 @@ const ArrayItemRow: React.FC<{
 
   return (
     <div className="relative group">
-      <div className="p-4 border rounded-lg bg-background shadow-sm border-border transition-all hover:border-border/80">
+      <div className="p-4 border rounded-lg bg-background border-border transition-all hover:border-border/80">
         <Button
           type="button"
           variant="ghost"
           size="icon"
           onClick={handleRemoveClick}
-          className="absolute -top-2 -right-2 h-7 w-7 rounded-full bg-background border shadow-sm text-destructive hover:text-destructive/90 hover:bg-destructive/10"
+          className="absolute -top-2 -right-2 h-7 w-7 rounded-md bg-background border text-destructive hover:text-destructive/90 hover:bg-destructive/10"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </Button>

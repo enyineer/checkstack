@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { Badge } from "../Badge";
+import { StatusGlyph } from "../status/StatusGlyph";
 
 // =============================================================================
 // SHARED TYPES
@@ -33,7 +34,12 @@ export function IDEValidationDot({
   if (nodeIssues.length === 0) return;
 
   return (
-    <span className="ml-auto flex h-2 w-2 rounded-full bg-destructive shrink-0" />
+    <StatusGlyph
+      status="down"
+      size={8}
+      label={`${nodeIssues.length} validation ${nodeIssues.length === 1 ? "issue" : "issues"}`}
+      className="ml-auto"
+    />
   );
 }
 
@@ -74,8 +80,8 @@ export const IDETreeNode: React.FC<IDETreeNodeProps> = ({
         indent ? "pl-7" : ""
       } ${
         selected
-          ? "bg-primary/10 text-primary border-l-2 border-primary"
-          : "hover:bg-muted/50 border-l-2 border-transparent"
+          ? "bg-selection text-foreground font-medium"
+          : "hover:bg-muted/50"
       }`}
     >
       <Icon className="h-4 w-4 shrink-0 opacity-60" />
