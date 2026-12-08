@@ -1,0 +1,399 @@
+import React, { useEffect, useMemo } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import {
+  accessApiRef,
+  ExtensionComponent,
+  ShellRightPanelSlot,
+  useApi,
+  useBreadcrumbLabel,
+  useDeclarePageSubjects,
+  useGlobalScopeOptional,
+  usePluginClient,
+  useSlotExtensions,
+} from "@checkstack/frontend-api";
+import { resolveRoute } from "@checkstack/common";
+import {
+  CatalogApi,
+  catalogAccess,
+  catalogResourceTypes,
+  catalogRoutes,
+  SystemTabIds,
+  type System,
+  type SystemSituation,
+  type SystemTabContext,
+  type SystemTabStateInput,
+} from "@checkstack/catalog-common";
+import { TriageApi, triageAccess } from "@checkstack/triage-common";
+import { useProvenanceLock } from "@checkstack/gitops-frontend";
+import { useResourcesManagedBy } from "@checkstack/auth-frontend";
+import {
+  Button,
+  NotFound,
+  PageLayout,
+  Skeleton,
+  StatusGlyph,
+  Tabs,
+  useNow,
+} from "@checkstack/ui";
+import { resolveActiveTab } from "./systemHubTabs.logic";
+import {
+  buildOutageBanner,
+  resolveBannerStatus,
+} from "./outageBanner.logic";
+import { pickPrimaryAction } from "./systemActions.logic";
+import { useSystemHubActions, useSystemHubTabs } from "./useSystemHubTabs";
+import { SystemOutageBanner } from "./SystemOutageBanner";
+import { SystemActionsMenu, type BuiltInMenuItem } from "./SystemActionsMenu";
+import { SystemOverviewTab } from "./SystemOverviewTab";
+import { SystemRail } from "./SystemRail";
+import { SystemSettingsTab } from "./SystemSettingsTab";
+
+/** The Assistant panel id the shell keeps in `?panel=` (ai-frontend). */
+const ASSISTANT_PANEL_ID = "assistant";
+
+/** "Owned by Payments · production ◆ down · staging ■ up". */
+const MetaLine: React.FC<{
+  system: System;
+  situation: SystemSituation | undefined;
+}> = ({ system, situation }) => {
+  const resourceIds = useMemo(() => [system.id], [system.id]);
+  const ownership = useResourcesManagedBy({
+    resourceType: catalogResourceTypes.system,
+    resourceIds,
+  });
+  const owners = ownership.getOwnership(system.id)?.teamNames ?? [];
+  const environments = situation?.environments ?? [];
+  if (owners.length === 0 && environments.length === 0) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {owners.length > 0 && <span>Owned by {owners.join(", ")}</span>}
+      {environments.map((environment) => (
+        <span key={environment.environmentId} className="inline-flex items-center gap-1.5">
+          {environment.name}
+          <StatusGlyph status={environment.status} size={8} />
+          <span>{environment.status === "nodata" ? "no data" : environment.status}</span>
+        </span>
+      ))}
+    </span>
+  );
+};
+
+/** "Ask about this system": opens the Assistant panel on this page. */
+const AskAssistantButton: React.FC = () => {
+  const panels = useSlotExtensions(ShellRightPanelSlot);
+  const [, setSearchParams] = useSearchParams();
+  const available = panels.some(
+    (panel) => panel.metadata?.id === ASSISTANT_PANEL_ID,
+  );
+  if (!available) return null;
+  return (
+    <Button
+      variant="secondary"
+      onClick={() =>
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("panel", ASSISTANT_PANEL_ID);
+          return next;
+        })
+      }
+    >
+      Ask about this system
+    </Button>
+  );
+};
+
+/** The hub once the system is loaded. */
+const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> = ({
+  system,
+  requestedTab,
+}) => {
+  const catalogClient = usePluginClient(CatalogApi);
+  const triageClient = usePluginClient(TriageApi);
+  const accessApi = useApi(accessApiRef);
+  const navigate = useNavigate();
+  const scope = useGlobalScopeOptional();
+  const environmentId = scope?.environmentId ?? null;
+  const now = useNow({ intervalMs: 30_000 });
+
+  // Can the caller manage THIS system (global rule or a team grant on it)?
+  const { canAccess, loading: manageLoading } = accessApi.useResourceAccess({
+    accessRule: catalogAccess.system.manage,
+    objectType: catalogResourceTypes.system,
+    resourceIds: [system.id],
+  });
+  const canManageSystem = !manageLoading && canAccess(system.id);
+  const { isLocked, provenance } = useProvenanceLock({
+    kind: "System",
+    entityId: system.id,
+  });
+
+  const { data: situation } = catalogClient.getSystemSituation.useQuery({
+    systemId: system.id,
+    environmentId,
+  });
+
+  // Banner state comes from triage (PLAN D10), when the caller may read it.
+  const triageRead = accessApi.useAccess(triageAccess.issues);
+  const triageQuery = triageClient.getIssues.useQuery(
+    {
+      systemId: system.id,
+      environmentId,
+      includeAcknowledged: true,
+      includeSnoozed: true,
+    },
+    { enabled: triageRead.allowed },
+  );
+  const triageGroup = triageQuery.data?.groups.find(
+    (group) => group.systemId === system.id,
+  );
+  const triageStatus = triageQuery.data
+    ? (triageGroup?.status ?? null)
+    : undefined;
+  const status = resolveBannerStatus({
+    triageStatus,
+    situationStatus: situation?.status,
+  });
+  const banner = buildOutageBanner({ status, situation, now });
+
+  // Tabs: one probe per contributed tab / section, stable input.
+  const input = useMemo(
+    (): SystemTabStateInput => ({
+      systemId: system.id,
+      environmentId,
+      canManageSystem,
+    }),
+    [system.id, environmentId, canManageSystem],
+  );
+  const hubTabs = useSystemHubTabs({ input, systemKey: system.id });
+  const hubActions = useSystemHubActions({ system, situation });
+  const primary = pickPrimaryAction(hubActions.actions);
+
+  const active = resolveActiveTab({
+    requested: requestedTab,
+    visibleIds: hubTabs.items.map((item) => item.id),
+    settled: hubTabs.settled,
+  });
+  const tabHref = (tabId: string) =>
+    tabId === SystemTabIds.overview
+      ? resolveRoute(catalogRoutes.routes.systemDetail, { systemId: system.id })
+      : resolveRoute(catalogRoutes.routes.systemTab, {
+          systemId: system.id,
+          tab: tabId,
+        });
+  const redirectTo = active.kind === "redirect" ? tabHref(active.tabId) : null;
+  useEffect(() => {
+    // Unknown or hidden tab: back to Overview without a history entry.
+    if (redirectTo) void navigate(redirectTo, { replace: true });
+  }, [redirectTo, navigate]);
+
+  const tabContext = useMemo(
+    (): SystemTabContext => ({
+      system,
+      situation,
+      environmentId,
+      canManageSystem,
+      subPath: null,
+    }),
+    [system, situation, environmentId, canManageSystem],
+  );
+
+  const builtInMenu: BuiltInMenuItem[] = [];
+  if (canManageSystem) {
+    builtInMenu.push({
+      id: "catalog.settings",
+      label: isLocked ? "View settings" : "Edit system",
+      group: "manage",
+      onSelect: () => void navigate(tabHref(SystemTabIds.settings)),
+    });
+  }
+
+  const activeTabId = active.kind === "show" ? active.tabId : undefined;
+
+  return (
+    <PageLayout
+      title={system.name}
+      status={status}
+      meta={<MetaLine system={system} situation={situation} />}
+      maxWidth="full"
+      actions={
+        <div className="flex items-center gap-2">
+          <AskAssistantButton />
+          <SystemActionsMenu
+            systemName={system.name}
+            actions={hubActions.actions}
+            builtIn={builtInMenu}
+            onSelectAction={hubActions.select}
+          />
+        </div>
+      }
+    >
+      {hubTabs.probes}
+      {hubActions.probes}
+
+      {banner && (
+        <SystemOutageBanner
+          systemId={system.id}
+          banner={banner}
+          acknowledgement={triageGroup?.acknowledgement}
+          triageAvailable={triageRead.allowed}
+          primary={primary}
+          onSelectAction={hubActions.select}
+          now={now}
+        />
+      )}
+
+      {hubTabs.settled ? (
+        <Tabs
+          items={hubTabs.items}
+          activeTab={activeTabId ?? SystemTabIds.overview}
+          onTabChange={(tabId) => void navigate(tabHref(tabId))}
+        />
+      ) : (
+        <div className="flex gap-3 border-b border-border pb-2" aria-hidden="true">
+          {[0, 1, 2, 3].map((index) => (
+            <Skeleton key={index} className="h-6 w-24" />
+          ))}
+        </div>
+      )}
+
+      <div className="pt-2">
+        {activeTabId === undefined && <Skeleton variant="card" />}
+        {activeTabId === SystemTabIds.overview && (
+          <SystemOverviewTab
+            system={system}
+            environmentId={environmentId}
+            rail={<SystemRail system={system} situation={situation} now={now} />}
+          />
+        )}
+        {activeTabId === SystemTabIds.settings && (
+          <SystemSettingsTab
+            system={system}
+            canManageSystem={canManageSystem}
+            isGitOpsLocked={isLocked}
+            lockBanner={provenance ?? undefined}
+          />
+        )}
+        {activeTabId !== undefined &&
+          activeTabId !== SystemTabIds.overview &&
+          activeTabId !== SystemTabIds.settings && (
+            <ContributedTab
+              tabId={activeTabId}
+              hubTabs={hubTabs}
+              context={tabContext}
+            />
+          )}
+      </div>
+    </PageLayout>
+  );
+};
+
+/** The body of a contributed tab: its own component, then its sections. */
+const ContributedTab: React.FC<{
+  tabId: string;
+  hubTabs: ReturnType<typeof useSystemHubTabs>;
+  context: SystemTabContext;
+}> = ({ tabId, hubTabs, context }) => {
+  const accessApi = useApi(accessApiRef);
+  const owner = hubTabs.tabExtensions.find(
+    (extension) => extension.metadata?.id === tabId,
+  );
+  const sections = hubTabs.sectionExtensions
+    .filter(
+      (extension) =>
+        extension.metadata?.tabId === tabId &&
+        hubTabs.isSectionVisible(extension.id),
+    )
+    .toSorted((a, b) => (a.metadata?.order ?? 0) - (b.metadata?.order ?? 0));
+  const link = owner?.metadata?.globalLink?.({
+    systemId: context.system.id,
+    systemName: context.system.name,
+  });
+  const linkAccess = accessApi.useAccess(
+    link?.accessRule ?? catalogAccess.system.read,
+  );
+  const ownerBody =
+    owner && owner.metadata?.kind !== "container" ? (
+      <ExtensionComponent extension={owner} context={context} />
+    ) : null;
+  return (
+    <div className="space-y-6">
+      {link && (
+        <p className="flex justify-end text-sm">
+          {linkAccess.allowed ? (
+            <Link to={link.href} className="text-link hover:underline">
+              {link.label}
+            </Link>
+          ) : (
+            <span className="text-muted-foreground">{link.label}</span>
+          )}
+        </p>
+      )}
+      {ownerBody}
+      {sections.map((section) => (
+        <section
+          key={section.id}
+          aria-label={section.metadata?.title}
+          className="space-y-3"
+        >
+          {section.metadata?.title && (
+            <h2 className="text-base font-semibold text-foreground">
+              {section.metadata.title}
+            </h2>
+          )}
+          <ExtensionComponent extension={section} context={context} />
+        </section>
+      ))}
+    </div>
+  );
+};
+
+/**
+ * The system hub (`/systems/:systemId/:tab?`): header with status and meta
+ * line, the outage banner, one row of plugin tabs, and the tab body (the
+ * Overview carries the right rail). Reads ONE system (`getSystem`), never
+ * the whole catalog.
+ */
+export const SystemHubPage: React.FC = () => {
+  const { systemId, tab } = useParams<{ systemId: string; tab?: string }>();
+  const catalogClient = usePluginClient(CatalogApi);
+  const { data: system, isLoading } = catalogClient.getSystem.useQuery(
+    { systemId: systemId ?? "" },
+    { enabled: !!systemId },
+  );
+  // Both route ids label their crumb with the system's name.
+  useBreadcrumbLabel({
+    routeId: catalogRoutes.routes.systemDetail.id,
+    label: system?.name,
+  });
+  useBreadcrumbLabel({
+    routeId: catalogRoutes.routes.systemTab.id,
+    label: system?.name,
+  });
+  // The Assistant panel and Recent read what this page is about.
+  useDeclarePageSubjects(
+    system
+      ? [
+          {
+            resourceType: catalogResourceTypes.system,
+            id: system.id,
+            label: system.name,
+          },
+        ]
+      : [],
+  );
+  if (!isLoading && systemId && !system) {
+    return (
+      <PageLayout title="System">
+        <NotFound message="This system doesn't exist or has been removed." />
+      </PageLayout>
+    );
+  }
+  if (!system) {
+    return (
+      <PageLayout title="System" loading>
+        {null}
+      </PageLayout>
+    );
+  }
+  return <SystemHub key={system.id} system={system} requestedTab={tab} />;
+};

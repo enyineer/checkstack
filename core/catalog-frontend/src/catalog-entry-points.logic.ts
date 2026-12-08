@@ -1,21 +1,18 @@
-import { resolveRoute } from "@checkstack/common";
-import { catalogRoutes } from "@checkstack/catalog-common";
+import { catalogConfigureHref } from "@checkstack/catalog-common";
 
 /**
  * What a "jump into catalog management" link should do:
- * - `browse`: open the management page as-is.
- * - `create`: open it with the "Add system" editor already open (the
- *   management page consumes `?action=create` once and clears it).
+ * - `browse`: open the Systems page in Configure mode.
+ * - `create`: open it with the "Add system" editor already open (Configure
+ *   mode consumes `?action=create` once and clears it).
  */
 export type CatalogManageIntent = "browse" | "create";
 
-/** Href of the catalog management page, optionally opening the create editor. */
+/** Href of the Systems Configure mode, optionally opening the create editor. */
 export const catalogManageHref = ({
   intent = "browse",
-}: { intent?: CatalogManageIntent } = {}): string => {
-  const base = resolveRoute(catalogRoutes.routes.config);
-  return intent === "create" ? `${base}?action=create` : base;
-};
+}: { intent?: CatalogManageIntent } = {}): string =>
+  catalogConfigureHref({ create: intent === "create" });
 
 export interface CatalogEntryActions {
   /** Show the "Manage catalog" entry (management page reachable). */

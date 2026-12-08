@@ -6,13 +6,13 @@ import {
 
 describe("catalogManageHref", () => {
   test("defaults to the plain management page", () => {
-    expect(catalogManageHref()).toBe("/systems/config");
-    expect(catalogManageHref({ intent: "browse" })).toBe("/systems/config");
+    expect(catalogManageHref()).toBe("/systems?configure=1");
+    expect(catalogManageHref({ intent: "browse" })).toBe("/systems?configure=1");
   });
 
   test("create intent opens the add-system editor via ?action=create", () => {
     expect(catalogManageHref({ intent: "create" })).toBe(
-      "/systems/config?action=create",
+      "/systems?configure=1&action=create",
     );
   });
 });
