@@ -33,7 +33,7 @@ A satellite identifies itself with two pieces of credential material:
 
 The pairing flow:
 
-1. An admin clicks **Add satellite** in the Checkstack UI under **Settings -> Satellites**. They give it a name and a region label.
+1. An admin clicks **Create Satellite** in the Checkstack UI under **Settings > Platform > Satellites** (`/settings/satellites`). They give it a name and a region label.
 2. Checkstack generates the client ID and a fresh token. The token is shown only once; copy it now or rotate later.
 3. The admin deploys the satellite container with three environment variables:
    - `CHECKSTACK_CORE_URL`: the URL of the core Checkstack instance.
@@ -43,11 +43,11 @@ The pairing flow:
 5. The core marks the satellite **online** and starts sending it check execution jobs.
 
 > [!IMPORTANT]
-> Tokens are stored as bcrypt hashes server-side. If a token is lost, you cannot recover it. Rotate the token from the satellite detail page; the rotation invalidates the old token and shows a fresh one.
+> Tokens are stored as bcrypt hashes server-side. If a token is lost, you cannot recover it. Rotate the token with the satellite's **Reset token** action in the satellites list; the rotation invalidates the old token and shows a fresh one.
 
 ## Assigning checks to satellites
 
-By default a health check assignment runs locally on the core. To use satellites, edit the assignment on a system's detail page:
+By default a health check assignment runs locally on the core. To use satellites, edit the assignment in the health check editor's **Assignment** section (open the check from the system's **Checks** tab or from **Monitors > Health checks**), under the assignment's **Execution** panel:
 
 - **Satellite IDs.** Pick one or more satellites to run the check from.
 - **Include local.** When satellites are selected, you can decide whether the core also continues running the check locally in parallel. Default is on.
@@ -105,7 +105,7 @@ There are two shapes to this:
   and forwards the records. This is the pull model, executed from inside the zone.
 
 A satellite advertises which of these it can do as **capabilities**, shown as
-badges on its detail page: `telemetry` (the forwarding channel is enabled),
+badges in the satellites list: `telemetry` (the forwarding channel is enabled),
 `log-receivers` (the HTTP log and metric receivers are listening), `syslog` (the
 syslog receiver is listening), and `telemetry-pull` (satellite-side execution of
 bound pull sources is enabled). Capabilities come from the satellite's environment
@@ -165,7 +165,7 @@ Checks also surface how old their last run is. When a check has been silent for 
 > [!NOTE]
 > These degraded runs do **not** send a notification each. One satellite going offline degrades every check assigned to it at once, so alerting per check would bury the actual cause under its own symptoms. The satellite's **Satellite connectivity** subscription reports the offline satellite once; the degraded runs are still recorded, so the dashboard and the check's history stay accurate.
 
-The satellites list in **Settings -> Satellites** shows current online state, last heartbeat timestamp, satellite version, and tags.
+The satellites list in **Settings > Platform > Satellites** shows current online state, last heartbeat timestamp, satellite version, and tags.
 
 ### How long before a satellite counts as offline
 
@@ -209,9 +209,9 @@ Satellites report their version on connect. The core does not auto-update satell
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Settings -> Satellites** | List, create, delete, and rotate tokens for satellites. |
+| **Settings > Platform > Satellites** (`/settings/satellites`) | List, create, delete, and rotate tokens for satellites. |
 | **Satellite detail** | See online status, last heartbeat, version, tags, and capability badges. Rotate the token. |
-| **System detail -> Health check assignment** | Pick which satellites execute the check. Toggle `Include local`. |
+| **Health check editor -> Assignment -> Execution** | Pick which satellites execute the check. Toggle `Include local`. |
 | **Health check run row** | See the source label per result (Local, EU West, ...). |
 
 ## Where to go next

@@ -30,7 +30,7 @@ Checkstack ships with these built-in roles:
 | `users` | The default authenticated user. Holds read-level access rules. |
 | `anonymous` | Logged-out users. Used for public default access rules. |
 
-You can create additional roles under **Settings -> Teams and access -> Roles**. Roles you create are deletable and assignable. The built-in `anonymous` role is filtered out of the role-assignment UI so admins do not accidentally hand it to a person.
+You can create additional roles under **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`). Roles you create are deletable and assignable. The built-in `anonymous` role is filtered out of the role-assignment UI so admins do not accidentally hand it to a person.
 
 > [!TIP]
 > Pick role granularity at the team-coordinator level. "Editor", "Viewer", "On-call manager" works well. Avoid one role per individual capability; that path leads to dozens of nearly-identical roles.
@@ -114,11 +114,11 @@ A few patterns that show up often:
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Configuration -> Auth Settings -> Users** | Add users (credential auth), assign roles, deactivate. (Admin.) |
-| **Configuration -> Auth Settings -> Roles** | Create and edit roles, manage their access-rule lists. (Admin.) |
-| **Configuration -> Teams** | A standalone page (**not** part of admin Auth Settings), shown to `auth.teams.read` holders and to anyone who is a member or manager of at least one team: it lists the teams you can see - every team with `auth.teams.read`, otherwise just the ones you belong to or manage. Create teams (admin), manage a team's members and managers (a team's own managers can do this), search the directory to add members, and (admin) review/edit/revoke/add the team's resource grants **by name**. |
-| **Configuration -> Auth Settings -> Applications** | Issue API keys, assign them roles and team memberships. (Admin.) |
-| **Resource detail -> Who can change this** | See who can change a resource (and the people by name), and (admin) grant a team access to it. The same editor appears on systems, health-check configurations, incidents, and maintenances. |
+| **Settings > Teams and access > Users** (`/settings/access/users`) | Add users (credential auth), assign roles, deactivate. (Admin.) |
+| **Settings > Teams and access > Roles** (`/settings/access/roles`) | Create and edit roles, manage their access-rule lists. (Admin.) |
+| **Settings > Teams and access > Teams** (`/settings/access/teams`) | The first tab of Teams and access, shown to `auth.teams.read` holders and to anyone who is a member or manager of at least one team: it lists the teams you can see - every team with `auth.teams.read`, otherwise just the ones you belong to or manage. Create teams (admin), manage a team's members and managers (a team's own managers can do this), search the directory to add members, and (admin) review/edit/revoke/add the team's resource grants **by name**. |
+| **Settings > Teams and access > Applications** (`/settings/access/applications`) | Issue API keys, assign them roles and team memberships. (Admin.) |
+| **A resource's page -> Who can change this** | See who can change a resource (and the people by name), and (admin) grant a team access to it. The same editor appears on systems (the system page's **Settings** tab, **Ownership and access**), health-check configurations, incidents, and maintenances. |
 
 ## Two ways to manage grants
 
@@ -136,7 +136,7 @@ A few things are intentionally out of scope for the current release and tracked 
 - **Audit log.** Checkstack does not yet ship a built-in audit log of role/team/grant changes.
 - **CSV exports.** Bulk export of users and teams is not built in; the data is queryable via the API.
 - **SLO objective labels.** SLO objectives have no human-readable name, so in the Teams grant list they show the owning system id rather than a friendly label.
-- **Health-check "who can change this" reach.** The read-only access indicator on a health-check configuration currently lives on the configuration detail page, which is gated on `healthcheck.configuration.manage`. So it is visible to people who can already manage the check, not to a read-only viewer wanting to know who to ask. The system, incident, and maintenance indicators sit on read-accessible pages and do not have this limitation; surfacing the health-check one on a read-level view is a follow-up.
+- **Health-check "who can change this" reach.** The read-only access indicator on a health-check configuration currently lives in the health check editor, which is gated on `healthcheck.configuration.manage`. So it is visible to people who can already manage the check, not to a read-only viewer wanting to know who to ask. The system, incident, and maintenance indicators sit on read-accessible pages and do not have this limitation; surfacing the health-check one on a read-level view is a follow-up.
 
 ## Where to go next
 

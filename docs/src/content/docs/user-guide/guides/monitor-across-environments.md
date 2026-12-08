@@ -16,30 +16,30 @@ Read [Environments](/checkstack/user-guide/concepts/environments/) first for the
 
 ## 1. Create the environments
 
-Open **Catalog management** from the sidebar, then select the **Environments** tab.
+Open **Systems > Environments** in the sidebar (`/systems/environments`).
 
 ### Create a staging environment
 
-1. Click **Add environment**.
+1. Click **Add Environment**.
 2. Set **Name** to `staging`.
 3. Under **Custom fields**, add:
    - Key: `baseUrl`, Value: `https://staging.example.com`
-4. Click **Save**.
+4. Click **Create Environment**.
 
 ### Create a production environment
 
-1. Click **Add environment** again.
+1. Click **Add Environment** again.
 2. Set **Name** to `production`.
 3. Under **Custom fields**, add:
    - Key: `baseUrl`, Value: `https://api.example.com`
-4. Click **Save**.
+4. Click **Create Environment**.
 
 ---
 
 ## 2. Attach the system to both environments
 
-1. Open **Configuration -> Catalog** and go to the **Systems** tab.
-2. Find the system you want to monitor (for example `Payments API`) and use its **environment chips** (the attach menu on the row) to add both `staging` and `production`. You can also work the other way round from the **Environments** tab and attach systems to an environment there.
+1. Open **Systems** and click **Configure** in the page header (`/systems?configure=1`).
+2. Find the system you want to monitor (for example `Payments API`) and use its **environment chips** (the attach menu on the row) to add both `staging` and `production`. You can also work the other way round from **Systems > Environments** and attach systems to an environment there.
 
 Membership saves immediately as you toggle it. The system now belongs to both environments; on the next health check run the executor reads this membership from the catalog and fans out accordingly.
 
@@ -128,7 +128,7 @@ This matters because the two are genuinely different situations: a service that 
 
 ### How the fan-out is counted on the dashboard
 
-The dashboard problem card counts **slices**, not checks. A single check that fans out to three environments where one environment is failing reads **"1 of 3 checks failing"**, not "1 of 1". A system with a three-environment check plus a single-environment check, with one environment failing, reads **"1 of 4 checks failing"**. Locations multiply the same way: one environment probed from the core and one satellite is two slices. A check with no environments that runs only on the core counts as one slice, so a system with no environments reads exactly as before.
+The problem card of the **System health** widget (on Home's Dashboard view, `/?view=dashboard`) counts **slices**, not checks. A single check that fans out to three environments where one environment is failing reads **"1 of 3 checks failing"**, not "1 of 1". A system with a three-environment check plus a single-environment check, with one environment failing, reads **"1 of 4 checks failing"**. Locations multiply the same way: one environment probed from the core and one satellite is two slices. A check with no environments that runs only on the core counts as one slice, so a system with no environments reads exactly as before.
 
 ### One notification per environment outage
 

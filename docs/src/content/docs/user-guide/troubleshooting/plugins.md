@@ -31,7 +31,7 @@ The npm registry doesn't have the package at the requested version.
 **Fix**:
 
 1. Double-check the package name and version spelled in the install dialog.
-2. If the package is private, configure the npm registry credentials in **Settings -> Infrastructure**. The npm installer honours the registry config the platform-wide.
+2. If the package lives on a private registry, enter it in the install dialog's **Registry URL (optional)** field on **Settings > Platform > Plugins > Install plugin** (`/settings/plugins/install`).
 3. Confirm the version actually exists with `npm view @org/pkg versions`.
 
 ### Symptom: GitHub install can't reach the release

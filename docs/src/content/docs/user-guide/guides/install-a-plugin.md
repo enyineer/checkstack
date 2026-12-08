@@ -7,7 +7,7 @@ Checkstack ships a runtime Plugin Manager that installs plugins from npm, GitHub
 
 ## Install via the Plugin Manager UI
 
-1. Open **Settings: Platform** -> **Plugins** in the sidebar (`/settings/plugins`).
+1. Open **Settings > Platform > Plugins** (`/settings/plugins`).
 2. Click **Install plugin**.
 3. Pick a tab:
    - **NPM** - paste the package name and (optionally) version + custom registry.

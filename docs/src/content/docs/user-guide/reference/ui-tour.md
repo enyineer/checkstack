@@ -3,29 +3,123 @@ title: "UI tour"
 description: "Annotated walkthrough of every page in the Checkstack UI - what each surface is for and the actions you can take from it."
 ---
 
-This page lists every top-level surface in the Checkstack UI and explains, in one paragraph each, what you do there. Treat it as the navigation glossary you reach for after a fresh install when something is "in the UI somewhere" but you cannot remember which menu.
+This page lists every top-level surface in the Checkstack UI and explains, in one paragraph each, what you do there. Treat it as the map you reach for after a fresh install when something is "in the UI somewhere" but you cannot remember where. For the names themselves, see the [Glossary](/checkstack/user-guide/reference/glossary/); for where pages used to be, see [Navigation changes](/checkstack/user-guide/reference/navigation-changes/).
 
-The exact names you see in the sidebar depend on which plugins are installed and on your permissions. Core pages are always present; plugin pages (Jenkins, Pushover, etc.) appear as their plugins are enabled.
+The exact pages you see depend on which plugins are installed and on your permissions. Core pages are always present; plugin pages (Jenkins, Pushover, etc.) appear as their plugins are enabled.
 
 ## Sidebar layout
 
-The sidebar groups pages by what you are doing:
+The sidebar has six areas and **Settings** at the bottom. The area you are in expands to list its pages:
 
-| Section | Pages | URLs |
+| Area | Pages | URLs |
 |---------|-------|------|
-| **Home** | Dashboard | `/` |
-| **Systems** | Systems, Dependency map | `/systems`, `/systems/map` |
-| **Monitors** | Health checks, SLOs | `/health-checks`, `/slos` |
+| **Home** | Triage, with a Dashboard view | `/`, `/?view=dashboard` |
+| **Systems** | Systems, Dependency map, Groups, Environments | `/systems`, `/systems/map`, `/systems/groups`, `/systems/environments` |
+| **Monitors** | Health checks, SLOs, Anomalies | `/health-checks`, `/slos`, `/anomalies` |
 | **Incidents** | Incidents, Maintenance, Status pages | `/incidents`, `/maintenance`, `/status-pages` |
-| **Explore** | Dashboards | `/dashboards` |
+| **Explore** | Dashboards, Signals | `/dashboards`, `/signals` |
 | **Automations** | Automations (tabs: Automations, Runs, Templates, Playground), Assistant memory, Assistant skills | `/automations`, `/automations/runs`, `/automations/templates`, `/automations/playground`, `/automations/assistant/memory`, `/automations/assistant/skills` |
-| **Settings: Personal** | Profile, API tokens, Notifications, Appearance | `/settings/profile`, `/settings/api-tokens`, `/settings/notifications`, `/settings/appearance` |
-| **Settings: Organization** | Teams and access, Sign-in, Announcements, Secrets, Integrations, GitOps, Notification routing, Telemetry (sources and log, metric and trace streams) | `/settings/...` |
-| **Settings: Platform** | Plugins, Satellites, Script packages, Queue and cache, Developer tools, Findability, About | `/settings/...` |
+| **Settings: Personal** | Profile, Notifications, API tokens, Appearance | `/settings/profile`, `/settings/notifications`, `/settings/api-tokens`, `/settings/appearance` |
+| **Settings: Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry (sources and log, metric and trace streams), Wall links | `/settings/...` |
+| **Settings: Platform** | Queue and cache, Plugins, Satellites, Script packages, Developer tools, Findability | `/settings/...` |
+
+**Monitors**, **Explore** and **Settings** also have a landing page (`/monitors`, `/explore`, `/settings`) that lists their pages with a count where one helps, such as how many checks are failing.
 
 **Settings: Platform** starts collapsed; click a section heading to expand or collapse it, and Checkstack remembers your choice in this browser. Every settings page also shows a settings navigation with a search box that lists each settings page you can open (see [Settings pages](/checkstack/user-guide/reference/settings/)). Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The section holding the page you are on opens automatically. The **Docs** link at the bottom opens this user guide in a new tab, and the search box (`Cmd/Ctrl+K`) jumps to any page or command.
 
-Each feature has a single entry and a single page. **Incidents**, **Maintenance** and **SLOs** list everything you may read and add the management controls (create, edit, resolve, bulk actions) when you are allowed to manage them.
+**Starred** and **Recent** sit at the top of the sidebar. The top bar holds search, the freshness marker, the **Environment** picker, the time range (on pages that show data over time), the Assistant toggle, the notification bell and the account menu. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/).
+
+Each feature has a single entry and a single page. **Systems**, **Incidents**, **Maintenance** and **SLOs** list everything you may read and add the management controls (create, edit, resolve, bulk actions) when you are allowed to manage them.
+
+## Home
+
+### Triage
+
+The default landing page once you are signed in (`/`). It lists only the systems that need attention right now - failing checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, signal spikes and failed automation runs - grouped by system, worst first, and folds every healthy system into one line. Switch the scope between **Starred**, **My teams** and **All**, **Acknowledge** a system so others know someone is on it, or **Snooze** it for yourself. **Your tasks** lists maintenances starting soon, stale incidents and failed automation runs. See [Home](/checkstack/user-guide/concepts/home/).
+
+### Dashboard view
+
+**Triage | Dashboard** in the header (or `/?view=dashboard`) switches Home to your configurable home dashboard: widgets such as System health, Upcoming maintenance and Recent activity. See [your home dashboard](/checkstack/user-guide/concepts/system-dashboards/#your-home-dashboard).
+
+## Systems
+
+### Systems
+
+Every system you can read in one table, worst status first (`/systems`). Search, filter by group, tag or status, switch between **Table** and **Grouped** views, and open the **Preview** drawer for a system's current status, owners and shortcuts into its tabs without leaving the list. Managers click **Configure** to edit, clone, delete and bulk-assign systems in place, and **Add system** to create one.
+
+### System page
+
+Opens when you click any system (`/systems/<id>`). A status banner at the top says what is wrong and offers the next step (**Open INC-208**, **Declare incident**, **Open maintenance**); a right rail lists owners, contacts, dependencies and recent changes. The tabs split the system's data, each with its own URL (`/systems/<id>/<tab>`):
+
+- **Overview** - summary cards for checks, SLOs and open incidents.
+- **Checks** - the health checks assigned to this system, with their latest results and history.
+- **SLOs** - the system's objectives and error budgets.
+- **Incidents** - incidents and maintenance windows touching the system.
+- **Anomalies** - active spikes and drift on the system's metrics.
+- **Signals** - the log, metric and trace streams linked to the system.
+- **Dependencies** - what the system depends on and what depends on it.
+- **Dashboards** - dashboards built for this system.
+- **Settings** - about, contacts, links, groups, ownership and access, notifications, assistant memory, and delete.
+
+The header's **...** menu collects actions such as **Add health check**, **Add SLO**, **Declare incident** and **Schedule maintenance**. See [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/#the-system-page).
+
+### Dependency map
+
+The visual graph of every dependency between systems (`/systems/map`). Click a system to connect it to another; each edge's colour shows its impact type.
+
+### Groups and Environments
+
+**Groups** (`/systems/groups`) bundles systems by team, product area or domain. **Environments** (`/systems/environments`) defines where systems run, with custom fields that health checks can template. See [Environments](/checkstack/user-guide/concepts/environments/).
+
+## Monitors
+
+### Health checks
+
+The index of every health check configuration (`/health-checks`), with tabs: **Checks** (every check with its status, schedule and the systems it runs on), **Runs** (every run across checks, `/health-checks/runs`) and **Configure** (platform notification defaults, admins only). **Create check** opens the strategy picker at `/health-checks/new`: a grid of every strategy registered by an installed `healthcheck-*` plugin.
+
+### Health check editor
+
+The full-screen editor for a health check configuration (`/health-checks/<configId>`): pick a strategy (HTTP, TCP, DNS, script, etc.), fill in the strategy-specific config, set the run schedule, and define the assertions that grade each run. The editor's **Assignment** section manages which systems the check runs against, each with its per-system settings (state thresholds, environment fan-out, satellites, notifications).
+
+### Health check history and runs
+
+Open a check from a system's **Checks** tab for its history on that system (`/systems/<id>/health-checks/<configId>`). The chart re-aggregates on the fly across raw/hourly/daily storage tiers (see [Retention and limits](/checkstack/user-guide/reference/retention-and-limits/)), so the same page works for "the last hour" and "the last year". Click a point or a row to open a single run (`.../runs/<runId>`) with the strategy-specific result payload (status code, stdout/stderr, query result, ...) plus latency and timestamp.
+
+### SLOs
+
+One table of every objective, worst first (`/slos`), and a page per objective (`/slos/<id>`) with its trend, downtime timeline, attribution and streaks. See [SLOs](/checkstack/user-guide/concepts/slo/).
+
+### Anomalies
+
+Every detected anomaly (`/anomalies`), with **Open**, **Suppressed** and **History** views, and the detection **Rules** per health check. See [Anomaly detection](/checkstack/user-guide/concepts/anomaly-detection/).
+
+## Incidents
+
+### Incidents page
+
+Lists current incidents across all systems you have access to (`/incidents`); tick **Show resolved** to include resolved ones. If you can manage incidents the same list adds **Report incident**, edit, resolve, and bulk actions. Filter by status, severity, or affected system. **Checkstack does not auto-open incidents from failing health checks**; they are explicit operator-reported events. See [Incidents are manual](/checkstack/user-guide/troubleshooting/faq/#are-incidents-auto-created) in the FAQ for the rationale.
+
+### Incident page
+
+The page for a single incident (`/incidents/<id>`). From here you write timeline updates, change status, attach affected systems, link to an integration ticket (Jira if installed), and resolve the incident. The `suppressNotifications` toggle silences alert dispatch for the incident's lifetime - see [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
+
+### Maintenance
+
+Lists past and scheduled maintenance windows (`/maintenance`). If you can manage maintenance, **Create maintenance** adds a window with a start/end time, a set of affected systems, and optional `suppressNotifications` to keep the window quiet. Each window has its own page (`/maintenance/<id>`) to edit dates, change affected systems, and post updates. A system's maintenance history is on its **Incidents** tab.
+
+### Status pages
+
+Every status page you may see (`/status-pages`), with its state and audience; open one for the builder (`/status-pages/<id>`). See [Status pages](/checkstack/user-guide/concepts/status-pages/).
+
+## Explore
+
+### Dashboards
+
+Every dashboard you can view, grouped by system with global dashboards first (`/dashboards`). Open one at `/dashboards/<id>`; **Query** (`/dashboards/explore`) builds a single panel from a signal query. See [System dashboards](/checkstack/user-guide/concepts/system-dashboards/).
+
+### Signals
+
+Search logs, metrics and traces across every stream you can read (`/signals`, with **Logs**, **Metrics** and **Traces** tabs). A single stream opens at `/signals/logs/streams/<id>` (or `metrics`, `traces`). See [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/).
 
 ## Automations
 
@@ -38,168 +132,71 @@ The Automations page has four tabs, each with its own address:
 
 **Assistant memory** and **Assistant skills** sit under Automations too. The assistant itself is not a sidebar entry: open it from the top bar (`Ctrl+J` / `Cmd+J`) beside any page, or use **Open full view** in the panel to continue at `/assistant`.
 
-## Status pages
-
-### Dashboard
-
-The default landing page once you are signed in. It surfaces only the systems that need attention right now - degraded, unhealthy, breaching an SLO, under an incident or maintenance, anomalous, or with a dependency problem - and hides everything that is healthy. A compact header summarises fleet health and lets you filter by severity (critical, degraded, watch), and each problem shows one row per issue that links straight to where it originates (the incident, the SLO, the failing check, and so on). When nothing needs you, the dashboard shows a calm "all clear" state. A live "recent activity" feed of health-check runs sits below, and a "View catalog" link opens the full system list. Use it as the live operations view - everything else is a drill-down from here.
-
-### System list
-
-Linear, filterable list of every System (registered service, server, or asset). Use the search box to find a system by name, and the filters to narrow by group, tag, or status. The list reflects the same access rules as the dashboard, so you only see systems you can read.
-
-### System detail
-
-Opens when you click any system. The page is split into sheets that you can open one at a time:
-
-- **Overview** - tags, owner team, summary status.
-- **Health checks** - the checks attached to this system, with sparklines and the most recent run.
-- **Incidents** - past and active incidents touching the system.
-- **Maintenances** - past and scheduled maintenance windows.
-- **Dependencies** - the dependency graph (other systems this one depends on or that depend on it).
-- **SLOs** - service-level objectives bound to this system, if any.
-
-Each sheet has its own actions (create incident, schedule maintenance, edit check, etc.).
-
-## Health checks
-
-### Health check editor (IDE)
-
-The full-screen editor for a health check configuration: pick a strategy (HTTP, TCP, DNS, script, etc.), fill in the strategy-specific config, set the run schedule, and define the assertions that grade each run. The editor's **Assignment** section manages which systems the check runs against, each with its per-system settings (state thresholds, environment fan-out, satellites, notifications). The catalog's per-system **Manage health checks** button leads here via the filtered Health Checks list.
-
-### Health check history
-
-Time-series view of a single check's runs. The chart re-aggregates on the fly across raw/hourly/daily storage tiers (see [Retention and limits](/checkstack/user-guide/reference/retention-and-limits/)), so the same page works for "the last hour" and "the last year". Click a point to drill into a single run.
-
-### Health check history detail
-
-Single-run page. Shows the strategy-specific result payload (status code, stdout/stderr, query result, ...) plus latency and timestamp. Linked from charts, incident pages, and the system detail health-check sheet.
-
-### Strategy picker
-
-A small page that lists every health check strategy registered by an installed plugin and lets you pick one to start a new check. The pickers shown depend on which `healthcheck-*` plugins are installed.
-
-## Incidents
-
-### Incidents page
-
-Lists past and current incidents across all systems you have access to. If you can manage incidents the same list adds create, edit, resolve, and bulk actions. Filter by status (open, resolved), severity, or affected system. New incidents are created from this page (or from the system detail sheet) - **Checkstack does not auto-open incidents from failing health checks**; they are explicit operator-reported events. See [Incidents are manual](/checkstack/user-guide/troubleshooting/faq/#are-incidents-auto-created) in the FAQ for the rationale.
-
-### Incident detail
-
-The page for a single incident. From here you write timeline updates, change status, attach affected systems, link to an integration ticket (Jira if installed), and resolve the incident. The `suppressNotifications` toggle on the detail page silences alert dispatch for the incident's lifetime - see [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
-
-## Maintenances
-
-### Maintenances page
-
-Lists past and scheduled maintenance windows. If you can manage maintenances, create a new window from here, with a start/end time, a set of affected systems, and optional `suppressNotifications` to keep the window quiet.
-
-### Maintenance detail
-
-The page for a single maintenance window. Edit dates, change affected systems, and view the timeline of updates.
-
-### System maintenance history
-
-Per-system view of every maintenance window that has ever touched a system. Reached from the system detail sheet.
-
 ## Notifications
 
-### Notifications page
+### Notifications inbox
 
-The bell. Per-user inbox of every notification dispatched to you, with status (delivered, snoozed, dismissed). Use this to verify a notification actually fired without going to the integration log.
+The bell in the top bar opens your notifications; the full inbox is at `/notifications`. It lists every notification dispatched to you. Use it to verify a notification actually fired.
 
-### Notification settings
+### Your notification settings
 
-Per-user preferences: which subscription targets you opt in to (email, Slack, Teams, ...), digest schedules, and per-system overrides. Each available target type comes from an installed `notification-*` plugin.
+**Settings > Personal > Notifications** (`/settings/notifications`, also **Notification preferences** in the account menu): your delivery channels (email, Slack, Teams, ...) and your subscriptions. Each available channel type comes from an installed `notification-*` plugin.
 
 ### Delivery attempts
 
-Audit log of every notification dispatch. Includes the target, the strategy, the payload, the status, and any retries. Reach for this when "I didn't get a notification" - it tells you whether the platform tried, succeeded, or skipped.
-
-## Integrations
-
-### Integrations page
-
-The provider catalog. One row per installed integration plugin (Jira, webhooks, Teams, Webex, ...). Each row has actions to configure the provider, test the connection, and see active subscriptions.
-
-### Provider connections
-
-Per-provider list of connection instances. A single integration plugin (e.g. webhook) can power multiple connections, each with its own credentials and target URL.
-
-### Delivery logs
-
-Cross-provider delivery log for outbound integration events. Like the notification delivery log, but for integration providers that fire on platform events.
-
-## Plugin manager
-
-### Installed plugins
-
-Lists every plugin loaded in the current process. Core plugins show as "Built-in" and cannot be uninstalled; runtime plugins installed through the Plugin Manager show with an Uninstall action. Each row shows the plugin's source (npm, GitHub, tarball, catalog), version, and access rules.
-
-### Install plugin
-
-The install flow: pick a source (npm package, GitHub release URL, uploaded tarball, or the curated catalog), confirm metadata, accept the install-scripts warning if the plugin requests it, and click Install. The plugin is then loaded on every replica. See [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/) for the walkthrough.
-
-### Plugin events
-
-Lifecycle event log for every install/uninstall step on every replica. Use this when an install reports success but a plugin is missing - the events page will show whether a single replica failed.
+**Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`): the audit log of every notification dispatch, with the target, the strategy, the status, and any retries. Reach for this when "I didn't get a notification" - it tells you whether the platform tried, succeeded, or skipped.
 
 ## Settings
 
-The Settings area collects the org-wide admin pages. The exact tabs you see depend on installed plugins.
-
-### Infrastructure config
-
-Sets which backing services to use for cluster-wide concerns: which queue backend is active (in-memory vs BullMQ), which cache backend is active, anything else that has multiple available providers. Most pages here gate on admin access.
-
-### Authentication settings
-
-Enable/disable individual auth strategies (credential, GitHub OAuth, SAML, LDAP), configure each strategy's settings, and edit the group-to-team mapping rules.
-
-### Teams
-
-Manage teams and team membership. Teams are the unit of access in Checkstack - access rules grant capabilities, and a user picks up rules through team membership.
+Settings collects everything you configure rather than operate, in three sections. [Settings pages](/checkstack/user-guide/reference/settings/) lists every page with its address. A few pages worth knowing:
 
 ### Profile
 
-Per-user page: change your own password, configure 2FA (if the strategy supports it), and revoke active sessions.
+**Settings > Personal > Profile** (`/settings/profile`): change your name, email and password, configure 2FA (if the strategy supports it), and review sessions and connected apps.
 
-### API keys
+### API tokens
 
-Generate, rotate, and revoke personal API keys. Tokens issued here authenticate requests to the public REST API. See [API keys](/checkstack/user-guide/reference/api-keys/).
+**Settings > Personal > API tokens** (`/settings/api-tokens`): create and revoke [personal access tokens](/checkstack/user-guide/reference/personal-access-tokens/). Machine-to-machine API keys for the public REST API are applications under **Teams and access** (see [API keys](/checkstack/user-guide/reference/api-keys/)).
 
-### Theme
+### Appearance
 
-The theming page: pick a built-in palette or, if a `theme-*` plugin is installed, customise per-tenant colours.
+**Settings > Personal > Appearance** (`/settings/appearance`): theme (light, dark, system), density and reduced motion.
+
+### Teams and access, Sign-in
+
+**Teams and access** (`/settings/access`) manages teams, users, roles and applications. **Sign-in** (`/settings/sign-in`) enables and configures sign-in strategies (credential, GitHub OAuth, SAML, LDAP), self-registration and the MCP server.
+
+### Integrations
+
+**Settings > Organization > Integrations** (`/settings/integrations`): one row per installed integration provider (Jira, webhooks, Teams, Webex, ...). Open a provider (`/settings/integrations/<providerId>`) to manage its connections: a single provider can power several connections, each with its own credentials and target.
+
+### GitOps
+
+**Settings > Organization > GitOps** (`/settings/gitops`) lists registered GitOps providers (Git repos, file-system mounts, etc.) and the sync status of GitOps-managed objects. Each provider is the source of truth for a set of YAML manifests; changes there are reconciled into Checkstack on every sync. The **Kind registry** (`/settings/developer/kind-registry`, under **Developer tools**) lists every YAML kind a plugin has registered. See [GitOps kinds](/checkstack/user-guide/reference/gitops-kinds/) for the YAML schema reference.
+
+### Queue and cache
+
+**Settings > Platform > Queue and cache** (`/settings/queue-and-cache`): which queue backend (in-memory vs BullMQ) and which cache backend are active, with their live state. Admins only.
+
+### Plugins
+
+**Settings > Platform > Plugins** (`/settings/plugins`) lists every plugin loaded in the current process. Core plugins show as "Built-in" and cannot be uninstalled; runtime plugins show with an Uninstall action. **Install plugin** (`/settings/plugins/install`) installs from an npm package, a GitHub release URL, an uploaded tarball, or the curated catalog (see [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/)). **Plugin events** (`/settings/plugins/events`) is the lifecycle log for every install/uninstall step on every replica: use it when an install reports success but a plugin is missing.
+
+### Satellites
+
+**Settings > Platform > Satellites** (`/settings/satellites`): every registered satellite agent with whether it is connected, its last heartbeat and its capabilities. **Create Satellite** issues a new client id and token pair that you paste into a satellite container's `CHECKSTACK_SATELLITE_CLIENT_ID` and `CHECKSTACK_SATELLITE_TOKEN` env vars.
 
 ### About
 
-Shows two version numbers and every loaded plugin with its version. Use this when filing bugs - it is the fastest way to confirm what is actually running.
+**About** (`/settings/about`, also in the account menu) shows two version numbers and every loaded plugin with its version. Use this when filing bugs - it is the fastest way to confirm what is actually running.
 
 The two numbers are different on purpose:
 
 - **Checkstack Release** is the number to quote in a bug report. It matches the GitHub release tag, the Docker image tag, and the release announcement, and it advances on every release.
 - **Checkstack Core** is the `@checkstack/backend` package's own version. It only advances when that package changes, so it is normally lower than the release version. A mismatch between the two is expected, not a fault.
 
-## GitOps
-
-### GitOps page
-
-Lists registered GitOps providers (Git repos, file-system mounts, etc.). Each provider source-of-truths a set of YAML manifests; changes there are reconciled into Checkstack on every sync. See [GitOps kinds](/checkstack/user-guide/reference/gitops-kinds/) for the YAML schema reference.
-
-### Kind registry
-
-Read-only catalog of every YAML kind a plugin has registered with GitOps. Use this page to confirm a kind is available before you ship a manifest that uses it.
-
-## Satellites
-
-### Satellite list
-
-Inventory of every registered satellite agent. Each row shows the satellite's id, whether it is currently connected, its last heartbeat, and the assignments running on it. The Register button on this page issues a new client id and token pair that you paste into a satellite container's `CHECKSTACK_SATELLITE_CLIENT_ID` and `CHECKSTACK_SATELLITE_TOKEN` env vars.
-
 ## Where to go next
 
 - [Configuration reference](/checkstack/user-guide/reference/configuration/) - the env vars that govern what you see here.
 - [Retention and limits](/checkstack/user-guide/reference/retention-and-limits/) - how long the platform keeps the data behind these pages.
-- [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/) - the walkthrough for adding new pages to the sidebar.
+- [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/) - the walkthrough for adding new pages to the app.

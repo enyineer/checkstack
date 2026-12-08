@@ -9,7 +9,7 @@ Checkstack can act as a Model Context Protocol (MCP) server, so an AI client suc
 
 You need an account that can manage authentication strategies (`auth.strategies.manage`, part of the admin role).
 
-1. Open **Settings -> Authentication** and select the **MCP Server** tab.
+1. Open **Settings > Organization > Sign-in** and select the **MCP server** tab (`/settings/sign-in/mcp`).
 2. Turn on **Enable MCP server**.
 3. Turn on **Allow Dynamic Client Registration** if your clients should register themselves (Claude Code and Claude Desktop do). Leave **Registrations per IP** and **Rate-limit window** at their defaults unless many people register from one address.
 4. Choose **Write tools**: **None** keeps the server read-only, **Non-destructive** also allows creating and updating, and **All** (the default) also allows deleting and revoking. Each client still asks you to approve a change.

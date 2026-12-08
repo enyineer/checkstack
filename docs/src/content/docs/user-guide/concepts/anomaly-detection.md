@@ -22,11 +22,11 @@ An anomaly never flips a system to unhealthy. Health state and anomalies are del
 - A **health check** answers "is this up or down?" using its state thresholds.
 - An **anomaly** answers "is this metric behaving unusually?" against its own learned baseline.
 
-Anomalies surface on the system detail page and feed the [dashboard](/checkstack/user-guide/concepts/catalog-and-dashboards/) signals and the assistant's "what is wrong?" view, but a system with an anomaly and all-passing checks still reads as healthy.
+Anomalies surface on the system page's **Anomalies** tab, on [Home](/checkstack/user-guide/concepts/home/) and in the assistant's "what is wrong?" view, but a system with an anomaly and all-passing checks still reads as healthy.
 
 ## Anomalies are tracked per environment
 
-When a check runs in several [environments](/checkstack/user-guide/concepts/health-checks/) (for example staging and production), each environment learns its own baseline and its anomalies are tracked separately. An unusual reading in production opens a production anomaly that does not affect staging, and vice versa. On the system detail page an environment label appears next to any anomaly that belongs to a specific environment, so two environments of the same metric read as two distinct entries. Checks that do not fan out into environments behave exactly as before.
+When a check runs in several [environments](/checkstack/user-guide/concepts/health-checks/) (for example staging and production), each environment learns its own baseline and its anomalies are tracked separately. An unusual reading in production opens a production anomaly that does not affect staging, and vice versa. On the system page an environment label appears next to any anomaly that belongs to a specific environment, so two environments of the same metric read as two distinct entries. Checks that do not fan out into environments behave exactly as before.
 
 ## How a reading becomes an alert
 
@@ -55,7 +55,7 @@ When an anomaly is noisy or expected, you can quiet it without retuning:
 
 **Monitors > Anomalies** (`/anomalies`) has two tabs:
 
-- **Detected** lists anomalies newest first. Switch between **Open** (confirmed or suspicious, not suppressed), **Suppressed** and **History** (everything in the time range picked in the top bar). Each row shows the system, the check, the field, how far the reading deviated and since when. You can suppress or unsuppress an anomaly from its row when you manage the system. Add `?system=<id>` to list one system's anomalies; the system page's anomaly widget links here with it set.
+- **Detected** lists anomalies newest first. Switch between **Open** (confirmed or suspicious, not suppressed), **Suppressed** and **History** (everything in the time range picked in the top bar). Each row shows the system, the check, the field, how far the reading deviated and since when. You can suppress or unsuppress an anomaly from its row when you manage the system. Add `?system=<id>` to list one system's anomalies; the system page's **Anomalies** tab links here with it set (**All anomalies**).
 - **Rules** lists the detection settings per health check: whether a check has its own template, whether detection is on, a summary of the settings and the systems that override them. **Edit settings** opens the check's anomaly template in the health check editor.
 
 The **Monitors** landing page shows how many anomalies are open.

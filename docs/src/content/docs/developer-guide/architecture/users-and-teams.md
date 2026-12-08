@@ -164,7 +164,7 @@ The following are intentionally out of scope for v1.0 and tracked separately:
 - **Team-scoped resource-management UI** - today admins manage team grants from
   the Teams tab. A future enhancement will let resource owners (catalog,
   healthcheck, etc.) share their resources with a team directly from the
-  resource detail page, without round-tripping through Auth settings.
+  resource's page, without round-tripping through Settings > Teams and access.
 - **Deletion side-effect handling** - cascade rules when a user leaves the
   system and similar cleanup polish are tracked for v1.1. Current behaviour:
   callers must invoke `deleteObjectRelations` on the auth contract themselves

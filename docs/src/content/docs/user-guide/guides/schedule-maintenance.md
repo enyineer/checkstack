@@ -9,13 +9,13 @@ Worked example: scheduling a weekly database backup window every Sunday from 02:
 
 For the underlying model, see [Maintenances](/checkstack/user-guide/concepts/maintenances/).
 
-## 1. Open the Maintenances page
+## 1. Open the Maintenance page
 
-From the sidebar, open **Maintenances**. The page lists every scheduled, in-progress, and completed maintenance with title, time range, and affected systems.
+In the sidebar, open **Incidents > Maintenance** (`/maintenance`). The page lists every scheduled, in-progress, and completed maintenance with title, time range, and affected systems.
 
 ## 2. Create the maintenance
 
-1. Click **New maintenance** in the top-right corner.
+1. Click **Create maintenance** in the page header. To start from one system instead, open the system's page and pick **Schedule maintenance** from its header menu; the system is then preselected.
 2. Fill in the dialog:
    - **Title** - short, descriptive. For example `Weekly DB backup window`.
    - **Description** - context for on-call: what is happening, what to expect, who is responsible.
@@ -43,10 +43,10 @@ In the **Suppress notifications** section, toggle the flag **on** if you do not 
 
 Click **Create**. The maintenance lands with status `scheduled`. It will transition to `in_progress` automatically at the start time and to `completed` at the end time.
 
-The Catalog system detail page now shows a "Scheduled maintenance" badge on each affected system, with the start time and a link to the maintenance.
+Each affected system's page now lists the window on its **Incidents** tab (`/systems/<id>/incidents?kind=maintenance`). On Home, the window appears under **Your tasks** for people whose systems it touches once it starts within a day.
 
 > [!NOTE]
-> The create/edit dialog carries only the deferred-save fields (title, description, schedule, affected systems, and notification suppression). Status updates, hotlinks, and team access are living data that you manage on the maintenance's **detail page** - each change there saves immediately. The dialog links you to the detail page when you are editing an existing maintenance.
+> The create/edit dialog carries only the deferred-save fields (title, description, schedule, affected systems, and notification suppression). Status updates, hotlinks, and team access are living data that you manage on the maintenance's page (`/maintenance/<id>`) - each change there saves immediately. The dialog links you to that page when you are editing an existing maintenance.
 
 ## 5. Recurring vs one-off windows
 
@@ -54,7 +54,7 @@ Checkstack treats every maintenance as a single window. A "recurring weekly back
 
 Two ways to handle this:
 
-- **Author each occurrence by hand** - fine for ad-hoc work or rare recurrences. Click **New maintenance** each time.
+- **Author each occurrence by hand** - fine for ad-hoc work or rare recurrences. Click **Create maintenance** each time.
 - **Author each occurrence via GitOps** - declare the next occurrence in a YAML file in your GitOps-managed repo and the reconciler creates it on push. Useful for a stable schedule. See [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/) for the descriptor schema.
 
 > [!TIP]
@@ -62,9 +62,9 @@ Two ways to handle this:
 
 ## 6. Post updates as work progresses
 
-Just like incidents, maintenances have a status timeline. Post updates from the detail page:
+Just like incidents, maintenances have a status timeline. Post updates from the maintenance's page:
 
-1. Open the maintenance's detail page (click it in the list).
+1. Open the maintenance (click it in the list).
 2. In the **Status Updates** section, click **Add Update**.
 3. Fill in:
    - **Update message** - what is happening or what changed.
@@ -94,11 +94,11 @@ When the work is done:
 - Let the end time pass naturally - Checkstack auto-transitions to `completed`.
 - Or post a `completed` status update if you finished early. Suppression lifts immediately on transition.
 
-The system detail pages now show a "Recent maintenance" history entry instead of the active badge.
+The window now shows as completed on each affected system's **Incidents** tab.
 
 ## 9. Manage access
 
-By default, anyone with `maintenance.maintenances.read` can see this window. Restrict it via the **Team access** editor on the maintenance's detail page if it should only be visible to a specific team.
+By default, anyone with `maintenance.maintenances.read` can see this window. Restrict it via the **Team access** editor on the maintenance's page if it should only be visible to a specific team.
 
 ## See also
 

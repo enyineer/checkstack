@@ -34,6 +34,7 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 | GitOps | `/settings/gitops` | Git providers and the sync status of GitOps-managed objects |
 | Notification routing | `/settings/notification-routing` | Organization delivery channels, retention and delivery attempts |
 | Telemetry | `/settings/telemetry` | Telemetry sources and the log, metric and trace stream lists |
+| Wall links | `/settings/wall-links` | Read-only links that show Home's wall screen without signing in (see [Home](/checkstack/user-guide/concepts/home/#wall-links)) |
 
 > [!NOTE]
 > Secrets used by GitOps providers are managed on the Secrets page. Open it filtered with `/settings/secrets?usedBy=gitops`; the old GitOps **Secrets** tab redirects there.

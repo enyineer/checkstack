@@ -133,7 +133,7 @@ mcpWriteToolsPolicySchema.parse("non-destructive");
 
 ## Connecting a client
 
-An admin first enables the server in **Settings -> Authentication -> MCP Server**. Point any MCP client that supports OAuth and Streamable HTTP at the endpoint, for example Claude Code:
+An admin first enables the server in **Settings > Organization > Sign-in > MCP server** (`/settings/sign-in/mcp`). Point any MCP client that supports OAuth and Streamable HTTP at the endpoint, for example Claude Code:
 
 ```bash
 claude mcp add --transport http checkstack https://your-checkstack/api/ai/mcp

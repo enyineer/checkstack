@@ -7,9 +7,9 @@ A team in Checkstack is a resource-scoped grant. Roles answer "what kinds of thi
 
 For the full access model, read [Teams and access](/checkstack/user-guide/concepts/teams-and-access/).
 
-## 1. Open the teams admin page
+## 1. Open the Teams page
 
-Open **Configuration -> Teams** from the sidebar. This is a standalone page separate from the admin Auth Settings page - so team managers can reach it without platform-admin access. It is shown to anyone holding `auth.teams.read` and to anyone who is a member or manager of at least one team, and lists the teams you can see (every team if you hold `auth.teams.read`, otherwise just the ones you belong to or manage). Creating and deleting teams still requires an admin, but managing an existing team's members and managers does not.
+Open **Settings > Organization > Teams and access** and stay on its **Teams** tab (`/settings/access/teams`). Team managers can reach this tab without platform-admin access: it is shown to anyone holding `auth.teams.read` and to anyone who is a member or manager of at least one team, and lists the teams you can see (every team if you hold `auth.teams.read`, otherwise just the ones you belong to or manage). Creating and deleting teams still requires an admin, but managing an existing team's members and managers does not.
 
 The page lists existing teams with member count and manager flag. Click **Create Team**.
 
@@ -38,12 +38,12 @@ Repeat for each user you want in the team. The member count updates immediately.
 
 Team membership alone does not grant access. You have to attach the team to specific resources. There are three ways to do this:
 
-### From the resource detail page (per-resource)
+### From the resource's page (per-resource)
 
-Most resources expose a **Who can change this** editor in their detail page:
+Most resources expose a **Who can change this** editor on their page:
 
-1. Open a system's detail page from the **Catalog**.
-2. In the sidebar, find the **Team Access** section and click its pencil - a focused **Team access** dialog opens. (Contacts, links, dependencies, and team access are all managed from the system page this way; the **Edit** dialog only carries the system's name, description, and custom fields.)
+1. Open **Systems**, open the system, and switch to its **Settings** tab (`/systems/<id>/settings`).
+2. Find the **Ownership and access** section. (Contacts, links, groups, notifications and team access all live on this tab; the **Edit system** dialog only carries the system's name, description, and custom fields.)
 3. Click **Add a team that can change this**.
 4. Pick the team. By default the team gets **Manage**: its members can view and change the resource, even members who do not hold the global permission, and anyone who could already read it still can. Untick **Manage** to make the grant read-only (members can view but not change it), or use the **Private** toggle to hide the resource from everyone outside the team.
 5. The change saves immediately.
@@ -52,7 +52,7 @@ The same editor appears on health-check configurations, incidents, and maintenan
 
 ### From the Teams page (per-team)
 
-Open **Configuration -> Teams**, click a team, and use the **Resource access** section to review everything the team can touch **by name**, change a grant's level, revoke it, or **add a new grant** by picking a resource type and searching for the resource. This is the best place for review, offboarding, or wiring one team across many resources. (Granting is an admin action.)
+Open **Settings > Teams and access > Teams**, click a team, and use the **Resource access** section to review everything the team can touch **by name**, change a grant's level, revoke it, or **add a new grant** by picking a resource type and searching for the resource. This is the best place for review, offboarding, or wiring one team across many resources. (Granting is an admin action.)
 
 ### Assign an owning team when creating a resource
 
@@ -70,7 +70,7 @@ Sign out and sign back in as a non-admin user who is a member of the team.
 
 What the user should see:
 
-- The **Catalog** lists only systems they can reach via:
+- **Systems** lists only systems they can reach via:
   - A role that grants the global `catalog.systems.read` rule (or the wildcard `*`).
   - A team grant on a specific system.
 - Health-check configurations are filtered by their own team grant: the configuration list shows only those the user can reach via the global rule or a team grant.
@@ -79,7 +79,7 @@ What the user should see:
 What the user should NOT see:
 
 - Systems they have no role-level rule for AND no team grant on.
-- The **Settings** menu (no `auth.*.manage` rules from any role they hold).
+- The **Organization** and **Platform** settings pages (no `auth.*.manage` or other admin rules from any role they hold). **Settings** itself stays in the sidebar, because everyone has the **Personal** pages.
 
 > [!IMPORTANT]
 > A user cannot self-elevate. The UI hides their own role checkboxes from edit, and the backend enforces the same rule. To add or remove a member's role assignments, an admin must do it from the Users tab.
@@ -88,7 +88,7 @@ What the user should NOT see:
 
 From here you can:
 
-- Grant the team access to multiple systems at once from each system's detail page (or wire one team across many resources at once from **Configuration -> Teams**).
+- Grant the team access to many systems at once: on **Systems**, switch to **Configure**, select the rows and use **Scope to team** in the bulk bar (or wire one team across many resources from **Settings > Teams and access > Teams**).
 - Demote a manager back to regular member if their workflow changes.
 - Delete the team to revoke every grant attached to it. Members retain any roles they hold from other sources.
 

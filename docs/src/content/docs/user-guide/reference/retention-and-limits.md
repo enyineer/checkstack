@@ -78,8 +78,8 @@ The following ceilings are hardcoded in the platform and there is no env var or 
 | Setting | Where to change it |
 |---------|--------------------|
 | Logging verbosity | `LOG_LEVEL` env var (see [Configuration reference](/checkstack/user-guide/reference/configuration/)) |
-| Queue backend (in-memory vs BullMQ) | Settings -> Queue and cache |
-| Cache backend | Settings -> Queue and cache |
+| Queue backend (in-memory vs BullMQ) | **Settings > Platform > Queue and cache** (`/settings/queue-and-cache`) |
+| Cache backend | **Settings > Platform > Queue and cache** (`/settings/queue-and-cache/cache`) |
 | Auth strategies | Authentication settings UI |
 | Per-check schedule cadence | Health check editor per assignment |
 | Per-check retention | Health check editor per assignment (see above) |

@@ -66,10 +66,10 @@ There is no dedicated Slack integration provider. For Slack, either use the gene
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Platform -> Integrations** | Land on the provider list. Every registered integration provider appears here. |
-| **Platform -> Integrations -> a provider** | Manage that provider's connections (create, edit, test, delete). Providers without a connection schema show no connections to manage. |
+| **Settings > Organization > Integrations** (`/settings/integrations`) | Land on the provider list. Every registered integration provider appears here. |
+| **Settings > Organization > Integrations > a provider** (`/settings/integrations/<providerId>`) | Manage that provider's connections (create, edit, test, delete). Providers without a connection schema show no connections to manage. |
 | **Automations editor** | Add an integration action to an automation and pick the connection it uses. This is where delivery is actually wired up. |
-| **Plugins** (Settings: Platform) | Install or remove integration provider plugins. |
+| **Settings > Platform > Plugins** (`/settings/plugins`) | Install or remove integration provider plugins. |
 
 ## Security notes
 

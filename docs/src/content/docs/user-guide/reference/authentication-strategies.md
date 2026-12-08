@@ -80,7 +80,7 @@ curl -i -X POST https://checkstack.example.com/api/auth/sign-in/email \
 
 ### Enabling and disabling strategies
 
-The **Enabled** toggle in **Settings -> Authentication -> Strategies** is enforced
+The **Enabled** toggle in **Settings > Organization > Sign-in > Sign-in strategies** is enforced
 by every strategy: a disabled LDAP or SAML strategy refuses to log anyone in,
 including IdP-initiated SAML responses. Changes to strategies, the registration
 toggle, and the MCP / OAuth settings apply to every replica of a multi-pod
@@ -105,7 +105,7 @@ Checkstack supports SAML 2.0 Service Provider (SP) initiated SSO, enabling integ
 
 #### Configuration
 
-Navigate to **Settings -> Authentication -> Strategies** and configure the SAML strategy:
+Navigate to **Settings > Organization > Sign-in > Sign-in strategies** (`/settings/sign-in/strategies`) and configure the SAML strategy:
 
 | Field | Description |
 |-------|-------------|
@@ -253,7 +253,7 @@ one of your proxies.
 
 ## API tokens (External Applications)
 
-For machine-to-machine access, create **External Applications** in **Settings -> Authentication -> Applications**:
+For machine-to-machine access, create **External Applications** in **Settings > Organization > Teams and access > Applications** (`/settings/access/applications`):
 
 - Each application receives an API key (`ck_<appId>_<secret>`)
 - Assign roles to control what the application can access

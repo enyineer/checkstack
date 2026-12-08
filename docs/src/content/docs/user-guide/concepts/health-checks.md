@@ -44,10 +44,12 @@ carries:
 You manage assignments in the **check editor's Assignment section**: open a
 check from the Health Checks list and the section lists every system it runs
 against, each with its own General / Thresholds / Execution / Notifications
-panels, plus an **Assign to system...** picker. From the catalog side, each
-system row offers a **Manage health checks** shortcut that opens the Health
-Checks list pre-filtered to that system - it is a wayfinding link, not a
-separate management surface. To assign a check to a system you need manage
+panels, plus an **Assign to system...** picker. From the system side, the
+system page's **Checks** tab lists the checks assigned to it, and **Add health
+check** in its header menu starts a new one. On the Systems page in
+**Configure** mode, each system row offers a **View health checks** action that
+opens the Health checks list pre-filtered to that system - it is a wayfinding
+link, not a separate management surface. To assign a check to a system you need manage
 access to the system and read access to the check configuration (globally, or
 through a team grant on the configuration); editing an existing assignment only
 needs the system access. The hands-on
@@ -189,7 +191,7 @@ You can override thresholds per (system, check) pair if a specific assignment is
 
 For numeric metrics inside a check's result (latency, error rate, queue depth, ...), Checkstack can flag anomalies even when the overall state is still "healthy". An anomaly is a metric reading that drifts outside its expected range based on recent history.
 
-Anomalies generate their own notifications and show up on system detail pages, but they do not change a system's health state. They are designed to surface "this is weird, look at it" signals before they become outright failures.
+Anomalies generate their own notifications and show up on the system page's **Anomalies** tab and under **Monitors > Anomalies**, but they do not change a system's health state. They are designed to surface "this is weird, look at it" signals before they become outright failures.
 
 > [!NOTE]
 > Anomaly detection is enabled per check assignment. You will see an Anomaly Detection card on the health-check configuration page if the strategy exposes metrics that support it.
@@ -370,7 +372,8 @@ The **Monitors** landing page shows how many checks are failing (down on at leas
 
 | Elsewhere | What you do there |
 |-----------|-------------------|
-| **System detail page** | Attach a check to a system, override thresholds, view latency and status charts. |
+| **System page, Checks tab** (`/systems/<id>/checks`) | Every check assigned to the system with its latest result. Open a check for its latency and status charts and run history (`/systems/<id>/health-checks/<configId>`), and a run for its full result. |
+| **Health check editor** (`/health-checks/<configId>`) | Attach the check to a system and override thresholds in its **Assignment** section. |
 
 ## Where to go next
 

@@ -153,9 +153,9 @@ A few honest trade-offs:
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Settings -> GitOps -> Providers** | Connect a Git repo, set the branch and path. |
-| **Settings -> Secrets** | Manage the secrets that `${{ secrets.NAME }}` references resolve to (platform-wide). |
-| **Settings -> GitOps -> Sync status** | See which resources are GitOps-managed and their last sync status. |
+| **Settings > Organization > GitOps > Providers** (`/settings/gitops/providers`) | Connect a Git repo, set the branch and path. |
+| **Settings > Organization > Secrets** (`/settings/secrets`) | Manage the secrets that `${{ secrets.NAME }}` references resolve to (platform-wide). |
+| **Settings > Organization > GitOps > Sync status** (`/settings/gitops/status`) | See which resources are GitOps-managed and their last sync status. |
 | **Sync now** button | Trigger an immediate reconciliation outside the schedule. |
 
 Each managed entity also keeps a short sync history: when it was created, updated or deleted from the repository, and which syncs failed. Unchanged resyncs are not recorded. A system's recent changes on its system page include these syncs.

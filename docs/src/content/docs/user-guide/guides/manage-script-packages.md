@@ -9,7 +9,7 @@ This guide covers the **Script Packages** admin page. You need the `script-packa
 
 ## Open the Script Packages page
 
-From the user menu, open **Script Packages**. The page covers install state, vulnerability audit findings, the package allowlist, registry and storage configuration, and per-satellite sync status.
+Open **Settings > Platform > Script packages** (`/settings/script-packages`). The page covers install state, vulnerability audit findings, the package allowlist, registry and storage configuration, and per-satellite sync status.
 
 ## Add a package to the allowlist
 

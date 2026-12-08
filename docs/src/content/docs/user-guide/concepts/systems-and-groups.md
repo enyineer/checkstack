@@ -3,7 +3,7 @@ title: Systems and groups
 description: Systems are the catalog units you monitor. Groups bundle them by team or domain, and dependencies model upstream/downstream impact.
 ---
 
-The catalog is the backbone of Checkstack. Everything else (health checks, incidents, maintenances, notifications) attaches to a System. This page explains what a System is, how Groups organise them, and how Dependencies model real-world impact between Systems.
+Systems are the backbone of Checkstack (the catalog). Everything else (health checks, incidents, maintenances, notifications) attaches to a System. This page explains what a System is, how Groups organise them, and how Dependencies model real-world impact between Systems.
 
 ## Systems
 
@@ -12,7 +12,7 @@ A **System** is the smallest unit you monitor. It usually maps to one logical se
 Every system carries:
 
 - A **name** (required) and an optional **description**.
-- **Contacts**, which are either platform users or free-form mailboxes (email addresses). Contacts surface on the system detail page so anyone responding to an incident knows who owns it.
+- **Contacts**, which are either platform users or free-form mailboxes (email addresses). Contacts surface on the system page so anyone responding to an incident knows who owns it.
 - **Links**, which are free-form URL hotlinks (runbooks, Jira boards, dashboards) shown alongside the system.
 - Membership in zero or more **Groups**.
 
@@ -61,11 +61,11 @@ Groups are flat. Checkstack does not nest groups inside other groups today. A sy
 > [!NOTE]
 > Subscribing to notifications for a group automatically catches every system in that group. When the catalog adds or removes a system from the group, group subscribers update instantly without you re-subscribing per system.
 
-Groups are managed under **Catalog -> Groups** in the UI. You can drag systems between groups, edit a group (the row's **Edit** action opens the group editor), and delete them when they become empty. The management page carries the same toolbar as the browse view, so you can search and filter the systems and groups lists while you arrange them.
+Groups are managed on **Systems > Groups** (`/systems/groups`). You can drag systems between groups, edit a group (the row's **Edit** action opens the group editor), and delete them when they become empty. The page carries the same toolbar as the browse view, so you can search and filter the systems and groups lists while you arrange them.
 
 Everyone still **sees** every group (they are shared organizing labels), but **creating, renaming, and deleting** them is team-scoped: you need the global group-manage rule, a group create-capability grant, or - because a system creator may also create groups - a System create-capability grant. New groups are owned by your team, and you can only rename or delete the ones your team owns. Reordering the browse order stays an admin action. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/).
 
-Each row on the manage page carries an **owned by \<team\>** badge so you can see at a glance which team may rename or delete it, and a team admin can re-assign a group to another team with the per-row **Scope to team** action (the same control systems have). Selecting the checkbox on rows you manage reveals a bulk bar to **scope to team**, **add a system to**, or **delete** many groups at once.
+Each row on the Groups page carries an **owned by \<team\>** badge so you can see at a glance which team may rename or delete it, and a team admin can re-assign a group to another team with the per-row **Scope to team** action (the same control systems have). Selecting the checkbox on rows you manage reveals a bulk bar to **scope to team**, **add a system to**, or **delete** many groups at once.
 
 > [!TIP]
 > Drag-and-drop assignment is keyboard-operable. Focus a system's drag handle, press Space or Enter to pick it up, move between groups with the arrow keys, and press Space or Enter again to drop it (Escape cancels). The assign button on each system row is an equivalent pointer-free alternative.
@@ -110,7 +110,7 @@ A dependency can also be marked **transitive** to let it cascade further down th
 > [!IMPORTANT]
 > Dependencies do not auto-open incidents. They affect derived health state and which alerts get suppressed in cascades, nothing more. See [Incidents](/checkstack/user-guide/concepts/incidents/) for the human workflow.
 
-The dependency map lives under **Monitoring -> Dependency Map**. Node positions are saved per user, so your layout follows you across devices. Each edge line is colored end-to-end by its impact type - sky for informational, amber for degraded, red for critical - matching the legend, so you can read an edge's impact from any point along the line and not just its arrowhead. Selecting an edge turns the whole line the primary color.
+The dependency map lives under **Systems > Dependency map** (`/systems/map`). Node positions are saved per user, so your layout follows you across devices. Each edge line is colored end-to-end by its impact type - sky for informational, amber for degraded, red for critical - matching the legend, so you can read an edge's impact from any point along the line and not just its arrowhead. Selecting an edge turns the whole line the primary color.
 
 The map arranges any box you have not placed yourself with an automatic layered layout: upstream systems sit to the right of the systems that depend on them, columns are ordered to minimise crossing edges, and systems with no dependencies are parked to the side. Boxes you have already positioned never move - new systems drop into the free space below your saved layout. Two toolbar controls build on this:
 
@@ -119,7 +119,7 @@ The map arranges any box you have not placed yourself with an automatic layered 
 
 ### The dependencies tab on a system
 
-Each system page has a **Dependencies** tab listing what the system depends on (upstream) and what depends on it (downstream). Every neighbour links to its own detail page and carries a live health dot and the edge's impact severity, so you can trace impact without opening the full map. The panel is visible to anyone allowed to read the system's dependencies: holders of the global dependency-map rule, or users who can manage the system through a team grant - the same gate that governs editing the system's edges on the map. If you can manage the system, the tab shows the dependency editor instead, so you add and remove edges in place. The right rail repeats the upstream list under **Depends on**.
+Each system page has a **Dependencies** tab listing what the system depends on (upstream) and what depends on it (downstream). Every neighbour links to its own system page and carries a live health dot and the edge's impact severity, so you can trace impact without opening the full map. The panel is visible to anyone allowed to read the system's dependencies: holders of the global dependency-map rule, or users who can manage the system through a team grant - the same gate that governs editing the system's edges on the map. If you can manage the system, the tab shows the dependency editor instead, so you add and remove edges in place. The right rail repeats the upstream list under **Depends on**.
 
 > [!NOTE]
 > The full dependency map is gated by its own access rule and is only available to signed-in users (granted to them by default via their role). It cannot be granted to anonymous visitors: the map exposes the entire system topology, so its access rule is not usable by the anonymous role. Per-system dependency *warnings* (the badges and dashboard signals) stay public, so anonymous visitors still see when a system is affected by an upstream problem - they just do not get the full topology view.
@@ -165,7 +165,7 @@ Every part of the view lives in the URL, so a filtered view is a shareable link:
 Systems has no separate management page: management is a mode of the landing page. If you can edit at least one system, through a global rule or a team grant, Checkstack shows you these entry points:
 
 - **Systems page header.** **Configure** switches the page to configure mode, with bulk actions, edit, clone and delete per row and the environment chips; **Done** switches back. If you can also create systems, **Add system** opens the create dialog directly.
-- **Dashboard.** The **System health** section links to the same configure mode. On an empty install, **Add your first system** takes you straight to the create dialog.
+- **Home, Dashboard view.** The **System health** widget links to the same configure mode. On an empty install, **Add your first system** takes you straight to the create dialog.
 - **System page.** If you can edit the system, its **Settings** tab edits the name, description and custom fields (**Edit system**), contacts, links, team access and notifications. Systems managed by GitOps show a lock banner instead, because they are edited in Git.
 
 Read-only viewers see none of these buttons. To get edit access to a team's systems, ask a team admin for a grant (see [Teams and access](/checkstack/user-guide/concepts/teams-and-access/)).

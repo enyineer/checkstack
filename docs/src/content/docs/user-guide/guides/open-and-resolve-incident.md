@@ -11,11 +11,11 @@ For the underlying model, see [Incidents](/checkstack/user-guide/concepts/incide
 
 ## 1. Open the Incidents page
 
-From the sidebar, open **Incidents**. The page lists every incident on this instance with title, severity, status, and the systems each one affects.
+In the sidebar, open **Incidents** (`/incidents`). The page lists every incident on this instance with title, severity, status, and the systems each one affects.
 
 ## 2. Create a new incident
 
-1. Click **New incident** in the top-right corner.
+1. Click **Report incident** in the page header. To start from one system instead, open the system's page and pick **Declare incident** from its header menu (or from the status banner while the system is failing); the system is then preselected.
 2. Fill in the dialog:
    - **Title** - short, descriptive, present tense. For example `Payments API returning 502s`.
    - **Description** - the long-form context: what is broken, who reported it, anything reproducible.
@@ -40,13 +40,13 @@ In the **Suppress notifications** section of the incident editor, toggle the fla
 Click **Update** to save.
 
 > [!NOTE]
-> The create/edit dialog carries only the deferred-save fields (title, description, severity, affected systems, health override, and notification suppression). Status updates, hotlinks, and team access are living data that you manage on the incident's **detail page** - each change there saves immediately. The dialog links you to the detail page when you are editing an existing incident.
+> The create/edit dialog carries only the deferred-save fields (title, description, severity, affected systems, health override, and notification suppression). Status updates, hotlinks, and team access are living data that you manage on the incident's page (`/incidents/<id>`) - each change there saves immediately. The dialog links you to that page when you are editing an existing incident.
 
 ## 4. Post a status update with the first transition
 
 Once you have started investigating, post your first update:
 
-1. Open the incident's detail page (click it in the list).
+1. Open the incident (click it in the list).
 2. In the **Status Updates** section, click **Add Update**.
 3. Fill in:
    - **Update message** - what you have learned so far, for example "Saw a spike in 502s starting 14:02. Looking at the load balancer logs."
@@ -79,27 +79,27 @@ Each status update is its own entry in the timeline; subscribers receive a notif
 
 ## 6. Attach links
 
-On the incident's detail page, use the **Hotlinks** section to attach external context: the Jira ticket tracking the postmortem, the runbook you followed, the dashboard you used to confirm recovery. Each link you add saves immediately. Links live on the incident permanently and are surfaced to everyone who can read the incident.
+On the incident's page, use the **Hotlinks** section to attach external context: the Jira ticket tracking the postmortem, the runbook you followed, the dashboard you used to confirm recovery. Each link you add saves immediately. Links live on the incident permanently and are surfaced to everyone who can read the incident.
 
 ## 7. Resolve the incident
 
 Posting an update with status `resolved` closes the incident:
 
-- It disappears from the **Active** tab on the Incidents page and shows up under **Resolved**.
+- It disappears from the default Incidents list; tick **Show resolved** to see it again.
 - Notification suppression on its affected systems lifts immediately (assuming no other active incident or maintenance is silencing them).
-- The system health badges on the catalog page no longer show the "active incident" indicator.
+- The affected systems' pages drop the incident from their status banner, and Home no longer lists it on the systems' cards.
 
 ## 8. Manage access to the incident
 
 By default, anyone with the global `incident.incidents.read` rule can see this incident. If the incident contains sensitive context (security disclosures, customer-identifying details), restrict it:
 
-1. Open the incident's detail page.
+1. Open the incident's page.
 2. Scroll to **Team access**.
 3. Click **Add team grant** and pick the team that should see it.
 4. The incident becomes invisible to users who lack both a global role and a team grant.
 
 > [!TIP]
-> The same Team access editor is on every resource's detail page. See [Create your first team](/checkstack/user-guide/guides/create-a-team/) for the team management workflow.
+> The same Team access editor is on every resource's page. See [Create your first team](/checkstack/user-guide/guides/create-a-team/) for the team management workflow.
 
 ## See also
 
