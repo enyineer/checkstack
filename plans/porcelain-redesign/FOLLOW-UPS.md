@@ -315,3 +315,18 @@ Deviations:
 - `PaletteEmptyState` keeps its pulse (isLowPower-gated) because it doubles as the "Searching..." indicator.
 - `pluginTypeChip.logic.ts` deleted (a plugin type is a category, now a neutral outline Badge).
 - All links on StatusPageBuilderPage became `text-link`, not only the brand-colour ones.
+
+## P5h sweep B (auth, dashboard, dashboards, dependency, catalog, healthcheck, telemetry, tracestream)
+
+All 8 packages at 0 warnings (124 before), no disable comments. Budget now 138 (only sweep C's packages remain).
+
+Not done:
+- `DependencyBadge` still uses `StatusIconChip` with the ui `StatusTone` (error/warn/info); move to `StatusKind`.
+- `resolveSectionTone` / `SectionTone` in `catalog-frontend/.../healthRollup.logic.ts` is only used by its test; delete.
+- `uppercase` kept on the monospace log-level word in `LogsViz` (code-like, allowed).
+- (Resolved on merge: sweep A moved `IDELayout`'s selected tree item to `bg-selection`, matching B's healthcheck tree entries.)
+
+Risks:
+- Visible wording changes: catalog rollup "N unhealthy" -> "N down", map nodes "Healthy/Unhealthy" -> "Up/Down", dashboard status words follow `STATUS_WORD` ("No data" for "Unknown"), threshold labels Up/Degraded/Down/Neutral/Ink/Muted. No e2e matches found.
+- Stored bar-gauge `gradient` mode now renders segmented (enum value kept for stored panels).
+- No visual check.
