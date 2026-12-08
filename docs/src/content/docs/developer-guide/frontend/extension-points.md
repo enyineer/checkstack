@@ -717,7 +717,10 @@ Contract rules:
 - When no contribution matches, the annotated field degrades to a plain text
   input; the editor stays fully functional.
 
-##### `SystemSignalsSlot` (dashboard "needs attention" overview)
+##### `SystemSignalsSlot` (deprecated)
+
+> [!WARNING]
+> Deprecated. Nothing renders this slot any more: Home and the dashboard System health widget read `triage.getIssues`, and the system page reads the system hub. Existing fillers keep compiling but their signals are not shown. Contribute a `TriageIssueSource` from your backend instead (see [triage](/checkstack/developer-guide/backend/triage/)). The slot id stays until a major release because it is a published third-party contract, and the in-tree fillers are left in place for that reason.
 
 The dashboard overview lists only the systems that need attention and hides
 healthy ones. It builds that list entirely from signals reported through the
