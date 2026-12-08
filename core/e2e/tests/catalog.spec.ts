@@ -282,8 +282,9 @@ test.describe("Systems & Catalog", () => {
     // Scope to the desktop table (the MobileCardList duplicates the name).
     await expect(page.getByRole("table").getByText(ENV_NAME)).toBeVisible();
 
-    // Attach the system to it from the Systems tab's Environment picker.
-    await page.getByRole("tab", { name: "Systems" }).click();
+    // Attach the system to it from the configure-mode systems table's
+    // Environment picker.
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
     await page
       .getByRole("button", {
         name: `Attach ${SYSTEM_NAME_UPDATED} to an environment`,

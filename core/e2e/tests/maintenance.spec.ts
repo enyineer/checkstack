@@ -108,19 +108,16 @@ test.describe("maintenance windows", () => {
     // "Ungrouped" group). The shared DB is non-empty and sibling specs add
     // their own systems, so resolve OUR namespaced system's link directly
     // rather than relying on a group header with a specific system count.
-    const systemLink = page.getByRole("link").filter({ hasText: SYSTEM_NAME });
+    const systemLink = page
+      .getByRole("main")
+      .getByRole("link")
+      .filter({ hasText: SYSTEM_NAME });
 
-    // Expand any collapsed group sections so OUR row link is mounted. Click
-    // each collapsed group header (idempotent: skip already-expanded ones).
-    const groupHeaders = page.getByRole("button", { name: /\d+ systems?$/ });
-    await expect(groupHeaders.first()).toBeVisible({ timeout: 30_000 });
-    const headerCount = await groupHeaders.count();
-    for (let i = 0; i < headerCount; i++) {
-      const header = groupHeaders.nth(i);
-      if ((await header.getAttribute("aria-expanded")) !== "true") {
-        await header.click();
-      }
-    }
+    // The Systems landing is a flat table (worst status first); wait for
+    // its rows instead of expanding group sections.
+    await expect(
+      page.getByRole("main").getByTestId("systems-table-row").first(),
+    ).toBeVisible({ timeout: 30_000 });
 
     await expect(systemLink).toBeVisible({ timeout: 30_000 });
 

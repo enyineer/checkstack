@@ -130,16 +130,15 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
 
     await page.goto("/systems", { waitUntil: "commit" });
-    const groupHeaders = page.getByRole("button", { name: /\d+ systems?$/ });
-    await expect(groupHeaders.first()).toBeVisible({ timeout: NAV_TIMEOUT });
-    const headerCount = await groupHeaders.count();
-    for (let i = 0; i < headerCount; i++) {
-      const header = groupHeaders.nth(i);
-      if ((await header.getAttribute("aria-expanded")) !== "true") {
-        await header.click();
-      }
-    }
-    const systemLink = page.getByRole("link").filter({ hasText: SYSTEM_NAME });
+    // The Systems landing is a flat table (worst status first); wait for
+    // its rows instead of expanding group sections.
+    await expect(
+      page.getByRole("main").getByTestId("systems-table-row").first(),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
+    const systemLink = page
+      .getByRole("main")
+      .getByRole("link")
+      .filter({ hasText: SYSTEM_NAME });
     await expect(systemLink).toBeVisible({ timeout: NAV_TIMEOUT });
     const href = await systemLink.getAttribute("href");
     systemId = href?.match(/\/systems\/(?!config|map)([^/?#]+)/)?.[1] ?? "";
