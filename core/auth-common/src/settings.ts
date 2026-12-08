@@ -1,5 +1,66 @@
 import { defineSettingsPage } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
+import { authAccess } from "./access";
+import { authContract } from "./rpc-contract";
+
+/**
+ * Settings pages owned by the auth plugin. ONE definition each, shared by the
+ * settings shell (nav, search, gates), the command palette and
+ * `command.findSettings`. Page ids are the URL segments `/settings/<id>`.
+ */
+
+/** Settings > Personal > Profile (`/settings/profile`). */
+export const profileSettingsPage = defineSettingsPage({
+  pluginId: pluginMetadata.pluginId,
+  id: "profile",
+  group: "personal",
+  label: "Profile",
+  description:
+    "Your name and email, your password, where you are signed in and how to connect an AI agent.",
+  iconName: "UserRound",
+  keywords: ["account", "me", "user"],
+  order: 0,
+  sections: [
+    {
+      id: "account",
+      label: "Account",
+      description: "Your display name and email address.",
+      gate: { requiresAuth: true },
+      fields: [
+        { id: "name", label: "Display name" },
+        { id: "email", label: "Email" },
+      ],
+      aiTools: ["auth.getCurrentUserProfile", "auth.updateCurrentUser"],
+    },
+    {
+      id: "password",
+      label: "Password",
+      description: "Change the password you sign in with.",
+      keywords: ["change password", "credentials"],
+      gate: { requiresAuth: true },
+      order: 1,
+    },
+    {
+      id: "sessions",
+      label: "Sessions and connected apps",
+      description:
+        "Devices signed in to your account and apps (such as MCP clients) you authorized.",
+      keywords: ["devices", "sign out", "revoke", "oauth"],
+      gate: { requiresAuth: true },
+      order: 2,
+    },
+    {
+      id: "ai-agents",
+      label: "Connect an AI agent",
+      description:
+        "Connect Claude, Cursor or another MCP client to Checkstack as you.",
+      keywords: ["mcp", "claude", "cursor", "agent"],
+      gate: { requiresAuth: true },
+      order: 3,
+      aiTools: ["auth.getMcpConnectionInfo"],
+    },
+  ],
+});
 
 /**
  * Settings > Personal > API tokens (`/settings/api-tokens`). Every signed-in
@@ -39,6 +100,123 @@ export const apiTokensSettingsPage = defineSettingsPage({
         "auth.listPersonalAccessTokens",
         "auth.revokePersonalAccessToken",
       ],
+    },
+  ],
+});
+
+/** Settings > Organization > Teams and access (`/settings/access`). */
+export const accessSettingsPage = defineSettingsPage({
+  pluginId: pluginMetadata.pluginId,
+  id: "access",
+  group: "organization",
+  label: "Teams and access",
+  description:
+    "Teams and what they own, users and their roles, and applications (service accounts) that call the API.",
+  iconName: "Users",
+  keywords: ["permissions", "rbac", "members", "grants", "ownership"],
+  order: 0,
+  sections: [
+    {
+      id: "teams",
+      label: "Teams",
+      description:
+        "Team members, managers and the resources each team owns. Team managers see their own teams.",
+      keywords: ["members", "managers", "grants", "ownership"],
+      // Any team member or manager, or a global team reader.
+      gate: { inAnyTeam: true, accessRule: authAccess.teams.read },
+      aiTools: [
+        "auth.getTeams",
+        "auth.createTeam",
+        "auth.updateTeam",
+        "auth.addUserToTeam",
+        "auth.removeUserFromTeam",
+      ],
+    },
+    {
+      id: "users",
+      label: "Users",
+      description: "Every account, its sign-in method and its roles.",
+      keywords: ["accounts", "invite", "create user"],
+      gate: { procedure: authContract.getUsers },
+      order: 1,
+      aiTools: ["auth.getUsers", "auth.updateUserRoles", "auth.deleteUser"],
+    },
+    {
+      id: "roles",
+      label: "Roles",
+      description: "Roles and the access rules each grants.",
+      keywords: ["access rules", "permissions", "rbac", "anonymous role"],
+      gate: { procedure: authContract.getRoles },
+      order: 2,
+      aiTools: [
+        "auth.getRoles",
+        "auth.getAccessRules",
+        "auth.createRole",
+        "auth.updateRole",
+        "auth.deleteRole",
+      ],
+    },
+    {
+      id: "applications",
+      label: "Applications",
+      description:
+        "Service accounts with API keys for machine-to-machine access and automations.",
+      keywords: ["service account", "api key", "machine", "run as"],
+      gate: { procedure: authContract.getApplications },
+      order: 3,
+      aiTools: [
+        "auth.getApplications",
+        "auth.createApplication",
+        "auth.updateApplication",
+        "auth.deleteApplication",
+      ],
+    },
+  ],
+});
+
+/** Settings > Organization > Sign-in (`/settings/sign-in`). */
+export const signInSettingsPage = defineSettingsPage({
+  pluginId: pluginMetadata.pluginId,
+  id: "sign-in",
+  group: "organization",
+  label: "Sign-in",
+  description:
+    "How people sign in (credentials, SSO, LDAP), whether they may register, and the MCP server for AI clients.",
+  iconName: "LogIn",
+  keywords: ["authentication", "sso", "login", "identity provider"],
+  order: 1,
+  sections: [
+    {
+      id: "strategies",
+      label: "Sign-in strategies",
+      description: "Enable and configure each way to sign in.",
+      keywords: ["credential", "github", "google", "ldap", "saml", "oidc"],
+      gate: { procedure: authContract.getStrategies },
+      aiTools: ["auth.getStrategies", "auth.updateStrategy"],
+    },
+    {
+      id: "registration",
+      label: "Registration",
+      description: "Whether new people may create an account themselves.",
+      keywords: ["sign up", "self-service"],
+      gate: { accessRule: authAccess.registration },
+      fields: [{ id: "allow-registration", label: "Allow registration" }],
+      order: 1,
+      aiTools: ["auth.getRegistrationSchema", "auth.setRegistrationStatus"],
+    },
+    {
+      id: "mcp",
+      label: "MCP server",
+      description:
+        "The OAuth authorization server AI clients use to connect over MCP.",
+      keywords: ["oauth", "dynamic client registration", "dcr", "ai"],
+      gate: { procedure: authContract.getMcpOAuthSettings },
+      fields: [
+        { id: "dcr", label: "Client registration (DCR)" },
+        { id: "write-tools", label: "Write tools policy" },
+      ],
+      order: 2,
+      aiTools: ["auth.getMcpOAuthSettings", "auth.setMcpOAuthSettings"],
     },
   ],
 });

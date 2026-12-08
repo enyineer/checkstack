@@ -33,7 +33,7 @@ import {
   VISIBILITY_LABELS,
 } from "../components/announcementFacets";
 import {
-  PageLayout,
+  SettingsPageLayout,
   Card,
   CardHeader,
   CardTitle,
@@ -718,10 +718,9 @@ const AnnouncementManageContent: React.FC = () => {
   ];
 
   return (
-    <PageLayout
+    <SettingsPageLayout
       title="Announcement Management"
-      subtitle="Create and manage portal announcements for your users"
-      icon={Megaphone}
+      description="Create and manage portal announcements for your users"
       loading={accessLoading}
       allowed={canManage}
       actions={
@@ -893,7 +892,7 @@ const AnnouncementManageContent: React.FC = () => {
         onConfirm={handleDelete}
         isLoading={deleteMutation.isPending}
       />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 

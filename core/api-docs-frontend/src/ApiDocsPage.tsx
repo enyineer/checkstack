@@ -9,7 +9,7 @@ import {
   Button,
   DataTable,
   type DataTableColumn,
-  PageLayout,
+  SettingsPageLayout,
   StatusPill,
   MarkdownBlock,
   cn,
@@ -23,7 +23,6 @@ import {
   Globe,
   User,
   Server,
-  FileCode,
   KeyRound,
 } from "lucide-react";
 import { extractErrorMessage } from "@checkstack/common";
@@ -614,7 +613,7 @@ export function ApiDocsPage() {
 
   if (loading || !spec) {
     return (
-      <PageLayout title="API Documentation" icon={FileCode} loading={loading}>
+      <SettingsPageLayout title="Developer tools" loading={loading}>
         {error && (
           <Card>
             <CardHeader>
@@ -623,7 +622,7 @@ export function ApiDocsPage() {
             </CardHeader>
           </Card>
         )}
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
@@ -657,13 +656,7 @@ export function ApiDocsPage() {
 
   return (
     <SchemasContext.Provider value={spec.components?.schemas ?? {}}>
-      <PageLayout
-        title={spec.info.title}
-        subtitle={spec.info.description}
-        icon={FileCode}
-        loading={loading}
-        maxWidth="full"
-      >
+      <SettingsPageLayout title="Developer tools" loading={loading}>
         <div className="flex flex-wrap items-center gap-2 rounded-[var(--d-card-r)] border border-border/70 bg-surface-2/60 p-3">
           <Badge variant="secondary">v{spec.info.version}</Badge>
           <span className="ml-1 text-sm text-muted-foreground">
@@ -753,7 +746,7 @@ export function ApiDocsPage() {
               </div>
             ))}
         </div>
-      </PageLayout>
+      </SettingsPageLayout>
     </SchemasContext.Provider>
   );
 }

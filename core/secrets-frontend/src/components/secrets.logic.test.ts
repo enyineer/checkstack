@@ -1,0 +1,185 @@
+import { describe, expect, it } from "bun:test";
+import type { SecretReference, SecretUsage } from "@checkstack/secrets-common";
+import {
+  filterFromSearch,
+  filterOptions,
+  filterSecrets,
+  groupUsageBySecret,
+  hiddenUsageLabel,
+  isDeleteConflict,
+  isUnused,
+  parseRotateEveryDays,
+  rotationDisplay,
+  usageFor,
+  usedByChips,
+} from "./secrets.logic";
+
+const ref = (
+  secretName: string,
+  sourceId: string,
+  kindLabel: string,
+  objectId: string,
+): SecretReference => ({
+  secretName,
+  sourceId,
+  kindLabel,
+  objectType: `${sourceId}.thing`,
+  objectId,
+  objectName: objectId,
+});
+
+const usage: SecretUsage = {
+  references: [
+    ref("jira", "healthcheck", "Check", "c1"),
+    ref("jira", "healthcheck", "Check", "c2"),
+    ref("jira", "automation", "Automation", "a1"),
+    ref("git", "gitops", "GitOps provider", "p1"),
+  ],
+  hiddenCounts: { hidden_only: 2, jira: 1 },
+  inaccessibleSources: [],
+};
+
+const secrets = [
+  { name: "jira", rotationStatus: "ok" as const },
+  { name: "git", rotationStatus: "overdue" as const },
+  { name: "hidden_only", rotationStatus: "due" as const },
+  { name: "lonely", rotationStatus: "none" as const },
+];
+
+describe("usage grouping", () => {
+  const grouped = groupUsageBySecret({ usage });
+
+  it("groups visible and hidden references by name", () => {
+    expect(usageFor({ grouped, name: "jira" }).references).toHaveLength(3);
+    expect(usageFor({ grouped, name: "jira" }).hidden).toBe(1);
+    expect(usageFor({ grouped, name: "hidden_only" })).toEqual({
+      references: [],
+      hidden: 2,
+    });
+    expect(usageFor({ grouped, name: "lonely" }).references).toEqual([]);
+  });
+
+  it("builds per-kind chips, most used first", () => {
+    expect(
+      usedByChips({ entry: usageFor({ grouped, name: "jira" }) }).map(
+        (c) => c.label,
+      ),
+    ).toEqual(["2 checks", "1 automation"]);
+  });
+
+  it("never calls a secret with only hidden references unused", () => {
+    expect(
+      isUnused({
+        entry: usageFor({ grouped, name: "hidden_only" }),
+        inaccessibleSources: [],
+      }),
+    ).toBe(false);
+    expect(hiddenUsageLabel({ hidden: 2 })).toBe(
+      "used by 2 items you cannot see",
+    );
+    expect(hiddenUsageLabel({ hidden: 0 })).toBeUndefined();
+  });
+
+  it("does not claim unused while a source could not be read", () => {
+    expect(
+      isUnused({
+        entry: usageFor({ grouped, name: "lonely" }),
+        inaccessibleSources: ["telemetry"],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("filters", () => {
+  const grouped = groupUsageBySecret({ usage });
+  const run = (filter: Parameters<typeof filterSecrets>[0]["filter"]) =>
+    filterSecrets({ secrets, grouped, inaccessibleSources: [], filter }).map(
+      (s) => s.name,
+    );
+
+  it("offers All, one chip per referencing kind, due and unused", () => {
+    expect(filterOptions({ usage }).map((o) => o.id)).toEqual([
+      "all",
+      "used-by:automation",
+      "used-by:gitops",
+      "used-by:healthcheck",
+      "due",
+      "unused",
+    ]);
+  });
+
+  it("applies each filter", () => {
+    expect(run("all")).toHaveLength(4);
+    expect(run("due")).toEqual(["git", "hidden_only"]);
+    expect(run("unused")).toEqual(["lonely"]);
+    expect(run("used-by:gitops")).toEqual(["git"]);
+  });
+
+  it("matches a name query", () => {
+    expect(
+      filterSecrets({
+        secrets,
+        grouped,
+        inaccessibleSources: [],
+        filter: "all",
+        query: "JI",
+      }).map((s) => s.name),
+    ).toEqual(["jira"]);
+  });
+
+  it("reads the filter from the URL", () => {
+    expect(
+      filterFromSearch({ search: new URLSearchParams("usedBy=gitops") }),
+    ).toBe("used-by:gitops");
+    expect(filterFromSearch({ search: new URLSearchParams("filter=due") })).toBe(
+      "due",
+    );
+    expect(filterFromSearch({ search: new URLSearchParams("filter=x") })).toBe(
+      "all",
+    );
+  });
+});
+
+describe("rotation", () => {
+  const now = new Date("2026-01-10T00:00:00Z");
+
+  it("maps every status to a label and tone", () => {
+    expect(
+      rotationDisplay({ status: "none", nextRotationAt: null, now }).tone,
+    ).toBe("neutral");
+    expect(
+      rotationDisplay({ status: "overdue", nextRotationAt: null, now }),
+    ).toEqual({ label: "Overdue", tone: "down" });
+    expect(
+      rotationDisplay({
+        status: "due",
+        nextRotationAt: new Date("2026-01-12T12:00:00Z"),
+        now,
+      }),
+    ).toEqual({ label: "Due in 3d", tone: "warn" });
+    expect(
+      rotationDisplay({ status: "unknown", nextRotationAt: null, now }).label,
+    ).toBe("Never rotated");
+  });
+
+  it("parses the policy input", () => {
+    expect(parseRotateEveryDays({ text: "" })).toEqual({
+      ok: true,
+      value: null,
+    });
+    expect(parseRotateEveryDays({ text: "90" })).toEqual({
+      ok: true,
+      value: 90,
+    });
+    expect(parseRotateEveryDays({ text: "0" }).ok).toBe(false);
+    expect(parseRotateEveryDays({ text: "1.5" }).ok).toBe(false);
+  });
+});
+
+describe("isDeleteConflict", () => {
+  it("detects the CONFLICT code only", () => {
+    expect(isDeleteConflict({ error: { code: "CONFLICT" } })).toBe(true);
+    expect(isDeleteConflict({ error: { code: "FORBIDDEN" } })).toBe(false);
+    expect(isDeleteConflict({ error: undefined })).toBe(false);
+  });
+});

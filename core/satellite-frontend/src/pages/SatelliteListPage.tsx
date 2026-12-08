@@ -24,7 +24,7 @@ import {
   RowAction,
   useToast,
   ConfirmationModal,
-  PageLayout,
+  SettingsPageLayout,
   toastError,
   cn,
   formatRelativeTime,
@@ -200,10 +200,9 @@ const SatelliteListPageContent: React.FC = () => {
   ];
 
   return (
-    <PageLayout
+    <SettingsPageLayout
       title="Satellites"
-      subtitle="Manage distributed satellite nodes for remote health check execution"
-      icon={Satellite}
+      description="Manage distributed satellite nodes for remote health check execution"
       loading={accessLoading}
       allowed={canManage}
       actions={
@@ -310,7 +309,7 @@ const SatelliteListPageContent: React.FC = () => {
         onClose={() => setRotateTarget(undefined)}
         onRotated={() => void refetch()}
       />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 

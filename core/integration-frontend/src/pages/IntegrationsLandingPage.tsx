@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import {
-  PageLayout,
+  SettingsPageLayout,
   EmptyState,
   LoadingSpinner,
 } from "@checkstack/ui";
@@ -26,31 +26,30 @@ export const IntegrationsLandingPage = () => {
 
   if (isLoading) {
     return (
-      <PageLayout title="Integrations" icon={Webhook}>
+      <SettingsPageLayout title="Integrations">
         <div className="flex items-center justify-center py-12">
           <LoadingSpinner />
         </div>
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
   if (providers.length === 0) {
     return (
-      <PageLayout title="Integrations" icon={Webhook}>
+      <SettingsPageLayout title="Integrations">
         <EmptyState
           icon={<Webhook className="h-12 w-12" />}
           title="No integration providers"
           description="Install an integration plugin (e.g. Jira, Teams, Webex) to manage its connections here."
         />
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
   return (
-    <PageLayout
+    <SettingsPageLayout
       title="Integrations"
-      subtitle="Manage site-wide connections for your integration providers"
-      icon={Webhook}
+      description="Manage site-wide connections for your integration providers"
     >
       <div className="grid gap-[var(--d-gap)] sm:grid-cols-2 lg:grid-cols-3">
         {providers.map((provider) => {
@@ -84,6 +83,6 @@ export const IntegrationsLandingPage = () => {
           );
         })}
       </div>
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };

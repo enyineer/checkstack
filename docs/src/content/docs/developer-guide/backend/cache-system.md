@@ -254,10 +254,10 @@ When you add a query-heavy read path, prefer indexes plus this shared cache over
 
 ## Configuration UI
 
-The cache backend is configured through the Cache tab of the Infrastructure Configuration page - see [Infrastructure Configuration](/checkstack/developer-guide/frontend/infrastructure-config/).
+The cache backend is configured in the Cache section of Settings > Platform > Queue and cache - see [Queue and cache settings](/checkstack/developer-guide/frontend/infrastructure-config/).
 
 ## Related Documentation
 
 - [Queue System](/checkstack/developer-guide/backend/queue-system/) - sibling pattern, more sophisticated lifecycle.
 - [Plugin Architecture](/checkstack/developer-guide/architecture/plugin-system/) - overall plugin model.
-- [Infrastructure Configuration](/checkstack/developer-guide/frontend/infrastructure-config/) - the UI that hosts the Cache tab.
+- [Queue and cache settings](/checkstack/developer-guide/frontend/infrastructure-config/) - the settings page that hosts the Cache section.

@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../api-docs-common"
+    },
+    {
       "path": "../backend-api"
     },
     {
@@ -12,6 +15,9 @@
     },
     {
       "path": "../common"
+    },
+    {
+      "path": "../pluginmanager-common"
     }
   ]
 }

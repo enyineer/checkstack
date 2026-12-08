@@ -22,7 +22,7 @@ const CASES: ReadonlyArray<{ from: string; to: RegExp }> = [
   { from: "/incident/config", to: /\/incidents\/config$/ },
   {
     from: "/auth/settings?tab=applications",
-    to: /\/settings\/access\?tab=applications$/,
+    to: /\/settings\/access\/applications$/,
   },
   { from: "/healthcheck/config", to: /\/health-checks$/ },
   { from: "/ai/chat", to: /\/assistant$/ },

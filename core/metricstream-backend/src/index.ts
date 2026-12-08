@@ -15,7 +15,9 @@ import {
   metricstreamAccessRules,
   metricDataSourceSpec,
   METRICSTREAM_IMPORTANT_EVENT,
+  metricstreamSettingsSection,
 } from "@checkstack/metricstream-common";
+import { registerSearchProvider } from "@checkstack/command-backend";
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 import {
   telemetrySinkExtensionPoint,
@@ -150,6 +152,11 @@ export default createBackendPlugin({
         pushTokenVerifier,
         sourceLifecycle,
       }) => {
+        // Settings > Organization > Telemetry (palette, findSettings).
+        registerSearchProvider({
+          pluginMetadata,
+          settings: { sections: [metricstreamSettingsSection] },
+        });
         // The runtime injects the plugin's schema-scoped db typed as
         // `SafeDatabase<Record<string, unknown>>`; narrow it to this plugin's
         // schema. Established repo pattern (see e.g. announcement-backend).

@@ -4,6 +4,7 @@ import {
   pluginMetadata,
   pluginManagerRoutes,
   pluginManagerAccess,
+  pluginManagerSettingsPage,
 } from "@checkstack/pluginmanager-common";
 
 export default createFrontendPlugin({
@@ -15,7 +16,7 @@ export default createFrontendPlugin({
         import("./pages/InstalledPluginsPage").then((m) => ({
           default: m.InstalledPluginsPage,
         })),
-      title: "Plugin Manager",
+      title: "Plugins",
       accessRule: pluginManagerAccess.view,
       nav: {
         icon: Puzzle,
@@ -40,4 +41,7 @@ export default createFrontendPlugin({
       accessRule: pluginManagerAccess.view,
     },
   ],
+  settings: {
+    pages: [{ descriptor: pluginManagerSettingsPage, sectionLayout: "stack" }],
+  },
 });

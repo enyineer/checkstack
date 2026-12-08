@@ -12,8 +12,9 @@ import {
  */
 const infraTab = (page: Page, name: string): Locator =>
   page
-    .getByRole("navigation", { name: "Infrastructure settings" })
-    .getByRole("button", { name, exact: true });
+    .getByRole("tablist", { name: "Tabs" })
+    .first()
+    .getByRole("tab", { name, exact: true });
 
 /**
  * Infrastructure Settings (queue / cache) E2E.
@@ -47,7 +48,7 @@ test.describe("infrastructure settings", () => {
 
     // The PageLayout title is the strongest signal the shell mounted.
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: 30_000 });
 
     // Not the catch-all 404 and not the per-page access-denied state.
@@ -68,7 +69,7 @@ test.describe("infrastructure settings", () => {
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: 30_000 });
 
     // Queue is the lowest-order tab (order 10), so it is the default active tab.
@@ -106,7 +107,7 @@ test.describe("infrastructure settings", () => {
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: 30_000 });
 
     await infraTab(page, "Queue").click();
@@ -147,7 +148,7 @@ test.describe("infrastructure settings", () => {
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: 30_000 });
 
     // Start on Queue, verify its content, then switch to Cache and verify the
@@ -164,7 +165,7 @@ test.describe("infrastructure settings", () => {
 
     // Still on the infrastructure shell, no error / 404.
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible();
     await expect(page.locator("body")).not.toContainText("Route not found");
   });

@@ -31,7 +31,7 @@ import { StatusPill } from "../components/StatusPill";
 import { SummaryPanel } from "../components/SummaryPanel";
 import { SurfaceList, SurfaceListRow } from "../components/SurfaceList";
 import {
-  PageLayout,
+  SettingsPageLayout,
   Card,
   CardHeader,
   CardTitle,
@@ -180,9 +180,9 @@ const SettingsContent: React.FC = () => {
   if (accessLoading) return <LoadingSpinner />;
   if (!allowed) {
     return (
-      <PageLayout title="Script packages" icon={Package}>
+      <SettingsPageLayout title="Script packages">
         <AccessDenied />
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
@@ -341,7 +341,7 @@ const SettingsContent: React.FC = () => {
   );
 
   return (
-    <PageLayout title="Script packages" icon={Package}>
+    <SettingsPageLayout title="Script packages">
       <div className="space-y-6">
       {error && (
         <Alert variant="error">
@@ -956,7 +956,7 @@ const SettingsContent: React.FC = () => {
         variant="warning"
         isLoading={migrateMutation.isPending}
       />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 

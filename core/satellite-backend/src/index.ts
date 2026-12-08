@@ -8,6 +8,7 @@ import {
   satelliteContract,
   pluginMetadata,
   HEARTBEAT_INTERVAL_MS,
+  satelliteSettingsPage,
 } from "@checkstack/satellite-common";
 import { resolveRoute } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
@@ -189,6 +190,7 @@ export default createBackendPlugin({
         // (the page is entirely manage-gated, mirroring the nav entry).
         registerSearchProvider({
           pluginMetadata,
+          settings: { pages: [satelliteSettingsPage] },
           commands: [
             {
               id: "list",

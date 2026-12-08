@@ -28,13 +28,19 @@ import { getAuthClientLazy } from "./lib/auth-client";
 import { AuthAccessApi } from "./lib/AuthAccessApi";
 import { useSessionContext } from "./lib/SessionProvider";
 
-import { Settings2, UserRound, Users2 } from "lucide-react";
-import { AuthSettingsPage } from "./components/AuthSettingsPage";
-import { TeamsPage } from "./components/TeamsPage";
+import { KeyRound, LogIn, UserRound, Users2 } from "lucide-react";
+import { AccessSettingsPage } from "./components/AccessSettingsPage";
+import { SignInSettingsPage } from "./components/SignInSettingsPage";
+import { ApiTokensPage } from "./components/api-tokens/ApiTokensPage";
 import {
+  accessSettingsPage,
+  apiTokensSettingsPage,
   authAccess,
   authRoutes,
+  authLegacyRedirects,
   pluginMetadata,
+  profileSettingsPage,
+  signInSettingsPage,
 } from "@checkstack/auth-common";
 import { resolveRoute, isAccessRuleSatisfied } from "@checkstack/common";
 import { OnboardingCheck } from "./components/OnboardingCheck";
@@ -212,28 +218,34 @@ export const authPlugin = createFrontendPlugin({
       element: <AuthErrorPage />,
     },
     {
+      // Settings > Organization > Teams and access. Teams is open to any team
+      // member/manager; the other sections are gated by the settings shell
+      // from `accessSettingsPage`.
       route: authRoutes.routes.settings,
-      element: <AuthSettingsPage />,
-      nav: {
-        icon: Settings2,
-        accessRule: authAccess.strategies,
-      },
-    },
-    {
-      // Standalone team management — reachable by a global `teams.read` holder OR
-      // any user who is a member/manager of at least one team. `getTeams`
-      // self-scopes, so a team manager with no global rule opens it to manage
-      // their own team(s) without the admin rules the Auth Settings page
-      // requires. A user in no team (and no global rule) does NOT see it.
-      route: authRoutes.routes.teams,
-      element: <TeamsPage />,
+      element: <AccessSettingsPage />,
       nav: {
         icon: Users2,
         isVisible: ({ accessRules, isInAnyTeam }) =>
           isInAnyTeam ||
-          isAccessRuleSatisfied(accessRules, authAccess.teams.read),
+          isAccessRuleSatisfied(accessRules, authAccess.teams.read) ||
+          isAccessRuleSatisfied(accessRules, authAccess.users.read) ||
+          isAccessRuleSatisfied(accessRules, authAccess.roles.read) ||
+          isAccessRuleSatisfied(accessRules, authAccess.applications),
       },
     },
+    { route: authRoutes.routes.accessSection, element: <AccessSettingsPage /> },
+    { route: authRoutes.routes.teams, element: <AccessSettingsPage /> },
+    {
+      route: authRoutes.routes.signIn,
+      element: <SignInSettingsPage />,
+      nav: {
+        icon: LogIn,
+        isVisible: ({ accessRules }) =>
+          isAccessRuleSatisfied(accessRules, authAccess.strategies) ||
+          isAccessRuleSatisfied(accessRules, authAccess.registration),
+      },
+    },
+    { route: authRoutes.routes.signInSection, element: <SignInSettingsPage /> },
     {
       route: authRoutes.routes.forgotPassword,
       chrome: "minimal",
@@ -257,6 +269,15 @@ export const authPlugin = createFrontendPlugin({
         isVisible: ({ isAuthenticated }) => isAuthenticated,
       },
     },
+    { route: authRoutes.routes.profileSection, element: <ProfilePage /> },
+    {
+      route: authRoutes.routes.apiTokens,
+      element: <ApiTokensPage />,
+      nav: {
+        icon: KeyRound,
+        isVisible: ({ isAuthenticated }) => isAuthenticated,
+      },
+    },
     {
       route: authRoutes.routes.onboarding,
       chrome: "minimal",
@@ -268,6 +289,17 @@ export const authPlugin = createFrontendPlugin({
       element: <OAuthConsentPage />,
     },
   ],
+  // The old tabbed auth settings page split into two settings pages; the
+  // target depends on `?tab=`.
+  redirects: [...authLegacyRedirects],
+  settings: {
+    pages: [
+      { descriptor: profileSettingsPage, sectionLayout: "stack" },
+      { descriptor: apiTokensSettingsPage, sectionLayout: "stack" },
+      { descriptor: accessSettingsPage, sectionLayout: "tabs" },
+      { descriptor: signInSettingsPage, sectionLayout: "tabs" },
+    ],
+  },
   extensions: [
     createSlotExtension(AutomationOptionsResolverSlot, {
       id: "auth.automation-options-resolvers",

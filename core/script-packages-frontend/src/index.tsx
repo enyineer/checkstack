@@ -3,9 +3,15 @@ import {
   scriptPackagesRoutes,
   scriptPackagesAccess,
   scriptSandboxAccess,
+  scriptPackagesSettingsPage,
   pluginMetadata,
 } from "@checkstack/script-packages-common";
-import { Package, ShieldCheck } from "lucide-react";
+import { Package } from "lucide-react";
+
+const loadPackagesPage = () =>
+  import("./pages/ScriptPackagesSettingsPage").then((m) => ({
+    default: m.ScriptPackagesSettingsPage,
+  }));
 
 /**
  * Frontend plugin for script-package management.
@@ -27,15 +33,17 @@ export default createFrontendPlugin({
   routes: [
     {
       route: scriptPackagesRoutes.routes.settings,
-      load: () =>
-        import("./pages/ScriptPackagesSettingsPage").then((m) => ({
-          default: m.ScriptPackagesSettingsPage,
-        })),
+      load: loadPackagesPage,
       title: "Script packages",
       accessRule: scriptPackagesAccess.manage,
       nav: {
         icon: Package,
       },
+    },
+    {
+      route: scriptPackagesRoutes.routes.section,
+      load: loadPackagesPage,
+      accessRule: scriptPackagesAccess.manage,
     },
     {
       route: scriptPackagesRoutes.routes.sandbox,
@@ -45,11 +53,11 @@ export default createFrontendPlugin({
         })),
       title: "Script sandbox",
       accessRule: scriptSandboxAccess.manage,
-      nav: {
-        icon: ShieldCheck,
-      },
     },
   ],
+  settings: {
+    pages: [{ descriptor: scriptPackagesSettingsPage, sectionLayout: "tabs" }],
+  },
 });
 
 export { useScriptPackageTypeAcquisition } from "./useScriptPackageTypeAcquisition";

@@ -1,5 +1,4 @@
 import React from "react";
-import { ShieldCheck } from "lucide-react";
 import {
   usePluginClient,
   accessApiRef,
@@ -11,7 +10,7 @@ import {
   scriptSandboxAccess,
 } from "@checkstack/script-packages-common";
 import {
-  PageLayout,
+  SettingsPageLayout,
   Card,
   CardHeader,
   CardTitle,
@@ -78,9 +77,9 @@ const SettingsContent: React.FC = () => {
   if (accessLoading) return <LoadingSpinner />;
   if (!allowed) {
     return (
-      <PageLayout title="Script sandbox" icon={ShieldCheck}>
+      <SettingsPageLayout title="Script sandbox">
         <AccessDenied />
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
@@ -113,7 +112,7 @@ const SettingsContent: React.FC = () => {
   };
 
   return (
-    <PageLayout title="Script sandbox" icon={ShieldCheck}>
+    <SettingsPageLayout title="Script sandbox">
       <div className="space-y-6">
         {error && (
           <Alert variant="error">
@@ -381,7 +380,7 @@ const SettingsContent: React.FC = () => {
           {setMutation.isPending ? "Saving…" : "Save policy"}
         </Button>
       </div>
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 

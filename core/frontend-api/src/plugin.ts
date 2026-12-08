@@ -1,6 +1,7 @@
 import React from "react";
 import { ApiRef } from "./api-ref";
 import type { SlotDefinition } from "./slots";
+import type { FrontendSettingsRegistrations } from "./settings";
 import type {
   RouteDefinition,
   PluginMetadata,
@@ -295,6 +296,14 @@ export interface FrontendPlugin {
    * string. Plain renames belong in the route's `RouteSpec.legacy` instead.
    */
   redirects?: LegacyRedirect[];
+
+  /**
+   * Settings pages this plugin owns and sections it contributes to other
+   * plugins' settings pages (descriptors from the plugin's `*-common`). The
+   * page itself is still a route under `/settings/<page>`; this registration
+   * feeds the settings shell's nav, search, section tabs and page gate.
+   */
+  settings?: FrontendSettingsRegistrations;
 
   /**
    * Foreign signals that should also invalidate this plugin's react-query

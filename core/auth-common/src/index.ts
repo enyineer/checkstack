@@ -12,6 +12,8 @@ export {
   authRoutes,
   AUTH_RETURN_TO_PARAM,
   signInPathReturningTo,
+  authSettingsRedirect,
+  authLegacyRedirects,
 } from "./routes";
 export * from "./automation-options-resolvers";
 export * from "./ai-projections";

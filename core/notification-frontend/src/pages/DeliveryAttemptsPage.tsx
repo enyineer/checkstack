@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Send } from "lucide-react";
 import {
-  PageLayout,
   Button,
   Card,
   cn,
@@ -62,20 +61,16 @@ const StatusBadge = ({ status }: { status: DeliveryAttempt["status"] }) => {
  * Scope is intentionally minimal — no filter chips, charts, or
  * exports. Retries are deferred to v1.1; this is visibility only.
  */
-export const DeliveryAttemptsPage = () => {
+/** Settings > Notification routing > Delivery attempts. */
+export const DeliveryAttemptsSection = () => {
   const notificationClient = usePluginClient(NotificationApi);
   const [page, setPage] = useState(0);
 
-  const {
-    data,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = notificationClient.getDeliveryAttempts.useQuery({
-    limit: PAGE_SIZE,
-    offset: page * PAGE_SIZE,
-  });
+  const { data, isLoading, isError, error, refetch } =
+    notificationClient.getDeliveryAttempts.useQuery({
+      limit: PAGE_SIZE,
+      offset: page * PAGE_SIZE,
+    });
 
   const attempts = data?.items ?? [];
   const total = data?.total ?? 0;
@@ -143,146 +138,144 @@ export const DeliveryAttemptsPage = () => {
   // existing access check on `NotificationSettingsPage` — security is
   // enforced by the contract, not the UI.
   return (
-    <PageLayout title="Delivery Attempts" icon={Send}>
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Per-channel outcomes from the external notification dispatch
-          loop. Failures are surfaced here so silent delivery breakage
-          (misconfigured webhooks, dead channels) becomes actionable.
-          Retries are not implemented yet - this is visibility only.
-        </p>
+    <div id="section-attempts" className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Per-channel outcomes from the external notification dispatch loop.
+        Failures are surfaced here so silent delivery breakage (misconfigured
+        webhooks, dead channels) becomes actionable. Retries are not implemented
+        yet - this is visibility only.
+      </p>
 
-        {isLoading ? (
-          <Card className="p-8">
-            <div className="flex justify-center">
-              <LoadingSpinner size="md" />
-            </div>
-          </Card>
-        ) : isError ? (
-          <Alert variant="error">
-            <div className="flex items-center justify-between gap-4">
-              <span>
-                Failed to load delivery attempts:{" "}
-                {extractErrorMessage(error, "Unknown error")}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  void refetch();
-                }}
-              >
-                Retry
-              </Button>
-            </div>
-          </Alert>
-        ) : attempts.length === 0 ? (
-          <EmptyState
-            icon={<Send className="h-12 w-12" />}
-            title="No delivery attempts yet"
-            description="Once notifications are dispatched via an external channel, each attempt will appear here."
-          />
-        ) : (
-          <>
-            {/* Number-led summary: this page exists to surface failures, so
-                lead with the failure/success counts on the current page. */}
-            <div className="grid grid-cols-2 gap-3 rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] sm:max-w-md">
-              <div>
-                <p
-                  className={cn(
-                    "text-3xl font-bold leading-none tabular-nums",
-                    failures > 0 ? "text-status-down" : "text-foreground",
-                  )}
-                >
-                  {failures}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">failures</p>
-              </div>
-              <div>
-                <p className="text-3xl font-bold leading-none tabular-nums text-foreground">
-                  {successes}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">successes</p>
-              </div>
-            </div>
-
-            <DataTable
-              data={attempts}
-              columns={columns}
-              getRowId={(attempt) => attempt.id}
-              searchable={false}
-              getRowProps={(attempt) => ({
-                className: cn(
-                  "transition-colors hover:bg-surface-inset",
-                  attempt.status !== "success" && "bg-status-down/5",
-                ),
-              })}
-              renderMobileCard={(attempt) => {
-                const isFailure = attempt.status !== "success";
-                return (
-                  <Card className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-                    <span
-                      className={cn(
-                        "absolute inset-y-0 left-0 w-1",
-                        isFailure ? "bg-status-down" : "bg-status-ok",
-                      )}
-                      aria-hidden
-                    />
-                    <div className="pl-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="font-mono text-xs break-all">
-                          {attempt.strategyQualifiedId}
-                        </span>
-                        <StatusBadge status={attempt.status} />
-                      </div>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {formatAttemptedAt(attempt.attemptedAt)} -{" "}
-                        {attempt.durationMs}ms
-                      </div>
-                      {attempt.errorMessage && (
-                        <div
-                          className="mt-1 text-xs text-muted-foreground"
-                          title={attempt.errorMessage}
-                        >
-                          {truncate(attempt.errorMessage, ERROR_MESSAGE_MAX)}
-                        </div>
-                      )}
-                    </div>
-                  </Card>
-                );
-              }}
-            />
-          </>
-        )}
-
-        {total > PAGE_SIZE && (
-          <div className="flex items-center justify-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page === 0}
-              onClick={() => {
-                setPage((p) => Math.max(0, p - 1));
-              }}
-            >
-              Previous
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              Page {page + 1} of {pageCount}
+      {isLoading ? (
+        <Card className="p-8">
+          <div className="flex justify-center">
+            <LoadingSpinner size="md" />
+          </div>
+        </Card>
+      ) : isError ? (
+        <Alert variant="error">
+          <div className="flex items-center justify-between gap-4">
+            <span>
+              Failed to load delivery attempts:{" "}
+              {extractErrorMessage(error, "Unknown error")}
             </span>
             <Button
               variant="outline"
               size="sm"
-              disabled={(page + 1) * PAGE_SIZE >= total}
               onClick={() => {
-                setPage((p) => p + 1);
+                void refetch();
               }}
             >
-              Next
+              Retry
             </Button>
           </div>
-        )}
-      </div>
-    </PageLayout>
+        </Alert>
+      ) : attempts.length === 0 ? (
+        <EmptyState
+          icon={<Send className="h-12 w-12" />}
+          title="No delivery attempts yet"
+          description="Once notifications are dispatched via an external channel, each attempt will appear here."
+        />
+      ) : (
+        <>
+          {/* Number-led summary: this page exists to surface failures, so
+                lead with the failure/success counts on the current page. */}
+          <div className="grid grid-cols-2 gap-3 rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] sm:max-w-md">
+            <div>
+              <p
+                className={cn(
+                  "text-3xl font-bold leading-none tabular-nums",
+                  failures > 0 ? "text-status-down" : "text-foreground",
+                )}
+              >
+                {failures}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">failures</p>
+            </div>
+            <div>
+              <p className="text-3xl font-bold leading-none tabular-nums text-foreground">
+                {successes}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">successes</p>
+            </div>
+          </div>
+
+          <DataTable
+            data={attempts}
+            columns={columns}
+            getRowId={(attempt) => attempt.id}
+            searchable={false}
+            getRowProps={(attempt) => ({
+              className: cn(
+                "transition-colors hover:bg-surface-inset",
+                attempt.status !== "success" && "bg-status-down/5",
+              ),
+            })}
+            renderMobileCard={(attempt) => {
+              const isFailure = attempt.status !== "success";
+              return (
+                <Card className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
+                  <span
+                    className={cn(
+                      "absolute inset-y-0 left-0 w-1",
+                      isFailure ? "bg-status-down" : "bg-status-ok",
+                    )}
+                    aria-hidden
+                  />
+                  <div className="pl-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-mono text-xs break-all">
+                        {attempt.strategyQualifiedId}
+                      </span>
+                      <StatusBadge status={attempt.status} />
+                    </div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {formatAttemptedAt(attempt.attemptedAt)} -{" "}
+                      {attempt.durationMs}ms
+                    </div>
+                    {attempt.errorMessage && (
+                      <div
+                        className="mt-1 text-xs text-muted-foreground"
+                        title={attempt.errorMessage}
+                      >
+                        {truncate(attempt.errorMessage, ERROR_MESSAGE_MAX)}
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              );
+            }}
+          />
+        </>
+      )}
+
+      {total > PAGE_SIZE && (
+        <div className="flex items-center justify-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page === 0}
+            onClick={() => {
+              setPage((p) => Math.max(0, p - 1));
+            }}
+          >
+            Previous
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Page {page + 1} of {pageCount}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={(page + 1) * PAGE_SIZE >= total}
+            onClick={() => {
+              setPage((p) => p + 1);
+            }}
+          >
+            Next
+          </Button>
+        </div>
+      )}
+    </div>
   );
 };

@@ -1,117 +1,41 @@
 ---
-title: "Infrastructure Configuration"
-description: "The Infrastructure Settings page is a centralized, pluggable surface for infrastructure concerns (Queue, Cache, …). It is owned by core/infrastructure-frontend, but the actual tabs are contributed…"
+title: "Queue and cache settings"
+description: "How the Settings > Platform > Queue and cache page is built: the queue plugin owns the page and the cache plugin contributes its section."
 ---
 
-The Infrastructure Settings page is a centralized, pluggable surface for
-infrastructure concerns (Queue, Cache, …). It is owned by
-`core/infrastructure-frontend`, but the actual tabs are contributed by plugins
-via the standard slot-extension mechanism in `@checkstack/frontend-api`.
+Queue and cache configuration lives on one settings page, Settings > Platform > Queue and cache (`/settings/queue-and-cache`). The queue plugin owns the page; the cache plugin contributes the Cache section through the settings descriptor mechanism. The former `core/infrastructure-frontend` and `core/infrastructure-common` packages and their `InfrastructureTabsSlot` were removed; old `/infrastructure/config?tab=*` links redirect to the matching section.
 
 ## Architecture
 
 ```text
-core/infrastructure-common    → InfrastructureTabsSlot, routes, shared types
-core/infrastructure-frontend  → Shell page (IDE Editor pattern), user menu
+core/queue-common    -> queueAndCacheSettingsPage, queueRoutes, queueLegacyRedirects
+core/queue-frontend  -> QueueAndCachePage (Queue section + contributed sections)
+core/cache-common    -> cacheSettingsSection (contributed to page "queue-and-cache")
+core/cache-frontend  -> CacheSettingsSection (the lazy section body)
 ```
 
-Dependency direction is **inverse**: each contributing plugin depends on
-`@checkstack/infrastructure-common` to import the slot. The shell in
-`infrastructure-frontend` does **not** depend on the contributing plugins.
+The page owner never imports the contributor: the cache plugin addresses the page by its id string, so the dependency direction stays from the specific plugin to the page owner's contract.
 
-## Design Pattern - IDE Editor Tabs with Stacked Sub-sections
+## Sections and access
 
-The page uses a vertical tab bar on the left with a content area on the right,
-similar to an IDE editor's settings panel. Each tab body stacks two
-sub-sections: a **Runtime** card on top (live state, read-only) and a
-**Configuration** card below (settings, gated by manage access).
+Each section declares its own gate in the descriptor, so a user who can only read the cache still sees the page with just the Cache section. Inside a section, configuration forms take a `canUpdate` flag derived from the plugin's `manage` rule.
 
-```text
-┌────────────────┬──────────────────────────────┐
-│  ⚙ Queue       │   ┌──────────────────────┐   │
-│  💾 Cache      │   │  Queue Runtime       │   │
-│                │   │  (live job counts)   │   │
-│                │   └──────────────────────┘   │
-│                │   ┌──────────────────────┐   │
-│                │   │  Queue Configuration │   │
-│                │   └──────────────────────┘   │
-└────────────────┴──────────────────────────────┘
-```
-
-## Tab Registration
-
-Plugins register a tab as an extension into `InfrastructureTabsSlot`. The
-slot's metadata contract carries the tab descriptor (label, icon, access,
-order); the slot's render-time context carries `canUpdate`.
-
-```typescript
-import {
-  createFrontendPlugin,
-  createSlotExtension,
-} from "@checkstack/frontend-api";
-import { InfrastructureTabsSlot } from "@checkstack/infrastructure-common";
-import { pluginMetadata, queueAccess } from "@checkstack/queue-common";
-import { QueueInfrastructureTab } from "./components/QueueInfrastructureTab";
-import { Gauge } from "lucide-react";
-
-export const queuePlugin = createFrontendPlugin({
-  metadata: pluginMetadata,
-  extensions: [
-    createSlotExtension(InfrastructureTabsSlot, {
-      id: "queue.infrastructure.tab",
-      component: QueueInfrastructureTab, // receives { canUpdate: boolean }
-      metadata: {
-        label: "Queue",
-        icon: Gauge,
-        readAccess: queueAccess.settings.read,
-        manageAccess: queueAccess.settings.manage,
-        order: 10,
-      },
-    }),
-  ],
+```ts
+export const cacheSettingsSection = defineSettingsSection({
+  pageId: "queue-and-cache",
+  pluginId: pluginMetadata.pluginId,
+  section: {
+    id: "cache",
+    label: "Cache",
+    gate: { accessRule: cacheAccess.settings.read },
+    aiTools: ["cache.getConfiguration", "cache.updateConfiguration"],
+  },
 });
 ```
 
-### Slot contract
+A section body stacks a Runtime part on top (read-only live state, typically a polled query) and a Configuration part below that respects `canUpdate`. See [Settings descriptors](/checkstack/developer-guide/frontend/settings/) for how pages and contributed sections are registered.
 
-| Member | Type | Description |
-|---|---|---|
-| `metadata.label` | `string` | Display label in the tab bar |
-| `metadata.icon` | `React.ComponentType<{ className?: string }>` | Icon in the tab bar |
-| `metadata.readAccess` | `AccessRule` | Required to render this tab at all |
-| `metadata.manageAccess` | `AccessRule` | Required to modify settings; surfaced as `canUpdate` |
-| `metadata.order` | `number?` | Sort order in the tab bar (lower = first) |
-| `component` | `React.ComponentType<{ canUpdate: boolean }>` | Tab body |
-
-## Per-Tab Access Control
-
-The shell evaluates each registered tab's `readAccess` rule against the
-current user. Only tabs the user has permission to view are rendered. The
-`manageAccess` rule is forwarded as `canUpdate` to the tab body.
-
-If the user has no access to any tab, the page shows "Access Denied".
-
-## Tab Body Convention
-
-A tab body should stack a Runtime sub-section on top and a Configuration
-sub-section below. The Runtime card is read-only and reflects live state
-(typically a polled query). The Configuration card mirrors the existing
-plugin settings form and respects `canUpdate`.
-
-```typescript
-import type { InfrastructureTabContext } from "@checkstack/infrastructure-common";
-import { QueueRuntimePanel } from "./QueueRuntimePanel";
-import { QueueConfigTab } from "./QueueConfigTab";
-
-export const QueueInfrastructureTab = ({ canUpdate }: InfrastructureTabContext) => (
-  <div className="space-y-6">
-    <QueueRuntimePanel />
-    <QueueConfigTab canUpdate={canUpdate} />
-  </div>
-);
-```
-
-## Surfacing Runtime State
+## Surfacing runtime state
 
 Both Queue and Cache expose a runtime endpoint:
 
@@ -146,7 +70,7 @@ Cache backends opt in by implementing the optional `getStats?` and
 reference impl. `Queue<T>.listJobs` is **required**: every queue plugin
 must implement it.
 
-## Horizontal Scaling: scope flag
+## Horizontal scaling: scope flag
 
 Both `QueueStats` and `CacheStats` carry a `scope: "instance" | "cluster"`
 field. In-memory backends report `"instance"` (their state lives in the

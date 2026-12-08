@@ -577,6 +577,7 @@
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-common": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@orpc/server": "1.15.0",
         "zod": "^4.0.0",
@@ -608,7 +609,6 @@
         "@checkstack/cache-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
-        "@checkstack/infrastructure-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.17.0",
         "react": "19.2.7",
@@ -730,9 +730,11 @@
       "name": "@checkstack/command-backend",
       "version": "0.3.8",
       "dependencies": {
+        "@checkstack/api-docs-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-common": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/pluginmanager-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "zod": "^4.2.1",
       },
@@ -1417,40 +1419,6 @@
         "typescript": "^5.0.0",
       },
     },
-    "core/infrastructure-common": {
-      "name": "@checkstack/infrastructure-common",
-      "version": "0.3.28",
-      "dependencies": {
-        "@checkstack/common": "workspace:*",
-        "@checkstack/frontend-api": "workspace:*",
-      },
-      "devDependencies": {
-        "@checkstack/scripts": "workspace:*",
-        "@checkstack/tsconfig": "workspace:*",
-        "@types/react": "^19.0.0",
-        "react": "19.2.7",
-        "typescript": "^5.7.2",
-      },
-    },
-    "core/infrastructure-frontend": {
-      "name": "@checkstack/infrastructure-frontend",
-      "version": "0.6.7",
-      "dependencies": {
-        "@checkstack/common": "workspace:*",
-        "@checkstack/frontend-api": "workspace:*",
-        "@checkstack/infrastructure-common": "workspace:*",
-        "@checkstack/ui": "workspace:*",
-        "lucide-react": "^1.17.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
-      },
-      "devDependencies": {
-        "@checkstack/scripts": "workspace:*",
-        "@checkstack/tsconfig": "workspace:*",
-        "@types/react": "^19.0.0",
-        "typescript": "^5.7.2",
-      },
-    },
     "core/ingest-utils": {
       "name": "@checkstack/ingest-utils",
       "version": "0.2.3",
@@ -1551,6 +1519,7 @@
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-backend": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
@@ -1722,6 +1691,7 @@
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-backend": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
@@ -1983,6 +1953,7 @@
       "version": "0.4.36",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/queue-common": "workspace:*",
@@ -2018,7 +1989,6 @@
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
-        "@checkstack/infrastructure-common": "workspace:*",
         "@checkstack/queue-common": "workspace:*",
         "@checkstack/signal-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
@@ -2419,6 +2389,7 @@
       "name": "@checkstack/secrets-frontend",
       "version": "0.4.7",
       "dependencies": {
+        "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
@@ -2432,6 +2403,25 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+    },
+    "core/settings-frontend": {
+      "name": "@checkstack/settings-frontend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/auth-frontend": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "lucide-react": "^1.17.0",
+        "react": "19.2.7",
+        "react-router": "^8.5.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
       },
     },
     "core/signal-backend": {
@@ -2645,6 +2635,7 @@
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/ingest-utils": "workspace:*",
         "@checkstack/queue-api": "workspace:*",
@@ -2770,6 +2761,7 @@
       "dependencies": {
         "@checkstack/auth-backend": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/theme-common": "workspace:*",
         "@orpc/server": "1.15.0",
@@ -2826,6 +2818,7 @@
       "dependencies": {
         "@checkstack/auth-backend": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
         "@orpc/server": "1.15.0",
@@ -2885,6 +2878,7 @@
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-backend": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
@@ -4256,10 +4250,6 @@
 
     "@checkstack/incident-frontend": ["@checkstack/incident-frontend@workspace:core/incident-frontend"],
 
-    "@checkstack/infrastructure-common": ["@checkstack/infrastructure-common@workspace:core/infrastructure-common"],
-
-    "@checkstack/infrastructure-frontend": ["@checkstack/infrastructure-frontend@workspace:core/infrastructure-frontend"],
-
     "@checkstack/ingest-utils": ["@checkstack/ingest-utils@workspace:core/ingest-utils"],
 
     "@checkstack/integration-backend": ["@checkstack/integration-backend@workspace:core/integration-backend"],
@@ -4391,6 +4381,8 @@
     "@checkstack/secrets-common": ["@checkstack/secrets-common@workspace:core/secrets-common"],
 
     "@checkstack/secrets-frontend": ["@checkstack/secrets-frontend@workspace:core/secrets-frontend"],
+
+    "@checkstack/settings-frontend": ["@checkstack/settings-frontend@workspace:core/settings-frontend"],
 
     "@checkstack/signal-backend": ["@checkstack/signal-backend@workspace:core/signal-backend"],
 

@@ -23,6 +23,14 @@ export const themeRoutes = createRoutes(
         ],
       },
     },
+    appearanceSection: {
+      path: "/appearance/:section",
+      ia: {
+        parent: IaNodes.settingsPersonal,
+        label: "Appearance",
+        listed: false,
+      },
+    },
   },
   { mount: "/settings" },
 );

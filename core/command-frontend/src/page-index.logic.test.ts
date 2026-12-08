@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   buildPageIndex,
   searchPageIndex,
+  sectionRoute,
   type IndexableRoute,
 } from "./page-index.logic";
 
@@ -57,7 +58,7 @@ describe("buildPageIndex", () => {
       "page:auth.settings#roles",
       "page:catalog.config",
     ]);
-    expect(index[1].route).toBe("/settings/access?tab=roles");
+    expect(index[1].route).toBe("/settings/access/roles");
   });
 });
 
@@ -81,5 +82,16 @@ describe("searchPageIndex", () => {
 
   it("returns nothing for an empty query", () => {
     expect(searchPageIndex({ entries: index, query: "  " })).toEqual([]);
+  });
+});
+
+describe("sectionRoute", () => {
+  it("uses a path segment on settings pages and ?tab= elsewhere", () => {
+    expect(sectionRoute({ path: "/settings/access", sectionId: "roles" })).toBe(
+      "/settings/access/roles",
+    );
+    expect(sectionRoute({ path: "/systems/config", sectionId: "a b" })).toBe(
+      "/systems/config?tab=a%20b",
+    );
   });
 });

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
 import {
-  PageLayout,
+  SettingsPageLayout,
   Alert,
   AlertIcon,
   AlertContent,
@@ -27,7 +27,7 @@ import {
   type PluginSource,
   type InstallPreview,
 } from "@checkstack/pluginmanager-common";
-import { ShieldAlert, Plus } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { SourceForm } from "../components/SourceForm";
 
 const InstallPluginPageContent: React.FC = () => {
@@ -81,9 +81,8 @@ const InstallPluginPageContent: React.FC = () => {
   const blockable = compatibilityIssues.length > 0;
 
   return (
-    <PageLayout
+    <SettingsPageLayout
       title="Install plugin"
-      icon={Plus}
       loading={accessLoading}
       allowed={allowed}
     >
@@ -137,7 +136,7 @@ const InstallPluginPageContent: React.FC = () => {
           preview ? <InstallDescription preview={preview} /> : "Loading…"
         }
       />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 

@@ -10,6 +10,8 @@ import {
   gitopsAccess,
   gitopsRoutes,
   gitopsContract,
+  gitopsSettingsPage,
+  gitopsKindRegistrySection,
 } from "@checkstack/gitops-common";
 import { resolveRoute } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
@@ -131,6 +133,10 @@ export default createBackendPlugin({
         // command palette so both sidebar destinations are reachable from Cmd+K.
         registerSearchProvider({
           pluginMetadata,
+          settings: {
+            pages: [gitopsSettingsPage],
+            sections: [gitopsKindRegistrySection],
+          },
           commands: [
             {
               id: "home",
@@ -142,7 +148,7 @@ export default createBackendPlugin({
             },
             {
               id: "kinds",
-              title: "Kind Registry",
+              title: "Kind registry",
               subtitle: "Browse entity kind definitions and schemas",
               iconName: "Blocks",
               route: resolveRoute(gitopsRoutes.routes.kinds),

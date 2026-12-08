@@ -7,7 +7,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  PageLayout,
+  SettingsPageLayout,
   DataTable,
   type DataTableColumn,
   EmptyState,
@@ -71,9 +71,9 @@ const PluginEventsPageContent: React.FC = () => {
 
   if (accessLoading || isLoading) {
     return (
-      <PageLayout title="Plugin events" icon={History} loading allowed={allowed}>
+      <SettingsPageLayout title="Plugin events" loading allowed={allowed}>
         <div />
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
@@ -157,7 +157,7 @@ const PluginEventsPageContent: React.FC = () => {
   ];
 
   return (
-    <PageLayout title="Plugin events" icon={History} allowed={allowed}>
+    <SettingsPageLayout title="Plugin events" allowed={allowed}>
       {events.length === 0 ? (
         <EmptyState
           icon={<History className="w-12 h-12" />}
@@ -213,7 +213,7 @@ const PluginEventsPageContent: React.FC = () => {
           }}
         />
       )}
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 

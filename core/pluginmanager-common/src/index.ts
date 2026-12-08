@@ -36,3 +36,4 @@ export {
   type InstallEventStatus,
 } from "./schemas";
 export * from "./status-kind";
+export { pluginManagerSettingsPage } from "./settings";

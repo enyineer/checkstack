@@ -23,7 +23,10 @@ import {
   authAccess,
   authContract,
   authRoutes,
+  accessSettingsPage,
   apiTokensSettingsPage,
+  profileSettingsPage,
+  signInSettingsPage,
 } from "@checkstack/auth-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import * as schema from "./schema";
@@ -1030,8 +1033,15 @@ export default createBackendPlugin({
         // Register command palette commands
         registerSearchProvider({
           pluginMetadata,
-          // Settings > Personal > API tokens (palette + command.findSettings).
-          settings: { pages: [apiTokensSettingsPage] },
+          // Auth settings pages (palette + command.findSettings).
+          settings: {
+            pages: [
+              profileSettingsPage,
+              apiTokensSettingsPage,
+              accessSettingsPage,
+              signInSettingsPage,
+            ],
+          },
           commands: [
             {
               id: "users",
@@ -1039,7 +1049,7 @@ export default createBackendPlugin({
               subtitle: "View and manage platform users",
               iconName: "Users",
               shortcuts: ["meta+shift+u", "ctrl+shift+u"],
-              route: resolveRoute(authRoutes.routes.settings) + "?tab=users",
+              route: resolveRoute(authRoutes.routes.accessSection, { section: "users" }),
               requiredAccessRules: [authAccess.users.read],
             },
             {
@@ -1048,8 +1058,8 @@ export default createBackendPlugin({
               subtitle: "Create a new user account",
               iconName: "UserPlus",
               route:
-                resolveRoute(authRoutes.routes.settings) +
-                "?tab=users&action=create",
+                resolveRoute(authRoutes.routes.accessSection, { section: "users" }) +
+                "?action=create",
               requiredAccessRules: [authAccess.users.create],
             },
             {
@@ -1057,7 +1067,7 @@ export default createBackendPlugin({
               title: "Manage Roles",
               subtitle: "Manage roles and access rules",
               iconName: "Shield",
-              route: resolveRoute(authRoutes.routes.settings) + "?tab=roles",
+              route: resolveRoute(authRoutes.routes.accessSection, { section: "roles" }),
               requiredAccessRules: [authAccess.roles.read],
             },
             {
@@ -1065,7 +1075,7 @@ export default createBackendPlugin({
               title: "MCP Server Settings",
               subtitle: "Enable the MCP server and client registration",
               iconName: "Bot",
-              route: resolveRoute(authRoutes.routes.settings) + "?tab=mcp",
+              route: resolveRoute(authRoutes.routes.signInSection, { section: "mcp" }),
               requiredAccessRules: [authAccess.strategies],
             },
             {
@@ -1074,7 +1084,9 @@ export default createBackendPlugin({
               subtitle: "Manage external API applications",
               iconName: "Key",
               route:
-                resolveRoute(authRoutes.routes.settings) + "?tab=applications",
+                resolveRoute(authRoutes.routes.accessSection, {
+                  section: "applications",
+                }),
               requiredAccessRules: [authAccess.applications],
             },
           ],

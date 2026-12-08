@@ -10,6 +10,7 @@ import {
   pluginMetadata,
   integrationContract,
   integrationRoutes,
+  integrationSettingsPage,
 } from "@checkstack/integration-common";
 import { resolveRoute } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
@@ -142,6 +143,7 @@ export default createBackendPlugin({
 
         registerSearchProvider({
           pluginMetadata,
+          settings: { pages: [integrationSettingsPage] },
           commands: [
             {
               id: "connections",

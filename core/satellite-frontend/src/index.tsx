@@ -3,6 +3,7 @@ import {
   satelliteRoutes,
   pluginMetadata,
   satelliteAccess,
+  satelliteSettingsPage,
 } from "@checkstack/satellite-common";
 import { Satellite } from "lucide-react";
 
@@ -23,6 +24,9 @@ export default createFrontendPlugin({
       nav: { icon: Satellite },
     },
   ],
+  settings: {
+    pages: [{ descriptor: satelliteSettingsPage, sectionLayout: "stack" }],
+  },
   apis: [],
   extensions: [],
 });

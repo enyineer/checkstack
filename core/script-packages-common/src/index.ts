@@ -12,3 +12,4 @@ export {
 } from "./rpc-contract";
 export * from "./plugin-metadata";
 export * from "./status-kind";
+export { scriptPackagesSettingsPage } from "./settings";

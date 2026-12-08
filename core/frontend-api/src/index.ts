@@ -26,3 +26,4 @@ export * from "./ia-audit";
 export * from "./global-scope";
 export * from "./page-context";
 export * from "./kiosk";
+export * from "./settings";
