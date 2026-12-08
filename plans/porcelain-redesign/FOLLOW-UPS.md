@@ -508,3 +508,18 @@ Not done or at risk:
   - 4 `label` and 4 `label-content-name-mismatch` (template input toggle, variable picker);
   - 4 `nested-interactive`, 4 `target-size`, 4 `aria-valid-attr-value`, 2 `aria-input-field-name`, 2 `aria-required-parent`, 2 `scrollable-region-focusable`, 2 `image-alt`;
   - 2 `color-contrast` in the Monaco shell theme (needs a custom Monaco theme).
+
+### Backend gaps (511c6b5ba..b975eb0eb)
+- Resolved:
+  - live hub and triage signals for SLO, anomaly, status pages (`statusPageHooks.systemReferencesChanged`), automation runs (`automationHooks.runChanged`) and GitOps syncs (`gitopsHooks.syncEventRecorded`), adapted in catalog;
+  - automation maintenance writes now fire the situation signal;
+  - indexed `references_secrets` columns with new migrations (healthcheck 0024, automation 0013, telemetry 0003; checked on Postgres 16);
+  - router-level tests for secrets (33) and PATs (19);
+  - secret reference names in the health-check change log.
+- `gitops.getSecretUsage` is deliberately not delegated: delegating would change the contract of an endpoint that is being retired.
+- `SystemSignalsSlot` is only deprecated, because it is a published third-party extension point. Remove it in a later release.
+- Risks:
+  - Automation `running` transitions emit hooks, which may be noisy on busy instances.
+  - `references_secrets` is a loose superset, not measured at scale.
+  - Status page removals signal only when the "before" index is warm.
+- Needs a browser check: live refresh of the system page and Home after those changes, and secret rows in the change log.
