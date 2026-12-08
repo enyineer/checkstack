@@ -2,6 +2,8 @@ import React from "react";
 import { cn, focusRing } from "../utils";
 
 interface ToggleProps {
+  /** Id of the switch, so a `<Label htmlFor>` names it. */
+  id?: string;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
@@ -10,6 +12,7 @@ interface ToggleProps {
 }
 
 export const Toggle: React.FC<ToggleProps> = ({
+  id,
   checked,
   onCheckedChange,
   disabled = false,
@@ -24,6 +27,7 @@ export const Toggle: React.FC<ToggleProps> = ({
 
   return (
     <button
+      id={id}
       type="button"
       role="switch"
       aria-checked={checked}

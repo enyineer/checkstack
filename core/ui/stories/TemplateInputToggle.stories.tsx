@@ -30,6 +30,7 @@ const NumberFieldDemo = () => {
         renderTyped={({ disabled }) => (
           <Input
             type="number"
+            aria-label="Timeout in seconds"
             value={value}
             onChange={(e) => setValue(e.target.value)}
             disabled={disabled}

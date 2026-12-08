@@ -58,7 +58,10 @@ export const DropdownMenuItem: React.FC<{
 export const DropdownMenuSeparator: React.FC<{ className?: string }> = ({
   className,
 }) => (
-  <div className={cn("my-1 h-px bg-border col-span-full", className)} />
+  <div
+    role="separator"
+    className={cn("my-1 h-px bg-border col-span-full", className)}
+  />
 );
 
 export const DropdownMenuLabel: React.FC<{

@@ -451,6 +451,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           )}
         </div>
         <Toggle
+          id={id}
           checked={
             value === undefined
               ? (propSchema.default as boolean) || false
@@ -937,7 +938,9 @@ const VisibilityToggle: React.FC<{
   <button
     type="button"
     onClick={onToggle}
-    className="absolute right-2 top-3 text-muted-foreground hover:text-foreground"
+    aria-label={visible ? "Hide value" : "Show value"}
+    aria-pressed={visible}
+    className="absolute right-1.5 top-2.5 p-0.5 text-muted-foreground hover:text-foreground"
   >
     {visible ? (
       <svg

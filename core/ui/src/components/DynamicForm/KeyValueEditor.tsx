@@ -126,6 +126,7 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
             variant="ghost"
             size="icon"
             onClick={() => handleRemove(index)}
+            aria-label={`Remove item ${index + 1}`}
             className="h-8 w-8 text-destructive hover:text-destructive/90 hover:bg-destructive/10 shrink-0"
           >
             <Trash2 className="h-4 w-4" />

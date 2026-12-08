@@ -124,6 +124,7 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
                   next.splice(index, 1);
                   notify(next);
                 }}
+                aria-label={`Remove secret mapping ${index + 1}`}
                 className="h-8 w-8 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive/90"
               >
                 <Trash2 className="h-4 w-4" />

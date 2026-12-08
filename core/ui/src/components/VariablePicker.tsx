@@ -106,7 +106,7 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
           <button
             type="button"
             className="inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-1 text-xs font-mono text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-            aria-label="Insert variable"
+            aria-label="fx: insert variable"
           >
             <Code2 className="h-3 w-3" />
             <span>fx</span>

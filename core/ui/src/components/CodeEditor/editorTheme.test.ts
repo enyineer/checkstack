@@ -1,5 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import {
+  MONACO_A11Y_THEMES,
+  MONACO_A11Y_THEME_NAME,
   MONACO_FONT_FAMILY,
   MONACO_THEME_MAP,
   VARIABLE_TOKEN_COLOR,
@@ -49,5 +51,29 @@ describe("MONACO_FONT_FAMILY", () => {
     expect(MONACO_FONT_FAMILY.startsWith('"Atkinson Hyperlegible Mono"')).toBe(
       true,
     );
+  });
+});
+
+describe("MONACO_A11Y_THEMES", () => {
+  it("extends the matching built-in theme and inherits its rules", () => {
+    expect(MONACO_A11Y_THEMES["light"].base as string).toBe(MONACO_THEME_MAP["light"]);
+    expect(MONACO_A11Y_THEMES["dark"].base as string).toBe(MONACO_THEME_MAP["dark"]);
+    expect(MONACO_A11Y_THEMES["light"].inherit).toBe(true);
+  });
+
+  it("uses distinct custom names that never shadow a built-in theme", () => {
+    const names: string[] = Object.values(MONACO_A11Y_THEME_NAME);
+    expect(new Set(names).size).toBe(2);
+    for (const name of names) {
+      expect(Object.values(MONACO_THEME_MAP) as string[]).not.toContain(name);
+    }
+  });
+
+  it("replaces the pure-red attribute.name token of the light theme", () => {
+    const rule = MONACO_A11Y_THEMES["light"].rules.find(
+      (r) => r.token === "attribute.name",
+    );
+    expect(rule?.foreground).toMatch(/^[0-9A-F]{6}$/);
+    expect(rule?.foreground).not.toBe("FF0000");
   });
 });

@@ -189,6 +189,12 @@ export function Markdown({
     // Italic text
     em: ({ children }) => <em className="italic">{children}</em>,
 
+    // Images without alt text are decorative: expose an empty alt so assistive
+    // tech skips them instead of reading the file name.
+    img: ({ alt, src, title }) => (
+      <img alt={alt ?? ""} {...(src ? { src } : {})} {...(title ? { title } : {})} />
+    ),
+
     // Links (including cross-entity mentions)
     a: makeAnchorRenderer({
       ...(resolveMention ? { resolveMention } : {}),
@@ -282,6 +288,12 @@ export function MarkdownBlock({
 
     // Italic text
     em: ({ children }) => <em className="italic">{children}</em>,
+
+    // Images without alt text are decorative: expose an empty alt so assistive
+    // tech skips them instead of reading the file name.
+    img: ({ alt, src, title }) => (
+      <img alt={alt ?? ""} {...(src ? { src } : {})} {...(title ? { title } : {})} />
+    ),
 
     // Links (including cross-entity mentions)
     a: makeAnchorRenderer({
