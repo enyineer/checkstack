@@ -35,7 +35,7 @@ export interface PageIndexEntry {
 /**
  * The palette's page index: every page reachable without an id (listed IA
  * pages and param-less child pages such as "Manage systems"), plus one entry
- * per declared section (`?tab=<id>`). `isVisible` applies the user's access
+ * per declared section (see `sectionRoute`). `isVisible` applies the user's access
  * (the same gate the sidebar uses); `contextOf` names where the page sits.
  * Pure.
  */
@@ -69,12 +69,28 @@ export function buildPageIndex({
         id: `page:${route.id}#${section.id}`,
         title: section.label,
         subtitle: ia.label,
-        route: `${route.path}?tab=${encodeURIComponent(section.id)}`,
+        route: sectionRoute({ path: route.path, sectionId: section.id }),
         haystack: `${section.label} ${(section.keywords ?? []).join(" ")} ${ia.label}`.toLowerCase(),
       });
     }
   }
   return entries;
+}
+
+/**
+ * The URL of one declared section. A settings page's section is its own
+ * path segment (`/settings/<page>/<section>`); any other page keeps the
+ * `?tab=<id>` query. Pure.
+ */
+export function sectionRoute({
+  path,
+  sectionId,
+}: {
+  path: string;
+  sectionId: string;
+}): string {
+  const id = encodeURIComponent(sectionId);
+  return path.startsWith("/settings/") ? `${path}/${id}` : `${path}?tab=${id}`;
 }
 
 /**

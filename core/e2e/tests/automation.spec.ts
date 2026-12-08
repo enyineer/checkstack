@@ -35,7 +35,7 @@ async function createServiceAccount({
   page: import("@playwright/test").Page;
   name: string;
 }): Promise<void> {
-  await page.goto("/settings/access?tab=applications");
+  await page.goto("/settings/access/applications");
   await expect(
     page.getByRole("heading", { name: "External Applications" }),
   ).toBeVisible({ timeout: 20_000 });

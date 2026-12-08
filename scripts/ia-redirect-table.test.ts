@@ -16,7 +16,10 @@ import { aboutRoutes } from "../core/about-common/src/routes.ts";
 import { aiRoutes } from "../core/ai-common/src/routes.ts";
 import { announcementRoutes } from "../core/announcement-common/src/routes.ts";
 import { apiDocsRoutes } from "../core/api-docs-common/src/routes.ts";
-import { authRoutes } from "../core/auth-common/src/routes.ts";
+import {
+  authLegacyRedirects,
+  authRoutes,
+} from "../core/auth-common/src/routes.ts";
 import { automationRoutes } from "../core/automation-common/src/routes.ts";
 import { catalogRoutes } from "../core/catalog-common/src/routes.ts";
 import { dashboardsRoutes } from "../core/dashboards-common/src/routes.ts";
@@ -82,6 +85,11 @@ const rules = buildRedirectRules({
     path: route.fullPath,
     legacy: route.legacy,
   })),
+  // Query-aware function redirects the frontend plugins register.
+  pluginRedirects: authLegacyRedirects.map((redirect) => ({
+    pluginId: "auth",
+    redirect,
+  })),
 });
 const canonicalPaths = routes.map((route) => route.fullPath);
 const matchable = routes.map((route) => ({ id: route.id, path: route.fullPath }));
@@ -105,11 +113,13 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/ai/skills", "/automations/assistant/skills"],
   ["/announcement/manage", "/settings/announcements"],
   ["/api-docs/", "/settings/developer"],
-  // Interim (P3): the auth settings page is split into access / sign-in later;
-  // until then the whole page moves and keeps its `?tab=`.
+  // The auth settings page split into Teams and access and Sign-in; `?tab=`
+  // picks the page and section (function redirect, `authLegacyRedirects`).
   ["/auth/settings", "/settings/access"],
-  ["/auth/settings?tab=roles", "/settings/access?tab=roles"],
-  ["/auth/settings?tab=strategies", "/settings/access?tab=strategies"],
+  ["/auth/settings?tab=roles", "/settings/access/roles"],
+  ["/auth/settings?tab=applications", "/settings/access/applications"],
+  ["/auth/settings?tab=strategies", "/settings/sign-in/strategies"],
+  ["/auth/settings?tab=mcp&x=1", "/settings/sign-in/mcp?x=1"],
   ["/auth/teams?team=t1", "/settings/access/teams?team=t1"],
   ["/auth/profile", "/settings/profile"],
   ["/auth/change-password", "/settings/profile/password"],

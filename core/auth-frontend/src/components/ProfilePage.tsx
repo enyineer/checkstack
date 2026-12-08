@@ -1,26 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router";
-import {
-  User,
-  Mail,
-  Key,
-  ArrowLeft,
-  CheckCircle,
-  AlertCircle,
-} from "lucide-react";
+import { User, Mail, CheckCircle, AlertCircle } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
 import {
   Button,
-  Card,
   Input,
   Label,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
   Alert,
   AlertIcon,
   AlertContent,
@@ -29,24 +16,19 @@ import {
   usePerformance,
   cn,
   useInitOnceForKey,
-  PageLayout,
+  SettingsPageLayout,
+  SettingsSection,
 } from "@checkstack/ui";
+import { useSettingsSectionShown } from "@checkstack/frontend-api";
 import { deriveInitial } from "./identity.logic";
 import { useSessionContext } from "../lib/SessionProvider";
 import { MySessionsCard } from "./sessions/MySessionsCard";
 import { ConnectAiAgentCard } from "./ConnectAiAgentCard";
 
-/** The shared page header; the loaded page swaps the icon for the avatar. */
-const PAGE_HEADER = {
-  title: "Profile",
-  subtitle: "Manage your account settings",
-  icon: User,
-} as const;
-
 /**
- * One column for the whole page: a header, then every section as a plain card
- * of the same width and header style (account details, connect an AI agent,
- * sessions). Top-aligned so the stack scrolls normally however tall it grows.
+ * Settings > Personal > Profile: one column of section cards (account,
+ * password, sessions and connected apps, connect an AI agent). Title and
+ * description come from `profileSettingsPage` (auth-common).
  */
 
 export const ProfilePage = () => {
@@ -134,153 +116,160 @@ export const ProfilePage = () => {
   const hasChanges =
     name !== originalName || (hasCredentialAccount && email !== originalEmail);
 
-  // Loading state — also shown while the session resolves (or briefly for a
+  const showAccount = useSettingsSectionShown("account");
+  const showPassword = useSettingsSectionShown("password");
+  const showSessions = useSettingsSectionShown("sessions");
+  const showAiAgents = useSettingsSectionShown("ai-agents");
+
+  // Loading state - also shown while the session resolves (or briefly for a
   // guest before the login redirect above kicks in).
   if (sessionPending || !isAuthenticated || loadingProfile) {
     return (
-      <PageLayout {...PAGE_HEADER} maxWidth="2xl">
-        <Card className="w-full bg-card">
-          <CardContent className="pt-6">
-            <div className="space-y-4">
+      <SettingsPageLayout title="Profile">
+        <SettingsSection id="account" title="Account">
+          <div className="space-y-4">
+            {[0, 1, 2].map((row) => (
               <div
+                key={row}
                 className={cn(
-                  "h-4 bg-muted rounded",
+                  "h-8 rounded bg-muted",
                   !isLowPower && "animate-pulse",
                 )}
               />
-              <div
-                className={cn(
-                  "h-10 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-              <div
-                className={cn(
-                  "h-10 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-            </div>
-          </CardContent>
-        </Card>
-      </PageLayout>
+            ))}
+          </div>
+        </SettingsSection>
+      </SettingsPageLayout>
     );
   }
 
   return (
-    <PageLayout
-      {...PAGE_HEADER}
-      maxWidth="2xl"
-      leading={
-        <span
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-inset text-base font-semibold text-muted-foreground"
-          aria-hidden
-        >
-          {deriveInitial({ name, email })}
-        </span>
-      }
-    >
-      <Card className="w-full bg-card">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <User className="h-5 w-5" />
-            Account details
-          </CardTitle>
-          <CardDescription>
-            {email ? `Signed in as ${email}.` : "Your name and email."}
-          </CardDescription>
-        </CardHeader>
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
-            {error && (
-              <Alert variant="error">
-                <AlertIcon>
-                  <AlertCircle className="h-4 w-4" />
-                </AlertIcon>
-                <AlertContent>
-                  <AlertTitle>Error</AlertTitle>
-                  <AlertDescription>{error}</AlertDescription>
-                </AlertContent>
-              </Alert>
-            )}
-
-            {success && (
-              <Alert variant="success">
-                <AlertIcon>
-                  <CheckCircle className="h-4 w-4" />
-                </AlertIcon>
-                <AlertContent>
-                  <AlertTitle>Success</AlertTitle>
-                  <AlertDescription>
-                    Profile updated successfully
-                  </AlertDescription>
-                </AlertContent>
-              </Alert>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="name"
-                  type="text"
-                  placeholder="Your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="pl-10"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="your@email.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="pl-10"
-                  disabled={!hasCredentialAccount}
-                  required
-                />
-              </div>
-              {!hasCredentialAccount && (
-                <p className="text-xs text-muted-foreground">
-                  Email is managed by your social login provider
-                </p>
-              )}
-            </div>
-
-            {hasCredentialAccount && (
-              <div className="pt-2">
-                <Link
-                  to={resolveRoute(authRoutes.routes.changePassword)}
-                  className="inline-flex items-center gap-2 rounded-md border border-border/70 bg-surface-inset/40 px-3 py-2 text-sm text-primary transition-colors hover:border-primary/40"
+    <SettingsPageLayout title="Profile">
+      <div className="max-w-3xl space-y-4">
+        {showAccount && (
+          <SettingsSection
+            id="account"
+            title="Account"
+            description={
+              email ? `Signed in as ${email}.` : "Your name and email."
+            }
+          >
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="flex items-center gap-3">
+                <span
+                  data-avatar
+                  className="grid size-10 shrink-0 place-items-center rounded-full bg-inset text-base font-bold text-muted-foreground"
+                  aria-hidden
                 >
-                  <Key className="h-4 w-4" />
-                  Change Password
-                </Link>
+                  {deriveInitial({ name, email })}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  Your initial is shown where you appear in Checkstack.
+                </span>
               </div>
+              {error && (
+                <Alert variant="error">
+                  <AlertIcon>
+                    <AlertCircle className="h-4 w-4" />
+                  </AlertIcon>
+                  <AlertContent>
+                    <AlertTitle>Error</AlertTitle>
+                    <AlertDescription>{error}</AlertDescription>
+                  </AlertContent>
+                </Alert>
+              )}
+
+              {success && (
+                <Alert variant="success">
+                  <AlertIcon>
+                    <CheckCircle className="h-4 w-4" />
+                  </AlertIcon>
+                  <AlertContent>
+                    <AlertTitle>Saved</AlertTitle>
+                    <AlertDescription>Your profile is updated.</AlertDescription>
+                  </AlertContent>
+                </Alert>
+              )}
+
+              <div className="space-y-2" id="field-name">
+                <Label htmlFor="name">Display name</Label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="name"
+                    type="text"
+                    placeholder="Your name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="pl-10"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2" id="field-email">
+                <Label htmlFor="email">Email</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="your@email.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="pl-10"
+                    disabled={!hasCredentialAccount}
+                    required
+                  />
+                </div>
+                {!hasCredentialAccount && (
+                  <p className="text-xs text-muted-foreground">
+                    Your sign-in provider manages your email address.
+                  </p>
+                )}
+              </div>
+              <div className="flex justify-end">
+                <Button type="submit" disabled={loading || !hasChanges}>
+                  {loading ? "Saving..." : "Save changes"}
+                </Button>
+              </div>
+            </form>
+          </SettingsSection>
+        )}
+        {showPassword && (
+          <SettingsSection
+            id="password"
+            title="Password"
+            description={
+              hasCredentialAccount
+                ? "Change the password you sign in with."
+                : "You sign in through a provider, so Checkstack holds no password for you."
+            }
+          >
+            {hasCredentialAccount ? (
+              <Button variant="outline" asChild>
+                <Link to={resolveRoute(authRoutes.routes.changePassword)}>
+                  Change password
+                </Link>
+              </Button>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Manage your password with your sign-in provider.
+              </p>
             )}
-          </CardContent>
-          <CardFooter className="flex justify-between gap-2">
-            <Button type="button" variant="ghost" onClick={() => navigate(-1)}>
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Go Back
-            </Button>
-            <Button type="submit" disabled={loading || !hasChanges}>
-              {loading ? "Saving..." : "Save Changes"}
-            </Button>
-          </CardFooter>
-        </form>
-      </Card>
-      <ConnectAiAgentCard />
-      <MySessionsCard />
-    </PageLayout>
+          </SettingsSection>
+        )}
+        {showSessions && (
+          <div id="section-sessions" className="scroll-mt-4">
+            <MySessionsCard />
+          </div>
+        )}
+        {showAiAgents && (
+          <div id="section-ai-agents" className="scroll-mt-4">
+            <ConnectAiAgentCard />
+          </div>
+        )}
+      </div>
+    </SettingsPageLayout>
   );
 };
