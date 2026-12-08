@@ -263,9 +263,12 @@ test.describe("Satellites (empty state)", () => {
       ),
     ).toBeVisible();
 
-    // The header action button to register a satellite.
+    // The header action button to register a satellite (first in DOM order;
+    // the empty state repeats the action below).
     await expect(
-      page.getByRole("button", { name: "Create satellite", exact: true }),
+      page
+        .getByRole("button", { name: "Create satellite", exact: true })
+        .first(),
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
@@ -299,10 +302,12 @@ test.describe("Satellites (empty state)", () => {
       page.getByText(/Once it's online, assign health checks to it/),
     ).toBeVisible();
 
-    // The empty state offers its own "Create satellite" CTA (distinct casing
-    // from the header button) since the admin has manage access.
+    // The empty state offers its own "Create satellite" CTA (inside the Fleet
+    // region, separate from the header button) since the admin has manage access.
     await expect(
-      page.getByRole("button", { name: "Create satellite", exact: true }),
+      page
+        .getByLabel("Fleet")
+        .getByRole("button", { name: "Create satellite", exact: true }),
     ).toBeVisible();
   });
 });

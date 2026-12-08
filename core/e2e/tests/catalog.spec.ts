@@ -325,8 +325,9 @@ test.describe("Systems & Catalog", () => {
     // The system must be browsable before we filter it out (expand the
     // default-collapsed, all-healthy section to surface its row).
     await expandBrowseSections(page);
+    // `.last()`: the sidebar's Recent list may repeat the name before the row.
     await expect(
-      page.getByRole("link", { name: SYSTEM_NAME_UPDATED }),
+      page.getByRole("link", { name: SYSTEM_NAME_UPDATED }).last(),
     ).toBeVisible();
 
     // Search for a namespaced string guaranteed not to match ANY system in the

@@ -229,7 +229,7 @@ test.describe("incidents", () => {
     ).toBeVisible();
     // The affected system is listed.
     await expect(
-      page.getByText(SYSTEM_NAME, { exact: false }),
+      page.getByText(SYSTEM_NAME, { exact: false }).first(),
     ).toBeVisible();
   });
 

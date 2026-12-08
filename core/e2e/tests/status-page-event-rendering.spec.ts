@@ -258,7 +258,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     // neutral), so only the line placement is asserted here. A coloured
     // lifecycle status (`Identified` -> warn) is asserted on the detail page.
     const statusLabel = page
-      .locator("span.uppercase")
+      .locator("span.block.font-semibold")
       .filter({ hasText: "Monitoring" })
       .first();
     await expect(statusLabel).toBeVisible();
@@ -295,9 +295,14 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     );
     await expect(page.getByText(`[${INCIDENT_DESC_LINK}]`)).toHaveCount(0);
 
-    // #3: the lifecycle status pill next to the title is coloured (not neutral).
+    // #3: a coloured lifecycle status (`Identified` -> warn) carries its status
+    // colour in the update timeline (the title pill shows the CURRENT status,
+    // `Monitoring`, which Porcelain renders neutral).
     await expect(
-      page.locator("span.uppercase").filter({ hasText: "Identified" }).first(),
+      page
+        .locator("span.block.font-semibold")
+        .filter({ hasText: "Identified" })
+        .first(),
     ).toHaveClass(/text-status-/);
   });
 
