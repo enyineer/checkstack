@@ -311,7 +311,10 @@ test.describe("Systems & Catalog", () => {
     await envRow
       .getByRole("button", { name: /systems?, show list$/ })
       .click();
-    await expect(page.getByText(SYSTEM_NAME_UPDATED)).toBeVisible();
+    // Scope to the popover: the sidebar's Recent list may repeat the name.
+    await expect(
+      page.getByRole("dialog").getByText(SYSTEM_NAME_UPDATED),
+    ).toBeVisible();
   });
 
   test("filtered browse shows a no-matches state with clear-filters", async ({
