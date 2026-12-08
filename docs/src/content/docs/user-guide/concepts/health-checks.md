@@ -358,11 +358,19 @@ The notification step honours [Incident](/checkstack/user-guide/concepts/inciden
 
 ## UI tour
 
-| Where to go | What you do there |
-|-------------|-------------------|
-| **Health Checks -> Configurations** | Create and edit check definitions. Pick a strategy, configure it, set the interval. |
+Health checks live under **Monitors > Health checks** (`/health-checks`). The page has three tabs:
+
+| Tab | What you see and do there |
+|-----|---------------------------|
+| **Checks** | Every check with its current status, schedule and the number of systems it runs on. The status is the worst result across those systems, in the environment picked in the top bar. Click a check's name to open its editor; pause, resume and delete from the row. Anyone who may read health checks sees this list; the create and row actions appear only when you may manage. |
+| **Runs** | Every run across checks, newest first. Click a run for its full result. Shown to users who manage health checks or systems (`/health-checks/runs`). |
+| **Configure** | The platform notification defaults that every assignment inherits unless it sets its own. Shown only to users with the global health check manage permission (`/health-checks?tab=configure`). |
+
+The **Monitors** landing page shows how many checks are failing (down on at least one system).
+
+| Elsewhere | What you do there |
+|-----------|-------------------|
 | **System detail page** | Attach a check to a system, override thresholds, view latency and status charts. |
-| **Health Checks -> Templates** | Save common configurations as templates to apply to many systems. |
 
 ## Where to go next
 

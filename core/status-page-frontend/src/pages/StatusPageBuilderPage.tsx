@@ -39,7 +39,8 @@ import {
   ChevronDown,
   ChevronRight,
 } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { usePluginClient, useSlotExtensions } from "@checkstack/frontend-api";
+import { Link } from "react-router";
 import { useInitOnceForKey } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -47,6 +48,7 @@ import {
   statusPageRoutes,
   statusPublicRoutes,
   BUILTIN_WIDGET_IDS,
+  StatusWidgetRendererSlot,
   DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA,
   EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX,
   SUBSCRIPTION_CATEGORY_LABELS,
@@ -435,7 +437,9 @@ const BlockConfigEditor: React.FC<{
   systems: SystemOption[];
   groups: GroupOption[];
   onChange: (config: unknown) => void;
-}> = ({ block, systems, groups, onChange }) => {
+  /** The owning plugin links to where this widget's content is managed. */
+  hasManageLink?: boolean;
+}> = ({ block, systems, groups, onChange, hasManageLink = false }) => {
   const config = (block.config ?? {}) as Record<string, unknown>;
   const set = (patch: Record<string, unknown>) => onChange({ ...config, ...patch });
 
@@ -612,7 +616,7 @@ const BlockConfigEditor: React.FC<{
       return <p className="text-xs text-muted-foreground">A horizontal divider.</p>;
     }
     default: {
-      return (
+      return hasManageLink ? null : (
         <p className="text-xs text-muted-foreground">
           No inline editor for this widget yet.
         </p>
@@ -743,7 +747,7 @@ const CustomDomainSection: React.FC<{
         </div>
         {customDomain && (
           <span
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium ${
               customDomain.verified
                 ? "bg-status-ok/10 text-status-ok"
                 : "bg-status-warn/10 text-status-warn"
@@ -751,7 +755,7 @@ const CustomDomainSection: React.FC<{
           >
             <span
               aria-hidden
-              className={`size-1.5 rounded-full ${
+              className={`size-1.5 rounded-sm ${
                 customDomain.verified ? "bg-status-ok" : "bg-status-warn"
               }`}
             />
@@ -1127,6 +1131,16 @@ export const StatusPageBuilderPage: React.FC = () => {
   // them (the catalog) through StatusPageScopeSourceSlot.
   const { systems, groups, environments } = useStatusPageScopeOptions();
   const widgetTypes = widgetTypesData?.widgetTypes ?? [];
+  // Plugin-supplied "manage the content" links per widget type (e.g.
+  // announcements link to their Settings page).
+  const rendererExtensions = useSlotExtensions(StatusWidgetRendererSlot);
+  const manageLinks = new Map(
+    rendererExtensions.flatMap((extension) =>
+      extension.metadata?.manageLink
+        ? [[extension.metadata.widgetTypeId, extension.metadata.manageLink] as const]
+        : [],
+    ),
+  );
 
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
@@ -1473,7 +1487,16 @@ export const StatusPageBuilderPage: React.FC = () => {
                       blocks.map((b) => (b.id === block.id ? { ...b, config } : b)),
                     )
                   }
+                  hasManageLink={manageLinks.has(block.type)}
                 />
+                {manageLinks.get(block.type) && (
+                  <Link
+                    to={manageLinks.get(block.type)?.href ?? "/"}
+                    className="inline-flex text-sm text-link hover:underline"
+                  >
+                    {manageLinks.get(block.type)?.label}
+                  </Link>
+                )}
               </Card>
             );
           })}

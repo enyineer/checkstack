@@ -3,8 +3,10 @@ import { buildIncidentAutomationResolvers } from "./automation-options-resolvers
 import {
   createFrontendPlugin,
   createSlotExtension,
+  IaBadgeSlot,
   ShellHeadlessSlot,
 } from "@checkstack/frontend-api";
+import { IaNodes } from "@checkstack/common";
 import {
   incidentRoutes,
   pluginMetadata,
@@ -24,6 +26,7 @@ import { IncidentMentionRegistrar } from "./components/IncidentMentionRegistrar"
 import { registerIncidentMentions } from "./utils/mentions";
 import { SystemIncidentBadge } from "./components/SystemIncidentBadge";
 import { IncidentAccessMeta } from "./components/IncidentAccessMeta";
+import { IncidentsNavBadge } from "./components/IncidentsNavBadge";
 
 // Registered at MODULE scope so every already-written incident mention
 // resolves as soon as this plugin loads - before, and independently of,
@@ -34,11 +37,11 @@ export default createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
     {
-      // The ONE sidebar destination for incidents. Read-gated, so it shows
-      // logged-out (anonymous holds `incident.read` by default, Item 6); the
-      // page itself switches to the management table for users who can manage
-      // (see IncidentsPage). The manageCapability lets a team-scoped manager
-      // without the read rule reach it too.
+      // The ONE incidents page. Read-gated, so it shows logged-out
+      // (anonymous holds `incident.read` by default); the management controls
+      // are layered on per capability (see IncidentsPage). The
+      // manageCapability lets a team-scoped manager without the read rule
+      // reach it too.
       route: incidentRoutes.routes.overview,
       load: () =>
         import("./pages/IncidentsPage").then((m) => ({
@@ -53,22 +56,6 @@ export default createFrontendPlugin({
       nav: {
         icon: AlertTriangle,
       },
-    },
-    {
-      route: incidentRoutes.routes.config,
-      load: () =>
-        import("./pages/IncidentConfigPage").then((m) => ({
-          default: m.IncidentConfigPage,
-        })),
-      title: "Incidents",
-      accessRule: incidentAccess.incident.manage,
-      // Team-scoped: managing a system unlocks the incidents surface for it.
-      manageCapability: {
-        objectType: incidentResourceTypes.incident,
-        parentType: catalogResourceTypes.system,
-      },
-      // No nav: the Incidents entry above already lands managers here, and
-      // stays highlighted on this deep-linkable URL (?action=create, etc.).
     },
     {
       route: incidentRoutes.routes.detail,
@@ -97,6 +84,12 @@ export default createFrontendPlugin({
   // No APIs needed - components use usePluginClient() directly
   apis: [],
   extensions: [
+    // Open-incident count on the Incidents sidebar entry.
+    createSlotExtension(IaBadgeSlot, {
+      id: "incident.nav-badge.open",
+      component: IncidentsNavBadge,
+      metadata: { node: IaNodes.incidents },
+    }),
     // Incident's own detail slot, filled with auth's generic ResourceManagedBy
     // here so auth-frontend (platform) never imports the incident domain.
     createSlotExtension(IncidentDetailsSlot, {

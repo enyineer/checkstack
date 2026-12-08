@@ -9,7 +9,7 @@ import { Layers, Satellite } from "lucide-react";
  * in one context.
  */
 const CHIP_CLASS =
-  "inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-surface-inset px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground";
+  "inline-flex shrink-0 items-center gap-1 rounded-sm border border-border/60 bg-surface-inset px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground";
 
 /** The environment chip shown next to a check name in the system overview. */
 export const EnvironmentPill: React.FC<{ label: string }> = ({ label }) => (

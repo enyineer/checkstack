@@ -145,7 +145,7 @@ export function buildShots(refs: SeedRefs): Shot[] {
     // ── SLO ───────────────────────────────────────────────────────────────
     { name: "slo-dashboard", route: "/slos", settleMs: 1200 },
     { name: "slo-detail", route: `/slos/${refs.sloId}`, settleMs: 1200 },
-    { name: "slo-editor", route: "/slos/config" },
+    { name: "slo-editor", route: "/slos?action=create" },
 
     // ── Dependencies ──────────────────────────────────────────────────────
     {
@@ -164,9 +164,9 @@ export function buildShots(refs: SeedRefs): Shot[] {
     },
 
     // ── Incidents & maintenance ───────────────────────────────────────────
-    { name: "incidents", route: "/incidents/config" },
+    { name: "incidents", route: "/incidents" },
     { name: "incident-detail", route: `/incidents/${refs.incidentId}` },
-    { name: "maintenance", route: "/maintenance/config" },
+    { name: "maintenance", route: "/maintenance" },
     {
       name: "maintenance-detail",
       route: `/maintenance/${refs.maintenanceId}`,

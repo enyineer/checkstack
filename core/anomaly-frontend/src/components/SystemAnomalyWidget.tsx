@@ -9,6 +9,7 @@ import { SystemDetailsSlot, CatalogApi } from "@checkstack/catalog-common";
 import {
   AnomalyApi,
   anomalyAccess,
+  anomalyRoutes,
   type AnomalyDto,
 } from "@checkstack/anomaly-common";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
@@ -42,80 +43,9 @@ import {
   toneForState,
   widgetTone,
 } from "./anomalyTone.logic";
+import { parseFieldPath } from "./fieldPath.logic";
 
 type Props = SlotContext<typeof SystemDetailsSlot>;
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Field Path Humanization
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Parses a raw anomaly field path like
- *   `collectors.healthcheck-http.request.responseTimeMs`
- * into structured display info:
- *   { label: "Response Time", source: "HTTP Request", strategy: "healthcheck-http" }
- */
-function parseFieldPath(fieldPath: string): {
-  label: string;
-  source: string;
-  strategy: string;
-} {
-  // Field paths follow the pattern: collectors.<strategyId>.<collectorId>.<fieldName>
-  const parts = fieldPath.split(".");
-
-  if (parts[0] !== "collectors" || parts.length < 3) {
-    return { label: fieldPath, source: "", strategy: "" };
-  }
-
-  const strategyId = parts[1]; // e.g. "healthcheck-http"
-  const fieldName = parts.at(-1) ?? fieldPath; // e.g. "responseTimeMs"
-
-  // Extract collector id (everything between strategy and field)
-  const collectorParts = parts.slice(2, -1); // e.g. ["request"]
-  const collectorId = collectorParts.join(" "); // e.g. "request"
-
-  return {
-    label: humanizeFieldName(fieldName),
-    source: humanizeCollectorSource(strategyId, collectorId),
-    strategy: strategyId,
-  };
-}
-
-/** Convert camelCase/snake_case field names to human-readable labels */
-function humanizeFieldName(name: string): string {
-  // Strip common suffixes for cleaner display
-  const cleaned = name
-    .replace(/Ms$/, "")
-    .replace(/Seconds$/, "")
-    .replace(/Bytes$/, "")
-    .replace(/Count$/, "");
-
-  // camelCase → spaces
-  const spaced = cleaned.replaceAll(/([a-z])([A-Z])/g, "$1 $2");
-
-  // snake_case → spaces
-  const words = spaced.replaceAll("_", " ");
-
-  // Capitalize
-  return words
-    .split(" ")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
-
-function humanizeCollectorSource(strategyId: string, collectorId: string): string {
-  const cleanStrategy = strategyId.replace(/^healthcheck-/, "").toUpperCase();
-
-  if (collectorId) {
-    const cleanCollector = collectorId
-      .split("-")
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(" ");
-    return `${cleanStrategy} · ${cleanCollector}`;
-  }
-
-  return cleanStrategy;
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Anomaly Row Component
@@ -186,11 +116,11 @@ function AnomalyRow({
       {/* Status column — multi-encoded: hue + dot + icon + label. */}
       <span
         className={cn(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+          "inline-flex shrink-0 items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium",
           tone.pill,
         )}
       >
-        <span className={cn("size-1.5 rounded-full", tone.dot)} aria-hidden />
+        <span className={cn("size-1.5 rounded-sm", tone.dot)} aria-hidden />
         <StateIcon className="h-3 w-3" />
         {stateLabel}
       </span>
@@ -207,7 +137,7 @@ function AnomalyRow({
             </span>
           ) : undefined}
           {environmentLabel ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-surface-inset px-1.5 py-0.5 text-[10px] text-muted-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-border/60 bg-surface-inset px-1.5 py-0.5 text-[10px] text-muted-foreground">
               <Layers className="h-2.5 w-2.5" />
               {environmentLabel}
             </span>
@@ -475,12 +405,12 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
             {confirmedCount > 0 && (
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+                  "inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium",
                   confirmedStyles.pill,
                 )}
               >
                 <span
-                  className={cn("size-1.5 rounded-full", confirmedStyles.dot)}
+                  className={cn("size-1.5 rounded-sm", confirmedStyles.dot)}
                   aria-hidden
                 />
                 <AlertTriangle className="h-3 w-3" />
@@ -490,18 +420,24 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
             {suspiciousCount > 0 && (
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+                  "inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium",
                   suspiciousStyles.pill,
                 )}
               >
                 <span
-                  className={cn("size-1.5 rounded-full", suspiciousStyles.dot)}
+                  className={cn("size-1.5 rounded-sm", suspiciousStyles.dot)}
                   aria-hidden
                 />
                 <HelpCircle className="h-3 w-3" />
                 {suspiciousCount}
               </span>
             )}
+            <Link
+              to={`${resolveRoute(anomalyRoutes.routes.index)}?system=${encodeURIComponent(system.id)}`}
+              className="text-xs text-link hover:underline"
+            >
+              View all
+            </Link>
             {canMute && (
               <Button
                 type="button"

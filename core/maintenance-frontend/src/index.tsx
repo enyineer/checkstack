@@ -35,39 +35,23 @@ export default createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
     {
-      // The ONE sidebar destination for maintenances. Read-gated, so it shows
-      // logged-out (anonymous holds `maintenance.read` by default, Item 6); the
-      // page itself switches to the management table for users who can manage
-      // (see MaintenancesPage). The manageCapability lets a team-scoped manager
-      // without the read rule reach it too.
+      // The ONE maintenance page. Read-gated, so it shows logged-out
+      // (anonymous holds `maintenance.read` by default); the management
+      // controls are layered on per capability (see MaintenancesPage). The
+      // manageCapability lets a team-scoped manager without the read rule
+      // reach it too.
       route: maintenanceRoutes.routes.overview,
       load: () =>
         import("./pages/MaintenancesPage").then((m) => ({
           default: m.MaintenancesPage,
         })),
-      title: "Maintenances",
+      title: "Maintenance",
       accessRule: maintenanceAccess.maintenance.read,
       manageCapability: {
         objectType: maintenanceResourceTypes.maintenance,
         parentType: catalogResourceTypes.system,
       },
       nav: { icon: Wrench },
-    },
-    {
-      route: maintenanceRoutes.routes.config,
-      load: () =>
-        import("./pages/MaintenanceConfigPage").then((m) => ({
-          default: m.MaintenanceConfigPage,
-        })),
-      title: "Maintenances",
-      accessRule: maintenanceAccess.maintenance.manage,
-      // Team-scoped: managing a system unlocks the maintenance surface for it.
-      manageCapability: {
-        objectType: maintenanceResourceTypes.maintenance,
-        parentType: catalogResourceTypes.system,
-      },
-      // No nav: the Maintenances entry above already lands managers here, and
-      // stays highlighted on this deep-linkable URL (?action=create, etc.).
     },
     {
       route: maintenanceRoutes.routes.systemHistory,

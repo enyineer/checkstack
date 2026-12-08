@@ -1,25 +1,15 @@
 import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
 
-/**
- * Route definitions for the incident plugin.
- */
-export const incidentRoutes = mergeRoutes(
+const definedRoutes = mergeRoutes(
   createRoutes(
     "incident",
     {
       overview: {
         path: "/",
         ia: { parent: IaNodes.incidents, label: "Incidents", order: 0 },
-        legacy: ["/incident"],
-      },
-      /**
-       * Incident management. Interim page: merged into the Incidents view in a
-       * later phase.
-       */
-      config: {
-        path: "/config",
-        ia: { parentRoute: "incident.overview", label: "Manage incidents" },
-        legacy: ["/incident/config"],
+        // The former management page folded into the index (the query is
+        // kept, so `?action=create&systemId=` still opens the editor).
+        legacy: ["/incident", "/incident/config", "/incidents/config"],
       },
       detail: {
         path: "/:incidentId",
@@ -41,3 +31,21 @@ export const incidentRoutes = mergeRoutes(
     { mount: "/systems" },
   ),
 );
+
+/**
+ * Route definitions for the incident plugin.
+ */
+export const incidentRoutes = {
+  ...definedRoutes,
+  routes: {
+    ...definedRoutes.routes,
+    /**
+     * @deprecated The management page (`/incidents/config`) folded into the
+     * Incidents index; this alias resolves to `overview`. Kept only so
+     * existing callers (incident-backend's command palette entries) keep
+     * compiling; switch them to `overview` and delete this alias. It is NOT
+     * registered as a frontend route.
+     */
+    config: definedRoutes.routes.overview,
+  },
+};

@@ -33,7 +33,7 @@ const CARDS: InboxCard[] = [
     systemIndex: 0,
     status: "unhealthy",
     isRead: false,
-    action: { label: "View incident", url: "/incidents/config" },
+    action: { label: "View incident", url: "/incidents" },
   },
   {
     title: "SLO burn rate high on payments",
@@ -59,7 +59,7 @@ const CARDS: InboxCard[] = [
     systemIndex: 2,
     status: "healthy",
     isRead: true,
-    action: { label: "View maintenance", url: "/maintenance/config" },
+    action: { label: "View maintenance", url: "/maintenance" },
   },
   {
     title: "Search latency recovered",

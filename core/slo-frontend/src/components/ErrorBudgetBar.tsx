@@ -56,10 +56,10 @@ export const ErrorBudgetBar: React.FC<ErrorBudgetBarProps> = ({
           </span>
         </div>
       )}
-      <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-status-ok/15">
+      <div className="relative h-2.5 w-full overflow-hidden rounded-sm bg-status-ok/15">
         <div
           className={cn(
-            "absolute inset-y-0 left-0 rounded-full transition-all duration-300",
+            "absolute inset-y-0 left-0 rounded-sm transition-all duration-300",
             consumedFillClass[tier],
           )}
           style={{ width: `${consumedBarWidthPercent({ consumedPercent })}%` }}

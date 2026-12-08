@@ -8,14 +8,9 @@ export const maintenanceRoutes = mergeRoutes(
     overview: {
       path: "/",
       ia: { parent: IaNodes.incidents, label: "Maintenance", order: 1 },
-    },
-    /**
-     * Maintenance management. Interim page: merged into the Maintenance view
-     * in a later phase.
-     */
-    config: {
-      path: "/config",
-      ia: { parentRoute: "maintenance.overview", label: "Manage maintenance" },
+      // The former management page folded into the index (the query is kept,
+      // so `?action=create&systemId=` still opens the editor).
+      legacy: ["/maintenance/config"],
     },
     detail: {
       path: "/:maintenanceId",

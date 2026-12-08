@@ -138,9 +138,9 @@ const PublicStatusPill: React.FC<{ status: PublicStatus }> = ({ status }) => {
   const meta = STATUS[status];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${meta.soft}`}
+      className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium ${meta.soft}`}
     >
-      <span className={`size-1.5 rounded-full ${meta.solid}`} />
+      <span className={`size-1.5 rounded-sm ${meta.solid}`} />
       {meta.label}
     </span>
   );
@@ -206,7 +206,7 @@ const Section: React.FC<{
   action?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ label, action, children }) => (
-  <section className="overflow-hidden rounded-[var(--d-card-r)] border border-border bg-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
+  <section className="overflow-hidden rounded-[var(--d-card-r)] border border-border bg-surface">
     {(label || action) && (
       <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-2 px-5 py-3">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -229,7 +229,7 @@ const BannerRenderer: React.FC<RendererProps> = ({ data }) => {
       className={`flex items-center gap-4 rounded-2xl px-6 py-5 ring-1 ${meta.hero}`}
     >
       <span
-        className={`flex size-11 shrink-0 items-center justify-center rounded-full ${meta.soft}`}
+        className={`flex size-11 shrink-0 items-center justify-center rounded-sm ${meta.soft}`}
       >
         <meta.Icon className="size-6" />
       </span>
@@ -252,7 +252,7 @@ const StatusRow: React.FC<{
         {/* Status by position + hue before the pill reads its label. */}
         <span
           aria-hidden
-          className={`size-2 shrink-0 rounded-full ${meta.solid}`}
+          className={`size-2 shrink-0 rounded-sm ${meta.solid}`}
         />
         <span className="min-w-0 truncate text-sm font-medium text-foreground">
           {label}
@@ -405,13 +405,13 @@ const UptimeRenderer: React.FC<RendererProps> = ({ data, label }) => {
 /**
  * Depth card for an ACTIVE incident / maintenance item: layered surface,
  * soft shadow, and a severity-driven left accent stripe so a live event
- * visually announces itself. Mirrors {@link SloObjectiveCard}.
+ * visually announces itself. Mirrors the SLO status words in slo-common.
  */
 const ActiveEventCard: React.FC<{
   stripe: string;
   children: React.ReactNode;
 }> = ({ stripe, children }) => (
-  <article className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
+  <article className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)]">
     <span
       aria-hidden
       className={`absolute inset-y-0 left-0 w-1 ${stripe}`}

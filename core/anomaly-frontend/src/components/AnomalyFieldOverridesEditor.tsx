@@ -404,10 +404,10 @@ function FieldAccordionItem({
     <AccordionItem
       value={field}
       className={cn(
-        "rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden",
+        "rounded-lg border bg-card text-card-foreground overflow-hidden",
         !isLowPower && "transition-all duration-200",
         isOverridden
-          ? "border-primary/40 shadow-md"
+          ? "border-primary/40"
           : "border-border/40 opacity-80 hover:opacity-100",
       )}
     >
@@ -578,7 +578,7 @@ function PresetSelector({ value, onChange, disabled }: PresetSelectorProps) {
                 "px-4 py-1.5 text-xs font-semibold rounded-md",
                 !isLowPower && "transition-all",
                 selected
-                  ? "bg-surface-2 text-foreground shadow-sm"
+                  ? "bg-surface-2 text-foreground"
                   : "text-muted-foreground hover:text-foreground",
                 "disabled:opacity-50 disabled:cursor-not-allowed capitalize",
               )}

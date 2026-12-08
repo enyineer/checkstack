@@ -1,0 +1,36 @@
+---
+title: Status pages
+description: Public or internal pages built from health, incident, maintenance and announcement widgets, published under a slug or your own domain.
+---
+
+A status page tells the people who depend on your systems whether those systems are working, without giving them access to Checkstack itself. You build it from widgets, publish it, and it serves a read-only view at `/statuspage/view/<slug>` or on a custom domain.
+
+## Where to find them
+
+Status pages live under **Incidents > Status pages** (`/status-pages`). The list shows every page you may see with its state (**Published** or **Draft**), who can view it (**Public**, or **Signed-in users** for an internal page) and its address. Click a page's name to open its builder; the row actions open the public page, edit it or delete it. **New status page** and the edit actions appear when you may manage status pages, globally or through a team that owns the page.
+
+## Building a page
+
+The builder lists the page's blocks in order. Add a block from **Add a block**, give it an optional heading and set it up:
+
+| Widget | What it shows |
+|--------|---------------|
+| **Status banner** | One overall status for the systems you pick. |
+| **System health**, **Group status**, **Uptime history** | Current status per system or group, and uptime over time. |
+| **Incidents** and **Scheduled maintenance** | Open and recent incidents or maintenance windows for the systems or groups you pick. |
+| **Announcements** | Active announcements visible to everyone (not the signed-in-only ones). |
+| **Text**, **Heading**, **Links**, **Image / logo**, **Divider** | Static content. |
+
+Announcements are written in **Settings > Announcements** (`/settings/announcements`), not in the builder. The announcements block links there with **Manage announcements**.
+
+Saving keeps a draft; **Publish** makes the current draft live. You can limit a published page to some environments, require sign-in, and let visitors subscribe to updates by email.
+
+```text
+/statuspage/view/acme                  the published page
+/statuspage/view/acme/incident/<id>    one published incident
+```
+
+## Where to go next
+
+- [Serve a status page on a custom domain](/checkstack/user-guide/guides/serve-a-status-page-on-a-custom-domain/)
+- [Incidents](/checkstack/user-guide/concepts/incidents/) and [Maintenances](/checkstack/user-guide/concepts/maintenances/), which feed the event widgets.

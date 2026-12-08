@@ -4,8 +4,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Authenticated E2E coverage for the SLO app area.
  *
  * Routes under test (the SLO plugin mounts every route under `/slos`):
- *   - `/slos`        overview dashboard
- *   - `/slos/config`  manage objectives (create / edit / delete)
+ *   - `/slos`        SLOs index (view, create, edit, delete)
  *   - `/slos/:id`     objective detail
  *
  * Boot-once variant: the backend boots and the DB is reset ONCE, then all
@@ -50,11 +49,11 @@ test.describe("SLOs", () => {
     // Toast confirms creation and the dialog closes.
     await expect(systemDialog).toBeHidden({ timeout: 30_000 });
 
-    // --- Open the SLO editor on the config page ---------------------------
-    await page.goto("/slos/config", { waitUntil: "domcontentloaded" });
-    await expect(
-      page.getByRole("heading", { name: "SLO Management" }),
-    ).toBeVisible({ timeout: 30_000 });
+    // --- Open the SLO editor on the SLOs index ----------------------------
+    await page.goto("/slos", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "SLOs" })).toBeVisible({
+      timeout: 30_000,
+    });
 
     // The "Create your first SLO" CTA only renders on an empty objectives list;
     // on a shared DB other specs may have created objectives, so use the
@@ -129,22 +128,21 @@ test.describe("SLOs", () => {
     await expect(objectiveRow).toContainText("30d");
   });
 
-  test("overview lists the created SLO and links to its detail page", async ({
+  test("index lists the created SLO and links to its detail page", async ({
     page,
   }) => {
     await page.goto("/slos", { waitUntil: "domcontentloaded" });
 
-    await expect(
-      page.getByRole("heading", { name: "SLO Dashboard" }),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: "SLOs" })).toBeVisible({
+      timeout: 30_000,
+    });
 
-    // The objective card is a link titled with the namespaced system name;
-    // following it lands on the detail page (title is "<target>% / <window>d
-    // SLO"). Scoped to our own card - we never assert a global empty state or
-    // count on the shared DB.
-    const card = page.getByRole("link", { name: SYSTEM_NAME });
-    await expect(card).toBeVisible();
-    await card.click();
+    // The row's objective cell links to the detail page (title is
+    // "<target>% / <window>d SLO"). Scoped to our own row - we never assert a
+    // global empty state or count on the shared DB.
+    const row = page.getByRole("row", { name: new RegExp(SYSTEM_NAME) });
+    await expect(row).toBeVisible();
+    await row.getByRole("link", { name: "99.9% over 30d" }).click();
 
     await expect(
       page.getByRole("heading", { name: "99.9% / 30d SLO" }),

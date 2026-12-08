@@ -25,7 +25,7 @@ The sidebar groups pages by what you are doing:
 
 **Settings: Platform** starts collapsed; click a section heading to expand or collapse it, and Checkstack remembers your choice in this browser. Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The section holding the page you are on opens automatically. The **Docs** link at the bottom opens this user guide in a new tab, and the search box (`Cmd/Ctrl+K`) jumps to any page or command.
 
-Each feature has a single entry. **Incidents** and **Maintenances** show the full management view (create, edit, resolve, bulk actions) when you are allowed to manage them, and a read-only list otherwise. **SLOs** opens the SLO dashboard, with a **Manage SLOs** link when you can manage objectives.
+Each feature has a single entry and a single page. **Incidents**, **Maintenance** and **SLOs** list everything you may read and add the management controls (create, edit, resolve, bulk actions) when you are allowed to manage them.
 
 ## Status pages
 
@@ -72,7 +72,7 @@ A small page that lists every health check strategy registered by an installed p
 
 ### Incidents page
 
-Lists past and current incidents across all systems you have access to. If you can manage incidents you see the management table with create, edit, resolve, and bulk actions; otherwise you see a read-only list. Filter by status (open, resolved), severity, or affected system. New incidents are created from this page (or from the system detail sheet) - **Checkstack does not auto-open incidents from failing health checks**; they are explicit operator-reported events. See [Incidents are manual](/checkstack/user-guide/troubleshooting/faq/#are-incidents-auto-created) in the FAQ for the rationale.
+Lists past and current incidents across all systems you have access to. If you can manage incidents the same list adds create, edit, resolve, and bulk actions. Filter by status (open, resolved), severity, or affected system. New incidents are created from this page (or from the system detail sheet) - **Checkstack does not auto-open incidents from failing health checks**; they are explicit operator-reported events. See [Incidents are manual](/checkstack/user-guide/troubleshooting/faq/#are-incidents-auto-created) in the FAQ for the rationale.
 
 ### Incident detail
 

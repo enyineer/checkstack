@@ -82,7 +82,7 @@ Prereq: none required for CRUD.`,
   {
     id: "incident",
     title: "Incidents",
-    brief: `Routes: /incidents/config (manage), /incidents/:id (detail), /systems/:systemId/incidents (history).
+    brief: `Routes: /incidents (index: view and manage), /incidents/:id (detail), /systems/:systemId/incidents (history).
 Read source: core/incident-frontend/src, core/incident-common/src.
 Happy paths: empty incidents state; create an incident (requires a system - create one via catalog first); open its detail; change status (e.g. to resolved).
 Edge cases: creating an incident without a system is validated; empty list state; status transitions reflected in the UI.
@@ -91,7 +91,7 @@ Prereq: create a system via the catalog UI in a beforeAll/first test.`,
   {
     id: "maintenance",
     title: "Maintenance windows",
-    brief: `Routes: /maintenance/config (manage), /maintenance/:id (detail), /systems/:systemId/maintenance.
+    brief: `Routes: /maintenance (index: view and manage), /maintenance/:id (detail), /systems/:systemId/maintenance.
 Read source: core/maintenance-frontend/src, core/maintenance-common/src.
 Happy paths: empty state; create a maintenance window (system + start/end + reason); open detail; edit.
 Edge cases: end-before-start validation; required-field validation; empty list state; delete with confirmation.
@@ -100,7 +100,7 @@ Prereq: create a system via catalog UI first.`,
   {
     id: "slo",
     title: "SLOs",
-    brief: `Routes: /slos (overview), /slos/config (manage), /slos/:id (detail).
+    brief: `Routes: /slos (index: view and manage), /slos/:id (detail).
 Read source: core/slo-frontend/src, core/slo-common/src.
 Happy paths: overview renders (empty); create an SLO (system + target %) on config; open detail.
 Edge cases: target % out-of-range validation (0-100); required-field validation; empty states.

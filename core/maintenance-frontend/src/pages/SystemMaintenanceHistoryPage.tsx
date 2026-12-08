@@ -83,7 +83,7 @@ const SystemMaintenanceHistoryPageContent: React.FC = () => {
         <div className="relative pl-3">
           <span
             className={cn(
-              "absolute inset-y-0 left-0 w-1 rounded-full",
+              "absolute inset-y-0 left-0 w-1 rounded-sm",
               getMaintenanceToneAccentClass(
                 getMaintenanceStatusTone(maintenance.status),
               ),

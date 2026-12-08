@@ -200,6 +200,7 @@
       "name": "@checkstack/anomaly-backend",
       "version": "1.6.4",
       "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
         "@checkstack/anomaly-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",

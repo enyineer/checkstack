@@ -143,11 +143,17 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/healthcheck/history/s1/c1", "/systems/s1/health-checks/c1"],
   ["/healthcheck/history/s1/c1/r1", "/systems/s1/health-checks/c1/runs/r1"],
   ["/incident/", "/incidents"],
-  // Interim (P3): the manage page keeps its query (`systemId`, `action`).
+  // The manage page folded into the index; the query (`systemId`, `action`)
+  // is kept so the create editor still opens.
   [
     "/incident/config?action=create&systemId=s1",
-    "/incidents/config?action=create&systemId=s1",
+    "/incidents?action=create&systemId=s1",
   ],
+  [
+    "/incidents/config?action=create&systemId=s1",
+    "/incidents?action=create&systemId=s1",
+  ],
+  ["/maintenance/config?action=create", "/maintenance?action=create"],
   ["/incident/i1?from=s1", "/incidents/i1?from=s1"],
   ["/incident/system/s1/incidents", "/systems/s1/incidents"],
   ["/infrastructure/config?tab=cache", "/settings/queue-and-cache?tab=cache"],
@@ -173,7 +179,8 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/script-packages/sandbox", "/settings/script-packages/sandbox"],
   ["/secrets/", "/settings/secrets"],
   ["/slo/", "/slos"],
-  ["/slo/config?action=create", "/slos/config?action=create"],
+  ["/slo/config?action=create", "/slos?action=create"],
+  ["/slos/config?action=create", "/slos?action=create"],
   ["/slo/config/o1", "/slos/o1"],
   ["/slo/o1", "/slos/o1"],
   ["/statuspage/", "/status-pages"],
@@ -199,7 +206,6 @@ const UNCHANGED: readonly string[] = [
   "/dashboards/d1",
   "/dashboards/public/d1",
   "/maintenance",
-  "/maintenance/config",
   "/maintenance/m1",
   "/statuspage/view/acme",
   "/statuspage/view/acme/incident/i1",

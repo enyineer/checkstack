@@ -88,7 +88,7 @@ export const SystemIncidentPanel: React.FC<Props> = ({ system }) => {
   const reportButton = canReportIncident && system?.id && (
     <Button variant="ghost" size="sm" className="h-7 text-xs" asChild>
       <Link
-        to={`${resolveRoute(incidentRoutes.routes.config)}?action=create&systemId=${encodeURIComponent(system.id)}`}
+        to={`${resolveRoute(incidentRoutes.routes.overview)}?action=create&system=${encodeURIComponent(system.id)}`}
       >
         <Plus className="h-3 w-3 mr-1" />
         Report incident
@@ -205,12 +205,12 @@ export const SystemIncidentPanel: React.FC<Props> = ({ system }) => {
               <span
                 key={i.id}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+                  "inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-medium",
                   styles.pill,
                 )}
               >
                 <span
-                  className={cn("size-1.5 rounded-full", styles.dot)}
+                  className={cn("size-1.5 rounded-sm", styles.dot)}
                   aria-hidden
                 />
                 {i.severity}

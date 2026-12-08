@@ -9,6 +9,7 @@ import {
   ANNOUNCEMENTS_WIDGET_ID,
 } from "@checkstack/announcement-common";
 import { defineStatusWidgetRenderer } from "@checkstack/status-page-common";
+import { resolveRoute } from "@checkstack/common";
 import { Megaphone } from "lucide-react";
 import { DashboardAnnouncements } from "./components/DashboardAnnouncements";
 import { StatusAnnouncementsWidget } from "./components/StatusAnnouncementsWidget";
@@ -48,6 +49,11 @@ export default createFrontendPlugin({
       pluginMetadata,
       id: ANNOUNCEMENTS_WIDGET_ID,
       component: StatusAnnouncementsWidget,
+      // Announcements are written in Settings, not in the builder.
+      manageLink: {
+        label: "Manage announcements",
+        href: resolveRoute(announcementRoutes.routes.manage),
+      },
     }),
   ],
 });

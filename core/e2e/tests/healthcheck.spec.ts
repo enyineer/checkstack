@@ -133,8 +133,7 @@ test.describe("health checks", () => {
     const row = page.getByRole("row", { name: new RegExp(checkName) });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(row.getByText("HTTP/HTTPS Health Check")).toBeVisible();
-    await expect(row.getByText("120", { exact: true })).toBeVisible();
-    await expect(row.getByText("Active")).toBeVisible();
+    await expect(row.getByText("Every 120s", { exact: true })).toBeVisible();
   });
 
   test("opening the edit IDE seeds the saved values", async ({ page }) => {
@@ -156,23 +155,22 @@ test.describe("health checks", () => {
     await expect(page.getByLabel("Interval (seconds)")).toHaveValue("120");
   });
 
-  test("history page renders its run feed for a global manager", async ({
+  test("runs tab renders its run feed for a global manager", async ({
     page,
   }) => {
     // Regression guard for the manage-or-team-grant history model: the
     // global History feed (`getDetailedHistory`) is authorized in the HANDLER
     // (global `configuration.manage` → full feed), so this drives the real
     // authorization path, not just the route guard. The admin holds the
-    // wildcard rule, so the page must render its Run History table (runs may
+    // wildcard rule, so the page must open on its Runs tab (runs may
     // legitimately be empty - the created check may not have fired yet).
     await page.goto("/health-checks/runs", { timeout: NAV_TIMEOUT });
 
-    await expect(
-      page.getByRole("heading", { name: "Health Check History" }),
-    ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(
-      page.getByRole("heading", { name: "Run History" }),
-    ).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Runs" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+      { timeout: NAV_TIMEOUT },
+    );
     // Must NOT be the Access-Denied gate or the catch-all 404.
     await expect(page.locator("body")).not.toContainText("Access Denied");
     await expect(page.locator("body")).not.toContainText("Route not found");
@@ -191,11 +189,11 @@ test.describe("health checks", () => {
 
     // ConfirmationModal copy.
     await expect(
-      page.getByRole("heading", { name: "Delete Health Check" }),
+      page.getByRole("heading", { name: "Delete health check" }),
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Are you sure you want to delete this health check configuration? This action cannot be undone.",
+        "Delete this health check and stop it on every system it runs on? This cannot be undone.",
       ),
     ).toBeVisible();
 

@@ -80,9 +80,10 @@ you can tell them apart in the downtime history.
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Monitoring -> SLOs** | See every objective at a glance with its error-budget bar and burn rate. |
-| **Monitoring -> SLOs -> Manage SLOs** | Create, edit, and delete objectives. The link appears only when you hold the SLO manage permission (or manage a system via a team). |
+| **Monitors > SLOs** (`/slos`) | One table of every objective: status, system, target, error budget left and burn rate, worst first. **Create SLO** and the row actions (edit, delete) appear when you hold the SLO manage permission or manage the system through a team. Add `?system=<id>` to the URL to list one system's objectives. |
 | **An objective's detail page** | Drill into one objective: trend, downtime timeline, attribution, streaks. |
+
+The **Monitors** landing page shows how many SLOs are breaching. The old management URL, `/slos/config`, redirects to `/slos`.
 
 SLOs can also be declared in Git as a `SLO` entity kind, so you can manage them alongside the rest of your platform configuration. See the [GitOps entity kinds reference](/checkstack/user-guide/reference/gitops-kinds/).
 

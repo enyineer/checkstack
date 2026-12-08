@@ -239,7 +239,7 @@ function ThresholdCard({
     <div className={`p-3 rounded-lg border ${styles.border} ${styles.bg}`}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className={`h-2 w-2 rounded-full ${styles.dot}`} />
+          <div className={`h-2 w-2 rounded-sm ${styles.dot}`} />
           <span className={`text-sm font-medium ${styles.text}`}>{label}</span>
           <Tooltip content={tooltip} />
         </div>

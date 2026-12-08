@@ -241,7 +241,7 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
                     className={cn(
                       "shrink-0 text-xs font-medium tabular-nums",
                       toneStyles[tone].pill,
-                      "rounded-full px-2 py-0.5",
+                      "rounded-sm px-2 py-0.5",
                     )}
                   >
                     {Math.round(bucket.successRate)}% healthy · {bucket.runCount}{" "}

@@ -82,7 +82,7 @@ test.describe("markdown editor", () => {
   test("the description field offers a Preview tab that renders markdown", async ({
     page,
   }) => {
-    await page.goto("/maintenance/config", { timeout: NAV });
+    await page.goto("/maintenance", { timeout: NAV });
 
     await page.getByRole("button", { name: "Create Maintenance" }).click();
     const dialog = page.getByRole("dialog");
@@ -126,9 +126,9 @@ test.describe("markdown editor", () => {
   });
 
   test("an empty editor says there is nothing to preview", async ({ page }) => {
-    await page.goto("/incidents/config", { timeout: NAV });
+    await page.goto("/incidents", { timeout: NAV });
     await page
-      .getByRole("button", { name: "Report Incident", exact: true })
+      .getByRole("button", { name: "Report incident", exact: true })
       .click();
 
     const dialog = page.getByRole("dialog");
@@ -175,9 +175,9 @@ test.describe("markdown editor", () => {
     // handled it (the description is one of the documents fed to
     // `useMentionResolution`), so a reference WOULD have resolved on the detail
     // page - there was simply no way to author one.
-    await page.goto("/incidents/config", { timeout: NAV });
+    await page.goto("/incidents", { timeout: NAV });
     await page
-      .getByRole("button", { name: "Report Incident", exact: true })
+      .getByRole("button", { name: "Report incident", exact: true })
       .click();
 
     const dialog = page.getByRole("dialog");
@@ -224,9 +224,9 @@ test.describe("markdown editor", () => {
   });
 
   test("creates an incident to author updates against", async ({ page }) => {
-    await page.goto("/incidents/config", { timeout: NAV });
+    await page.goto("/incidents", { timeout: NAV });
     await page
-      .getByRole("button", { name: "Report Incident", exact: true })
+      .getByRole("button", { name: "Report incident", exact: true })
       .click();
 
     const dialog = page.getByRole("dialog");

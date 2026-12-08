@@ -89,15 +89,15 @@ test.describe("Incidents (empty state)", () => {
   test("shows the empty incidents state on a fresh database", async ({
     page,
   }) => {
-    await page.goto("/incidents/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/incidents", { timeout: NAV_TIMEOUT });
 
     await expect(
       page.getByRole("heading", { name: "Incidents", exact: true }),
     ).toBeVisible();
 
-    // Empty state from IncidentConfigPage (EmptyState renders the title as a
+    // Empty state from IncidentsPage (EmptyState renders the title as a
     // paragraph, not a heading).
-    await expect(page.getByText("No incidents found")).toBeVisible();
+    await expect(page.getByText("No open incidents")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Report incident manually" }),
     ).toBeVisible();
@@ -160,46 +160,32 @@ test.describe("Announcements (empty state)", () => {
 });
 
 test.describe("SLOs (empty state)", () => {
-  test("overview renders its empty state when no SLOs exist", async ({
+  test("index renders its empty state when no SLOs exist", async ({
     page,
   }) => {
     await page.goto("/slos", { waitUntil: "domcontentloaded" });
 
-    await expect(
-      page.getByRole("heading", { name: "SLO Dashboard" }),
-    ).toBeVisible({ timeout: 30_000 });
-    await expect(
-      page.getByText("Service Level Objective performance across all systems"),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "SLOs" })).toBeVisible({
+      timeout: 30_000,
+    });
 
-    // Empty state copy from SloOverviewPage. The shared EmptyState component
+    // Empty state copy from SlosPage. The shared EmptyState component
     // renders its title as a paragraph, not a heading.
-    await expect(page.getByText("No SLOs configured")).toBeVisible();
-
-    // The empty state links to SLO management.
+    await expect(page.getByText("No SLOs yet")).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Manage SLOs" }).first(),
+      page.getByRole("button", { name: "Create your first SLO" }),
     ).toBeVisible();
 
     // We must not have landed on the catch-all 404.
     await expect(page.locator("body")).not.toContainText("Route not found");
   });
 
-  test("config page renders its empty state when no objectives exist", async ({
+  test("the old management URL redirects to the SLOs index", async ({
     page,
   }) => {
     await page.goto("/slos/config", { waitUntil: "domcontentloaded" });
-
-    await expect(
-      page.getByRole("heading", { name: "SLO Management" }),
-    ).toBeVisible({ timeout: 30_000 });
-
-    // Empty state copy from SloConfigPage. The shared EmptyState component
-    // renders its title as a paragraph, not a heading.
-    await expect(page.getByText("No SLO objectives yet")).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Create your first SLO" }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/slos(\?|$)/, { timeout: 30_000 });
+    await expect(page.getByText("No SLOs yet")).toBeVisible();
   });
 });
 
@@ -219,9 +205,7 @@ test.describe("Health checks (empty state)", () => {
     await expect(
       page.getByRole("button", { name: "Quick start" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "View History" }),
-    ).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Runs" })).toBeVisible();
 
     // ListEmptyState renders "No {resource} yet" (a styled <p>, not a heading)
     // plus the descriptive copy and a guided-setup CTA.
@@ -236,17 +220,18 @@ test.describe("Health checks (empty state)", () => {
     ).toBeVisible();
   });
 
-  test("history page renders its empty run table initially", async ({
+  test("runs tab renders its empty run table initially", async ({
     page,
   }) => {
     await page.goto("/health-checks/runs", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Health Check History", level: 2 }),
+      page.getByRole("heading", { name: "Health checks", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(
-      page.getByRole("heading", { name: "Run History" }),
-    ).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Runs" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     // Empty-state message from HealthCheckRunsTable's default. It now renders in
     // the DataTable's empty-state Card (not a table cell), so match by text.
     await expect(
@@ -375,13 +360,13 @@ test.describe("Maintenance windows (empty state)", () => {
   test("shows the empty state before any maintenance exists", async ({
     page,
   }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Maintenances", exact: true }),
+      page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await expect(page.getByText("No planned maintenances")).toBeVisible();
+    await expect(page.getByText("No planned maintenance")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Schedule maintenance" }),
     ).toBeVisible();

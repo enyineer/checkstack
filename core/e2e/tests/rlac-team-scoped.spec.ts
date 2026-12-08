@@ -10,8 +10,8 @@ import type { Page } from "@playwright/test";
  * picker filtering are supposed to deliver:
  *
  *  - before any grant, the member is blocked from `/systems/config` and
- *    `/incidents/config`, and the single "Incidents" entry opens the read-only
- *    overview (no "Report Incident" action) - route capability gating;
+ *    the Incidents page shows no "Report incident" action - capability
+ *    gating;
  *  - after the grant, the member can reach catalog management and the incidents
  *    surface (`useCanAccessType` / `manageCapability`);
  *  - the incident "Affected Systems" picker offers ONLY the granted system, not
@@ -104,15 +104,10 @@ test("a team member manages only the systems their team is granted", async ({
   try {
     await registerMember(memberPage);
 
-    // Baseline: with no grant, the member cannot reach catalog or incident
-    // management. The single "Incidents" sidebar entry is read-gated and
-    // visible to everyone, but for a non-manager it renders the read-only
-    // overview, which offers no "Report Incident" action.
+    // Baseline: with no grant, the member cannot reach catalog management.
+    // The Incidents page is read-gated and visible to everyone, but a
+    // non-manager gets no "Report incident" action on it.
     await memberPage.goto("/systems/config", { timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toBeVisible({
-      timeout: NAV,
-    });
-    await memberPage.goto("/incidents/config", { timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toBeVisible({
       timeout: NAV,
     });
@@ -209,10 +204,10 @@ test("a team member manages only the systems their team is granted", async ({
       memberPage.getByRole("button", { name: `Edit ${SYS_OTHER}`, exact: true }),
     ).toHaveCount(0);
 
-    // The incidents surface is now reachable via capability gating.
-    await memberPage.goto("/incidents/config", { timeout: NAV });
+    // The create action now shows via capability gating.
+    await memberPage.goto("/incidents", { timeout: NAV });
     const reportButton = memberPage.getByRole("button", {
-      name: "Report Incident",
+      name: "Report incident",
       exact: true,
     });
     await expect(reportButton).toBeVisible({ timeout: NAV });

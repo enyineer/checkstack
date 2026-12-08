@@ -35,7 +35,7 @@ function StrategyCard({
     <button
       type="button"
       onClick={() => onSelect(strategy)}
-      className="group flex flex-col items-start gap-2 rounded-lg border bg-card p-4 text-left transition-all hover:border-primary/50 hover:shadow-md hover:shadow-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex flex-col items-start gap-2 rounded-lg border bg-card p-4 text-left transition-all hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex w-full items-center justify-between">
         <h3 className="font-semibold text-sm group-hover:text-primary transition-colors">

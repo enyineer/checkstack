@@ -149,9 +149,9 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
   test("create an incident (markdown description) and post two public updates", async ({
     page,
   }) => {
-    await page.goto("/incidents/config", { waitUntil: "commit" });
+    await page.goto("/incidents", { waitUntil: "commit" });
     await page
-      .getByRole("button", { name: "Report Incident", exact: true })
+      .getByRole("button", { name: "Report incident", exact: true })
       .click();
     const dialog = page.getByRole("dialog");
     await expect(
@@ -182,7 +182,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
   test("create a maintenance window (markdown description) and post a public update", async ({
     page,
   }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
     await page.getByRole("button", { name: "Create Maintenance" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
@@ -344,7 +344,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
       .click();
     await expect(systemDialog).toBeHidden({ timeout: NAV_TIMEOUT });
 
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
     await page.getByRole("button", { name: "Create Maintenance" }).click();
     const dialog = page.getByRole("dialog");
     await expect(

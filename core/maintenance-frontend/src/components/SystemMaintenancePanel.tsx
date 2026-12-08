@@ -47,7 +47,7 @@ export const SystemMaintenancePanel: React.FC<Props> = ({
   const scheduleButton = canScheduleMaintenance && system?.id && (
     <Button variant="ghost" size="sm" className="h-7 text-xs" asChild>
       <Link
-        to={`${resolveRoute(maintenanceRoutes.routes.config)}?action=create&systemId=${encodeURIComponent(system.id)}`}
+        to={`${resolveRoute(maintenanceRoutes.routes.overview)}?action=create&system=${encodeURIComponent(system.id)}`}
       >
         <Plus className="h-3 w-3 mr-1" />
         Schedule maintenance

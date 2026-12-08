@@ -17,7 +17,7 @@ Each maintenance carries:
 - Optional **hotlinks** (change ticket, runbook, chat thread).
 - A **suppress notifications** toggle.
 
-Maintenances live under **Maintenances** in the main nav.
+Maintenances live under **Incidents > Maintenance** in the sidebar (`/maintenance`).
 
 ## The status windows
 
@@ -124,8 +124,8 @@ qualified (already completed/cancelled, deleted, or not yours to manage).
 | Where to go | What you do there |
 |-------------|-------------------|
 | **Dashboard** | See the soonest upcoming (scheduled) maintenances at a glance. |
-| **Maintenances** (list) | See scheduled, in-progress, and past maintenances. Filter by status. Select rows for mass complete / mass delete. |
-| **Schedule Maintenance** | Create one. Pick the time window, attach systems, decide on suppression. |
+| **Maintenance** (`/maintenance`) | One list for everyone: status, title, systems and the window with its length. Filter by status, show completed windows, or add `?system=<id>` to list one system's windows. If you may manage maintenance you also get **Create maintenance**, the row actions and the checkboxes for mass complete / mass delete. The old `/maintenance/config` URL redirects here. |
+| **Create maintenance** | Create one. Pick the time window, attach systems, decide on suppression. |
 | **Maintenance detail** | Complete, post updates, manage hotlinks, and restrict team access - all self-persisting. Use the edit dialog for the deferred-save fields (title, schedule, affected systems). |
 | **System detail** | See the upcoming and active maintenances for this system. |
 
