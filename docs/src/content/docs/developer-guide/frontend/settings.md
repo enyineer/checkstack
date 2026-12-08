@@ -141,7 +141,7 @@ A page may own sub-routes below its path that are not sections, such as `/settin
 A contributed section is addressed by the target page id, so the contributor never imports the page owner. Two shapes:
 
 - **With `load`**: the frontend registration carries a lazy component, and the host page renders it through `<SettingsContributedSections pageId="..." />`. Example: the cache plugin's Cache section on Queue and cache, and the Tips section on Appearance.
-- **Without `load`**: the section owns its own route at `/settings/<page>/<section>`. The section's page component uses `SettingsPageLayout` with the host page's title, so the tabs stay the same. Example: the stream lists on Telemetry and the kind registry on Developer tools.
+- **Without `load`**: the section owns its own route at `/settings/...` (page, then section). The section's page component uses `SettingsPageLayout` with the host page's title, so the tabs stay the same. Example: the stream lists on Telemetry and the kind registry on Developer tools.
 
 Register the contribution on the backend too (`registerSearchProvider({ settings: { sections: [...] } })`). The registry drops a section whose page is not registered.
 
@@ -151,7 +151,7 @@ When a settings page replaces an older page, keep the old path working: list it 
 
 ## Deep links and search
 
-`resolveSettingsPath({ page, section?, subRoute?, field? })` builds `/settings/<page>[/<section>][#field-<id>]`. Field ids also become the anchor the UI scrolls to. `searchSettings` ranks label matches above keywords, fields and descriptions, matches every word as a prefix and ignores case and diacritics. To derive fields from a zod config schema, use `settingsFieldsFromSchema({ schema })`, which reads each property's title.
+`resolveSettingsPath({ page, section?, subRoute?, field? })` builds a `/settings/...` path with an optional section and a `#field-<id>` anchor. Field ids also become the anchor the UI scrolls to. `searchSettings` ranks label matches above keywords, fields and descriptions, matches every word as a prefix and ignores case and diacritics. To derive fields from a zod config schema, use `settingsFieldsFromSchema({ schema })`, which reads each property's title.
 
 ## Pages reachable by one of several permissions
 

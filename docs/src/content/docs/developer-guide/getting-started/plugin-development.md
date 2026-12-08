@@ -84,6 +84,11 @@ the registry at scaffold time (each package independently - they are 0.x and
 not lockstepped) and writes them as caret ranges in the generated
 `package.json` files. It then runs `git init` in the new directory.
 
+The generated root `eslint.config.mjs` also applies `checkstack.configs.recommended`
+from `@checkstack/eslint-plugin` (a root dev dependency) to the frontend package,
+so `bun run lint` flags Tailwind classes that break the Porcelain look. See
+[Plugin templates](/checkstack/developer-guide/examples/plugin-templates/#generated-lint-config).
+
 ## Keep the tooling current
 
 `create-checkstack-plugin`, `@checkstack/dev-server`, and `@checkstack/scripts`

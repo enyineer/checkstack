@@ -1,21 +1,22 @@
 #!/usr/bin/env bun
 /**
  * Docs UI-location guard. Scans `docs/src/content/docs/**` for the places the
- * docs say WHERE something is in the app - app URL paths (`` `/incident/config` ``,
+ * docs say WHERE something is in the app - app URL paths (`` `/settings/secrets` ``,
  * `http://localhost:3000/...`) and bold breadcrumbs (`**Settings > Integrations**`)
  * - and validates them against the app's route data (see
  * check-docs-ui-paths.logic.ts).
  *
- * Route data comes from a pluggable source. Today that is the
- * `createRoutes(...)` declarations in `core/*-common/src/routes.ts` and
- * `plugins/*-common/src/routes.ts`, plus `scripts/docs-ui-paths.extra-routes.json`
- * for app routes that are not declared with createRoutes (the shell's own pages,
- * public pages). When the IA tree (Porcelain P3) lands, add an IA-backed
- * RouteSource / LabelSource and breadcrumbs are validated too.
+ * Route data is read from the REAL `createRoutes(...)` exports of
+ * `core/*-common/src/routes.ts` and `plugins/*-common/src/routes.ts`
+ * (canonical paths with the plugin mount applied, `legacy` paths, function
+ * redirects, `ia` placement), plus `scripts/docs-ui-paths.extra-routes.json`
+ * for app routes that are not declared with createRoutes (the shell's own
+ * pages). Breadcrumb phrases are validated against the IA tree labels derived
+ * from the same routes.
  *
- * Report-only by default (exit 0, prints findings); `--strict` fails on unknown
- * locations. CI runs it in report-only mode until the docs are migrated to the
- * new IA (plan section 1.11).
+ * Report-only by default (exit 0, prints findings); `--strict` fails on
+ * unknown locations. A path that is a `legacy` entry or function redirect is
+ * reported as "legacy, redirects to X" and is not a failure.
  *
  * Run: `bun run check:docs-ui-paths` (or `-- --strict`).
  */
@@ -24,16 +25,14 @@ import path from "node:path";
 import { Glob } from "bun";
 import { z } from "zod";
 import {
+  collectRouteModel,
   extractMentions,
   formatReport,
-  parseCreateRoutes,
   validatePaths,
   validatePhrases,
-  type LabelSource,
   type PathMention,
   type PhraseMention,
-  type RoutePattern,
-  type RouteSource,
+  type RouteModel,
 } from "./check-docs-ui-paths.logic.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -49,39 +48,33 @@ const extraRoutesSchema = z.object({
   routes: z.array(z.string().startsWith("/")),
 });
 
-/** Route patterns parsed from every plugin's `createRoutes(...)` declaration. */
-export const createRoutesSource: RouteSource = {
-  name: "createRoutes definitions",
-  async load(): Promise<RoutePattern[]> {
-    const patterns: RoutePattern[] = [];
-    for (const pattern of [
-      "core/*-common/src/routes.ts",
-      "plugins/*-common/src/routes.ts",
-    ]) {
-      for await (const relative of new Glob(pattern).scan({ cwd: ROOT })) {
-        const text = await Bun.file(path.join(ROOT, relative)).text();
-        patterns.push(...parseCreateRoutes({ file: relative, text }));
-      }
+/** The route model built from every `*-common/src/routes.ts` module's exports. */
+async function loadRouteModel(): Promise<RouteModel> {
+  const modules: { file: string; exports: Record<string, unknown> }[] = [];
+  for (const pattern of [
+    "core/*-common/src/routes.ts",
+    "plugins/*-common/src/routes.ts",
+  ]) {
+    for await (const relative of new Glob(pattern).scan({ cwd: ROOT })) {
+      modules.push({
+        file: relative,
+        exports: await import(path.join(ROOT, relative)),
+      });
     }
-    const extraFile = Bun.file(EXTRA_ROUTES_PATH);
-    if (await extraFile.exists()) {
-      const extra = extraRoutesSchema.parse(await extraFile.json());
-      for (const route of extra.routes) {
-        patterns.push({
-          path: route,
-          source: path.relative(ROOT, EXTRA_ROUTES_PATH),
-        });
-      }
+  }
+  const model = collectRouteModel({ modules });
+  const extraFile = Bun.file(EXTRA_ROUTES_PATH);
+  if (await extraFile.exists()) {
+    const extra = extraRoutesSchema.parse(await extraFile.json());
+    for (const route of extra.routes) {
+      model.patterns.push({
+        path: route,
+        source: path.relative(ROOT, EXTRA_ROUTES_PATH),
+      });
     }
-    return patterns;
-  },
-};
-
-/**
- * Label sources for breadcrumbs. Empty until the IA tree exists; an IA-backed
- * source returns every node's breadcrumb (e.g. ["Settings", "Integrations"]).
- */
-const LABEL_SOURCES: LabelSource[] = [];
+  }
+  return model;
+}
 
 function sortMentions<T extends { file: string; line: number }>(list: T[]): T[] {
   return list.toSorted(
@@ -91,8 +84,8 @@ function sortMentions<T extends { file: string; line: number }>(list: T[]): T[] 
 
 async function main(): Promise<void> {
   const strict = process.argv.includes("--strict");
-  const routeSource = createRoutesSource;
-  const labelSource = LABEL_SOURCES[0];
+  const routeSourceName = "createRoutes exports";
+  const labelSourceName = "IA tree labels";
 
   const pathMentions: PathMention[] = [];
   const phraseMentions: PhraseMention[] = [];
@@ -110,21 +103,23 @@ async function main(): Promise<void> {
   const sortedPaths = sortMentions(pathMentions);
   const sortedPhrases = sortMentions(phraseMentions);
 
-  const patterns = await routeSource.load();
-  const pathResult = validatePaths({ mentions: sortedPaths, patterns });
-  const phraseProblems = labelSource
-    ? validatePhrases({
-        mentions: sortedPhrases,
-        labels: await labelSource.load(),
-      })
-    : undefined;
+  const model = await loadRouteModel();
+  const pathResult = validatePaths({
+    mentions: sortedPaths,
+    patterns: model.patterns,
+    legacy: model.legacy,
+  });
+  const phraseProblems = validatePhrases({
+    mentions: sortedPhrases,
+    labels: model.breadcrumbs,
+  });
 
   const lines = formatReport({
     pathResult,
     phrases: sortedPhrases,
     phraseProblems,
-    labelSourceName: labelSource?.name,
-    routeSourceName: routeSource.name,
+    labelSourceName,
+    routeSourceName,
     strict,
   });
   const failed =

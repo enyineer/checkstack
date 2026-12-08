@@ -164,7 +164,7 @@ Don't fork the procedure.
 ## Admin UI surface
 
 A minimal admin-only page is wired at
-`/notifications/delivery-attempts` (route id
+`/settings/notification-routing/attempts` (route id
 `notification.deliveryAttempts`), implemented in
 [`core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx`](../../../../../core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx).
 

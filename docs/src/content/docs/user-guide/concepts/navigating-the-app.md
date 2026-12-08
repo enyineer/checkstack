@@ -28,7 +28,7 @@ The environment and time range are part of the page URL, so a link you share ope
 
 ## Breadcrumbs
 
-The breadcrumb row shows where a page sits, for example **Systems > Checkout API**. When you jump to another area from a link that offers it, the row also shows **Back to** the page you came from.
+The breadcrumb row shows where a page sits, for example "Systems > Checkout API" (the page name is the system's own name). When you jump to another area from a link that offers it, the row also shows **Back to** the page you came from.
 
 ## Appearance
 

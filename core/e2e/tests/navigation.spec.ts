@@ -37,6 +37,20 @@ const rootLink = (page: Page, label: string) =>
     name: new RegExp(String.raw`^${label}(?:\s|$)`),
   });
 
+/**
+ * Reveal a root's children. A root other than the active one is collapsed
+ * behind an "Expand <root>" toggle; the ACTIVE root is always open and has no
+ * toggle. Clicking only when the toggle exists keeps the helper independent of
+ * which page the test started on (and of any persisted collapse state).
+ */
+async function expandRoot(page: Page, label: string): Promise<void> {
+  const toggle = sidebarNav(page).getByRole("button", {
+    name: `Expand ${label}`,
+    exact: true,
+  });
+  if ((await toggle.count()) > 0) await toggle.click();
+}
+
 test.describe("navigation, sidebar & access", () => {
   test("the app shell renders the logo and the global search affordance", async ({
     page,
@@ -75,37 +89,61 @@ test.describe("navigation, sidebar & access", () => {
     }
 
     // Roots other than the active one (Home) collapse their children behind
-    // an expand toggle; expanding Monitors reveals its child entries.
+    // an expand toggle; expanding Monitors reveals its child entries. The
+    // count of children is data-driven (plugins contribute them), so assert
+    // only on the entry this spec follows.
+    await expect(
+      sidebar.getByRole("button", { name: "Expand Monitors", exact: true }),
+    ).toBeVisible();
     await expect(
       sidebar.getByRole("link", { name: "Health checks", exact: true }),
     ).toHaveCount(0);
-    await sidebar
-      .getByRole("button", { name: "Expand Monitors", exact: true })
-      .click();
+    await expandRoot(page, "Monitors");
     await expect(
       sidebar.getByRole("link", { name: "Health checks", exact: true }),
     ).toBeVisible();
 
-    // Settings sits at the bottom of the sidebar, outside the root list.
+    // Settings sits at the bottom of the sidebar, outside the root list: the
+    // link to /settings that lives in the docked sidebar (<aside>).
+    await expect(page.locator('aside a[href="/settings"]').first()).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Settings", exact: true }).first(),
-    ).toHaveAttribute("href", "/settings");
+      page.locator('aside a[href="/settings"]').first(),
+    ).toContainText("Settings");
   });
 
-  test("the user menu is account-only (logout present, no feature nav)", async ({
+  test("the user menu is account-only (account items present, no feature nav)", async ({
     page,
   }) => {
     await page.goto("/");
 
     await page.getByRole("button", { name: ADMIN_NAME }).click();
 
-    // Account actions live here now.
-    await expect(page.getByText("Sign out")).toBeVisible();
-    // The old grouped feature nav is gone from the menu (it moved to the
-    // sidebar). The menu must NOT render section headers like "Monitors"
-    // as menu labels - assert the menu contains no such grouping.
-    const menu = page.getByRole("menu");
-    await expect(menu.getByText("Monitors")).toHaveCount(0);
+    // The desktop user menu is a Radix Popover (role="dialog") whose entries
+    // are role="menuitem" - NOT a role="menu" (asserting `getByRole("menu")`
+    // matches nothing, so a `toHaveCount(0)` on it can never fail).
+    const menu = page.getByRole("dialog");
+    await expect(menu).toBeVisible({ timeout: 15_000 });
+
+    // Account actions live here: assert real, contributed items.
+    const items = menu.getByRole("menuitem");
+    await expect(items.first()).toBeVisible();
+    await expect(
+      menu.getByRole("menuitem", { name: "Sign out" }),
+    ).toBeVisible();
+    await expect(
+      menu.getByRole("menuitem", { name: "About Checkstack" }),
+    ).toBeVisible();
+
+    // The old grouped feature nav moved to the sidebar: no menu item is named
+    // after a level-1 root. Anchored regex so "Systems and groups"-style
+    // account items could never be mistaken for a root.
+    await expect(
+      menu.getByRole("menuitem", {
+        name: /^(Home|Systems|Monitors|Incidents|Explore|Automations)$/,
+      }),
+    ).toHaveCount(0);
+    // And the menu is not empty by accident: it has several account entries.
+    expect(await items.count()).toBeGreaterThanOrEqual(2);
   });
 
   test("the Automations sidebar entry navigates to the automation list", async ({
@@ -129,9 +167,7 @@ test.describe("navigation, sidebar & access", () => {
     await page.goto("/");
     // Health checks is a child of Monitors: expand the root, then follow it.
     const sidebar = sidebarNav(page);
-    await sidebar
-      .getByRole("button", { name: "Expand Monitors", exact: true })
-      .click();
+    await expandRoot(page, "Monitors");
     await sidebar
       .getByRole("link", { name: "Health checks", exact: true })
       .click();
@@ -180,13 +216,13 @@ test.describe("navigation, sidebar & access", () => {
     await expect(
       page.getByRole("button", { name: "Report Incident" }).first(),
     ).toBeVisible({ timeout: 15_000 });
-    // The root entry stays highlighted on its own page. (The active root also
-    // lists its children, whose first entry is "Incidents" too; the root comes
-    // first.)
-    await expect(rootLink(page, "Incidents").first()).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    // The root entry stays highlighted on its own page. The active root also
+    // lists its children, which can include an "Incidents" entry of its own,
+    // so match by the root's landing href and require the FIRST match (the
+    // root row precedes its children in the DOM) to be current.
+    await expect(
+      sidebarNav(page).locator('a[href="/incidents"]').first(),
+    ).toHaveAttribute("aria-current", "page");
   });
 
   test("an unknown route renders the NotFound page", async ({ page }) => {

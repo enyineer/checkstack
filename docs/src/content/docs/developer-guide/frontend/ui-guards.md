@@ -106,10 +106,11 @@ export const BrokenMarkup: Story = {
 
 `bun run check:docs-ui-paths` scans `docs/src/content/docs/**` for the places where the docs say where something is in the app:
 
-- **App paths**: inline code such as `` `/incident/config` `` and app URLs such as `http://localhost:3000/catalog/system/<id>`. A path whose first segment is an app mount is matched against the route patterns; `:param`, `<param>`, `{param}` and a trailing `...` match any value. Paths under other prefixes (`/api`, `/rest`, `/proc`) are not app pages and are ignored.
-- **Breadcrumbs**: bold sequences such as `**Settings > Integrations**`. They are listed now and validated once the IA tree provides a label source.
+- **App paths**: inline code such as `` `/settings/secrets` `` and app URLs such as `http://localhost:3000/systems/<id>`. A path whose first segment is an app mount is matched against the route patterns; `:param`, `<param>`, `{param}` and a trailing `...` match any value. Paths under other prefixes (`/api`, `/rest`, `/proc`) are not app pages and are ignored.
+- **Legacy paths**: a path that matches a route's `legacy:` entry or a plugin's function redirect (for example `/auth/settings`) is valid, because the shell redirects it. The report lists it as "legacy, redirects to X" so you can update the docs to the canonical URL when convenient; it never fails the check.
+- **Breadcrumbs**: bold sequences such as `**Settings > Integrations**` are validated against the IA tree labels (level-1 nodes, the settings sections, every route's `ia.label` and its page `sections`). A phrase is valid when it is an in-order subsequence of a real trail, so `Settings > Integrations` matches Settings > Organization > Integrations. Only phrases whose first word is a node label (Settings, Systems, ...) are checked; a phrase that names a runtime value (a system's name) must not be bold.
 
-Route patterns come from the `createRoutes(...)` declarations in `core/*-common/src/routes.ts` and `plugins/*-common/src/routes.ts` (including an IA `mount` override), plus `scripts/docs-ui-paths.extra-routes.json` for the few app routes declared elsewhere, such as the public `/status/:slug` page. CI runs the check with `--strict`, so a docs path that matches no route fails:
+The script imports the real `createRoutes(...)` exports of `core/*-common/src/routes.ts` and `plugins/*-common/src/routes.ts`, so plugin mounts (such as `/settings` for the auth routes), `legacy` paths, function redirect arrays (`{ from, to }`) and `ia` placements are exactly what the app uses. `scripts/docs-ui-paths.extra-routes.json` lists the few app routes declared elsewhere, such as the public `/status/:slug` page. CI runs the check with `--strict`, so a docs path that matches no route, or a breadcrumb that matches no IA trail, fails:
 
 ```bash
 bun run check:docs-ui-paths            # report only
