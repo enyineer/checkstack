@@ -202,3 +202,71 @@ Risks:
 - Script packages route is gated on `scriptPackagesAccess.manage`; a sandbox-only user can open `/settings/script-packages/sandbox` but not the parent.
 - BREAKING removals: infrastructure packages, GitOps secret components (`SecretList`, `SecretEditor`, `SecretRotateDialog`), old auth settings pages.
 - Merge needed a hand fix in `telemetry-frontend/src/index.tsx` (Signals + Sources routes); both loaders kept.
+
+## P5f Automations and Assistant
+
+Not done:
+- Done in P5b UI: the system hub calls `useDeclarePageSubjects` with the system, and "Ask about this system" opens the panel.
+- Narrow screens: the right panel is hidden rather than shown as a sheet (open since P4).
+- No render tests for `AssistantConversation`, `AssistantPanel`, `AllRunsPanel` (pure logic only); no stories (plugin frontends are outside story coverage).
+
+Deviations:
+- The global Runs tab is hidden from team-scoped users: `listRuns` without an `automationId` stays global-only (`parentScope` fails closed). Team users keep per-automation runs.
+- Runs tab resolves automation names from `listAutomations` (limit 100); others show "Automation <short id>".
+- Renames: "AI assistant" -> "Assistant", "AI skills" -> "Assistant skills". `/assistant` is unlisted (reached from the panel and palette). `/automations/new` and `/automation/new` redirect to `/automations/templates`.
+
+Risks:
+- Panel height chain untested visually; the message list may scroll the whole panel.
+- A remembered (sessionStorage) conversation that was archived fails quietly to an empty chat.
+- On an already-open `/assistant`, changing `?conversation=` externally does not reload the conversation.
+- `pageContext` is user-controlled; it is wrapped as `<untrusted_data>` and grants nothing, but adds about 1-2 KB per panel turn.
+
+## P5g Wall and P5g+ wall links (branch `porcelain/p5g-wall`)
+
+Not done:
+- Dashboard wall links. The token view enum supports `home` only. Dashboard widgets fetch their data client-side through each data source's own RPCs, so there is no trusted server-side reader to allow-list. Needs a server-side widget snapshot contract first.
+- The wall-link create dialog has no environment picker (triage-frontend cannot list catalog environments without a dependency-direction violation). The contract accepts `environmentId`; agents and API callers can set it.
+- The wall-link system picker is fed from the caller's own `triage.getWall` (scope all), which is capped at 200 systems. A creator with more readable systems cannot pick beyond the top 200 in the UI.
+- The tile state line has no `INC-<n>` reference: triage issues do not carry the incident number.
+- No browser check of the wall, the kiosk variants or the Wall links page; no e2e spec added; not run against a populated database.
+
+Deviations:
+- `"triage"` added to `RESERVED_MOUNTS["/settings"]` in `@checkstack/common` (needed for `/settings/wall-links`).
+- `getWall` is `ai.exclude` (agents use `system.issues`), not `coveredBy`, because `coveredBy` needs a hand-authored tool.
+- triage-frontend gained a dep on `auth-common` (team list for the teams scope); triage-backend gained a dep on `command-backend` (settings search registration). Both are platform-level packages.
+
+Risks:
+- Anonymous reader: the scope is authorized only at create time. If the creator later loses access to a system, an existing link keeps showing its name and status until revoked or expired (only user deletion revokes automatically). A `teams` scope follows the teams' current systems, so it can grow after creation.
+- No per-IP limit on invalid-token lookups; the per-link limit only applies once a link id resolves. Brute force is infeasible (random secret), but the endpoint can be hammered with garbage tokens (each costs one indexed primary-key lookup).
+- Rate limit: one atomic `UPDATE` on the link row, correct across pods. Pod clock skew can shift a window boundary by the skew.
+- healthcheck migration 0023 builds `health_check_runs_system_time_idx` without `CONCURRENTLY`; on a large `health_check_runs` table it blocks writes during the build.
+
+### Coordinator review of wall links (after merge)
+
+- Token handling checked: 256-bit random secret, SHA-256 hash stored, constant-time compare, input bounded to 200 chars, every failure mode returns the same `unavailable`, rate limit is one atomic `UPDATE ... RETURNING` on the shared row (scale-correct).
+- Recommended before release: re-validate the creator's CURRENT access at read time (or on a schedule) and auto-revoke or narrow the link when it no longer holds. Today a systems-scoped link keeps showing systems the creator lost access to, and a teams-scoped link grows with the teams' systems.
+- Consider a per-IP limit on `unavailable` answers for the public endpoint (garbage tokens cost one primary-key lookup each).
+- Healthcheck migration 0023 builds its index without `CONCURRENTLY`; on a large `health_check_runs` table it blocks writes during the deploy. Decide whether to document a maintenance window or ship a separate concurrent index step.
+
+## P5b UI (system hub page, Systems table, configure mode)
+
+Not done:
+- No browser check and no e2e run: the hub, Systems table, drawer and configure mode are verified only by typecheck, lint, unit tests and the frontend build. E2E specs were updated by reading the markup, not by running them.
+- Automations tab (`SystemTabIds.automations`): no per-system automation runs read exists; no filler registered.
+- T12 global-index `?systemId=` pre-filters for the tabs' "View all" links: `globalLink` points at the unfiltered index.
+- Backend `SituationStatusSource` seam in catalog-backend hub-service is not wired to triage; only the frontend banner prefers `triage.getIssues` status (D10).
+- Empty configurable tabs (shown to managers with no data) render the plugin's own empty state, not a shared "add the first X" call to action; SLOs and Checks bodies may render blank.
+- Group crumb in the breadcrumb (Systems > group > system) not implemented.
+- `?kind=maintenance` on the Incidents tab is accepted by the redirect but not used to scroll to the Maintenance section.
+- Assistant context is the page subject only (`useDeclarePageSubjects` with the system); no situation summary is passed.
+
+Deviations:
+- `/systems/:systemId/incidents` and `/systems/:systemId/maintenance` routes (incident/maintenance `systemHistory`) removed; catalog owns the tab URL and redirects the old paths (`catalogLegacyRedirects`).
+- `DependencyAlert` (upstream warnings above the old detail page) dropped; the Dependencies tab and "Depends on" rail cover it.
+- SLO tab body and Overview card reuse the same `SystemSloPanel`.
+- "Add health check" is gated on `createConfiguration`, not on `createAndAssign` (parent-scoped).
+
+Risks:
+- Primary/menu action hooks each add access observers per action; fine for one page, not for per-row use.
+- Dependency tab state calls `useAccess(dependencyAccess.map)` in the probe, one extra observer.
+- The `/catalog/config` and `/systems/config` redirects are function redirects; a plugin route at `/systems/config` would be shadowed by the system hub's `/:systemId` (none exists today).

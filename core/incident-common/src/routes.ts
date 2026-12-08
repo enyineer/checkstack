@@ -1,7 +1,9 @@
-import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes } from "@checkstack/common";
 
-const definedRoutes = mergeRoutes(
-  createRoutes(
+// The per-system history page (`/systems/:systemId/incidents`) is now the
+// system hub's Incidents tab, owned by catalog; catalog also redirects the old
+// `/incident/system/:systemId/incidents` URL.
+const definedRoutes = createRoutes(
     "incident",
     {
       overview: {
@@ -18,18 +20,6 @@ const definedRoutes = mergeRoutes(
       },
     },
     { mount: "/incidents" },
-  ),
-  createRoutes(
-    "incident",
-    {
-      systemHistory: {
-        path: "/:systemId/incidents",
-        ia: { parentRoute: "catalog.systemDetail", label: "Incidents" },
-        legacy: ["/incident/system/:systemId/incidents"],
-      },
-    },
-    { mount: "/systems" },
-  ),
 );
 
 /**

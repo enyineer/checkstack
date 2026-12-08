@@ -6,9 +6,9 @@ import {
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
 import { TraceCorrelationsSlot } from "@checkstack/tracestream-common";
 import {
-  SystemDetailsSlot,
   SystemSignalsSlot,
 } from "@checkstack/catalog-common";
+import { logstreamSystemHubExtensions } from "./system-hub";
 import {
   logstreamRoutes,
   pluginMetadata,
@@ -89,13 +89,8 @@ export default createFrontendPlugin({
     }),
     // Compact "Logs" card on the catalog system detail page: the streams linked
     // to the system. Lazy - only loads when a system-detail page renders.
-    createSlotExtension(SystemDetailsSlot, {
-      id: "logstream.system-details.logs",
-      load: () =>
-        import("./components/LogsSystemCard").then((m) => ({
-          default: m.LogsSystemCard,
-        })),
-    }),
+    // System hub: logs section of the Signals tab.
+    ...logstreamSystemHubExtensions,
     // Headless dashboard signals filler: linked streams' error spikes. Lazy -
     // only loads when the dashboard overview mounts the slot.
     createSlotExtension(SystemSignalsSlot, {

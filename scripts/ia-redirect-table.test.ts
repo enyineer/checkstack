@@ -21,7 +21,10 @@ import {
   authRoutes,
 } from "../core/auth-common/src/routes.ts";
 import { automationRoutes } from "../core/automation-common/src/routes.ts";
-import { catalogRoutes } from "../core/catalog-common/src/routes.ts";
+import {
+  catalogLegacyRedirects,
+  catalogRoutes,
+} from "../core/catalog-common/src/routes.ts";
 import { dashboardsRoutes } from "../core/dashboards-common/src/routes.ts";
 import { dependencyRoutes } from "../core/dependency-common/src/routes.ts";
 import {
@@ -99,6 +102,10 @@ const rules = buildRedirectRules({
       pluginId: "gitops",
       redirect,
     })),
+    ...catalogLegacyRedirects.map((redirect) => ({
+      pluginId: "catalog",
+      redirect,
+    })),
   ],
 });
 const canonicalPaths = routes.map((route) => route.fullPath);
@@ -134,7 +141,9 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/auth/profile", "/settings/profile"],
   ["/auth/change-password", "/settings/profile/password"],
   ["/automation/", "/automations"],
-  ["/automation/new", "/automations/new"],
+  // The template picker became the Automations page's Templates tab (P5f).
+  ["/automation/new", "/automations/templates"],
+  ["/automations/new", "/automations/templates"],
   ["/automation/new/blank?template=x", "/automations/new/blank?template=x"],
   ["/automation/playground", "/automations/playground"],
   ["/automation/a1", "/automations/a1"],
@@ -142,9 +151,15 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/automation/a1/runs/r1", "/automations/a1/runs/r1"],
   ["/catalog/", "/systems"],
   // Interim (P3): management stays its own page until it merges into /systems.
-  ["/catalog/config", "/systems/config"],
-  ["/catalog/config?tab=groups", "/systems/config?tab=groups"],
-  ["/catalog/config?action=create", "/systems/config?action=create"],
+  // The management page folded into the Systems landing's configure mode;
+  // `?tab=` picks Groups / Environments (function redirect,
+  // `catalogLegacyRedirects`).
+  ["/catalog/config", "/systems?configure=1"],
+  ["/catalog/config?tab=groups", "/systems/groups"],
+  ["/catalog/config?tab=environments", "/systems/environments"],
+  ["/catalog/config?action=create", "/systems?configure=1&action=create"],
+  ["/systems/config", "/systems?configure=1"],
+  ["/systems/config?tab=groups", "/systems/groups"],
   ["/catalog/system/s1", "/systems/s1"],
   ["/dependency/map", "/systems/map"],
   ["/dependency/system/s1", "/systems/s1"],
@@ -193,7 +208,9 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/logstream/l1?tab=explore", "/signals/logs/streams/l1?tab=explore"],
   // Interim (P3): its own system sub-page until the Incidents tab gains a
   // maintenance filter.
-  ["/maintenance/system/s1/history", "/systems/s1/maintenance"],
+  // The per-system history pages became the system hub's Incidents tab.
+  ["/maintenance/system/s1/history", "/systems/s1/incidents?kind=maintenance"],
+  ["/systems/s1/maintenance", "/systems/s1/incidents?kind=maintenance"],
   ["/metricstream/", "/settings/telemetry/metric-streams"],
   ["/signals/metrics/streams", "/settings/telemetry/metric-streams"],
   ["/metricstream/m1", "/signals/metrics/streams/m1"],

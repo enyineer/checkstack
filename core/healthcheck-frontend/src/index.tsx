@@ -17,9 +17,9 @@ import {
   healthMetricsDataSource,
   healthStatusDataSource,
 } from "./dashboards/extensions";
+import { healthCheckSystemHubExtensions } from "./system-hub";
 
 import {
-  SystemDetailsSlot,
   CatalogSystemActionsSlot,
   CatalogBrowseDataBoundarySlot,
   SystemStateBadgesSlot,
@@ -210,16 +210,8 @@ export default createFrontendPlugin({
           default: m.HealthSignalsFiller,
         })),
     }),
-    createSlotExtension(SystemDetailsSlot, {
-      id: "healthcheck.system-details.overview",
-      // Heavier overview (drawer pulls the chart kit + history table) — lazy
-      // so it stays out of the initial bundle and loads when a system-detail
-      // page renders.
-      load: () =>
-        import("./components/HealthCheckSystemOverview").then((m) => ({
-          default: m.HealthCheckSystemOverview,
-        })),
-    }),
+    // System hub: Checks tab, Overview card and "Add health check".
+    ...healthCheckSystemHubExtensions,
     createSlotExtension(CatalogSystemActionsSlot, {
       id: "healthcheck.catalog.system-actions",
       component: SystemHealthCheckAssignment,

@@ -220,6 +220,7 @@ export const RESERVED_MOUNTS: Readonly<Record<string, readonly string[]>> = {
     "telemetry",
     "theme",
     "tracestream",
+    "triage",
   ],
 };
 

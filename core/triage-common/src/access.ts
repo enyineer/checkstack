@@ -28,10 +28,32 @@ export const triageAccess = {
       isDefault: true,
     },
   ),
+  /**
+   * Create, list and revoke wall links (anonymous kiosk URLs for Home). Not
+   * granted by default: a link shows its frozen systems to anyone holding the
+   * URL, so only trusted managers should issue them. Not team-scoped.
+   */
+  wallLinks: access("wall-link", "manage", "Create and revoke wall links", {
+    pluginId: pluginMetadata.pluginId,
+  }),
+  /**
+   * Open a wall link without signing in. Granted to the anonymous role by
+   * default; revoke it from anonymous to switch every wall link off at once.
+   */
+  wallView: access("wall", "read", "View wall screens shared by link (public)", {
+    pluginId: pluginMetadata.pluginId,
+    isDefault: true,
+    isPublic: true,
+  }),
 };
 
 /** Every triage access rule, for `env.registerAccessRules`. */
-export const triageAccessRules = [triageAccess.issues, triageAccess.acknowledge];
+export const triageAccessRules = [
+  triageAccess.issues,
+  triageAccess.acknowledge,
+  triageAccess.wallLinks,
+  triageAccess.wallView,
+];
 
 /**
  * The qualified resource type acknowledge is authorized against. Spelled as a

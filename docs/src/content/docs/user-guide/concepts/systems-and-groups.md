@@ -21,10 +21,26 @@ Every system carries:
 
 ### The system page
 
-A system's page answers two questions in one place:
+Open a system from **Systems** to land on its page at `/systems/<id>`. The page answers two questions in one place:
 
-- **What is going on right now?** The overall status and how long it has been that way, the status per environment, everything that is failing (health checks with the locations they fail from and the newest failing result, breaching or at-risk SLOs, active anomalies), the open incidents and current or upcoming maintenance, and the reach of a problem: which systems depend on this one and which status pages show it.
-- **What changed recently?** Status changes, incidents, maintenance, health-check configuration changes, automation runs and GitOps syncs, newest first.
+- **What is going on right now?** When the system is down, degraded or in maintenance, a **status banner** at the top says so in one line ("Down for 34 min, since 13:48 in production"), names what is failing and from how many locations, the incident that is handling it, and how far the problem reaches (dependent systems and status page components). The banner's main button is the next step: **Open INC-208** while an incident is open, **Declare incident** when nobody has declared one yet, **Open maintenance** during a maintenance window. From the banner you can also acknowledge the problem, the same acknowledgement the Triage view uses.
+- **What changed recently?** The right rail lists the owners and contacts (on-call contacts first), the systems that depend on this one, the systems it depends on, and the newest changes: status changes, incidents, maintenance, health-check configuration changes, automation runs and GitOps syncs.
+
+Below the header, **tabs** split the system's data. Each tab shows a count, with problems in red ("1/4" means one of four checks is failing):
+
+| Tab | What it shows |
+|-----|---------------|
+| **Overview** | Summary cards: the checks (worst first), the SLOs and the open incidents. |
+| **Checks** | Every health check assigned to the system, with its history. |
+| **SLOs** | The system's service-level objectives and their error budgets. |
+| **Incidents** | Every incident reported against the system, plus its maintenance windows. |
+| **Anomalies** | Active spikes and drift on the system's metrics. |
+| **Signals** | The log, metric and trace streams linked to the system. |
+| **Dependencies** | What the system depends on and what depends on it. Managers edit the edges here. |
+| **Dashboards** | Dashboards built for the system. |
+| **Settings** | About, contacts, links, groups, ownership and access, notifications, assistant memory, and the danger zone (delete). |
+
+A tab without data is hidden from read-only viewers. If you can manage the system, tabs you can set up (checks, SLOs, incidents, signals, dependencies, dashboards) stay visible so you can add the first item. Each tab has its own URL (`/systems/<id>/checks`, `/systems/<id>/incidents`, ...), so you can share a link to it. The **...** menu in the header collects the actions other plugins add, such as **Add health check**, **Add SLO**, **Declare incident** and **Schedule maintenance**. **Ask about this system** opens the Assistant panel with the system already in context.
 
 Everything on the page respects your access: a source you may not read is shown as not visible to you rather than as "all clear", and dependent systems you may not see are only counted. The same information is available to the AI assistant through `catalog.getSystemSituation` and `catalog.getSystemActivity`.
 
@@ -101,9 +117,9 @@ The map arranges any box you have not placed yourself with an automatic layered 
 - **Center on box** - select a system, then rebuild the layout around it, with everything it depends on fanning out to one side and everything that depends on it to the other. Useful when you only care about one central system.
 - **Reset layout** - re-arrange every box with the automatic layered layout, discarding your saved positions.
 
-### The dependency panel on a system
+### The dependencies tab on a system
 
-Each system's detail page shows a **Dependencies** panel listing what the system depends on (upstream) and what depends on it (downstream). Every neighbour links to its own detail page and carries a live health dot and the edge's impact severity, so you can trace impact without opening the full map. The panel is visible to anyone allowed to read the system's dependencies: holders of the global dependency-map rule, or users who can manage the system through a team grant - the same gate that governs editing the system's edges on the map.
+Each system page has a **Dependencies** tab listing what the system depends on (upstream) and what depends on it (downstream). Every neighbour links to its own detail page and carries a live health dot and the edge's impact severity, so you can trace impact without opening the full map. The panel is visible to anyone allowed to read the system's dependencies: holders of the global dependency-map rule, or users who can manage the system through a team grant - the same gate that governs editing the system's edges on the map. If you can manage the system, the tab shows the dependency editor instead, so you add and remove edges in place. The right rail repeats the upstream list under **Depends on**.
 
 > [!NOTE]
 > The full dependency map is gated by its own access rule and is only available to signed-in users (granted to them by default via their role). It cannot be granted to anonymous visitors: the map exposes the entire system topology, so its access rule is not usable by the anonymous role. Per-system dependency *warnings* (the badges and dashboard signals) stay public, so anonymous visitors still see when a system is affected by an upstream problem - they just do not get the full topology view.
@@ -126,58 +142,51 @@ Systems:
 
 A failing Payment DB now drives the derived state for Payment API, Checkout API, and Storefront. A failing Stripe webhook only degrades Payment API. Anyone subscribed to the "Payments team" group sees the relevant notifications; anyone subscribed to "Tier 1" sees the customer-facing ones.
 
-## Browsing the catalog
+## Browsing systems
 
-The catalog home page is a read-only, group-first browse view. It is the landing page for everyone with catalog read access, managers and non-managers alike. It is built to stay legible at hundreds of systems across many groups.
+**Systems** (`/systems`) lists every system you can read in one table, worst status first, then by name. Each row shows the status, the groups, the owning teams and the signal badges other plugins add (health, incidents, SLOs, maintenance). Click a row's name to open the system page, or the preview button to open a **preview drawer** with the current status, what is failing, the owners and shortcuts into the system's tabs, without leaving the list.
 
-The view organises systems into collapsible **group sections**. Each section header shows the group name and its member count. A synthetic **Ungrouped** section collects systems that belong to no group. Because a system can belong to several groups, it appears under each group it is a member of.
+The toolbar searches systems by name and description and switches between two views:
 
-### Inline health rollups
+- **Table** (default): the flat list, worst first.
+- **Grouped**: collapsible group sections with a health rollup per group. A synthetic **Ungrouped** section collects systems that belong to no group, and a system in several groups appears under each.
 
-When a health source such as the healthcheck plugin is installed, each group header also shows a **health rollup** pill summarising its members at a glance: "All healthy", "N degraded", or "N unhealthy" (the worst member status wins, with a count). Individual unhealthy or degraded systems still show their own badge on the row; healthy systems show none, so the absence of a badge means healthy or not yet measured.
-
-The rollup drives the default open state: groups where every member is healthy start **collapsed** so your attention goes to the groups that need it, while any group with a degraded, unhealthy, or not-yet-measured member starts **expanded**. You can always toggle a section open or closed yourself, and that choice is captured in the URL. With no health source installed, headers show member counts only and every group starts expanded.
-
-The **Health** filter then lets you narrow to a single state. Selecting `unknown` shows systems with no measured health (no checks wired yet); a system with no reported health is never silently counted as healthy.
-
-A toolbar above the sections lets you narrow what you see:
-
-- **Search** matches systems and groups by name and description, case-insensitively. A match inside a collapsed group auto-expands that group; groups with no match drop out while you are searching.
-- **Group**, **Health**, and **Tag** filters narrow the list further. Filters compose: applying more than one shows only the systems that satisfy all of them. (The Health filter activates once a health source such as the healthcheck plugin is installed.)
-- **Density** switches rows between Comfortable (descriptions shown inline) and Compact (single-line rows, descriptions on hover).
-
-Every part of the view state lives in the URL, so a filtered, searched view is a shareable link. For example:
+Every part of the view lives in the URL, so a filtered view is a shareable link:
 
 ```text
-/systems?q=checkout&group=payments&density=compact
+/systems?q=checkout&view=grouped
+/systems?preview=<system-id>
 ```
 
-opens the catalog pre-filtered to the Payments group, searching for "checkout", in compact density. Open or closed group sections are captured in the link too, so a teammate opening it sees exactly what you see.
+**Groups** (`/systems/groups`) and **Environments** (`/systems/environments`) have pages of their own under Systems in the sidebar.
 
-## Where to edit the catalog
+## Where to edit systems
 
-You don't need to hunt for the management page. If you can edit at least one system, through a global rule or a team grant, Checkstack shows you these entry points:
+Systems has no separate management page: management is a mode of the landing page. If you can edit at least one system, through a global rule or a team grant, Checkstack shows you these entry points:
 
-- **Catalog page header.** A **Manage catalog** button opens the management page. If you can also create systems, an **Add system** button opens it with the create dialog already open.
-- **Dashboard.** The **System health** section shows **Manage catalog** next to **View catalog**. On an empty install, **Add your first system** takes you straight to the create dialog.
-- **System detail page.** If you can edit that system, an **Edit system** button in the header changes its name, description, and custom fields in place. Systems managed by GitOps don't show it, because they are edited in Git.
+- **Systems page header.** **Configure** switches the page to configure mode, with bulk actions, edit, clone and delete per row and the environment chips; **Done** switches back. If you can also create systems, **Add system** opens the create dialog directly.
+- **Dashboard.** The **System health** section links to the same configure mode. On an empty install, **Add your first system** takes you straight to the create dialog.
+- **System page.** If you can edit the system, its **Settings** tab edits the name, description and custom fields (**Edit system**), contacts, links, team access and notifications. Systems managed by GitOps show a lock banner instead, because they are edited in Git.
 
 Read-only viewers see none of these buttons. To get edit access to a team's systems, ask a team admin for a grant (see [Teams and access](/checkstack/user-guide/concepts/teams-and-access/)).
 
 ```text
-/systems/config                 # Manage catalog
-/systems/config?action=create   # Add system (create dialog opens on load)
+/systems?configure=1                # Configure systems
+/systems?configure=1&action=create  # Add system (create dialog opens on load)
 ```
+
+> [!NOTE]
+> Old links keep working: `/catalog/config` and `/systems/config` redirect to configure mode (`?tab=groups` and `?tab=environments` go to the Groups and Environments pages), and the old per-system history pages `/systems/<id>/maintenance` and `/incident/system/<id>/incidents` open the system's **Incidents** tab.
 
 ## UI tour
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Catalog** (home) | Browse, search, and filter every system, grouped by team or domain. Read-only. |
-| **Catalog -> Systems** | Create, edit, and delete systems. The **Edit** dialog carries a system's name, description, and custom fields; attach environments from the row's environment chips. |
-| **Catalog -> Groups** | Create groups, drag systems in and out. |
-| **Catalog -> Dependencies** | Visual graph editor. Click a system to connect it to another. |
-| **System detail page** | See attached health checks and recent runs, and - if you can manage the system - edit its name, description, and custom fields (**Edit system**), set its contacts, hotlinks, dependencies, and team access, plus see the systems that depend on it. |
+| **Systems** | Browse, search, and preview every system, worst first. Managers switch to **Configure** to create, edit, clone and delete systems. |
+| **Systems -> Groups** | Create groups, drag systems in and out. |
+| **Systems -> Environments** | Create environments and their custom fields. |
+| **Systems -> Dependency map** | Visual graph editor. Click a system to connect it to another. |
+| **System page** | See the system's status, what is failing and who owns it; work through its tabs; managers edit everything on the **Settings** and **Dependencies** tabs. |
 
 ## Where this maps in the data model
 

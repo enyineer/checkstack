@@ -133,7 +133,7 @@ export function ConfirmCardView({
           >
             <span
               className={cn(
-                "size-1.5 rounded-full",
+                "size-1.5 rounded-sm",
                 state === "applied"
                   ? toolCardToneStyles.ok.dot
                   : "bg-muted-foreground",

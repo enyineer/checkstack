@@ -311,7 +311,7 @@ const RunHeader: React.FC<{
   const duration = formatDuration(run.startedAt, run.finishedAt);
 
   return (
-    <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
+    <div className="relative overflow-hidden rounded-md border border-border bg-surface p-4">
       {/* Status accent stripe, matching the run-status pill's tone. */}
       <span
         className={cn("absolute inset-y-0 left-0 w-1", accent)}
@@ -361,7 +361,7 @@ const StepRow: React.FC<{
   const accentClass = STEP_STATUS_ACCENT[step.status];
 
   return (
-    <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface">
+    <div className="relative overflow-hidden rounded-md border border-border bg-surface">
       {/* Step status accent: failed/waiting read down the left edge by hue. */}
       <span
         className={cn("absolute inset-y-0 left-0 w-1", accentClass)}

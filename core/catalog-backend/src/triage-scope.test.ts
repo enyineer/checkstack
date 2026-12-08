@@ -93,4 +93,29 @@ describe("triage system directory", () => {
     expect(await count({ type: "user", id: "t", accessRules: [] })).toBe(1);
     expect(await count({ type: "service", pluginId: "x" })).toBe(3);
   });
+
+  test("lists readable system ids per principal (wall scope and wall-link gate)", async () => {
+    const directory = createTriageSystemDirectory({
+      reader,
+      authClient: authClient(),
+    });
+    const list = (principal: AuthUser) =>
+      directory.listReadableSystemIds?.({ principal });
+    expect(
+      await list({ type: "user", id: "g", accessRules: ["catalog.system.read"] }),
+    ).toEqual(["s1", "s2", "s3"]);
+    expect(await list({ type: "user", id: "t", accessRules: [] })).toEqual(["s1"]);
+    expect(await list({ type: "service", pluginId: "x" })).toEqual(["s1", "s2", "s3"]);
+  });
+
+  test("lists the systems a set of teams owns or edits (a wall link's team scope)", async () => {
+    const client = authClient();
+    const directory = createTriageSystemDirectory({ reader, authClient: client });
+    expect(await directory.listSystemIdsForTeams?.({ teamIds: ["t1"] })).toEqual([
+      "s1",
+      "s2",
+    ]);
+    expect(await directory.listSystemIdsForTeams?.({ teamIds: [] })).toEqual([]);
+    expect(client.listObjectsForTeams).toHaveBeenCalledTimes(1);
+  });
 });

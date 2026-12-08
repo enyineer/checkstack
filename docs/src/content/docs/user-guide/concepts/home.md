@@ -52,9 +52,49 @@ Home updates by itself when a problem starts, ends, or is acknowledged, and re-c
 
 Home has a second view: your configurable home dashboard. Use the **Triage | Dashboard** switch in the header, or open `/?view=dashboard`. Your choice is remembered in this browser. See [your home dashboard](/checkstack/user-guide/concepts/system-dashboards/#your-home-dashboard) for how to customize it.
 
+## Wall screen
+
+Add `?kiosk` to Home's address (`/?kiosk`, or `/?kiosk&scope=teams`) to turn it into a wall screen for a TV. The sidebar and top bar disappear and the page switches to a dark theme without changing your saved theme. Press Esc to leave.
+
+The wall shows:
+
+- A header with the scope ("My teams"), a live clock and "Updated 12s ago". When the data stops refreshing for longer than two refresh intervals, the header says "Paused at 14:02" instead, so a frozen screen never looks current.
+- A row of counts: how many systems are down, degraded, in maintenance, up and without data.
+- One tile per system, problems first. Each tile shows the status glyph, the name, the state ("Down for 34 min", "Maintenance in 2h", "Downstream of checkout-api") and a heartbeat strip of the last 6 hours in 10-minute buckets. Maintenance windows are hatched in the strip.
+
+The wall refreshes every 30 seconds (or at the interval set in the global scope) and keeps refreshing while the tab is in the background. It shows at most 200 systems; a larger scope shows the 200 that need attention most. The Dashboard view has its own wall layout: open `/?kiosk&view=dashboard`.
+
+If your session expires, the wall says **Session expired** instead of showing stale data. For a screen that should not stay signed in, use a wall link.
+
+## Wall links
+
+A wall link is a read-only address that shows Home's wall screen for chosen systems **without signing in**, for a lobby or team TV. Manage them under **Settings > Organization > Wall links** (you need the "Create and revoke wall links" permission).
+
+1. Click **Create link**.
+2. Give the link a name, for example the screen it runs on.
+3. Choose what it shows: a list of **systems** you can see, or the systems owned by one or more of **your teams** (this list follows the teams as their systems change).
+4. Optionally set an expiry (7 to 365 days). Without one, the link works until it is revoked.
+5. Copy the link. It is shown only once.
+
+A link looks like this; the part after `#` is the secret and never reaches server logs:
+
+```text
+https://checkstack.example.com/triage/wall#ckwall_2f6c...
+```
+
+What a wall link can and cannot do:
+
+- It shows only system names, statuses, durations, counts and heartbeat strips. It never shows issue titles, incident text, check names, team names or ids.
+- Its systems are fixed when you create it. You can only include systems you can see yourself.
+- It is read-only and refreshes about every 30 seconds. Each link may refresh at most 30 times a minute; a screen that asks more often waits and retries.
+- The list shows when each link was last used. **Revoke** a link as soon as its screen is retired: the screen shows "Wall link unavailable" on its next refresh. Links also stop working when they expire or when the person who created them is deleted.
+
+> [!WARNING]
+> Anyone who has the link sees the wall. Treat it like a password: do not post it in public channels, and revoke it if it leaks.
+
 ## For agents
 
-The same list is available to the AI assistant and MCP clients as the `system.issues` tool, and acknowledge and snooze as tools of their own, with the same permissions.
+The same list is available to the AI assistant and MCP clients as the `system.issues` tool, and acknowledge and snooze as tools of their own, with the same permissions. Agents can list and revoke wall links (`triage.listWallLinks`, `triage.revokeWallLink`) but never create one, because a link is an anonymous credential.
 
 ```json
 { "tool": "system.issues", "input": { "scope": "teams" } }

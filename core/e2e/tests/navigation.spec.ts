@@ -153,7 +153,7 @@ test.describe("navigation, sidebar & access", () => {
 
     await expect(page).toHaveURL(/\/systems$/, { timeout: 15_000 });
     await expect(
-      page.getByRole("heading", { name: "Catalog", level: 2 }),
+      page.getByRole("heading", { name: "Systems", level: 2 }),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Route not found" }),
@@ -206,7 +206,7 @@ test.describe("navigation, sidebar & access", () => {
     await page.goto("/assistant");
 
     await expect(
-      page.getByRole("heading", { name: "AI assistant", level: 2 }),
+      page.getByRole("heading", { name: "Assistant", level: 2, exact: true }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
       page.getByRole("heading", { name: "Route not found" }),

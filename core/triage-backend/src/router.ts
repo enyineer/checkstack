@@ -8,6 +8,12 @@ import {
 } from "@checkstack/backend-api";
 import { triageContract } from "@checkstack/triage-common";
 import { TriageInputError, type TriageService } from "./service";
+import {
+  WallLinkLimitError,
+  authorizeWallLinkScope,
+  readWallLinkSnapshot,
+  type WallLinkStore,
+} from "./wall-links";
 
 function principalOf(context: RpcContext): AuthUser {
   const user = context.user;
@@ -38,7 +44,15 @@ async function asBadRequest<T>(run: () => Promise<T>): Promise<T> {
  * `parentScope`; the per-source issue gate is applied inside the service
  * (`gateSources`, pinned by `gate.test.ts`).
  */
-export function createTriageRouter({ service }: { service: TriageService }) {
+export function createTriageRouter({
+  service,
+  wallLinks,
+  now = () => new Date(),
+}: {
+  service: TriageService;
+  wallLinks: WallLinkStore;
+  now?: () => Date;
+}) {
   const os = implement(triageContract)
     .$context<RpcContext>()
     .use(correlationMiddleware)
@@ -94,6 +108,61 @@ export function createTriageRouter({ service }: { service: TriageService }) {
 
     getMyTasks: os.getMyTasks.handler(({ context }) =>
       service.getMyTasks({ principal: principalOf(context) }),
+    ),
+
+    getWall: os.getWall.handler(({ input, context }) =>
+      service.getWall({ principal: principalOf(context), input }),
+    ),
+
+    // ─── Wall links: handler-enforced authz (wall-links.test.ts) ───────────
+
+    createWallLink: os.createWallLink.handler(async ({ input, context }) => {
+      const user = realUserOf(context);
+      const readable =
+        input.scope.kind === "systems"
+          ? await service.readableSystemIds({ principal: user })
+          : null;
+      const verdict = authorizeWallLinkScope({
+        principal: user,
+        scope: input.scope,
+        readableSystemIds: readable,
+      });
+      if (!verdict.ok) {
+        throw new ORPCError("FORBIDDEN", { message: verdict.problems.join(" ") });
+      }
+      try {
+        return await wallLinks.create({
+          name: input.name,
+          view: input.view,
+          scope: input.scope,
+          environmentId: input.environmentId ?? null,
+          expiresInDays: input.expiresInDays,
+          createdByUserId: user.id,
+          createdByName: user.name ?? user.email ?? user.id,
+        });
+      } catch (error) {
+        if (error instanceof WallLinkLimitError) {
+          throw new ORPCError("BAD_REQUEST", { message: error.message });
+        }
+        throw error;
+      }
+    }),
+
+    listWallLinks: os.listWallLinks.handler(async () => ({
+      wallLinks: await wallLinks.list(),
+    })),
+
+    revokeWallLink: os.revokeWallLink.handler(async ({ input }) => ({
+      revoked: await wallLinks.revoke({ id: input.id }),
+    })),
+
+    getWallLinkSnapshot: os.getWallLinkSnapshot.handler(({ input }) =>
+      readWallLinkSnapshot({
+        token: input.token,
+        store: wallLinks,
+        readWall: (args) => service.getTrustedWall(args),
+        now: now(),
+      }),
     ),
   });
 }

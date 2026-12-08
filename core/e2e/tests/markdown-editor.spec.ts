@@ -40,9 +40,9 @@ test.describe("markdown editor", () => {
   test("seeds a system for the incident and maintenance to target", async ({
     page,
   }) => {
-    await page.goto("/systems/config", { timeout: NAV });
+    await page.goto("/systems?configure=1", { timeout: NAV });
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
     const addFirst = page.getByRole("button", { name: "Add your first system" });
@@ -557,8 +557,8 @@ function escapeRegex(value: string): string {
 }
 
 /**
- * Opens the namespaced incident's detail page via its system's incident
- * history - the only UI path in (the incident list renders titles as text).
+ * Opens the namespaced incident's detail page via its system's Incidents tab
+ * - the only UI path in (the incident list renders titles as text).
  */
 async function openIncidentDetail(page: Page): Promise<void> {
   expect(systemId).not.toBe("");
@@ -566,7 +566,7 @@ async function openIncidentDetail(page: Page): Promise<void> {
     waitUntil: "commit",
   });
   await expect(
-    page.getByRole("heading", { name: /Incident History/ }),
+    page.getByTestId("system-incidents-tab"),
   ).toBeVisible({ timeout: NAV });
 
   const row = page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) });
@@ -585,7 +585,7 @@ async function openIncidentDetail(page: Page): Promise<void> {
  */
 async function openMaintenanceDetail(page: Page): Promise<void> {
   expect(systemId).not.toBe("");
-  await page.goto(`/systems/${systemId}/maintenance`, {
+  await page.goto(`/systems/${systemId}/incidents?kind=maintenance`, {
     waitUntil: "commit",
   });
   await page

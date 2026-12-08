@@ -12,16 +12,18 @@ import {
   catalogResourceTypes,
   CatalogSystemActionsSlot,
   CatalogSystemBulkActionsSlot,
-  SystemMetaSlot,
+  catalogLegacyRedirects,
+  SystemSettingsSectionsSlot,
+  SystemTabIds,
+  SystemTabsSlot,
 } from "@checkstack/catalog-common";
 import { StatusPageScopeSourceSlot } from "@checkstack/status-page-common";
 import { loadSystemMemoryButton } from "@checkstack/ai-frontend";
 import { loadCatalogStatusPageScope } from "./status-page-scope-source";
 import { BulkScopeToTeamSystems } from "./components/BulkScopeToTeamSystems";
 import { ScopeSystemToTeamAction } from "./components/ScopeSystemToTeamAction";
-import { SystemAccessMeta } from "./components/SystemAccessMeta";
 
-import { Server, FolderTree } from "lucide-react";
+import { Server, FolderTree, Boxes } from "lucide-react";
 import { registerSubjectKind } from "@checkstack/notification-frontend";
 
 // Notification subject kinds emitted by catalog (see catalog-common's
@@ -36,18 +38,25 @@ registerSubjectKind(`${pluginMetadata.pluginId}.group`, {
   icon: FolderTree,
 });
 
+const loadSystemHub = () =>
+  import("./components/system-hub/SystemHubPage").then((m) => ({
+    default: m.SystemHubPage,
+  }));
+
 export const catalogPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   // No APIs needed - components use usePluginClient() directly
   apis: [],
   routes: [
     {
+      // Systems landing: browse table plus the management mode
+      // (`?configure=1`), which replaced the old `/catalog/config` page.
       route: catalogRoutes.routes.home,
       load: () =>
-        import("./components/CatalogPage").then((m) => ({
-          default: m.CatalogPage,
+        import("./components/systems/SystemsPage").then((m) => ({
+          default: m.SystemsPage,
         })),
-      title: "Catalog",
+      title: "Systems",
       nav: {
         icon: Server,
         // Visible to anyone who can view systems in the catalog.
@@ -55,26 +64,38 @@ export const catalogPlugin = createFrontendPlugin({
       },
     },
     {
-      route: catalogRoutes.routes.config,
+      route: catalogRoutes.routes.groups,
       load: () =>
-        import("./components/CatalogConfigPage").then((m) => ({
-          default: m.CatalogConfigPage,
+        import("./components/systems/GroupsPage").then((m) => ({
+          default: m.GroupsPage,
         })),
-      accessRule: catalogAccess.system.manage,
-      // Team-scoped: managing any system unlocks the catalog management surface
-      // (they can edit their systems even without the global manage rule).
-      manageCapability: { objectType: catalogResourceTypes.system },
+      title: "Groups",
+      nav: { icon: FolderTree, accessRule: catalogAccess.group.read },
+    },
+    {
+      route: catalogRoutes.routes.environments,
+      load: () =>
+        import("./components/systems/EnvironmentsPage").then((m) => ({
+          default: m.EnvironmentsPage,
+        })),
+      title: "Environments",
+      nav: { icon: Boxes, accessRule: catalogAccess.environment.read },
     },
     {
       route: catalogRoutes.routes.systemDetail,
-      load: () =>
-        import("./components/SystemDetailPage").then((m) => ({
-          default: m.SystemDetailPage,
-        })),
+      load: loadSystemHub,
       // Starrable; visits land in Recent (label follows renames).
       recent: { resourceType: catalogResourceTypes.system, idParam: "systemId" },
     },
+    {
+      route: catalogRoutes.routes.systemTab,
+      load: loadSystemHub,
+      recent: { resourceType: catalogResourceTypes.system, idParam: "systemId" },
+    },
   ],
+  // Query-aware redirects: the old management page (`?tab=` / `?action=`)
+  // and the old per-system incident / maintenance history pages.
+  redirects: [...catalogLegacyRedirects],
   extensions: [
     // The top bar's environment picker (global scope `env`). Catalog owns
     // environments, so the shell takes the picker from this slot.
@@ -107,14 +128,25 @@ export const catalogPlugin = createFrontendPlugin({
       id: "catalog.system-scope-to-team",
       component: ScopeSystemToTeamAction,
     }),
-    createSlotExtension(SystemMetaSlot, {
-      id: "catalog.system-access-meta",
-      component: SystemAccessMeta,
+    // The "Signals" tab is a container: the stream plugins (logs, metrics,
+    // traces) each add a section; the tab shows when any of them has content.
+    createSlotExtension(SystemTabsSlot, {
+      id: "catalog.system-tab.signals",
+      component: () => null,
+      metadata: {
+        id: SystemTabIds.signals,
+        label: "Signals",
+        order: 60,
+        kind: "container",
+        configurable: true,
+      },
     }),
-    // Permission-gated "Assistant Memories" button (hidden without
-    // ai.memory.read), code-split by the AI plugin's loader.
-    createSlotExtension(SystemMetaSlot, {
-      id: "catalog.system-meta.ai-memories",
+    // Permission-gated "Assistant memories" button (hidden without
+    // ai.memory.read), code-split by the AI plugin's loader. Lives in the
+    // hub's Settings tab.
+    createSlotExtension(SystemSettingsSectionsSlot, {
+      id: "catalog.system-settings.ai-memories",
+      metadata: { order: 50, title: "Assistant memory" },
       load: () =>
         loadSystemMemoryButton().then(({ default: SystemMemoryButton }) => ({
           default: ({ system }) => (

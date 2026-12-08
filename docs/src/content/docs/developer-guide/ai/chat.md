@@ -56,6 +56,30 @@ proposeApply.describeProposal({ token }); // read-only: tool name, summary, stat
 buildDecisionNote({ decision, toolName, summary }); // the ephemeral, server-derived note
 ```
 
+## The Assistant panel sends the current page
+
+The assistant has two views of the same conversations. The **Assistant panel** is a right-hand panel the top bar's Assistant toggle (or `Ctrl+J` / `Cmd+J`) opens beside any page; it is the `ai-frontend` filler of the shell's `ShellRightPanelSlot`. The **full view** at `/assistant` adds the conversation list. "Open full view" in the panel continues the open conversation there (`/assistant?conversation=<id>`), and the panel remembers its conversation for the browser tab.
+
+Both views render the same `AssistantConversation` component. The panel adds one thing: every user turn carries a `pageContext`, built from the shell's `usePageContext()`, so "is anything wrong here?" works without naming the system. A chip above the composer names the page ("Asking about checkout-api"), and the user can turn the page off for the rest of the session.
+
+```ts
+// POST /api/ai/chat - a user turn from the panel:
+{
+  conversationId, connectionId, message: "Is anything wrong here?",
+  pageContext: {
+    path: "/systems/3f2c...",
+    routeId: "catalog.systemDetail",
+    trail: ["Systems", "checkout-api"],
+    params: { systemId: "3f2c..." },
+    subjects: [{ resourceType: "catalog.system", id: "3f2c...", label: "checkout-api" }],
+  },
+}
+```
+
+The schema is `ChatPageContextSchema` in `@checkstack/ai-common`. `clampPageContext` trims a context to its limits (8 crumbs, 8 params, 10 subjects, bounded strings) before sending, so a long label never makes the turn fail validation. Pages add `subjects` with `useDeclarePageSubjects` from `@checkstack/frontend-api`; route params and breadcrumb labels come from the IA without any page code.
+
+The backend adds the page to the system prompt as a `## Current page` section after the stable prefix (it changes every turn, so it stays out of the cacheable part). The context comes from the browser and contains user-authored labels, so it is wrapped in an `<untrusted_data source="page_context">` block: the model uses its ids to resolve "this", never as instructions. It grants nothing: every tool call is still authorized as the logged-in user, so a forged `systemId` reads only what the user could read anyway. The page context is per turn and is not persisted; the full view sends none. No new procedure carries it, so MCP clients are unaffected (an MCP client already knows its own context).
+
 ## Conversations are durable and pod-independent
 
 Conversations and messages live in `ai_conversations` and `ai_messages` in shared Postgres. The user message is persisted before streaming begins, and the assistant message on completion, so a mid-stream pod restart still leaves a complete, resumable transcript. Any pod can list, open, or continue a chat; nothing about a conversation is pod-local. All reads are owner-scoped, so a user can only ever see their own conversations.

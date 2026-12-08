@@ -33,8 +33,10 @@ import {
 import {
   createTriageChangeNotifier,
   triageIssuesExtensionPoint,
+  triageTimelineExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend";
+import { createHeartbeatTimelineProvider } from "./triage/timeline";
 import {
   buildHealthcheckAiTools,
   buildHealthcheckGuidance,
@@ -100,6 +102,8 @@ import type { InferClient } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import { setupRollupConsumer } from "./rollup-consumer";
 import { createHealthCheckCache } from "./cache";
+import { createHeartbeatReader } from "./heartbeat";
+import { createCachedScope } from "@checkstack/cache-utils";
 import { inArray, ilike } from "drizzle-orm";
 
 // Store emitHook reference for use during Phase 2 init
@@ -415,10 +419,26 @@ export default createBackendPlugin({
         // platform CacheManager, so cross-pod coherence comes from the SHARED
         // backend (a distributed provider such as Redis makes an eviction
         // visible to every pod); no application-level broadcast is needed.
+        // Bulk heartbeat strips (getBulkSystemHeartbeat, the wall screen): a
+        // set-based read cached per system on the SAME shared backend, evicted
+        // whenever that system's status entry is evicted.
+        const heartbeatReader = createHeartbeatReader({
+          db: database as SafeDatabase<typeof schema>,
+          scope: createCachedScope({
+            cacheManager,
+            pluginId: pluginMetadata.pluginId,
+            onError: (op, error) =>
+              logger.warn(`healthcheck heartbeat cache ${op} failed: ${String(error)}`),
+          }),
+        });
         const cache = createHealthCheckCache({
           cacheManager,
           logger,
           service,
+          onStatusChanged: (systemId) =>
+            systemId === null
+              ? heartbeatReader.invalidateAll()
+              : heartbeatReader.invalidateSystem(systemId),
         });
         healthCheckCache = cache;
 
@@ -428,6 +448,12 @@ export default createBackendPlugin({
         // candidate set derives from the durable `system_health_checks` table
         // (global, identical on every pod); the per-system status reads go
         // through the SHARED CACHE, reusing the warm badge/dashboard entries.
+        // The wall screen's per-system strips (Home kiosk and wall links).
+        env.getExtensionPoint(triageTimelineExtensionPoint).contribute(
+          createHeartbeatTimelineProvider({ reader: heartbeatReader }),
+          pluginMetadata,
+        );
+
         env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
           createHealthcheckTriageSource({
             candidateSource: service,
@@ -508,6 +534,7 @@ export default createBackendPlugin({
 
         const healthCheckRouter = createHealthCheckRouter({
           database: database as SafeDatabase<typeof schema>,
+          heartbeatReader,
           registry: healthCheckRegistry,
           collectorRegistry,
           gitOpsClient,

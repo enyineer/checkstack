@@ -146,8 +146,8 @@ Never hard-code a path. Resolve it from the definition:
 import { resolveRoute } from "@checkstack/common";
 import { catalogRoutes } from "@checkstack/catalog-common";
 
-resolveRoute(catalogRoutes.routes.config);
-// "/systems/config"
+resolveRoute(catalogRoutes.routes.groups);
+// "/systems/groups"
 
 resolveRoute(catalogRoutes.routes.systemDetail, { systemId: "abc-123" });
 // "/systems/abc-123"

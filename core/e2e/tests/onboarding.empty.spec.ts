@@ -30,12 +30,12 @@ test.describe("Catalog (empty state)", () => {
     await page.goto("/systems", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Catalog", exact: true }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible();
 
     // Onboarding empty state for a brand-new, system-less catalog.
     await expect(
-      page.getByText("No systems in the catalog yet"),
+      page.getByText("No systems yet"),
     ).toBeVisible();
 
     // The empty state offers a CTA into catalog management that opens the
@@ -46,16 +46,17 @@ test.describe("Catalog (empty state)", () => {
     await expect(addFirst).toBeVisible();
     await expect(addFirst).toHaveAttribute(
       "href",
-      "/systems/config?action=create",
+      "/systems?configure=1&action=create",
     );
 
-    // The header carries prominent edit entry points for managers.
+    // The header carries the edit entry points for managers: the
+    // Configure toggle and "Add system".
     await expect(
-      page.getByRole("link", { name: "Manage catalog" }),
-    ).toHaveAttribute("href", "/systems/config");
+      page.getByRole("button", { name: "Configure" }),
+    ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Add system", exact: true }),
-    ).toHaveAttribute("href", "/systems/config?action=create");
+    ).toHaveAttribute("href", "/systems?configure=1&action=create");
 
     // Following the CTA lands on management with the create dialog open.
     await addFirst.click();
@@ -67,10 +68,10 @@ test.describe("Catalog (empty state)", () => {
   test("management page shows empty systems and groups states", async ({
     page,
   }) => {
-    await page.goto("/systems/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible();
 
     // The Systems tab (default) starts empty with its CTA.
@@ -80,7 +81,7 @@ test.describe("Catalog (empty state)", () => {
     ).toBeVisible();
 
     // The Groups tab starts empty too.
-    await page.getByRole("tab", { name: "Groups" }).click();
+    await page.goto("/systems/groups");
     await expect(page.getByText("No groups yet")).toBeVisible();
   });
 });

@@ -1,0 +1,198 @@
+import React, { useMemo } from "react";
+import { Link } from "react-router";
+import {
+  accessApiRef,
+  useApi,
+  useGlobalScopeOptional,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import { resolveRoute } from "@checkstack/common";
+import {
+  CatalogApi,
+  catalogAccess,
+  catalogResourceTypes,
+  catalogRoutes,
+  SystemTabIds,
+  type System,
+  type SystemTabStateInput,
+} from "@checkstack/catalog-common";
+import { useResourcesManagedBy } from "@checkstack/auth-frontend";
+import {
+  Button,
+  CountPill,
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  Skeleton,
+  StatusBadge,
+  StatusGlyph,
+  useNow,
+} from "@checkstack/ui";
+import { buildOutageBanner } from "../system-hub/outageBanner.logic";
+import { useSystemHubTabs } from "../system-hub/useSystemHubTabs";
+
+const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
+  const client = usePluginClient(CatalogApi);
+  const accessApi = useApi(accessApiRef);
+  const scope = useGlobalScopeOptional();
+  const environmentId = scope?.environmentId ?? null;
+  const now = useNow({ intervalMs: 30_000 });
+  const { data: situation, isLoading } = client.getSystemSituation.useQuery({
+    systemId: system.id,
+    environmentId,
+  });
+  const resourceIds = useMemo(() => [system.id], [system.id]);
+  const ownership = useResourcesManagedBy({
+    resourceType: catalogResourceTypes.system,
+    resourceIds,
+  });
+  const owners = ownership.getOwnership(system.id)?.teamNames ?? [];
+  const { canAccess, loading: manageLoading } = accessApi.useResourceAccess({
+    accessRule: catalogAccess.system.manage,
+    objectType: catalogResourceTypes.system,
+    resourceIds,
+  });
+  const input = useMemo(
+    (): SystemTabStateInput => ({
+      systemId: system.id,
+      environmentId,
+      canManageSystem: !manageLoading && canAccess(system.id),
+    }),
+    [system.id, environmentId, manageLoading, canAccess],
+  );
+  // Tab shortcuts with counts: the same probes as the hub, for this system only.
+  const tabs = useSystemHubTabs({ input, systemKey: system.id });
+  const banner = buildOutageBanner({ status: situation?.status, situation, now });
+  const tabHref = (tabId: string) =>
+    tabId === SystemTabIds.overview
+      ? resolveRoute(catalogRoutes.routes.systemDetail, { systemId: system.id })
+      : resolveRoute(catalogRoutes.routes.systemTab, {
+          systemId: system.id,
+          tab: tabId,
+        });
+
+  return (
+    <div className="space-y-5">
+      {tabs.probes}
+      {isLoading ? (
+        <Skeleton className="h-5 w-1/2" />
+      ) : (
+        situation && (
+          <div className="space-y-1">
+            <StatusBadge status={situation.status} />
+            {situation.environments.length > 0 && (
+              <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+                {situation.environments.map((environment) => (
+                  <span
+                    key={environment.environmentId}
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    {environment.name}
+                    <StatusGlyph status={environment.status} size={8} />
+                  </span>
+                ))}
+              </p>
+            )}
+          </div>
+        )
+      )}
+
+      {banner && (
+        <div className="space-y-1 rounded-md border border-border bg-surface-inset p-3 text-sm">
+          <p className="font-medium text-foreground numeric">{banner.headline}</p>
+          {[banner.failing, banner.response, banner.reach].map((fact) =>
+            fact ? (
+              <p key={fact} className="text-muted-foreground numeric">
+                {fact}
+              </p>
+            ) : null,
+          )}
+        </div>
+      )}
+
+      {situation && situation.failing.length > 0 && (
+        <section className="space-y-1.5" aria-label="Failing">
+          <h3 className="text-sm font-semibold text-foreground">Failing</h3>
+          <ul className="space-y-1">
+            {situation.failing.slice(0, 3).map((item) => (
+              <li key={`${item.sourceId}:${item.id}`} className="flex items-center gap-2 text-sm">
+                <StatusGlyph status={item.status} size={8} />
+                {item.href ? (
+                  <Link to={item.href} className="truncate hover:underline">
+                    {item.name}
+                  </Link>
+                ) : (
+                  <span className="truncate">{item.name}</span>
+                )}
+                {item.lastResult && (
+                  <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                    {item.lastResult}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {owners.length > 0 && (
+        <p className="text-sm text-foreground">Owned by {owners.join(", ")}</p>
+      )}
+
+      <nav aria-label="System tabs" className="flex flex-wrap gap-2">
+        {tabs.items
+          .filter((item) => item.id !== SystemTabIds.overview)
+          .map((item) => (
+            <Link
+              key={item.id}
+              to={tabHref(item.id)}
+              className="inline-flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-sm text-foreground hover:bg-hover"
+            >
+              {item.label}
+              {item.count && (
+                <CountPill
+                  total={item.count.total}
+                  problems={item.count.problems}
+                />
+              )}
+            </Link>
+          ))}
+      </nav>
+
+      <Button asChild>
+        <Link to={tabHref(SystemTabIds.overview)}>Open system</Link>
+      </Button>
+    </div>
+  );
+};
+
+/**
+ * Right-hand preview of one system from the Systems table (`?preview=<id>`,
+ * so it is deep-linkable and Back closes it): status, banner facts, the top
+ * failing items, owner and tab shortcuts with counts. Opaque sheet surface.
+ */
+export const SystemPreviewDrawer: React.FC<{
+  system: System | undefined;
+  onClose: () => void;
+}> = ({ system, onClose }) => (
+  <Sheet open={system !== undefined} onOpenChange={(open) => !open && onClose()}>
+    <SheetContent size="default">
+      {system && (
+        <>
+          <SheetHeader>
+            <SheetTitle>{system.name}</SheetTitle>
+            <SheetDescription>
+              {system.description || "No description provided"}
+            </SheetDescription>
+          </SheetHeader>
+          <SheetBody>
+            <DrawerBody system={system} />
+          </SheetBody>
+        </>
+      )}
+    </SheetContent>
+  </Sheet>
+);

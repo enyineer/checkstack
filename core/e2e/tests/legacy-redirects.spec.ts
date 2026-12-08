@@ -26,6 +26,7 @@ const CASES: ReadonlyArray<{ from: string; to: RegExp }> = [
   },
   { from: "/healthcheck/config", to: /\/health-checks$/ },
   { from: "/ai/chat", to: /\/assistant$/ },
+  { from: "/automations/new", to: /\/automations\/templates$/ },
   {
     from: "/infrastructure/config?tab=cache",
     to: /\/settings\/queue-and-cache\/cache$/,

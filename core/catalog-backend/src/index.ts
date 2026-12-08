@@ -42,7 +42,7 @@ import {
   catalogAccess,
   pluginMetadata,
   catalogContract,
-  catalogRoutes,
+  catalogConfigureHref,
   catalogSystemTarget,
   catalogGroupTarget,
 } from "@checkstack/catalog-common";
@@ -59,7 +59,7 @@ import {
   createTriageSystemDirectory,
 } from "./triage-scope";
 import { authHooks } from "@checkstack/auth-backend";
-import { resolveRoute, type InferClient, extractErrorMessage} from "@checkstack/common";
+import { type InferClient, extractErrorMessage } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { searchCatalogSystems } from "./system-search";
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
@@ -658,8 +658,7 @@ export default createBackendPlugin({
               title: "Create System",
               subtitle: "Add a new system to the catalog",
               iconName: "Activity",
-              route:
-                resolveRoute(catalogRoutes.routes.config) + "?action=create",
+              route: catalogConfigureHref({ create: true }),
               requiredAccessRules: [catalogAccess.system.manage],
             },
             {
@@ -668,7 +667,7 @@ export default createBackendPlugin({
               subtitle: "Manage systems in the catalog",
               iconName: "Activity",
               shortcuts: ["meta+shift+s", "ctrl+shift+s"],
-              route: resolveRoute(catalogRoutes.routes.config),
+              route: catalogConfigureHref({ create: false }),
               requiredAccessRules: [catalogAccess.system.manage],
             },
           ],

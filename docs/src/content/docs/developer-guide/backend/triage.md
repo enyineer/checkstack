@@ -11,7 +11,7 @@ Triage is the platform plugin that answers "what needs attention right now" acro
 | --- | --- |
 | `@checkstack/triage-common` | The RPC contract (`triageContract`, `TriageApi`), zod schemas, severity helpers, access rules, the `TRIAGE_ISSUES_CHANGED` signal and the AI result projection. |
 | `@checkstack/triage-backend` | The plugin, the three extension points, the aggregation rules, the per-source gate, acknowledgement/snooze storage and helpers for contributors (`withTriageNotify`, `filterAccessibleIds`, `createLinkedStreamTriageSource`, `signalToDraft`). |
-| `@checkstack/triage-frontend` | Home's default view (the triage queue, a `HomeViewSlot` filler), the Home sidebar badge (`IaBadgeSlot`) and the live favicon source (`AppStatusSlot`). |
+| `@checkstack/triage-frontend` | Home's default view (the triage queue, a `HomeViewSlot` filler, and the wall screen in kiosk mode), the Home sidebar badge (`IaBadgeSlot`), the live favicon source (`AppStatusSlot`), Settings > Organization > Wall links and the anonymous wall page (`/triage/wall`). |
 
 ## Contribute an issue source
 
@@ -97,6 +97,10 @@ interface TriageSystemDirectory {
     Array<{ id: string; name: string; href: string | null; ownerTeam: { id: string; name: string } | null }>
   >;
   countReadableSystems?(args: { principal: AuthUser }): Promise<number | null>;
+  /** Every system id the principal can read (all for a service; null = unknown). */
+  listReadableSystemIds?(args: { principal: AuthUser }): Promise<string[] | null>;
+  /** Systems the given teams own or edit (resolves a wall link's teams scope). */
+  listSystemIdsForTeams?(args: { teamIds: string[] }): Promise<string[]>;
 }
 ```
 
@@ -140,10 +144,78 @@ const { data } = client.getIssues.useQuery(
 );
 ```
 
+## Wall screen and timelines
+
+`triage.getWall` returns a wall snapshot for the signed-in caller: the same issues as `getIssues`, plus one tile per system in scope (problems first, at most 200) with a status strip of the last 6 hours (36 buckets of 10 minutes, the window aligned to 10 minutes so the shared cache stays warm). The frontend renders it when Home runs in kiosk mode (`/?kiosk`).
+
+```ts
+type WallSnapshot = {
+  title: string;                // "My teams", "All systems", or the link name
+  generatedAt: string;          // ISO timestamps throughout
+  window: { from: string; to: string; buckets: number };
+  kpis: { down: number; degraded: number; maintenance: number; up: number; nodata: number };
+  tiles: Array<{
+    key: string;                // the system id (signed in) or an opaque "t1" (wall link)
+    name: string;
+    status: StatusKind;
+    since: string | null;
+    issueCount: number;
+    viaName: string | null;     // upstream system name when downstream of a shown system
+    nextMaintenanceAt: string | null;
+    heartbeat: Array<StatusKind | null>;
+  }>;
+  truncated: boolean;           // more than 200 systems in scope
+  incomplete: boolean;          // a source or timeline failed to load
+};
+```
+
+The strips come from `triageTimelineExtensionPoint`, so triage still imports no domain plugin:
+
+```ts
+interface TriageTimelineProvider {
+  sourceId: string;
+  /** Global read rule; a non-holder is gated per system like an issue source. */
+  accessRule: AccessRule;
+  resourceType?: string;
+  readTimelines(args: {
+    systemIds: string[];
+    window: { from: Date; to: Date; buckets: number };
+    environmentId: string | null;
+    now: Date;
+  }): Promise<Record<string, { buckets: Array<StatusKind | null>; nextMaintenanceAt?: string | null }>>;
+}
+
+env.getExtensionPoint(triageTimelineExtensionPoint).contribute(provider, pluginMetadata);
+```
+
+Health checks contribute the run strip (from `getBulkSystemHeartbeat`, see [data management](/checkstack/developer-guide/backend/healthchecks/data-management/)); maintenances contribute the hatched windows and the next maintenance within 24 hours. Triage merges them per bucket: maintenance wins, otherwise the worst status, otherwise no data. A provider that fails marks the snapshot `incomplete` instead of failing the wall.
+
+## Wall links
+
+A wall link is an anonymous, read-only, revocable URL that shows the wall for a FROZEN scope. It is a credential, so the design keeps its blast radius small:
+
+| Procedure | Caller | Notes |
+| --- | --- | --- |
+| `createWallLink` | user with `triage.wall-link.manage` | Returns the token ONCE. AI-excluded: agents never mint credentials. |
+| `listWallLinks` | same rule | Metadata only, never the secret or its hash. |
+| `revokeWallLink` | same rule | Irreversible. |
+| `getWallLinkSnapshot` | public (`triage.wall.read`, default + public) | `POST`; the token travels in the body. |
+
+- **Token.** `ckwall_<linkId>_<secret>`. Only a SHA-256 hash of the secret is stored and compared in constant time. The frontend puts the token in the URL fragment (`/triage/wall#<token>`), so it never reaches access logs or a `Referer` header.
+- **Frozen scope, authorized at create time.** `authorizeWallLinkScope` admits only an interactive user (not an application, a personal access token or an OAuth token). A `systems` scope must be a subset of the systems the creator can read (`directory.listReadableSystemIds`); a `teams` scope must be a subset of the creator's own teams. Every rejected id is reported at once.
+- **Trusted reader.** `getTrustedWall` reads the frozen scope as the triage service principal and builds the snapshot with `revealIds: false`: tiles carry opaque keys and only names, statuses, durations, counts and strips. Issue titles, incident text, ids and team names never leave the server. The output is parsed through `WallSnapshotSchema`.
+- **Uniform failure.** A malformed token, an unknown id, a wrong secret, a revoked or an expired link all return `{ state: "unavailable" }`, so the endpoint does not reveal which links exist.
+- **Rate limit and last use.** Each successful lookup runs one atomic `UPDATE` that rolls a fixed 60 s window, increments the count and sets `last_used_at`. Above `WALL_LINK_RATE_LIMIT_PER_MINUTE` (30) the read returns `{ state: "rate_limited", retryAfterSeconds }`.
+- **Lifecycle.** Optional expiry (1 to 365 days); at most 100 active links per instance; a deleted user's links are revoked on `auth.userDeleted`.
+
+Authorization that a mode cannot express (the scope subset check and the token check) is enforced in the handler, pinned by behaviour tests in `wall-links.test.ts`, and documented with `accessNote` on `createWallLink` and `getWallLinkSnapshot`.
+
 ## State and scale
 
 - Issues are derived on read from each owning plugin's durable tables. The per-source global result is cached on the SHARED platform cache (`createCachedScope`, key `source:<id>`, 15 s) and evicted on change, so every pod returns the same answer.
 - Acknowledgements and snoozes live in Postgres.
+- Wall links live in `triage_wall_links`. The per-link rate-limit window and `last_used_at` are updated in ONE atomic `UPDATE ... RETURNING` on that row, so the limit holds across every pod.
+- Heartbeat strips are cached on the shared platform cache by healthcheck-backend (30 s, evicted with the system's status cache).
 - The source registry and the 1 s signal debounce are pod-local, but they are derived at boot or pure timing, never a source of truth.
 
 ## Legacy contributors

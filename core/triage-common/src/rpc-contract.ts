@@ -16,6 +16,17 @@ import {
   SnoozeSystemOutputSchema,
   SystemIdInputSchema,
 } from "./schemas";
+import {
+  CreateWallLinkInputSchema,
+  CreateWallLinkOutputSchema,
+  GetWallInputSchema,
+  GetWallLinkSnapshotInputSchema,
+  GetWallLinkSnapshotOutputSchema,
+  RevokeWallLinkInputSchema,
+  RevokeWallLinkOutputSchema,
+  WallLinkSchema,
+  WallSnapshotSchema,
+} from "./wall";
 
 /**
  * The per-source gate shared by every issue read. Handler-enforced (it is a
@@ -28,6 +39,22 @@ const ISSUES_ACCESS_NOTE =
   "application without it sees only the systems (or streams) its team grants " +
   "allow on the source's resource type; anyone else sees nothing from that " +
   "source, which is then listed in inaccessibleSources instead of read as clear.";
+
+/** Handler-enforced create gate, pinned by `wall-links.test.ts`. */
+const WALL_LINK_CREATE_NOTE =
+  "Needs the wall-link manage rule, and the frozen scope may not exceed the " +
+  "creator's own view: every system must be readable by the creator (a " +
+  "global catalog read rule or a team grant), and every team must be one of " +
+  "the creator's teams. Only interactive user sessions may create a link.";
+
+/** Handler-enforced anonymous read, pinned by `wall-links.test.ts`. */
+const WALL_LINK_READ_NOTE =
+  "Anyone holding an active link's token (the anonymous role holds the rule " +
+  "by default). Unknown, revoked and expired tokens answer `unavailable` " +
+  "alike; each link is limited to a fixed number of reads per minute across " +
+  "all servers. The answer is the link's FROZEN scope read with trusted " +
+  "access and reduced to a public-safe allow-list: system names, statuses, " +
+  "times and heartbeat strips only.";
 
 /** The AI tool name kept from the former hand-authored ai-backend tool. */
 export const SYSTEM_ISSUES_TOOL_NAME = "system.issues";
@@ -151,6 +178,85 @@ export const triageContract = {
   })
     .input(z.object({}).optional())
     .output(GetMyTasksOutputSchema),
+
+  // ─── Wall screen (04 K2) ──────────────────────────────────────────────────
+
+  getWall: proc({
+    operationType: "query",
+    userType: "authenticated",
+    access: [triageAccess.issues],
+    accessNote: {
+      summary:
+        ISSUES_ACCESS_NOTE +
+        " Tiles list the systems in scope the caller can read; each heartbeat source is gated the same way.",
+    },
+    ai: {
+      exclude:
+        "Render model of the wall screen. Agents read the same problems with system.issues and the status strips with healthcheck.getBulkSystemHeartbeat.",
+    },
+  })
+    .input(GetWallInputSchema)
+    .output(WallSnapshotSchema),
+
+  // ─── Wall links (04 K3) ───────────────────────────────────────────────────
+
+  createWallLink: proc({
+    operationType: "mutation",
+    userType: "user",
+    access: [triageAccess.wallLinks],
+    instanceAccess: { global: true },
+    accessNote: { summary: WALL_LINK_CREATE_NOTE },
+    ai: {
+      exclude:
+        "Mints an anonymous credential that shows systems to anyone holding the URL. An agent must never create credentials; managers create wall links under Settings > Organization > Wall links.",
+    },
+  })
+    .input(CreateWallLinkInputSchema)
+    .output(CreateWallLinkOutputSchema),
+
+  listWallLinks: proc({
+    operationType: "query",
+    userType: "user",
+    access: [triageAccess.wallLinks],
+    instanceAccess: { global: true },
+    ai: {
+      effect: "read",
+      description:
+        "List the wall links (anonymous kiosk URLs for Home): name, frozen scope, expiry, last use and whether each is active, expired or revoked. Never returns the link secrets.",
+    },
+  })
+    .input(z.object({}).optional())
+    .output(z.object({ wallLinks: z.array(WallLinkSchema) })),
+
+  revokeWallLink: proc({
+    operationType: "mutation",
+    userType: "user",
+    access: [triageAccess.wallLinks],
+    instanceAccess: { global: true },
+    ai: {
+      effect: "destructive",
+      description:
+        "Revoke a wall link by id from {{tool:triage.listWallLinks}}. Screens showing it go blank on their next refresh. Cannot be undone.",
+    },
+  })
+    .input(RevokeWallLinkInputSchema)
+    .output(RevokeWallLinkOutputSchema),
+
+  getWallLinkSnapshot: proc({
+    operationType: "query",
+    userType: "public",
+    access: [triageAccess.wallView],
+    instanceAccess: { global: true },
+    accessNote: { summary: WALL_LINK_READ_NOTE },
+    ai: {
+      exclude:
+        "Anonymous kiosk read keyed by a secret wall-link token. Agents read the same problems with system.issues.",
+    },
+  })
+    // POST: the token travels in the body, never in a query string.
+    .route({ method: "POST" })
+    .input(GetWallLinkSnapshotInputSchema)
+    .output(GetWallLinkSnapshotOutputSchema),
 };
 
 export type TriageContract = typeof triageContract;

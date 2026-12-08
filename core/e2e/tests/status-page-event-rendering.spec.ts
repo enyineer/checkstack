@@ -114,9 +114,9 @@ async function postUpdate({
 
 test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
   test("create the prerequisite system + resolve its id", async ({ page }) => {
-    await page.goto("/systems/config", { waitUntil: "commit" });
+    await page.goto("/systems?configure=1", { waitUntil: "commit" });
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await page.getByRole("button", { name: "Add System" }).click();
     const dialog = page.getByRole("dialog");
@@ -203,7 +203,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
       date: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
     await dialog.getByRole("button", { name: "Create" }).click();
-    await page.goto(`/systems/${systemId}/maintenance`, {
+    await page.goto(`/systems/${systemId}/incidents?kind=maintenance`, {
       waitUntil: "commit",
     });
     await page.getByRole("row", { name: new RegExp(WINDOW_TITLE) }).click();
@@ -334,9 +334,9 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
   test("create a maintenance on a system this page does NOT publish", async ({
     page,
   }) => {
-    await page.goto("/systems/config", { waitUntil: "commit" });
+    await page.goto("/systems?configure=1", { waitUntil: "commit" });
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await page.getByRole("button", { name: "Add System" }).click();
     const systemDialog = page.getByRole("dialog");

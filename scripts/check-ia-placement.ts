@@ -21,12 +21,11 @@ import { loadFrontendPlugins } from "./lib/load-frontend-plugins.ts";
 
 /**
  * Routes allowed to keep a `config` path segment until their page is merged
- * into its working view (Porcelain plan task 02 T8). The list only shrinks:
+ * into its working view (Porcelain plan task 02 T8). Now empty: the last one
+ * (`catalog.config`) folded into the Systems landing. The list only shrinks:
  * do NOT add a new route here - give a new page a real noun instead.
  */
-const CONFIG_PATH_ALLOWLIST: readonly string[] = [
-  "catalog.config",
-];
+const CONFIG_PATH_ALLOWLIST: readonly string[] = [];
 
 function printGaps(gaps: IaGap[]): void {
   const byPlugin = new Map<string, IaGap[]>();

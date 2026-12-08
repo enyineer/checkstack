@@ -237,6 +237,33 @@ async getAggregatedHistory(
 )
 ```
 
+## Bulk heartbeat strips
+
+`healthcheck.getBulkSystemHeartbeat` returns a compact status strip per system: one bucket per slot over a window, oldest first. It backs the wall screen's heartbeat strips (through triage's timeline extension point) and is meant for any "last N hours at a glance" surface.
+
+```ts
+// POST /rest/healthcheck/getBulkSystemHeartbeat
+type Input = {
+  systemIds: string[];           // at most 200 (MAX_HEARTBEAT_SYSTEMS)
+  from: Date;                    // window start; window at most 31 days
+  to: Date;
+  buckets: number;               // 12..96
+  environmentId?: string | null; // only runs in this environment
+};
+type Output = {
+  heartbeats: Record<string, Array<{
+    start: string; // ISO bucket start
+    status: "healthy" | "degraded" | "unhealthy" | "no_data";
+  }>>;
+};
+```
+
+- A bucket's status is the WORST run status of any of the system's checks in it; a bucket without runs is `no_data`. Maintenance is not known here; callers overlay it.
+- Buckets shorter than one hour read `health_check_runs`; longer buckets read the hourly `health_check_aggregates` tier, so a 30-day strip never scans raw runs.
+- The read is ONE set-based `GROUP BY (system, bucket)` query for every requested system, served by the `health_check_runs_system_time_idx (system_id, timestamp)` index. There is no per-system query.
+- Results are cached per system on the shared platform cache (`heartbeat:<systemId>:...`, 30 s) and evicted whenever the system's status cache is reconciled or invalidated, so every pod serves the same strip.
+- Access: `healthcheck.status` read; the result is post-filtered to the systems the caller can read (`recordKey: "heartbeats"`).
+
 ## Access Model
 
 Aggregated data access follows the same tiered access model as raw data:

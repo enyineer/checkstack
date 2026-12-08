@@ -1,24 +1,42 @@
 import { createRoutes, IaNodes } from "@checkstack/common";
 
 /**
- * Route definitions for the automation plugin.
+ * Route definitions for the automation plugin. The Automations page has four
+ * tabs, each with its own URL: Automations (`/automations`), Runs
+ * (`/automations/runs`), Templates (`/automations/templates`) and Playground
+ * (`/automations/playground`). Static segments rank above `/:automationId`.
  */
 export const automationRoutes = createRoutes(
   "automation",
   {
     list: {
       path: "/",
-      ia: { parent: IaNodes.automations, label: "Automations", order: 0 },
+      ia: {
+        parent: IaNodes.automations,
+        label: "Automations",
+        order: 0,
+        keywords: ["workflows", "triggers"],
+        sections: [
+          { id: "runs", label: "Runs", keywords: ["run history", "failed runs"] },
+          { id: "templates", label: "Templates", keywords: ["new automation"] },
+          { id: "playground", label: "Playground", keywords: ["template test"] },
+        ],
+      },
       legacy: ["/automation"],
     },
+    allRuns: {
+      path: "/runs",
+      ia: { parentRoute: "automation.list", label: "Runs" },
+    },
+    /** The Templates tab: start a new automation blank or from a template. */
     create: {
-      path: "/new",
-      ia: { parentRoute: "automation.list", label: "New automation" },
-      legacy: ["/automation/new"],
+      path: "/templates",
+      ia: { parentRoute: "automation.list", label: "Templates" },
+      legacy: ["/automation/new", "/automations/new"],
     },
     createBlank: {
       path: "/new/blank",
-      ia: { parentRoute: "automation.create", label: "Blank automation" },
+      ia: { parentRoute: "automation.create", label: "New automation" },
       legacy: ["/automation/new/blank"],
     },
     edit: {
@@ -38,12 +56,7 @@ export const automationRoutes = createRoutes(
     },
     playground: {
       path: "/playground",
-      ia: {
-        parent: IaNodes.automations,
-        label: "Template playground",
-        order: 4,
-        keywords: ["templates", "test"],
-      },
+      ia: { parentRoute: "automation.list", label: "Playground" },
       legacy: ["/automation/playground"],
     },
   },
