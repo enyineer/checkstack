@@ -38,11 +38,15 @@ import {
 } from "./automations";
 import { dependencyHooks } from "./hooks";
 import { CatalogApi } from "@checkstack/catalog-common";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { HealthCheckApi, healthStatusToKind } from "@checkstack/healthcheck-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
 import { NotificationApi } from "@checkstack/notification-common";
-import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend";
+import {
+  CATALOG_SYSTEM_ENTITY_KIND,
+  systemHubExtensionPoint,
+} from "@checkstack/catalog-backend";
+import { createDependencyHubContributor } from "./system-hub";
 import {
   HEALTH_ENTITY_KIND,
   classifyHealthChange,
@@ -207,6 +211,35 @@ export default createBackendPlugin({
             healthCheckClient,
             logger,
             notifier: triageNotifier,
+          }),
+          pluginMetadata,
+        );
+
+        // System hub: who depends on this system, transitively, and how they
+        // are doing. Names and statuses are trusted lookups for the walked ids
+        // only; the contributor filters them to the caller's readable systems.
+        env.getExtensionPoint(systemHubExtensionPoint).contribute(
+          createDependencyHubContributor({
+            db: database as SafeDatabase<typeof schema>,
+            resolveNames: async (systemIds) => {
+              const wanted = new Set(systemIds);
+              const { systems } = await catalogClient.getSystems();
+              return new Map(
+                systems
+                  .filter((system) => wanted.has(system.id))
+                  .map((system) => [system.id, system.name]),
+              );
+            },
+            resolveStatuses: async (systemIds) => {
+              const { statuses } =
+                await healthCheckClient.getBulkSystemHealthStatus({ systemIds });
+              return new Map(
+                Object.entries(statuses).map(([id, status]) => [
+                  id,
+                  healthStatusToKind({ status: status.status }),
+                ]),
+              );
+            },
           }),
           pluginMetadata,
         );

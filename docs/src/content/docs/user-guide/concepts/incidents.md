@@ -9,6 +9,7 @@ An Incident is the human-driven record of a disruption: someone noticed somethin
 
 Each incident has:
 
+- A **reference** such as `INC-208`: a number assigned in creation order, unique on your instance. Use it to talk about an incident ("we are on INC-208"), to find it in the incident search (type `INC-208`, `208` or `#208`) and to open it with the API or the AI assistant (`incident.get` accepts the reference in place of the id). Incidents created before references existed were numbered in the order they were created.
 - A **title** and an optional **description** to summarise the situation.
 - A **status** that moves through the lifecycle below.
 - A **severity**: `minor`, `major`, or `critical`.

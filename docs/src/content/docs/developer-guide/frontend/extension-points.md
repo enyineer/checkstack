@@ -1076,6 +1076,39 @@ export const MyDashboardWidget = () => {
 };
 ```
 
+### System hub slots
+
+The system page is built from slots defined in `@checkstack/catalog-common` (`system-tabs.ts`), so a plugin adds to it without catalog importing the plugin:
+
+| Slot | Purpose |
+| --- | --- |
+| `SystemTabsSlot` | A tab on the system page. `owned` tabs manage their own state via `useTabState`; `container` tabs host `SystemTabSectionsSlot` sections. |
+| `SystemTabSectionsSlot` | A section inside a container tab. |
+| `SystemOverviewCardsSlot` | A card on the overview tab. |
+| `SystemActionsSlot` | An action in the system header. |
+| `SystemSettingsSectionsSlot` | A section on the settings tab (replaces `SystemMetaSlot`). |
+| `SystemRailSectionsSlot` | A section in the side rail. |
+
+```ts
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { SystemTabsSlot } from "@checkstack/catalog-common";
+
+createSlotExtension(SystemTabsSlot, {
+  id: "my-plugin.system-tab",
+  metadata: {
+    id: "my-data",
+    label: "My data",
+    order: 65,
+    // At most ONE per-system query; drives the badge and empty state.
+    useTabState: useMyDataTabState,
+  },
+  load: () =>
+    import("./MyDataTab").then((m) => ({ default: m.MyDataTab })),
+});
+```
+
+Tab ids match `/^[a-z][a-z0-9-]{1,31}$/` (`isValidSystemTabId`); order tabs with `orderSystemTabs` and hide unavailable ones with `isSystemTabVisible`. The data behind the overview comes from the [system hub](/checkstack/developer-guide/backend/system-hub/). `SystemDetailsTopSlot`, `SystemDetailsSlot`, `SystemMetaSlot` and `SystemEditorSlot` are deprecated and still rendered for one release.
+
 ## Creating Custom Extension Points
 
 ### Backend Extension Point

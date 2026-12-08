@@ -38,6 +38,10 @@ export function createStatusPageRouter({
     service.get(input.id),
   );
 
+  const listSystemReferences = os.listSystemReferences.handler(
+    async ({ input }) => service.listSystemReferences(input.systemId),
+  );
+
   const createStatusPage = os.createStatusPage.handler(async ({ input }) => {
     // `teamId` is consumed by the create-mode middleware (it resolves + writes
     // the owning-team grant); the table has no team column, so strip it here.
@@ -178,6 +182,7 @@ export function createStatusPageRouter({
   return {
     listStatusPages,
     getStatusPage,
+    listSystemReferences,
     createStatusPage,
     updateStatusPage,
     publishStatusPage,

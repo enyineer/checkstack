@@ -19,6 +19,7 @@ import { notificationAudienceExtensionPoint } from "@checkstack/notification-bac
 import * as schema from "./schema";
 import { statusPages } from "./schema";
 import { createStatusPageRouter } from "./router";
+import { createSystemReferenceCache } from "./system-references";
 import { StatusPageService } from "./service";
 import { SubscriberService } from "./subscriber-service";
 import { createNotificationSubscriberMailer } from "./subscriber-mailer";
@@ -54,6 +55,7 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         logger: coreServices.logger,
         rpcClient: coreServices.rpcClient,
+        cacheManager: coreServices.cacheManager,
         resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
       init: async ({
@@ -62,6 +64,7 @@ export default createBackendPlugin({
         logger,
         rpcClient,
         resourceResolverRegistry,
+        cacheManager,
       }) => {
         const db = database as SafeDatabase<typeof schema>;
 
@@ -75,6 +78,9 @@ export default createBackendPlugin({
           logger,
           txtResolver: systemTxtResolver,
           primaryHost,
+          // "Which status pages show system X" index on the SHARED cache,
+          // invalidated by every page write (see system-references.ts).
+          systemRefsCache: createSystemReferenceCache({ cacheManager, logger }),
         });
         const internalUrl =
           process.env.INTERNAL_URL || "http://localhost:3000";

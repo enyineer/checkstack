@@ -3,6 +3,8 @@ import type { IconName, AccessRule, StatusKind, StatusOrNeutral } from "@checkst
 import type { System } from "./types";
 
 /**
+ * @deprecated Replaced by the system hub (see `system-tabs.ts`): banner facts come from `catalog.getSystemSituation`, full lists move into `SystemTabsSlot` tabs. Removed when the hub page ships.
+ *
  * Slot for extending the top of the System Details page.
  * Use for important alerts like active maintenances that should be shown prominently.
  * Extensions receive the full system object.
@@ -19,6 +21,8 @@ export const SystemDetailsTopSlot = createSlot<{ system: System }>(
 );
 
 /**
+ * @deprecated Use `SystemTabsSlot` (tab body), `SystemTabSectionsSlot` and `SystemOverviewCardsSlot` instead. Removed when the hub page ships.
+ *
  * Slot for extending the System Details page with additional content.
  * Extensions receive the full system object.
  *
@@ -123,6 +127,8 @@ export const SystemStateBadgesSlot = createSlot<{ system: System }>(
 );
 
 /**
+ * @deprecated Replaced by `SystemSettingsSectionsSlot` (hub Settings tab). Still rendered by the current system page for one release.
+ *
  * Slot for read-only metadata sections in the System Details right sidebar
  * (alongside About / Contacts / Links / Groups). Use for quiet, contextual
  * facts about the system — e.g. auth-frontend contributes a "who can change
@@ -359,6 +365,8 @@ export const SystemSignalsSlot = createSlot<SystemSignalsSlotContext>(
 );
 
 /**
+ * @deprecated The dependency editor renders inside the Dependencies tab (`SystemTabsSlot`). Removed when the hub page ships.
+ *
  * Slot for extending a system's editable surface with additional sections
  * (e.g. the dependency editor). Mounts on the system detail page's manage
  * area, only for callers who can manage the system. Extensions receive the

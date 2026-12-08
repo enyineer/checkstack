@@ -256,6 +256,30 @@ This enables:
 - **Locking**: Resources managed by GitOps are locked from manual editing in the UI.
 - **Orphan detection**: When a YAML file is removed, the orphaned provenance record enables cleanup (automatic or manual, based on the provider's deletion policy).
 
+### Sync history
+
+Next to the current provenance row, GitOps keeps a per-entity **sync history** in `provenance_events`. The reconciler appends an event only when something happened:
+
+| Outcome | When |
+|---------|------|
+| `created` | The first successful reconcile of an entity (also when a previously failing first create finally applies). |
+| `updated` | The content hash changed, or the same content finally applied after a failed reconcile. |
+| `failed` | A reconcile failed. A broken file retried every sync interval is recorded once, until its content or error message changes. |
+| `deleted` | The entity was deleted because its source file disappeared (auto deletion policy, or a confirmed orphan deletion). |
+
+A resync of an unchanged, synced entity is never an event. History is bounded: each entity keeps its newest 50 events, older ones are pruned when a new event is appended. Writing history never fails a sync; an error is logged and the provenance row stays the source of truth.
+
+Read it with `gitops.listProvenanceEvents` (default `provenance.read` rule, `meta.ai` read). The system hub uses it for a system's "Recent changes":
+
+```ts
+const { events } = await gitopsClient.listProvenanceEvents({
+  kind: "System",
+  entityIds: [systemId],
+  limit: 20,
+});
+// newest first: [{ outcome: "updated", hash, previousHash, at, repository, filePath, ... }]
+```
+
 ### Secret References
 
 Use `${{ secrets.NAME }}` template syntax for sensitive values that should be resolved from the GitOps secret store:

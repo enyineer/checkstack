@@ -158,6 +158,8 @@ A few honest trade-offs:
 | **Infrastructure -> GitOps -> Entities** | See which resources are GitOps-managed and their last sync status. |
 | **Sync now** button | Trigger an immediate reconciliation outside the schedule. |
 
+Each managed entity also keeps a short sync history: when it was created, updated or deleted from the repository, and which syncs failed. Unchanged resyncs are not recorded. A system's recent changes on its system page include these syncs.
+
 ## Where to go next
 
 - **Hands-on.** Walk through [GitOps quickstart](/checkstack/user-guide/guides/gitops-quickstart/).

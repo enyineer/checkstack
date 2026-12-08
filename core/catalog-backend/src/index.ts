@@ -5,9 +5,17 @@ import {
 import { coreServices } from "@checkstack/backend-api";
 import { inArray, ilike } from "drizzle-orm";
 import {
+  aiGuidanceExtensionPoint,
   aiToolExtensionPoint,
 } from "@checkstack/ai-backend";
 import { buildCatalogAiTools } from "./ai/register-ai-tools";
+import { buildCatalogGuidance } from "./ai/guidance";
+import { systemHubExtensionPoint } from "./system-hub/extension-point";
+import { createSystemHubRegistry } from "./system-hub/registry";
+import { createSystemHubService } from "./system-hub/hub-service";
+import { resolveSystemEnvironmentNames } from "./system-hub/environment-names";
+import { createCallerPlatformClients } from "./system-hub/caller-clients";
+import { subscribeSystemHubChangeHooks } from "./system-hub/change-hooks";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
@@ -103,6 +111,20 @@ function resolveCatalogEntityService(): EntityService {
 // Export hooks for other plugins to subscribe to
 export { catalogHooks } from "./hooks";
 
+// System hub: domain plugins contribute their per-system situation + activity.
+export {
+  systemHubExtensionPoint,
+  systemHubChangeHook,
+  type SystemHubChangeHook,
+  type SystemHubContributor,
+  type SystemHubExtensionPoint,
+  type SystemHubReadContext,
+  type SystemHubResult,
+  type SystemHubSourceAccess,
+  type SystemHubStatusPart,
+  type SystemSituationPart,
+} from "./system-hub/extension-point";
+
 // Re-export the reactive catalog entity kind ids so cross-plugin consumers
 // (incident, dependency, slo) can subscribe via onEntityChanged (§10.4).
 export {
@@ -116,6 +138,15 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerAccessRules(catalogAccessRules);
+
+    // ─── System hub ────────────────────────────────────────────────────
+    // Domain plugins contribute their per-system situation + activity here
+    // (buffered behind the extension point, so load order does not matter).
+    const systemHubRegistry = createSystemHubRegistry();
+    env.registerExtensionPoint(
+      systemHubExtensionPoint,
+      systemHubRegistry.extensionPoint,
+    );
 
     // ─── Automation Platform: triggers + artifact type ─────────────────
     // Buffered behind the extension point until automation-backend's
@@ -550,6 +581,22 @@ export default createBackendPlugin({
 
         const cache = createCatalogCache({ cacheManager, logger });
 
+        // System hub reads: contributors from the registry, platform sources
+        // through clients bound to the caller.
+        const hubEntityService = new EntityService(typedDb);
+        const systemHub = createSystemHubService({
+          listContributors: () => systemHubRegistry.list(),
+          resolveEnvironmentNames: (systemId) =>
+            resolveSystemEnvironmentNames({
+              entityService: hubEntityService,
+              systemId,
+            }),
+        });
+        const platformClientsFor = createCallerPlatformClients({
+          rpcClient,
+          internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
+        });
+
         // Register oRPC router with notification client and auth client
         const catalogRouter = createCatalogRouter({
           database: typedDb,
@@ -562,6 +609,8 @@ export default createBackendPlugin({
           signalService,
           getSystemEntity: () => systemEntity,
           getGroupEntity: () => groupEntity,
+          systemHub,
+          platformClientsFor,
         });
         rpc.registerRouter(catalogRouter, catalogContract);
 
@@ -582,6 +631,11 @@ export default createBackendPlugin({
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildCatalogAiTools()) {
           aiToolExt.registerTool(tool, pluginMetadata);
+        }
+        // "Investigating one system": the hub read chain for agents.
+        const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildCatalogGuidance()) {
+          aiGuidanceExt.contribute(section, pluginMetadata);
         }
 
         // Register catalog systems as searchable in the command palette
@@ -629,8 +683,18 @@ export default createBackendPlugin({
         logger,
         onHook,
         cacheManager,
+        signalService,
       }) => {
         const typedDb = database as SafeDatabase<typeof schema>;
+
+        // Re-emit `catalog.system.situation_changed` for every hub source's
+        // change hooks, so open system pages refresh their hub reads.
+        subscribeSystemHubChangeHooks({
+          contributors: systemHubRegistry.list(),
+          onHook,
+          signalService,
+          logger,
+        });
         const notificationClient = rpcClient.forPlugin(NotificationApi);
 
         // Catalog owns the platform's "system" and "group" notification

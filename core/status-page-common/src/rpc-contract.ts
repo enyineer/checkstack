@@ -14,6 +14,7 @@ import {
   SubscriberEmailSchema,
   StatusPageSubscriberSchema,
   EmailSubscribersHourlyQuotaSchema,
+  StatusPageSystemReferencesSchema,
 } from "./schemas";
 import { SubscriptionCategorySchema } from "./subscription-categories";
 import {
@@ -40,6 +41,21 @@ export const statusPageContract = {
   })
     .input(z.object({}).optional())
     .output(z.object({ pages: z.array(StatusPageSummarySchema) })),
+
+  listSystemReferences: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the status pages that show one system, and under which public label, including whether each page is published. Use it to tell how far an outage reaches the public. Get the system id from {{tool:catalog.listSystems}}.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [statusPageAccess.page.read],
+    // Post-filter to the pages the caller can read.
+    instanceAccess: { listKey: "pages" },
+  })
+    .input(z.object({ systemId: z.string() }))
+    .output(StatusPageSystemReferencesSchema),
 
   getStatusPage: proc({
     ai: {

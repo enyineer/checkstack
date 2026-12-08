@@ -1,0 +1,41 @@
+import type { PluginMetadata } from "@checkstack/common";
+import type {
+  SystemHubContributor,
+  SystemHubExtensionPoint,
+} from "./extension-point";
+
+/** A registered contributor plus the plugin that contributed it. */
+export interface RegisteredSystemHubContributor {
+  contributor: SystemHubContributor;
+  pluginId: string;
+}
+
+/**
+ * In-memory registry of hub contributors. This is boot-time CODE registration
+ * (every pod registers the same contributors from the same plugins), not data,
+ * so it is identical on every pod by construction.
+ */
+export interface SystemHubRegistry {
+  extensionPoint: SystemHubExtensionPoint;
+  list(): RegisteredSystemHubContributor[];
+}
+
+export function createSystemHubRegistry(): SystemHubRegistry {
+  const contributors = new Map<string, RegisteredSystemHubContributor>();
+  return {
+    extensionPoint: {
+      contribute(contributor: SystemHubContributor, meta: PluginMetadata) {
+        if (contributors.has(contributor.sourceId)) {
+          throw new Error(
+            `System hub source "${contributor.sourceId}" is already contributed (by ${contributors.get(contributor.sourceId)?.pluginId}); plugin ${meta.pluginId} tried again`,
+          );
+        }
+        contributors.set(contributor.sourceId, {
+          contributor,
+          pluginId: meta.pluginId,
+        });
+      },
+    },
+    list: () => [...contributors.values()],
+  };
+}

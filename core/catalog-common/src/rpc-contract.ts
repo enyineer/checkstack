@@ -16,6 +16,12 @@ import {
   SetDefaultEnvironmentOutputSchema,
 } from "./types";
 import { catalogAccess, catalogResourceTypes } from "./access";
+import {
+  GetSystemActivityInputSchema,
+  GetSystemSituationInputSchema,
+  SystemActivityPageSchema,
+  SystemSituationSchema,
+} from "./system-situation";
 
 // Shared catalog display-name validation. Bare `z.string()` previously let
 // empty, whitespace-only, and unbounded (100KB+) names through to the DB - the
@@ -203,6 +209,46 @@ export const catalogContract = {
   })
     .input(z.object({ systemId: z.string() }))
     .output(z.array(GroupSchema)),
+
+  // ==========================================================================
+  // SYSTEM HUB READS (one call each, fanned out over the hub contributors)
+  // ==========================================================================
+
+  getSystemSituation: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the current situation of one system in one call: its status and since when, the status per environment, which health checks, SLOs or anomalies are failing (from which locations, with the last result), the linked open incidents and maintenance windows, and how many dependent systems and status page components are affected. Resolve the system id with {{tool:catalog.listSystems}}. For problems across all systems use {{tool:system.issues}}; for what changed recently use {{tool:catalog.getSystemActivity}}.",
+    },
+    operationType: "query",
+    userType: "public",
+    access: [catalogAccess.system.read],
+    instanceAccess: { idParam: "systemId" },
+    accessNote: {
+      summary:
+        "each section comes from a source the caller must be able to read for this system (health status, incidents, maintenance, dependencies, SLOs, anomalies, status pages); sources the caller may not read are listed in coverage.inaccessibleSources instead of being reported as clear; downstream systems the caller cannot read are counted in reach.hiddenDownstreamCount and never named.",
+    },
+  })
+    .input(GetSystemSituationInputSchema)
+    .output(SystemSituationSchema),
+
+  getSystemActivity: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the recent changes and events of one system, newest first: status changes, incidents opened or resolved, maintenance windows, automation runs, GitOps syncs, health check configuration edits and dependency changes. Use it to answer what changed before a system broke. Page backwards with before. Resolve the system id with {{tool:catalog.listSystems}}.",
+    },
+    operationType: "query",
+    userType: "public",
+    access: [catalogAccess.system.read],
+    instanceAccess: { idParam: "systemId" },
+    accessNote: {
+      summary:
+        "entries from a source the caller may not read for this system are omitted and the source is listed in coverage.inaccessibleSources; automation runs, GitOps syncs and status pages are read with the caller's own permissions.",
+    },
+  })
+    .input(GetSystemActivityInputSchema)
+    .output(SystemActivityPageSchema),
 
   // ==========================================================================
   // SYSTEM MANAGEMENT (userType: "authenticated" with manage access)

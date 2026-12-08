@@ -999,6 +999,39 @@ export const ListRunsInputSchema = z.object({
   offset: z.number().int().min(0).default(0),
 });
 
+export const ListRunsForSystemInputSchema = z.object({
+  systemId: z.string(),
+  /** Maximum number of runs across all automations. */
+  limit: z.number().int().min(1).max(200).default(50),
+  /** Only runs started strictly before this (paging backwards). */
+  before: z.coerce.date().optional(),
+  /** Only runs started at or after this. */
+  since: z.coerce.date().optional(),
+});
+
+/** A run in a per-system listing: the run without its trigger payload. */
+export const SystemAutomationRunSchema = AutomationRunSchema.omit({
+  triggerPayload: true,
+});
+export type SystemAutomationRun = z.infer<typeof SystemAutomationRunSchema>;
+
+/**
+ * Runs for one system, grouped by automation (the list post-filter is keyed on
+ * the automation id, so a team-scoped caller only sees automations they can
+ * read). Every run is newest first; the `limit` applies across all groups.
+ */
+export const SystemAutomationRunsSchema = z.object({
+  automations: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      enabled: z.boolean(),
+      runs: z.array(SystemAutomationRunSchema),
+    }),
+  ),
+});
+export type SystemAutomationRuns = z.infer<typeof SystemAutomationRunsSchema>;
+
 export const ManualRunInputSchema = z.object({
   automationId: z.string(),
   triggerId: z.string().optional(),

@@ -1,0 +1,274 @@
+import {
+  extractErrorMessage,
+  STATUS_RANK,
+  worstStatus,
+} from "@checkstack/common";
+import type {
+  SystemActivityItem,
+  SystemActivityPage,
+  SystemDisplayStatus,
+  SystemDownstreamItem,
+  SystemHubCoverage,
+  SystemSituation,
+  SystemStatusPageComponent,
+} from "@checkstack/catalog-common";
+import type {
+  SystemHubResult,
+  SystemSituationPart,
+} from "./extension-point";
+
+/**
+ * Pure merge rules of the system hub reads (pinned by `merge.logic.test.ts`).
+ * Every source is read independently; one source failing or being unreadable
+ * never fails the whole read, it only shows up in `coverage`.
+ */
+
+/** How one source answered. */
+export type SourceOutcome<T> =
+  | { sourceId: string; outcome: "ok"; value: T }
+  | { sourceId: string; outcome: "inaccessible" }
+  | { sourceId: string; outcome: "failed"; error: string };
+
+/** Default per-source time budget. */
+export const SOURCE_TIMEOUT_MS = 2000;
+
+/** Errors that mean "the caller may not read this", not "it broke". */
+const ACCESS_DENIED_CODES = new Set(["FORBIDDEN", "UNAUTHORIZED"]);
+
+function isAccessDenied(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" && ACCESS_DENIED_CODES.has(code);
+}
+
+/**
+ * Run one source read under a time budget. A throw or timeout becomes
+ * `failed`; an access-denied error (`FORBIDDEN` / `UNAUTHORIZED`, as thrown by
+ * a re-entered platform procedure) becomes `inaccessible`.
+ */
+export async function runSource<T>({
+  sourceId,
+  read,
+  timeoutMs = SOURCE_TIMEOUT_MS,
+}: {
+  sourceId: string;
+  read: () => Promise<SystemHubResult<T>>;
+  timeoutMs?: number;
+}): Promise<SourceOutcome<T>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`timed out after ${timeoutMs}ms`)),
+      timeoutMs,
+    );
+  });
+  try {
+    const result = await Promise.race([read(), timeout]);
+    if (!result.accessible) return { sourceId, outcome: "inaccessible" };
+    return { sourceId, outcome: "ok", value: result.value };
+  } catch (error) {
+    if (isAccessDenied(error)) return { sourceId, outcome: "inaccessible" };
+    return { sourceId, outcome: "failed", error: extractErrorMessage(error) };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** Coverage of a set of source outcomes (each list sorted, deduped). */
+export function buildCoverage(
+  outcomes: ReadonlyArray<SourceOutcome<unknown>>,
+): SystemHubCoverage {
+  const pick = (kind: SourceOutcome<unknown>["outcome"]) =>
+    [
+      ...new Set(
+        outcomes.filter((o) => o.outcome === kind).map((o) => o.sourceId),
+      ),
+    ].toSorted();
+  return {
+    checkedSources: pick("ok"),
+    inaccessibleSources: pick("inaccessible"),
+    failedSources: pick("failed"),
+  };
+}
+
+function rank(status: SystemDisplayStatus): number {
+  return STATUS_RANK[status];
+}
+
+/** null sorts after any date (unknown "since" = least urgent tie-break). */
+function compareSinceAsc(a: Date | null, b: Date | null): number {
+  if (a && b) return a.getTime() - b.getTime();
+  if (a) return -1;
+  if (b) return 1;
+  return 0;
+}
+
+function okValues<T>(outcomes: ReadonlyArray<SourceOutcome<T>>): T[] {
+  const values: T[] = [];
+  for (const o of outcomes) if (o.outcome === "ok") values.push(o.value);
+  return values;
+}
+
+/**
+ * Merge the downstream slices: dedupe by system (the shallowest depth wins),
+ * sum the hidden counts, order worst status first, then nearest, then name.
+ */
+export function mergeDownstream(
+  slices: ReadonlyArray<{ items: SystemDownstreamItem[]; hiddenCount: number }>,
+): { items: SystemDownstreamItem[]; hiddenCount: number } {
+  const bySystem = new Map<string, SystemDownstreamItem>();
+  let hiddenCount = 0;
+  for (const slice of slices) {
+    hiddenCount += slice.hiddenCount;
+    for (const item of slice.items) {
+      const existing = bySystem.get(item.systemId);
+      if (!existing || item.depth < existing.depth) {
+        bySystem.set(item.systemId, item);
+      }
+    }
+  }
+  const items = [...bySystem.values()].toSorted(
+    (a, b) =>
+      rank(b.status) - rank(a.status) ||
+      a.depth - b.depth ||
+      a.name.localeCompare(b.name),
+  );
+  return { items, hiddenCount };
+}
+
+/**
+ * Merge every source's situation slice into the hub's situation.
+ *
+ * - status: worst wins (`worstStatus` rank: down > degraded > nodata >
+ *   maintenance > paused > up); no status slice at all = `nodata`.
+ * - since / sinceEnvironmentId: from the slice that set the worst status (the
+ *   earliest known `since` among equally-worst slices).
+ * - environments: worst per environment, named from `environmentNames`
+ *   (unknown ids keep the id as name), ordered by name.
+ * - failing: worst first, then longest failing (oldest `since`), then name.
+ * - incidents: status-forcing first, then most recently updated.
+ * - maintenances: soonest start first.
+ */
+export function mergeSituation({
+  systemId,
+  evaluatedAt,
+  parts,
+  environmentNames,
+  statusPages,
+}: {
+  systemId: string;
+  evaluatedAt: Date;
+  parts: ReadonlyArray<SourceOutcome<SystemSituationPart>>;
+  environmentNames: ReadonlyMap<string, string>;
+  /** Platform status-page source (read by catalog-backend itself). */
+  statusPages?: SourceOutcome<SystemStatusPageComponent[]>;
+}): SystemSituation {
+  const values = okValues(parts);
+
+  const statusSlices = values.flatMap((v) => (v.status ? [v.status] : []));
+  const status: SystemDisplayStatus =
+    worstStatus({ statuses: statusSlices.map((s) => s.status) }) ?? "nodata";
+  const setters = statusSlices
+    .filter((s) => s.status === status)
+    .toSorted((a, b) => compareSinceAsc(a.since, b.since));
+  const setter = setters[0];
+
+  const envStatuses = new Map<string, SystemDisplayStatus[]>();
+  for (const slice of statusSlices) {
+    for (const env of slice.environments) {
+      const list = envStatuses.get(env.environmentId) ?? [];
+      list.push(env.status);
+      envStatuses.set(env.environmentId, list);
+    }
+  }
+  const environments = [...envStatuses.entries()]
+    .map(([environmentId, statuses]) => ({
+      environmentId,
+      name: environmentNames.get(environmentId) ?? environmentId,
+      status: worstStatus({ statuses }) ?? "nodata",
+    }))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+
+  const failing = values
+    .flatMap((v) => v.failing ?? [])
+    .toSorted(
+      (a, b) =>
+        rank(b.status) - rank(a.status) ||
+        compareSinceAsc(a.since, b.since) ||
+        a.name.localeCompare(b.name),
+    );
+
+  const incidents = values
+    .flatMap((v) => v.incidents ?? [])
+    .toSorted(
+      (a, b) =>
+        Number(b.forcesStatus) - Number(a.forcesStatus) ||
+        (b.lastUpdateAt?.getTime() ?? 0) - (a.lastUpdateAt?.getTime() ?? 0),
+    );
+
+  const maintenances = values
+    .flatMap((v) => v.maintenances ?? [])
+    .toSorted((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+
+  const downstream = mergeDownstream(
+    values.flatMap((v) => (v.downstream ? [v.downstream] : [])),
+  );
+
+  const statusPageComponents =
+    statusPages?.outcome === "ok"
+      ? statusPages.value.toSorted(
+          (a, b) =>
+            a.statusPageName.localeCompare(b.statusPageName) ||
+            a.label.localeCompare(b.label),
+        )
+      : [];
+
+  return {
+    systemId,
+    evaluatedAt,
+    status,
+    since: setter?.since ?? null,
+    sinceEnvironmentId: setter?.sinceEnvironmentId ?? null,
+    environments,
+    failing,
+    response: { incidents, maintenances },
+    reach: {
+      downstream: downstream.items,
+      hiddenDownstreamCount: downstream.hiddenCount,
+      statusPageComponents,
+    },
+    coverage: buildCoverage(statusPages ? [...parts, statusPages] : parts),
+  };
+}
+
+/**
+ * Merge every source's activity entries: drop entries not strictly older than
+ * `before`, dedupe by id, newest first (id breaks ties so paging is stable),
+ * capped at `limit`.
+ */
+export function mergeActivity({
+  outcomes,
+  limit,
+  before,
+}: {
+  outcomes: ReadonlyArray<SourceOutcome<SystemActivityItem[]>>;
+  limit: number;
+  before: Date;
+}): SystemActivityPage {
+  const seen = new Set<string>();
+  const items: SystemActivityItem[] = [];
+  for (const item of okValues(outcomes).flat()) {
+    if (item.at.getTime() >= before.getTime()) continue;
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    items.push(item);
+  }
+  return {
+    items: items
+      .toSorted(
+        (a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id),
+      )
+      .slice(0, limit),
+    coverage: buildCoverage(outcomes),
+  };
+}

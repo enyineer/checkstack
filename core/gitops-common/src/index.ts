@@ -31,8 +31,12 @@ export { gitopsRoutes } from "./routes";
 export {
   provenanceSchema,
   provenanceStatusSchema,
+  provenanceEventSchema,
+  provenanceEventOutcomeSchema,
   deletionPolicySchema,
   type Provenance,
+  type ProvenanceEvent,
+  type ProvenanceEventOutcome,
   type ProvenanceStatus,
   type DeletionPolicy,
 } from "./provenance-types";

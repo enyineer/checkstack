@@ -95,6 +95,12 @@ export const automationRuns = pgTable(
       t.automationId,
       t.contextKey,
     ),
+    // Runs for one system (the system hub's Automations tab and recent
+    // changes): `context_key` is the system id for system triggers.
+    contextStartedIdx: index("automation_runs_context_started_idx").on(
+      t.contextKey,
+      t.startedAt.desc(),
+    ),
   }),
 );
 

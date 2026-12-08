@@ -7,7 +7,7 @@
  * `meta.access`.
  */
 import { implement, ORPCError } from "@orpc/server";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { SafeDatabase, Logger, RpcClient } from "@checkstack/backend-api";
 import {
   autoAuthMiddleware,
@@ -54,6 +54,10 @@ import {
 import { runScriptTest } from "./script-test";
 import { buildReplayContext } from "./script-test-replay";
 import * as schema from "./schema";
+import {
+  collectReadableSystemRuns,
+  groupRunsByAutomation,
+} from "./system-runs.logic";
 import {
   definitionsEqual,
   resolveAutomationSecretReferenceAccess,
@@ -495,6 +499,76 @@ export function createAutomationRouter(deps: RouterDeps) {
         offset,
       };
     }),
+
+    listRunsForSystem: os.listRunsForSystem.handler(
+      async ({ input, context }) => {
+        const { systemId, limit, before, since } = input;
+        const filters = [eq(schema.automationRuns.contextKey, systemId)];
+        if (before) filters.push(lt(schema.automationRuns.startedAt, before));
+        if (since) filters.push(gte(schema.automationRuns.startedAt, since));
+        const where = and(...filters);
+        // Served by `automation_runs_context_started_idx`
+        // (context_key, started_at desc).
+        const rows = await collectReadableSystemRuns({
+          limit,
+          fetchBatch: ({ offset, size }) =>
+            db
+              .select({
+                id: schema.automationRuns.id,
+                automationId: schema.automationRuns.automationId,
+                triggerId: schema.automationRuns.triggerId,
+                triggerEventId: schema.automationRuns.triggerEventId,
+                contextKey: schema.automationRuns.contextKey,
+                status: schema.automationRuns.status,
+                errorMessage: schema.automationRuns.errorMessage,
+                startedAt: schema.automationRuns.startedAt,
+                finishedAt: schema.automationRuns.finishedAt,
+              })
+              .from(schema.automationRuns)
+              .where(where)
+              .orderBy(
+                desc(schema.automationRuns.startedAt),
+                desc(schema.automationRuns.id),
+              )
+              .limit(size)
+              .offset(offset),
+          // Optimization only: the `listKey: "automations"` post-filter still
+          // runs on the output, keyed on the same automation ids.
+          filterReadableAutomationIds:
+            context.listAccess?.automations?.filterReadableIds,
+        });
+        const automationIds = [...new Set(rows.map((r) => r.automationId))];
+        const automationRows =
+          automationIds.length === 0
+            ? []
+            : await db
+                .select({
+                  id: schema.automations.id,
+                  name: schema.automations.name,
+                  status: schema.automations.status,
+                })
+                .from(schema.automations)
+                .where(inArray(schema.automations.id, automationIds));
+        return groupRunsByAutomation({
+          runs: rows.map((row) => ({
+            id: row.id,
+            automationId: row.automationId,
+            triggerId: row.triggerId,
+            triggerEventId: row.triggerEventId,
+            contextKey: row.contextKey,
+            status: row.status as AutomationRun["status"],
+            errorMessage: row.errorMessage ?? undefined,
+            startedAt: row.startedAt,
+            finishedAt: row.finishedAt ?? undefined,
+          })),
+          automations: automationRows.map((a) => ({
+            id: a.id,
+            name: a.name,
+            enabled: a.status === "enabled",
+          })),
+        });
+      },
+    ),
 
     getRun: os.getRun.handler(async ({ input }) => {
       const runRow = await db

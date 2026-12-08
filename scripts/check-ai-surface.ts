@@ -68,6 +68,7 @@ import { createGetBuildingBlocksTool } from "../core/dashboards-backend/src/ai/b
 import { createDashboardsProposeTool } from "../core/dashboards-backend/src/ai/propose-tool.ts";
 import { createInspectDashboardTool } from "../core/dashboards-backend/src/ai/inspect-tool.ts";
 import { buildDashboardsGuidance } from "../core/dashboards-backend/src/ai/guidance.ts";
+import { buildCatalogGuidance } from "../core/catalog-backend/src/ai/guidance.ts";
 import { pluginMetadata as catalogMetadata } from "../core/catalog-common/src/plugin-metadata.ts";
 import { pluginMetadata as incidentMetadata } from "../core/incident-common/src/plugin-metadata.ts";
 import { pluginMetadata as maintenanceMetadata } from "../core/maintenance-common/src/plugin-metadata.ts";
@@ -289,6 +290,7 @@ function registerHandAuthored({
     [buildHealthcheckGuidance(), healthcheckMetadata],
     [buildAutomationGuidance(), automationMetadata],
     [buildDashboardsGuidance(), dashboardsMetadata],
+    [buildCatalogGuidance(), catalogMetadata],
     [buildMetricstreamGuidance(), metricstreamMetadata],
     [buildLogstreamGuidance(), logstreamMetadata],
     [buildTriageGuidance(), triageMetadata],

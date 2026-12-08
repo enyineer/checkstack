@@ -13,6 +13,8 @@ const incident = (
   overrides: Partial<IncidentWithSystems>,
 ): IncidentWithSystems => ({
   id: "inc-1",
+  number: 1,
+  reference: "INC-1",
   title: "Database down",
   description: undefined,
   status: "investigating",

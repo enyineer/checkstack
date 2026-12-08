@@ -176,8 +176,13 @@ describe("setupRollupConsumer rollup recompute", () => {
       previous: { status: "healthy" },
       next: { status: "unhealthy" },
     });
-    // The frontend signal IS gated here on the rollup-enum transition.
-    expect(h.broadcast).toHaveBeenCalledTimes(1);
+    // The frontend signal IS gated here on the rollup-enum transition; the
+    // per-check vector change also re-announces the system hub situation.
+    expect(h.broadcast).toHaveBeenCalledTimes(2);
+    expect(h.broadcast.mock.calls[1]![1]).toEqual({
+      systemId: "s1",
+      sourceId: "healthcheck",
+    });
     const payload = h.broadcast.mock.calls[0]![1] as {
       systemId: string;
       previousStatus: string;

@@ -37,7 +37,9 @@
     "hono": "^4.13.16",
     "uuid": "^14.0.0",
     "zod": "^4.2.1",
-    "@checkstack/common": "workspace:*"
+    "@checkstack/common": "workspace:*",
+    "@checkstack/automation-common": "workspace:*",
+    "@checkstack/status-page-common": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/drizzle-helper": "workspace:*",

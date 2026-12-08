@@ -1,0 +1,317 @@
+import { describe, expect, it } from "bun:test";
+import { access } from "@checkstack/common";
+import type { CatalogAccessAuth } from "@checkstack/catalog-common";
+import { createSystemHubService, type SystemHubPlatformClients } from "./hub-service";
+import type { SystemHubContributor } from "./extension-point";
+import type { RegisteredSystemHubContributor } from "./registry";
+
+const NOW = new Date("2026-12-07T12:00:00Z");
+
+const auth: CatalogAccessAuth = {
+  getAnonymousAccessRules: async () => [],
+  filterPublicObjectIds: async ({ objectIds }) => objectIds,
+  listAccessibleObjectIds: async ({ objectIds, hasGlobalAccess }) =>
+    hasGlobalAccess ? objectIds : [],
+};
+
+function clients(
+  overrides: Partial<SystemHubPlatformClients> = {},
+): SystemHubPlatformClients {
+  return {
+    statusPages: {
+      listSystemReferences: async () => ({
+        pages: [
+          {
+            id: "page-1",
+            name: "Public status",
+            slug: "public",
+            published: true,
+            components: [{ widgetType: "healthcheck.system-status", label: "Checkout" }],
+          },
+        ],
+      }),
+    },
+    automations: {
+      listRunsForSystem: async () => ({
+        automations: [
+          {
+            id: "auto-1",
+            name: "Restart pods",
+            enabled: true,
+            runs: [
+              {
+                id: "run-1",
+                automationId: "auto-1",
+                triggerId: "t",
+                triggerEventId: "healthcheck.system_degraded",
+                contextKey: "sys-1",
+                status: "failed",
+                errorMessage: "kubectl exited 1",
+                startedAt: new Date("2026-12-07T11:00:00Z"),
+              },
+            ],
+          },
+        ],
+      }),
+    },
+    gitops: {
+      listProvenanceEvents: async () => ({
+        events: [
+          {
+            id: "ev-1",
+            kind: "System",
+            entityId: "sys-1",
+            entityName: "checkout",
+            providerId: "p",
+            repository: "acme/infra",
+            filePath: "systems/checkout.yaml",
+            at: new Date("2026-12-07T10:00:00Z"),
+            hash: "abcdef1234",
+            previousHash: null,
+            outcome: "updated",
+            errorMessage: null,
+          },
+        ],
+      }),
+    },
+    ...overrides,
+  };
+}
+
+function registered(
+  contributor: SystemHubContributor,
+): RegisteredSystemHubContributor {
+  return { contributor, pluginId: contributor.sourceId };
+}
+
+const healthcheck: SystemHubContributor = {
+  sourceId: "healthcheck",
+  access: { kind: "system" },
+  readSituation: async () => ({
+    accessible: true,
+    value: {
+      status: {
+        status: "down",
+        since: new Date("2026-12-07T11:48:00Z"),
+        sinceEnvironmentId: "env-prod",
+        environments: [{ environmentId: "env-prod", status: "down" }],
+      },
+    },
+  }),
+  readActivity: async ({ before }) => ({
+    accessible: true,
+    value: [
+      {
+        id: "healthcheck:t1",
+        sourceId: "healthcheck",
+        kind: "status",
+        at: new Date(before.getTime() - 60_000),
+        title: "Went down",
+        status: "down",
+        actor: null,
+        href: null,
+      },
+    ],
+  }),
+};
+
+const gatedDependency: SystemHubContributor = {
+  sourceId: "dependency",
+  access: {
+    kind: "rule",
+    rule: access("dependency", "read", "Read", { pluginId: "dependency" }),
+  },
+  readSituation: async () => ({
+    accessible: true,
+    value: { downstream: { items: [], hiddenCount: 4 } },
+  }),
+};
+
+function service(contributors: SystemHubContributor[], extra = {}) {
+  return createSystemHubService({
+    listContributors: () => contributors.map((c) => registered(c)),
+    resolveEnvironmentNames: async () => new Map([["env-prod", "production"]]),
+    now: () => NOW,
+    ...extra,
+  });
+}
+
+const reader = {
+  type: "user" as const,
+  id: "u1",
+  accessRules: ["catalog.system.read"],
+};
+
+describe("system hub service: situation", () => {
+  it("merges contributors and the status-page platform source", async () => {
+    const situation = await service([healthcheck]).readSituation({
+      systemId: "sys-1",
+      environmentId: null,
+      user: reader,
+      auth,
+      clients: clients(),
+    });
+    expect(situation.status).toBe("down");
+    expect(situation.environments).toEqual([
+      { environmentId: "env-prod", name: "production", status: "down" },
+    ]);
+    expect(situation.reach.statusPageComponents).toEqual([
+      {
+        statusPageId: "page-1",
+        statusPageName: "Public status",
+        label: "Checkout",
+        published: true,
+      },
+    ]);
+    expect(situation.coverage.checkedSources).toEqual([
+      "healthcheck",
+      "status-page",
+    ]);
+  });
+
+  it("does not call a rule-gated contributor the caller may not read", async () => {
+    let called = false;
+    const spy: SystemHubContributor = {
+      ...gatedDependency,
+      readSituation: async () => {
+        called = true;
+        return { accessible: true, value: {} };
+      },
+    };
+    const situation = await service([spy]).readSituation({
+      systemId: "sys-1",
+      environmentId: null,
+      user: reader,
+      auth,
+      clients: clients(),
+    });
+    expect(called).toBe(false);
+    expect(situation.coverage.inaccessibleSources).toEqual(["dependency"]);
+  });
+
+  it("reads the rule-gated contributor for a global holder", async () => {
+    const situation = await service([gatedDependency]).readSituation({
+      systemId: "sys-1",
+      environmentId: null,
+      user: { ...reader, accessRules: ["dependency.dependency.read"] },
+      auth,
+      clients: clients(),
+    });
+    expect(situation.reach.hiddenDownstreamCount).toBe(4);
+  });
+
+  it("a failing or slow contributor lands in failedSources, the rest still answers", async () => {
+    const broken: SystemHubContributor = {
+      sourceId: "slo",
+      access: { kind: "system" },
+      readSituation: () => new Promise(() => {}),
+    };
+    const situation = await service([healthcheck, broken], {
+      timeoutMs: 10,
+    }).readSituation({
+      systemId: "sys-1",
+      environmentId: null,
+      user: reader,
+      auth,
+      clients: clients({
+        statusPages: {
+          listSystemReferences: () =>
+            Promise.reject(Object.assign(new Error("no"), { code: "FORBIDDEN" })),
+        },
+      }),
+    });
+    expect(situation.status).toBe("down");
+    expect(situation.coverage).toEqual({
+      checkedSources: ["healthcheck"],
+      inaccessibleSources: ["status-page"],
+      failedSources: ["slo"],
+    });
+  });
+
+  it("a dedicated status source (triage seam) replaces contributor status slices", async () => {
+    const situation = await service([healthcheck], {
+      statusSource: {
+        sourceId: "triage",
+        read: async () => ({
+          accessible: true,
+          value: {
+            status: "degraded",
+            since: null,
+            sinceEnvironmentId: null,
+            environments: [],
+          },
+        }),
+      },
+    }).readSituation({
+      systemId: "sys-1",
+      environmentId: null,
+      user: reader,
+      auth,
+      clients: clients(),
+    });
+    expect(situation.status).toBe("degraded");
+    expect(situation.coverage.checkedSources).toContain("triage");
+  });
+
+  it("passes the environment scope to contributors", async () => {
+    let seen: string | null | undefined;
+    const spy: SystemHubContributor = {
+      sourceId: "healthcheck",
+      access: { kind: "system" },
+      readSituation: async ({ environmentId }) => {
+        seen = environmentId;
+        return { accessible: true, value: {} };
+      },
+    };
+    await service([spy]).readSituation({
+      systemId: "sys-1",
+      environmentId: "env-prod",
+      user: reader,
+      auth,
+      clients: clients(),
+    });
+    expect(seen).toBe("env-prod");
+  });
+});
+
+describe("system hub service: activity", () => {
+  it("merges contributor entries with automation runs and GitOps syncs, newest first", async () => {
+    const page = await service([healthcheck]).readActivity({
+      systemId: "sys-1",
+      limit: 10,
+      before: undefined,
+      user: reader,
+      auth,
+      clients: clients(),
+    });
+    expect(page.items.map((i) => i.kind)).toEqual([
+      "status",
+      "automation-run",
+      "gitops-sync",
+    ]);
+    const run = page.items[1];
+    expect(run.title).toBe("Restart pods failed · kubectl exited 1");
+    expect(run.status).toBe("down");
+    expect(run.href).toBe("/automations/auto-1/runs/run-1");
+    expect(page.items[2].title).toBe(
+      "Synced from acme/infra/systems/checkout.yaml @abcdef1",
+    );
+    expect(page.coverage.checkedSources).toEqual([
+      "automation",
+      "gitops",
+      "healthcheck",
+    ]);
+  });
+
+  it("honours before and limit across sources", async () => {
+    const page = await service([healthcheck]).readActivity({
+      systemId: "sys-1",
+      limit: 1,
+      before: new Date("2026-12-07T10:30:00Z"),
+      user: reader,
+      auth,
+      clients: clients(),
+    });
+    expect(page.items.map((i) => i.id)).toEqual(["healthcheck:t1"]);
+  });
+});

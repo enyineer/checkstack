@@ -5,6 +5,8 @@ import {
   withTriageNotify,
 } from "@checkstack/triage-backend";
 import { createAnomalyTriageSource } from "./triage-source";
+import { systemHubExtensionPoint } from "@checkstack/catalog-backend";
+import { createAnomalyHubContributor } from "./system-hub";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend";
 import { setupBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
 import { processCheckCompleted } from "./detector";
@@ -32,10 +34,12 @@ import {
 
 import { definePluginMetadata } from "@checkstack/common";
 
+const pluginMetadata = definePluginMetadata({
+  pluginId: "anomaly",
+});
+
 export const plugin = createBackendPlugin({
-  metadata: definePluginMetadata({
-    pluginId: "anomaly",
-  }),
+  metadata: pluginMetadata,
   register(env) {
     env.registerAccessRules(anomalyAccessRules);
     // Every ANOMALY_STATE_CHANGED broadcast (the inline spike detector and the
@@ -126,6 +130,21 @@ export const plugin = createBackendPlugin({
         env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
           createAnomalyTriageSource({ service, notifier: triageNotifier }),
           anomalyPluginMetadata,
+        );
+
+        // System hub: active (confirmed, unsuppressed) anomalies of one
+        // system; environment-scoped when the hub asks for one environment.
+        env.getExtensionPoint(systemHubExtensionPoint).contribute(
+          createAnomalyHubContributor({
+            listActiveAnomalies: ({ systemId, environmentId }) =>
+              service.getAnomalies({
+                systemId,
+                state: "anomaly",
+                ...(environmentId === null ? {} : { environmentId }),
+                limit: 50,
+              }),
+          }),
+          pluginMetadata,
         );
 
         const router = createRouter(service, logger, cacheForRouter);

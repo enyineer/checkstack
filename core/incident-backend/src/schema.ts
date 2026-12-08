@@ -8,6 +8,7 @@ import {
   uniqueIndex,
   index,
   jsonb,
+  integer,
 } from "drizzle-orm/pg-core";
 import type { IncidentUpdateEditSnapshot } from "@checkstack/incident-common";
 
@@ -56,19 +57,30 @@ export const incidentVisibilityEnum = pgEnum("incident_content_visibility", [
 /**
  * Main incidents table
  */
-export const incidents = pgTable("incidents", {
-  id: text("id").primaryKey(),
-  title: text("title").notNull(),
-  description: text("description"),
-  status: incidentStatusEnum("status").notNull().default("investigating"),
-  severity: incidentSeverityEnum("severity").notNull().default("major"),
-  suppressNotifications: boolean("suppress_notifications")
-    .default(false)
-    .notNull(),
-  healthOverride: incidentHealthOverrideEnum("health_override"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const incidents = pgTable(
+  "incidents",
+  {
+    id: text("id").primaryKey(),
+    /**
+     * Per-instance incident number (`INC-<number>`), from an identity sequence.
+     * The migration that added it numbered existing rows in creation order.
+     */
+    number: integer("number").notNull().generatedByDefaultAsIdentity(),
+    title: text("title").notNull(),
+    description: text("description"),
+    status: incidentStatusEnum("status").notNull().default("investigating"),
+    severity: incidentSeverityEnum("severity").notNull().default("major"),
+    suppressNotifications: boolean("suppress_notifications")
+      .default(false)
+      .notNull(),
+    healthOverride: incidentHealthOverrideEnum("health_override"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    numberUnique: uniqueIndex("incidents_number_unique").on(t.number),
+  }),
+);
 
 /**
  * Junction table for incident-system many-to-many relationship

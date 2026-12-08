@@ -1,4 +1,9 @@
 import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import { systemHubExtensionPoint } from "@checkstack/catalog-backend";
+import {
+  createMaintenanceHubContributor,
+  relaySystemSituationChanges,
+} from "./system-hub";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -232,7 +237,9 @@ export default createBackendPlugin({
         const cache = createMaintenanceCache({ cacheManager, logger });
         const router = createRouter({
           service: maintenanceService,
-          signalService,
+          // Every maintenance.updated broadcast also re-announces the system
+          // hub situation of the affected systems (see system-hub.ts).
+          signalService: relaySystemSituationChanges(signalService),
           catalogClient,
           notificationClient,
           authClient,
@@ -267,6 +274,19 @@ export default createBackendPlugin({
           createMaintenanceTaskSource({
             service: maintenanceService,
             resolver: createSystemAccessResolver(rpcClient),
+          }),
+          pluginMetadata,
+        );
+
+        // System hub: scheduled/running windows + maintenance activity for
+        // one system, through the same cached per-system read as the API.
+        env.getExtensionPoint(systemHubExtensionPoint).contribute(
+          createMaintenanceHubContributor({
+            db: typedDb,
+            getMaintenancesForSystem: (systemId) =>
+              cache.wrapSystem(systemId, () =>
+                maintenanceService.getMaintenancesForSystem(systemId),
+              ),
           }),
           pluginMetadata,
         );

@@ -31,6 +31,8 @@ import {
   AutomationStatusSchema,
   CreateAutomationInputSchema,
   ListRunsInputSchema,
+  ListRunsForSystemInputSchema,
+  SystemAutomationRunsSchema,
   ManualRunInputSchema,
   TriggerInfoSchema,
   UpdateAutomationInputSchema,
@@ -267,6 +269,22 @@ export const automationContract = {
   })
     .input(ListRunsInputSchema)
     .output(PaginatedResult(AutomationRunSchema)),
+
+  listRunsForSystem: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the automation runs that ran for one system (runs whose context is the system), newest first, grouped by automation, with each run's status and error. Use it to see which automations acted on a system and which of them failed. Get the system id from {{tool:catalog.listSystems}}; open one run with {{tool:automation.getRun}}.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [automationAccess.read],
+    // Post-filter by the PARENT automation (each group's `id`): a team-scoped
+    // caller sees only automations they can read.
+    instanceAccess: { listKey: "automations" },
+  })
+    .input(ListRunsForSystemInputSchema)
+    .output(SystemAutomationRunsSchema),
 
   getRun: proc({
     ai: {

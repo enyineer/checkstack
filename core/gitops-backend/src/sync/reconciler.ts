@@ -11,6 +11,15 @@ import { sortEntitiesByDependency, type CollectedEntity } from "./sort-entities"
 import { resolveSecretsBySchema } from "../secret-resolver";
 import * as schema from "../schema";
 import { eq, and } from "drizzle-orm";
+import {
+  decideProvenanceEvent,
+  isPendingEntityId,
+  previousHashOf,
+} from "./provenance-event.logic";
+import {
+  appendProvenanceEvent,
+  type NewProvenanceEvent,
+} from "./provenance-events";
 import { v4 as uuidv4 } from "uuid";
 
 type Db = SafeDatabase<typeof schema>;
@@ -150,6 +159,7 @@ export async function reconcileProvider(
         `Reconciler: error reconciling ${entityKey} from ${file.repository}/${file.filePath}: ${error}`,
       );
       await upsertProvenance({
+        logger,
         db,
         providerId,
         entity,
@@ -335,6 +345,7 @@ async function reconcileEntity(params: {
 
   // Update provenance
   await upsertProvenance({
+    logger,
     db,
     providerId,
     entity,
@@ -407,6 +418,7 @@ async function detectOrphans(params: {
           }
         }
 
+        await recordDeletion({ db, provenance: prov, logger });
         await db
           .delete(schema.provenance)
           .where(eq(schema.provenance.id, prov.id));
@@ -444,8 +456,10 @@ async function upsertProvenance(params: {
   errorMessage?: string;
   /** Warnings about unresolved secret templates in non-secret fields. */
   warnings?: string[];
+  logger?: Pick<Logger, "warn">;
 }): Promise<void> {
   const {
+    logger,
     db,
     providerId,
     entity,
@@ -457,6 +471,8 @@ async function upsertProvenance(params: {
     errorMessage,
     warnings,
   } = params;
+  // The sync-history event decided inside the upsert, appended after it.
+  let pendingEvent: NewProvenanceEvent | undefined;
   // Pure-db select + upsert (no plugin/secret RPC between them): one scoped
   // transaction pays a single SET LOCAL search_path for the pair.
   await withScopedTransaction(db, async (tx) => {
@@ -470,7 +486,64 @@ async function upsertProvenance(params: {
         ),
       );
 
-    if (existing[0]) {
+    const previous = existing[0];
+    const recordEvent = async (args: {
+      provenanceId: string;
+      resolvedEntityId: string;
+    }) => {
+      const outcome = decideProvenanceEvent({
+        previous: previous
+          ? {
+              hash: previous.lastSyncHash,
+              status: previous.status,
+              errorMessage: previous.errorMessage,
+              entityId: previous.entityId,
+            }
+          : undefined,
+        next:
+          status === "synced"
+            ? {
+                status,
+                hash: contentHash,
+                entityId: args.resolvedEntityId,
+              }
+            : {
+                status,
+                hash: contentHash,
+                errorMessage: errorMessage ?? "",
+                entityId: args.resolvedEntityId,
+              },
+      });
+      if (!outcome) return;
+      pendingEvent = {
+          provenanceId: args.provenanceId,
+          kind: entity.kind,
+          entityId: args.resolvedEntityId,
+          entityName: entity.metadata.name,
+          providerId,
+          repository: file.repository,
+          filePath: file.filePath,
+          hash: contentHash,
+          previousHash: previousHashOf(
+            previous
+              ? {
+                  hash: previous.lastSyncHash,
+                  status: previous.status,
+                  errorMessage: previous.errorMessage,
+                  entityId: previous.entityId,
+                }
+              : undefined,
+          ),
+          outcome,
+          errorMessage: outcome === "failed" ? (errorMessage ?? null) : null,
+      };
+    };
+
+    if (previous) {
+      await recordEvent({
+        provenanceId: previous.id,
+        resolvedEntityId: entityId ?? previous.entityId,
+      });
       await tx
         .update(schema.provenance)
         .set({
@@ -485,7 +558,7 @@ async function upsertProvenance(params: {
           filePath: file.filePath,
           lastSyncedAt: new Date(),
         })
-        .where(eq(schema.provenance.id, existing[0].id));
+        .where(eq(schema.provenance.id, previous.id));
       return;
     }
 
@@ -494,8 +567,9 @@ async function upsertProvenance(params: {
     // We use a "pending-" prefix so the orphan detector knows not to call the delete reconciler.
     const resolvedEntityId = entityId ?? `pending-${uuidv4()}`;
 
+    const provenanceId = uuidv4();
     await tx.insert(schema.provenance).values({
-      id: uuidv4(),
+      id: provenanceId,
       apiVersion: entity.apiVersion,
       kind: entity.kind,
       entityName: entity.metadata.name,
@@ -509,7 +583,34 @@ async function upsertProvenance(params: {
       errorMessage: errorMessage ?? null,
       warnings: warnings ?? [],
     });
+    await recordEvent({ provenanceId, resolvedEntityId });
   });
+  if (pendingEvent) {
+    await appendEventBestEffort({ db, event: pendingEvent, logger });
+  }
+}
+
+/**
+ * Append a sync-history event OUTSIDE the provenance transaction and never let
+ * it fail the sync: the history is informational, the provenance row is the
+ * source of truth.
+ */
+async function appendEventBestEffort({
+  db,
+  event,
+  logger,
+}: {
+  db: Db;
+  event: NewProvenanceEvent;
+  logger?: Pick<Logger, "warn">;
+}): Promise<void> {
+  try {
+    await appendProvenanceEvent({ db, event });
+  } catch (error) {
+    logger?.warn(
+      `Reconciler: failed to record sync history for ${event.kind}/${event.entityName}: ${error}`,
+    );
+  }
 }
 
 async function updateProviderSyncStatus(params: {
@@ -527,4 +628,38 @@ async function updateProviderSyncStatus(params: {
       updatedAt: new Date(),
     })
     .where(eq(schema.providers.id, providerId));
+}
+
+/**
+ * Record that a managed entity was deleted because its source disappeared
+ * (auto policy, or a confirmed orphan deletion). Placeholder (`pending-`)
+ * entities never existed, so they get no event.
+ */
+export async function recordDeletion({
+  db,
+  provenance,
+  logger,
+}: {
+  db: Db;
+  provenance: typeof schema.provenance.$inferSelect;
+  logger?: Pick<Logger, "warn">;
+}): Promise<void> {
+  if (isPendingEntityId(provenance.entityId)) return;
+  await appendEventBestEffort({
+    db,
+    logger,
+    event: {
+      provenanceId: provenance.id,
+      kind: provenance.kind,
+      entityId: provenance.entityId,
+      entityName: provenance.entityName,
+      providerId: provenance.providerId,
+      repository: provenance.repository,
+      filePath: provenance.filePath,
+      hash: "",
+      previousHash: provenance.lastSyncHash === "" ? null : provenance.lastSyncHash,
+      outcome: "deleted",
+      errorMessage: null,
+    },
+  });
 }

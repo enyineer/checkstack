@@ -1,0 +1,154 @@
+import {
+  resolveRoute,
+  statusKindOrUndefined,
+  type InferClient,
+} from "@checkstack/common";
+import type {
+  SystemActivityItem,
+  SystemStatusPageComponent,
+} from "@checkstack/catalog-common";
+import type { StatusPageApi } from "@checkstack/status-page-common";
+import {
+  automationRoutes,
+  runStatusToKind,
+  type AutomationApi,
+} from "@checkstack/automation-common";
+import type { GitOpsApi, ProvenanceEvent } from "@checkstack/gitops-common";
+import type { SystemHubResult } from "./extension-point";
+
+/**
+ * Platform data the hub reads ITSELF (domain -> platform is the allowed
+ * direction): status pages, automation runs and GitOps sync history. Every
+ * call goes through a client bound to the CALLER (see `router.ts`), so the
+ * platform's own authorization applies; an access-denied error becomes an
+ * inaccessible source in `runSource`.
+ */
+
+/** Source ids of the platform sources (stable, shown in `coverage`). */
+export const PLATFORM_SOURCE_IDS = {
+  statusPages: "status-page",
+  automations: "automation",
+  gitops: "gitops",
+} as const;
+
+/** The GitOps kind catalog registers for systems. */
+export const GITOPS_SYSTEM_KIND = "System";
+
+type StatusPageClient = Pick<InferClient<typeof StatusPageApi>, "listSystemReferences">;
+type AutomationClient = Pick<InferClient<typeof AutomationApi>, "listRunsForSystem">;
+type GitOpsClient = Pick<InferClient<typeof GitOpsApi>, "listProvenanceEvents">;
+
+/** The status page components showing the system. */
+export async function readStatusPageComponents({
+  client,
+  systemId,
+}: {
+  client: StatusPageClient;
+  systemId: string;
+}): Promise<SystemHubResult<SystemStatusPageComponent[]>> {
+  const { pages } = await client.listSystemReferences({ systemId });
+  return {
+    accessible: true,
+    value: pages.flatMap((page) =>
+      page.components.map((component) => ({
+        statusPageId: page.id,
+        statusPageName: page.name,
+        label: component.label,
+        published: page.published,
+      })),
+    ),
+  };
+}
+
+/** Automation runs for the system, as activity entries. */
+export async function readAutomationActivity({
+  client,
+  systemId,
+  before,
+  limit,
+}: {
+  client: AutomationClient;
+  systemId: string;
+  before: Date;
+  limit: number;
+}): Promise<SystemHubResult<SystemActivityItem[]>> {
+  const { automations } = await client.listRunsForSystem({
+    systemId,
+    before,
+    limit,
+  });
+  const items: SystemActivityItem[] = automations.flatMap((automation) =>
+    automation.runs.map((run) => ({
+      id: `${PLATFORM_SOURCE_IDS.automations}:${run.id}`,
+      sourceId: PLATFORM_SOURCE_IDS.automations,
+      kind: "automation-run" as const,
+      at: run.startedAt,
+      title:
+        run.status === "failed" && run.errorMessage
+          ? `${automation.name} failed · ${run.errorMessage}`.slice(0, 200)
+          : `${automation.name} ${run.status}`,
+      status:
+        statusKindOrUndefined(runStatusToKind({ status: run.status })) ?? null,
+      actor: automation.name,
+      href: resolveRoute(automationRoutes.routes.runDetail, {
+        automationId: automation.id,
+        runId: run.id,
+      }),
+    })),
+  );
+  return { accessible: true, value: items };
+}
+
+/** One-line title of a GitOps sync event. */
+export function gitopsEventTitle(event: ProvenanceEvent): string {
+  const source = `${event.repository}/${event.filePath}`;
+  const hash = event.hash ? ` @${event.hash.slice(0, 7)}` : "";
+  switch (event.outcome) {
+    case "created": {
+      return `Created from ${source}${hash}`;
+    }
+    case "updated": {
+      return `Synced from ${source}${hash}`;
+    }
+    case "deleted": {
+      return `Deleted: removed from ${source}`;
+    }
+    case "failed": {
+      const reason = event.errorMessage ? ` · ${event.errorMessage}` : "";
+      return `Sync failed from ${source}${reason}`.slice(0, 200);
+    }
+  }
+}
+
+/** GitOps sync history of the system itself, as activity entries. */
+export async function readGitopsActivity({
+  client,
+  systemId,
+  before,
+  limit,
+}: {
+  client: GitOpsClient;
+  systemId: string;
+  before: Date;
+  limit: number;
+}): Promise<SystemHubResult<SystemActivityItem[]>> {
+  const { events } = await client.listProvenanceEvents({
+    kind: GITOPS_SYSTEM_KIND,
+    entityIds: [systemId],
+    before,
+    limit,
+  });
+  return {
+    accessible: true,
+    value: events.map((event) => ({
+      id: `${PLATFORM_SOURCE_IDS.gitops}:${event.id}`,
+      sourceId: PLATFORM_SOURCE_IDS.gitops,
+      kind: "gitops-sync" as const,
+      at: event.at,
+      title: gitopsEventTitle(event),
+      status: event.outcome === "failed" ? "degraded" : null,
+      actor: "GitOps",
+      href: null,
+    })),
+  };
+}

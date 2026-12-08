@@ -9,6 +9,8 @@ export * from "./slots";
 export * from "./plugin-metadata";
 export * from "./notifications";
 export * from "./signals";
+export * from "./system-situation";
+export * from "./system-tabs";
 export { catalogRoutes } from "./routes";
 export { assertCatalogResourcesReadable } from "./access-check";
 export {

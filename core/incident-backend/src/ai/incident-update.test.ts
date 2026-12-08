@@ -11,6 +11,8 @@ const principal: AuthUser = {
 
 const existing: IncidentDetail = {
   id: "inc1",
+  number: 1,
+  reference: "INC-1",
   title: "Old title",
   description: "old desc",
   status: "investigating",

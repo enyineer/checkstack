@@ -277,3 +277,32 @@ export const PublishedStatusPageSchema = z.object({
   generatedAt: z.string(),
 });
 export type PublishedStatusPage = z.infer<typeof PublishedStatusPageSchema>;
+
+/**
+ * Status pages that show one catalog system, with the label each shows it
+ * under. Backs the system hub's "Affected downstream" (status page components).
+ */
+export const StatusPageSystemReferencesSchema = z.object({
+  pages: z.array(
+    z.object({
+      /** Status page id. */
+      id: z.string(),
+      name: z.string(),
+      slug: z.string(),
+      /** Whether the page is published (publicly reachable). */
+      published: z.boolean(),
+      /** The page's components that show the system. */
+      components: z.array(
+        z.object({
+          /** Widget type id, e.g. `healthcheck.system-status`. */
+          widgetType: z.string(),
+          /** The public label the component shows for the system. */
+          label: z.string(),
+        }),
+      ),
+    }),
+  ),
+});
+export type StatusPageSystemReferences = z.infer<
+  typeof StatusPageSystemReferencesSchema
+>;

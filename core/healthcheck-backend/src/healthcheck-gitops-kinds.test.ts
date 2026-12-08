@@ -26,8 +26,15 @@ import { Versioned } from "@checkstack/backend-api";
 // (schedule-reconciler.test.ts); here we feed it EMPTY db/catalog/queue stubs so
 // it is a safe no-op and these tests can focus on the association logic.
 // (A `mock.module` would leak process-wide and break schedule-reconciler.test.)
+/** Change-log rows the kinds append (see config-change-log.ts). */
+const changeLogInserts: Array<Record<string, unknown>> = [];
 function emptyReconcileDbStub() {
   return {
+    insert: () => ({
+      values: async (values: Record<string, unknown>) => {
+        changeLogInserts.push(values);
+      },
+    }),
     select: () => ({
       from: () => ({
         innerJoin: () => ({ where: () => Promise.resolve([]) }),
@@ -94,6 +101,10 @@ function createMockService() {
       configs.push(config);
       return config as unknown as HealthCheckConfiguration;
     }),
+    redactConfiguration: (config: HealthCheckConfiguration) => ({
+      ...config,
+      config: { ...config.config },
+    }),
     updateConfiguration: mock(
       async (id: string, data: UpdateHealthCheckConfiguration) => {
         const config = configs.find((c) => c.id === id);
@@ -152,7 +163,10 @@ function createMockService() {
     }),
     getConfiguration: mock(async (id: string) => {
       const config = configs.find((c) => c.id === id);
-      return config as unknown as HealthCheckConfiguration | undefined;
+      // A snapshot, like a real DB read (the update mutates in place).
+      return (config ? { ...config, config: { ...config.config } } : undefined) as unknown as
+        | HealthCheckConfiguration
+        | undefined;
     }),
   };
 }
@@ -370,6 +384,15 @@ describe("Healthcheck GitOps Kind: Healthcheck", () => {
     expect(mockService.updateConfiguration).toHaveBeenCalledTimes(1);
     expect(mockService.createConfiguration).not.toHaveBeenCalled();
     expect(mockService.configs[0].name).toBe("Updated Check");
+    // A real change is logged as a GitOps update, with the secret masked.
+    const logged = changeLogInserts.at(-1);
+    expect(logged).toMatchObject({
+      configurationId: "hc-existing",
+      action: "updated",
+      source: "gitops",
+      actor: "GitOps",
+    });
+    expect(JSON.stringify(logged)).not.toContain("new-secret");
   });
 
   it("deletes a configuration by entityId", async () => {

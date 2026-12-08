@@ -228,6 +228,8 @@ Raw check results add up quickly. Checkstack aggregates them on a tiered schedul
 | Hourly aggregates | 30 days |
 | Daily aggregates | 365 days |
 
+Configuration changes are kept separately: every create, edit, pause, resume, delete, assign and unassign of a health check is recorded with who made it (a user, an API application or `GitOps`) and, for edits, which fields changed. Secret values are never recorded. These entries appear in a system's recent changes and are kept for 90 days.
+
 The retention pipeline runs in the background and is configurable per health-check assignment. See [Retention and limits](/checkstack/user-guide/reference/) (full reference) and the [data management developer doc](/checkstack/developer-guide/backend/healthchecks/data-management/) for the internals.
 
 ## Script health checks

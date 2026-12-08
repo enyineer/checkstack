@@ -34,6 +34,12 @@ import {
   canReadGroup,
   scopeGroupsForCaller,
 } from "./group-visibility";
+import {
+  createSystemHubService,
+  type SystemHubPlatformClients,
+  type SystemHubService,
+} from "./system-hub/hub-service";
+import { resolveSystemEnvironmentNames } from "./system-hub/environment-names";
 
 /**
  * Creates the catalog router using contract-based implementation.
@@ -64,7 +70,32 @@ export interface CatalogRouterDeps {
   /** Resolvers for the reactive catalog entities (§10.4). Undefined in tests. */
   getSystemEntity?: () => EntityHandle<CatalogSystemState> | undefined;
   getGroupEntity?: () => EntityHandle<CatalogGroupState> | undefined;
+  /**
+   * System hub fan-out (situation + activity). Optional so existing tests can
+   * omit it; without it the hub reads return only catalog's own facts.
+   */
+  systemHub?: SystemHubService;
+  /** Platform clients bound to the CALLER (see `system-hub/caller-clients`). */
+  platformClientsFor?: (
+    context: Pick<RpcContext, "user" | "requestHeaders">,
+  ) => SystemHubPlatformClients;
 }
+
+/** Platform clients for tests / a missing wiring: every read is "failed". */
+const unavailablePlatformClients: SystemHubPlatformClients = {
+  statusPages: {
+    listSystemReferences: () =>
+      Promise.reject(new Error("status pages unavailable")),
+  },
+  automations: {
+    listRunsForSystem: () =>
+      Promise.reject(new Error("automation runs unavailable")),
+  },
+  gitops: {
+    listProvenanceEvents: () =>
+      Promise.reject(new Error("gitops history unavailable")),
+  },
+};
 
 export const createCatalogRouter = ({
   database,
@@ -77,8 +108,18 @@ export const createCatalogRouter = ({
   signalService,
   getSystemEntity,
   getGroupEntity,
+  systemHub,
+  platformClientsFor,
 }: CatalogRouterDeps) => {
   const entityService = new EntityService(database);
+  const hub =
+    systemHub ??
+    createSystemHubService({
+      listContributors: () => [],
+      resolveEnvironmentNames: (systemId) =>
+        resolveSystemEnvironmentNames({ entityService, systemId }),
+    });
+  const clientsFor = platformClientsFor ?? (() => unavailablePlatformClients);
 
   /**
    * Fire the `catalog.changed` signal so every client's `[[catalog]]` cache
@@ -248,6 +289,45 @@ export const createCatalogRouter = ({
       }
       return system;
     }),
+  );
+
+  /** NOT_FOUND for an unknown system (a global reader passes `idParam`). */
+  const assertSystemExists = async (systemId: string) => {
+    const system = await cache.wrapSystem(systemId, async () =>
+      entityService.getSystem(systemId),
+    );
+    if (!system) {
+      throw new ORPCError("NOT_FOUND", {
+        message: `System ${systemId} not found`,
+      });
+    }
+  };
+
+  const getSystemSituation = os.getSystemSituation.handler(
+    async ({ input, context }) => {
+      await assertSystemExists(input.systemId);
+      return hub.readSituation({
+        systemId: input.systemId,
+        environmentId: input.environmentId ?? null,
+        user: context.user,
+        auth: context.auth,
+        clients: clientsFor(context),
+      });
+    },
+  );
+
+  const getSystemActivity = os.getSystemActivity.handler(
+    async ({ input, context }) => {
+      await assertSystemExists(input.systemId);
+      return hub.readActivity({
+        systemId: input.systemId,
+        limit: input.limit,
+        before: input.before,
+        user: context.user,
+        auth: context.auth,
+        clients: clientsFor(context),
+      });
+    },
   );
 
   const getGroups = os.getGroups.handler(async ({ input, context }) => {
@@ -1013,6 +1093,8 @@ export const createCatalogRouter = ({
     getEntities,
     getSystems,
     getSystem,
+    getSystemSituation,
+    getSystemActivity,
     getGroups,
     getSystemGroups,
     createSystem,

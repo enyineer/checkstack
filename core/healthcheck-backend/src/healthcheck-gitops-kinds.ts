@@ -31,12 +31,37 @@ import type { InferClient } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type * as schema from "./schema";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
+import {
+  buildConfigDiff,
+  recordConfigChange,
+  type ConfigChangeRecord,
+} from "./config-change-log";
 
 /**
  * Lazy accessor functions — populated during init(), consumed during reconcile.
  * Safe because reconcile only runs during sync (afterPluginsReady), by which
  * point init() has completed.
  */
+/** Append a GitOps-sourced change-log row (best-effort, see config-change-log). */
+async function logGitOpsChange({
+  deps,
+  record,
+  logger,
+}: {
+  deps: HealthcheckGitOpsKindsDeps;
+  record: Omit<ConfigChangeRecord, "source" | "actor">;
+  logger: ReconcileContext["logger"];
+}): Promise<void> {
+  await recordConfigChange({
+    db: deps.getDb(),
+    record: { ...record, source: "gitops", actor: "GitOps" },
+    onError: (error) =>
+      logger.warn(
+        `GitOps: failed to record health check change log for ${record.configurationId}: ${String(error)}`,
+      ),
+  });
+}
+
 interface HealthcheckGitOpsKindsDeps {
   createService: () => HealthCheckService;
   getHealthCheckRegistry: () => HealthCheckRegistry;
@@ -255,7 +280,8 @@ export function buildHealthcheckKind(
       const displayName = entity.metadata.title ?? entity.metadata.name;
 
       if (existingEntityId && !existingEntityId.startsWith("pending-")) {
-        await service.updateConfiguration(
+        const before = await service.getConfiguration(existingEntityId);
+        const updated = await service.updateConfiguration(
           existingEntityId,
           {
             name: displayName,
@@ -274,6 +300,26 @@ export function buildHealthcheckKind(
           // silently restored from the stored row (keep-existing is UI-only).
           { mergeSecrets: false },
         );
+        // Every sync re-applies the YAML: log only a REAL change (diffed on the
+        // redacted shapes, so no secret value enters the log).
+        if (before && updated) {
+          const changes = buildConfigDiff({
+            before: service.redactConfiguration(before),
+            after: service.redactConfiguration(updated),
+          });
+          if (changes.length > 0) {
+            await logGitOpsChange({
+              deps,
+              logger: context.logger,
+              record: {
+                configurationId: existingEntityId,
+                configurationName: updated.name,
+                action: "updated",
+                changes,
+              },
+            });
+          }
+        }
         // A config change (thresholds, assertions, interval) can move the
         // derived status of every system this check is assigned to. Match the
         // router's `updateConfiguration` handler: drop every system's cached
@@ -297,6 +343,15 @@ export function buildHealthcheckKind(
           assertions: c.assertions,
         })),
       });
+      await logGitOpsChange({
+        deps,
+        logger: context.logger,
+        record: {
+          configurationId: config.id,
+          configurationName: config.name,
+          action: "created",
+        },
+      });
       // A new configuration could be associated with any system; match the
       // router's `createConfiguration` handler and drop every cached status.
       await deps.getCache()?.invalidateAllSystems();
@@ -316,7 +371,19 @@ export function buildHealthcheckKind(
     }) => {
       if (!entityId) return;
       const service = deps.createService();
+      const existing = await service.getConfiguration(entityId);
       await service.deleteConfiguration(entityId);
+      if (existing) {
+        await logGitOpsChange({
+          deps,
+          logger: context.logger,
+          record: {
+            configurationId: entityId,
+            configurationName: existing.name,
+            action: "deleted",
+          },
+        });
+      }
       // Match the router's `deleteConfiguration` handler: drop every cached
       // status since the removed check could have affected any system's rollup.
       await deps.getCache()?.invalidateAllSystems();
@@ -357,6 +424,14 @@ export function buildSystemHealthcheckExtension(
 
       // entityId is injected directly from the base reconciler — no provenance lookup needed
       const systemEntityId = entityId;
+
+      // Assignments before this sync, so the change log records only real
+      // assign/unassign transitions (every sync re-applies the YAML).
+      const previousAssociations =
+        await service.getSystemConfigurations(systemEntityId);
+      const previouslyAssigned = new Set(
+        previousAssociations.map((association) => association.id),
+      );
 
       // Resolve each healthcheck ref → configurationId
       const desiredConfigIds = new Set<string>();
@@ -408,6 +483,18 @@ export function buildSystemHealthcheckExtension(
           includeLocal: entry.includeLocal,
           notificationPolicy,
         });
+        if (!previouslyAssigned.has(configId)) {
+          await logGitOpsChange({
+            deps,
+            logger: context.logger,
+            record: {
+              configurationId: configId,
+              configurationName: entry.ref.name,
+              systemId: systemEntityId,
+              action: "assigned",
+            },
+          });
+        }
 
         // Reconcile this system's per-env recurring jobs so the new
         // association starts probing right away (system-scoped: add/update
@@ -431,6 +518,16 @@ export function buildSystemHealthcheckExtension(
       for (const existing of currentAssociations) {
         if (!desiredConfigIds.has(existing.id)) {
           await service.disassociateSystem(systemEntityId, existing.id);
+          await logGitOpsChange({
+            deps,
+            logger: context.logger,
+            record: {
+              configurationId: existing.id,
+              configurationName: existing.name,
+              systemId: systemEntityId,
+              action: "unassigned",
+            },
+          });
           context.logger.info(
             `GitOps: removed stale association ${existing.id} from System "${entity.metadata.name}"`,
           );

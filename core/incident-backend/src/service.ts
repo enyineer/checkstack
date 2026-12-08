@@ -1,4 +1,4 @@
-import { eq, and, inArray, ne, isNotNull, ilike, desc } from "drizzle-orm";
+import { eq, and, or, inArray, ne, isNotNull, ilike, desc } from "drizzle-orm";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import type {
   AdvisoryLockService,
@@ -12,6 +12,10 @@ import {
   incidentUpdates,
   incidentLinks,
 } from "./schema";
+import {
+  formatIncidentReference,
+  incidentNumberFromSearch,
+} from "@checkstack/incident-common";
 import type {
   IncidentWithSystems,
   IncidentDetail,
@@ -96,9 +100,18 @@ export class IncidentService {
         ? undefined
         : ne(incidents.status, "resolved");
     const queryTerm = filters?.query?.trim();
-    const titleFilter = queryTerm
+    // A reference ("INC-208") or bare number ("208") also matches the
+    // incident number, so people can find an incident by what they say.
+    const searchNumber = queryTerm
+      ? incidentNumberFromSearch(queryTerm)
+      : undefined;
+    const titleMatch = queryTerm
       ? ilike(incidents.title, `%${escapeLikePattern({ value: queryTerm })}%`)
       : undefined;
+    const titleFilter =
+      searchNumber === undefined
+        ? titleMatch
+        : or(titleMatch, eq(incidents.number, searchNumber));
     const limit = filters?.limit;
     const offset = filters?.offset;
 
@@ -152,6 +165,7 @@ export class IncidentService {
 
       return incidentRows.map((i) => ({
         ...i,
+        reference: formatIncidentReference({ number: i.number }),
         description: i.description ?? undefined,
         systemIds: systemsByIncident.get(i.id) ?? [],
       }));
@@ -213,6 +227,21 @@ export class IncidentService {
   }
 
   /**
+   * The incident id an `INC-<n>` number names (undefined when none). Lets
+   * `incident.get` accept a reference in place of the uuid.
+   */
+  async findIncidentIdByNumber(number: number): Promise<string | undefined> {
+    const [row] = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .select({ id: incidents.id })
+        .from(incidents)
+        .where(eq(incidents.number, number))
+        .limit(1),
+    );
+    return row?.id;
+  }
+
+  /**
    * Get single incident with full details
    */
   async getIncident(id: string): Promise<IncidentDetail | undefined> {
@@ -243,6 +272,7 @@ export class IncidentService {
 
       return {
         ...incident,
+        reference: formatIncidentReference({ number: incident.number }),
         description: incident.description ?? undefined,
         systemIds: systems.map((s) => s.systemId),
         updates: updates.map((u) => ({
@@ -379,6 +409,7 @@ export class IncidentService {
 
       return rows.map((i) => ({
         ...i,
+        reference: formatIncidentReference({ number: i.number }),
         description: i.description ?? undefined,
         systemIds: systemsByIncident.get(i.id) ?? [],
       }));
@@ -418,6 +449,7 @@ export class IncidentService {
         const systemIds = systemsByIncident.get(i.id) ?? [];
         const incident: IncidentWithSystems = {
           ...i,
+          reference: formatIncidentReference({ number: i.number }),
           description: i.description ?? undefined,
           systemIds,
         };

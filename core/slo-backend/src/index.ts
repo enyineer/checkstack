@@ -12,6 +12,7 @@ import {
   sloAccess,
   pluginMetadata,
   sloContract,
+  SloApi,
   sloRoutes,
   AchievementTypeSchema,
   sloObjectivesDataSourceSpec,
@@ -42,7 +43,9 @@ import {
 } from "@checkstack/incident-common";
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
+  systemHubExtensionPoint,
 } from "@checkstack/catalog-backend";
+import { createSloHubContributor } from "./system-hub";
 import {
   HEALTH_ENTITY_KIND,
   classifyHealthChange,
@@ -329,6 +332,19 @@ export default createBackendPlugin({
         // issues via the same shared deriver the frontend filler uses.
         triageIssuesExt.contribute(
           createSloTriageSource({ service, engine, notifier: triageNotifier }),
+          pluginMetadata,
+        );
+
+        // System hub: breaching / at-risk SLOs of one system, served by the
+        // SAME cached per-system read as `slo.getObjectivesForSystem` (a
+        // trusted self-call; the hub already enforced system readability,
+        // which is exactly that endpoint's parentScope gate).
+        const sloSelfClient = rpcClient.forPlugin(SloApi);
+        env.getExtensionPoint(systemHubExtensionPoint).contribute(
+          createSloHubContributor({
+            getObjectivesForSystem: (systemId) =>
+              sloSelfClient.getObjectivesForSystem({ systemId }),
+          }),
           pluginMetadata,
         );
 
