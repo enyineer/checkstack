@@ -1,15 +1,12 @@
-import type { StatusKind } from "@checkstack/common";
+import type { StatusKind, StatusOrNeutral } from "@checkstack/common";
 import type { DerivedState } from "@checkstack/dependency-common";
-import type { StatusTone } from "@checkstack/ui";
 
 /**
  * Pure, DOM-free display helpers for the dependency plugin.
  *
  * These translate a system's `DerivedState` (the worst upstream impact) into the
- * badge tone/label shown on the dashboard, and combine a node's own status with
- * its derived state for the dependency-graph node color. The `StatusTone` import
- * is type-only, so it is erased at runtime and this module stays free of any
- * `@checkstack/ui` runtime dependency.
+ * badge status/label shown on the dashboard, and combine a node's own status with
+ * its derived state for the dependency-graph node color.
  */
 
 /** Combined own-status + derived-state level for a dependency-graph node. */
@@ -60,19 +57,24 @@ export function nodeStatusKind({ status }: { status: NodeStatus }): StatusKind {
 }
 
 /**
- * Badge tone for a derived dependency state. `down` is an error, `degraded` a
- * warning, and the informational `info` state maps to the neutral `info` tone.
+ * Porcelain status for a derived dependency state. `down` and `degraded` map to
+ * the same kinds; the informational `info` state carries no status colour
+ * (`neutral`, word only).
  */
-export function getBadgeTone({ state }: { state: DerivedState }): StatusTone {
+export function getBadgeStatus({
+  state,
+}: {
+  state: DerivedState;
+}): StatusOrNeutral {
   switch (state) {
     case "down": {
-      return "error";
+      return "down";
     }
     case "degraded": {
-      return "warn";
+      return "degraded";
     }
     default: {
-      return "info";
+      return "neutral";
     }
   }
 }

@@ -120,15 +120,3 @@ export function presentIncidentHealthOverride(
     }
   }
 }
-
-/**
- * Returns the Tailwind background class for a card's left accent rule. Porcelain
- * has no coloured status stripes (status is carried by the severity pill's glyph
- * and word), so every severity gets the same neutral hairline. Kept as the one
- * place cards and rows ask for their accent.
- */
-export function getIncidentSeverityAccentClass(
-  _severity: IncidentSeverity,
-): string {
-  return "bg-border";
-}

@@ -1,9 +1,11 @@
 import React from "react";
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
+import {
+  SystemStateBadgesSlot,
+  systemBadgeOrderClass,
+} from "@checkstack/catalog-common";
 import { HealthCheckApi } from "../api";
-import { StatusIconChip } from "@checkstack/ui";
-import { Activity } from "lucide-react";
+import { StatusBadge } from "@checkstack/ui";
 import { useSystemBadgeDataOptional } from "@checkstack/dashboard-frontend";
 import { resolveHealthBadge } from "./systemHealthBadge.logic";
 
@@ -46,5 +48,12 @@ export const SystemHealthBadge: React.FC<Props> = ({ system }) => {
   });
   if (!badge) return <></>;
 
-  return <StatusIconChip tone={badge.tone} icon={Activity} label={badge.label} />;
+  return (
+    <StatusBadge
+      status={badge.status}
+      size="sm"
+      label={badge.label}
+      className={systemBadgeOrderClass({ status: badge.status })}
+    />
+  );
 };

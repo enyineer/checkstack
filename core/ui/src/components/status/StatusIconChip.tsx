@@ -40,7 +40,11 @@ export interface StatusIconChipProps {
 
 /**
  * A compact icon-only status chip with the full label revealed on
- * hover/focus (and via `aria-label`). This is the pre-Porcelain
+ * hover/focus (and via `aria-label`).
+ *
+ * @deprecated No in-repo consumers remain: the per-system state badge fillers
+ * render `StatusBadge` (glyph + word) driven by `StatusKind`. Kept only so
+ * third-party plugins keep compiling; it will be removed. This is the pre-Porcelain
  * `StatusBadge`, kept for the system state badge row
  * (`SystemStateBadgesSlot`) until those fillers move to `CountPill` /
  * `StatusGlyph`. For a status with a visible word, use `StatusBadge`.
