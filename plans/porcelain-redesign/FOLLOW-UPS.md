@@ -398,3 +398,10 @@ Other notes from the sweep:
 - `/gitops/secrets` goes to `/settings/secrets?usedBy=gitops` (the GitOps secrets tab was folded into Secrets).
 - The `CardTitle` layouts in the auth settings tabs and in the queue and cache tabs were not restructured; only their labels changed.
 - `check:ai-surface` now validates the `aiTools` names in settings descriptors.
+
+### Signals (70e30f5d9)
+- Resolved: the linked-pattern panel, tab counts, lazy filter options, grouped severity reads, and the Porcelain stream detail and settings pages. Logstream storage and service IT tests pass against Postgres 16 (43/43).
+- The linked panel has no incident entry and no "Alert when this pattern appears" action (that needs an alert-creation flow; dependency direction rules out incident). It shows only when the selected pattern is in the loaded top 10.
+- Tab counts count streams, not lines or traces, so they ignore the time range. Real counts need a per-kind count endpoint.
+- `createLogMultiStreamReads` now takes `storage` (BREAKING for test doubles).
+- Not checked in a browser: the panel layout on narrow screens, the count pills, filter chips, the stream page breadcrumbs, and the settings sections. Compare the hour-grain chart against the old output on a populated database.
