@@ -162,7 +162,7 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
       </Card>
 
       {/* Info Card */}
-      <Card className="bg-surface border-border/70 rounded-[var(--d-card-r)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04)]">
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Info className="h-5 w-5" />

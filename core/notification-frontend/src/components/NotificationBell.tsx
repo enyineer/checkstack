@@ -17,6 +17,7 @@ import {
   useIsMobile,
   usePerformance,
   cn,
+  StatusGlyph,
 } from "@checkstack/ui";
 import { useApi, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
@@ -27,6 +28,7 @@ import {
 import { NotificationSubjects } from "./NotificationSubjects";
 import { groupByCollapseKey, type CollapsedNotification } from "./collapse";
 import { CollapsedGroupTimeline } from "./CollapsedGroupTimeline";
+import { presentImportance } from "./notificationDisplay.logic";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 
@@ -113,9 +115,6 @@ export const NotificationBell = () => {
       />
       {unreadCount > 0 && (
         <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center">
-          {!isLowPower && (
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive opacity-75" />
-          )}
           <Badge
             variant="destructive"
             className="relative h-5 min-w-[20px] flex items-center justify-center p-0 text-xs font-bold"
@@ -145,27 +144,26 @@ export const NotificationBell = () => {
   const renderItem = (group: CollapsedNotification): ReactNode => {
     const notification = group.representative;
     const isExpanded = expandedGroups.has(group.key);
+    const importance = presentImportance({
+      importance: notification.importance,
+    });
     return (
       <div
         key={group.key}
-        className={`flex flex-col items-start gap-1 px-3 py-2 hover:bg-accent transition-colors ${
-          notification.importance === "critical"
-            ? "border-l-2 border-l-destructive"
-            : notification.importance === "warning"
-              ? "border-l-2 border-l-warning"
-              : ""
-        }`}
+        className={cn(
+          "flex flex-col items-start gap-1 px-3 py-2 hover:bg-accent",
+          !isLowPower && "transition-colors",
+        )}
       >
         <div className="flex items-center gap-2 w-full">
-          <div
-            className={`font-medium text-sm flex-1 truncate ${
-              notification.importance === "critical"
-                ? "text-destructive"
-                : notification.importance === "warning"
-                  ? "text-warning"
-                  : "text-foreground"
-            }`}
-          >
+          {importance.status !== "neutral" && (
+            <StatusGlyph
+              status={importance.status}
+              size={8}
+              label={importance.label}
+            />
+          )}
+          <div className="font-medium text-sm flex-1 truncate text-foreground">
             {notification.title}
           </div>
           {group.collapsed && (

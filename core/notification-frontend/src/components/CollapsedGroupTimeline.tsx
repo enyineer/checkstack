@@ -28,7 +28,7 @@ export function CollapsedGroupTimeline({
 
   return (
     <div
-      className={`mt-2 border-l-2 border-border pl-3 space-y-2 ${sizeClass}`}
+      className={`mt-2 border-t border-border pt-2 space-y-2 ${sizeClass}`}
     >
       {older.map((n) => (
         <div key={n.id} className="flex flex-col gap-0.5">

@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import {
   SettingsPageLayout,
+  SettingsSection,
   EmptyState,
   LoadingSpinner,
 } from "@checkstack/ui";
@@ -51,38 +52,44 @@ export const IntegrationsLandingPage = () => {
       title="Integrations"
       description="Manage site-wide connections for your integration providers"
     >
-      <div className="grid gap-[var(--d-gap)] sm:grid-cols-2 lg:grid-cols-3">
-        {providers.map((provider) => {
-          const card = (
-            <ProviderCard
-              icon={provider.icon}
-              displayName={provider.displayName}
-              description={provider.description}
-              actionable={provider.hasConnectionSchema}
-            />
-          );
-
-          if (!provider.hasConnectionSchema) {
-            return (
-              <div key={provider.qualifiedId} className="h-full">
-                {card}
-              </div>
+      <SettingsSection
+        id="providers"
+        title="Providers"
+        description="Integration providers installed on this instance. Open a configurable provider to manage its connections."
+      >
+        <div className="grid gap-[var(--d-gap)] sm:grid-cols-2 lg:grid-cols-3">
+          {providers.map((provider) => {
+            const card = (
+              <ProviderCard
+                icon={provider.icon}
+                displayName={provider.displayName}
+                description={provider.description}
+                actionable={provider.hasConnectionSchema}
+              />
             );
-          }
 
-          return (
-            <Link
-              key={provider.qualifiedId}
-              className="group block h-full no-underline"
-              to={resolveRoute(integrationRoutes.routes.connections, {
-                providerId: provider.qualifiedId,
-              })}
-            >
-              {card}
-            </Link>
-          );
-        })}
-      </div>
+            if (!provider.hasConnectionSchema) {
+              return (
+                <div key={provider.qualifiedId} className="h-full">
+                  {card}
+                </div>
+              );
+            }
+
+            return (
+              <Link
+                key={provider.qualifiedId}
+                className="group block h-full no-underline"
+                to={resolveRoute(integrationRoutes.routes.connections, {
+                  providerId: provider.qualifiedId,
+                })}
+              >
+                {card}
+              </Link>
+            );
+          })}
+        </div>
+      </SettingsSection>
     </SettingsPageLayout>
   );
 };

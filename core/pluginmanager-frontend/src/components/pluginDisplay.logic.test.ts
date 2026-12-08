@@ -1,32 +1,20 @@
 import { describe, expect, it } from "bun:test";
 import {
-  PLUGIN_TONE_STYLES,
   presentPluginSource,
   presentPluginStatus,
 } from "./pluginDisplay.logic";
 
 describe("presentPluginStatus", () => {
-  it("classifies runtime-installed plugins as ok with the 'runtime' label", () => {
+  it("labels runtime-installed plugins 'runtime'", () => {
     expect(presentPluginStatus({ isUninstallable: true })).toEqual({
-      tone: "ok",
       label: "runtime",
     });
   });
 
-  it("classifies bundled core plugins as unknown with the 'core' label", () => {
+  it("labels bundled core plugins 'core'", () => {
     expect(presentPluginStatus({ isUninstallable: false })).toEqual({
-      tone: "unknown",
       label: "core",
     });
-  });
-
-  it("maps every tone to a defined class set", () => {
-    const hue = { ok: "status-up", warn: "status-degraded", down: "status-down", unknown: "status-nodata", info: "muted-foreground" } as const;
-    for (const tone of ["ok", "unknown"] as const) {
-      expect(PLUGIN_TONE_STYLES[tone].pill).toContain(hue[tone]);
-      expect(PLUGIN_TONE_STYLES[tone].dot).toContain(hue[tone]);
-      expect(PLUGIN_TONE_STYLES[tone].accent).toBe("bg-border");
-    }
   });
 });
 

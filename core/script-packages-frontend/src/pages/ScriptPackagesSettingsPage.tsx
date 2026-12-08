@@ -5,8 +5,6 @@ import {
   Download,
   RefreshCw,
   Recycle,
-  ShieldCheck,
-  ShieldAlert,
 } from "lucide-react";
 import {
   usePluginClient,
@@ -20,6 +18,7 @@ import {
   scriptPackagesAccess,
   PackageVersionSchema,
   SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL,
+  auditSeverityToKind,
 } from "@checkstack/script-packages-common";
 import { PackageNameCombobox } from "../components/PackageNameCombobox";
 import { PackageVersionCombobox } from "../components/PackageVersionCombobox";
@@ -27,15 +26,12 @@ import {
   applyLatestDistTag,
   versionFromHit,
 } from "../components/version-autofill";
-import { StatusPill } from "../components/StatusPill";
 import { SummaryPanel } from "../components/SummaryPanel";
 import { SurfaceList, SurfaceListRow } from "../components/SurfaceList";
 import {
   SettingsPageLayout,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
+  SettingsSection,
+  StatusBadge,
   Button,
   Input,
   Label,
@@ -63,11 +59,9 @@ import {
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
-  auditPostureTone,
-  installStatusTone,
-  satelliteStatusTone,
-  severityTone,
-  toneStyles,
+  auditPostureKind,
+  installStatusKind,
+  satelliteSyncKind,
 } from "./status-display";
 
 /**
@@ -330,7 +324,7 @@ const SettingsContent: React.FC = () => {
   const audit = auditQuery.data;
   const auditAdvisories = audit?.advisories ?? [];
   const auditState = audit?.state;
-  const auditTone = auditPostureTone({
+  const auditStatus = auditPostureKind({
     total: auditAdvisories.length,
     counts: auditState?.counts,
   });
@@ -352,19 +346,20 @@ const SettingsContent: React.FC = () => {
 
       {/* Install state */}
       <SummaryPanel
-        tone={installStatusTone(installState?.status)}
+        id="install"
+        status={overWarn ? "degraded" : "neutral"}
         title="Install state"
         hero={
           installState?.totalSizeBytes === undefined
             ? "—"
             : formatBytes(installState.totalSizeBytes)
         }
-        heroToneClass={overWarn ? "text-status-warn" : undefined}
         caption="installed size"
         trailing={
           <>
-            <StatusPill
-              tone={installStatusTone(installState?.status)}
+            <StatusBadge
+              size="sm"
+              status={installStatusKind(installState?.status)}
               label={installState?.status ?? "unknown"}
             />
             <Button
@@ -387,7 +382,7 @@ const SettingsContent: React.FC = () => {
         {(installState?.errorMessage || (overWarn && sizeCap)) && (
           <div className="space-y-1">
             {installState?.errorMessage && (
-              <p className="text-xs text-status-down">
+              <p className="text-xs text-status-down-text">
                 {installState.errorMessage}
               </p>
             )}
@@ -403,19 +398,10 @@ const SettingsContent: React.FC = () => {
 
       {/* Vulnerability audit */}
       <SummaryPanel
-        tone={auditTone}
-        icon={
-          auditAdvisories.length > 0 ? (
-            <ShieldAlert className="h-4 w-4 text-status-down" />
-          ) : (
-            <ShieldCheck className="h-4 w-4 text-status-ok" />
-          )
-        }
+        id="audit"
+        status={auditStatus}
         title="Vulnerability audit"
         hero={String(auditAdvisories.length)}
-        heroToneClass={
-          auditAdvisories.length === 0 ? toneStyles.ok.text : undefined
-        }
         caption={auditAdvisories.length === 0 ? "clean" : "open advisories"}
         trailing={
           <Button
@@ -445,20 +431,23 @@ const SettingsContent: React.FC = () => {
             {auditState && auditState.total > 0 && (
               <>
                 {auditState.counts.critical > 0 && (
-                  <StatusPill
-                    tone="down"
+                  <StatusBadge
+                    size="sm"
+                    status={auditSeverityToKind({ severity: "critical" })}
                     label={`${auditState.counts.critical} critical`}
                   />
                 )}
                 {auditState.counts.high > 0 && (
-                  <StatusPill
-                    tone="down"
+                  <StatusBadge
+                    size="sm"
+                    status={auditSeverityToKind({ severity: "high" })}
                     label={`${auditState.counts.high} high`}
                   />
                 )}
                 {auditState.counts.moderate > 0 && (
-                  <StatusPill
-                    tone="warn"
+                  <StatusBadge
+                    size="sm"
+                    status={auditSeverityToKind({ severity: "moderate" })}
                     label={`${auditState.counts.moderate} moderate`}
                   />
                 )}
@@ -477,7 +466,7 @@ const SettingsContent: React.FC = () => {
             below cover every severity.
           </p>
           {auditState?.errorMessage && (
-            <p className="text-xs text-status-down">
+            <p className="text-xs text-status-down-text">
               Last audit failed: {auditState.errorMessage}
             </p>
           )}
@@ -511,8 +500,9 @@ const SettingsContent: React.FC = () => {
                       )}
                     </span>
                   </span>
-                  <StatusPill
-                    tone={severityTone(a.severity)}
+                  <StatusBadge
+                    size="sm"
+                    status={auditSeverityToKind({ severity: a.severity })}
                     label={a.severity}
                   />
                 </SurfaceListRow>
@@ -523,11 +513,12 @@ const SettingsContent: React.FC = () => {
       </SummaryPanel>
 
       {/* Allowlist */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Allowed packages</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <SettingsSection
+        id="packages"
+        title="Allowed packages"
+        description="Pinned, lightweight pure-JS packages scripts may import. Disable a package to keep its pin without installing it."
+      >
+        <div className="space-y-4">
           <div className="flex items-end gap-2">
             <div className="flex-1">
               <Label htmlFor="pkg-name">Package</Label>
@@ -619,18 +610,19 @@ const SettingsContent: React.FC = () => {
               ))}
             </SurfaceList>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
       {/* Advanced configuration — collapsed by default so the common case
           (install state + allowlist above) stays the focus. Registry /
           storage are read-only summaries; the storage section also holds
           the rare, destructive migrate flow behind a confirmation modal. */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Advanced</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <SettingsSection
+        id="advanced"
+        title="Advanced"
+        description="Registry, storage backend, size caps, blob cleanup and satellite sync."
+      >
+        <div>
           <Accordion type="multiple" className="w-full">
             <AccordionItem value="registry" className="border-b">
               <AccordionTrigger className="text-sm hover:no-underline">
@@ -768,12 +760,12 @@ const SettingsContent: React.FC = () => {
 
                 {storage?.migrationStatus === "error" &&
                   storage.migrationError && (
-                    <p className="text-xs text-status-down">
+                    <p className="text-xs text-status-down-text">
                       Migration failed: {storage.migrationError}
                     </p>
                   )}
                 {storage?.migrationStatus === "completed" && (
-                  <p className="text-xs text-status-ok">
+                  <p className="text-xs text-status-up-text">
                     Migration complete. Active backend is now{" "}
                     {storage.activeBackend}.
                   </p>
@@ -931,8 +923,9 @@ const SettingsContent: React.FC = () => {
                         <span className="truncate font-mono text-sm">
                           {s.satelliteId}
                         </span>
-                        <StatusPill
-                          tone={satelliteStatusTone(s.status)}
+                        <StatusBadge
+                          size="sm"
+                          status={satelliteSyncKind(s.status)}
                           label={s.status}
                         />
                       </SurfaceListRow>
@@ -942,8 +935,8 @@ const SettingsContent: React.FC = () => {
               </AccordionItem>
             )}
           </Accordion>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
       </div>
 
       <ConfirmationModal

@@ -25,8 +25,8 @@ import {
   useToast,
   ConfirmationModal,
   SettingsPageLayout,
+  SettingsSection,
   toastError,
-  cn,
   formatRelativeTime,
 } from "@checkstack/ui";
 import { Plus, Satellite, Trash2, MapPin, KeyRound, Pencil } from "lucide-react";
@@ -95,13 +95,6 @@ const SatelliteListPageContent: React.FC = () => {
         const lock = getLock({ kind: "Satellite", entityId: sat.id });
         return (
           <div className="flex items-center gap-3">
-            <span
-              className={cn(
-                "h-8 w-1 shrink-0 rounded-full",
-                sat.status === "online" ? "bg-status-ok" : "bg-status-down",
-              )}
-              aria-hidden
-            />
             {lock.isLocked && lock.provenance && (
               <GitOpsSourceBadge provenance={lock.provenance} />
             )}
@@ -221,65 +214,75 @@ const SatelliteListPageContent: React.FC = () => {
         </Tip>
       }
     >
-      {satelliteList.length > 0 && (
-        <FleetSummaryStrip satellites={satelliteList} />
-      )}
-
-      <div>
-        {isLoading ? (
-          <div className="p-12 flex justify-center">
-            <LoadingSpinner />
+      <SettingsSection
+        id="satellites"
+        title="Fleet"
+        description="Registered agents with their connection status, region, version and capabilities."
+      >
+        {satelliteList.length > 0 && (
+          <div className="mb-4">
+            <FleetSummaryStrip satellites={satelliteList} />
           </div>
-        ) : satellitesQuery.isError ? (
-          <QueryErrorState
-            error={satellitesQuery.error}
-            onRetry={() => void satellitesQuery.refetch()}
-            resource="satellites"
-          />
-        ) : satelliteList.length === 0 ? (
-          <EmptyState
-            icon={<Satellite className="size-10" />}
-            title="No satellites yet"
-            description="A satellite is a small Checkstack agent you run somewhere else - another region, another VPC, a customer site - that executes health checks and reports results back to this server. You only need them if you want checks to run from a vantage point this server can't reach itself."
-            steps={[
-              "Create a satellite here to mint a registration token.",
-              "Deploy the satellite container or binary on the target machine using that token.",
-              "Once it's online, assign health checks to it on a per-check basis - TCP, HTTP, ping etc. all support satellite execution.",
-            ]}
-            actions={
-              canManage ? (
-                <Button onClick={() => setCreateOpen(true)}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create satellite
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : (
-          <DataTable
-            data={satelliteList}
-            columns={columns}
-            getRowId={(sat) => sat.id}
-            defaultSort={{ columnId: "name", direction: "asc" }}
-            searchPlaceholder="Search satellites..."
-            noResultsState={
-              <ListEmptyState
-                resource="satellites"
-                description="No satellites match the current search."
-              />
-            }
-            renderMobileCard={(sat) => (
-              <SatelliteMobileCard
-                satellite={sat}
-                lock={getLock({ kind: "Satellite", entityId: sat.id })}
-                onEdit={setEditTarget}
-                onRotate={setRotateTarget}
-                onDelete={setDeleteTarget}
-              />
-            )}
-          />
         )}
-      </div>
+
+        <div>
+          {isLoading ? (
+            <div className="p-12 flex justify-center">
+              <LoadingSpinner />
+            </div>
+          ) : satellitesQuery.isError ? (
+            <QueryErrorState
+              error={satellitesQuery.error}
+              onRetry={() => void satellitesQuery.refetch()}
+              resource="satellites"
+            />
+          ) : satelliteList.length === 0 ? (
+            <EmptyState
+              icon={<Satellite className="size-10" />}
+              title="No satellites yet"
+              description="A satellite is a small Checkstack agent you run somewhere else - another region, another VPC, a customer site - that executes health checks and reports results back to this server. You only need them if you want checks to run from a vantage point this server can't reach itself."
+              steps={[
+                "Create a satellite here to mint a registration token.",
+                "Deploy the satellite container or binary on the target machine using that token.",
+                "Once it's online, assign health checks to it on a per-check basis - TCP, HTTP, ping etc. all support satellite execution.",
+              ]}
+              actions={
+                canManage ? (
+                  <Button onClick={() => setCreateOpen(true)}>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Create satellite
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <DataTable
+              data={satelliteList}
+              columns={columns}
+              getRowId={(sat) => sat.id}
+              defaultSort={{ columnId: "name", direction: "asc" }}
+              searchPlaceholder="Search satellites..."
+              // Inside the opaque SettingsSection: no second panel surface.
+              surface={false}
+              noResultsState={
+                <ListEmptyState
+                  resource="satellites"
+                  description="No satellites match the current search."
+                />
+              }
+              renderMobileCard={(sat) => (
+                <SatelliteMobileCard
+                  satellite={sat}
+                  lock={getLock({ kind: "Satellite", entityId: sat.id })}
+                  onEdit={setEditTarget}
+                  onRotate={setRotateTarget}
+                  onDelete={setDeleteTarget}
+                />
+              )}
+            />
+          )}
+        </div>
+      </SettingsSection>
 
       <CreateSatelliteDialog
         open={createOpen}

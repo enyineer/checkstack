@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Puzzle, Trash2, Plus, History } from "lucide-react";
 import {
   SettingsPageLayout,
+  SettingsSection,
   Button,
   EmptyState,
   ListEmptyState,
@@ -16,7 +17,6 @@ import {
   useToast,
   toastError,
   toastSuccess,
-  cn,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -34,7 +34,6 @@ import {
 } from "@checkstack/pluginmanager-common";
 import { Tip } from "@checkstack/tips-frontend";
 import {
-  PLUGIN_TONE_STYLES,
   presentPluginSource,
   presentPluginStatus,
 } from "../components/pluginDisplay.logic";
@@ -195,88 +194,75 @@ const InstalledPluginsPageContent: React.FC = () => {
       actions={headerActions}
       allowed={view.allowed}
     >
-      <p className="mb-4 text-sm text-muted-foreground">
-        Plugins running on this Checkstack instance. Runtime-installed plugins
-        (npm, GitHub release, tarball upload) can be uninstalled from this page;
-        bundled platform plugins are read-only.
-      </p>
-
-      {plugins.length === 0 ? (
-        <EmptyState
-          icon={<Puzzle className="size-10" />}
-          title="No plugins discovered yet"
-          description="Almost everything in Checkstack is a plugin - health-check protocols, notification channels, integrations, even auth backends. New ones can be installed at runtime from npm, a GitHub release, or a tarball you upload."
-          steps={[
-            "Click “Install plugin” to add a runtime plugin (e.g. a custom notification channel).",
-            "Drop in a tarball, paste an npm package name, or point at a GitHub release.",
-            "Bundled platform plugins always show up here too - they're read-only and managed by the Checkstack release.",
-          ]}
-          actions={
-            <Button asChild>
-              <Link to={installPath}>
-                <Plus className="w-4 h-4 mr-2" />
-                Install plugin
-              </Link>
-            </Button>
-          }
-        />
-      ) : (
-        <DataTable
-          data={plugins}
-          columns={columns}
-          getRowId={(p) => p.name}
-          defaultSort={{ columnId: "name", direction: "asc" }}
-          searchPlaceholder="Search plugins..."
-          getRowProps={() => ({ className: "group" })}
-          noResultsState={
-            <ListEmptyState
-              resource="plugins"
-              description="No plugins match the current search."
-            />
-          }
-          renderMobileCard={(p) => {
-            const { tone } = presentPluginStatus({
-              isUninstallable: p.isUninstallable,
-            });
-            return (
-              <div className="group">
-                <div className="relative flex flex-col overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl">
-                  <span
-                    className={cn(
-                      "absolute inset-y-0 left-0 w-1",
-                      PLUGIN_TONE_STYLES[tone].accent,
-                    )}
-                    aria-hidden
-                  />
-                  <div className="flex items-start justify-between gap-2 pl-2">
-                    <span className="font-mono text-sm font-semibold text-foreground break-all">
-                      {p.name}
-                    </span>
-                    <PluginStatusPill isUninstallable={p.isUninstallable} />
-                  </div>
-                  <div className="mt-1 pl-2 text-xs text-muted-foreground">
-                    <span className="tabular-nums">v{p.version || "—"}</span>{" "}
-                    &middot; {p.type} &middot;{" "}
-                    {presentPluginSource({ source: p.source })}
-                  </div>
-                  {p.isUninstallable && manageAccess.allowed && (
-                    <div className="mt-3 border-t border-border/60 pt-3 pl-2">
-                      <RowActions>
-                        <RowAction
-                          icon={Trash2}
-                          tone="destructive"
-                          label={`Uninstall ${p.name}`}
-                          onClick={() => setTarget(p)}
-                        />
-                      </RowActions>
-                    </div>
-                  )}
+      <SettingsSection
+        id="installed"
+        title="Installed plugins"
+        description="Plugins running on this Checkstack instance. Runtime-installed plugins (npm, GitHub release, tarball upload) can be uninstalled here; bundled platform plugins are read-only."
+      >
+        {plugins.length === 0 ? (
+          <EmptyState
+            icon={<Puzzle className="size-10" />}
+            title="No plugins discovered yet"
+            description="Almost everything in Checkstack is a plugin - health-check protocols, notification channels, integrations, even auth backends. New ones can be installed at runtime from npm, a GitHub release, or a tarball you upload."
+            steps={[
+              "Click “Install plugin” to add a runtime plugin (e.g. a custom notification channel).",
+              "Drop in a tarball, paste an npm package name, or point at a GitHub release.",
+              "Bundled platform plugins always show up here too - they're read-only and managed by the Checkstack release.",
+            ]}
+            actions={
+              <Button asChild>
+                <Link to={installPath}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Install plugin
+                </Link>
+              </Button>
+            }
+          />
+        ) : (
+          <DataTable
+            data={plugins}
+            columns={columns}
+            getRowId={(p) => p.name}
+            defaultSort={{ columnId: "name", direction: "asc" }}
+            searchPlaceholder="Search plugins..."
+            // Inside the opaque SettingsSection: no second panel surface.
+            surface={false}
+            noResultsState={
+              <ListEmptyState
+                resource="plugins"
+                description="No plugins match the current search."
+              />
+            }
+            renderMobileCard={(p) => (
+              <div className="flex flex-col rounded-lg border border-border bg-card p-[var(--d-pad)]">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-mono text-sm font-semibold text-foreground break-all">
+                    {p.name}
+                  </span>
+                  <PluginStatusPill isUninstallable={p.isUninstallable} />
                 </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  <span className="tabular-nums">v{p.version || "—"}</span>{" "}
+                  &middot; {p.type} &middot;{" "}
+                  {presentPluginSource({ source: p.source })}
+                </div>
+                {p.isUninstallable && manageAccess.allowed && (
+                  <div className="mt-3 border-t border-border pt-3">
+                    <RowActions>
+                      <RowAction
+                        icon={Trash2}
+                        tone="destructive"
+                        label={`Uninstall ${p.name}`}
+                        onClick={() => setTarget(p)}
+                      />
+                    </RowActions>
+                  </div>
+                )}
               </div>
-            );
-          }}
-        />
-      )}
+            )}
+          />
+        )}
+      </SettingsSection>
 
       <ConfirmationModal
         isOpen={!!target}
@@ -357,7 +343,7 @@ const UninstallDescription: React.FC<{
           </li>
         ) : undefined}
         {preview.dependents.length > 0 ? (
-          <li className="text-warning">
+          <li className="text-status-degraded-text">
             Dependent plugins:{" "}
             <code>{preview.dependents.join(", ")}</code> - enable cascade
             below to remove them too.

@@ -20,6 +20,9 @@ import {
   DropdownMenuItem,
   MenuCloseContext,
   Markdown,
+  KpiValue,
+  StatusBadge,
+  usePerformance,
 } from "@checkstack/ui";
 import { usePluginClient, useQueryClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -27,12 +30,7 @@ import { type InferClient } from "@checkstack/common";
 import { NotificationSubjects } from "../components/NotificationSubjects";
 import { groupByCollapseKey } from "../components/collapse";
 import { CollapsedGroupTimeline } from "../components/CollapsedGroupTimeline";
-import { StatusPill } from "../components/StatusPill";
-import {
-  presentImportance,
-  inboxRowAccentTone,
-  toneStyles,
-} from "../components/notificationDisplay.logic";
+import { presentImportance } from "../components/notificationDisplay.logic";
 
 /**
  * Cached output of the `notification.getNotifications` query, derived
@@ -48,6 +46,7 @@ export const NotificationsPage = () => {
   const notificationClient = usePluginClient(NotificationApi);
   const queryClient = useQueryClient();
   const toast = useToast();
+  const { isLowPower } = usePerformance();
 
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
@@ -183,12 +182,10 @@ export const NotificationsPage = () => {
     <PageLayout title="Notifications" icon={Bell}>
       <div className="space-y-4">
         {/* Number-led summary header: the page's one hero moment. */}
-        <div className="flex flex-wrap items-end justify-between gap-4 rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
+        <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-border bg-card p-[var(--d-pad)]">
           <div>
             <p className="leading-none">
-              <span className="text-3xl font-bold tabular-nums text-foreground">
-                {total}
-              </span>{" "}
+              <KpiValue value={total} />{" "}
               <span className="text-xs text-muted-foreground">
                 {filter === "unread" ? "unread" : "notifications"}
               </span>
@@ -249,7 +246,7 @@ export const NotificationsPage = () => {
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0 space-y-2">
                     <div className="flex items-center gap-2">
-                      <Skeleton className="h-5 w-16 rounded-full" />
+                      <Skeleton className="h-5 w-16 rounded" />
                       <Skeleton className="h-3 w-20" />
                     </div>
                     <Skeleton className="h-5 w-2/3" />
@@ -284,26 +281,23 @@ export const NotificationsPage = () => {
               const importance = presentImportance({
                 importance: notification.importance,
               });
-              const accentTone = inboxRowAccentTone({
-                importance: notification.importance,
-                isRead: notification.isRead,
-              });
               return (
                 <div key={group.key} className="group relative">
-                  <Card className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl">
-                    {/* Status accent stripe: importance by position + hue. */}
-                    <span
-                      className={cn(
-                        "absolute inset-y-0 left-0 w-1",
-                        toneStyles[accentTone].accent,
-                      )}
-                      aria-hidden
-                    />
-                    <div className="flex items-start justify-between gap-4 pl-3">
+                  <Card
+                    className={cn(
+                      "relative overflow-hidden p-[var(--d-pad)] group-hover:border-border-strong",
+                      !isLowPower && "transition-colors",
+                      // Read rows recede to the inset surface so the eye
+                      // lands on what still needs attention.
+                      notification.isRead && "bg-surface-inset",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-4">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1.5">
-                          <StatusPill
-                            tone={importance.tone}
+                          <StatusBadge
+                            size="sm"
+                            status={importance.status}
                             label={importance.label}
                           />
                           <span className="text-xs text-muted-foreground">

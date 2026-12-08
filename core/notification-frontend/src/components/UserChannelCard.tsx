@@ -12,9 +12,7 @@ import {
 import {
   Card,
   Button,
-  Badge,
   DynamicForm,
-  cn,
   DynamicIcon,
   MarkdownBlock,
   Spinner,
@@ -24,7 +22,7 @@ import {
   AlertTitle,
   AlertDescription,
   CopyableValue,
-  StatusPill,
+  StatusBadge,
   type LucideIconName,
 } from "@checkstack/ui";
 import {
@@ -146,41 +144,26 @@ export function UserChannelCard({
     }
   };
 
-  // Get status badge. Connection state is a status signal, so it uses the
-  // colorblind-safe status triad and is multi-encoded with a dot + label.
+  // Connection state is a status signal: glyph + word (Porcelain
+  // StatusBadge). Needing a connection / setup step reads as degraded,
+  // active as up, merely disabled as a neutral word.
   const getStatusBadge = () => {
     if (requiresOAuth && !isLinked) {
-      return <StatusPill tone="warn">Not Connected</StatusPill>;
+      return <StatusBadge size="sm" status="degraded" label="Not connected" />;
     }
     if (requiresUserConfig && !channel.isConfigured) {
-      return <StatusPill tone="warn">Setup Required</StatusPill>;
+      return <StatusBadge size="sm" status="degraded" label="Setup required" />;
     }
     if (localEnabled) {
-      return <StatusPill tone="ok">Active</StatusPill>;
+      return <StatusBadge size="sm" status="up" label="Active" />;
     }
-    return <Badge variant="outline">Disabled</Badge>;
+    return <StatusBadge size="sm" status="neutral" label="Disabled" />;
   };
 
-  // Left accent-stripe tone, agreeing with the status pill above: ok when
-  // active + configured, warn when a connection / setup step is required,
-  // and a neutral border otherwise (merely disabled).
-  const accentStripe =
-    (requiresOAuth && !isLinked) ||
-    (requiresUserConfig && !channel.isConfigured)
-      ? "bg-status-warn"
-      : localEnabled && channel.isConfigured
-        ? "bg-status-ok"
-        : "bg-border";
-
   return (
-    <Card className="group relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl">
-      {/* Status accent stripe: connection state by position + hue. */}
-      <span
-        className={cn("absolute inset-y-0 left-0 w-1", accentStripe)}
-        aria-hidden
-      />
+    <Card className="relative overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 pl-5">
+      <div className="flex items-center justify-between p-4">
         <div className="flex items-center gap-3">
           <div className="rounded-lg bg-surface-inset p-2">
             <DynamicIcon
@@ -307,7 +290,7 @@ export function UserChannelCard({
       {/* Test-notification failure: full, copyable error so operators can
           diagnose a misconfigured channel without opening the network console. */}
       {testError && (
-        <div className="border-t p-4 pl-5">
+        <div className="border-t p-4">
           <Alert variant="error">
             <AlertIcon>
               <AlertCircle className="h-4 w-4" />

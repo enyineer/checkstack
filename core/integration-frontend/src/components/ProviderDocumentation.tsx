@@ -7,9 +7,9 @@ interface ProviderDocumentationProps {
   provider: IntegrationProviderInfo;
 }
 
-/** Small uppercase eyebrow label that heads each documentation section. */
+/** Small sentence-case label that heads each documentation section. */
 const SectionLabel = ({ children }: { children: string }) => (
-  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+  <p className="mb-2 text-xs font-semibold text-muted-foreground">
     {children}
   </p>
 );
@@ -41,14 +41,14 @@ export const ProviderDocumentation = ({
   }
 
   return (
-    <div className="overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
       <button
         type="button"
         onClick={() => setIsExpanded(!isExpanded)}
         className="flex w-full items-center justify-between p-3 transition-colors hover:bg-surface-inset"
       >
         <div className="flex items-center gap-2">
-          <span className="grid size-7 shrink-0 place-items-center rounded-[calc(var(--d-card-r)-4px)] border border-border/60 bg-surface-inset text-primary">
+          <span className="grid size-7 shrink-0 place-items-center rounded-md border border-border bg-surface-inset text-muted-foreground">
             <FileJson className="h-4 w-4" />
           </span>
           <span className="text-sm font-semibold">Documentation</span>
@@ -68,7 +68,7 @@ export const ProviderDocumentation = ({
           {/* Setup Guide */}
           {documentation.setupGuide && (
             <div>
-              <SectionLabel>Setup Guide</SectionLabel>
+              <SectionLabel>Setup guide</SectionLabel>
               <div className="rounded-[calc(var(--d-card-r)-4px)] border border-border/60 bg-surface-inset p-3">
                 <MarkdownBlock size="sm">
                   {documentation.setupGuide}
@@ -80,7 +80,7 @@ export const ProviderDocumentation = ({
           {/* Example Payload */}
           {documentation.examplePayload && (
             <div>
-              <SectionLabel>Example Payload</SectionLabel>
+              <SectionLabel>Example payload</SectionLabel>
               <div className="rounded-[calc(var(--d-card-r)-4px)] border border-border/60 bg-surface-inset p-3">
                 <pre className="overflow-x-auto rounded-md border border-border/60 bg-surface p-3 text-xs">
                   <code>{documentation.examplePayload}</code>

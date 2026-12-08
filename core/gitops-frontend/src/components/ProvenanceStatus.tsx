@@ -1,5 +1,10 @@
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
-import { GitOpsApi, gitopsAccess } from "@checkstack/gitops-common";
+import type { StatusOrNeutral } from "@checkstack/common";
+import {
+  GitOpsApi,
+  gitopsAccess,
+  provenanceStatusToKind,
+} from "@checkstack/gitops-common";
 import type { Provenance } from "@checkstack/gitops-common";
 import {
   Card,
@@ -15,78 +20,40 @@ import {
   toastSuccess,
   usePerformance,
   cn,
+  KpiValue,
+  StatusBadge,
 } from "@checkstack/ui";
-import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { CheckCircle, AlertTriangle, XCircle, Trash2, X } from "lucide-react";
-import { toneStyles, cardSurface, type GitOpsTone } from "./statusTone";
 
 /**
- * Map a provenance status to the colorblind-safe status triad tone. Status is
- * multi-encoded everywhere it appears (icon + dot + text label + accent
- * stripe), never color alone.
- */
-const STATUS_TONE: Record<Provenance["status"], GitOpsTone> = {
-  synced: "ok",
-  error: "down",
-  orphaned: "warn",
-};
-
-/**
- * A single number-led summary tile for the Sync Status grid: a hero count, a
- * demoted caption, a corner icon at reduced opacity, and a left accent stripe
- * keyed to the tile's signal. A zero count is dimmed so non-zero error/orphan
- * counts visually pop.
+ * A single number-led summary tile for the Sync Status grid: a hero count with
+ * a status-coloured label. A zero count reads as neutral so non-zero
+ * error/orphan counts stand out. Status is carried by the glyph + label, never
+ * colour alone.
  */
 const SummaryStat = ({
   count,
   label,
-  tone,
-  icon: Icon,
+  status,
   animate,
 }: {
   count: number;
   label: string;
-  tone: GitOpsTone;
-  icon: LucideIcon;
+  status: StatusOrNeutral;
   animate: boolean;
 }) => {
-  const styles = toneStyles[tone];
   const isZero = count === 0;
   return (
     <div
       className={cn(
-        cardSurface,
-        "p-[var(--d-pad)] transition-all",
+        "rounded-lg border border-border bg-card p-[var(--d-pad)]",
         animate && "animate-in fade-in duration-300",
       )}
     >
-      <span
-        className={cn(
-          "absolute inset-y-0 left-0 w-1",
-          styles.accent,
-          isZero && "opacity-40",
-        )}
-        aria-hidden
-      />
-      <Icon
-        className={cn(
-          "absolute right-3 top-3 w-5 h-5",
-          styles.text,
-          isZero ? "opacity-30" : "opacity-70",
-        )}
-        aria-hidden
-      />
-      <div className="pl-2">
-        <p
-          className={cn(
-            "text-3xl font-bold leading-none tabular-nums text-foreground",
-            isZero && "text-muted-foreground",
-          )}
-        >
-          {count}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">{label}</p>
+      <KpiValue value={count} size="card" />
+      <div className="mt-2">
+        <StatusBadge status={isZero ? "neutral" : status} label={label} size="sm" />
       </div>
     </div>
   );
@@ -145,46 +112,30 @@ export const ProvenanceStatus = () => {
   const statusIcon = (status: Provenance["status"]) => {
     switch (status) {
       case "synced": {
-        return <CheckCircle className="w-4 h-4 text-status-ok" />;
+        return <CheckCircle className="w-4 h-4 text-status-up-text" />;
       }
       case "error": {
-        return <XCircle className="w-4 h-4 text-status-down" />;
+        return <XCircle className="w-4 h-4 text-status-down-text" />;
       }
       case "orphaned": {
-        return <AlertTriangle className="w-4 h-4 text-status-warn" />;
+        return <AlertTriangle className="w-4 h-4 text-status-degraded-text" />;
       }
     }
   };
 
-  const statusBadge = (status: Provenance["status"]) => {
-    const styles = toneStyles[STATUS_TONE[status]];
-    return (
-      <span
-        className={cn(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-          styles.pill,
-        )}
-      >
-        <span className={cn("size-1.5 rounded-full", styles.dot)} aria-hidden />
-        {status}
-      </span>
-    );
-  };
+  const statusBadge = (status: Provenance["status"]) => (
+    <StatusBadge status={provenanceStatusToKind({ status })} label={status} />
+  );
 
   const renderEntryList = (list: Provenance[], showOrphanActions: boolean) => (
     <div className="space-y-2">
       {list.map((entry) => {
-        const accent = toneStyles[STATUS_TONE[entry.status]].accent;
         return (
         <div
           key={entry.id}
-          className="relative overflow-hidden flex items-center justify-between p-3 pl-4 rounded-lg border border-border/70 bg-surface-inset hover:bg-surface-2 transition-colors"
+          className="flex items-center justify-between gap-3 p-3 rounded-lg border border-border bg-surface-inset hover:bg-hover transition-colors"
         >
-          <span
-            className={cn("absolute inset-y-0 left-0 w-1", accent)}
-            aria-hidden
-          />
-          <div className="flex items-center gap-3 min-w-0 pl-2">
+          <div className="flex items-center gap-3 min-w-0">
             {statusIcon(entry.status)}
             <div className="min-w-0">
               <div className="text-sm font-semibold text-foreground">
@@ -197,7 +148,7 @@ export const ProvenanceStatus = () => {
                 {entry.repository}/{entry.filePath}
               </div>
               {entry.errorMessage && (
-                <div className="text-xs text-status-down mt-0.5 truncate">
+                <div className="text-xs text-status-down-text mt-0.5 truncate">
                   {entry.errorMessage}
                 </div>
               )}
@@ -206,7 +157,7 @@ export const ProvenanceStatus = () => {
                   {entry.warnings.map((warning, index) => (
                     <div
                       key={index}
-                      className="text-xs text-status-warn flex items-start gap-1"
+                      className="text-xs text-status-degraded-text flex items-start gap-1"
                     >
                       <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
                       <span className="truncate">{warning}</span>
@@ -260,29 +211,25 @@ export const ProvenanceStatus = () => {
           <SummaryStat
             count={synced.length}
             label="Synced"
-            tone="ok"
-            icon={CheckCircle}
+            status="up"
             animate={!isLowPower}
           />
           <SummaryStat
             count={errors.length}
             label="Errors"
-            tone="down"
-            icon={XCircle}
+            status="down"
             animate={!isLowPower}
           />
           <SummaryStat
             count={orphaned.length}
             label="Orphaned"
-            tone="warn"
-            icon={AlertTriangle}
+            status="degraded"
             animate={!isLowPower}
           />
           <SummaryStat
             count={withWarnings.length}
             label="Warnings"
-            tone="warn"
-            icon={AlertTriangle}
+            status="degraded"
             animate={!isLowPower}
           />
         </div>
@@ -293,7 +240,7 @@ export const ProvenanceStatus = () => {
             <CardHeader>
               <CardHeaderRow>
                 <CardTitle className="flex items-center gap-2">
-                  <AlertTriangle className="w-5 h-5 text-status-warn" />
+                  <AlertTriangle className="w-5 h-5 text-status-degraded-text" />
                   Orphaned Entities
                 </CardTitle>
               </CardHeaderRow>
@@ -310,7 +257,7 @@ export const ProvenanceStatus = () => {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5 text-status-warn" />
+                <AlertTriangle className="w-5 h-5 text-status-degraded-text" />
                 Sync Warnings
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-1">
@@ -326,7 +273,7 @@ export const ProvenanceStatus = () => {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <XCircle className="w-5 h-5 text-status-down" />
+                <XCircle className="w-5 h-5 text-status-down-text" />
                 Sync Errors
               </CardTitle>
             </CardHeader>
@@ -338,7 +285,7 @@ export const ProvenanceStatus = () => {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <CheckCircle className="w-5 h-5 text-status-ok" />
+              <CheckCircle className="w-5 h-5 text-status-up-text" />
               Synced Entities
             </CardTitle>
           </CardHeader>

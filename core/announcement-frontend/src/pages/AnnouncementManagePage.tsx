@@ -8,6 +8,7 @@ import {
 import {
   AnnouncementApi,
   announcementAccess,
+  announcementSeverityToKind,
   pluginMetadata as announcementPluginMetadata,
   type Announcement,
   type AnnouncementSeverity,
@@ -16,10 +17,8 @@ import {
 } from "@checkstack/announcement-common";
 import { Tip } from "@checkstack/tips-frontend";
 import { AnnouncementStatSummary } from "../components/AnnouncementStatSummary";
-import { StatusPill, toneStyles } from "../components/StatusPill";
 import {
   getAnnouncementStatus,
-  severityToTone,
   announcementSeverityRank,
   announcementStatusRank,
 } from "../components/announcementStatus.logic";
@@ -34,10 +33,8 @@ import {
 } from "../components/announcementFacets";
 import {
   SettingsPageLayout,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
+  SettingsSection,
+  StatusBadge,
   Button,
   LoadingSpinner,
   EmptyState,
@@ -64,7 +61,6 @@ import {
   Label,
   MarkdownEditor,
   toastError,
-  cn,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
 import {
@@ -371,23 +367,24 @@ const STATUS_LABELS: Record<
 };
 
 /**
- * The lifecycle state, stated in words on a deliberately NEUTRAL pill. Hue on a
- * row belongs to the announcement's SEVERITY (the leading dot / card stripe), so
- * tinting the lifecycle too would put two competing colour scales on one line -
- * and it previously tinted three of the four states grey by accident anyway.
- * The lifecycle keeps its colour in the aggregate stat strip above the table,
- * where each card IS a bucket.
+ * The lifecycle state, stated as a deliberately NEUTRAL word. A row's status
+ * glyph belongs to the announcement's SEVERITY, so marking the lifecycle too
+ * would put two competing scales on one line. The lifecycle keeps its glyph in
+ * the aggregate stat strip above the table, where each card IS a bucket.
  */
-function StatusBadge({ announcement }: { announcement: Announcement }) {
+function LifecycleBadge({ announcement }: { announcement: Announcement }) {
   const status = getAnnouncementStatus(announcement);
-  return <StatusPill tone="neutral">{STATUS_LABELS[status]}</StatusPill>;
+  return <StatusBadge size="sm" status="neutral" label={STATUS_LABELS[status]} />;
 }
 
+/** Severity as glyph + word (critical down, warning degraded, info neutral). */
 function SeverityBadge({ severity }: { severity: AnnouncementSeverity }) {
   return (
-    <StatusPill tone={severityToTone(severity)}>
-      {SEVERITY_LABELS[severity]}
-    </StatusPill>
+    <StatusBadge
+      size="sm"
+      status={announcementSeverityToKind({ severity })}
+      label={SEVERITY_LABELS[severity]}
+    />
   );
 }
 
@@ -628,20 +625,9 @@ const AnnouncementManageContent: React.FC = () => {
       sortValue: (a) => a.title,
       searchValue: (a) => a.title,
       cell: (a) => (
-        <div className="flex items-center gap-2">
-          {/* Severity, not lifecycle: the row's hue answers "how loud is this
-              announcement". Its lifecycle is stated in the Status column. */}
-          <span
-            className={cn(
-              "size-1.5 shrink-0 rounded-full",
-              toneStyles[severityToTone(a.severity)].dot,
-            )}
-            aria-hidden
-          />
-          <p className="max-w-xs truncate font-medium text-foreground">
-            {a.title}
-          </p>
-        </div>
+        <p className="max-w-xs truncate font-medium text-foreground">
+          {a.title}
+        </p>
       ),
     },
     {
@@ -662,7 +648,7 @@ const AnnouncementManageContent: React.FC = () => {
       // announcement's window opens and closes.
       filterValue: (a) => getAnnouncementStatus(a),
       filterOptions: STATUS_FILTER_OPTIONS,
-      cell: (a) => <StatusBadge announcement={a} />,
+      cell: (a) => <LifecycleBadge announcement={a} />,
     },
     {
       id: "display",
@@ -719,8 +705,8 @@ const AnnouncementManageContent: React.FC = () => {
 
   return (
     <SettingsPageLayout
-      title="Announcement Management"
-      description="Create and manage portal announcements for your users"
+      title="Announcements"
+      description="Banners and messages shown to everyone in your organization."
       loading={accessLoading}
       allowed={canManage}
       actions={
@@ -745,135 +731,121 @@ const AnnouncementManageContent: React.FC = () => {
         <AnnouncementStatSummary announcements={announcements} />
       ) : null}
 
-      <Card>
-        <CardHeader className="border-b border-border">
-          <div className="flex items-center gap-2">
-            <Megaphone className="h-5 w-5 text-muted-foreground" />
-            <CardTitle>Announcements</CardTitle>
+      <SettingsSection
+        id="announcements"
+        title="Announcements"
+        description="Create, schedule, order and remove announcements. The order here is the order users see."
+      >
+        {isLoading ? (
+          <div className="p-12 flex justify-center">
+            <LoadingSpinner />
           </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="p-12 flex justify-center">
-              <LoadingSpinner />
-            </div>
-          ) : announcementsQuery.isError ? (
-            <div className="p-4">
-              <QueryErrorState
-                error={announcementsQuery.error}
-                onRetry={() => void announcementsQuery.refetch()}
-                resource="announcements"
+        ) : announcementsQuery.isError ? (
+          <QueryErrorState
+            error={announcementsQuery.error}
+            onRetry={() => void announcementsQuery.refetch()}
+            resource="announcements"
+          />
+        ) : announcements.length === 0 ? (
+          <EmptyState
+            icon={<Megaphone className="size-10" />}
+            title="No announcements yet"
+            description="Announcements appear at the top of the portal and let you broadcast information to anyone using Checkstack - planned downtime, new features, or status updates that don't fit the incident model."
+            steps={[
+              "Click “New Announcement” and write a short, clear title.",
+              "Pick a severity (info, warning, critical) - this controls colour and prominence.",
+              "Choose visibility: public, signed-in users only, or specific roles.",
+            ]}
+            actions={
+              <Button onClick={handleCreate}>
+                <Plus className="h-4 w-4 mr-2" />
+                Create your first announcement
+              </Button>
+            }
+          />
+        ) : (
+          <DataTable
+            data={listedAnnouncements}
+            columns={columns}
+            getRowId={(a) => a.id}
+            // Search and the three filterable columns are the table's own;
+            // the page only reads the state (from the URL) to gate reordering.
+            filters={filters.state}
+            onFiltersChange={filters.setState}
+            onClearFilters={filters.clear}
+            searchPlaceholder="Search titles..."
+            // Nested inside the opaque SettingsSection, so the default
+            // bg-card surface would create a panel-in-panel; the section
+            // already provides the opaque background.
+            surface={false}
+            // Shown when the facets exclude every row. The "no announcements
+            // at all" case is handled above, before the table renders, so this
+            // table deliberately declares NO `emptyState` - declaring one
+            // would win over this branch once filters empty the row set.
+            noResultsState={
+              <EmptyState
+                icon={<Megaphone className="size-10" />}
+                title="No announcements match your filters"
+                description="Nothing in this list matches the current search and filter combination."
+                actions={
+                  <Button variant="outline" onClick={filters.clear}>
+                    Clear filters
+                  </Button>
+                }
               />
-            </div>
-          ) : announcements.length === 0 ? (
-            <EmptyState
-              icon={<Megaphone className="size-10" />}
-              title="No announcements yet"
-              description="Announcements appear at the top of the portal and let you broadcast information to anyone using Checkstack - planned downtime, new features, or status updates that don't fit the incident model."
-              steps={[
-                "Click “New Announcement” and write a short, clear title.",
-                "Pick a severity (info, warning, critical) - this controls colour and prominence.",
-                "Choose visibility: public, signed-in users only, or specific roles.",
-              ]}
-              actions={
-                <Button onClick={handleCreate}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create your first announcement
-                </Button>
-              }
-            />
-          ) : (
-            <DataTable
-              data={listedAnnouncements}
-              columns={columns}
-              getRowId={(a) => a.id}
-              // Search and the three filterable columns are the table's own;
-              // the page only reads the state (from the URL) to gate reordering.
-              filters={filters.state}
-              onFiltersChange={filters.setState}
-              onClearFilters={filters.clear}
-              searchPlaceholder="Search titles..."
-              // Nested inside the page's opaque Card, so the default bg-card
-              // surface would create a panel-in-panel; the enclosing Card
-              // already provides the opaque background.
-              surface={false}
-              // Shown when the facets exclude every row. The "no announcements
-              // at all" case is handled above, before the table renders, so this
-              // table deliberately declares NO `emptyState` - declaring one
-              // would win over this branch once filters empty the row set.
-              noResultsState={
-                <EmptyState
-                  icon={<Megaphone className="size-10" />}
-                  title="No announcements match your filters"
-                  description="Nothing in this list matches the current search and filter combination."
-                  actions={
-                    <Button variant="outline" onClick={filters.clear}>
-                      Clear filters
-                    </Button>
-                  }
-                />
-              }
-              getRowProps={() => ({
-                className: "transition-colors hover:bg-surface-inset",
-              })}
-              renderMobileCard={(a) => {
-                const index = indexById.get(a.id) ?? 0;
-                return (
-                  <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-                    {/* Severity-toned, matching the desktop row's leading dot. */}
-                    <span
-                      className={cn(
-                        "absolute inset-y-0 left-0 w-1",
-                        toneStyles[severityToTone(a.severity)].accent,
-                      )}
-                      aria-hidden
-                    />
-                    <div className="flex items-start justify-between gap-2 pl-2">
-                      <p className="min-w-0 truncate font-medium text-foreground">
-                        {a.title}
-                      </p>
-                      <StatusBadge announcement={a} />
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2 pl-2">
-                      <SeverityBadge severity={a.severity} />
-                      <DisplayModeIcon mode={a.displayMode} />
-                      <VisibilityIcon visibility={a.visibility} />
-                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                        <Clock className="h-3 w-3" />
-                        {formatDistanceToNow(new Date(a.createdAt), {
-                          addSuffix: true,
-                        })}
-                      </span>
-                    </div>
-                    <div className="mt-3 flex items-center justify-end gap-1 pl-2">
-                      <ReorderControls
-                        index={index}
-                        count={listedAnnouncements.length}
-                        disabled={reorderDisabled}
-                        filtered={filters.active}
-                        onMove={(direction) => handleMove(index, direction)}
-                      />
-                      <RowActions>
-                        <RowAction
-                          icon={Edit2}
-                          label="Edit announcement"
-                          onClick={() => handleEdit(a)}
-                        />
-                        <RowAction
-                          icon={Trash2}
-                          label="Delete announcement"
-                          tone="destructive"
-                          onClick={() => setDeleteId(a.id)}
-                        />
-                      </RowActions>
-                    </div>
+            }
+            getRowProps={() => ({
+              className: "transition-colors hover:bg-surface-inset",
+            })}
+            renderMobileCard={(a) => {
+              const index = indexById.get(a.id) ?? 0;
+              return (
+                <div className="rounded-lg border border-border bg-card p-[var(--d-pad)]">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 truncate font-medium text-foreground">
+                      {a.title}
+                    </p>
+                    <LifecycleBadge announcement={a} />
                   </div>
-                );
-              }}
-            />
-          )}
-        </CardContent>
-      </Card>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <SeverityBadge severity={a.severity} />
+                    <DisplayModeIcon mode={a.displayMode} />
+                    <VisibilityIcon visibility={a.visibility} />
+                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                      <Clock className="h-3 w-3" />
+                      {formatDistanceToNow(new Date(a.createdAt), {
+                        addSuffix: true,
+                      })}
+                    </span>
+                  </div>
+                  <div className="mt-3 flex items-center justify-end gap-1">
+                    <ReorderControls
+                      index={index}
+                      count={listedAnnouncements.length}
+                      disabled={reorderDisabled}
+                      filtered={filters.active}
+                      onMove={(direction) => handleMove(index, direction)}
+                    />
+                    <RowActions>
+                      <RowAction
+                        icon={Edit2}
+                        label="Edit announcement"
+                        onClick={() => handleEdit(a)}
+                      />
+                      <RowAction
+                        icon={Trash2}
+                        label="Delete announcement"
+                        tone="destructive"
+                        onClick={() => setDeleteId(a.id)}
+                      />
+                    </RowActions>
+                  </div>
+                </div>
+              );
+            }}
+          />
+        )}
+      </SettingsSection>
 
       <AnnouncementEditor
         open={editorOpen}
