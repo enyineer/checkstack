@@ -23,5 +23,5 @@ export const statusPageHooks = {
   systemReferencesChanged: createHook<{
     pageId: string;
     systemIds: string[];
-  }>("statuspage.systemReferences.changed"),
+  }>("statuspage.systemReferences.announced"),
 } as const;

@@ -83,6 +83,11 @@ const WORKER_GROUP = "maintenance-status-worker";
 // Plugin Definition
 // =============================================================================
 
+type AutomationWriteFollowUp = NonNullable<
+  Parameters<typeof createMaintenanceActions>[0]["onChanged"]
+>;
+const noopAutomationWrite: AutomationWriteFollowUp = async () => {};
+
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
@@ -174,9 +179,7 @@ export default createBackendPlugin({
     // Follow-ups of a write that bypassed the router (automation actions):
     // cache invalidation + the maintenance.updated signal (which also
     // re-announces the hub situation and notifies triage). Set in init().
-    let onAutomationWrite: NonNullable<
-      Parameters<typeof createMaintenanceActions>[0]["onChanged"]
-    > = async () => {};
+    let onAutomationWrite: AutomationWriteFollowUp = noopAutomationWrite;
     // Store clients for afterPluginsReady
     let catalogClient: InferClient<typeof CatalogApi>;
     let maintenanceClient: InferClient<typeof MaintenanceApi>;

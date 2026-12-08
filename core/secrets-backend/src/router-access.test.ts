@@ -214,12 +214,13 @@ describe("secrets router: reads (typeScoped)", () => {
     it(`listSecrets / listSecretNames / getBackendConfig: ${kind} ${allowed ? "allowed" : "denied"}`, async () => {
       const { router } = build();
       const context = contextFor({ kind, grants });
-      for (const proc of [
-        router.listSecrets,
-        router.listSecretNames,
-        router.getBackendConfig,
-      ]) {
-        const result = await code(call(proc, undefined, { context }));
+      const calls = [
+        () => call(router.listSecrets, undefined, { context }),
+        () => call(router.listSecretNames, undefined, { context }),
+        () => call(router.getBackendConfig, undefined, { context }),
+      ];
+      for (const run of calls) {
+        const result = await code(run());
         expect(result).toBe(allowed ? undefined : "FORBIDDEN");
       }
     });

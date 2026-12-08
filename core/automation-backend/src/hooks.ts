@@ -13,5 +13,5 @@ export const automationHooks = {
     runId: string;
     /** The run's context key; for system-scoped runs this is the system id. */
     contextKey: string;
-  }>("automation.run.changed"),
+  }>("automation.run.announced"),
 } as const;
