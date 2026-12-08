@@ -34,6 +34,7 @@ import {
   DashboardSlot,
   HomePageSlot,
   ExtensionComponent,
+  SettingsShellSlot,
   useSlotExtensions,
   ShellHeadlessSlot,
   KioskContext,
@@ -469,7 +470,13 @@ function AppChrome({ current }: { current: CurrentRoute }) {
                     whole page. */}
                 <div className="flex flex-1 min-h-0 flex-col px-3 py-4 md:px-8 md:py-5 w-full max-w-7xl mx-auto">
                   <ShellBreadcrumbs />
-                  <Outlet />
+                  {current.isSettings ? (
+                    <SettingsShellHost>
+                      <Outlet />
+                    </SettingsShellHost>
+                  ) : (
+                    <Outlet />
+                  )}
                 </div>
               </main>
               <RightPanel
@@ -483,6 +490,16 @@ function AppChrome({ current }: { current: CurrentRoute }) {
       </div>
     </div>
   );
+}
+
+/**
+ * Wraps every page under `/settings` in the settings shell (section nav,
+ * search, page gate) when the settings plugin is loaded; bare otherwise.
+ */
+function SettingsShellHost({ children }: { children: React.ReactNode }) {
+  const [shell] = useSlotExtensions(SettingsShellSlot);
+  if (!shell) return <>{children}</>;
+  return <ExtensionComponent extension={shell} context={{ children }} />;
 }
 
 function AppContent() {

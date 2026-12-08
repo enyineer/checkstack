@@ -37,6 +37,7 @@ export * from "./components/Alert";
 export * from "./components/InstanceScopeBanner";
 export * from "./components/DynamicForm";
 export * from "./components/PageLayout";
+export * from "./components/SettingsPageLayout";
 export * from "./components/PluginConfigForm";
 export * from "./components/Toast";
 export * from "./components/ToastProvider";

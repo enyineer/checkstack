@@ -1,0 +1,172 @@
+import {
+  buildSettingsRegistry,
+  resolveSettingsPath,
+  SETTINGS_GROUP_META,
+  SETTINGS_ROOT_PATH,
+  type ResolvedSettingsPage,
+  type SettingsGroup,
+  type SettingsGroupMeta,
+} from "@checkstack/common";
+import type {
+  RegisteredSettings,
+  SettingsPageView,
+  SettingsSectionLayout,
+} from "@checkstack/frontend-api";
+
+/**
+ * Pure routing model of the settings shell: which page and section a URL
+ * selects, and what the caller may see. No React, unit-tested.
+ */
+
+/** The settings pages as registered (all of them, before access filtering). */
+export function resolveRegisteredPages({
+  settings,
+}: {
+  settings: RegisteredSettings;
+}): { pages: ResolvedSettingsPage[]; layouts: Map<string, SettingsSectionLayout> } {
+  const { pages } = buildSettingsRegistry({
+    pages: settings.pages.map((registration) => registration.descriptor),
+    sections: settings.sections.map((registration) => registration.contribution),
+  });
+  const layouts = new Map<string, SettingsSectionLayout>(
+    settings.pages.map((registration) => [
+      registration.descriptor.id,
+      registration.sectionLayout ?? "stack",
+    ]),
+  );
+  return { pages, layouts };
+}
+
+/** `/settings/<page>/<segment>/...` split into its parts. */
+export function parseSettingsPath(pathname: string): {
+  pageId?: string;
+  segment?: string;
+} {
+  const root = `${SETTINGS_ROOT_PATH}/`;
+  if (!pathname.startsWith(root)) return {};
+  const [pageId, segment] = pathname
+    .slice(root.length)
+    .split("/")
+    .filter((part) => part !== "")
+    .map((part) => decodeURIComponent(part));
+  return { pageId, segment };
+}
+
+/** What the shell renders for the current URL. */
+export type SettingsLocation =
+  /** `/settings` itself. */
+  | { kind: "index" }
+  /** A path under `/settings` that is not a registered settings page (e.g. About). */
+  | { kind: "unregistered" }
+  /** A registered page (or section) the caller may not see. */
+  | { kind: "denied"; page: ResolvedSettingsPage }
+  | { kind: "page"; view: SettingsPageView };
+
+/**
+ * PURE: resolve the current URL against every registered page and the pages
+ * the caller may see. A segment that names a section selects it; any other
+ * segment (a sub-route such as `/plugins/install`) leaves the page's default.
+ */
+export function resolveSettingsLocation({
+  pathname,
+  allPages,
+  visiblePages,
+  layouts,
+}: {
+  pathname: string;
+  allPages: readonly ResolvedSettingsPage[];
+  visiblePages: readonly ResolvedSettingsPage[];
+  layouts: ReadonlyMap<string, SettingsSectionLayout>;
+}): SettingsLocation {
+  const trimmed = pathname.replace(/\/+$/, "");
+  if (trimmed === SETTINGS_ROOT_PATH) return { kind: "index" };
+  const { pageId, segment } = parseSettingsPath(trimmed);
+  const page = allPages.find((candidate) => candidate.id === pageId);
+  if (!page) return { kind: "unregistered" };
+  const visible = visiblePages.find((candidate) => candidate.id === page.id);
+  if (!visible) return { kind: "denied", page };
+  const declaresSegment =
+    segment !== undefined && page.sections.some((s) => s.id === segment);
+  const segmentVisible =
+    segment !== undefined && visible.sections.some((s) => s.id === segment);
+  if (declaresSegment && !segmentVisible) return { kind: "denied", page };
+  const layout = layouts.get(page.id) ?? "stack";
+  const sections = visible.sections.map((section) => ({
+    id: section.id,
+    label: section.label,
+    description: section.description,
+    href: resolveSettingsPath({ page, section: section.id }),
+  }));
+  let activeSectionId: string | undefined;
+  if (segmentVisible) activeSectionId = segment;
+  else if (layout === "tabs" && segment === undefined) {
+    activeSectionId = sections[0]?.id;
+  }
+  return {
+    kind: "page",
+    view: {
+      pageId: page.id,
+      title: page.label,
+      description: page.description,
+      layout,
+      sections,
+      activeSectionId,
+    },
+  };
+}
+
+/** A group of the section nav with its visible pages. */
+export interface SettingsNavGroup {
+  group: SettingsGroup;
+  meta: SettingsGroupMeta;
+  pages: ResolvedSettingsPage[];
+}
+
+/** PURE: visible pages grouped Personal / Organization / Platform; empty groups dropped. */
+export function groupSettingsPages({
+  pages,
+}: {
+  pages: readonly ResolvedSettingsPage[];
+}): SettingsNavGroup[] {
+  const groups = (Object.keys(SETTINGS_GROUP_META) as SettingsGroup[]).toSorted(
+    (a, b) => SETTINGS_GROUP_META[a].order - SETTINGS_GROUP_META[b].order,
+  );
+  return groups
+    .map((group) => ({
+      group,
+      meta: SETTINGS_GROUP_META[group],
+      pages: pages.filter((page) => page.group === group),
+    }))
+    .filter((entry) => entry.pages.length > 0);
+}
+
+/** PURE: where `/settings` lands - the first visible page (Personal > Profile for signed-in users). */
+export function firstSettingsPath({
+  pages,
+}: {
+  pages: readonly ResolvedSettingsPage[];
+}): string | undefined {
+  const [first] = groupSettingsPages({ pages }).flatMap((group) => group.pages);
+  return first ? resolveSettingsPath({ page: first }) : undefined;
+}
+
+/** PURE: move a keyboard selection through `count` results, wrapping around. */
+export function moveSelection({
+  current,
+  count,
+  delta,
+}: {
+  current: number;
+  count: number;
+  delta: 1 | -1;
+}): number {
+  if (count === 0) return -1;
+  if (current < 0) return delta === 1 ? 0 : count - 1;
+  return (current + delta + count) % count;
+}
+
+/** PURE: the field anchor id named by a `#field-<id>` hash, if any. */
+export function fieldAnchorFromHash(hash: string): string | undefined {
+  const match = /^#field-(.+)$/.exec(hash);
+  return match ? `field-${decodeURIComponent(match[1])}` : undefined;
+}
