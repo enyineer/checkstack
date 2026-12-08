@@ -7,7 +7,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *  - `/settings/script-packages` (nav "Script Packages") - the allowlist + install
  *    state + advanced registry/storage/audit config. Gated on
  *    `script-packages.manage`.
- *  - `/settings/script-packages/sandbox` (nav "Script Sandbox") - the single global
+ *  - `/settings/script-packages/sandbox` (the "Sandbox" tab of Script packages) - the single global
  *    script-sandbox policy editor. Gated on `script-sandbox.manage`.
  *
  * Scope deliberately avoids the "Add package" happy path: that flow proxies a
@@ -84,7 +84,7 @@ test.describe("Script Packages settings", () => {
 
     // A name alone keeps it disabled (version still missing). Use a short name
     // (< 2 chars) so the backend-proxied search popover never opens.
-    await page.getByLabel("Package").fill("a");
+    await page.getByLabel("Package", { exact: true }).fill("a");
     await expect(addButton).toBeDisabled();
 
     // A range/non-exact version is rejected inline (mirrors PackageVersionSchema),
@@ -135,10 +135,14 @@ test.describe("Script Sandbox settings", () => {
   }) => {
     await page.goto("/settings/script-packages/sandbox", { timeout: NAV_TIMEOUT });
 
-    // PageLayout renders the page title ("Script sandbox") as an <h2>.
+    // The sandbox is the "Sandbox" section of the Script packages settings
+    // page: the page title is the <h2>, the section is the selected tab.
     await expect(
-      page.getByRole("heading", { name: "Script sandbox", level: 2 }),
+      page.getByRole("heading", { name: "Script packages", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
+    await expect(
+      page.getByRole("tab", { name: "Sandbox", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
 
     // The four policy section cards.
     await expect(
@@ -190,7 +194,7 @@ test.describe("Script Sandbox settings", () => {
     await page.goto("/settings/script-packages/sandbox", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Script sandbox", level: 2 }),
+      page.getByRole("heading", { name: "Global policy" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Set a benign, valid resource cap so the save is a real round-trip and the

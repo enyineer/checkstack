@@ -6,6 +6,7 @@ import {
   type SettingsPrincipal,
 } from "@checkstack/common";
 import {
+  deniedOutcome,
   fieldAnchorFromHash,
   firstSettingsPath,
   groupSettingsPages,
@@ -188,6 +189,15 @@ describe("resolveSettingsLocation", () => {
     expect(location.kind === "page" && location.view.activeSectionId).toBe(
       undefined,
     );
+    expect(location.kind === "page" && location.view.subRoute).toBe(true);
+  });
+
+  it("does not mark a section deep link as a sub-route", () => {
+    const location = locate({
+      pathname: "/settings/secrets/storage",
+      principal: admin,
+    });
+    expect(location.kind === "page" && location.view.subRoute).toBe(false);
   });
 
   it("selects a section of a stack page for scrolling", () => {
@@ -235,5 +245,25 @@ describe("fieldAnchorFromHash", () => {
     );
     expect(fieldAnchorFromHash("#other")).toBeUndefined();
     expect(fieldAnchorFromHash("")).toBeUndefined();
+  });
+});
+
+describe("deniedOutcome", () => {
+  it("waits while access facts load", () => {
+    expect(deniedOutcome({ loading: true, isAuthenticated: false })).toBe(
+      "loading",
+    );
+  });
+
+  it("sends a signed-out visitor to sign in", () => {
+    expect(deniedOutcome({ loading: false, isAuthenticated: false })).toBe(
+      "sign-in",
+    );
+  });
+
+  it("shows access denied to a signed-in user without access", () => {
+    expect(deniedOutcome({ loading: false, isAuthenticated: true })).toBe(
+      "denied",
+    );
   });
 });

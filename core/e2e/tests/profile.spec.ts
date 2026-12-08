@@ -47,9 +47,12 @@ test.describe("auth profile, password & strategies", () => {
     await page.goto("/settings/profile");
 
     await expect(
-      page.getByRole("heading", { name: "Profile" }),
+      page.getByRole("heading", { name: "Profile", level: 2 }),
     ).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("Manage your account settings")).toBeVisible();
+    // The settings shell renders the page description from its descriptor.
+    await expect(
+      page.getByText("Your name and email, your password, where you are signed in"),
+    ).toBeVisible();
 
     // The form is seeded from the current user's profile query.
     await expect(page.getByLabel("Name")).toHaveValue(ADMIN_NAME);
@@ -135,27 +138,25 @@ test.describe("auth profile, password & strategies", () => {
     ).toBeDisabled();
   });
 
-  test("auth settings lists the enabled credential strategy", async ({
+  test("sign-in settings list the enabled credential strategy", async ({
     page,
   }) => {
-    await page.goto("/settings/access");
+    // Strategies are the first section of Settings > Sign-in.
+    await page.goto("/settings/sign-in");
 
     await expect(
-      page.getByRole("heading", { name: "Authentication Settings" }),
+      page.getByRole("heading", { name: "Sign-in", level: 2 }),
     ).toBeVisible({ timeout: 20_000 });
-
-    // Strategies live behind the "Auth Strategies" tab; the default tab is
-    // "Users & Roles", so switch to it first.
-    const strategiesTab = page.getByRole("tab", { name: "Auth Strategies" });
-    await expect(strategiesTab).toBeVisible();
-    await strategiesTab.click();
+    await expect(
+      page.getByRole("tab", { name: "Sign-in strategies" }),
+    ).toHaveAttribute("aria-selected", "true");
 
     // The built-in credential strategy ("Email & Password") must be listed.
     await expect(page.getByText("Email & Password")).toBeVisible();
 
-    // The reload-auth control confirms we landed on the strategies panel.
+    // The reload control confirms we landed on the strategies section.
     await expect(
-      page.getByRole("button", { name: "Reload Authentication" }),
+      page.getByRole("button", { name: "Reload sign-in" }),
     ).toBeVisible();
   });
 

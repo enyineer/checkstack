@@ -449,7 +449,9 @@ test.describe("markdown editor", () => {
     // dead text (react-markdown blanks any href outside its safe-protocol list
     // before the renderer sees it). Asserting the count is what distinguishes
     // "the mention resolved" from "the chip exists".
-    const mentionLinks = page.getByRole("link", { name: MAINTENANCE_TITLE });
+    const mentionLinks = page
+      .getByRole("main")
+      .getByRole("link", { name: MAINTENANCE_TITLE });
     await expect(mentionLinks).toHaveCount(2, { timeout: NAV });
     for (const link of await mentionLinks.all()) {
       await expect(link).toHaveAttribute("href", /\/maintenance\/[\w-]+/);
@@ -497,7 +499,9 @@ test.describe("markdown editor", () => {
     });
 
     // Inline mention + "Referenced items" chip, both pointing at the incident.
-    const mentionLinks = page.getByRole("link", { name: INCIDENT_TITLE });
+    const mentionLinks = page
+      .getByRole("main")
+      .getByRole("link", { name: INCIDENT_TITLE });
     await expect(mentionLinks).toHaveCount(2, { timeout: NAV });
     for (const link of await mentionLinks.all()) {
       await expect(link).toHaveAttribute("href", /\/incidents\/[\w-]+/);

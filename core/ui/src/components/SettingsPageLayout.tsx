@@ -8,10 +8,14 @@ import { cn } from "../utils";
 export interface SettingsPageLayoutProps {
   /**
    * Page title. Inside the settings shell the descriptor's label wins, so a
-   * page and its nav entry can never disagree; this is the fallback.
+   * page and its nav entry can never disagree; this is the fallback. On a
+   * sub-route of the page (`/settings/plugins/install`) this title wins.
    */
   title?: string;
-  /** One-line description (descriptor description wins inside the shell). */
+  /**
+   * One-line description (descriptor description wins inside the shell,
+   * except on a sub-route).
+   */
   description?: string;
   /** The page's ONE filled primary action (plus secondary outline buttons). */
   actions?: React.ReactNode;
@@ -41,10 +45,17 @@ export function SettingsPageLayout({
     view?.activeSectionId ?? view?.sections[0]?.id ?? "";
   const showTabs =
     view !== undefined && view.layout === "tabs" && view.sections.length > 1;
+  // A sub-route (e.g. the install wizard under Plugins) is its own page: its
+  // title and description win, so it does not read as its parent.
+  const subRoute = view?.subRoute === true;
+  const pageTitle = subRoute
+    ? (title ?? view.title)
+    : (view?.title ?? title ?? "Settings");
+  const subtitle = subRoute ? description : (view?.description ?? description);
   return (
     <PageLayout
-      title={view?.title ?? title ?? "Settings"}
-      subtitle={view?.description ?? description}
+      title={pageTitle}
+      subtitle={subtitle}
       actions={actions}
       loading={loading}
       allowed={allowed}

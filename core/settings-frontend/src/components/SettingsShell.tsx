@@ -1,6 +1,8 @@
 import React, { useEffect } from "react";
 import { Link, Navigate, useLocation } from "react-router";
+import { resolveRoute } from "@checkstack/common";
 import { SettingsPageContext } from "@checkstack/frontend-api";
+import { AUTH_RETURN_TO_PARAM, authRoutes } from "@checkstack/auth-common";
 import {
   AccessDenied,
   EmptyState,
@@ -10,6 +12,7 @@ import {
   usePerformance,
 } from "@checkstack/ui";
 import {
+  deniedOutcome,
   fieldAnchorFromHash,
   firstSettingsPath,
   parseSettingsPath,
@@ -123,7 +126,18 @@ export function SettingsShell({
       break;
     }
     case "denied": {
-      body = model.loading ? <LoadingSpinner /> : <AccessDenied />;
+      const outcome = deniedOutcome({
+        loading: model.loading,
+        isAuthenticated: model.isAuthenticated,
+      });
+      if (outcome === "loading") body = <LoadingSpinner />;
+      else if (outcome === "sign-in") {
+        const login = resolveRoute(authRoutes.routes.login);
+        const returnTo = new URLSearchParams({
+          [AUTH_RETURN_TO_PARAM]: pathname,
+        });
+        body = <Navigate replace to={`${login}?${returnTo.toString()}`} />;
+      } else body = <AccessDenied />;
       break;
     }
     case "page": {

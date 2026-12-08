@@ -84,6 +84,12 @@ export interface SettingsPageView {
    * page without a section segment, the first visible section.
    */
   activeSectionId: string | undefined;
+  /**
+   * The URL names a sub-route of the page (`/settings/plugins/install`), not
+   * a section. The sub-route's own title and description win over the
+   * page's, so it does not read as its parent page.
+   */
+  subRoute?: boolean;
 }
 
 /**

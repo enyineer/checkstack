@@ -9,11 +9,13 @@ import type { Page } from "@playwright/test";
  * flow + validation, the "Auth Strategies" tab listing "Email & Password" +
  * the "Reload Authentication" control, and logout. `permissions.spec.ts`
  * covers the Access-Denied gate for a non-admin. This file therefore exercises
- * the remaining high-value admin flows on the Auth Settings page:
- *  - tab navigation across Users & Roles / Roles & Access Rules / Applications
- *  - the Applications tab: create -> one-time secret dialog -> list -> delete
- *  - the Strategies tab's Platform Settings (registration) controls
- * and the standalone Teams page (create / edit / delete).
+ * the remaining high-value admin flows on Settings > Teams and access and
+ * Settings > Sign-in:
+ *  - section tabs Teams / Users / Roles / Applications (Teams and access) and
+ *    Sign-in strategies / Registration / MCP server (Sign-in)
+ *  - the Applications section: create -> one-time secret dialog -> list -> delete
+ *  - the Registration section's controls
+ *  - the Teams section (create / edit / delete).
  *
  * The browser is already authenticated as the onboarded admin (storageState
  * from `auth.setup.ts`), so navigating to the auth routes renders the in-app
@@ -27,9 +29,9 @@ import type { Page } from "@playwright/test";
  * asserts on global table state (no empty-state, no global counts). Tests
  * within this file still run serially (the create -> edit -> delete chains).
  *
- * Routes exercised (plugin-prefixed):
- *   /settings/access   - tabbed admin settings (users, roles, strategies, apps)
- *   /settings/access/teams      - standalone team management
+ * Routes exercised:
+ *   /settings/access/<section>   - teams, users, roles, applications
+ *   /settings/sign-in/<section>  - strategies, registration, MCP server
  */
 test.describe.configure({ mode: "serial" });
 
@@ -43,11 +45,11 @@ const TEAM_NAME_EDITED = `Platform Squad-${NS}`;
 
 const NAV_TIMEOUT = 30_000;
 
-/** Open the Auth Settings page and switch to the named tab. */
+/** Open Settings > Teams and access and switch to the named section tab. */
 async function openSettingsTab(page: Page, tabName: string): Promise<void> {
   await page.goto("/settings/access", { timeout: NAV_TIMEOUT });
   await expect(
-    page.getByRole("heading", { name: "Authentication Settings" }),
+    page.getByRole("heading", { name: "Teams and access", level: 2 }),
   ).toBeVisible({ timeout: NAV_TIMEOUT });
   const tab = page.getByRole("tab", { name: tabName });
   await expect(tab).toBeVisible();
@@ -61,39 +63,40 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     await page.goto("/settings/access", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Authentication Settings" }),
+      page.getByRole("heading", { name: "Teams and access", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // The admin sees every access-gated tab. (profile.spec only visits the
-    // "Auth Strategies" tab; here we assert the full admin tablist exists.)
+    // The admin sees every access-gated section tab.
+    for (const name of ["Teams", "Users", "Roles", "Applications"]) {
+      await expect(
+        page.getByRole("tab", { name, exact: true }),
+      ).toBeVisible();
+    }
+
+    // Sign-in strategies, registration and the MCP server are their own page.
+    await page.goto("/settings/sign-in", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("tab", { name: "Users & Roles" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("tab", { name: "Roles & Access Rules" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("tab", { name: "Auth Strategies" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("tab", { name: "Applications" }),
-    ).toBeVisible();
+      page.getByRole("heading", { name: "Sign-in", level: 2 }),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
+    for (const name of ["Sign-in strategies", "Registration", "MCP server"]) {
+      await expect(
+        page.getByRole("tab", { name, exact: true }),
+      ).toBeVisible();
+    }
   });
 
-  test("strategies tab renders the platform registration settings", async ({
-    page,
-  }) => {
-    await openSettingsTab(page, "Auth Strategies");
+  test("the registration section renders its settings", async ({ page }) => {
+    await page.goto("/settings/sign-in/registration", { timeout: NAV_TIMEOUT });
 
-    // The Platform Settings card holds the registration toggle (rendered by
+    // The Registration section holds the registration toggle (rendered by
     // DynamicForm from the registration schema) and its Save action. This is
     // the registration-management surface; profile.spec only checks the
     // strategy listing + reload button, not these controls.
     await expect(
-      page.getByRole("heading", { name: "Platform Settings" }),
-    ).toBeVisible();
+      page.getByRole("heading", { name: "Registration", level: 2 }),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("button", { name: "Save Settings" }),
+      page.getByRole("button", { name: "Save registration" }),
     ).toBeVisible();
   });
 
@@ -189,7 +192,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   test("creates a team and lists it", async ({ page }) => {
     await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Teams" }),
+      page.getByRole("heading", { name: "Team Management" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     await page.getByRole("button", { name: "Create Team" }).click();
@@ -220,7 +223,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   test("edits a team's name", async ({ page }) => {
     await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Teams" }),
+      page.getByRole("heading", { name: "Team Management" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     const teamRow = page
@@ -254,7 +257,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   test("deletes a team with confirmation", async ({ page }) => {
     await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Teams" }),
+      page.getByRole("heading", { name: "Team Management" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     const teamRow = page

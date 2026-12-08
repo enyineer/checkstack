@@ -92,9 +92,11 @@ export default createFrontendPlugin({
     },
     {
       route: healthcheckRoutes.routes.create,
+      // The strategy picker, then the editor for the unsaved check once a
+      // strategy is chosen (`?strategy=<id>`).
       load: () =>
-        import("./pages/StrategyPickerPage").then((m) => ({
-          default: m.StrategyPickerPage,
+        import("./pages/HealthCheckCreatePage").then((m) => ({
+          default: m.HealthCheckCreatePage,
         })),
       title: "Create Health Check",
       accessRule: healthCheckAccess.configuration.manage,

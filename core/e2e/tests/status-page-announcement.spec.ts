@@ -40,7 +40,9 @@ test.describe("status page - announcement block renders on the public bundle (#2
   test("create a public announcement", async ({ page }) => {
     await page.goto("/settings/announcements", { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Announcement Management" }),
+      page
+        .getByRole("heading", { name: "Announcements", level: 2 })
+        .first(),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     await page.getByRole("button", { name: "New Announcement" }).click();

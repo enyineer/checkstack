@@ -17,3 +17,18 @@ export function resolvePersistedConfigId(
 ): string | undefined {
   return configId && configId !== "new" ? configId : undefined;
 }
+
+/**
+ * Which step the create route (`/health-checks/new`) shows. The strategy
+ * picker hands its choice over as `?strategy=<id>`; with a strategy the route
+ * renders the editor for the unsaved check, otherwise the picker. (The editor
+ * route `/health-checks/:configId` cannot carry the "new" sentinel: that path
+ * IS the create route.)
+ */
+export function resolveCreateStep({
+  search,
+}: {
+  search: URLSearchParams;
+}): "picker" | "editor" {
+  return search.get("strategy") ? "editor" : "picker";
+}

@@ -103,8 +103,10 @@ const StrategyPickerPageContent = () => {
     if (systemIdFromUrl) {
       params.set("systemId", systemIdFromUrl);
     }
+    // The create route renders the editor once a strategy is in the query
+    // (`/health-checks/:configId` with "new" would resolve to this very page).
     navigate(
-      `${resolveRoute(healthcheckRoutes.routes.edit, { configId: "new" })}?${params.toString()}`,
+      `${resolveRoute(healthcheckRoutes.routes.create)}?${params.toString()}`,
     );
   };
 

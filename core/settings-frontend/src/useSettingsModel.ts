@@ -18,6 +18,8 @@ export interface SettingsModel {
   layouts: ReadonlyMap<string, SettingsSectionLayout>;
   /** Access facts are still loading (do not show "denied" yet). */
   loading: boolean;
+  /** The caller is signed in. */
+  isAuthenticated: boolean;
 }
 
 /**
@@ -52,5 +54,6 @@ export function useSettingsModel(): SettingsModel {
     visiblePages,
     layouts: registered.layouts,
     loading: loading || (isAuthenticated && typesLoading),
+    isAuthenticated,
   };
 }
