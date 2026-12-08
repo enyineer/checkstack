@@ -2232,6 +2232,63 @@ export class HealthCheckService {
   }
 
   /**
+   * Per-check run statistics of one system over one window in a SINGLE read
+   * (one indexed `system_id` + time query, grouped by configuration in JS,
+   * summarised with the same pure `summarizeRuns` as {@link getRunStats}).
+   * Backs the hub's heartbeat strips; checks without runs are omitted.
+   */
+  async getSystemCheckHeartbeats(props: {
+    systemId: string;
+    startDate: Date;
+    endDate: Date;
+    buckets?: number;
+    environmentId?: string | null;
+  }): Promise<Record<string, RunStats>> {
+    const { systemId, startDate, endDate, buckets = 96, environmentId } = props;
+    const conditions = [
+      eq(healthCheckRuns.systemId, systemId),
+      gte(healthCheckRuns.timestamp, startDate),
+      lte(healthCheckRuns.timestamp, endDate),
+    ];
+    if (environmentId === null) {
+      conditions.push(isNull(healthCheckRuns.environmentId));
+    } else if (environmentId !== undefined) {
+      conditions.push(eq(healthCheckRuns.environmentId, environmentId));
+    }
+
+    const rows = await this.db
+      .select({
+        configurationId: healthCheckRuns.configurationId,
+        timestamp: healthCheckRuns.timestamp,
+        status: healthCheckRuns.status,
+        latencyMs: healthCheckRuns.latencyMs,
+      })
+      .from(healthCheckRuns)
+      .where(and(...conditions));
+
+    const byConfiguration = new Map<string, StatRun[]>();
+    for (const row of rows) {
+      const list = byConfiguration.get(row.configurationId) ?? [];
+      list.push({
+        timestamp: row.timestamp,
+        status: row.status,
+        latencyMs: row.latencyMs ?? undefined,
+      });
+      byConfiguration.set(row.configurationId, list);
+    }
+    const out: Record<string, RunStats> = {};
+    for (const [configurationId, runs] of byConfiguration) {
+      out[configurationId] = summarizeRuns({
+        runs,
+        startDate,
+        endDate,
+        maxBuckets: buckets,
+      });
+    }
+    return out;
+  }
+
+  /**
    * Get detailed health check run history with full result data.
    * Restricted to users with manage access.
    * @param sortOrder - 'asc' for chronological (oldest first), 'desc' for reverse (newest first)

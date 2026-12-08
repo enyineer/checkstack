@@ -15,13 +15,20 @@ import {
   catalogRoutes,
 } from "@checkstack/catalog-common";
 import { DependencyApi, dependencyAccess } from "@checkstack/dependency-common";
+import {
+  HealthCheckApi,
+  healthStatusToKind,
+} from "@checkstack/healthcheck-common";
+import { StatusRow, statusMetaText } from "@checkstack/ui";
 
 type Props = SlotContext<typeof SystemRailSectionsSlot>;
 
 /**
  * Right-rail "Depends on" list of the system hub: the systems this one
- * depends on (upstream), each linking to its hub. Same gate and query as the
- * Dependencies tab; renders nothing without access or upstream edges.
+ * depends on (upstream), each with its status glyph and, when it is not up, the
+ * status word as right-aligned meta, linking to its hub. Statuses come from ONE
+ * bulk read for all upstream systems. Same gate and query as the Dependencies
+ * tab; renders nothing without access or upstream edges.
  */
 export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
   const accessApi = useApi(accessApiRef);
@@ -45,6 +52,12 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
     {},
     { enabled: allowed && upstream.length > 0 },
   );
+  const healthClient = usePluginClient(HealthCheckApi);
+  const upstreamIds = [...new Set(upstream.map((dep) => dep.targetSystemId))];
+  const { data: healthData } = healthClient.getBulkSystemHealthStatus.useQuery(
+    { systemIds: upstreamIds },
+    { enabled: allowed && upstreamIds.length > 0 },
+  );
 
   if (!allowed || upstream.length === 0) return null;
   const names = new Map(
@@ -52,19 +65,30 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
   );
 
   return (
-    <ul className="space-y-1" data-testid="system-rail-depends-on">
-      {upstream.map((dep) => (
-        <li key={dep.id}>
-          <Link
-            to={resolveRoute(catalogRoutes.routes.systemDetail, {
-              systemId: dep.targetSystemId,
-            })}
-            className="text-sm text-foreground hover:underline"
-          >
-            {names.get(dep.targetSystemId) ?? "Unknown system"}
-          </Link>
-        </li>
-      ))}
+    <ul className="space-y-1.5" data-testid="system-rail-depends-on">
+      {upstream.map((dep) => {
+        const name = names.get(dep.targetSystemId) ?? "Unknown system";
+        const health = healthData?.statuses[dep.targetSystemId];
+        const status = health ? healthStatusToKind({ status: health.status }) : null;
+        return (
+          <StatusRow
+            key={dep.id}
+            status={status}
+            title={name}
+            label={
+              <Link
+                to={resolveRoute(catalogRoutes.routes.systemDetail, {
+                  systemId: dep.targetSystemId,
+                })}
+                className="hover:underline"
+              >
+                {name}
+              </Link>
+            }
+            meta={status ? statusMetaText({ status, now: new Date() }) : undefined}
+          />
+        );
+      })}
     </ul>
   );
 };

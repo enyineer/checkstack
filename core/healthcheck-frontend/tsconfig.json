@@ -38,6 +38,9 @@
       "path": "../healthcheck-common"
     },
     {
+      "path": "../maintenance-common"
+    },
+    {
       "path": "../satellite-common"
     },
     {

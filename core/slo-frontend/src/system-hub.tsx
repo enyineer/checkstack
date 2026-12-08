@@ -83,7 +83,8 @@ export const sloSystemHubExtensions = [
     metadata: {
       tabId: SystemTabIds.slos,
       order: 20,
-      width: "half",
+      // The SLO cards bring their own two-column grid.
+      width: "full",
       readAccess: sloAccess.slo.read,
     },
   }),

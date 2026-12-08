@@ -1315,6 +1315,7 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/gitops-frontend": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
+        "@checkstack/maintenance-common": "workspace:*",
         "@checkstack/satellite-common": "workspace:*",
         "@checkstack/script-packages-frontend": "workspace:*",
         "@checkstack/secrets-frontend": "workspace:*",

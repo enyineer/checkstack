@@ -31,17 +31,31 @@ function plural(count: number, one: string, many: string): string {
 /** Statuses that raise the banner. Up, no data and paused stay quiet. */
 const BANNER_STATUSES = new Set<StatusKind>(["down", "degraded", "maintenance"]);
 
+/** Which fact of the banner grid a cell is. */
+export type BannerFactId = "since" | "failing" | "response" | "reach";
+
+/**
+ * One cell of the banner's two-column fact grid: a muted label over a line
+ * made of an optional mono lead ("34 min"), an optional link ("INC-208") and
+ * plain text.
+ */
+export interface BannerFact {
+  id: BannerFactId;
+  /** "Down for", "Failing", "Response", "Reach". */
+  label: string;
+  /** Mono, bold: the number the eye lands on ("34 min"). */
+  lead?: string;
+  /** App-relative link, rendered with `link.text` as its text. */
+  link?: { text: string; href: string };
+  /** The rest of the line ("since 13:48 in production"). */
+  text: string;
+}
+
 /** The banner's content, or null when the system needs no banner. */
 export interface OutageBannerModel {
   status: StatusKind;
-  /** "Down for 34 min · since 13:48 in production" / "In maintenance until 15:00 · Database upgrade". */
-  headline: string;
-  /** "https /health from 3 of 3 regions · HTTP 503"; null when nothing is failing. */
-  failing: string | null;
-  /** "INC-208 investigating · updated 6 min ago"; null without an open incident. */
-  response: string | null;
-  /** "4 dependent systems · 1 status page component"; null when nothing else is affected. */
-  reach: string | null;
+  /** Facts in grid order; a fact with nothing to say is omitted. */
+  facts: BannerFact[];
 }
 
 /**
@@ -62,7 +76,7 @@ export function resolveBannerStatus({
   return triageStatus ?? situationStatus;
 }
 
-function headline({
+function sinceFact({
   status,
   situation,
   now,
@@ -72,26 +86,35 @@ function headline({
   situation: SystemSituation | undefined;
   now: Date;
   formatTime: (date: Date) => string;
-}): string {
+}): BannerFact | null {
   if (status === "maintenance") {
     const window = situation?.response.maintenances.find(
       (maintenance) => maintenance.startsAt.getTime() <= now.getTime(),
     );
-    if (!window) return "In maintenance";
-    const until = window.endsAt ? ` until ${formatTime(window.endsAt)}` : "";
-    return `In maintenance${until} · ${window.title}`;
+    if (!window) return { id: "since", label: "In maintenance", text: "" };
+    const until = window.endsAt ? `until ${formatTime(window.endsAt)} · ` : "";
+    return {
+      id: "since",
+      label: "In maintenance",
+      text: `${until}${window.title}`,
+    };
   }
   const word = status === "down" ? "Down" : "Degraded";
-  if (!situation?.since) return word;
-  const since = situation.since;
+  const since = situation?.since;
+  if (!since) return null;
   const environment = situation.environments.find(
     (env) => env.environmentId === situation.sinceEnvironmentId,
   );
   const where = environment ? ` in ${environment.name}` : "";
-  return `${word} for ${formatDuration(now.getTime() - since.getTime())} · since ${formatTime(since)}${where}`;
+  return {
+    id: "since",
+    label: `${word} for`,
+    lead: formatDuration(now.getTime() - since.getTime()),
+    text: `since ${formatTime(since)}${where}`,
+  };
 }
 
-function failingLine(situation: SystemSituation | undefined): string | null {
+function failingFact(situation: SystemSituation | undefined): BannerFact | null {
   const worst = situation?.failing[0];
   if (!worst) return null;
   const parts: string[] = [];
@@ -104,16 +127,16 @@ function failingLine(situation: SystemSituation | undefined): string | null {
   if (worst.lastResult) parts.push(worst.lastResult);
   const more = (situation?.failing.length ?? 0) - 1;
   if (more > 0) parts.push(`${more} more failing`);
-  return parts.join(" · ");
+  return { id: "failing", label: "Failing", text: parts.join(" · ") };
 }
 
-function responseLine({
+function responseFact({
   situation,
   now,
 }: {
   situation: SystemSituation | undefined;
   now: Date;
-}): string | null {
+}): BannerFact | null {
   const incidents = situation?.response.incidents ?? [];
   const incident =
     incidents.find((candidate) => candidate.forcesStatus) ?? incidents[0];
@@ -122,10 +145,15 @@ function responseLine({
     ? ` · updated ${formatAgoLong({ from: incident.lastUpdateAt, now })}`
     : "";
   const more = incidents.length > 1 ? ` · ${incidents.length - 1} more open` : "";
-  return `${incident.reference} ${incident.status}${updated}${more}`;
+  return {
+    id: "response",
+    label: "Response",
+    link: { text: incident.reference, href: incident.href },
+    text: `${incident.status}${updated}${more}`,
+  };
 }
 
-function reachLine(situation: SystemSituation | undefined): string | null {
+function reachFact(situation: SystemSituation | undefined): BannerFact | null {
   if (!situation) return null;
   const { downstream, hiddenDownstreamCount, statusPageComponents } =
     situation.reach;
@@ -143,7 +171,9 @@ function reachLine(situation: SystemSituation | undefined): string | null {
       ),
     );
   }
-  return parts.length > 0 ? parts.join(" · ") : null;
+  return parts.length > 0
+    ? { id: "reach", label: "Reach", text: parts.join(" · ") }
+    : null;
 }
 
 const defaultFormatTime = (date: Date) =>
@@ -165,11 +195,23 @@ export function buildOutageBanner({
   formatTime?: (date: Date) => string;
 }): OutageBannerModel | null {
   if (!status || !BANNER_STATUSES.has(status)) return null;
-  return {
-    status,
-    headline: headline({ status, situation, now, formatTime }),
-    failing: status === "maintenance" ? null : failingLine(situation),
-    response: responseLine({ situation, now }),
-    reach: status === "maintenance" ? null : reachLine(situation),
-  };
+  const inMaintenance = status === "maintenance";
+  const facts = [
+    sinceFact({ status, situation, now, formatTime }),
+    inMaintenance ? null : failingFact(situation),
+    responseFact({ situation, now }),
+    inMaintenance ? null : reachFact(situation),
+  ].filter((fact): fact is BannerFact => fact !== null);
+  return { status, facts };
+}
+
+/**
+ * One fact as a plain line for compact surfaces (the preview drawer):
+ * "Down for: 34 min · since 13:48 in production", "Response: INC-208 investigating".
+ */
+export function bannerFactLine({ fact }: { fact: BannerFact }): string {
+  const lead = fact.lead ? `${fact.lead} · ` : "";
+  const link = fact.link ? `${fact.link.text} ` : "";
+  const body = `${lead}${link}${fact.text}`.trim();
+  return body ? `${fact.label}: ${body}` : fact.label;
 }

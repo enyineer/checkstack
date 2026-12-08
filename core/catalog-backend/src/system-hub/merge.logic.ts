@@ -137,6 +137,49 @@ export function mergeDownstream(
   return { items, hiddenCount };
 }
 
+/** Statuses that apply to the whole system when no environment explains them. */
+const SYSTEM_WIDE_STATUSES: ReadonlySet<SystemDisplayStatus> = new Set([
+  "down",
+  "degraded",
+  "maintenance",
+]);
+
+/**
+ * Make the per-environment words agree with the system's own status.
+ *
+ * Only health checks know environments; an incident that forces the status,
+ * a breaching SLO, a maintenance window or triage report on the WHOLE system.
+ * When the rolled-up `status` is worse than every environment (so no
+ * environment explains it), the cause is system-wide and applies to each
+ * environment: "production up" next to a Down header would contradict it.
+ * A status that an environment already explains (production down, staging up)
+ * leaves the environments untouched. Pure.
+ */
+export function foldSystemWideStatus({
+  status,
+  environments,
+}: {
+  status: SystemDisplayStatus;
+  environments: ReadonlyArray<{
+    environmentId: string;
+    name: string;
+    status: SystemDisplayStatus;
+  }>;
+}): Array<{ environmentId: string; name: string; status: SystemDisplayStatus }> {
+  const worstEnvironment = Math.max(
+    -1,
+    ...environments.map((environment) => rank(environment.status)),
+  );
+  if (!SYSTEM_WIDE_STATUSES.has(status) || rank(status) <= worstEnvironment) {
+    return [...environments];
+  }
+  return environments.map((environment) =>
+    rank(environment.status) < rank(status)
+      ? { ...environment, status }
+      : environment,
+  );
+}
+
 /**
  * Merge every source's situation slice into the hub's situation.
  *
@@ -145,7 +188,8 @@ export function mergeDownstream(
  * - since / sinceEnvironmentId: from the slice that set the worst status (the
  *   earliest known `since` among equally-worst slices).
  * - environments: worst per environment, named from `environmentNames`
- *   (unknown ids keep the id as name), ordered by name.
+ *   (unknown ids keep the id as name), ordered by name; a system-wide status
+ *   no environment explains is folded in (see `foldSystemWideStatus`).
  * - failing: worst first, then longest failing (oldest `since`), then name.
  * - incidents: status-forcing first, then most recently updated.
  * - maintenances: soonest start first.
@@ -182,13 +226,16 @@ export function mergeSituation({
       envStatuses.set(env.environmentId, list);
     }
   }
-  const environments = [...envStatuses.entries()]
-    .map(([environmentId, statuses]) => ({
-      environmentId,
-      name: environmentNames.get(environmentId) ?? environmentId,
-      status: worstStatus({ statuses }) ?? "nodata",
-    }))
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+  const environments = foldSystemWideStatus({
+    status,
+    environments: [...envStatuses.entries()]
+      .map(([environmentId, statuses]) => ({
+        environmentId,
+        name: environmentNames.get(environmentId) ?? environmentId,
+        status: worstStatus({ statuses }) ?? ("nodata" as SystemDisplayStatus),
+      }))
+      .toSorted((a, b) => a.name.localeCompare(b.name)),
+  });
 
   const failing = values
     .flatMap((v) => v.failing ?? [])

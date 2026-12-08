@@ -1,14 +1,12 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
+import { Link } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
 import type { System } from "@checkstack/catalog-common";
-import { SloApi } from "../api";
 import { sloRoutes } from "@checkstack/slo-common";
 import { resolveRoute } from "@checkstack/common";
-import { ErrorBudgetBar } from "./ErrorBudgetBar";
-import { BurnRateIndicator } from "./BurnRateIndicator";
-import { DetailCard, formatPercent } from "@checkstack/ui";
-import { Target } from "lucide-react";
-import { Link } from "react-router";
+import { SloScale, StatusGlyph } from "@checkstack/ui";
+import { SloApi } from "../api";
+import { buildSloCards, type SloCardModel } from "./sloCards.logic";
 
 /**
  * Rendered both as the hub's SLOs tab body (`SystemTabsSlot`) and as an
@@ -20,9 +18,44 @@ interface Props {
   onLoadingChange?: (sourceId: string, loading: boolean) => void;
 }
 
+/** One SLO: glyph + name, the big mono availability, the error-budget ruler, a note. */
+const SloCard: React.FC<{ card: SloCardModel }> = ({ card }) => (
+  <section
+    data-testid="system-slo-card"
+    className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3"
+  >
+    <Link
+      to={resolveRoute(sloRoutes.routes.detail, { sloId: card.id })}
+      className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground no-underline hover:text-foreground"
+    >
+      <StatusGlyph status={card.status} />
+      <span className="truncate">
+        {card.name} · {card.targetLabel}
+      </span>
+    </Link>
+    <div className="numeric font-mono text-2xl leading-8 text-foreground">
+      {card.value ?? "n/a"}
+      {card.value !== null && (
+        <span className="text-[0.6em] text-muted-foreground">%</span>
+      )}
+    </div>
+    <SloScale
+      remainingPercent={card.remainingPercent}
+      status={card.status}
+      ariaLabel={
+        card.remainingPercent === null
+          ? `${card.name}: no error budget data`
+          : `${card.name}: ${Math.round(card.remainingPercent)}% of error budget left`
+      }
+    />
+    <p className="text-sm text-muted-foreground">{card.note}</p>
+  </section>
+);
+
 /**
- * Compact SLO card: objectives with error budget bars in a minimal layout;
- * self-hides when the system has no objectives.
+ * SLO cards side by side (two columns from `md`): each objective shows its
+ * current availability and the error budget as a graduated ruler in the SLO's
+ * status colour. Self-hides when the system has no objectives.
  */
 export const SystemSloPanel: React.FC<Props> = ({ system, onLoadingChange }) => {
   const sloClient = usePluginClient(SloApi);
@@ -39,55 +72,17 @@ export const SystemSloPanel: React.FC<Props> = ({ system, onLoadingChange }) => 
     onLoadingChange?.("slo.panel", isLoading);
   }, [isLoading, onLoadingChange]);
 
-  if (!objectives || objectives.length === 0) return;
+  const cards = useMemo(
+    () => buildSloCards({ items: objectives ?? [] }),
+    [objectives],
+  );
+  if (cards.length === 0) return;
 
   return (
-    <DetailCard className="overflow-hidden">
-      <div className="flex items-center justify-between border-b border-border/50 px-[var(--d-pad)] py-3">
-        <div className="flex items-center gap-2">
-          <Target className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm font-semibold">SLO</span>
-        </div>
-      </div>
-      <div className="divide-y divide-border/50">
-        {objectives.map((item) => (
-          <Link
-            key={item.objective.id}
-            to={resolveRoute(sloRoutes.routes.detail, {
-              sloId: item.objective.id,
-            })}
-            className="flex items-center gap-3 px-[var(--d-pad)] py-2.5 transition-colors hover:bg-muted/50 no-underline"
-          >
-            <div className="flex items-center gap-2 min-w-0 shrink-0">
-              <span className="text-xs font-medium whitespace-nowrap">
-                {item.objective.target}% / {item.objective.windowDays}d
-              </span>
-              <BurnRateIndicator burnRate={item.status.burnRate} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <ErrorBudgetBar
-                consumedPercent={
-                  100 - item.status.errorBudgetRemainingPercent
-                }
-                warningThreshold={
-                  item.objective.burnRateThresholds.warningPercent
-                }
-                criticalThreshold={
-                  item.objective.burnRateThresholds.criticalPercent
-                }
-              />
-            </div>
-            <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0">
-              {item.status.currentAvailability === null
-                ? "—"
-                : formatPercent(item.status.currentAvailability, {
-                    alreadyPercent: true,
-                    fractionDigits: 3,
-                  })}
-            </span>
-          </Link>
-        ))}
-      </div>
-    </DetailCard>
+    <div className="grid gap-3 md:grid-cols-2" data-testid="system-slo-cards">
+      {cards.map((card) => (
+        <SloCard key={card.id} card={card} />
+      ))}
+    </div>
   );
 };

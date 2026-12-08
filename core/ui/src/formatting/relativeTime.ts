@@ -45,3 +45,17 @@ export function formatCompactAgo({ from, now }: { from: Date; now: Date }): stri
   if (hours < 48) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;
 }
+
+/**
+ * Bare compact span for tight right-aligned meta columns: "now", "41m", "5h",
+ * "3d" (no "ago": the column already says what it measures).
+ */
+export function formatCompactSpan({ from, now }: { from: Date; now: Date }): string {
+  const seconds = Math.max(0, Math.round((now.getTime() - from.getTime()) / 1000));
+  if (seconds < 60) return "now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours}h`;
+  return `${Math.floor(hours / 24)}d`;
+}

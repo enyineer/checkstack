@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { SystemSituation } from "@checkstack/catalog-common";
 import {
+  bannerFactLine,
   buildOutageBanner,
   formatAgoLong,
   formatDuration,
@@ -106,19 +107,39 @@ describe("buildOutageBanner", () => {
     expect(buildOutageBanner({ status: undefined, situation: situation(), now })).toBeNull();
   });
 
-  it("builds the four down facts", () => {
+  it("builds the four down facts as a label grid", () => {
     expect(
       buildOutageBanner({ status: "down", situation: situation(), now, formatTime }),
     ).toEqual({
       status: "down",
-      headline: "Down for 34 min · since 13:48 in production",
-      failing: "https /health from 3 of 3 locations · HTTP 503",
-      response: "INC-208 investigating · updated 6 min ago",
-      reach: "4 dependent systems · 1 status page component",
+      facts: [
+        {
+          id: "since",
+          label: "Down for",
+          lead: "34 min",
+          text: "since 13:48 in production",
+        },
+        {
+          id: "failing",
+          label: "Failing",
+          text: "https /health from 3 of 3 locations · HTTP 503",
+        },
+        {
+          id: "response",
+          label: "Response",
+          link: { text: "INC-208", href: "/incidents/i1" },
+          text: "investigating · updated 6 min ago",
+        },
+        {
+          id: "reach",
+          label: "Reach",
+          text: "4 dependent systems · 1 status page component",
+        },
+      ],
     });
   });
 
-  it("degrades gracefully without facts", () => {
+  it("omits facts it has nothing to say about", () => {
     const bare = situation({
       since: null,
       failing: [],
@@ -127,13 +148,10 @@ describe("buildOutageBanner", () => {
     });
     expect(buildOutageBanner({ status: "degraded", situation: bare, now, formatTime })).toEqual({
       status: "degraded",
-      headline: "Degraded",
-      failing: null,
-      response: null,
-      reach: null,
+      facts: [],
     });
-    expect(buildOutageBanner({ status: "down", situation: undefined, now })?.headline).toBe(
-      "Down",
+    expect(buildOutageBanner({ status: "down", situation: undefined, now })?.facts).toEqual(
+      [],
     );
   });
 
@@ -150,11 +168,13 @@ describe("buildOutageBanner", () => {
       },
     });
     const banner = buildOutageBanner({ status: "down", situation: more, now, formatTime });
-    expect(banner?.failing).toBe(
+    const byId = (id: string) => banner?.facts.find((fact) => fact.id === id);
+    expect(byId("failing")?.text).toBe(
       "https /health from 3 of 3 locations · HTTP 503 · 1 more failing",
     );
     // The incident forcing the status wins over the first one.
-    expect(banner?.response).toBe("INC-2 investigating · 1 more open");
+    expect(byId("response")?.link?.text).toBe("INC-2");
+    expect(byId("response")?.text).toBe("investigating · 1 more open");
   });
 
   it("uses the maintenance variant", () => {
@@ -178,10 +198,32 @@ describe("buildOutageBanner", () => {
       buildOutageBanner({ status: "maintenance", situation: inMaintenance, now, formatTime }),
     ).toEqual({
       status: "maintenance",
-      headline: "In maintenance until 15:00 · Database upgrade",
-      failing: null,
-      response: null,
-      reach: null,
+      facts: [
+        { id: "since", label: "In maintenance", text: "until 15:00 · Database upgrade" },
+      ],
     });
+  });
+});
+
+describe("bannerFactLine", () => {
+  it("renders label, lead, link and text as one plain line", () => {
+    expect(
+      bannerFactLine({
+        fact: { id: "since", label: "Down for", lead: "34 min", text: "since 13:48" },
+      }),
+    ).toBe("Down for: 34 min · since 13:48");
+    expect(
+      bannerFactLine({
+        fact: {
+          id: "response",
+          label: "Response",
+          link: { text: "INC-208", href: "/incidents/i1" },
+          text: "investigating",
+        },
+      }),
+    ).toBe("Response: INC-208 investigating");
+    expect(
+      bannerFactLine({ fact: { id: "since", label: "In maintenance", text: "" } }),
+    ).toBe("In maintenance");
   });
 });

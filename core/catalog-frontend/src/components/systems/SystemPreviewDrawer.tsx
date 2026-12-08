@@ -31,7 +31,10 @@ import {
   StatusGlyph,
   useNow,
 } from "@checkstack/ui";
-import { buildOutageBanner } from "../system-hub/outageBanner.logic";
+import {
+  bannerFactLine,
+  buildOutageBanner,
+} from "../system-hub/outageBanner.logic";
 import { useSystemHubTabs } from "../system-hub/useSystemHubTabs";
 
 const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
@@ -102,14 +105,18 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
 
       {banner && (
         <div className="space-y-1 rounded-md border border-border bg-surface-inset p-3 text-sm">
-          <p className="font-medium text-foreground numeric">{banner.headline}</p>
-          {[banner.failing, banner.response, banner.reach].map((fact) =>
-            fact ? (
-              <p key={fact} className="text-muted-foreground numeric">
-                {fact}
-              </p>
-            ) : null,
-          )}
+          {banner.facts.map((fact) => (
+            <p
+              key={fact.id}
+              className={
+                fact.id === "since"
+                  ? "font-medium text-foreground numeric"
+                  : "text-muted-foreground numeric"
+              }
+            >
+              {bannerFactLine({ fact })}
+            </p>
+          ))}
         </div>
       )}
 

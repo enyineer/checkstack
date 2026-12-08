@@ -976,6 +976,12 @@ export const createHealthCheckRouter = (opts: {
       return { stats: await service.getBulkRunStats(input) };
     }),
 
+    getSystemCheckHeartbeats: os.getSystemCheckHeartbeats.handler(
+      async ({ input }) => {
+        return { checks: await service.getSystemCheckHeartbeats(input) };
+      },
+    ),
+
     getDetailedHistory: os.getDetailedHistory.handler(
       async ({ input, context }) => {
         // Handler-side authorization (the contract's `access` is deliberately

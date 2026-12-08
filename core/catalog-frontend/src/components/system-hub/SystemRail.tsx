@@ -17,7 +17,12 @@ import {
 } from "@checkstack/catalog-common";
 import { useResourcesManagedBy } from "@checkstack/auth-frontend";
 import { authApiRef } from "@checkstack/auth-frontend/api";
-import { StatusGlyph, Skeleton, formatCompactAgo } from "@checkstack/ui";
+import {
+  StatusRow,
+  Skeleton,
+  formatCompactSpan,
+  statusMetaText,
+} from "@checkstack/ui";
 import { railContacts } from "./systemRail.logic";
 
 const RailSection: React.FC<{
@@ -86,9 +91,10 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
 };
 
 /** Downstream systems and status page components this system affects. */
-const DownstreamSection: React.FC<{ situation: SystemSituation | undefined }> = ({
-  situation,
-}) => {
+const DownstreamSection: React.FC<{
+  situation: SystemSituation | undefined;
+  now: Date;
+}> = ({ situation, now }) => {
   if (!situation) {
     return (
       <RailSection title="Affected downstream">
@@ -106,24 +112,32 @@ const DownstreamSection: React.FC<{ situation: SystemSituation | undefined }> = 
     <RailSection title="Affected downstream">
       {empty && <Muted>Nothing depends on this system</Muted>}
       {downstream.length > 0 && (
-        <ul className="space-y-1">
+        <ul className="space-y-1.5">
           {downstream.map((item) => (
-            <li key={item.systemId} className="flex min-w-0 items-center gap-2 text-sm">
-              <StatusGlyph status={item.status} size={8} />
-              <Link
-                to={resolveRoute(catalogRoutes.routes.systemDetail, {
-                  systemId: item.systemId,
-                })}
-                className="truncate text-foreground hover:underline"
-              >
-                {item.name}
-              </Link>
-              {item.depth > 1 && (
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  via {item.depth - 1} {item.depth === 2 ? "hop" : "hops"}
-                </span>
-              )}
-            </li>
+            <StatusRow
+              key={item.systemId}
+              status={item.status}
+              title={
+                item.depth > 1
+                  ? `${item.name} (${item.depth - 1} ${item.depth === 2 ? "hop" : "hops"} away)`
+                  : item.name
+              }
+              label={
+                <Link
+                  to={resolveRoute(catalogRoutes.routes.systemDetail, {
+                    systemId: item.systemId,
+                  })}
+                  className="hover:underline"
+                >
+                  {item.name}
+                </Link>
+              }
+              meta={statusMetaText({
+                status: item.status,
+                since: item.since,
+                now,
+              })}
+            />
           ))}
         </ul>
       )}
@@ -134,18 +148,14 @@ const DownstreamSection: React.FC<{ situation: SystemSituation | undefined }> = 
         </Muted>
       )}
       {statusPageComponents.length > 0 && (
-        <ul className="space-y-1">
+        <ul className="space-y-1.5">
           {statusPageComponents.map((component) => (
-            <li
+            <StatusRow
               key={`${component.statusPageId}:${component.label}`}
-              className="text-sm text-foreground"
-            >
-              {component.label}{" "}
-              <span className="text-muted-foreground">
-                on {component.statusPageName}
-                {component.published ? " · public" : " · draft"}
-              </span>
-            </li>
+              label={`${component.label} on ${component.statusPageName}`}
+              title={`${component.label} on ${component.statusPageName}`}
+              meta={component.published ? "public" : "draft"}
+            />
           ))}
         </ul>
       )}
@@ -153,7 +163,7 @@ const DownstreamSection: React.FC<{ situation: SystemSituation | undefined }> = 
   );
 };
 
-/** The newest entries of `catalog.getSystemActivity`. */
+/** The newest entries of `catalog.getSystemActivity`, one compact line each. */
 const RecentChangesSection: React.FC<{ systemId: string; now: Date }> = ({
   systemId,
   now,
@@ -170,28 +180,21 @@ const RecentChangesSection: React.FC<{ systemId: string; now: Date }> = ({
       {data && data.items.length > 0 && (
         <ol className="space-y-1.5">
           {data.items.map((item) => (
-            <li key={item.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-sm">
-              <span className="pt-1">
-                {item.status ? (
-                  <StatusGlyph status={item.status} size={8} />
-                ) : (
-                  <span className="inline-block h-2 w-2" aria-hidden />
-                )}
-              </span>
-              <span className="min-w-0">
-                {item.href ? (
-                  <Link to={item.href} className="text-foreground hover:underline">
+            <StatusRow
+              key={item.id}
+              status={item.status}
+              title={`${item.title}${item.actor ? ` · ${item.actor}` : ""} · ${item.at.toLocaleString()}`}
+              label={
+                item.href ? (
+                  <Link to={item.href} className="hover:underline">
                     {item.title}
                   </Link>
                 ) : (
-                  <span className="text-foreground">{item.title}</span>
-                )}
-                <span className="block font-mono text-xs text-muted-foreground numeric">
-                  {formatCompactAgo({ from: item.at, now })}
-                  {item.actor ? ` · ${item.actor}` : ""}
-                </span>
-              </span>
-            </li>
+                  item.title
+                )
+              }
+              meta={formatCompactSpan({ from: item.at, now })}
+            />
           ))}
         </ol>
       )}
@@ -243,7 +246,7 @@ export const SystemRail: React.FC<{
   >
     <OwnerSection system={system} />
     <RailExtensions system={system} situation={situation} />
-    <DownstreamSection situation={situation} />
+    <DownstreamSection situation={situation} now={now} />
     <RecentChangesSection systemId={system.id} now={now} />
   </aside>
 );
