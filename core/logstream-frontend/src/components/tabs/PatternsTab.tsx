@@ -32,7 +32,10 @@ import {
   EyeOff,
   Bell,
   BellOff,
+  BellPlus,
 } from "lucide-react";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { CreatePatternAlertDialog } from "../signals/CreatePatternAlertDialog";
 import { severityBandLabel } from "../../lib/severity-tone";
 import { PatternTemplate } from "../PatternTemplate";
 import { PatternBuilderDialog } from "../PatternBuilderDialog";
@@ -41,6 +44,7 @@ import { describeMuteOutcome, describePatternMute } from "../../lib/pattern-mute
 
 export interface PatternsTabProps {
   streamId: string;
+  streamName: string;
   onExplorePattern: (patternId: string) => void;
 }
 
@@ -57,7 +61,11 @@ function sortPatterns(patterns: LogPattern[]): LogPattern[] {
 }
 
 /** Patterns tab: the stream's templates with counts, recency, origin and worst severity. */
-export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
+export function PatternsTab({
+  streamId,
+  streamName,
+  onExplorePattern,
+}: PatternsTabProps) {
   const client = usePluginClient(LogstreamApi);
   const accessApi = useApi(accessApiRef);
   const toast = useToast();
@@ -71,6 +79,13 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
     LogstreamApi.contract.createPattern,
     { streamId },
   );
+
+  // One coarse verdict for the tab (not per row); the dialog narrows to the
+  // systems the caller may attach a check to.
+  const { allowed: canCreateAlert } = accessApi.useSurfaceAccess(
+    HealthCheckApi.contract.createConfiguration,
+  );
+  const [alertTarget, setAlertTarget] = useState<LogPattern | null>(null);
 
   const deleteMutation = client.deletePattern.useGatedMutation({
     gateInput: { streamId },
@@ -211,6 +226,20 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
             <Search className="h-4 w-4" />
             Explore
           </Button>
+          {canCreateAlert && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Alert when this pattern appears"
+              title="Alert when this pattern appears"
+              onClick={(e) => {
+                e.stopPropagation();
+                setAlertTarget(p);
+              }}
+            >
+              <BellPlus className="h-4 w-4" />
+            </Button>
+          )}
           {mutedMutation.allowed && (
             <Button
               variant="ghost"
@@ -382,6 +411,12 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
         maskLine={(body) =>
           client.maskLine.call({ streamId, body }).then((r) => r.template)
         }
+      />
+
+      <CreatePatternAlertDialog
+        pattern={alertTarget}
+        streamName={streamName}
+        onClose={() => setAlertTarget(null)}
       />
 
       <MutePatternDialog

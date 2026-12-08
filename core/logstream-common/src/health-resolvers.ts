@@ -12,6 +12,13 @@
  */
 export const LOGSTREAM_STRATEGY_ID = "logstream";
 
+/**
+ * The (unqualified) id of the `pattern-occurrence` collector, which counts one
+ * pattern's lines over a window. Shared so the alert-from-a-pattern dialog
+ * builds the same check the AI guidance describes.
+ */
+export const PATTERN_OCCURRENCE_COLLECTOR_ID = "pattern-occurrence";
+
 /** Stream picker for the `logstream` strategy's `streamId` config field. */
 export const LOGSTREAM_STREAM_OPTIONS_RESOLVER = "logstreamStreamId";
 

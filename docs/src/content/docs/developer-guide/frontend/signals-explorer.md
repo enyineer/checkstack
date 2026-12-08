@@ -176,5 +176,19 @@ When the Logs tab has a `pattern` filter and the pattern is among the loaded top
 | Trace | `tracestream.findTraceById` on a traced line of the pattern the tab already loaded (`pickSampleTraceLine`), plus `logstream.findEventsByTraceId` for the other lines of that trace |
 | Systems | `logstream.listSystemLinks` for the pattern's stream, named from the catalog system list |
 | Metrics | a link to the Metrics tab filtered to those systems |
+| Alerts | `healthcheck.getConfigurations`, filtered client-side to the checks that watch this pattern (`findPatternAlerts`) |
 
-The panel does not show incidents (a log plugin does not depend on the incident plugin) and has no alert action yet; ask the assistant to alert on the pattern (the "Alerting on log messages" guidance).
+The panel does not show incidents (a log plugin does not depend on the incident plugin) and carries the **Alert when this pattern appears** action.
+
+### Alert when this pattern appears
+
+The action opens `CreatePatternAlertDialog`, shared by the panel, the Top patterns table and the stream's Patterns tab. It does not invent an alerting system: an alert is a health check (`logstream.logstream` strategy with a `logstream.pattern-occurrence` collector), exactly what the `logstream.log-pattern-alerts` AI guidance tells an agent to propose. `buildPatternAlertDraft` builds the draft, the dialog validates it with `healthcheck.validateConfiguration` (the same deep validation `healthcheck.propose` runs, nothing is persisted), shows a summary, and only on confirmation calls `healthcheck.createAndAssign`. Defaults come from `suggestAlertDefaults` (severity band to threshold and window).
+
+```ts
+const draft = buildPatternAlertDraft({
+  pattern, streamName, threshold: 1, windowMinutes: 5, collectorEntryId: crypto.randomUUID(),
+});
+await healthClient.validateConfiguration.mutateAsync(draft);
+```
+
+`logstream-frontend` imports only `healthcheck-common` (the client definition), never the health-check frontend. Gating follows RLAC: the entry points use one coarse `useSurfaceAccess(HealthCheckApi.contract.createConfiguration)` per tab (never per row), the system picker uses `useManageableResources` on `catalog.system` manage, and the submit is `createAndAssign.useGatedMutation({ gateInput: { systemId } })`.

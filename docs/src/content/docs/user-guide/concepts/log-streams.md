@@ -200,7 +200,7 @@ The **Window metrics** collector exposes, over a window of complete minutes, num
 - `errorCount` greater than or equal to `5` over the window.
 - `errorRatePerMinute` greater than `2`.
 
-The **Pattern occurrence** collector counts a single chosen pattern over the window and exposes `occurrenceCount` and `minutesSinceLastSeen`, so you can alert on a specific error template appearing (or on a heartbeat pattern going quiet).
+The **Pattern occurrence** collector counts a single chosen pattern over the window and exposes `occurrenceCount` and `minutesSinceLastSeen`, so you can alert on a specific error template appearing (or on a heartbeat pattern going quiet). To create such a check straight from a pattern, use the bell icon on the stream's **Patterns** tab or in the Signals **Logs** tab; see [Alert when a log pattern appears](/checkstack/user-guide/guides/alert-on-a-log-pattern/).
 
 ### Alert on a message that has not happened yet
 
