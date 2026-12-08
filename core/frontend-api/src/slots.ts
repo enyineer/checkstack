@@ -24,8 +24,8 @@ export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
  *
  * @example
  * // Render-only slot (no metadata)
- * export const SystemDetailsSlot = createSlot<{ systemId: string }>(
- *   "catalog.system.details"
+ * export const MyPanelSlot = createSlot<{ systemId: string }>(
+ *   "my-plugin.panel"
  * );
  *
  * @example
@@ -75,15 +75,6 @@ export interface DashboardSectionMetadata {
   icon?: React.ComponentType<{ className?: string }>;
   defaultSize?: { w: number; h: number };
 }
-
-/**
- * @deprecated Use {@link HomeViewSlot}. Home (`/`) now offers several views
- * (the triage queue, the configurable home dashboard, ...) and the user
- * switches between them. A remaining `HomePageSlot` filler is still offered
- * as an extra view (titled "Home page", after every `HomeViewSlot` view) for
- * one minor release, then this slot is removed.
- */
-export const HomePageSlot = createSlot("core.home-page");
 
 /** Metadata of a {@link HomeViewSlot} extension. */
 export interface HomeViewMetadata {

@@ -4,7 +4,6 @@ import {
   DashboardSlot,
   ExtensionComponent,
   ExtensionSlot,
-  HomePageSlot,
   HomeViewSlot,
   useSlotExtensions,
   type Extension,
@@ -38,9 +37,8 @@ function writeStoredView(id: string): void {
  * The home route (`/`). Renders ONE {@link HomeViewSlot} view: `?view=<id>`,
  * else the user's last choice (localStorage), else the lowest `order`. With
  * more than one view, a "Triage | Dashboard" switch is handed to the view as
- * `viewSwitch` so it sits in the view's own header. A remaining (deprecated)
- * {@link HomePageSlot} filler is offered as an extra view. With no view at all
- * the {@link DashboardSlot} sections render stacked, as before.
+ * `viewSwitch` so it sits in the view's own header. With no view at all the
+ * {@link DashboardSlot} sections render stacked, as before.
  */
 export function HomeRoute({
   pluginsInitializing,
@@ -48,7 +46,6 @@ export function HomeRoute({
   pluginsInitializing: boolean;
 }): React.ReactElement {
   const viewExtensions = useSlotExtensions(HomeViewSlot);
-  const [legacyHomePage] = useSlotExtensions(HomePageSlot);
   const [searchParams, setSearchParams] = useSearchParams();
   const [stored, setStored] = useState<string | null>(readStoredView);
 
@@ -61,9 +58,8 @@ export function HomeRoute({
           title: extension.metadata.title,
           order: extension.metadata.order,
         })),
-        legacyExtensionId: legacyHomePage?.id,
       }),
-    [viewExtensions, legacyHomePage],
+    [viewExtensions],
   );
 
   const active = selectHomeView({
@@ -116,15 +112,6 @@ export function HomeRoute({
   }
 
   if (active) {
-    if (legacyHomePage && active.extensionId === legacyHomePage.id) {
-      // The deprecated slot takes no context: render the switch above it.
-      return (
-        <div className="space-y-4">
-          {viewSwitch && <div className="flex justify-end">{viewSwitch}</div>}
-          <ExtensionComponent extension={legacyHomePage} />
-        </div>
-      );
-    }
     const extension = viewExtensions.find(
       (candidate) => candidate.id === active.extensionId,
     ) as Extension<typeof HomeViewSlot> | undefined;

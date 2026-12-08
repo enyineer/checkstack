@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
 import {
-  LEGACY_HOME_PAGE_VIEW_ID,
   orderHomeViews,
   selectHomeView,
 } from "./home-view.logic";
@@ -36,24 +35,6 @@ describe("orderHomeViews", () => {
     });
     expect(views).toHaveLength(1);
     expect(views[0].extensionId).toBe("triage.home");
-  });
-
-  it("appends the deprecated home page filler last", () => {
-    const views = orderHomeViews({
-      views: [dashboard, triage],
-      legacyExtensionId: "legacy.home",
-    });
-    expect(views.map((v) => v.id)).toEqual([
-      "triage",
-      "dashboard",
-      LEGACY_HOME_PAGE_VIEW_ID,
-    ]);
-    expect(views[2].title).toBe("Home page");
-  });
-
-  it("offers the legacy filler alone when it is the only home", () => {
-    const views = orderHomeViews({ views: [], legacyExtensionId: "legacy" });
-    expect(views.map((v) => v.extensionId)).toEqual(["legacy"]);
   });
 });
 
