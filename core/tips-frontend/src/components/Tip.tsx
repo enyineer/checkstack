@@ -112,7 +112,7 @@ export const Tip: React.FC<TipProps> = ({
             type="button"
             aria-label={`Show tip: ${title}`}
             className={cn(
-              "inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-warning/5 text-warning hover:bg-warning/10 hover:text-warning/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning/40 transition-colors",
+              "inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors",
               triggerClassName,
             )}
           >
@@ -128,7 +128,7 @@ export const Tip: React.FC<TipProps> = ({
             <div className="flex min-w-0 items-center gap-2">
               <span
                 aria-hidden
-                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-warning/10 text-warning"
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded border border-border bg-surface-inset text-muted-foreground"
               >
                 <Lightbulb className="size-3.5" />
               </span>
