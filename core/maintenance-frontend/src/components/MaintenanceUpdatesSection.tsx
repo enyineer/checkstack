@@ -18,7 +18,8 @@ import {
   Button,
   StatusUpdateTimeline,
   TimelineDot,
-  pillToneStyles,
+  statusKindStyles,
+  pillToneKind,
   ConfirmationModal,
   useToast,
   toastError,
@@ -173,9 +174,9 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
         renderDot={(_update, _index, statusInEffect) => (
           <TimelineDot
             className={
-              pillToneStyles[
+              statusKindStyles[pillToneKind[
                 getMaintenanceStatusTone(statusInEffect ?? currentStatus)
-              ].dot
+              ]].fill
             }
           />
         )}

@@ -27,7 +27,7 @@
  *   - Initialisers of variables and object properties whose name ends
  *     (case-insensitively) in `class`, `className(s)`, `classes`, `cls`,
  *     `style(s)`, `chip`, `pill`, `variant(s)` or `tone(s)` - style maps such
- *     as `pillToneStyles` and constants such as `NEUTRAL_CHIP`.
+ *     as `toneStyles` and constants such as `NEUTRAL_CHIP`.
  *
  * ## Escape hatches
  *

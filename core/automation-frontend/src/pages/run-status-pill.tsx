@@ -1,5 +1,5 @@
 import React from "react";
-import { cn, pillToneStyles, StatusPill } from "@checkstack/ui";
+import { cn, StatusPill } from "@checkstack/ui";
 import type { RunStatus } from "@checkstack/automation-common";
 
 /**
@@ -18,19 +18,6 @@ export const RUN_STATUS_TONE: Record<RunStatus, RunStatusTone> = {
   failed: "down",
   cancelled: "unknown",
   skipped: "unknown",
-};
-
-/**
- * Per-tone pill + dot + left-accent classes, taken from the shared
- * `pillToneStyles` table rather than a private copy. The `accent` class drives
- * the left status stripe on cards and timeline rows so the stripe always
- * matches the pill.
- */
-export const RUN_TONE_STYLES: Pick<typeof pillToneStyles, RunStatusTone> = {
-  ok: pillToneStyles.ok,
-  warn: pillToneStyles.warn,
-  down: pillToneStyles.down,
-  unknown: pillToneStyles.unknown,
 };
 
 /**

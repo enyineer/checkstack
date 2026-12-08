@@ -49,7 +49,7 @@ import {
   AccordionContent,
   Spinner,
   cn,
-  pillToneStyles,
+  statusKindStyles,
 } from "@checkstack/ui";
 import { format, formatDistanceToNow } from "date-fns";
 import { Link } from "react-router";
@@ -140,7 +140,7 @@ const BannerStat: React.FC<{
     <span
       className={cn(
         "block text-lg font-bold leading-none tracking-tight tabular-nums",
-        warn ? pillToneStyles.warn.text : "text-foreground",
+        warn ? statusKindStyles.degraded.text : "text-foreground",
       )}
     >
       {value}
@@ -148,7 +148,7 @@ const BannerStat: React.FC<{
     <span
       className={cn(
         "mt-0.5 block text-[11px]",
-        warn ? pillToneStyles.warn.text : "text-muted-foreground",
+        warn ? statusKindStyles.degraded.text : "text-muted-foreground",
       )}
     >
       {label}

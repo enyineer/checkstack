@@ -6,18 +6,33 @@
  *
  * Tone is the colorblind-safe status triad (ok/warn/down).
  */
-import { pillToneStyles } from "@checkstack/ui";
+import { statusKindStyles } from "@checkstack/ui";
 
 export type ToolCardTone = "ok" | "warn" | "down";
 
+interface ToolCardToneClasses {
+  /** Status word colour (pill and leading icon). */
+  text: string;
+  /** Leading dot fill. */
+  dot: string;
+  /** Left rule of the card: a neutral hairline (Porcelain has no coloured stripes). */
+  accent: string;
+}
+
+const toneClasses = (kind: "up" | "degraded" | "down"): ToolCardToneClasses => ({
+  text: statusKindStyles[kind].text,
+  dot: statusKindStyles[kind].fill,
+  accent: "bg-border",
+});
+
 /**
- * Per-tone pill, dot, accent-stripe and leading-icon (`text`) classes, taken
- * from the shared `pillToneStyles` table rather than a private copy.
+ * Per-tone text, dot and accent-rule classes, derived from the Porcelain
+ * status tokens (`statusKindStyles`) rather than a private copy.
  */
-export const toolCardToneStyles: Pick<typeof pillToneStyles, ToolCardTone> = {
-  ok: pillToneStyles.ok,
-  warn: pillToneStyles.warn,
-  down: pillToneStyles.down,
+export const toolCardToneStyles: Record<ToolCardTone, ToolCardToneClasses> = {
+  ok: toneClasses("up"),
+  warn: toneClasses("degraded"),
+  down: toneClasses("down"),
 };
 
 /**

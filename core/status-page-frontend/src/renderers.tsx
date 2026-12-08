@@ -11,7 +11,8 @@ import {
   MarkdownBlock,
   formatPercent,
   StatusPill,
-  pillToneStyles,
+  statusKindStyles,
+  pillToneKind,
   type MentionResolver,
   type StatusPillTone,
 } from "@checkstack/ui";
@@ -38,7 +39,7 @@ import {
   type WidgetRenderer,
   type WidgetRendererMap,
 } from "./renderer-map";
-import { severityStripeClass, severityTone } from "./utils/severityTone";
+import { severityTone } from "./utils/severityTone";
 import {
   maintenanceStatusLabel,
   maintenanceStatusTone,
@@ -403,20 +404,15 @@ const UptimeRenderer: React.FC<RendererProps> = ({ data, label }) => {
 };
 
 /**
- * Depth card for an ACTIVE incident / maintenance item: layered surface,
- * soft shadow, and a severity-driven left accent stripe so a live event
- * visually announces itself. Mirrors the SLO status words in slo-common.
+ * Card for an ACTIVE incident / maintenance item: a flat opaque surface. The
+ * status pill inside (glyph + word) carries the severity or lifecycle; there
+ * is no coloured stripe.
  */
 const ActiveEventCard: React.FC<{
-  stripe: string;
   children: React.ReactNode;
-}> = ({ stripe, children }) => (
+}> = ({ children }) => (
   <article className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)]">
-    <span
-      aria-hidden
-      className={`absolute inset-y-0 left-0 w-1 ${stripe}`}
-    />
-    <div className="pl-2">{children}</div>
+    {children}
   </article>
 );
 
@@ -490,10 +486,7 @@ const IncidentsRenderer: React.FC<RendererProps> = ({ data, label }) => {
           </p>
         ) : (
           active.map((inc) => (
-            <ActiveEventCard
-              key={inc.id}
-              stripe={severityStripeClass(inc.severity)}
-            >
+            <ActiveEventCard key={inc.id}>
               <div className="flex flex-wrap items-center gap-2">
                 <MaybeLink
                   href={hrefFor(inc.id)}
@@ -545,20 +538,6 @@ const IncidentsRenderer: React.FC<RendererProps> = ({ data, label }) => {
   );
 };
 
-/**
- * An active maintenance card, striped in its own lifecycle hue. Wraps
- * {@link ActiveEventCard} purely so the stripe cannot drift from the pill
- * beside it - both read from `maintenanceStatusTone`.
- */
-const MaintenanceEventCard: React.FC<{
-  status: string;
-  children: React.ReactNode;
-}> = ({ status, children }) => (
-  <ActiveEventCard stripe={pillToneStyles[maintenanceStatusTone(status)].accent}>
-    {children}
-  </ActiveEventCard>
-);
-
 const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
   const parsed = MaintenanceDtoSchema.safeParse(data);
   const buildHref = React.useContext(StatusDetailLinkContext);
@@ -577,10 +556,10 @@ const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
           </p>
         ) : (
           active.map((m) => (
-            <MaintenanceEventCard key={m.id} status={m.status}>
+            <ActiveEventCard key={m.id}>
               <div className="flex flex-wrap items-center gap-2">
                 <Wrench
-                  className={`size-4 ${pillToneStyles[maintenanceStatusTone(m.status)].text}`}
+                  className={`size-4 ${statusKindStyles[pillToneKind[maintenanceStatusTone(m.status)]].text}`}
                 />
                 <MaybeLink
                   href={hrefFor(m.id)}
@@ -607,7 +586,7 @@ const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
                 status={MAINTENANCE_STATUS_PRESENTER}
                 fallbackTone={maintenanceStatusTone(m.status)}
               />
-            </MaintenanceEventCard>
+            </ActiveEventCard>
           ))
         )}
         {past.length > 0 && (

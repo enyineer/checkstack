@@ -8,7 +8,7 @@ import { type StatusPillTone } from "@checkstack/ui";
  * investigating / identified / fixing / monitoring / resolved). status-page-
  * frontend is a platform-layer package and MUST NOT import the domain
  * `incident-*` packages (see `.claude/rules/dependencies.md`), so the mapping is
- * replicated here against the shared `pillToneStyles` tones - the same
+ * replicated here against the shared `StatusPillTone` tones - the same
  * arrangement `severityTone.ts` and `maintenanceStatusTone.ts` use.
  *
  * The lifecycle carries the hue on the DETAIL / update-timeline surfaces so a

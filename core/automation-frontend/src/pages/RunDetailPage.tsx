@@ -43,11 +43,7 @@ import {
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
-import {
-  RunStatusPill,
-  RUN_STATUS_TONE,
-  RUN_TONE_STYLES,
-} from "./run-status-pill";
+import { RunStatusPill } from "./run-status-pill";
 import { formatDuration } from "./run-duration";
 
 const noop = (): void => {
@@ -307,17 +303,11 @@ const RunDetailContent: React.FC = () => {
 const RunHeader: React.FC<{
   run: { status: RunStatus; startedAt: Date; finishedAt?: Date };
 }> = ({ run }) => {
-  const accent = RUN_TONE_STYLES[RUN_STATUS_TONE[run.status]].accent;
   const duration = formatDuration(run.startedAt, run.finishedAt);
 
   return (
     <div className="relative overflow-hidden rounded-md border border-border bg-surface p-4">
-      {/* Status accent stripe, matching the run-status pill's tone. */}
-      <span
-        className={cn("absolute inset-y-0 left-0 w-1", accent)}
-        aria-hidden
-      />
-      <div className="flex items-start justify-between gap-4 pl-2">
+      <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-3xl font-bold leading-none tabular-nums text-foreground">
             {duration}
@@ -326,7 +316,7 @@ const RunHeader: React.FC<{
         </div>
         <RunStatusPill status={run.status} />
       </div>
-      <div className="mt-4 flex flex-col gap-0.5 pl-2 text-xs text-muted-foreground">
+      <div className="mt-4 flex flex-col gap-0.5 text-xs text-muted-foreground">
         <span>
           Started{" "}
           {formatDistanceToNow(new Date(run.startedAt), { addSuffix: true })}
