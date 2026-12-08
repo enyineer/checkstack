@@ -405,3 +405,16 @@ Other notes from the sweep:
 - Tab counts count streams, not lines or traces, so they ignore the time range. Real counts need a per-kind count endpoint.
 - `createLogMultiStreamReads` now takes `storage` (BREAKING for test doubles).
 - Not checked in a browser: the panel layout on narrow screens, the count pills, filter chips, the stream page breadcrumbs, and the settings sections. Compare the hour-grain chart against the old output on a populated database.
+
+### UI primitives (c07f2491c)
+- Resolved: Table, DataTable, Accordion, IDELayout, EmptyState, Skeleton, Stepper and timeline restyled; `StatTile` on `KpiValue`; shared `focusRing` everywhere; a Foundations story; `TabItem.href`; `formatCompactAgo`; a flat `toolCardShell`. The Storybook a11y run passes (0 new violations).
+- `formatAgo` is now a deprecated alias, still used by `SystemRail` and `WallView`. Switch them to `formatCompactAgo` and delete the alias (wave 2).
+- `porcelain-visual-rules` still does not catch class strings in variables whose names do not match its pattern (the reason `toolCardShell` slipped through). Wave 2, with the lint rule gaps.
+- Needs a visual check:
+  - the Foundations page in both themes;
+  - focus rings: the shared ring uses `ring-offset-2`, where some controls previously had 0 or 1;
+  - keyboard Enter on clickable DataTable rows;
+  - the Stepper;
+  - `StatTile` grids (values are now mono `text-xl` with a glyph) in the healthcheck, stream and satellite frontends;
+  - Skeleton on `bg-card`;
+  - the AI tool cards.
