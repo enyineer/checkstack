@@ -38,11 +38,17 @@ export const GraduatedScale: React.FC<GraduatedScaleProps> = ({
   const value = clampPercent(percent);
   return (
     <div
-      role="meter"
+      // A meter needs aria-valuenow; with no data there is no value, so the
+      // empty scale is a labelled image instead.
+      {...(value === null || value === undefined
+        ? { role: "img" }
+        : {
+            role: "meter",
+            "aria-valuemin": 0,
+            "aria-valuemax": 100,
+            "aria-valuenow": value,
+          })}
       aria-label={ariaLabel}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={value ?? undefined}
       className={cn(
         "relative h-[14px] w-full border-b border-border-strong",
         className,

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 
 export interface VirtualListProps<T> {
   /** Items in render order. */
@@ -56,7 +56,13 @@ export function VirtualList<T>({
   }, [scrollToIndex, items.length, virtualizer]);
 
   return (
-    <div ref={scrollRef} className={cn("overflow-y-auto", className)}>
+    // Focusable so keyboard users can scroll the region (axe
+    // scrollable-region-focusable).
+    <div
+      ref={scrollRef}
+      tabIndex={0}
+      className={cn("overflow-y-auto", focusRing, className)}
+    >
       <div
         className="relative w-full"
         style={{ height: virtualizer.getTotalSize() }}

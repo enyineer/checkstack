@@ -158,7 +158,9 @@ describe("SloScale / GraduatedScale", () => {
       <SloScale remainingPercent={null} status="nodata" />,
     );
     expect(queryByTestId("graduated-scale-bar")).toBeNull();
-    expect(getByRole("meter").getAttribute("aria-label")).toBe("Error budget: no data");
+    // No value -> not a meter (a meter requires aria-valuenow): a labelled image.
+    const scale = getByRole("img", { name: "Error budget: no data" });
+    expect(scale.hasAttribute("aria-valuenow")).toBe(false);
   });
 
   it("draws three default ticks and clamps", () => {
