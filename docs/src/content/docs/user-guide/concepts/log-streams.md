@@ -7,6 +7,8 @@ A log stream is a push endpoint that accepts high-volume application or infrastr
 
 Log streams are for volume that would overwhelm a per-line pipeline: hundreds to thousands of lines per second. Nothing is evaluated per line. Ingestion is cheap and batched, and health is a periodic read of pre-aggregated counters. See [Ship logs to a stream](/checkstack/user-guide/guides/ship-logs/) for the shipper setup, and [Health checks](/checkstack/user-guide/concepts/health-checks/) for the assertion and status model that log streams plug into.
 
+To search lines across several streams at once, or to jump from a log line to its trace, use the [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) under **Explore > Signals**. The stream's own page under **Settings > Organization** is where you configure it.
+
 ## What a stream captures
 
 Every line you send is normalized into a common shape regardless of the protocol it arrived on:

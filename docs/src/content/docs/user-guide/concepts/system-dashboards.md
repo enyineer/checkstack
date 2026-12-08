@@ -64,6 +64,18 @@ Thresholds color values (green, amber, red, blue, primary or muted) from a base 
 > [!TIP]
 > **Settings** > **Copy JSON** or **Download** exports a dashboard without its system, so you can import it into another system to reuse a layout.
 
+## Ad-hoc queries
+
+**Explore > Dashboards > Query** (`/dashboards/explore`) runs one data-source query without a dashboard: pick the data source, the system and the query, choose how to show it, and watch the preview. **Save to dashboard** opens the new-dashboard dialog with that panel as the dashboard's content. The [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) opens this page pre-filled through **Open as query**, and the link carries the query, so you can share it:
+
+```text
+/dashboards/explore?ds=logstream.logs&q=<encoded query>&system=<system id>
+```
+
+## Wall mode
+
+Add `?kiosk` to a dashboard's URL (`/dashboards/<id>?kiosk`) to show it on a wall display: no sidebar or top bar, a dark theme, and a read-only view with only the dashboard title above the panels. The time range and refresh come from the URL, for example `/dashboards/<id>?kiosk&from=now-6h&to=now&refresh=30`. Press Esc to leave wall mode.
+
 ## Build dashboards with the AI assistant
 
 You can ask the built-in assistant, or any AI client connected over MCP, to build or change a dashboard, for example "build a dashboard for the checkout service with latency, errors and its logs". The assistant looks up what the system actually has (health checks, metric, log and trace streams, SLOs), drafts the panels, and shows you a summary with a picture of the layout. Nothing is saved until you approve it. To change a dashboard, name it and say what to add, remove or rearrange; the confirm card lists the panels that change.

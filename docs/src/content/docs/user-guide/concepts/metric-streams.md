@@ -5,6 +5,8 @@ description: Ingest metrics via OTLP, Prometheus scraping, or JSON, and assert o
 
 A metric stream receives numeric metrics from your applications and infrastructure and turns them into something you can monitor. Checkstack aggregates every datapoint into per-minute series buckets and exposes the stream as a health-check type, so you can assert on a gauge's current value, a counter's rate, or the average across a set of labeled series with the same assertions, incidents, and status pages you already use. If you are shipping logs instead, see [Log streams](/checkstack/user-guide/concepts/log-streams/) - the two share the same design.
 
+To browse and chart metrics across several streams, use the [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) under **Explore > Signals**.
+
 ## Where metrics come from
 
 A stream accepts metrics from several source types at once, and more can be added by plugins:
