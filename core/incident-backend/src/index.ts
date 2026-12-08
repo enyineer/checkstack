@@ -52,7 +52,7 @@ import {
   type IncidentEntityState,
 } from "./incident-entity";
 import { registerSearchProvider } from "@checkstack/command-backend";
-import { resolveRoute } from "@checkstack/common";
+import { qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
 import { createIncidentCache } from "./cache";
 import {
   createIncidentActions,
@@ -196,6 +196,10 @@ export default createBackendPlugin({
         // are stored as opaque incident.incident:<id> rows). Lets the auth
         // backend render grants by name and power the grant picker.
         resourceResolverRegistry.register("incident.incident", {
+          readAccessRuleId: qualifyAccessRuleId(
+            pluginMetadata,
+            incidentAccess.incident.read,
+          ),
           resolveNames: async (ids) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb

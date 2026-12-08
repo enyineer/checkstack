@@ -2,7 +2,6 @@ import React from "react";
 import { findTemplatePlaceholders } from "../editor/template-placeholders";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
-  ChevronLeft,
   History as HistoryIcon,
   Play,
   Save,
@@ -564,12 +563,6 @@ const AutomationEditContent: React.FC = () => {
       allowed={canAccessSurface && (isNew ? canManage : true)}
       actions={
         <div className="flex items-center gap-2">
-          <Link to={resolveRoute(automationRoutes.routes.list)}>
-            <Button variant="outline" size="sm">
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              All automations
-            </Button>
-          </Link>
           {!isNew && automationId && (
             <>
               <Link

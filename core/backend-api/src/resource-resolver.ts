@@ -14,6 +14,16 @@
  */
 export interface ResourceResolver {
   /**
+   * Qualified id of the access rule that globally grants READ on this type
+   * (e.g. `catalog.system.read`). Consumers that show a resource's name to a
+   * user without going through the owning plugin's own router (the navigation
+   * plugin's Starred / Recent) use it, together with the team grants, to check
+   * that the user may still read the resource. Without it such a consumer
+   * cannot check access and must not show the resource.
+   */
+  readAccessRuleId?: string;
+
+  /**
    * Resolve resource ids of this type to display names. Unknown ids may be
    * omitted from the returned map (the caller falls back to showing the id).
    */

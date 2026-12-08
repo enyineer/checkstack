@@ -6,7 +6,12 @@ import React, {
   useRef,
 } from "react";
 import { useNavigate } from "react-router";
-import { emitFindabilityEvent } from "@checkstack/frontend-api";
+import {
+  ExtensionSlot,
+  PaletteResultsSlot,
+  emitFindabilityEvent,
+  type PaletteSlotResult,
+} from "@checkstack/frontend-api";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +28,7 @@ import { SearchResultRow } from "./SearchResultRow";
 import { usePageResults } from "../usePageIndex";
 import { PaletteEmptyState } from "./PaletteEmptyState";
 import { PALETTE_KBD_CHIP } from "./paletteChrome";
+import { mergePaletteResults } from "../palette-results.logic";
 
 interface SearchDialogProps {
   open: boolean;
@@ -87,9 +93,38 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
   // Pages (the IA page index, filtered client-side by the user's access)
   // come first, then entities and commands from the backend search.
   const pageResults = usePageResults({ query });
+  // Client-side sources (the navigation plugin's Recent rows). They come
+  // first while the query is empty, after the pages once the user types.
+  const [slotBySource, setSlotBySource] = useState<
+    Record<string, PaletteSlotResult[]>
+  >({});
+  const onSlotResults = useCallback(
+    ({
+      sourceId,
+      results: sourceResults,
+    }: {
+      sourceId: string;
+      results: PaletteSlotResult[];
+    }) => setSlotBySource((prev) => ({ ...prev, [sourceId]: sourceResults })),
+    [],
+  );
+  const slotContext = useMemo(
+    () => ({ query, onResults: onSlotResults }),
+    [query, onSlotResults],
+  );
+  const slotResults = useMemo(
+    () => Object.values(slotBySource).flat(),
+    [slotBySource],
+  );
   const results = useMemo(
-    () => [...pageResults, ...backendResults],
-    [pageResults, backendResults],
+    () =>
+      mergePaletteResults<SearchResult>({
+        query,
+        slot: slotResults,
+        pages: pageResults,
+        backend: backendResults,
+      }),
+    [query, slotResults, pageResults, backendResults],
   );
 
   // Group results by category
@@ -200,6 +235,7 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
         <DialogDescription className="sr-only">
           Search commands and systems using the input below
         </DialogDescription>
+        {open && <ExtensionSlot slot={PaletteResultsSlot} context={slotContext} />}
         {/* Search input */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-border/60 bg-surface-2/60">
           <Search className="w-5 h-5 text-muted-foreground/70 flex-shrink-0" />

@@ -4,16 +4,41 @@ import { X } from "lucide-react";
 import {
   ExtensionComponent,
   ShellRightPanelSlot,
+  accessApiRef,
+  useApi,
   useSlotExtensions,
   type SlotExtensionEntry,
 } from "@checkstack/frontend-api";
-import { cn, focusRing } from "@checkstack/ui";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  cn,
+  focusRing,
+  useIsMobile,
+} from "@checkstack/ui";
 import {
   PANEL_PARAM,
   closePanelParams,
   matchesShortcut,
   togglePanelParams,
 } from "./right-panel.logic";
+
+type PanelEntry = SlotExtensionEntry<typeof ShellRightPanelSlot>;
+
+/**
+ * Whether the user may use a panel: it declares no `accessRule`, or the user
+ * holds it (resolved through the AccessApi; false while that is loading).
+ */
+export function usePanelAllowed({ panel }: { panel: PanelEntry }): boolean {
+  const accessApi = useApi(accessApiRef);
+  const { allowed, loading } = accessApi.useRouteAccess({
+    accessRule: panel.metadata?.accessRule,
+  });
+  return allowed && !loading;
+}
 
 /** The registered right-hand panels and which one is open. */
 export function useRightPanels(): {
@@ -45,35 +70,51 @@ export function useRightPanels(): {
   return { panels, openId, toggle, close };
 }
 
+/** Registers one panel's keyboard shortcut while the user may use it. */
+function PanelShortcut({
+  panel,
+  toggle,
+}: {
+  panel: PanelEntry;
+  toggle: (id: string) => void;
+}): null {
+  const allowed = usePanelAllowed({ panel });
+  const id = panel.metadata?.id;
+  const shortcut = panel.metadata?.shortcut;
+  useEffect(() => {
+    if (!allowed || id === undefined || shortcut === undefined) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!matchesShortcut({ shortcut, event })) return;
+      event.preventDefault();
+      toggle(id);
+    };
+    globalThis.addEventListener("keydown", onKeyDown);
+    return () => globalThis.removeEventListener("keydown", onKeyDown);
+  }, [allowed, id, shortcut, toggle]);
+  return null;
+}
+
 /** Registers each panel's keyboard shortcut (e.g. `mod+j`). */
 export function RightPanelShortcuts({
   panels,
   toggle,
-}: Pick<ReturnType<typeof useRightPanels>, "panels" | "toggle">): null {
-  useEffect(() => {
-    const shortcuts = panels.flatMap((panel) =>
-      panel.metadata?.shortcut
-        ? [{ id: panel.metadata.id, shortcut: panel.metadata.shortcut }]
-        : [],
-    );
-    if (shortcuts.length === 0) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      const hit = shortcuts.find(({ shortcut }) =>
-        matchesShortcut({ shortcut, event }),
-      );
-      if (!hit) return;
-      event.preventDefault();
-      toggle(hit.id);
-    };
-    globalThis.addEventListener("keydown", onKeyDown);
-    return () => globalThis.removeEventListener("keydown", onKeyDown);
-  }, [panels, toggle]);
-  return null;
+}: Pick<
+  ReturnType<typeof useRightPanels>,
+  "panels" | "toggle"
+>): React.ReactElement {
+  return (
+    <>
+      {panels.map((panel) => (
+        <PanelShortcut key={panel.id} panel={panel} toggle={toggle} />
+      ))}
+    </>
+  );
 }
 
 /**
- * The open right-hand panel (ShellRightPanelSlot), docked beside the page.
- * Renders nothing while no panel is open.
+ * The open right-hand panel (ShellRightPanelSlot): docked beside the page
+ * from `md` up, a sheet over the page on narrow screens. Renders nothing while
+ * no panel is open or the user may not use it.
  */
 export function RightPanel({
   panels,
@@ -85,19 +126,56 @@ export function RightPanel({
 >): React.ReactElement | null {
   const panel = panels.find((candidate) => candidate.metadata?.id === openId);
   if (!panel) return null;
+  return <OpenPanel panel={panel} close={close} />;
+}
+
+function OpenPanel({
+  panel,
+  close,
+}: {
+  panel: PanelEntry;
+  close: () => void;
+}): React.ReactElement | null {
+  const allowed = usePanelAllowed({ panel });
+  const isMobile = useIsMobile();
+  if (!allowed) return null;
+  const label = panel.metadata?.label;
+  const body = (
+    <ExtensionComponent extension={panel} context={{ onClose: close }} />
+  );
+
+  if (isMobile) {
+    return (
+      <Sheet
+        open
+        onOpenChange={(open) => {
+          if (!open) close();
+        }}
+      >
+        <SheetContent className="flex flex-col p-0">
+          <SheetHeader className="border-b border-border px-4 py-3">
+            <SheetTitle className="text-base">{label}</SheetTitle>
+            <SheetDescription className="sr-only">
+              {label} panel
+            </SheetDescription>
+          </SheetHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
   return (
     <aside
-      aria-label={panel.metadata?.label}
-      className="hidden w-[380px] shrink-0 flex-col border-l border-border bg-surface md:flex"
+      aria-label={label}
+      className="flex w-[380px] shrink-0 flex-col border-l border-border bg-surface"
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
-        <h2 className="text-sm font-bold text-foreground">
-          {panel.metadata?.label}
-        </h2>
+        <h2 className="text-sm font-bold text-foreground">{label}</h2>
         <button
           type="button"
           onClick={close}
-          aria-label={`Close ${panel.metadata?.label ?? "panel"}`}
+          aria-label={`Close ${label ?? "panel"}`}
           className={cn(
             "rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground",
             focusRing,
@@ -106,9 +184,7 @@ export function RightPanel({
           <X className="h-4 w-4" aria-hidden />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <ExtensionComponent extension={panel} context={{ onClose: close }} />
-      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
     </aside>
   );
 }

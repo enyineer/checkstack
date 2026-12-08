@@ -6,13 +6,15 @@ import {
   ExtensionSlot,
   TopBarActionsSlot,
   TopBarScopeSlot,
+  ShellRightPanelSlot,
   TopBarSearchSlot,
   useSlotExtensions,
+  type SlotExtensionEntry,
 } from "@checkstack/frontend-api";
 import { AppMark, cn, focusRing } from "@checkstack/ui";
 import { FreshnessMarker } from "./FreshnessMarker";
 import { TimeRangeControl } from "./TimeRangeControl";
-import type { useRightPanels } from "./RightPanel";
+import { usePanelAllowed, type useRightPanels } from "./RightPanel";
 import { sortTopBarActions } from "./top-bar.logic";
 
 function TopBarActions(): React.ReactElement {
@@ -28,6 +30,41 @@ function TopBarActions(): React.ReactElement {
   );
 }
 
+function PanelToggle({
+  panel,
+  open,
+  toggle,
+}: {
+  panel: SlotExtensionEntry<typeof ShellRightPanelSlot>;
+  open: boolean;
+  toggle: (id: string) => void;
+}): React.ReactElement | null {
+  const allowed = usePanelAllowed({ panel });
+  const id = panel.metadata?.id;
+  if (id === undefined || !allowed) return null;
+  return (
+    <button
+      type="button"
+      aria-pressed={open}
+      onClick={() => toggle(id)}
+      title={
+        panel.metadata?.shortcut
+          ? `${panel.metadata.label} (${panel.metadata.shortcut.replace("mod", "\u2318")})`
+          : panel.metadata?.label
+      }
+      aria-label={panel.metadata?.label}
+      className={cn(
+        "inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-sm text-foreground hover:bg-muted",
+        open && "border-link text-link",
+        focusRing,
+      )}
+    >
+      <Sparkles className="h-3.5 w-3.5" aria-hidden />
+      <span className="hidden lg:inline">{panel.metadata?.label}</span>
+    </button>
+  );
+}
+
 function PanelToggles({
   panels,
   openId,
@@ -38,32 +75,14 @@ function PanelToggles({
 >): React.ReactElement {
   return (
     <>
-      {panels.map((panel) => {
-        const id = panel.metadata?.id;
-        if (id === undefined) return null;
-        const open = openId === id;
-        return (
-          <button
-            key={panel.id}
-            type="button"
-            aria-pressed={open}
-            onClick={() => toggle(id)}
-            title={
-              panel.metadata?.shortcut
-                ? `${panel.metadata.label} (${panel.metadata.shortcut.replace("mod", "⌘")})`
-                : panel.metadata?.label
-            }
-            className={cn(
-              "hidden h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-sm text-foreground hover:bg-muted md:inline-flex",
-              open && "border-link text-link",
-              focusRing,
-            )}
-          >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden />
-            <span className="hidden lg:inline">{panel.metadata?.label}</span>
-          </button>
-        );
-      })}
+      {panels.map((panel) => (
+        <PanelToggle
+          key={panel.id}
+          panel={panel}
+          open={openId === panel.metadata?.id}
+          toggle={toggle}
+        />
+      ))}
     </>
   );
 }

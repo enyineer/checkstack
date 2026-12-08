@@ -45,7 +45,12 @@ export default createFrontendPlugin({
     // The top bar's Assistant toggle opens this right-hand panel (mod+J).
     createSlotExtension(ShellRightPanelSlot, {
       id: "ai.shell.assistant-panel",
-      metadata: { id: "assistant", label: "Assistant", shortcut: "mod+j" },
+      metadata: {
+        id: "assistant",
+        label: "Assistant",
+        shortcut: "mod+j",
+        accessRule: aiAccess.chatUse,
+      },
       load: () =>
         import("./components/AssistantPanel").then((m) => ({
           default: m.AssistantPanel,

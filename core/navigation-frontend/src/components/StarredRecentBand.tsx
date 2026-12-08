@@ -1,22 +1,57 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { NavLink } from "react-router";
-import { ChevronDown, Clock, Star } from "lucide-react";
+import { ChevronDown, Clock, GripVertical, Star } from "lucide-react";
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import {
   ExtensionComponent,
   NavItemDecoratorSlot,
+  usePluginClient,
   useSlotExtensions,
   type SidebarTopBandContext,
 } from "@checkstack/frontend-api";
-import type { NavItem } from "@checkstack/navigation-common";
-import { cn, focusRing } from "@checkstack/ui";
+import { NavigationApi, type NavItem } from "@checkstack/navigation-common";
+import { cn, focusRing, usePerformance, useToast } from "@checkstack/ui";
+import { extractErrorMessage } from "@checkstack/common";
 import { useRecent, useRoutes, useStarred } from "../hooks";
 import { hrefForTarget } from "../nav-target.logic";
-import { bandItems } from "./band.logic";
+import {
+  applyOrder,
+  bandItems,
+  moveKey,
+  siblingIdsByType,
+  type BandEntry,
+} from "./band.logic";
 
 /** How many recent entries the docked band shows. */
 const DOCKED_RECENT = 5;
 
-function Decorator({ item }: { item: NavItem }): React.ReactElement | null {
+const NO_IDS: readonly string[] = [];
+
+/** Sibling ids per resource type, shared by every decorator in the band. */
+type SiblingIds = ReadonlyMap<string, readonly string[]>;
+
+function Decorator({
+  item,
+  siblingIds,
+}: {
+  item: NavItem;
+  siblingIds: SiblingIds;
+}): React.ReactElement | null {
   const decorators = useSlotExtensions(NavItemDecoratorSlot);
   if (item.target.kind !== "resource") return null;
   const { resourceType, resourceId } = item.target;
@@ -27,7 +62,11 @@ function Decorator({ item }: { item: NavItem }): React.ReactElement | null {
   return (
     <ExtensionComponent
       extension={decorator}
-      context={{ resourceType, resourceId }}
+      context={{
+        resourceType,
+        resourceId,
+        siblingIds: siblingIds.get(resourceType) ?? NO_IDS,
+      }}
     />
   );
 }
@@ -37,11 +76,13 @@ function ItemLink({
   href,
   onNavigate,
   compact,
+  siblingIds,
 }: {
   item: NavItem;
   href: string;
   onNavigate?: () => void;
   compact: boolean;
+  siblingIds: SiblingIds;
 }): React.ReactElement {
   return (
     <NavLink
@@ -59,9 +100,134 @@ function ItemLink({
         )
       }
     >
-      <Decorator item={item} />
+      <Decorator item={item} siblingIds={siblingIds} />
       <span className="truncate">{item.label}</span>
     </NavLink>
+  );
+}
+
+/** One Starred row: the link plus a drag handle that also works by keyboard. */
+function SortableStarredRow({
+  entry,
+  siblingIds,
+  onNavigate,
+  reduceMotion,
+}: {
+  entry: BandEntry<NavItem>;
+  siblingIds: SiblingIds;
+  onNavigate?: () => void;
+  reduceMotion: boolean;
+}): React.ReactElement {
+  const { item, href } = entry;
+  const sortable = useSortable({ id: item.key });
+  return (
+    <div
+      ref={sortable.setNodeRef}
+      style={{
+        transform: CSS.Translate.toString(sortable.transform),
+        // Reduced motion: rows jump to their place instead of sliding.
+        transition: reduceMotion ? undefined : sortable.transition,
+      }}
+      className={cn(
+        "group relative",
+        sortable.isDragging && "z-10 rounded bg-surface",
+      )}
+    >
+      <ItemLink
+        item={item}
+        href={href}
+        onNavigate={onNavigate}
+        compact={false}
+        siblingIds={siblingIds}
+      />
+      <button
+        type="button"
+        ref={sortable.setActivatorNodeRef}
+        aria-label={`Reorder ${item.label}`}
+        title="Drag to reorder, or press Space and use the arrow keys"
+        className={cn(
+          "absolute left-2 top-1/2 flex h-5 w-5 -translate-y-1/2 touch-none items-center justify-center rounded text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
+          sortable.isDragging && "opacity-100",
+          focusRing,
+        )}
+        {...sortable.attributes}
+        {...sortable.listeners}
+      >
+        <GripVertical className="h-3.5 w-3.5" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** The Starred rows with drag and keyboard reordering. */
+function SortableStarredList({
+  entries,
+  allKeys,
+  siblingIds,
+  onNavigate,
+}: {
+  entries: BandEntry<NavItem>[];
+  /** Every starred key (also rows no route opens), in saved order. */
+  allKeys: string[];
+  siblingIds: SiblingIds;
+  onNavigate?: () => void;
+}): React.ReactElement {
+  const { isLowPower } = usePerformance();
+  const toast = useToast();
+  const client = usePluginClient(NavigationApi);
+  // The order the user just chose, shown until the server list catches up.
+  const [localOrder, setLocalOrder] = useState<string[] | undefined>();
+  const reorder = client.reorderStarred.useMutation({
+    onError: (error: unknown) => {
+      setLocalOrder(undefined);
+      toast.error(extractErrorMessage(error, "Could not reorder Starred"));
+    },
+  });
+  const serverOrder = entries.map((entry) => entry.item.key).join("\n");
+  useEffect(() => {
+    setLocalOrder(undefined);
+  }, [serverOrder]);
+
+  const shown = applyOrder({ entries, order: localOrder });
+  const keys = shown.map((entry) => entry.item.key);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const next = moveKey({
+      keys,
+      activeKey: String(active.id),
+      overKey: String(over.id),
+    });
+    setLocalOrder(next);
+    // Keys no route opens (hidden here) keep their place after the visible ones.
+    const hidden = allKeys.filter((key) => !next.includes(key));
+    reorder.mutate({ keys: [...next, ...hidden] });
+  };
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={onDragEnd}
+    >
+      <SortableContext items={keys} strategy={verticalListSortingStrategy}>
+        {shown.map((entry) => (
+          <SortableStarredRow
+            key={entry.item.key}
+            entry={entry}
+            siblingIds={siblingIds}
+            onNavigate={onNavigate}
+            reduceMotion={isLowPower}
+          />
+        ))}
+      </SortableContext>
+    </DndContext>
   );
 }
 
@@ -70,11 +236,16 @@ function DockedSection({
   icon,
   entries,
   onNavigate,
+  siblingIds,
+  starredKeys,
 }: {
   title: string;
   icon: React.ReactNode;
-  entries: { item: NavItem; href: string }[];
+  entries: BandEntry<NavItem>[];
   onNavigate?: () => void;
+  siblingIds: SiblingIds;
+  /** Set for the Starred section: its rows are sortable. */
+  starredKeys?: string[];
 }): React.ReactElement | null {
   const [open, setOpen] = useState(true);
   if (entries.length === 0) return null;
@@ -96,7 +267,16 @@ function DockedSection({
           aria-hidden
         />
       </button>
+      {open && starredKeys ? (
+        <SortableStarredList
+          entries={entries}
+          allKeys={starredKeys}
+          siblingIds={siblingIds}
+          onNavigate={onNavigate}
+        />
+      ) : undefined}
       {open &&
+        !starredKeys &&
         entries.map(({ item, href }) => (
           <ItemLink
             key={item.key}
@@ -104,6 +284,7 @@ function DockedSection({
             href={href}
             onNavigate={onNavigate}
             compact={false}
+            siblingIds={siblingIds}
           />
         ))}
     </div>
@@ -128,6 +309,10 @@ export function StarredRecentBand({
     recent: recent.items,
     hrefOf: (item) => hrefForTarget({ target: item.target, routes }),
   });
+  const siblingIds = useMemo(
+    () => siblingIdsByType({ items: [...starred.items, ...recent.items] }),
+    [starred.items, recent.items],
+  );
   if (starredEntries.length === 0 && recentEntries.length === 0) return null;
 
   if (mode === "rail") {
@@ -155,7 +340,13 @@ export function StarredRecentBand({
             </div>
           )}
           {starredEntries.map(({ item, href }) => (
-            <ItemLink key={item.key} item={item} href={href} compact />
+            <ItemLink
+              key={item.key}
+              item={item}
+              href={href}
+              compact
+              siblingIds={siblingIds}
+            />
           ))}
           {recentEntries.length > 0 && (
             <div className="px-2 pb-1 pt-1.5 text-xs text-muted-foreground">
@@ -163,7 +354,13 @@ export function StarredRecentBand({
             </div>
           )}
           {recentEntries.slice(0, DOCKED_RECENT * 2).map(({ item, href }) => (
-            <ItemLink key={item.key} item={item} href={href} compact />
+            <ItemLink
+              key={item.key}
+              item={item}
+              href={href}
+              compact
+              siblingIds={siblingIds}
+            />
           ))}
         </div>
       </div>
@@ -177,12 +374,17 @@ export function StarredRecentBand({
         icon={<Star className="h-3.5 w-3.5" aria-hidden />}
         entries={starredEntries}
         onNavigate={onNavigate}
+        siblingIds={siblingIds}
+        starredKeys={starred.items
+          .toSorted((a, b) => a.position - b.position)
+          .map((item) => item.key)}
       />
       <DockedSection
         title="Recent"
         icon={<Clock className="h-3.5 w-3.5" aria-hidden />}
         entries={recentEntries.slice(0, DOCKED_RECENT)}
         onNavigate={onNavigate}
+        siblingIds={siblingIds}
       />
     </div>
   );

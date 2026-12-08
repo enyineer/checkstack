@@ -1,0 +1,79 @@
+import { describe, expect, it, mock } from "bun:test";
+import type { ResourceResolver } from "@checkstack/backend-api";
+import { createReadableIds, decideGlobalRead } from "./read-access";
+
+const resolver = (readAccessRuleId?: string): ResourceResolver => ({
+  readAccessRuleId,
+  resolveNames: async () => new Map(),
+  search: async () => [],
+});
+
+describe("decideGlobalRead", () => {
+  it("is undefined when the resolver names no read rule", () => {
+    expect(
+      decideGlobalRead({ accessRules: ["*"], readAccessRuleId: undefined }),
+    ).toBeUndefined();
+  });
+
+  it("is true for the wildcard or the exact rule, false otherwise", () => {
+    const rule = "catalog.system.read";
+    expect(decideGlobalRead({ accessRules: ["*"], readAccessRuleId: rule })).toBe(true);
+    expect(decideGlobalRead({ accessRules: [rule], readAccessRuleId: rule })).toBe(true);
+    expect(decideGlobalRead({ accessRules: ["other"], readAccessRuleId: rule })).toBe(false);
+  });
+});
+
+describe("createReadableIds", () => {
+  const user = { type: "user" as const, id: "u1", accessRules: [] };
+
+  it("fails closed without a read rule, for services and anonymous callers", async () => {
+    const listAccessibleObjectIds = mock(async () => ["a"]);
+    const auth = { listAccessibleObjectIds };
+    const args = { resourceType: "x.y", ids: ["a"] };
+    expect(
+      await createReadableIds({ auth, user })({ ...args, resolver: resolver() }),
+    ).toEqual([]);
+    expect(
+      await createReadableIds({ auth, user: { type: "service", pluginId: "p" } })({
+        ...args,
+        resolver: resolver("x.y.read"),
+      }),
+    ).toEqual([]);
+    expect(
+      await createReadableIds({ auth, user: undefined })({
+        ...args,
+        resolver: resolver("x.y.read"),
+      }),
+    ).toEqual([]);
+    expect(listAccessibleObjectIds).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the auth service errors", async () => {
+    const auth = {
+      listAccessibleObjectIds: async () => {
+        throw new Error("down");
+      },
+    };
+    expect(
+      await createReadableIds({ auth, user })({
+        resourceType: "x.y",
+        resolver: resolver("x.y.read"),
+        ids: ["a"],
+      }),
+    ).toEqual([]);
+  });
+
+  it("returns the ids the auth service grants", async () => {
+    const auth = {
+      listAccessibleObjectIds: async ({ objectIds }: { objectIds: string[] }) =>
+        objectIds.filter((id) => id === "a"),
+    };
+    expect(
+      await createReadableIds({ auth, user })({
+        resourceType: "x.y",
+        resolver: resolver("x.y.read"),
+        ids: ["a", "b"],
+      }),
+    ).toEqual(["a"]);
+  });
+});

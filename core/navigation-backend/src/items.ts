@@ -1,4 +1,7 @@
-import type { ResourceResolverRegistry } from "@checkstack/backend-api";
+import type {
+  ResourceResolver,
+  ResourceResolverRegistry,
+} from "@checkstack/backend-api";
 import {
   NavItemKindSchema,
   NavTargetSchema,
@@ -52,18 +55,30 @@ export function toNavItems({
   return limit === undefined ? sorted : sorted.slice(0, limit);
 }
 
-/**
- * Names resolved per resource type. `undefined` for a type means "no resolver
- * (or it failed)": keep the stored labels. A map means the type IS resolvable:
- * an id missing from it was deleted.
- */
-export type ResolvedNames = Map<string, Map<string, string> | undefined>;
+/** The read-access verdict and names resolved for one resource type. */
+export interface ResolvedType {
+  /** Ids of this type the caller may read (the only ones shown or resolved). */
+  readable: ReadonlySet<string>;
+  /**
+   * Current names of the readable ids. `undefined` means the resolver failed:
+   * keep the stored labels of the readable ids. An id missing from a map was
+   * deleted.
+   */
+  names: Map<string, string> | undefined;
+}
 
 /**
- * Apply freshly resolved names: a resource item takes its current name, and a
- * resource whose type is resolvable but whose id was not returned (deleted)
- * is omitted from the result. Page items and items of unresolvable types keep
- * their stored label. The stored rows are never modified here.
+ * Resolution result per resource type. A type that is ABSENT (no registered
+ * resolver) cannot be access-checked, so its items are never shown.
+ */
+export type ResolvedNames = Map<string, ResolvedType>;
+
+/**
+ * Apply the resolution: a resource item is shown ONLY when the caller may read
+ * it (an unreadable resource would otherwise leak its stored name); it then
+ * takes its current name, and one whose id was not returned (deleted) is
+ * omitted. A resolver failure keeps the stored label of a readable item. Page
+ * items keep their stored label. The stored rows are never modified here.
  */
 export function applyResolvedLabels({
   items,
@@ -78,12 +93,13 @@ export function applyResolvedLabels({
       result.push(item);
       continue;
     }
-    const names = resolved.get(item.target.resourceType);
-    if (names === undefined) {
+    const type = resolved.get(item.target.resourceType);
+    if (!type?.readable.has(item.target.resourceId)) continue;
+    if (type.names === undefined) {
       result.push(item);
       continue;
     }
-    const name = names.get(item.target.resourceId);
+    const name = type.names.get(item.target.resourceId);
     if (name === undefined) continue;
     result.push({ ...item, label: name });
   }
@@ -91,18 +107,31 @@ export function applyResolvedLabels({
 }
 
 /**
- * Resolve current names for every resource item: ONE `resolveNames` call per
- * resource type that has a registered resolver. A resolver that throws is
- * treated like a missing resolver (stored labels kept), so one failing plugin
- * cannot hide every starred item.
+ * Which of `ids` of a resource type the caller may read. Must fail closed
+ * (return nothing) when it cannot tell.
+ */
+export type ReadableIdsFn = (props: {
+  resourceType: string;
+  resolver: ResourceResolver;
+  ids: string[];
+}) => Promise<string[]>;
+
+/**
+ * Resolve readability and current names for every resource item: ONE
+ * readability check and ONE `resolveNames` call per resource type that has a
+ * registered resolver, and only the readable ids reach the resolver. A
+ * resolver that throws keeps the stored labels of the readable items, so one
+ * failing plugin cannot hide every starred item.
  */
 export async function resolveNavItemNames({
   items,
   registry,
+  readableIds,
   onError,
 }: {
   items: ReadonlyArray<NavItem>;
   registry: Pick<ResourceResolverRegistry, "get">;
+  readableIds: ReadableIdsFn;
   onError?: (props: { resourceType: string; error: unknown }) => void;
 }): Promise<ResolvedNames> {
   const idsByType = new Map<string, Set<string>>();
@@ -116,15 +145,33 @@ export async function resolveNavItemNames({
   await Promise.all(
     [...idsByType].map(async ([resourceType, ids]) => {
       const resolver = registry.get(resourceType);
-      if (!resolver) {
-        resolved.set(resourceType, undefined);
+      if (!resolver) return;
+      let readable: string[];
+      try {
+        readable = await readableIds({
+          resourceType,
+          resolver,
+          ids: [...ids],
+        });
+      } catch (error) {
+        onError?.({ resourceType, error });
+        readable = [];
+      }
+      if (readable.length === 0) {
+        resolved.set(resourceType, { readable: new Set(), names: new Map() });
         return;
       }
       try {
-        resolved.set(resourceType, await resolver.resolveNames([...ids]));
+        resolved.set(resourceType, {
+          readable: new Set(readable),
+          names: await resolver.resolveNames(readable),
+        });
       } catch (error) {
         onError?.({ resourceType, error });
-        resolved.set(resourceType, undefined);
+        resolved.set(resourceType, {
+          readable: new Set(readable),
+          names: undefined,
+        });
       }
     }),
   );
@@ -135,12 +182,19 @@ export async function resolveNavItemNames({
 export async function refreshNavItemLabels({
   items,
   registry,
+  readableIds,
   onError,
 }: {
   items: ReadonlyArray<NavItem>;
   registry: Pick<ResourceResolverRegistry, "get">;
+  readableIds: ReadableIdsFn;
   onError?: (props: { resourceType: string; error: unknown }) => void;
 }): Promise<NavItem[]> {
-  const resolved = await resolveNavItemNames({ items, registry, onError });
+  const resolved = await resolveNavItemNames({
+    items,
+    registry,
+    readableIds,
+    onError,
+  });
   return applyResolvedLabels({ items, resolved });
 }
