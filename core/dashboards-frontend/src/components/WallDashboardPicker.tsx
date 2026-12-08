@@ -1,6 +1,8 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
+import { Link } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { DashboardsApi } from "@checkstack/dashboards-common";
+import { resolveRoute } from "@checkstack/common";
+import { DashboardsApi, dashboardsRoutes } from "@checkstack/dashboards-common";
 import type { WallLinkTargetPickerProps } from "@checkstack/triage-common";
 import {
   Select,
@@ -19,6 +21,7 @@ export const WallDashboardPicker: React.FC<WallLinkTargetPickerProps> = ({
   value,
   onChange,
   labelledBy,
+  onAvailabilityChange,
 }) => {
   const client = usePluginClient(DashboardsApi);
   const { data, isLoading } = client.listDashboards.useQuery({});
@@ -27,6 +30,24 @@ export const WallDashboardPicker: React.FC<WallLinkTargetPickerProps> = ({
       (data?.dashboards ?? []).toSorted((a, b) => a.title.localeCompare(b.title)),
     [data],
   );
+  const empty = !isLoading && dashboards.length === 0;
+  useEffect(() => {
+    onAvailabilityChange?.(!empty);
+  }, [empty, onAvailabilityChange]);
+  if (empty) {
+    return (
+      <p className="rounded border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
+        You can see no dashboards yet.{" "}
+        <Link
+          to={resolveRoute(dashboardsRoutes.routes.list)}
+          className="font-medium text-foreground underline"
+        >
+          Create a dashboard
+        </Link>{" "}
+        first, then come back to share it.
+      </p>
+    );
+  }
   return (
     <Select
       value={value ?? ""}

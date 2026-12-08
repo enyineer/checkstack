@@ -13,7 +13,7 @@ export const wallLinksSettingsPage = defineSettingsPage({
   group: "organization",
   label: "Wall links",
   description:
-    "Anonymous, read-only kiosk links that show Home's wall screen for chosen systems on a TV without signing in.",
+    "Anonymous, read-only kiosk links that show Home's wall screen for chosen systems, or one dashboard, on a TV without signing in.",
   iconName: "Tv",
   keywords: ["kiosk", "wall screen", "tv", "anonymous", "share", "token"],
   order: 7,
@@ -27,7 +27,7 @@ export const wallLinksSettingsPage = defineSettingsPage({
       gate: { procedure: triageContract.listWallLinks },
       fields: [
         { id: "name", label: "Name" },
-        { id: "scope", label: "Systems or teams" },
+        { id: "scope", label: "Systems, teams or dashboard" },
         { id: "expires-in-days", label: "Expires in (days)" },
       ],
       aiTools: ["triage.listWallLinks", "triage.revokeWallLink"],
