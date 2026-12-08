@@ -482,3 +482,14 @@ Not done or at risk:
 - Clicked through: login, Home, Systems, Monitors, Health checks, SLOs, Anomalies, Incidents, Maintenance, Explore, Automations, Settings, the system page (the group crumb works), and the Assistant panel. No error screens.
 - Open: the login page breadcrumb shows the raw route id `auth.login`. Exempt (`auth-flow`/`public`) routes should render no breadcrumb.
 - README screenshots re-captured with wave 1 in place.
+
+## Follow-up wave 2
+
+### Shell and guards (db09560fe)
+- Resolved:
+  - exempt routes render no breadcrumb, and unlabeled routes are dropped from the trail (with a dev warning);
+  - `check:docs-ui-paths` now uses the real route exports (mounts applied), accepts legacy paths, and validates bold breadcrumb phrases against the IA tree (strict);
+  - the scaffold adds `@checkstack/eslint-plugin`;
+  - the `navigation.spec.ts` user-menu test now asserts the real dialog and its items.
+- The scaffold pins `@checkstack/eslint-plugin@^0.1.0`, which is unpublished until this release ships. A freshly scaffolded workspace cannot `bun install` until then.
+- "A legacy URL shows Not found while plugins load" could not be reproduced in the code. One possible case remains: a URL for a plugin installed after startup. Needs a browser check.
