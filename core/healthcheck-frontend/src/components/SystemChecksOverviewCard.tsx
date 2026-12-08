@@ -46,7 +46,7 @@ const AXIS_TICKS = [
 
 /** Glyph, mono name, strip, uptime: one grid so the columns line up. */
 const ROW_GRID =
-  "grid grid-cols-[16px_minmax(0,9.5rem)_minmax(0,1fr)_3.5rem] items-end gap-x-2.5";
+  "grid grid-cols-[16px_minmax(0,14rem)_minmax(0,1fr)_3.5rem] items-end gap-x-2.5";
 
 /**
  * Overview card of the system hub: "Health checks - last 24 hours", one row per
@@ -179,7 +179,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
           );
         })}
       </ul>
-      <div className="mt-1 grid grid-cols-[16px_minmax(0,9.5rem)_minmax(0,1fr)_3.5rem] gap-x-2.5">
+      <div className="mt-1 grid grid-cols-[16px_minmax(0,14rem)_minmax(0,1fr)_3.5rem] gap-x-2.5">
         <span className="col-start-3">
           <HeartbeatAxis ticks={AXIS_TICKS} className="mt-0" />
         </span>
