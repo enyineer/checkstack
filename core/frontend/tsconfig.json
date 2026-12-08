@@ -47,6 +47,9 @@
       "path": "../status-page-frontend"
     },
     {
+      "path": "../triage-common"
+    },
+    {
       "path": "../ui"
     }
   ]

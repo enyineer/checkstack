@@ -103,3 +103,18 @@ export const triageWallLinkProbes = pgTable(
     windowIdx: index("triage_wall_link_probes_window_idx").on(t.windowStart),
   }),
 );
+
+/**
+ * A user's Home preferences (view and triage scope), one row per user so the
+ * choice follows them across browsers and devices. Columns are nullable:
+ * NULL means "never chosen" (Home shows its defaults), and the API reports
+ * `saved: false` so a client can import a legacy localStorage choice once.
+ */
+export const triageHomePreferences = pgTable("triage_home_preferences", {
+  userId: text("user_id").primaryKey(),
+  view: text("view"),
+  scope: text("scope"),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

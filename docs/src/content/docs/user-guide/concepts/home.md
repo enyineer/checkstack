@@ -27,7 +27,7 @@ Use the switch in the page header to choose whose systems you see:
 | **My teams** | Systems owned or edited by one of your teams. |
 | **All** | Every system you can see. |
 
-Without a choice, Home starts on **My teams** when your teams own systems, otherwise on **All**. Your choice is kept in the URL (`?scope=all`), so you can share it, and remembered in this browser for your next visit.
+Without a choice, Home starts on **My teams** when your teams own systems, otherwise on **All**. Your choice is saved to your account, so Home opens on the same scope on every browser and device. It is also kept in the URL (`?scope=all`), so you can share it. Opening a link with a `?scope=` only changes that visit and does not replace your saved choice; use the switch to change what is saved. The first time you open Home after this was introduced, the choice your browser remembered before is imported once if you had saved nothing yet.
 
 The **Environment** picker in the top bar applies too: with an environment selected, Home shows only that environment's issues (and issues that belong to no environment).
 
@@ -44,7 +44,7 @@ Above the cards, Home shows a short list of things waiting for you: a maintenanc
 
 ## The badge and the tab icon
 
-The **Home** entry in the sidebar shows how many systems in your scope have problems nobody has acknowledged yet, with the worst status as its glyph. The browser tab icon follows the same worst status, so you notice a problem even when Checkstack is in a background tab.
+The **Home** entry in the sidebar shows how many systems in your saved scope have problems nobody has acknowledged yet, with the worst status as its glyph. The badge and the tab icon follow the scope you saved, not a `?scope=` link you opened, so they agree on every device. The browser tab icon follows the same worst status, so you notice a problem even when Checkstack is in a background tab.
 
 ## Live updates
 
@@ -52,7 +52,7 @@ Home updates by itself when a problem starts, ends, or is acknowledged, and re-c
 
 ## Switch to your dashboard
 
-Home has a second view: your configurable home dashboard. Use the **Triage | Dashboard** switch in the header, or open `/?view=dashboard`. Your choice is remembered in this browser. See [your home dashboard](/checkstack/user-guide/concepts/system-dashboards/#your-home-dashboard) for how to customize it.
+Home has a second view: your configurable home dashboard. Use the **Triage | Dashboard** switch in the header, or open `/?view=dashboard`. Your choice is saved to your account and follows you to other devices; a `?view=` link only changes that visit. See [your home dashboard](/checkstack/user-guide/concepts/system-dashboards/#your-home-dashboard) for how to customize it.
 
 ## Wall screen
 

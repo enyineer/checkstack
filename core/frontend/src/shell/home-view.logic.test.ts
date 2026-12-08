@@ -43,12 +43,12 @@ describe("selectHomeView", () => {
 
   it("prefers the URL's view", () => {
     expect(
-      selectHomeView({ views, requested: "dashboard", stored: "triage" })?.id,
+      selectHomeView({ views, requested: "dashboard", saved: "triage" })?.id,
     ).toBe("dashboard");
   });
 
   it("falls back to the stored choice, then the first view", () => {
-    expect(selectHomeView({ views, stored: "dashboard" })?.id).toBe(
+    expect(selectHomeView({ views, saved: "dashboard" })?.id).toBe(
       "dashboard",
     );
     expect(selectHomeView({ views })?.id).toBe("triage");
@@ -56,7 +56,7 @@ describe("selectHomeView", () => {
 
   it("ignores ids that are not installed", () => {
     expect(
-      selectHomeView({ views, requested: "gone", stored: "also-gone" })?.id,
+      selectHomeView({ views, requested: "gone", saved: "also-gone" })?.id,
     ).toBe("triage");
   });
 

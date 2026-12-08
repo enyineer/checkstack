@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
   parseScope,
-  requestedScope,
   scopeOptions,
   scopeSuffix,
 } from "./scope.logic";
@@ -13,21 +12,6 @@ describe("parseScope", () => {
     expect(parseScope({ value: "all" })).toBe("all");
     expect(parseScope({ value: "mine" })).toBeUndefined();
     expect(parseScope({ value: null })).toBeUndefined();
-  });
-});
-
-describe("requestedScope", () => {
-  it("prefers the URL, then storage, else the server default", () => {
-    expect(requestedScope({ urlValue: "all", storedValue: "teams" })).toBe("all");
-    expect(requestedScope({ urlValue: null, storedValue: "starred" })).toBe(
-      "starred",
-    );
-    expect(requestedScope({ urlValue: "bogus", storedValue: "teams" })).toBe(
-      "teams",
-    );
-    expect(
-      requestedScope({ urlValue: null, storedValue: null }),
-    ).toBeUndefined();
   });
 });
 

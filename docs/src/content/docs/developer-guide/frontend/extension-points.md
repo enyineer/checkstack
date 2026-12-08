@@ -527,7 +527,7 @@ export const BoardHome: React.FC<SlotContext<typeof HomeViewSlot>> = ({ viewSwit
 );
 ```
 
-The shell picks the view from `?view=<id>`, else the user's last choice (kept per browser under `checkstack.home.view`), else the lowest `order`. With no view installed, `/` renders the `DashboardSlot` sections stacked by priority.
+The shell picks the view from `?view=<id>`, else the view the user saved on the server (`triage.getHomePreferences`, per user), else the lowest `order`. Choosing a view in the switch calls `triage.setHomePreferences`; a `?view=` link never overwrites the saved choice. With no view installed, `/` renders the `DashboardSlot` sections stacked by priority.
 
 > [!WARNING]
 > `HomePageSlot` was removed. A plugin that still fills it no longer compiles; contribute a `HomeViewSlot` view instead.

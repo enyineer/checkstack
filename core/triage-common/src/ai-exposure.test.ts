@@ -17,6 +17,8 @@ const EXPECTED_EFFECTS: Record<string, "read" | "mutate" | "destructive"> = {
   snoozeSystem: "mutate",
   unsnoozeSystem: "mutate",
   getMyTasks: "read",
+  getHomePreferences: "read",
+  setHomePreferences: "mutate",
   listWallLinks: "read",
   searchWallLinkSystems: "read",
   revokeWallLink: "destructive",

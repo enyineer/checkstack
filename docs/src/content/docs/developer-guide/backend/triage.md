@@ -125,13 +125,14 @@ Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes
 
 ## Home frontend
 
-`@checkstack/triage-frontend` renders Home from these reads; it adds no procedures of its own.
+`@checkstack/triage-frontend` renders Home from these reads and the per-user Home preferences below.
 
 | Piece | Reads | Notes |
 | --- | --- | --- |
-| `HomeTriagePage` (`HomeViewSlot`, view `triage`, order 0) | `getIssues({ scope, environmentId, includeSnoozed })`, `getMyTasks` | Scope from `?scope=`, else the stored choice (`checkstack.home.scope` in localStorage), else the server default. Environment from `useGlobalScope()`. |
-| `HomeIssueBadge` (`IaBadgeSlot`, node `home`) | `getIssueCount({ scope })` | Unacknowledged, not snoozed systems; glyph in the worst status. |
+| `HomeTriagePage` (`HomeViewSlot`, view `triage`, order 0) | `getIssues({ scope, environmentId, includeSnoozed })`, `getMyTasks` | Scope from `?scope=` (this visit only), else the saved scope (`getHomePreferences`), else the server default. Renders a skeleton until the saved scope resolves, and the scope switch only once the first answer lists the available scopes. Environment from `useGlobalScope()`. |
+| `HomeIssueBadge` (`IaBadgeSlot`, node `home`) | `getIssueCount({ scope })` | Unacknowledged, not snoozed systems; glyph in the worst status. The scope is the SAVED one, never the URL's, and the query waits for it. |
 | `TriageFaviconStatusSource` (`AppStatusSlot`) | the same `getIssueCount` query | Reports `worstStatus` under source id `triage`. |
+| `HomePreferencesSynchronizer` (`ShellHeadlessSlot`) | `getHomePreferences`, `setHomePreferences` | Imports this browser's old localStorage choices once. |
 
 - **Acknowledge** uses `client.acknowledgeSystem.useGatedMutation({ gateInput: { systemId } })`, so the button only renders for users the contract's `parentScope` gate admits (system managers). **Snooze** offers 1 h, 4 h, 24 h and "until tomorrow 9:00" (local time).
 - Every query belongs to the triage plugin, so `TRIAGE_ISSUES_CHANGED` invalidates them through the signal auto-invalidator; the page also refetches every 60 s as a safety net.
@@ -143,6 +144,25 @@ const { data } = client.getIssues.useQuery(
   { refetchInterval: 60_000 },
 );
 ```
+
+## Home preferences
+
+The Home view (`triage` or `dashboard`) and the triage scope are saved per user, so they follow the user across browsers and the badge and favicon agree on every device.
+
+```ts
+// getHomePreferences (query) and setHomePreferences (partial mutation)
+interface HomePreferences {
+  view: string | null;                          // a HomeViewSlot id, null = never chosen
+  scope: "starred" | "teams" | "all" | null;    // null = the server default applies
+  saved: boolean;                               // false = nothing chosen yet
+}
+```
+
+- Both procedures are `userType: "user"` with no access rule: every signed-in user reads and writes exactly their own row (keyed on the caller's id, never on input). The behaviour is pinned by `home-preferences.test.ts` (own versus another user, partial update, non-user callers).
+- Storage is `triage_home_preferences` (one Postgres row per user, nullable columns), removed with the user (`userDeleted`).
+- Precedence on Home is a valid `?view=` / `?scope=` for that visit, else the saved value, else the default (`resolveEffectiveHomePreferences`). Only the switch saves; a link never does.
+- The first signed-in load imports the old `checkstack.home.view` and `checkstack.home.scope` localStorage values once when the server has nothing saved (`planHomePreferencesImport`, flag `checkstack.home.preferences-imported`), then removes them. localStorage is not read afterwards.
+- Anonymous visitors have no saved preference; their choice lives in the URL.
 
 ## Wall screen and timelines
 
@@ -220,6 +240,7 @@ Authorization that a mode cannot express (the scope subset check, the creator re
 
 - Issues are derived on read from each owning plugin's durable tables. The per-source global result is cached on the SHARED platform cache (`createCachedScope`, key `source:<id>`, 15 s) and evicted on change, so every pod returns the same answer.
 - Acknowledgements and snoozes live in Postgres.
+- Home preferences live in `triage_home_preferences` (Postgres, one row per user), so every pod and every device returns the same answer.
 - The per-client probe counters live in `triage_wall_link_probes` (Postgres), the creator verdict on the shared platform cache; nothing is pod-local.
 - Wall links live in `triage_wall_links`. The per-link rate-limit window and `last_used_at` are updated in ONE atomic `UPDATE ... RETURNING` on that row, so the limit holds across every pod.
 - Heartbeat strips are cached on the shared platform cache by healthcheck-backend (30 s, evicted with the system's status cache).
