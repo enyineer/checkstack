@@ -17,6 +17,7 @@
   "dependencies": {
     "@checkstack/tips-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
+    "@checkstack/command-backend": "workspace:*",
     "@checkstack/auth-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "drizzle-orm": "^0.45.0",

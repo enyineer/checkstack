@@ -3,7 +3,7 @@ import {
   ShellHeadlessSlot,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
-import { pluginMetadata } from "@checkstack/tips-common";
+import { pluginMetadata, tipsAppearanceSection } from "@checkstack/tips-common";
 import { TipsSynchronizer } from "./components/TipsSynchronizer";
 import { HelpMenuItems } from "./components/HelpMenuItems";
 
@@ -22,6 +22,17 @@ export type { UseResetAllTipsResult } from "./hooks/useResetAllTips";
 export const tipsPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [],
+  settings: {
+    sections: [
+      {
+        contribution: tipsAppearanceSection,
+        load: () =>
+          import("./components/TipsSettingsSection").then((m) => ({
+            default: m.TipsSettingsSection,
+          })),
+      },
+    ],
+  },
   extensions: [
     {
       id: "tips.shell.synchronizer",

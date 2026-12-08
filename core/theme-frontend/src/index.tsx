@@ -5,7 +5,11 @@ import {
   TopBarActionsSlot,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
-import { pluginMetadata, themeRoutes } from "@checkstack/theme-common";
+import {
+  appearanceSettingsPage,
+  pluginMetadata,
+  themeRoutes,
+} from "@checkstack/theme-common";
 import { ThemeSynchronizer } from "./components/ThemeSynchronizer";
 import { NavbarThemeToggle } from "./components/NavbarThemeToggle";
 import { NavbarPerformanceToggle } from "./components/NavbarPerformanceToggle";
@@ -27,7 +31,18 @@ export const themePlugin = createFrontendPlugin({
           default: m.AppearancePage,
         })),
     },
+    {
+      // `/settings/appearance/<section>` scrolls to the section.
+      route: themeRoutes.routes.appearanceSection,
+      load: () =>
+        import("./components/AppearancePage").then((m) => ({
+          default: m.AppearancePage,
+        })),
+    },
   ],
+  settings: {
+    pages: [{ descriptor: appearanceSettingsPage, sectionLayout: "stack" }],
+  },
   extensions: [
     // Account menu link to Settings > Appearance (signed-in users). Order:
     // Profile 10, Notification preferences 20, Appearance 30, Help 40,

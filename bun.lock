@@ -2784,6 +2784,7 @@
       "dependencies": {
         "@checkstack/auth-backend": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/theme-common": "workspace:*",
         "@orpc/server": "1.15.0",
@@ -2840,6 +2841,7 @@
       "dependencies": {
         "@checkstack/auth-backend": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
         "@orpc/server": "1.15.0",

@@ -2,7 +2,12 @@ import {
   createBackendPlugin,
   coreServices,
 } from "@checkstack/backend-api";
-import { pluginMetadata, tipsContract } from "@checkstack/tips-common";
+import {
+  pluginMetadata,
+  tipsAppearanceSection,
+  tipsContract,
+} from "@checkstack/tips-common";
+import { registerSearchProvider } from "@checkstack/command-backend";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createTipsRouter } from "./router";
@@ -22,6 +27,11 @@ export default createBackendPlugin({
       init: async ({ database, rpc }) => {
         const router = createTipsRouter(database);
         rpc.registerRouter(router, tipsContract);
+        // Settings > Appearance > Tips: palette + command.findSettings.
+        registerSearchProvider({
+          pluginMetadata,
+          settings: { sections: [tipsAppearanceSection] },
+        });
       },
       afterPluginsReady: async ({ database, logger, onHook }) => {
         // Clean up dismissal records when a user is deleted, so a recycled
