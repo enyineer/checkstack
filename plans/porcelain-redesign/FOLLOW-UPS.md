@@ -347,3 +347,15 @@ Risks:
 
 - I re-captured all 34 manifest screens with the Porcelain UI and copied them into `assets/screenshots/`. Capture now uses reduced motion and waits for `document.fonts.ready`.
 - 19 older images in `assets/screenshots/` are not in the manifest and nothing in the repo references them, so they still show the old UI. Examples: `catalog-management.png`, `incident-management.png`, `team-management.png`, `example-telegram-notification.png`. I kept them in case something outside the repo links to them. Delete them, or add them to the manifest.
+
+## P9 cleanup (deprecated slots, pillToneStyles, useAnimatedNumber, no-inline-detail-card-chrome)
+
+- No visual check in a running app. Changes to look at:
+  - The status page event cards and the automation run header lost their neutral left stripe and its padding.
+  - The Overview tab no longer renders legacy fillers.
+- `getIncidentSeverityAccentClass` and `getMaintenanceToneAccentClass` now always return `"bg-border"`. Their grey stripes still render on other cards and rows; remove the stripes, or drop the helpers.
+- Third-party plugins that fill a removed slot, or import `pillToneStyles` or `useAnimatedNumber`, no longer compile. The changesets say so.
+- `core/ai-frontend/src/components/tool-card-styles.ts` `toolCardShell` still has a hand-rolled gradient and shadow (this predates P9). `porcelain-visual-rules` does not see it because the variable name does not match its class-container pattern. Fix the shell, and consider widening the pattern.
+- `IncidentsPage.tsx` and `MaintenancesPage.tsx` were kept (04 X1 expected them to be dead): they are still the routed overview pages.
+- The `system_issues` AI tool and `system-signals-contributor` were kept: the MCP instructions and the chat prompt still point to `system_issues`.
+- The old URL `/dependency/system/:id` now redirects to the system's Dependencies tab (`/systems/:id/dependencies`).
