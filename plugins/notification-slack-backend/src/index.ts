@@ -88,11 +88,12 @@ function buildSlackPayload(options: SlackBlockOptions): SlackPayload {
   const { title, body, importance, action, subjects } = options;
 
 
-  // Attachment colors for importance-based accent
+  // Attachment colors for importance-based accent: the Porcelain status
+  // hexes. Info is neutral grey (Porcelain never colours info).
   const importanceColors: Record<string, string> = {
-    info: "#3b82f6", // Blue
-    warning: "#f59e0b", // Amber
-    critical: "#ef4444", // Red
+    info: "#575C64", // neutral (muted ink)
+    warning: "#B56A00", // degraded
+    critical: "#C42A1C", // down
   };
 
   const blocks: Array<Record<string, unknown>> = [

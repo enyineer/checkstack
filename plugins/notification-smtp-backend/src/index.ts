@@ -13,6 +13,7 @@ import { notificationStrategyExtensionPoint } from "@checkstack/notification-bac
 import { z } from "zod";
 import { createTransport, type Transporter } from "nodemailer";
 import { pluginMetadata } from "./plugin-metadata";
+import { DEFAULT_PRIMARY_COLOR, resolvePrimaryColor } from "./layout-colors";
 import { extractErrorMessage } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -56,10 +57,10 @@ const smtpLayoutConfigSchemaV1 = z.object({
     .optional()
     .describe("Logo URL (max 200px wide)"),
   primaryColor: configString({ "x-color": true })
-    .describe("Primary brand color (hex)")
-    .default("#3b82f6"),
+    .describe("Button color (hex). Defaults to ink; links are always cobalt.")
+    .default(DEFAULT_PRIMARY_COLOR),
   accentColor: configString({ "x-color": true })
-    .describe("Accent color for buttons")
+    .describe("Accent color for buttons (overrides the button color)")
     .optional(),
   footerText: configString({})
     .default("This is an automated notification.")
@@ -150,7 +151,9 @@ Configure your SMTP server to enable email notifications:
       action: notification.action,
       subjects: notification.subjects,
       logoUrl: layoutConfig?.logoUrl,
-      primaryColor: layoutConfig?.primaryColor,
+      primaryColor: resolvePrimaryColor({
+        primaryColor: layoutConfig?.primaryColor,
+      }),
       accentColor: layoutConfig?.accentColor,
       footerText: layoutConfig?.footerText,
     });

@@ -302,7 +302,7 @@ export interface NotificationStrategy<
    *   version: 1,
    *   schema: z.object({
    *     logoUrl: z.string().url().optional(),
-   *     primaryColor: z.string().default("#3b82f6"),
+   *     primaryColor: z.string().default("#17191C"),
    *     footerText: z.string().default("Sent by Checkstack"),
    *   }),
    * })

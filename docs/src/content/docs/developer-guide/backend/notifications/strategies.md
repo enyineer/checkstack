@@ -89,7 +89,7 @@ Strategies can have up to three configuration layers:
 
 ```typescript
 import { z } from "zod";
-import { configString, configNumber, configBoolean, Versioned } from "@checkstack/backend-api";
+import { configString, configNumber, configBoolean, Versioned, EMAIL_COLORS } from "@checkstack/backend-api";
 
 // Infrastructure config (SMTP server, API keys)
 const smtpConfigSchemaV1 = z.object({
@@ -105,7 +105,7 @@ const smtpConfigSchemaV1 = z.object({
 // Layout config (admin-customizable branding)
 const smtpLayoutConfigSchemaV1 = z.object({
   logoUrl: configString({}).url().optional().describe("Logo URL (max 200px wide)"),
-  primaryColor: configString({ "x-color": true }).default("#3b82f6").describe("Primary brand color"),
+  primaryColor: configString({ "x-color": true }).default(EMAIL_COLORS.ink).describe("Button color"),
   accentColor: configString({ "x-color": true }).optional().describe("Accent color for buttons"),
   footerText: configString({}).default("This is an automated notification.").describe("Footer text"),
 });
@@ -311,7 +311,7 @@ The single-system `notifySystemSubscribers` and the lower-level `notifyUsers` / 
 
 | Strategy | Native rendering |
 |----------|------------------|
-| SMTP (`wrapInEmailLayout`) | Card section under the body, one row per subject with status dot + name link |
+| SMTP (`wrapInEmailLayout`) | Card section under the body, one row per subject with a status glyph shape, the linked name and the status word |
 | Slack | Divider + `section` block with markdown bullet list (status emoji + linked names) |
 | Discord | Embed `field` named "Affected" with a markdown bullet list |
 | Teams | `FactSet` adaptive-card element below the body |
@@ -510,7 +510,7 @@ Rich-content strategies (email) can support admin-customizable layouts:
 ```typescript
 const layoutConfigSchema = z.object({
   logoUrl: configString({}).url().optional().describe("Company logo URL"),
-  primaryColor: configString({ "x-color": true }).default("#3b82f6").describe("Header/accent color"),
+  primaryColor: configString({ "x-color": true }).default(EMAIL_COLORS.ink).describe("Button color"),
   accentColor: configString({ "x-color": true }).optional().describe("Button color"),
   footerText: configString({}).default("Sent by Checkstack").describe("Footer text"),
 });
@@ -531,7 +531,7 @@ import { wrapInEmailLayout } from "@checkstack/backend-api";
 const html = wrapInEmailLayout({
   title: notification.title,
   bodyHtml: markdownToHtml(notification.body),
-  importance: notification.importance,  // Affects header color
+  importance: notification.importance,  // Outlined label in the header
   action: notification.action,          // Renders as button
   // Admin-configurable branding:
   logoUrl: layoutConfig.logoUrl,
@@ -542,10 +542,11 @@ const html = wrapInEmailLayout({
 ```
 
 **Features:**
-- Responsive design (works on mobile)
-- Compatible with major email clients
-- Importance-based default colors (blue/amber/red)
-- Optional logo, customizable colors, footer links
+- Porcelain chrome: an ink header with the Checkstack mark (or your logo), a flat card on the warm ground background (1px border, no shadow), cobalt links and one ink call-to-action button
+- Responsive design (works on mobile) and compatible with major email clients
+- Importance as an outlined header label: info is neutral grey, warning uses the degraded colour and critical the down colour
+- Optional logo, a custom button colour (`primaryColor` / `accentColor`, default ink) and footer links; links stay cobalt
+- `EMAIL_COLORS` exports the literal Porcelain hexes for strategies that need them (email clients cannot read CSS variables)
 
 
 ## Strategy Interface
@@ -1012,14 +1013,14 @@ async send(context) {
 Use platform factory functions for specialized UI and validation:
 
 ```typescript
-import { configString } from "@checkstack/backend-api";
+import { configString, EMAIL_COLORS } from "@checkstack/backend-api";
 
 const config = z.object({
   // Secrets: rendered as password inputs, encrypted at rest
   apiKey: configString({ "x-secret": true }).describe("API key for service"),
   
   // Colors: rendered as color picker, validated as hex
-  brandColor: configString({ "x-color": true }).default("#3b82f6").describe("Primary brand color"),
+  brandColor: configString({ "x-color": true }).default(EMAIL_COLORS.ink).describe("Button color"),
   accentColor: configString({ "x-color": true }).optional().describe("Optional accent"),
 });
 ```

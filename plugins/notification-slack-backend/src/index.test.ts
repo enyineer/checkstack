@@ -100,7 +100,7 @@ describe("Slack Notification Strategy", () => {
       expect(payload.blocks).toHaveLength(1);
       expect(payload.blocks[0].type).toBe("section");
       expect(payload.attachments).toHaveLength(1);
-      expect(payload.attachments![0].color).toBe("#3b82f6");
+      expect(payload.attachments![0].color).toBe("#575C64");
     });
 
     it("builds payload with title and body", () => {
@@ -112,7 +112,7 @@ describe("Slack Notification Strategy", () => {
 
       expect(payload.text).toContain("⚠️");
       expect(payload.blocks).toHaveLength(2);
-      expect(payload.attachments![0].color).toBe("#f59e0b");
+      expect(payload.attachments![0].color).toBe("#B56A00");
     });
 
     it("builds payload with action button", () => {
@@ -152,9 +152,9 @@ describe("Slack Notification Strategy", () => {
         importance: "critical",
       });
 
-      expect(infoPayload.attachments![0].color).toBe("#3b82f6");
-      expect(warningPayload.attachments![0].color).toBe("#f59e0b");
-      expect(criticalPayload.attachments![0].color).toBe("#ef4444");
+      expect(infoPayload.attachments![0].color).toBe("#575C64");
+      expect(warningPayload.attachments![0].color).toBe("#B56A00");
+      expect(criticalPayload.attachments![0].color).toBe("#C42A1C");
     });
   });
 
