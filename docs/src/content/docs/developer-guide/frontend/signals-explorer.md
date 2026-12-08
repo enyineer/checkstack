@@ -16,7 +16,7 @@ The Signals explorer (`/signals/:kind`) is a platform page owned by `@checkstack
 
 `/signals` opens the first tab by `order`; an unknown `:kind` falls back the same way (`resolveSignalsTab`). The routes have no route-level access rule. Each tab declares its own read gate and the page hides tabs the caller cannot read; with no readable tab it shows an empty state. The routes declare `scope: { environment: true, time: true }`, so the top bar carries the time range.
 
-The stream plugins' own pages (`/signals/logs/streams`, ...) stay in **Settings > Organization**; their deeper paths do not collide with `/signals/:kind`.
+The stream plugins' own pages (`/settings/telemetry/log-streams`, ...) stay in **Settings > Organization**; their deeper paths do not collide with `/signals/:kind`.
 
 ## The slot contract
 

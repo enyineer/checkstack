@@ -9,6 +9,16 @@ import {
 import type { CurrentRoute } from "../current-route";
 import { buildBreadcrumbs, type ShellCrumb } from "./breadcrumbs.logic";
 
+const warnedMissingLabels = new Set<string>();
+/** Dev-only: a route without `ia.label` renders no crumb; say so once. */
+function warnMissingBreadcrumbLabel(routeId: string): void {
+  if (!import.meta.env?.DEV || warnedMissingLabels.has(routeId)) return;
+  warnedMissingLabels.add(routeId);
+  console.warn(
+    `[breadcrumbs] route "${routeId}" has no ia.label, so it is omitted from the breadcrumb trail.`,
+  );
+}
+
 /** Breadcrumbs of the current page, read by the shell's breadcrumb row. */
 export const BreadcrumbsContext = React.createContext<ShellCrumb[]>([]);
 
@@ -89,6 +99,7 @@ export function PageContextProvider({
         params: current.params,
         labels,
         inserted: Object.values(insertedByOwner).flat(),
+        onMissingLabel: warnMissingBreadcrumbLabel,
       }),
     [
       tree,

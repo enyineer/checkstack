@@ -1,4 +1,9 @@
-import { IA_LEVEL1, IA_SETTINGS, fillRoutePath } from "@checkstack/common";
+import {
+  IA_LEVEL1,
+  IA_SETTINGS,
+  fillRoutePath,
+  isExemptPlacement,
+} from "@checkstack/common";
 import { iaTrail, type IaTree } from "@checkstack/frontend-api";
 
 function encodeRouteParams(
@@ -29,7 +34,10 @@ function trimSlash(path: string): string {
  * their params from the current match by name (e.g. `systemId`); an ancestor
  * whose params cannot be filled is shown unlinked. Runtime labels (a
  * system's name) replace the static `ia.label`. Shell pages (Home, the
- * landings, the Settings landing) get a single crumb. Pure.
+ * landings, the Settings landing) get a single crumb. Routes outside the IA
+ * (`ia: { exempt }`: the sign-in flow, public pages) get NO breadcrumb row,
+ * and a route without a label never renders its raw route id as a crumb: the
+ * crumb is dropped and `onMissingLabel` is told (the shell warns in dev). Pure.
  */
 export function buildBreadcrumbs({
   tree,
@@ -38,6 +46,7 @@ export function buildBreadcrumbs({
   params,
   labels,
   inserted = [],
+  onMissingLabel,
 }: {
   tree: IaTree;
   routeId: string | undefined;
@@ -47,6 +56,8 @@ export function buildBreadcrumbs({
   labels: Record<string, string>;
   /** Crumbs a page inserts before the current page (e.g. a system's group). */
   inserted?: readonly ShellCrumb[];
+  /** Called with each route id dropped because it has no label. */
+  onMissingLabel?: (routeId: string) => void;
 }): ShellCrumb[] {
   if (routeId === undefined) {
     const path = trimSlash(pathname);
@@ -55,7 +66,17 @@ export function buildBreadcrumbs({
     );
     return node ? [{ label: node.label }] : [];
   }
-  const trail = iaTrail({ tree, routeId });
+  if (isExemptPlacement(tree.routes.get(routeId)?.placement)) return [];
+  const trail = iaTrail({ tree, routeId }).filter((item) => {
+    if (item.kind === "node") return true;
+    // The tree falls back to the route id when `ia.label` is absent; a raw id
+    // is never a crumb label.
+    if (labels[item.id] === undefined && item.label === item.id) {
+      onMissingLabel?.(item.id);
+      return false;
+    }
+    return true;
+  });
   const crumbs: ShellCrumb[] = trail.map((item) => {
     if (item.kind === "node") {
       return item.path === undefined

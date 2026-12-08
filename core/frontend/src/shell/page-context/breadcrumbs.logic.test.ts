@@ -13,6 +13,8 @@ const tree = buildIaTree({
       ia: { parentRoute: "catalog.systemDetail", label: "Health check" },
     },
     { id: "secrets.home", path: "/settings/secrets", ia: { parent: IaNodes.settingsOrganization, label: "Secrets" } },
+    { id: "auth.login", path: "/login", ia: { exempt: "auth-flow", reason: "sign-in" } },
+    { id: "bare.page", path: "/bare", ia: { parent: IaNodes.explore } as never },
     { id: "orphan", path: "/x/:other/y", ia: { parentRoute: "needs.param", label: "Y" } },
     { id: "needs.param", path: "/x/:other", ia: { parent: IaNodes.explore, label: "X" } },
   ],
@@ -99,5 +101,42 @@ describe("buildBreadcrumbs", () => {
       labels: {},
     });
     expect(crumbs[1]).toEqual({ label: "X", to: "/x/a%20b" });
+  });
+
+  it("renders no breadcrumb row for exempt routes (never the raw id)", () => {
+    expect(
+      buildBreadcrumbs({
+        tree,
+        routeId: "auth.login",
+        pathname: "/login",
+        params: {},
+        labels: {},
+      }),
+    ).toEqual([]);
+  });
+
+  it("drops an unlabeled crumb instead of showing its route id, and reports it", () => {
+    const missing: string[] = [];
+    const crumbs = buildBreadcrumbs({
+      tree,
+      routeId: "bare.page",
+      pathname: "/bare",
+      params: {},
+      labels: {},
+      onMissingLabel: (id) => missing.push(id),
+    });
+    expect(crumbs.map((crumb) => crumb.label)).not.toContain("bare.page");
+    expect(missing).toEqual(["bare.page"]);
+  });
+
+  it("accepts a runtime label for a route without a static label", () => {
+    const crumbs = buildBreadcrumbs({
+      tree,
+      routeId: "bare.page",
+      pathname: "/bare",
+      params: {},
+      labels: { "bare.page": "Runtime" },
+    });
+    expect(crumbs.at(-1)).toEqual({ label: "Runtime" });
   });
 });

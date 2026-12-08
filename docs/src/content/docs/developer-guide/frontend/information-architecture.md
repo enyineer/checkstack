@@ -34,7 +34,7 @@ Each settings page is also described by a settings descriptor that drives the se
 ## URL rules
 
 - **Flat nouns.** Top-level URLs are plural nouns a user would say: `/systems`, `/health-checks`, `/slos`, `/incidents`, `/status-pages`, `/automations`. Detail pages append an id (`/incidents/:incidentId`), and per-system views nest under the system (`/systems/:systemId/health-checks/:configurationId`).
-- **Settings under `/settings/<page>`.** Configuration pages live at `/settings/<page>` regardless of which plugin owns them (`/settings/secrets`, `/settings/integrations`, `/settings/plugins`).
+- **Settings under `/settings`.** Configuration pages live at `/settings/...` regardless of which plugin owns them (`/settings/secrets`, `/settings/integrations`, `/settings/plugins`).
 - **The assistant** lives at `/assistant`.
 - **Stream detail pages** live under the Signals explorer (`/signals/logs/streams/:streamId`), while the stream lists that configure them are settings pages (`/settings/telemetry/log-streams`).
 - **Public and sign-in pages** keep their own URLs (`/statuspage/view/...`, `/auth/login`) and are exempt from the IA.

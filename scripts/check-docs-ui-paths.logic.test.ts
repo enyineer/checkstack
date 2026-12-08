@@ -5,7 +5,7 @@ import {
   extractMentions,
   formatReport,
   normalizePath,
-  parseCreateRoutes,
+  collectRouteModel,
   pathMatchesPattern,
   validatePaths,
   validatePhrases,
@@ -27,38 +27,83 @@ describe("normalizePath", () => {
   });
 });
 
-describe("parseCreateRoutes", () => {
-  it("prefixes every literal route with the plugin id", () => {
-    const patterns = parseCreateRoutes({
-      file: "core/x-common/src/routes.ts",
-      text: `
-        import { createRoutes } from "@checkstack/common";
-        export const xRoutes = createRoutes("healthcheck", {
-          config: "/config",
-          edit: "/config/:configId/edit",
-          home: "/",
-          bare: "",
-        });
-      `,
-    });
-    expect(patterns.map((pattern) => pattern.path)).toEqual([
-      "/healthcheck/config",
-      "/healthcheck/config/:configId/edit",
-      "/healthcheck",
-      "/healthcheck",
+describe("collectRouteModel", () => {
+  const route = ({
+    id,
+    fullPath,
+    ia,
+    legacy,
+  }: {
+    id: string;
+    fullPath: string;
+    ia?: unknown;
+    legacy?: string[];
+  }) => ({ id, pluginId: id.split(".")[0], fullPath, path: fullPath, ia, legacy });
+
+  const modules = [
+    {
+      file: "core/auth-common/src/routes.ts",
+      exports: {
+        // The plugin mount is already applied in `fullPath` (the old regex
+        // parser listed these as /auth/access and ignored the /settings mount).
+        authRoutes: {
+          pluginId: "auth",
+          routes: {
+            login: route({
+              id: "auth.login",
+              fullPath: "/auth/login",
+              ia: { exempt: "auth-flow", reason: "sign-in" },
+            }),
+            settings: route({
+              id: "auth.settings",
+              fullPath: "/settings/access",
+              ia: {
+                parent: "settings.organization",
+                label: "Teams and access",
+                sections: [{ id: "users", label: "Users" }],
+              },
+              legacy: ["/auth/teams"],
+            }),
+          },
+        },
+        authLegacyRedirects: [
+          { from: "/auth/settings", to: () => "/settings/access?tab=x" },
+          { from: "/old/:id", to: ({ params }: { params: Record<string, string> }) => `/new/${params.id}` },
+        ],
+        AUTH_RETURN_TO_PARAM: "returnTo",
+      },
+    },
+  ];
+
+  it("uses the mounted full paths, legacy entries and function redirects", () => {
+    const model = collectRouteModel({ modules });
+    expect(model.patterns.map((pattern) => pattern.path)).toEqual([
+      "/auth/login",
+      "/settings/access",
     ]);
-    expect(patterns[0]?.source).toBe("core/x-common/src/routes.ts");
+    expect(model.legacy.map((entry) => [entry.path, entry.target])).toEqual([
+      ["/auth/teams", "/settings/access"],
+      ["/auth/settings", "/settings/access"],
+      ["/old/:id", "/new/:id"],
+    ]);
   });
 
-  it("uses an IA mount from the third argument when present", () => {
-    const patterns = parseCreateRoutes({
-      file: "routes.ts",
-      text: `export const r = createRoutes("catalog", { home: "/", detail: "/:systemId" }, { mount: "systems" });`,
-    });
-    expect(patterns.map((pattern) => pattern.path)).toEqual([
-      "/systems",
-      "/systems/:systemId",
+  it("derives breadcrumbs from the IA tree, skipping exempt routes", () => {
+    const { breadcrumbs } = collectRouteModel({ modules });
+    expect(breadcrumbs).toContainEqual(["Settings"]);
+    expect(breadcrumbs).toContainEqual(["Settings", "Organization"]);
+    expect(breadcrumbs).toContainEqual([
+      "Settings",
+      "Organization",
+      "Teams and access",
     ]);
+    expect(breadcrumbs).toContainEqual([
+      "Settings",
+      "Organization",
+      "Teams and access",
+      "Users",
+    ]);
+    expect(JSON.stringify(breadcrumbs)).not.toContain("auth.login");
   });
 });
 
@@ -177,6 +222,44 @@ describe("validatePaths", () => {
   });
 });
 
+describe("validatePaths (legacy)", () => {
+  const mention = (path: string) => ({ file: "a.md", line: 1, path, raw: path });
+  const legacy = [
+    { path: "/incident/config", target: "/incidents", source: "x" },
+    { path: "/incident/system/:systemId/incidents", target: "/systems/:systemId/incidents", source: "x" },
+  ];
+
+  it("reports a legacy path as legacy, not unknown, and counts its mount", () => {
+    expect([...appMounts({ patterns: PATTERNS, legacy })]).toContain("incident");
+    const result = validatePaths({
+      patterns: PATTERNS,
+      legacy,
+      mentions: [
+        mention("/incident/config"),
+        mention("/incident/system/<id>/incidents"),
+        mention("/incident/nope"),
+      ],
+    });
+    expect(result.problems.map((problem) => problem.mention.path)).toEqual([
+      "/incident/nope",
+    ]);
+    expect(result.legacyHits.map((hit) => hit.entry.target)).toEqual([
+      "/incidents",
+      "/systems/:systemId/incidents",
+    ]);
+  });
+
+  it("prefers a canonical route over a legacy entry", () => {
+    const result = validatePaths({
+      patterns: [{ path: "/incident/config", source: "x" }],
+      legacy,
+      mentions: [mention("/incident/config")],
+    });
+    expect(result.legacyHits).toHaveLength(0);
+    expect(result.problems).toHaveLength(0);
+  });
+});
+
 describe("validatePhrases", () => {
   it("validates breadcrumbs whose root is a known label", () => {
     const phrase = (segments: string[]) => ({
@@ -200,11 +283,56 @@ describe("validatePhrases", () => {
   });
 });
 
+describe("validatePhrases (IA trails)", () => {
+  const phrase = (segments: string[]) => ({
+    file: "a.md",
+    line: 1,
+    segments,
+    raw: segments.join(" > "),
+  });
+  const labels = [
+    ["Settings"],
+    ["Settings", "Organization"],
+    ["Settings", "Organization", "Integrations"],
+    ["Systems"],
+  ];
+
+  it("accepts a trail with the section skipped (in-order subsequence)", () => {
+    expect(
+      validatePhrases({
+        labels,
+        mentions: [
+          phrase(["Settings", "Integrations"]),
+          phrase(["Settings", "Organization", "Integrations"]),
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it("rejects wrong order, unknown labels and a different root", () => {
+    const problems = validatePhrases({
+      labels,
+      mentions: [
+        phrase(["Settings", "Integrations", "Organization"]),
+        phrase(["Settings", "Platform"]),
+        phrase(["Systems", "Integrations"]),
+      ],
+    });
+    expect(problems).toHaveLength(3);
+  });
+});
+
 describe("formatReport", () => {
   it("prints findings and a report-only note", () => {
     const lines = formatReport({
       pathResult: {
         checked: 2,
+        legacyHits: [
+          {
+            mention: { file: "a.md", line: 9, path: "/incident/config", raw: "/incident/config" },
+            entry: { path: "/incident/config", target: "/incidents", source: "x" },
+          },
+        ],
         problems: [
           {
             mention: { file: "a.md", line: 4, path: "/catalog/x/y", raw: "/catalog/x/y" },
@@ -221,6 +349,7 @@ describe("formatReport", () => {
     expect(lines).toContain("! 1 app path(s) in the docs match no route");
     expect(lines).toContain("a.md:4  /catalog/x/y");
     expect(lines).toContain("not validated");
+    expect(lines).toContain("legacy, redirects to /incidents");
     expect(lines).toContain("--strict");
   });
 });

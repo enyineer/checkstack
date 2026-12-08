@@ -107,6 +107,24 @@ describe("scaffoldStandaloneWorkspace — layout", () => {
   });
 });
 
+describe("scaffoldStandaloneWorkspace — lint config", () => {
+  it("lists @checkstack/eslint-plugin as a root devDependency", () => {
+    const pkg = readPkg(path.join(acmeRoot, "package.json"));
+    const devDeps = pkg.devDependencies as Record<string, string>;
+    expect(devDeps["@checkstack/eslint-plugin"]).toMatch(/^\^\d/);
+  });
+
+  it("applies checkstack.configs.recommended to the frontend package only", () => {
+    const config = fs.readFileSync(
+      path.join(acmeRoot, "eslint.config.mjs"),
+      "utf8",
+    );
+    expect(config).toContain('import checkstack from "@checkstack/eslint-plugin"');
+    expect(config).toContain("...checkstack.configs.recommended");
+    expect(config).toContain('files: ["packages/*-frontend/**/*.{ts,tsx}"]');
+  });
+});
+
 describe("scaffoldStandaloneWorkspace — versions", () => {
   it("rewrites every published @checkstack/* dep to a concrete version", () => {
     const backend = readPkg(

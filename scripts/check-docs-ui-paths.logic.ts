@@ -13,12 +13,21 @@
  *    are not app pages and are ignored.
  * 2. UI location phrases: bold breadcrumb sequences such as
  *    `**Settings > Integrations**` or `**Settings -> Authentication -> Users**`.
- *    They are validated only when a label source is available (the IA tree from
- *    the Porcelain P3 work); without one they are listed as unverified.
+ *    They are validated against the IA tree labels (level-1 nodes, settings
+ *    sections, every route's `ia.label` and page sections). Settings pages are
+ *    often written without their section (`Settings > Integrations`), so a
+ *    phrase is valid when it is an in-order subsequence of a real trail.
  *
- * Route and label data come from pluggable sources so the IA tree can replace
- * the `createRoutes` parser without touching the scanner.
+ * A path that matches a route's `legacy:` entry or a plugin's function redirect
+ * is NOT unknown: it is reported as "legacy, redirects to X".
+ *
+ * Route data is read from the REAL `createRoutes` exports of every
+ * `*-common/src/routes.ts` (so mounts, legacy paths and `ia` come from the
+ * same objects the app uses), not parsed from source text.
  */
+
+import { isExemptPlacement, type IaPlacement } from "../core/common/src/ia.ts";
+import { buildIaTree, iaTrail } from "../core/frontend-api/src/ia-tree.ts";
 
 /** One route pattern, e.g. `/healthcheck/config/:configId/edit`. */
 export interface RoutePattern {
@@ -31,6 +40,23 @@ export interface RoutePattern {
 export interface RouteSource {
   name: string;
   load(): Promise<RoutePattern[]>;
+}
+
+/** An old URL the app still accepts and redirects. */
+export interface LegacyPath {
+  /** Old path pattern, e.g. `/auth/teams`. */
+  path: string;
+  /** Where it redirects to (a canonical path, or a note for a function redirect). */
+  target: string;
+  source: string;
+}
+
+/** Everything the checker learns about the app's URLs. */
+export interface RouteModel {
+  patterns: RoutePattern[];
+  legacy: LegacyPath[];
+  /** Full breadcrumbs from the IA tree, e.g. ["Settings", "Organization", "Secrets"]. */
+  breadcrumbs: string[][];
 }
 
 /** Supplies the known UI location labels (e.g. sidebar / settings labels). */
@@ -180,9 +206,15 @@ export function pathMatchesPattern({
 }
 
 /** First path segments that belong to the app (the plugin mounts). */
-export function appMounts({ patterns }: { patterns: RoutePattern[] }): Set<string> {
+export function appMounts({
+  patterns,
+  legacy = [],
+}: {
+  patterns: RoutePattern[];
+  legacy?: LegacyPath[];
+}): Set<string> {
   const mounts = new Set<string>();
-  for (const pattern of patterns) {
+  for (const pattern of [...patterns, ...legacy]) {
     const first = splitSegments(pattern.path)[0];
     if (first) mounts.add(first);
   }
@@ -195,15 +227,30 @@ export interface PathProblem {
   suggestions: string[];
 }
 
+export interface LegacyHit {
+  mention: PathMention;
+  entry: LegacyPath;
+}
+
+export interface PathResult {
+  checked: number;
+  problems: PathProblem[];
+  /** Mentions of an old URL that still redirects (valid, but worth updating). */
+  legacyHits: LegacyHit[];
+}
+
 export function validatePaths({
   mentions,
   patterns,
+  legacy = [],
 }: {
   mentions: PathMention[];
   patterns: RoutePattern[];
-}): { checked: number; problems: PathProblem[] } {
-  const mounts = appMounts({ patterns });
+  legacy?: LegacyPath[];
+}): PathResult {
+  const mounts = appMounts({ patterns, legacy });
   const problems: PathProblem[] = [];
+  const legacyHits: LegacyHit[] = [];
   let checked = 0;
   for (const mention of mentions) {
     const segments = splitSegments(mention.path);
@@ -216,6 +263,13 @@ export function validatePaths({
       pathMatchesPattern({ path: mention.path, pattern: pattern.path }),
     );
     if (ok) continue;
+    const entry = legacy.find((candidate) =>
+      pathMatchesPattern({ path: mention.path, pattern: candidate.path }),
+    );
+    if (entry) {
+      legacyHits.push({ mention, entry });
+      continue;
+    }
     const suggestions = patterns
       .filter((pattern) => splitSegments(pattern.path)[0] === first)
       .map((pattern) => pattern.path)
@@ -223,14 +277,20 @@ export function validatePaths({
       .slice(0, 8);
     problems.push({ mention, suggestions });
   }
-  return { checked, problems };
+  return { checked, problems, legacyHits };
 }
 
 export interface PhraseProblem {
   mention: PhraseMention;
 }
 
-/** Validate phrases against known breadcrumbs (case-insensitive prefix match). */
+/**
+ * Validate phrases against the known breadcrumbs. Only phrases whose first
+ * segment is a known root label (Settings, Systems, ...) are checked. A phrase
+ * is valid when it is an in-order subsequence of a real trail that starts with
+ * the same root: docs write `Settings > Integrations` for the trail
+ * Settings > Organization > Integrations.
+ */
 export function validatePhrases({
   mentions,
   labels,
@@ -238,56 +298,196 @@ export function validatePhrases({
   mentions: PhraseMention[];
   labels: string[][];
 }): PhraseProblem[] {
-  const known = new Set(
-    labels.flatMap((breadcrumb) =>
-      breadcrumb.map((_, index) =>
-        breadcrumb
-          .slice(0, index + 1)
-          .map((label) => label.toLowerCase())
-          .join(" > "),
-      ),
-    ),
+  const trails = labels.map((breadcrumb) =>
+    breadcrumb.map((label) => label.toLowerCase()),
   );
-  const roots = new Set(labels.map((breadcrumb) => breadcrumb[0]?.toLowerCase()));
+  const roots = new Set(trails.map((trail) => trail[0]));
   return mentions
     .filter((mention) => roots.has(mention.segments[0]?.toLowerCase()))
-    .filter(
-      (mention) =>
-        !known.has(
-          mention.segments.map((segment) => segment.toLowerCase()).join(" > "),
-        ),
-    )
+    .filter((mention) => {
+      const wanted = mention.segments.map((segment) => segment.toLowerCase());
+      return !trails.some(
+        (trail) => trail[0] === wanted[0] && isSubsequence({ wanted, trail }),
+      );
+    })
     .map((mention) => ({ mention }));
 }
 
-/**
- * Parse the route patterns declared with `createRoutes("<pluginId>", { ... })`
- * in a routes source file. Only string-literal paths are read; the full app
- * path is `/<pluginId><path>` (what `resolveRoute` builds).
- */
-export function parseCreateRoutes({
-  file,
-  text,
+function isSubsequence({
+  wanted,
+  trail,
 }: {
-  file: string;
-  text: string;
-}): RoutePattern[] {
+  wanted: string[];
+  trail: string[];
+}): boolean {
+  let at = 0;
+  for (const label of trail) {
+    if (label === wanted[at]) at++;
+    if (at === wanted.length) return true;
+  }
+  return false;
+}
+
+/** The route fields of a `createRoutes` definition the checker reads. */
+export interface ModuleRoute {
+  id: string;
+  pluginId: string;
+  fullPath: string;
+  legacy?: readonly string[];
+  ia?: IaPlacement;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isModuleRoute(value: unknown): value is ModuleRoute {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.pluginId === "string" &&
+    typeof value.fullPath === "string"
+  );
+}
+
+interface FunctionRedirect {
+  from: string;
+  to: (context: {
+    params: Record<string, string>;
+    search: URLSearchParams;
+  }) => string;
+}
+
+function isFunctionRedirect(value: unknown): value is FunctionRedirect {
+  return (
+    isRecord(value) &&
+    typeof value.from === "string" &&
+    typeof value.to === "function"
+  );
+}
+
+/** Evaluate a function redirect with placeholder params, for the report. */
+function redirectTarget({ redirect }: { redirect: FunctionRedirect }): string {
+  const params: Record<string, string> = {};
+  for (const segment of redirect.from.split("/")) {
+    if (segment.startsWith(":")) params[segment.slice(1)] = segment;
+  }
+  try {
+    return redirect.to({ params, search: new URLSearchParams() });
+  } catch {
+    return "(depends on the query string)";
+  }
+}
+
+/**
+ * Build the route model from the exports of every `*-common/src/routes.ts`:
+ * `PluginRoutes` objects (canonical paths with the plugin mount applied, `legacy`
+ * paths, `ia` placement) and arrays of function redirects (`{ from, to }`).
+ */
+export function collectRouteModel({
+  modules,
+}: {
+  modules: ReadonlyArray<{ file: string; exports: Record<string, unknown> }>;
+}): RouteModel {
   const patterns: RoutePattern[] = [];
-  for (const call of text.matchAll(
-    /createRoutes\(\s*["'`]([^"'`]+)["'`]\s*,\s*\{([\s\S]*?)\}\s*(?:,\s*\{([^{}]*)\}\s*)?\)/g,
-  )) {
-    const pluginId = call[1] ?? "";
-    const body = call[2] ?? "";
-    // Optional third argument `{ mount: "systems" }` (IA remount, plan D1).
-    const mount = /mount\s*:\s*["'`]\/?([^"'`]*?)\/?["'`]/.exec(call[3] ?? "")?.[1];
-    const prefix = mount === undefined ? `/${pluginId}` : mount ? `/${mount}` : "";
-    for (const entry of body.matchAll(/:\s*["'`](\/[^"'`]*|)["'`]/g)) {
-      const routePath = entry[1] ?? "";
-      const full = `${prefix}${routePath.startsWith("/") ? routePath : `/${routePath}`}`;
-      patterns.push({ path: normalizePath(full), source: file });
+  const legacy: LegacyPath[] = [];
+  const routes: ModuleRoute[] = [];
+  for (const { file, exports } of modules) {
+    for (const value of Object.values(exports)) {
+      if (
+        isRecord(value) &&
+        isRecord(value.routes) &&
+        typeof value.pluginId === "string"
+      ) {
+        for (const route of Object.values(value.routes)) {
+          if (!isModuleRoute(route)) continue;
+          routes.push(route);
+          const canonical = normalizePath(route.fullPath);
+          patterns.push({ path: canonical, source: file });
+          for (const old of route.legacy ?? []) {
+            legacy.push({
+              path: normalizePath(old),
+              target: canonical,
+              source: file,
+            });
+          }
+        }
+      } else if (
+        Array.isArray(value) &&
+        value.length > 0 &&
+        value.every((entry) => isFunctionRedirect(entry))
+      ) {
+        for (const redirect of value as FunctionRedirect[]) {
+          legacy.push({
+            path: normalizePath(redirect.from),
+            target: normalizePath(redirectTarget({ redirect })),
+            source: file,
+          });
+        }
+      }
     }
   }
-  return patterns;
+  return {
+    patterns: dedupeBy({ list: patterns, key: (pattern) => pattern.path }),
+    legacy: dedupeBy({ list: legacy, key: (entry) => entry.path }),
+    breadcrumbs: buildBreadcrumbLabels({ routes }),
+  };
+}
+
+function dedupeBy<T>({
+  list,
+  key,
+}: {
+  list: T[];
+  key: (item: T) => string;
+}): T[] {
+  const seen = new Set<string>();
+  return list.filter((item) => {
+    const id = key(item);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+/**
+ * Every breadcrumb the IA tree can show, label by label: each route's trail
+ * (and every prefix of it: a settings section, a parent page) and each
+ * route's page sections appended to its trail. Routes outside the IA
+ * (`exempt`) have none.
+ */
+export function buildBreadcrumbLabels({
+  routes,
+}: {
+  routes: readonly ModuleRoute[];
+}): string[][] {
+  const tree = buildIaTree({
+    routes: routes.map((route) => ({
+      id: route.id,
+      path: route.fullPath,
+      ia: route.ia,
+    })),
+  });
+  const breadcrumbs: string[][] = [];
+  const seen = new Set<string>();
+  const add = (labels: string[]) => {
+    const key = labels.join(" > ").toLowerCase();
+    if (labels.length === 0 || seen.has(key)) return;
+    seen.add(key);
+    breadcrumbs.push(labels);
+  };
+  for (const route of routes) {
+    if (route.ia === undefined || isExemptPlacement(route.ia)) continue;
+    const trail = iaTrail({ tree, routeId: route.id }).map(
+      (item) => item.label,
+    );
+    for (let length = 1; length <= trail.length; length++) {
+      add(trail.slice(0, length));
+    }
+    const sections = "sections" in route.ia ? (route.ia.sections ?? []) : [];
+    for (const section of sections) add([...trail, section.label]);
+  }
+  return breadcrumbs;
 }
 
 export function formatReport({
@@ -298,7 +498,7 @@ export function formatReport({
   routeSourceName,
   strict,
 }: {
-  pathResult: { checked: number; problems: PathProblem[] };
+  pathResult: PathResult;
   phrases: PhraseMention[];
   phraseProblems: PhraseProblem[] | undefined;
   labelSourceName: string | undefined;
@@ -328,11 +528,22 @@ export function formatReport({
     }
     lines.push("");
   }
+  if (pathResult.legacyHits.length > 0) {
+    lines.push(
+      `i ${pathResult.legacyHits.length} app path(s) in the docs are legacy URLs that still redirect (valid, update when convenient):`,
+    );
+    for (const { mention, entry } of pathResult.legacyHits) {
+      lines.push(
+        `  - ${mention.file}:${mention.line}  ${mention.raw}  (legacy, redirects to ${entry.target})`,
+      );
+    }
+    lines.push("");
+  }
   lines.push(
-    `App paths: ${pathResult.checked} checked against ${routeSourceName}, ${pathResult.problems.length} unknown.`,
+    `App paths: ${pathResult.checked} checked against ${routeSourceName}, ${pathResult.problems.length} unknown, ${pathResult.legacyHits.length} legacy.`,
     phraseProblems
       ? `UI location phrases: ${phrases.length} found, ${phraseProblems.length} unknown (${labelSourceName}).`
-      : `UI location phrases: ${phrases.length} found, not validated (no label source yet; the IA tree adds one).`,
+      : `UI location phrases: ${phrases.length} found, not validated (no label source).`,
   );
   if (!strict && pathResult.problems.length + (phraseProblems?.length ?? 0) > 0) {
     lines.push("Report-only mode: run with --strict to fail on unknown locations.");

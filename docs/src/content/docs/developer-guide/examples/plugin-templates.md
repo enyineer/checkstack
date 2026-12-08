@@ -127,6 +127,35 @@ export default createFrontendPlugin({
 
 ---
 
+## Generated lint config
+
+`create-checkstack-plugin` writes a root `eslint.config.mjs` into the standalone
+workspace. Besides the TypeScript and React hooks rules, it registers the
+published `@checkstack/eslint-plugin` and applies its `recommended` preset to the
+frontend package only (the rules check Tailwind class tokens, which backend and
+common code do not have):
+
+```js
+// eslint.config.mjs (generated)
+import checkstack from "@checkstack/eslint-plugin";
+
+export default tseslint.config(
+  // ...ignores, js and typescript-eslint presets...
+  {
+    ...checkstack.configs.recommended,
+    files: ["packages/*-frontend/**/*.{ts,tsx}"],
+  },
+);
+```
+
+The root `package.json` lists `@checkstack/eslint-plugin` as a dev dependency. The
+preset turns `checkstack/porcelain-visual-rules` on as an error (gradients,
+shadows, blur, raw palette colours, `rounded-full` outside avatars, status
+stripes, unguarded infinite animations); each message names the token to use
+instead.
+
+---
+
 ## See Also
 
 - [Backend Plugin Guide](/checkstack/developer-guide/backend/plugins/)
