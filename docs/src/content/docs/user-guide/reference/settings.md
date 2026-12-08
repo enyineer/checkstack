@@ -29,7 +29,7 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 | Teams and access | `/settings/access` | Teams, users, roles and API keys (External applications) |
 | Sign-in | `/settings/sign-in` | Sign-in strategies, self-registration and the MCP server |
 | Announcements | `/settings/announcements` | Banners shown to every signed-in user |
-| Secrets | `/settings/secrets` | Every secret with its owner team, rotation status and where it is used |
+| Secrets | `/settings/secrets` | Every secret with its owner, last rotation and where it is used, filter chips with counts, and a one-line storage status with a Change storage drawer |
 | Integrations | `/settings/integrations` | Connections to Jira, Slack, webhooks and other providers |
 | GitOps | `/settings/gitops` | Git providers and the sync status of GitOps-managed objects |
 | Notification routing | `/settings/notification-routing` | Organization delivery channels, retention and delivery attempts |
