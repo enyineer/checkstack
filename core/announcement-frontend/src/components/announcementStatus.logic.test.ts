@@ -1,9 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { pillToneStyles as toneStyles } from "@checkstack/ui";
 import {
   getAnnouncementStatus,
-  severityToTone,
-  statusToTone,
+  statusToKind,
   tallyStatuses,
   STATUS_BUCKETS,
   announcementSeverityRank,
@@ -79,58 +77,25 @@ describe("getAnnouncementStatus", () => {
   });
 });
 
-describe("statusToTone", () => {
-  test("active is the live state", () => {
-    expect(statusToTone("active")).toBe("ok");
+describe("statusToKind", () => {
+  test("active is up", () => {
+    expect(statusToKind("active")).toBe("up");
   });
 
-  test("scheduled is informational blue, not grey and not amber", () => {
-    // Regression: scheduled fell through a `default:` arm to the grey `unknown`
-    // tone, so "waiting for its start date" was indistinguishable from "inert".
-    // It is deliberately NOT `warn` either - amber means "degraded / needs
-    // attention" product-wide, and a correctly scheduled announcement is fine.
-    expect(statusToTone("scheduled")).toBe("info");
+  test("inactive is paused: deliberately switched off", () => {
+    expect(statusToKind("inactive")).toBe("paused");
   });
 
-  test("expired and inactive are the inert grey", () => {
-    // Grey is the DESIGNED tone for inert states, so these two keep it - but now
-    // by explicit decision rather than by falling through a default arm. They
-    // share a hue and are told apart by their labels, never by colour alone.
-    expect(statusToTone("expired")).toBe("unknown");
-    expect(statusToTone("inactive")).toBe("unknown");
+  test("scheduled and expired are neutral lifecycle words", () => {
+    // Neither is a fault: scheduled must never read as degraded (amber) and
+    // expired is inert. They are told apart by their labels alone.
+    expect(statusToKind("scheduled")).toBe("neutral");
+    expect(statusToKind("expired")).toBe("neutral");
   });
 
-  test("every bucket in the stat strip resolves to a defined tone", () => {
+  test("every bucket in the stat strip resolves to a status", () => {
     for (const { status } of STATUS_BUCKETS) {
-      const hue = { ok: "status-up", warn: "status-degraded", down: "status-down", unknown: "status-nodata", info: "muted-foreground" } as const;
-      const styles = toneStyles[statusToTone(status)];
-      expect(styles.dot).toContain(hue[statusToTone(status)]);
-    }
-  });
-});
-
-describe("severityToTone", () => {
-  test("maps severities onto the status tones", () => {
-    expect(severityToTone("critical")).toBe("down");
-    expect(severityToTone("warning")).toBe("warn");
-  });
-
-  test("info maps to the blue info tone, never the grey unknown tone", () => {
-    // Regression: info severity fell through to `unknown`, so the pill, the
-    // card accent stripe and the banner all rendered grey (`*-status-unknown`)
-    // instead of the informational blue hue.
-    expect(severityToTone("info")).toBe("info");
-  });
-
-  test("every severity resolves to a tone that has classes defined", () => {
-    for (const severity of ["critical", "warning", "info"] as const) {
-      const hue = { ok: "status-up", warn: "status-degraded", down: "status-down", unknown: "status-nodata", info: "muted-foreground" } as const;
-      const tone = severityToTone(severity);
-      const styles = toneStyles[tone];
-      expect(styles.pill).toContain(hue[tone]);
-      expect(styles.dot).toContain(hue[tone]);
-      expect(styles.accent).toBe("bg-border");
-      expect(styles.text).toContain(hue[tone]);
+      expect(statusToKind(status)).toBeDefined();
     }
   });
 });
