@@ -237,7 +237,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
     >
       <div className="space-y-6">
         {/* Maintenance Info Card */}
-        <Card className="relative overflow-hidden border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
+        <Card className="relative overflow-hidden border-border/70 bg-card">
           {/* Status accent stripe: the panel itself encodes status by hue +
               position, not color alone (the pill in the header carries the
               text label). */}
@@ -316,7 +316,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
               renderLink={(reference) => (
                 <Link
                   to={reference.url}
-                  className="inline-flex items-center rounded-full border border-border/70 bg-surface-inset px-2.5 py-0.5 text-xs font-medium text-foreground hover:border-primary/40"
+                  className="inline-flex items-center rounded-sm border border-border/70 bg-surface-inset px-2.5 py-0.5 text-xs font-medium text-foreground hover:border-primary/40"
                 >
                   {reference.label}
                 </Link>

@@ -108,9 +108,9 @@ test.describe("incidents", () => {
   test("validates that an incident requires at least one system", async ({
     page,
   }) => {
-    await page.goto("/incidents/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/incidents", { timeout: NAV_TIMEOUT });
 
-    await page.getByRole("button", { name: "Report Incident", exact: true }).click();
+    await page.getByRole("button", { name: "Report incident", exact: true }).click();
 
     // The create dialog opens.
     const dialog = page.getByRole("dialog");
@@ -183,9 +183,9 @@ test.describe("incidents", () => {
   });
 
   test("creates an incident against the system", async ({ page }) => {
-    await page.goto("/incidents/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/incidents", { timeout: NAV_TIMEOUT });
 
-    await page.getByRole("button", { name: "Report Incident", exact: true }).click();
+    await page.getByRole("button", { name: "Report incident", exact: true }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
@@ -284,7 +284,7 @@ test.describe("incidents", () => {
   test("resolved incident is hidden by default and visible via 'Show resolved'", async ({
     page,
   }) => {
-    await page.goto("/incidents/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/incidents", { timeout: NAV_TIMEOUT });
 
     await expect(
       page.getByRole("heading", { name: "Incidents", exact: true }),

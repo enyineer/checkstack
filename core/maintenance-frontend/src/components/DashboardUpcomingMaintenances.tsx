@@ -120,10 +120,10 @@ const UpcomingMaintenanceRow: React.FC<{
         maintenanceId: maintenance.id,
       })}
       className={cn(
-        "group relative block overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] pl-5",
+        "group relative block overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)] pl-5",
         PANEL_SHADOW,
         !isLowPower &&
-          "transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl",
+          "transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40",
       )}
     >
       <span

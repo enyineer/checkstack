@@ -164,9 +164,9 @@ export function buildShots(refs: SeedRefs): Shot[] {
     },
 
     // ── Incidents & maintenance ───────────────────────────────────────────
-    { name: "incidents", route: "/incidents/config" },
+    { name: "incidents", route: "/incidents" },
     { name: "incident-detail", route: `/incidents/${refs.incidentId}` },
-    { name: "maintenance", route: "/maintenance/config" },
+    { name: "maintenance", route: "/maintenance" },
     {
       name: "maintenance-detail",
       route: `/maintenance/${refs.maintenanceId}`,

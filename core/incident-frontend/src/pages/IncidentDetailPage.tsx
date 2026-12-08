@@ -194,7 +194,7 @@ const IncidentDetailPageContent: React.FC = () => {
       <div className="p-12 text-center">
         <p className="text-muted-foreground">Incident not found</p>
         <BackLink
-          onClick={() => navigate(resolveRoute(incidentRoutes.routes.config, {}))}
+          onClick={() => navigate(resolveRoute(incidentRoutes.routes.overview, {}))}
           className="mt-4"
         >
           Back to Incidents
@@ -235,7 +235,7 @@ const IncidentDetailPageContent: React.FC = () => {
         {/* Incident summary panel: severity-led hero with a duration figure,
             multi-encoded status (hue + pill + left accent stripe), and a quiet
             metadata zone beneath. Static depth - this is a detail page. */}
-        <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
+        <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)]">
           {/* Severity accent stripe: signal by hue + position, not color alone. */}
           <span
             className={cn(
@@ -312,7 +312,7 @@ const IncidentDetailPageContent: React.FC = () => {
                 renderLink={(reference) => (
                   <Link
                     to={reference.url}
-                    className="inline-flex items-center rounded-full border border-border/70 bg-surface-inset px-2.5 py-0.5 text-xs font-medium text-foreground hover:border-primary/40"
+                    className="inline-flex items-center rounded-sm border border-border/70 bg-surface-inset px-2.5 py-0.5 text-xs font-medium text-foreground hover:border-primary/40"
                   >
                     {reference.label}
                   </Link>

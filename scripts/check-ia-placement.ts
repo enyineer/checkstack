@@ -26,8 +26,6 @@ import { loadFrontendPlugins } from "./lib/load-frontend-plugins.ts";
  */
 const CONFIG_PATH_ALLOWLIST: readonly string[] = [
   "catalog.config",
-  "incident.config",
-  "maintenance.config",
 ];
 
 function printGaps(gaps: IaGap[]): void {

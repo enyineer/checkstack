@@ -281,7 +281,7 @@ export default createBackendPlugin({
               subtitle: "Schedule a maintenance window",
               iconName: "Wrench",
               route:
-                resolveRoute(maintenanceRoutes.routes.config) +
+                resolveRoute(maintenanceRoutes.routes.overview) +
                 "?action=create",
               requiredAccessRules: [maintenanceAccess.maintenance.manage],
               // Team-scoped: a team that may create/manage maintenances sees this
@@ -294,7 +294,7 @@ export default createBackendPlugin({
               subtitle: "Manage maintenance windows",
               iconName: "Wrench",
               shortcuts: ["meta+shift+m", "ctrl+shift+m"],
-              route: resolveRoute(maintenanceRoutes.routes.config),
+              route: resolveRoute(maintenanceRoutes.routes.overview),
               requiredAccessRules: [maintenanceAccess.maintenance.manage],
               // Team-scoped: a team that may create/manage maintenances sees this
               // even without the global rule (see command-common filterByAccessRules).

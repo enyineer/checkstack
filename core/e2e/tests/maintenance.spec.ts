@@ -20,7 +20,7 @@ import { test, expect, type Page } from "@checkstack/test-utils-frontend/playwri
  * Routes exercised:
  *   /systems/config              - create the prerequisite system
  *   /systems                    - resolve the created system's id from its row link
- *   /maintenance/config          - manage (list, create, edit, delete) windows
+ *   /maintenance                 - list, create, edit and delete windows
   *   /systems/:id/maintenance  - history list (the only UI path into detail)
  *   /maintenance/:id             - detail page (reached by clicking a history row)
  */
@@ -135,10 +135,10 @@ test.describe("maintenance windows", () => {
   test("validates required fields and end-before-start in the editor", async ({
     page,
   }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Maintenances", exact: true }),
+      page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     // Open the editor from the always-present toolbar action (the shared DB may
@@ -196,10 +196,10 @@ test.describe("maintenance windows", () => {
   });
 
   test("creates a maintenance window and lists it", async ({ page }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Maintenances", exact: true }),
+      page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole("button", { name: "Create Maintenance" }).click();
@@ -263,10 +263,10 @@ test.describe("maintenance windows", () => {
   });
 
   test("edits an existing maintenance window", async ({ page }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Maintenances", exact: true }),
+      page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     const row = page.getByRole("row", { name: new RegExp(WINDOW_TITLE) });
@@ -291,10 +291,10 @@ test.describe("maintenance windows", () => {
   });
 
   test("deletes a maintenance window with confirmation", async ({ page }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Maintenances", exact: true }),
+      page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     const row = page.getByRole("row", { name: WINDOW_TITLE_EDITED });

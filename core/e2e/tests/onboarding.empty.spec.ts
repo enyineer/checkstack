@@ -89,15 +89,15 @@ test.describe("Incidents (empty state)", () => {
   test("shows the empty incidents state on a fresh database", async ({
     page,
   }) => {
-    await page.goto("/incidents/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/incidents", { timeout: NAV_TIMEOUT });
 
     await expect(
       page.getByRole("heading", { name: "Incidents", exact: true }),
     ).toBeVisible();
 
-    // Empty state from IncidentConfigPage (EmptyState renders the title as a
+    // Empty state from IncidentsPage (EmptyState renders the title as a
     // paragraph, not a heading).
-    await expect(page.getByText("No incidents found")).toBeVisible();
+    await expect(page.getByText("No open incidents")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Report incident manually" }),
     ).toBeVisible();
@@ -361,13 +361,13 @@ test.describe("Maintenance windows (empty state)", () => {
   test("shows the empty state before any maintenance exists", async ({
     page,
   }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Maintenances", exact: true }),
+      page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await expect(page.getByText("No planned maintenances")).toBeVisible();
+    await expect(page.getByText("No planned maintenance")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Schedule maintenance" }),
     ).toBeVisible();
