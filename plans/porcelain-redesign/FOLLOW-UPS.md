@@ -301,3 +301,17 @@ Risks:
 - With search terms enabled, a normalized term may still contain a name someone typed (documented).
 - Batches on tab close are best effort; failed batches are dropped.
 - Each send reads the settings row (PK lookup, uncached).
+
+## P5h sweep A (core/ui, about, command, theme, tips; F9 status page + email chrome)
+
+All five packages at 0 warnings, no disable comments. Style budget 343 -> 262.
+
+Not done / unverified:
+- No visual check in a browser or Storybook. Toggle, Slider and LoadingSpinner change shape everywhere they are used; `TerminalFeed` now follows light/dark instead of always dark.
+- Email rendering is unit-tested only, not checked in real mail clients (Gmail, Outlook).
+
+Deviations:
+- SMTP `resolvePrimaryColor` treats a stored `#3b82f6` (old default) as "not customised" so existing installs move to ink.
+- `PaletteEmptyState` keeps its pulse (isLowPower-gated) because it doubles as the "Searching..." indicator.
+- `pluginTypeChip.logic.ts` deleted (a plugin type is a category, now a neutral outline Badge).
+- All links on StatusPageBuilderPage became `text-link`, not only the brand-colour ones.
