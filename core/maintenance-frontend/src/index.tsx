@@ -4,7 +4,7 @@ import {
   createFrontendPlugin,
   createSlotExtension,
   DashboardSlot,
-  NavbarRightSlot,
+  ShellHeadlessSlot,
 } from "@checkstack/frontend-api";
 import { CalendarClock, Wrench } from "lucide-react";
 import {
@@ -83,6 +83,10 @@ export default createFrontendPlugin({
         import("./pages/MaintenanceDetailPage").then((m) => ({
           default: m.MaintenanceDetailPage,
         })),
+      recent: {
+        resourceType: maintenanceResourceTypes.maintenance,
+        idParam: "maintenanceId",
+      },
       title: "Maintenance Details",
       // Read-gated; anonymous holds this by default (isPublic), admin-revocable.
       accessRule: maintenanceAccess.maintenance.read,
@@ -103,9 +107,10 @@ export default createFrontendPlugin({
       component: () => null,
       metadata: { buildResolvers: buildMaintenanceAutomationResolvers },
     }),
-    // App-level slot, NOT a per-row one: this is a headless singleton issuing a
-    // single query, and a per-row slot would mount it once per visible system.
-    createSlotExtension(NavbarRightSlot, {
+    // Mounted once by the shell (ShellHeadlessSlot), NOT a per-row slot: this
+    // is a headless singleton issuing a single query, and a per-row slot would
+    // mount it once per visible system.
+    createSlotExtension(ShellHeadlessSlot, {
       id: "maintenance.mention-registrar",
       component: MaintenanceMentionRegistrar,
     }),

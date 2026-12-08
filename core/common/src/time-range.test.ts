@@ -7,7 +7,7 @@ import {
   resolveTimeRange,
   zoomOutTimeRange,
 } from "./time-range";
-import { TimeExpressionSchema } from "./schemas";
+import { TimeExpressionSchema } from "./time-range";
 
 const now = new Date("2026-06-01T12:00:00.000Z");
 

@@ -22,6 +22,7 @@
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/navigation-common": "workspace:*",
     "@checkstack/gitops-frontend": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/notification-frontend": "workspace:*",

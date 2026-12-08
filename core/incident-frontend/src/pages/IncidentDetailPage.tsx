@@ -8,6 +8,7 @@ import {
   wrapInSuspense,
   ExtensionSlot,
   useMentionResolution,
+  useBreadcrumbLabel,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { IncidentApi } from "../api";
@@ -18,7 +19,11 @@ import {
   IncidentDetailsSlot,
   IncidentVisibilityEnum,
 } from "@checkstack/incident-common";
-import { CatalogApi, safeLinkHref } from "@checkstack/catalog-common";
+import {
+  CatalogApi,
+  readFromSystemParam,
+  safeLinkHref,
+} from "@checkstack/catalog-common";
 import {
   Card,
   CardContent,
@@ -73,6 +78,10 @@ const IncidentDetailPageContent: React.FC = () => {
     { id: incidentId ?? "" },
     { enabled: !!incidentId },
   );
+  useBreadcrumbLabel({
+    routeId: incidentRoutes.routes.detail.id,
+    label: incident?.title,
+  });
 
   // Per-resource action gate: ORs the global rule with a team grant on THIS
   // incident. Empty ids until the incident loads; global managers get access
@@ -197,7 +206,7 @@ const IncidentDetailPageContent: React.FC = () => {
   const canManage = canAccess(incident.id);
   const canResolve = canManage && incident.status !== "resolved";
   // Use 'from' query param for back navigation, fallback to first affected system
-  const sourceSystemId = searchParams.get("from") ?? incident.systemIds[0];
+  const sourceSystemId = readFromSystemParam({ params: searchParams }) ?? incident.systemIds[0];
 
   return (
     <PageLayout

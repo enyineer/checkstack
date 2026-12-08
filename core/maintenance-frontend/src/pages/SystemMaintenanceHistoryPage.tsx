@@ -5,7 +5,11 @@ import { resolveRoute } from "@checkstack/common";
 import { MaintenanceApi } from "../api";
 import { maintenanceRoutes } from "@checkstack/maintenance-common";
 import type { MaintenanceWithSystems } from "@checkstack/maintenance-common";
-import { catalogRoutes, CatalogApi } from "@checkstack/catalog-common";
+import {
+  catalogRoutes,
+  CatalogApi,
+  FROM_SYSTEM_PARAM,
+} from "@checkstack/catalog-common";
 import {
   EmptyState,
   ListEmptyState,
@@ -65,7 +69,7 @@ const SystemMaintenanceHistoryPageContent: React.FC = () => {
     navigate(
       `${resolveRoute(maintenanceRoutes.routes.detail, {
         maintenanceId: maintenance.id,
-      })}?from=${systemId}`,
+      })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(systemId ?? "")}`,
     );
   };
 

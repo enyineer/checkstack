@@ -73,6 +73,11 @@ export interface AppRoute {
   /** Effective IA placement (with the deprecated `nav.group` fallback applied). */
   ia?: IaPlacement;
   legacy?: readonly string[];
+  /** Effective scope controls (defaults applied: environment on, time off). */
+  scope: { environment: boolean; time: boolean };
+  /** Supports `?kiosk` wall mode. */
+  kiosk: boolean;
+  recent?: PluginRoute["recent"];
   /** Set only for LISTED routes (`ia.parent` and `ia.listed !== false`). */
   nav?: ResolvedNavEntry;
 }
@@ -143,6 +148,12 @@ export function resolveAppRoute(route: PluginRoute): AppRoute {
     standalone: chrome === "none",
     ia,
     legacy: route.route.legacy,
+    scope: {
+      environment: route.scope?.environment ?? true,
+      time: route.scope?.time ?? false,
+    },
+    kiosk: route.kiosk === true,
+    recent: route.recent,
     nav: listedIn
       ? {
           group: listedIn.parent,

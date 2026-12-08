@@ -3,6 +3,7 @@ import { useParams } from "react-router";
 import {
   usePluginClient,
   ExtensionSlot,
+  useBreadcrumbLabel,
   useSlotExtensions,
   useApi,
 } from "@checkstack/frontend-api";
@@ -17,6 +18,7 @@ import {
   catalogAccess,
   catalogResourceTypes,
   safeLinkHref,
+  catalogRoutes,
 } from "@checkstack/catalog-common";
 import { NotificationSubscriptionsManager } from "@checkstack/notification-frontend";
 import {
@@ -185,6 +187,10 @@ export const SystemDetailPage: React.FC = () => {
   // Find the system from the fetched data
   const system = systemsData?.systems.find((s) => s.id === systemId);
   const loading = systemsLoading || groupsLoading;
+  useBreadcrumbLabel({
+    routeId: catalogRoutes.routes.systemDetail.id,
+    label: system?.name,
+  });
 
   // Update not found state
   useEffect(() => {

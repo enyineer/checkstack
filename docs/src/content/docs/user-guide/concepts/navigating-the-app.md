@@ -1,0 +1,39 @@
+---
+title: Navigating the app
+description: A tour of the Checkstack interface - the sidebar, Starred and Recent, the top bar's environment and time range, breadcrumbs, the account menu and wall mode.
+---
+
+Every Checkstack page shares the same frame: a sidebar on the left, a top bar above the page and a breadcrumb row under it. This page walks through each part so you know where things are and how the environment and time range you pick follow you around.
+
+## The sidebar
+
+The sidebar lists six areas: **Home**, **Systems**, **Monitors**, **Incidents**, **Explore** and **Automations**. The area you are in expands to show its pages. **Settings** sits at the bottom.
+
+- **Starred** and **Recent** sit at the top. Star a system, incident, maintenance or dashboard with the **Star** button at the end of the breadcrumb row; the pages you opened most recently appear under Recent.
+- On narrower screens the sidebar becomes a slim rail with an icon and a short label per area. Hover or focus an item to see its pages. Use the button at the bottom, or press `[`, to switch between the full list and the rail.
+- Some areas show a count, for example the number of open incidents.
+
+## The top bar
+
+From left to right:
+
+- **Search** (`Ctrl+K` / `Cmd+K`) finds pages, settings tabs, systems and commands.
+- **Live / Paused** shows how fresh the data is ("Live · updated 8s ago"). Click it to pause updates and click again to resume.
+- **Environment** limits pages to one environment, such as production. The organization can set a default environment, and you can pick **Make this my default** in the picker to use your own.
+- **Time range** appears on pages that show data over time, such as a dashboard. It includes the auto-refresh interval.
+- **Assistant** opens the AI assistant beside the page (`Ctrl+J` / `Cmd+J`).
+- The **bell** opens your notifications, and your **avatar** opens the account menu: Profile, Notification preferences, Appearance, Help (including the documentation), About and Sign out.
+
+The environment and time range are part of the page URL, so a link you share opens with the same selection. They also follow you: pick "Last 6 hours" on one dashboard and the next page that uses a time range starts there too.
+
+## Breadcrumbs
+
+The breadcrumb row shows where a page sits, for example **Systems > Checkout API**. When you jump to another area from a link that offers it, the row also shows **Back to** the page you came from.
+
+## Appearance
+
+Theme (light, dark or automatic), compact density and reduce motion live on **Settings > Personal > Appearance** at `/settings/appearance`. Signed-in users' choices follow them across devices.
+
+## Wall mode
+
+Home and dashboards can run on a wall display. Add `?kiosk` to the URL, for example `/dashboards/<id>?kiosk`, to hide the sidebar and top bar and switch to a dark theme that does not change your saved theme. A strip at the top shows the time and how fresh the data is. Press Esc to leave wall mode.

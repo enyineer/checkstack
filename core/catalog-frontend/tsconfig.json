@@ -29,6 +29,9 @@
       "path": "../gitops-frontend"
     },
     {
+      "path": "../navigation-common"
+    },
+    {
       "path": "../notification-common"
     },
     {

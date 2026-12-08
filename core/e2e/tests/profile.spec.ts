@@ -168,8 +168,8 @@ test.describe("auth profile, password & strategies", () => {
     await expect(userMenu).toBeVisible({ timeout: 20_000 });
     await userMenu.click();
 
-    // The auth plugin contributes a "Logout" item to the user menu.
-    const logout = page.getByRole("menuitem", { name: "Logout" });
+    // The auth plugin contributes a "Sign out" item to the user menu.
+    const logout = page.getByRole("menuitem", { name: "Sign out" });
     await expect(logout).toBeVisible();
     await logout.click();
 

@@ -1,6 +1,10 @@
 import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
 import { buildCatalogAutomationResolvers } from "./automation-options-resolvers";
-import { createFrontendPlugin, createSlotExtension } from "@checkstack/frontend-api";
+import {
+  createFrontendPlugin,
+  createSlotExtension,
+  TopBarScopeSlot,
+} from "@checkstack/frontend-api";
 import {
   catalogRoutes,
   pluginMetadata,
@@ -67,9 +71,21 @@ export const catalogPlugin = createFrontendPlugin({
         import("./components/SystemDetailPage").then((m) => ({
           default: m.SystemDetailPage,
         })),
+      // Starrable; visits land in Recent (label follows renames).
+      recent: { resourceType: catalogResourceTypes.system, idParam: "systemId" },
     },
   ],
   extensions: [
+    // The top bar's environment picker (global scope `env`). Catalog owns
+    // environments, so the shell takes the picker from this slot.
+    createSlotExtension(TopBarScopeSlot, {
+      id: "catalog.topbar.environment",
+      metadata: { kind: "environment" },
+      load: () =>
+        import("./components/EnvironmentScopePicker").then((m) => ({
+          default: m.EnvironmentScopePicker,
+        })),
+    }),
     createSlotExtension(AutomationOptionsResolverSlot, {
       id: "catalog.automation-options-resolvers",
       component: () => null,

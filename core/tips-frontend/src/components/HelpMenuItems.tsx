@@ -1,4 +1,5 @@
-import { Lightbulb, MousePointerClick, RotateCcw } from "lucide-react";
+import { BookOpen, Lightbulb, MousePointerClick, RotateCcw } from "lucide-react";
+import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -49,9 +50,8 @@ const ConventionLegend = () => (
  * because a static utility does not belong in an icon rail beside the
  * notification bell (a stateful indicator) and the avatar (identity).
  *
- * Its former Documentation link is deliberately NOT reproduced: the sidebar's
- * Documentation group already renders a `Docs` external link on both the
- * desktop rail and the mobile drawer.
+ * It also carries the Documentation link (the user guide opens in a new tab);
+ * the Porcelain sidebar has no Docs entry any more.
  *
  * Rendered inside `UserMenu`'s `MenuCloseContext`, so `DropdownMenuItem` closes
  * the surface on click. Receives the slot's `UserMenuItemsContext`, which it
@@ -69,6 +69,20 @@ export const HelpMenuItems = () => {
   return (
     <>
       <DropdownMenuLabel>Help</DropdownMenuLabel>
+      <DropdownMenuItem
+        className="col-span-full"
+        icon={<BookOpen className="h-4 w-4" />}
+        description="Opens the user guide in a new tab"
+        onClick={() => {
+          globalThis.open(
+            docsPath(APP_DOC_SLUGS.userGuideHome),
+            "_blank",
+            "noopener,noreferrer",
+          );
+        }}
+      >
+        Documentation
+      </DropdownMenuItem>
       <DropdownMenuItem
         // Full width for the same reason as the legend: the desktop popover is
         // a two-column grid, and a lone item would leave an empty cell beside it.

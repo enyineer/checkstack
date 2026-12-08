@@ -20,8 +20,9 @@ export const aboutPlugin = createFrontendPlugin({
     {
       id: "about.user-menu.link",
       slot: UserMenuItemsSlot,
-      // Sits below the appearance toggles, above Logout.
-      metadata: { priority: 40 },
+      // Account menu order: Profile 10, Notification preferences 20,
+      // Appearance 30, Help 40, About 50, Sign out 100.
+      metadata: { priority: 50 },
       component: AboutMenuItem,
     },
   ],

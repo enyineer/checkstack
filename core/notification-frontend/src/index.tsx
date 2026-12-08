@@ -1,7 +1,8 @@
 import {
   createFrontendPlugin,
   createSlotExtension,
-  NavbarRightSlot,
+  TopBarActionsSlot,
+  UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
 import {
   notificationRoutes,
@@ -9,6 +10,7 @@ import {
 } from "@checkstack/notification-common";
 import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
 import { Bell } from "lucide-react";
+import { NotificationPreferencesMenuItem } from "./components/NotificationPreferencesMenuItem";
 import { NotificationBell } from "./components/NotificationBell";
 import { BulkSubscriptionStatusProvider } from "./components/BulkSubscriptionStatusProvider";
 
@@ -88,11 +90,18 @@ export const notificationPlugin = createFrontendPlugin({
     },
   ],
   extensions: [
-    {
-      id: "notification.navbar.bell",
-      slot: NavbarRightSlot,
+    createSlotExtension(TopBarActionsSlot, {
+      id: "notification.topbar.bell",
+      metadata: { position: "notifications" },
       component: NotificationBell,
-    },
+    }),
+    // Account menu order: Profile 10, Notification preferences 20,
+    // Appearance 30, Help 40, About 50, Sign out 100.
+    createSlotExtension(UserMenuItemsSlot, {
+      id: "notification.user-menu.preferences",
+      metadata: { priority: 20 },
+      component: NotificationPreferencesMenuItem,
+    }),
     // Fills catalog's browse-view data boundary: wraps the whole browse tree in
     // the bulk subscription-status provider so every system row's / group
     // header's collapsed notification bell reads its subscribed state from ONE

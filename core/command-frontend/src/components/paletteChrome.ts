@@ -13,7 +13,3 @@ export const PALETTE_KBD_CHIP =
 /** Layered depth shadow for the dialog shell (soft hairline + deep lift). */
 export const PALETTE_SHELL_SHADOW =
   "shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_24px_60px_-20px_hsl(var(--foreground)/0.35)]";
-
-/** Soft layered shadow for the resting navbar trigger. */
-export const PALETTE_TRIGGER_SHADOW =
-  "shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_8px_20px_-12px_hsl(var(--foreground)/0.18)]";

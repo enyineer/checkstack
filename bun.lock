@@ -697,6 +697,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/gitops-frontend": "workspace:*",
+        "@checkstack/navigation-common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/notification-frontend": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
@@ -754,6 +755,7 @@
       "name": "@checkstack/command-frontend",
       "version": "0.6.7",
       "dependencies": {
+        "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/command-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -1817,6 +1819,26 @@
         "typescript": "^5.7.2",
       },
     },
+    "core/navigation-frontend": {
+      "name": "@checkstack/navigation-frontend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/auth-frontend": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/navigation-common": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "lucide-react": "^1.17.0",
+        "react": "19.2.7",
+        "react-router": "^8.5.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "core/notification-backend": {
       "name": "@checkstack/notification-backend",
       "version": "1.8.18",
@@ -2768,6 +2790,7 @@
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.17.0",
         "react": "19.2.7",
+        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -4198,6 +4221,8 @@
     "@checkstack/navigation-backend": ["@checkstack/navigation-backend@workspace:core/navigation-backend"],
 
     "@checkstack/navigation-common": ["@checkstack/navigation-common@workspace:core/navigation-common"],
+
+    "@checkstack/navigation-frontend": ["@checkstack/navigation-frontend@workspace:core/navigation-frontend"],
 
     "@checkstack/notification-backend": ["@checkstack/notification-backend@workspace:core/notification-backend"],
 

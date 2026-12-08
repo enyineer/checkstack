@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import {
+  useGlobalScopeDefaults,
+  useGlobalScopeOptional,
+} from "@checkstack/frontend-api";
+import {
   isRelativeTimeRange,
   resolveTimeRange,
   type ResolvedTimeRange,
   type TimeRange,
-} from "@checkstack/dashboards-common";
+} from "@checkstack/common";
 import { readUrlState, writeUrlState } from "../lib/url-state";
 
 function roundedNow(): Date {
@@ -23,32 +27,30 @@ export interface DashboardTime {
 }
 
 /**
- * Dashboard time state. The URL is the source of truth (shareable links);
- * the dashboard's saved defaults apply when the URL has none. All panels share
- * ONE resolved range, re-resolved on every refresh tick, so identical queries
- * across panels dedupe in the query cache.
+ * Standalone time state for a dashboard rendered OUTSIDE the app shell (the
+ * public view): the URL is the source of truth, like the global scope. Its
+ * clock only ticks while `enabled`.
  */
-export function useDashboardTime({
+function useStandaloneTime({
   defaults,
+  enabled,
 }: {
   defaults: { timeRange: TimeRange; refreshSeconds: number };
+  enabled: boolean;
 }): DashboardTime {
   const [params, setParams] = useSearchParams();
   const urlState = useMemo(() => readUrlState({ params }), [params]);
   const range = urlState.timeRange ?? defaults.timeRange;
   const refreshSeconds = urlState.refreshSeconds ?? defaults.refreshSeconds;
 
-  // `now` is state so a refresh re-resolves relative ranges; whole seconds keep
-  // query keys stable within a tick.
   const [now, setNow] = useState(roundedNow);
   const refresh = useCallback(() => setNow(roundedNow()), []);
-  // A range change (picker, back button, shared link) resolves against a fresh now.
   useEffect(() => {
     setNow(roundedNow());
   }, [range.from, range.to]);
 
-  // Auto-refresh only makes sense for ranges that move with the clock.
-  const autoRefresh = refreshSeconds > 0 && isRelativeTimeRange({ range });
+  const autoRefresh =
+    enabled && refreshSeconds > 0 && isRelativeTimeRange({ range });
   useEffect(() => {
     if (!autoRefresh) return;
     const handle = setInterval(refresh, refreshSeconds * 1000);
@@ -59,21 +61,61 @@ export function useDashboardTime({
     () => resolveTimeRange({ range: { from: range.from, to: range.to }, now }),
     [range.from, range.to, now],
   );
-
   const setRange = useCallback(
     (next: TimeRange) =>
-      setParams((prev) => writeUrlState({ params: prev, state: { timeRange: next } }), {
-        replace: false,
-      }),
+      setParams(
+        (prev) => writeUrlState({ params: prev, state: { timeRange: next } }),
+        { replace: false },
+      ),
     [setParams],
   );
   const setRefreshSeconds = useCallback(
     (seconds: number) =>
-      setParams((prev) => writeUrlState({ params: prev, state: { refreshSeconds: seconds } }), {
-        replace: true,
-      }),
+      setParams(
+        (prev) =>
+          writeUrlState({ params: prev, state: { refreshSeconds: seconds } }),
+        { replace: true },
+      ),
     [setParams],
   );
-
   return { range, resolved, refreshSeconds, setRange, setRefreshSeconds, refresh };
+}
+
+/**
+ * Dashboard time state. Inside the app shell it IS the global scope
+ * (`useGlobalScope()`: the top bar's time range, `from` / `to` / `refresh`
+ * in the URL, pause), with the dashboard's saved settings registered as page
+ * defaults. Outside the shell (public dashboards) the same URL params drive
+ * a standalone clock. All panels share ONE resolved range, so identical
+ * queries across panels dedupe in the query cache.
+ */
+export function useDashboardTime({
+  defaults,
+}: {
+  defaults: { timeRange: TimeRange; refreshSeconds: number };
+}): DashboardTime {
+  const scope = useGlobalScopeOptional();
+  useGlobalScopeDefaults({
+    timeRange: defaults.timeRange,
+    refreshSeconds: defaults.refreshSeconds,
+  });
+  const standalone = useStandaloneTime({ defaults, enabled: !scope });
+
+  const setRange = useCallback(
+    (range: TimeRange) => scope?.setTimeRange({ range }),
+    [scope],
+  );
+  const setRefreshSeconds = useCallback(
+    (seconds: number) => scope?.setRefresh({ seconds }),
+    [scope],
+  );
+  if (!scope) return standalone;
+  return {
+    range: scope.timeRange,
+    resolved: { from: scope.resolved.start, to: scope.resolved.end },
+    refreshSeconds: scope.refreshSeconds,
+    setRange,
+    setRefreshSeconds,
+    refresh: scope.refresh,
+  };
 }

@@ -1,6 +1,8 @@
 import React, { useContext, useEffect, useState } from "react";
 import { createRegisteredContext } from "../utils/registered-context";
 import {
+  createRootThemeArbiter,
+  type RootThemeArbiter,
   DARK_SCHEME_QUERY,
   parseStoredTheme,
   resolveTheme,
@@ -14,6 +16,30 @@ interface ThemeProviderProps {
   children: React.ReactNode;
   defaultTheme?: Theme;
   storageKey?: string;
+  /**
+   * Paint this theme regardless of the stored choice, without persisting it
+   * (kiosk / wall mode renders dark). Mount a nested provider with it; the
+   * user's own theme comes back when it unmounts.
+   */
+  forcedTheme?: ResolvedTheme;
+}
+
+// One arbiter per page (registered on globalThis because @checkstack/ui is
+// bundled per consumer): the normal provider and any forced (kiosk) provider
+// must agree on which class `<html>` carries.
+const ARBITER_KEY = "__checkstackRootThemeArbiter";
+function rootThemeArbiter(): RootThemeArbiter {
+  const holder = globalThis as unknown as Record<string, RootThemeArbiter>;
+  holder[ARBITER_KEY] ??= createRootThemeArbiter({ initial: "light" });
+  return holder[ARBITER_KEY];
+}
+
+function paintRootTheme(theme: ResolvedTheme | undefined): void {
+  if (theme === undefined) return;
+  const root = globalThis.document?.documentElement;
+  if (!root) return;
+  root.classList.remove("light", "dark");
+  root.classList.add(theme);
 }
 
 interface ThemeProviderState {
@@ -52,6 +78,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   children,
   defaultTheme = "system",
   storageKey = "checkstack-ui-theme",
+  forcedTheme,
   ...props
 }) => {
   const [theme, setTheme] = useState<Theme>(() =>
@@ -84,20 +111,30 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     return () => query.removeEventListener("change", onChange);
   }, []);
 
-  const resolvedTheme = resolveTheme({ theme, systemPrefersDark });
+  const resolvedTheme =
+    forcedTheme ?? resolveTheme({ theme, systemPrefersDark });
 
   useEffect(() => {
-    const root = globalThis.document.documentElement;
+    if (forcedTheme !== undefined) return;
+    paintRootTheme(rootThemeArbiter().setBase(resolvedTheme));
+  }, [resolvedTheme, forcedTheme]);
 
-    root.classList.remove("light", "dark");
-    root.classList.add(resolvedTheme);
-  }, [resolvedTheme]);
+  useEffect(() => {
+    if (forcedTheme === undefined) return;
+    const arbiter = rootThemeArbiter();
+    paintRootTheme(arbiter.pushForced(forcedTheme));
+    return () => paintRootTheme(arbiter.popForced());
+  }, [forcedTheme]);
 
   const value = {
     theme,
     resolvedTheme,
     setTheme: (newTheme: Theme) => {
-      globalThis.localStorage?.setItem(storageKey, newTheme);
+      // A forced provider never persists: kiosk must not change the user's
+      // stored theme.
+      if (forcedTheme === undefined) {
+        globalThis.localStorage?.setItem(storageKey, newTheme);
+      }
       setTheme(newTheme);
     },
   };

@@ -1,90 +1,59 @@
 import React, { useMemo, useState } from "react";
-import { NavLink, useLocation } from "react-router";
-import { pluginRegistry, type AppRoute } from "@checkstack/frontend-api";
+import { Link, NavLink, useLocation } from "react-router";
+import {
+  ExtensionComponent,
+  ExtensionSlot,
+  IaBadgeSlot,
+  SidebarTopBandSlot,
+  pluginRegistry,
+  useSlotExtensions,
+  type AppRoute,
+} from "@checkstack/frontend-api";
 import { useAccessRules, useManageableTypes } from "@checkstack/auth-frontend";
 import { openSearchPalette } from "@checkstack/command-frontend";
-import {
-  APP_DOC_SLUGS,
-  IA_LEVEL1,
-  IaNodes,
-  docsPath,
-  iaNodeLabel,
-  isIaNodeId,
-} from "@checkstack/common";
+import { IA_SETTINGS, IaNodes, type IaNodeId } from "@checkstack/common";
 import {
   IA_GROUP_ORDER,
   isGroupCollapsed,
   parseGroupCollapseOverrides,
   selectActiveNavRouteId,
+  selectActiveRoot,
   selectNavGroups,
+  selectSidebarRoots,
   type GroupCollapseOverrides,
+  type NavLike,
+  type SidebarMode,
+  type SidebarRoot,
 } from "./Sidebar.logic";
 import {
+  AppMark,
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
   cn,
+  focusRing,
   usePerformance,
 } from "@checkstack/ui";
-import {
-  LayoutDashboard,
-  ChevronDown,
-  ChevronsDownUp,
-  BookOpen,
-  ExternalLink,
-  Search,
-} from "lucide-react";
+import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { IaNodeIcon } from "../shell/IaNodeIcon";
+import { useAppRoutes } from "../shell/current-route";
 
 /**
- * Persisted per-group collapse choices (`{ [group]: collapsed }`). Versioned key:
- * groups are now IA node ids; the earlier formats referred to the old section
- * names, so they are intentionally not migrated.
+ * Roots the user expanded by hand (`{ [nodeId]: collapsed }`). The active
+ * root is always expanded; others stay collapsed unless opened here.
  */
-const GROUP_STATE_KEY = "checkstack.sidebar.groupState.v3";
+const EXPANDED_KEY = "checkstack.sidebar.expanded.v3";
 
-/**
- * Admin-only sections start collapsed until the user expands them, so the
- * everyday sections are what a first-time user sees. A collapsed section still
- * expands automatically while one of its pages is open.
- */
-const COLLAPSED_BY_DEFAULT: ReadonlySet<string> = new Set([
-  IaNodes.settingsPlatform,
-]);
+export type NavRoute = AppRoute & {
+  nav: NonNullable<AppRoute["nav"]> & NavLike;
+};
 
-/** Heading of a sidebar group: the IA node's label ("Settings: Platform"). */
-function groupLabel(group: string): string {
-  if (!isIaNodeId(group)) return group;
-  const label = iaNodeLabel(group);
-  return group.startsWith(`${IaNodes.settings}.`) ? `Settings: ${label}` : label;
-}
-
-const HOME_LABEL =
-  IA_LEVEL1.find((node) => node.id === IaNodes.home)?.label ?? "Home";
-
-type NavRoute = AppRoute & { nav: NonNullable<AppRoute["nav"]> };
-
-interface NavGroup {
-  group: string;
-  items: NavRoute[];
-  /** Single-entry group rendered flat (no header); see Sidebar.logic. */
-  flat: boolean;
-}
-
-/** Build the access-filtered, grouped, ordered nav model from the route registry. */
-function useNavGroups(): NavGroup[] {
+/** Listed routes the current user may see (sidebar, landings, settings). */
+export function useVisibleNavRoutes(): NavRoute[] {
   const { accessRules, isAuthenticated, isInAnyTeam } = useAccessRules();
-  // Team-derived capability set: lets management entries (incidents, catalog
-  // management, etc.) appear for a team-scoped user who holds no global rule but
-  // whose team can create/manage the type. Global-rule users don't need it.
   const { types: manageableTypeList } = useManageableTypes();
-
-  // getAllRoutes() is memoized per registry version; plugin load/unload
-  // triggers an App re-render so this stays current.
-  const routes = pluginRegistry.getAllRoutes();
-
-  // Pure filtering/grouping (unit-tested in Sidebar.logic.test.ts): access +
-  // isVisible gating, with empty groups dropped.
+  const routes = useAppRoutes();
   return useMemo(
     () =>
       selectNavGroups({
@@ -94,155 +63,153 @@ function useNavGroups(): NavGroup[] {
         groupOrder: IA_GROUP_ORDER,
         manageableTypes: new Set(manageableTypeList),
         isInAnyTeam,
-      }) as NavGroup[],
+      }).flatMap((group) => group.items) as NavRoute[],
     [routes, accessRules, isAuthenticated, manageableTypeList, isInAnyTeam],
   );
 }
 
-function loadGroupOverrides(): GroupCollapseOverrides {
+/** The access-filtered sidebar model (roots + active state). */
+function useSidebarModel(): {
+  roots: SidebarRoot<NavRoute>[];
+  activeRoot: IaNodeId | undefined;
+  activeChildId: string | undefined;
+} {
+  const routes = useAppRoutes();
+  const { pathname } = useLocation();
+  const tree = pluginRegistry.getIaTree();
+  const visibleRoutes = useVisibleNavRoutes();
+  const roots = useMemo(
+    () => selectSidebarRoots({ visibleRoutes }),
+    [visibleRoutes],
+  );
+  const activeRoot = useMemo(
+    () => selectActiveRoot({ pathname, routes, tree }),
+    [pathname, routes, tree],
+  );
+  const activeChildId = useMemo(
+    () =>
+      selectActiveNavRouteId({
+        pathname,
+        routes,
+        tree,
+        visibleNavIds: new Set(visibleRoutes.map((route) => route.id)),
+      }),
+    [pathname, routes, tree, visibleRoutes],
+  );
+  return { roots, activeRoot, activeChildId };
+}
+
+/** The badge(s) contributed for one level-1 node. */
+function NodeBadge({
+  node,
+  mode,
+}: {
+  node: IaNodeId;
+  mode: SidebarMode;
+}): React.ReactElement | null {
+  const extensions = useSlotExtensions(IaBadgeSlot).filter(
+    (extension) => extension.metadata?.node === node,
+  );
+  if (extensions.length === 0) return null;
+  return (
+    <>
+      {extensions.map((extension) => (
+        <ExtensionComponent
+          key={extension.id}
+          extension={extension}
+          context={{ mode }}
+        />
+      ))}
+    </>
+  );
+}
+
+function loadExpanded(): GroupCollapseOverrides {
   try {
     return parseGroupCollapseOverrides(
-      globalThis.localStorage?.getItem(GROUP_STATE_KEY),
+      globalThis.localStorage?.getItem(EXPANDED_KEY),
     );
   } catch {
     return {};
   }
 }
 
-function persistGroupOverrides(next: GroupCollapseOverrides): void {
+function persistExpanded(next: GroupCollapseOverrides): void {
   try {
-    globalThis.localStorage?.setItem(GROUP_STATE_KEY, JSON.stringify(next));
+    globalThis.localStorage?.setItem(EXPANDED_KEY, JSON.stringify(next));
   } catch {
     // localStorage unavailable (private mode) - in-memory state is enough.
   }
 }
 
-function navItemClass(isActive: boolean): string {
-  return cn(
-    "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-    isActive
-      ? "bg-primary/10 text-primary font-medium"
-      : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
+const rowClass = (active: boolean): string =>
+  cn(
+    "flex min-h-[34px] items-center gap-2.5 rounded px-2 text-sm",
+    focusRing,
+    active
+      ? "bg-inset font-bold text-link"
+      : "text-foreground hover:bg-hover",
   );
-}
 
-interface NavLeafProps {
-  route: NavRoute;
-  /** The single highlighted entry's route id (by IA), see Sidebar.logic. */
-  activeId: string | undefined;
-  onNavigate?: () => void;
-}
+const childClass = (active: boolean): string =>
+  cn(
+    "flex min-h-[30px] items-center rounded py-1 pl-9 pr-2 text-sm",
+    focusRing,
+    active
+      ? "bg-selection font-bold text-foreground"
+      : "text-muted-foreground hover:bg-hover hover:text-foreground",
+  );
 
-/** A single in-app nav link. Shared by flat groups and grouped sections. */
-function NavLeaf({ route, activeId, onNavigate }: NavLeafProps): React.ReactElement {
-  const Icon = route.nav.icon;
-  const active = route.id === activeId;
+function Brand({ compact }: { compact: boolean }): React.ReactElement {
   return (
-    <NavLink
-      to={route.path}
-      className={navItemClass(active)}
-      aria-current={active ? "page" : undefined}
-      onClick={onNavigate}
-    >
-      {Icon ? (
-        <Icon className="h-4 w-4 shrink-0" />
-      ) : (
-        <span className="h-4 w-4 shrink-0" aria-hidden="true" />
+    <Link
+      to="/"
+      className={cn(
+        "flex items-center gap-2.5 rounded px-2 pb-4 pt-0.5 text-base font-bold text-foreground",
+        focusRing,
+        compact && "justify-center px-0",
       )}
-      <span className="truncate">{route.nav.label}</span>
-    </NavLink>
+      aria-label={compact ? "Checkstack home" : undefined}
+    >
+      <AppMark size={compact ? 22 : 20} title="Checkstack" />
+      {!compact && <span>Checkstack</span>}
+    </Link>
   );
 }
 
 interface NavListProps {
-  /** Invoked after a nav link is clicked (used to close the mobile drawer). */
   onNavigate?: () => void;
-  /**
-   * Rendered inside the mobile drawer. Adds an in-drawer search entry and
-   * auto-expands the group containing the active route on open.
-   */
+  /** Adds the in-drawer search entry (mobile). */
   mobile?: boolean;
 }
 
-/** The shared nav content rendered in both the desktop rail and the mobile drawer. */
-function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactElement {
+/** The docked list: used by the desktop sidebar AND the mobile drawer. */
+function DockedNavList({ onNavigate, mobile = false }: NavListProps): React.ReactElement {
   const { isLowPower } = usePerformance();
-  const groups = useNavGroups();
-  const location = useLocation();
-
-  // Exactly one entry is highlighted, chosen by IA: the URL's route, then its
-  // nearest listed ancestor, so a section entry stays active on its child
-  // pages even when their URLs live elsewhere (e.g. a system's health check).
-  const allRoutes = pluginRegistry.getAllRoutes();
-  const iaTree = pluginRegistry.getIaTree();
-  const activeId = useMemo(
-    () =>
-      selectActiveNavRouteId({
-        pathname: location.pathname,
-        routes: allRoutes,
-        tree: iaTree,
-        visibleNavIds: new Set(
-          groups.flatMap((g) => g.items.map((route) => route.id)),
-        ),
-      }),
-    [groups, allRoutes, iaTree, location.pathname],
+  const { roots, activeRoot, activeChildId } = useSidebarModel();
+  const [overrides, setOverrides] =
+    useState<GroupCollapseOverrides>(loadExpanded);
+  const allRoots = useMemo(
+    () => new Set<string>(roots.map((root) => root.id)),
+    [roots],
   );
 
-  const activeGroup = useMemo(
-    () =>
-      groups.find((g) => g.items.some((route) => route.id === activeId))
-        ?.group,
-    [groups, activeId],
-  );
-
-  // The mobile drawer remounts on each open; seeding its state without an
-  // explicit "collapsed" choice for the active group reveals the current page
-  // on open (#01-11) without persisting that change for desktop.
-  const [overrides, setOverrides] = useState<GroupCollapseOverrides>(() => {
-    const persisted = loadGroupOverrides();
-    if (mobile && activeGroup && persisted[activeGroup] === true) {
-      const rest = { ...persisted };
-      delete rest[activeGroup];
-      return rest;
-    }
-    return persisted;
-  });
-
-  const collapsedFor = (group: string): boolean =>
+  const collapsed = (node: IaNodeId): boolean =>
     isGroupCollapsed({
-      group,
-      overrides,
-      collapsedByDefault: COLLAPSED_BY_DEFAULT,
-      activeGroup,
+      group: node,
+      overrides: node === activeRoot ? {} : overrides,
+      collapsedByDefault: allRoots,
+      activeGroup: activeRoot,
     });
 
-  const toggleGroup = (group: string): void => {
-    const next = { ...overrides, [group]: !collapsedFor(group) };
-    persistGroupOverrides(next);
+  const toggle = (node: IaNodeId): void => {
+    const next = { ...overrides, [node]: !collapsed(node) };
+    persistExpanded(next);
     setOverrides(next);
   };
-
-  // Recovery affordance (#01-9): expand every headed group at once.
-  const expandAll = (): void => {
-    const next: GroupCollapseOverrides = { ...overrides };
-    for (const { group, flat } of groups) {
-      if (!flat) next[group] = false;
-    }
-    persistGroupOverrides(next);
-    setOverrides(next);
-  };
-
-  // Offer "expand all" only when the user has EXPLICITLY collapsed a headed
-  // group. Groups collapsed by default (Settings: Platform) are the intended
-  // resting state, not something to recover from, so they don't trigger it -
-  // otherwise the button would be permanent chrome.
-  const hasCollapsedGroup = groups.some(
-    (g) => !g.flat && overrides[g.group] === true,
-  );
 
   return (
-    <nav className="flex flex-col gap-1 p-3" aria-label="Primary">
-      {/* In-drawer search shortcut (#01-11): opens the same ⌘K palette. */}
+    <nav className="flex flex-col gap-0.5" aria-label="Main">
       {mobile && (
         <button
           type="button"
@@ -250,101 +217,173 @@ function NavList({ onNavigate, mobile = false }: NavListProps): React.ReactEleme
             onNavigate?.();
             openSearchPalette();
           }}
-          className={cn(navItemClass(false), "mb-1")}
+          className={cn(rowClass(false), "mb-2 text-muted-foreground")}
         >
-          <Search className="h-4 w-4 shrink-0" />
-          <span className="truncate">Search...</span>
+          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Search...</span>
         </button>
       )}
 
-      {/* Home is the one entry the shell owns (route "/"). */}
-      <NavLink to="/" end className={({ isActive }) => navItemClass(isActive)} onClick={onNavigate}>
-        <LayoutDashboard className="h-4 w-4 shrink-0" />
-        <span className="truncate">{HOME_LABEL}</span>
-      </NavLink>
+      <ExtensionSlot
+        slot={SidebarTopBandSlot}
+        context={{ mode: "docked", onNavigate }}
+      />
 
-      {hasCollapsedGroup && (
-        <button
-          type="button"
-          onClick={expandAll}
-          className="mt-1 flex items-center gap-2 self-start px-3 py-1 text-xs font-medium text-muted-foreground/70 hover:text-muted-foreground"
-        >
-          <ChevronsDownUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Expand all</span>
-        </button>
-      )}
-
-      {groups.map(({ group, items, flat }) => {
-        // Single-entry groups render flat (no header) to cut chrome (#01-12).
-        if (flat) {
-          return (
-            <div key={group} className="mt-1 flex flex-col gap-0.5">
-              {items.map((route) => (
-                <NavLeaf
-                  key={route.id}
-                  route={route}
-                  activeId={activeId}
-                  onNavigate={onNavigate}
-                />
-              ))}
-            </div>
-          );
-        }
-
-        const isCollapsed = collapsedFor(group);
+      {roots.map((root) => {
+        const active = root.id === activeRoot;
+        const open = root.children.length > 0 && !collapsed(root.id);
         return (
-          <div key={group} className="mt-2">
-            <button
-              type="button"
-              onClick={() => toggleGroup(group)}
-              aria-expanded={!isCollapsed}
-              className="flex w-full items-center justify-between px-3 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70 hover:text-muted-foreground"
-            >
-              <span className="truncate">{groupLabel(group)}</span>
-              <ChevronDown
-                className={cn(
-                  "h-3.5 w-3.5 shrink-0",
-                  !isLowPower && "transition-transform",
-                  isCollapsed && "-rotate-90",
-                )}
-                aria-hidden="true"
-              />
-            </button>
-            {!isCollapsed && (
-              <div className="mt-1 flex flex-col gap-0.5">
-                {items.map((route) => (
-                  <NavLeaf
-                    key={route.id}
-                    route={route}
-                    activeId={activeId}
-                    onNavigate={onNavigate}
+          <div key={root.id} className="flex flex-col gap-0.5">
+            <div className="flex items-center">
+              <NavLink
+                to={root.landing}
+                end={root.landing === "/"}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                className={cn(rowClass(active), "flex-1")}
+              >
+                <IaNodeIcon node={root.id} className="shrink-0" />
+                <span className="flex-1 truncate">{root.label}</span>
+                <NodeBadge node={root.id} mode="docked" />
+              </NavLink>
+              {root.children.length > 0 && root.id !== activeRoot && (
+                <button
+                  type="button"
+                  onClick={() => toggle(root.id)}
+                  aria-expanded={open}
+                  aria-label={`${open ? "Collapse" : "Expand"} ${root.label}`}
+                  className={cn(
+                    "ml-0.5 flex h-[34px] w-7 items-center justify-center rounded text-muted-foreground hover:bg-hover",
+                    focusRing,
+                  )}
+                >
+                  <ChevronDown
+                    className={cn(
+                      "h-3.5 w-3.5",
+                      !isLowPower && "transition-transform",
+                      !open && "-rotate-90",
+                    )}
+                    aria-hidden="true"
                   />
+                </button>
+              )}
+            </div>
+            {open && (
+              <div className="flex flex-col gap-0.5 pb-1">
+                {root.children.map((child) => (
+                  <NavLink
+                    key={child.id}
+                    to={child.path}
+                    onClick={onNavigate}
+                    aria-current={child.id === activeChildId ? "page" : undefined}
+                    className={childClass(child.id === activeChildId)}
+                  >
+                    <span className="truncate">{child.nav.label}</span>
+                  </NavLink>
                 ))}
               </div>
             )}
           </div>
         );
       })}
+    </nav>
+  );
+}
 
-      {/* The in-app user guide is a shell-owned external entry (the backend
-          serves the static Astro docs at /checkstack/* same-origin). It sits
-          below every section so it is always one click away. */}
-      <a
-        href={docsPath(APP_DOC_SLUGS.userGuideHome)}
-        target="_blank"
-        rel="noreferrer"
-        title="Open the user guide (opens in a new tab)"
-        className={cn(navItemClass(false), "mt-3")}
-        onClick={onNavigate}
-      >
-        <BookOpen className="h-4 w-4 shrink-0" />
-        <span className="truncate">Docs</span>
-        {/* External-link marker (#01-8): signals this entry leaves the app. */}
-        <ExternalLink
-          className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground/60"
-          aria-hidden="true"
-        />
-      </a>
+function SettingsEntry({
+  compact,
+  onNavigate,
+}: {
+  compact: boolean;
+  onNavigate?: () => void;
+}): React.ReactElement {
+  const { pathname } = useLocation();
+  const active =
+    pathname === IA_SETTINGS.landing ||
+    pathname.startsWith(`${IA_SETTINGS.landing}/`);
+  return (
+    <NavLink
+      to={IA_SETTINGS.landing}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={
+        compact
+          ? cn(railItemClass(active), "text-muted-foreground")
+          : cn(rowClass(active), !active && "text-muted-foreground")
+      }
+    >
+      <IaNodeIcon node={IaNodes.settings} className="shrink-0" />
+      <span className={compact ? "text-[11px] leading-[14px]" : undefined}>
+        {IA_SETTINGS.label}
+      </span>
+    </NavLink>
+  );
+}
+
+const railItemClass = (active: boolean): string =>
+  cn(
+    "relative flex min-h-[52px] w-[76px] flex-col items-center justify-center gap-[3px] rounded text-center",
+    focusRing,
+    active
+      ? "bg-inset font-bold text-link"
+      : "text-foreground hover:bg-hover",
+  );
+
+/** The 88px rail: icon ABOVE label, never icon-only; children in flyouts. */
+function RailNavList(): React.ReactElement {
+  const { roots, activeRoot, activeChildId } = useSidebarModel();
+  return (
+    <nav className="flex flex-col items-center gap-1" aria-label="Main, collapsed">
+      <ExtensionSlot slot={SidebarTopBandSlot} context={{ mode: "rail" }} />
+      {roots.map((root) => {
+        const active = root.id === activeRoot;
+        return (
+          <div key={root.id} className="group relative">
+            <NavLink
+              to={root.landing}
+              end={root.landing === "/"}
+              aria-current={active ? "page" : undefined}
+              aria-haspopup={root.children.length > 0 ? "true" : undefined}
+              className={railItemClass(active)}
+            >
+              <IaNodeIcon node={root.id} />
+              <span className="text-[11px] leading-[14px]">{root.label}</span>
+              <span className="absolute right-3 top-1.5">
+                <NodeBadge node={root.id} mode="rail" />
+              </span>
+            </NavLink>
+            {root.children.length > 0 && (
+              // Flyout: opens on hover or keyboard focus within the item.
+              <div
+                role="menu"
+                aria-label={root.label}
+                className="absolute left-full top-0 z-50 ml-1 hidden min-w-[200px] flex-col gap-0.5 rounded-lg border border-border bg-surface p-1.5 shadow-float group-focus-within:flex group-hover:flex"
+              >
+                <div className="px-2 pb-1 pt-0.5 text-xs text-muted-foreground">
+                  {root.label}
+                </div>
+                {root.children.map((child) => (
+                  <NavLink
+                    key={child.id}
+                    to={child.path}
+                    role="menuitem"
+                    aria-current={child.id === activeChildId ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-[30px] items-center rounded px-2 text-sm",
+                      focusRing,
+                      child.id === activeChildId
+                        ? "bg-selection font-bold"
+                        : "hover:bg-hover",
+                    )}
+                  >
+                    {child.nav.label}
+                  </NavLink>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </nav>
   );
 }
@@ -353,32 +392,77 @@ export interface SidebarProps {
   /** Whether the mobile drawer is open. */
   mobileOpen: boolean;
   onMobileOpenChange: (open: boolean) => void;
+  /** Desktop presentation: docked list or the 88px labelled rail. */
+  mode: SidebarMode;
+  onModeChange: (mode: SidebarMode) => void;
 }
 
 /**
- * Primary app navigation. A persistent rail on >= md screens; a slide-over
- * drawer (reusing the UI `Sheet`) on small screens, controlled by the navbar
- * hamburger. Nav entries come from routes that declare `nav` metadata and are
- * filtered by the user's access rules.
+ * Primary navigation. Desktop: a docked 224px list or an 88px labelled rail
+ * (toggle at the bottom, shortcut `[`). Mobile: a drawer with the docked
+ * list. Starred / Recent come from `SidebarTopBandSlot`; the six level-1
+ * entries come from the IA; the active root lists its children; Settings sits
+ * at the bottom.
  */
 export function Sidebar({
   mobileOpen,
   onMobileOpenChange,
+  mode,
+  onModeChange,
 }: SidebarProps): React.ReactElement {
+  const rail = mode === "rail";
+  const toggleLabel = rail ? "Expand sidebar" : "Collapse sidebar to rail";
   return (
     <>
-      {/* Fills the shell row (height comes from the flex parent); scrolls
-          independently of the main content. */}
-      <aside className="hidden md:flex flex-col w-60 shrink-0 border-r border-border bg-surface overflow-y-auto">
-        <NavList />
+      <aside
+        className={cn(
+          "relative z-30 hidden shrink-0 flex-col border-r border-border bg-surface py-3.5 md:flex",
+          // The rail must not clip its flyouts, so only the docked list scrolls.
+          rail
+            ? "w-[88px] items-center overflow-visible px-1.5"
+            : "w-56 overflow-y-auto px-2.5",
+        )}
+      >
+        <Brand compact={rail} />
+        {rail ? <RailNavList /> : <DockedNavList />}
+        <div className="min-h-5 flex-1" />
+        <div className={cn("flex flex-col gap-0.5", rail && "items-center")}>
+          <SettingsEntry compact={rail} />
+          <button
+            type="button"
+            onClick={() => onModeChange(rail ? "docked" : "rail")}
+            title={`${toggleLabel} ([)`}
+            aria-label={toggleLabel}
+            className={cn(
+              rail ? railItemClass(false) : rowClass(false),
+              "text-muted-foreground",
+            )}
+          >
+            {rail ? (
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span className={rail ? "text-[11px] leading-[14px]" : undefined}>
+              {rail ? "Expand" : "Collapse"}
+            </span>
+          </button>
+        </div>
       </aside>
 
       <Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
-        <SheetContent className="p-0 overflow-y-auto">
-          <SheetHeader className="px-4 py-3 border-b border-border">
+        <SheetContent className="flex flex-col overflow-y-auto p-0">
+          <SheetHeader className="border-b border-border px-4 py-3">
             <SheetTitle className="text-base">Navigation</SheetTitle>
           </SheetHeader>
-          <NavList mobile onNavigate={() => onMobileOpenChange(false)} />
+          <div className="flex flex-1 flex-col p-2.5">
+            <DockedNavList mobile onNavigate={() => onMobileOpenChange(false)} />
+            <div className="min-h-5 flex-1" />
+            <SettingsEntry
+              compact={false}
+              onNavigate={() => onMobileOpenChange(false)}
+            />
+          </div>
         </SheetContent>
       </Sheet>
     </>

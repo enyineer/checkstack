@@ -14,8 +14,8 @@ that catches new effects that forget this.
 
 `isLowPower` is true when either of these holds:
 
-- The user turned on **Reduce motion** (user menu, or the navbar toggle for
-  anonymous visitors). For signed-in users the preference is stored on the
+- The user turned on **Reduce motion** (Settings > Appearance, or the top bar
+  toggle for anonymous visitors). For signed-in users the preference is stored on the
   server through `theme.setUiPreferences` and follows them across devices; see
   [Theming](/checkstack/developer-guide/frontend/theming/).
 - The operating system reports `prefers-reduced-motion: reduce`.

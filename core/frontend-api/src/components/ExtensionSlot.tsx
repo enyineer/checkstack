@@ -115,7 +115,7 @@ type ExtensionSlotProps<TSlot extends SlotDefinition<unknown, unknown>> =
  * <ExtensionSlot slot={SystemDetailsSlot} context={{ system }} />
  *
  * // Slot without context
- * <ExtensionSlot slot={NavbarRightSlot} />
+ * <ExtensionSlot slot={ShellHeadlessSlot} />
  * ```
  */
 export function ExtensionSlot<TSlot extends SlotDefinition<unknown, unknown>>({

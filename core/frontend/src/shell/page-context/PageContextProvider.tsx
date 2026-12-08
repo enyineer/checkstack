@@ -1,0 +1,96 @@
+import React, { useCallback, useMemo, useState } from "react";
+import {
+  PageContextContext,
+  pluginRegistry,
+  type PageContextController,
+  type PageSubject,
+} from "@checkstack/frontend-api";
+import type { CurrentRoute } from "../current-route";
+import { buildBreadcrumbs, type ShellCrumb } from "./breadcrumbs.logic";
+
+/** Breadcrumbs of the current page, read by the shell's breadcrumb row. */
+export const BreadcrumbsContext = React.createContext<ShellCrumb[]>([]);
+
+/**
+ * Provides `usePageContext()` / `useBreadcrumbLabel()` /
+ * `useDeclarePageSubjects()` for the current page and computes its IA
+ * breadcrumbs (with runtime labels applied).
+ */
+export function PageContextProvider({
+  current,
+  children,
+}: {
+  current: CurrentRoute;
+  children: React.ReactNode;
+}): React.ReactElement {
+  const [labels, setLabels] = useState<Record<string, string>>({});
+  const [subjectsByOwner, setSubjectsByOwner] = useState<
+    Record<string, PageSubject[]>
+  >({});
+
+  const setRouteLabel = useCallback(
+    ({ routeId, label }: { routeId: string; label: string | undefined }) => {
+      setLabels((prev) => {
+        if (prev[routeId] === label) return prev;
+        const next = { ...prev };
+        if (label === undefined) delete next[routeId];
+        else next[routeId] = label;
+        return next;
+      });
+    },
+    [],
+  );
+  const setSubjects = useCallback(
+    ({
+      ownerId,
+      subjects,
+    }: {
+      ownerId: string;
+      subjects: PageSubject[] | undefined;
+    }) => {
+      setSubjectsByOwner((prev) => {
+        const next = { ...prev };
+        if (subjects === undefined) delete next[ownerId];
+        else next[ownerId] = subjects;
+        return next;
+      });
+    },
+    [],
+  );
+
+  const tree = pluginRegistry.getIaTree();
+  const crumbs = useMemo(
+    () =>
+      buildBreadcrumbs({
+        tree,
+        routeId: current.route?.id,
+        pathname: current.pathname,
+        params: current.params,
+        labels,
+      }),
+    [tree, current.route?.id, current.pathname, current.params, labels],
+  );
+
+  const controller = useMemo<PageContextController>(
+    () => ({
+      value: {
+        routeId: current.route?.id,
+        path: current.pathname,
+        params: current.params,
+        trail: crumbs.map((crumb) => crumb.label),
+        subjects: Object.values(subjectsByOwner).flat(),
+      },
+      setRouteLabel,
+      setSubjects,
+    }),
+    [current, crumbs, subjectsByOwner, setRouteLabel, setSubjects],
+  );
+
+  return (
+    <PageContextContext.Provider value={controller}>
+      <BreadcrumbsContext.Provider value={crumbs}>
+        {children}
+      </BreadcrumbsContext.Provider>
+    </PageContextContext.Provider>
+  );
+}

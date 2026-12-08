@@ -83,7 +83,7 @@ test.describe("navigation, sidebar & access", () => {
     await page.getByRole("button", { name: ADMIN_NAME }).click();
 
     // Account actions live here now.
-    await expect(page.getByText("Logout")).toBeVisible();
+    await expect(page.getByText("Sign out")).toBeVisible();
     // The old grouped feature nav is gone from the menu (it moved to the
     // sidebar). The menu must NOT render section headers like "Monitors"
     // as menu labels - assert the menu contains no such grouping.

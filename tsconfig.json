@@ -232,6 +232,9 @@
       "path": "./core/navigation-common"
     },
     {
+      "path": "./core/navigation-frontend"
+    },
+    {
       "path": "./core/notification-backend"
     },
     {

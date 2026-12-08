@@ -1,6 +1,6 @@
 import {
   createFrontendPlugin,
-  NavbarRightSlot,
+  ShellHeadlessSlot,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
 import { pluginMetadata } from "@checkstack/tips-common";
@@ -24,16 +24,17 @@ export const tipsPlugin = createFrontendPlugin({
   routes: [],
   extensions: [
     {
-      id: "tips.navbar.synchronizer",
-      slot: NavbarRightSlot,
+      id: "tips.shell.synchronizer",
+      slot: ShellHeadlessSlot,
       component: TipsSynchronizer,
     },
     {
-      // Negative priority pins Help above the zero-priority theme toggles,
-      // About, and Logout, so its position never depends on plugin load order.
+      // Account menu order (fixed priorities, independent of plugin load
+      // order): Profile 10, Notification preferences 20, Appearance 30,
+      // Help 40, About 50, Sign out 100.
       id: "tips.user-menu.help",
       slot: UserMenuItemsSlot,
-      metadata: { priority: -10 },
+      metadata: { priority: 40 },
       component: HelpMenuItems,
     },
   ],

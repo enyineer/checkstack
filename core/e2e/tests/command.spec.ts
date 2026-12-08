@@ -4,7 +4,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Command palette (global search) E2E.
  *
  * The palette is a slot-registered navbar affordance (`command.navbar.search`,
- * mounted into `NavbarCenterSlot` by command-frontend). It renders a trigger
+ * mounted into `TopBarSearchSlot` by command-frontend). It renders a trigger
  * button (`aria-label="Open search"`) and a Radix `Dialog` overlay holding a
  * search `<input>` with placeholder "Search commands and systems...". The
  * dialog opens via the trigger or the global ⌘K / Ctrl+K listener registered in

@@ -12,6 +12,7 @@ import {
   useApi,
   ExtensionSlot,
   useMentionResolution,
+  useBreadcrumbLabel,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { MaintenanceApi } from "../api";
@@ -26,6 +27,7 @@ import {
   catalogRoutes,
   CatalogApi,
   safeLinkHref,
+  readFromSystemParam,
 } from "@checkstack/catalog-common";
 import {
   Card,
@@ -93,6 +95,10 @@ const MaintenanceDetailPageContent: React.FC = () => {
     { id: maintenanceId ?? "" },
     { enabled: !!maintenanceId },
   );
+  useBreadcrumbLabel({
+    routeId: maintenanceRoutes.routes.detail.id,
+    label: maintenance?.title,
+  });
 
   // Fetch systems with useQuery
   const { data: systemsData, isLoading: systemsLoading } =
@@ -198,7 +204,8 @@ const MaintenanceDetailPageContent: React.FC = () => {
   }
 
   // Use 'from' query param for back navigation, fallback to first affected system
-  const sourceSystemId = searchParams.get("from") ?? maintenance.systemIds[0];
+  const sourceSystemId = readFromSystemParam({ params: searchParams }) ??
+    maintenance.systemIds[0];
   const canManage = canAccess(maintenanceId);
   const canComplete =
     canManage &&

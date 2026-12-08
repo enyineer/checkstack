@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RefreshIntervalSchema, TimeRangeSchema } from "@checkstack/common";
 
 // =============================================================================
 // LIMITS
@@ -17,29 +18,15 @@ export const DASHBOARD_MAX_PANEL_HEIGHT = 60;
 // TIME RANGE
 // =============================================================================
 
-/**
- * A time expression: either an absolute ISO timestamp or a Grafana-style
- * relative expression anchored at `now`, e.g. `now`, `now-6h`, `now-7d`.
- * Supported units: s, m, h, d, w.
- */
-export const TimeExpressionSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(64)
-  .refine(
-    (v) => /^now(-\d+[smhdw])?$/.test(v) || !Number.isNaN(Date.parse(v)),
-    { message: "Must be 'now', 'now-<n><s|m|h|d|w>' or an ISO timestamp" },
-  );
-
-export const TimeRangeSchema = z.object({
-  from: TimeExpressionSchema,
-  to: TimeExpressionSchema,
-});
-export type TimeRange = z.infer<typeof TimeRangeSchema>;
+// Moved to @checkstack/common (re-exported here for one minor release).
+export {
+  TimeExpressionSchema,
+  TimeRangeSchema,
+  RefreshIntervalSchema,
+  type TimeRange,
+} from "@checkstack/common";
 
 /** Auto-refresh interval in seconds; 0 disables auto-refresh. */
-export const RefreshIntervalSchema = z.number().int().min(0).max(86_400);
 
 // =============================================================================
 // PANELS

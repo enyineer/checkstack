@@ -1,13 +1,13 @@
 import { useState, useEffect } from "react";
 import {
   cn,
+  focusRing,
   usePerformance,
   SearchShortcutHint,
   SEARCH_TRIGGER_LABEL,
 } from "@checkstack/ui";
 import { Search } from "lucide-react";
 import { SearchDialog } from "./SearchDialog";
-import { PALETTE_TRIGGER_SHADOW } from "./paletteChrome";
 
 /**
  * NavbarSearch - Compact command palette trigger for the navbar.
@@ -48,16 +48,12 @@ export const NavbarSearch = () => {
         onClick={() => setSearchOpen(true)}
         className={cn(
           // Base footprint. Hidden below `md` - see the component doc comment.
-          "hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg cursor-pointer",
-          // Quiet premium depth: gradient surface + soft layered shadow
-          "bg-gradient-to-b from-surface-2 to-surface border border-border/70",
-          PALETTE_TRIGGER_SHADOW,
-          // Hover: lift instead of glow (color-only fallback on low power)
-          isLowPower
-            ? "transition-colors hover:bg-surface-inset hover:border-primary/40"
-            : "transition-all duration-200 hover:-translate-y-px hover:bg-surface-2 hover:border-primary/40 hover:shadow-md",
-          // Focus ring
-          "focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-background"
+          "hidden md:flex h-8 w-full items-center gap-2 px-3 rounded-md cursor-pointer",
+          // Porcelain: a flat surface with a 1px border, no elevation.
+          "bg-surface border border-border",
+          !isLowPower && "transition-colors",
+          "hover:bg-inset",
+          focusRing,
         )}
         aria-label="Open search"
       >
