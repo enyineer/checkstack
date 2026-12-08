@@ -90,12 +90,19 @@ describe("toNavItems", () => {
   });
 });
 
+const allReadable = async ({ ids }: { ids: string[] }) => ids;
+
 describe("applyResolvedLabels", () => {
   const system = resourceItem({ type: "catalog.system", id: "s1", label: "Old" });
   const deleted = resourceItem({
     type: "catalog.system",
     id: "gone",
     label: "Gone",
+  });
+  const hidden = resourceItem({
+    type: "catalog.system",
+    id: "private",
+    label: "Secret name",
   });
   const unknownType = resourceItem({ type: "x.thing", id: "t1", label: "Kept" });
   const page: NavItem = {
@@ -105,25 +112,37 @@ describe("applyResolvedLabels", () => {
     label: "Home",
   };
 
-  it("refreshes names, omits deleted resources, keeps pages and unresolvable types", () => {
+  it("refreshes names, omits deleted, unreadable and unresolvable resources, keeps pages", () => {
     const resolved: ResolvedNames = new Map([
-      ["catalog.system", new Map([["s1", "Checkout API"]])],
-      ["x.thing", undefined],
+      [
+        "catalog.system",
+        {
+          readable: new Set(["s1", "gone"]),
+          names: new Map([["s1", "Checkout API"]]),
+        },
+      ],
     ]);
     const result = applyResolvedLabels({
-      items: [system, deleted, unknownType, page],
+      items: [system, deleted, hidden, unknownType, page],
       resolved,
     });
     expect(result.map((i) => [i.key, i.label])).toEqual([
       ["r:catalog.system:s1", "Checkout API"],
-      ["r:x.thing:t1", "Kept"],
       ["p:home", "Home"],
     ]);
+  });
+
+  it("keeps the stored label of a readable item when the resolver failed", () => {
+    const resolved: ResolvedNames = new Map([
+      ["catalog.system", { readable: new Set(["s1"]), names: undefined }],
+    ]);
+    const result = applyResolvedLabels({ items: [system, hidden], resolved });
+    expect(result.map((i) => i.label)).toEqual(["Old"]);
   });
 });
 
 describe("refreshNavItemLabels", () => {
-  it("calls each resolver once per type with every id (batched)", async () => {
+  it("calls each resolver once per type with every readable id (batched)", async () => {
     const resolveNames = mock(async (ids: string[]) =>
       new Map(ids.filter((id) => id !== "gone").map((id) => [id, `name-${id}`])),
     );
@@ -142,13 +161,54 @@ describe("refreshNavItemLabels", () => {
         resourceItem({ type: "x.thing", id: "t", label: "T" }),
       ],
       registry,
+      readableIds: allReadable,
     });
     expect(resolveNames).toHaveBeenCalledTimes(1);
     expect(resolveNames.mock.calls[0][0].toSorted()).toEqual(["a", "b", "gone"]);
-    expect(result.map((i) => i.label)).toEqual(["name-a", "name-b", "T"]);
+    // x.thing has no resolver, so it cannot be access-checked and is hidden.
+    expect(result.map((i) => i.label)).toEqual(["name-a", "name-b"]);
   });
 
-  it("keeps stored labels when a resolver throws", async () => {
+  it("never passes an unreadable id to the resolver or shows its name", async () => {
+    const resolveNames = mock(async (ids: string[]) =>
+      new Map(ids.map((id) => [id, `name-${id}`])),
+    );
+    const registry = {
+      get: (): ResourceResolver => ({ resolveNames, search: async () => [] }),
+    };
+    const result = await refreshNavItemLabels({
+      items: [
+        resourceItem({ type: "catalog.system", id: "ok", label: "OK" }),
+        resourceItem({ type: "catalog.system", id: "revoked", label: "Secret" }),
+      ],
+      registry,
+      readableIds: async ({ ids }) => ids.filter((id) => id !== "revoked"),
+    });
+    expect(resolveNames.mock.calls[0][0]).toEqual(["ok"]);
+    expect(result.map((i) => i.label)).toEqual(["name-ok"]);
+  });
+
+  it("hides every item of a type when the readability check fails", async () => {
+    const onError = mock(() => {});
+    const registry = {
+      get: (): ResourceResolver => ({
+        resolveNames: async (ids) => new Map(ids.map((id) => [id, id])),
+        search: async () => [],
+      }),
+    };
+    const result = await refreshNavItemLabels({
+      items: [resourceItem({ type: "catalog.system", id: "a", label: "A" })],
+      registry,
+      readableIds: async () => {
+        throw new Error("auth down");
+      },
+      onError,
+    });
+    expect(result).toEqual([]);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps stored labels of readable items when a resolver throws", async () => {
     const onError = mock(() => {});
     const registry = {
       get: (): ResourceResolver => ({
@@ -161,6 +221,7 @@ describe("refreshNavItemLabels", () => {
     const result = await refreshNavItemLabels({
       items: [resourceItem({ type: "catalog.system", id: "a", label: "A" })],
       registry,
+      readableIds: allReadable,
       onError,
     });
     expect(result.map((i) => i.label)).toEqual(["A"]);

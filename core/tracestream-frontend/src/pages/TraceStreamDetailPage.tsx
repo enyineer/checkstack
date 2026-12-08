@@ -1,10 +1,8 @@
-import { resolveRoute } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   PageLayout,
   Tabs,
   TabPanel,
-  BackLink,
   QueryErrorState,
   Skeleton,
 } from "@checkstack/ui";
@@ -16,8 +14,8 @@ import {
   Radio,
   Settings,
 } from "lucide-react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
-import { TracestreamApi, tracestreamRoutes } from "@checkstack/tracestream-common";
+import { useParams, useSearchParams } from "react-router";
+import { TracestreamApi } from "@checkstack/tracestream-common";
 import { OverviewTab } from "../components/tabs/OverviewTab";
 import { TracesTab } from "../components/tabs/TracesTab";
 import { ServicesTab } from "../components/tabs/ServicesTab";
@@ -43,7 +41,6 @@ const TAB_ITEMS = [
 export function TraceStreamDetailPage() {
   const { streamId } = useParams<{ streamId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
   const client = usePluginClient(TracestreamApi);
 
   // gcTime:0 so the Settings form's one-shot seeding never races a warm cache
@@ -99,10 +96,6 @@ export function TraceStreamDetailPage() {
       loading={isLoading}
     >
       <div className="space-y-4">
-        <BackLink onClick={() => navigate(resolveRoute(tracestreamRoutes.routes.home))}>
-          Back to streams
-        </BackLink>
-
         {isLoading ? (
           <div className="space-y-3" aria-busy="true">
             <Skeleton variant="card" />

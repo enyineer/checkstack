@@ -1,16 +1,14 @@
-import { resolveRoute } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   PageLayout,
   Tabs,
   TabPanel,
-  BackLink,
   QueryErrorState,
   Skeleton,
 } from "@checkstack/ui";
 import { Gauge, LayoutDashboard, Boxes, Radio, Settings } from "lucide-react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
-import { MetricstreamApi, metricstreamRoutes } from "@checkstack/metricstream-common";
+import { useParams, useSearchParams } from "react-router";
+import { MetricstreamApi } from "@checkstack/metricstream-common";
 import { OverviewTab } from "../components/tabs/OverviewTab";
 import { MetricsTab } from "../components/tabs/MetricsTab";
 import { SourcesTab } from "../components/tabs/SourcesTab";
@@ -33,7 +31,6 @@ const TAB_ITEMS = [
 export function MetricStreamDetailPage() {
   const { streamId } = useParams<{ streamId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
   const client = usePluginClient(MetricstreamApi);
 
   // gcTime:0 so the Settings form's one-shot seeding never races a warm cache
@@ -70,12 +67,6 @@ export function MetricStreamDetailPage() {
       loading={isLoading}
     >
       <div className="space-y-4">
-        {/* onClick + navigate = SPA routing; BackLink's `to` prop renders a
-            raw anchor and would full-page-reload (repo convention). */}
-        <BackLink onClick={() => navigate(resolveRoute(metricstreamRoutes.routes.home))}>
-          Back to streams
-        </BackLink>
-
         {isLoading ? (
           <div className="space-y-3" aria-busy="true">
             <Skeleton variant="card" />

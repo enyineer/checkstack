@@ -2,6 +2,7 @@ import {
   BreadcrumbActionsSlot,
   createFrontendPlugin,
   createSlotExtension,
+  PaletteResultsSlot,
   ShellHeadlessSlot,
   SidebarTopBandSlot,
 } from "@checkstack/frontend-api";
@@ -14,6 +15,7 @@ import {
 import { Compass } from "lucide-react";
 import { StarredRecentBand } from "./components/StarredRecentBand";
 import { StarToggle } from "./components/StarToggle";
+import { RecentPaletteSource } from "./components/RecentPaletteSource";
 import {
   RecentVisitRecorder,
   UserDefaultEnvironmentReporter,
@@ -62,6 +64,10 @@ export const navigationPlugin = createFrontendPlugin({
     createSlotExtension(BreadcrumbActionsSlot, {
       id: "navigation.breadcrumb.star",
       component: StarToggle,
+    }),
+    createSlotExtension(PaletteResultsSlot, {
+      id: "navigation.palette.recent",
+      component: RecentPaletteSource,
     }),
     createSlotExtension(ShellHeadlessSlot, {
       id: "navigation.shell.recent-recorder",

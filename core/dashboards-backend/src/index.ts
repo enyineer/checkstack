@@ -7,7 +7,7 @@ import {
 import { entityExtensionPoint } from "@checkstack/automation-backend";
 import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend";
 import { registerSearchProvider } from "@checkstack/command-backend";
-import { resolveRoute } from "@checkstack/common";
+import { qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
 import {
   dashboardsAccess,
   dashboardsAccessRules,
@@ -86,6 +86,10 @@ export default createBackendPlugin({
 
         // Lets the Teams admin UI render/search dashboard grants by title.
         resourceResolverRegistry.register(dashboardsResourceTypes.dashboard, {
+          readAccessRuleId: qualifyAccessRuleId(
+            pluginMetadata,
+            dashboardsAccess.dashboard.read,
+          ),
           resolveNames: async (ids) => service.resolveNames({ ids }),
           search: async (query, limit) => service.search({ query, limit }),
         });

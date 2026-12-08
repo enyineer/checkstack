@@ -2,10 +2,12 @@ import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
 import { buildHealthCheckAutomationResolvers } from "./automation-options-resolvers";
 import {
   IaLandingStatSlot,
+  NavItemDecoratorSlot,
   createFrontendPlugin,
   createSlotExtension,
 } from "@checkstack/frontend-api";
 import { Activity } from "lucide-react";
+import { NavItemHealthDecorator } from "./components/NavItemHealthDecorator";
 import { HealthCheckLandingStat } from "./components/HealthCheckLandingStat";
 import { SystemHealthCheckAssignment } from "./components/SystemHealthCheckAssignment";
 import { CatalogBrowseHealthCheckDataFiller } from "./components/CatalogBrowseHealthCheckDataFiller";
@@ -181,6 +183,12 @@ export default createFrontendPlugin({
       id: "healthcheck.landing.failing-count",
       component: HealthCheckLandingStat,
       metadata: { routeIds: [healthcheckRoutes.routes.config.id] },
+    }),
+    // Status glyph before a starred / recent system in the sidebar.
+    createSlotExtension(NavItemDecoratorSlot, {
+      id: "healthcheck.nav-item.system-health",
+      component: NavItemHealthDecorator,
+      metadata: { resourceType: catalogResourceTypes.system },
     }),
     // System dashboard data sources (dashboards plugin slot).
     healthMetricsDataSource,

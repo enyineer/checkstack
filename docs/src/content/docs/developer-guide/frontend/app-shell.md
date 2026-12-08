@@ -7,10 +7,10 @@ The app shell is the chrome around every `chrome: "app"` page: the sidebar, the 
 
 ## Layout
 
-- **Sidebar.** Starred and Recent at the top (`SidebarTopBandSlot`), then the six level-1 entries from `IA_LEVEL1`, then Settings at the bottom. The active root lists its children. Below 1280px it collapses to an 88px rail where each item shows its icon above its label, with a flyout for the children; `[` toggles the mode and the choice is kept per browser. The mobile drawer reuses the docked list. Level-1 entries carry live badges from `IaBadgeSlot`.
+- **Sidebar.** Starred and Recent at the top (`SidebarTopBandSlot`), then the six level-1 entries from `IA_LEVEL1`, then Settings at the bottom. The active root lists its children. Below 1280px it collapses to an 88px rail where each item shows its icon above its label, with a flyout for the children; `[` toggles the mode and the choice is kept per browser. The mobile drawer reuses the docked list. Level-1 entries carry live badges from `IaBadgeSlot`. Starred rows can be reordered with a drag handle (pointer or keyboard: focus the handle, press Space, move with the arrow keys, press Space to drop); rows jump instead of sliding when the user prefers reduced motion.
 - **Top bar.** The same on every app page: search (`TopBarSearchSlot`), the freshness marker, the environment picker (`TopBarScopeSlot`), the time range (only where the route uses it), one toggle per right-hand panel, then notifications and the account menu (`TopBarActionsSlot`).
 - **Breadcrumb row.** Built from the IA tree, never from history. A link that crosses areas can carry a "Back to" origin in history state. `BreadcrumbActionsSlot` adds actions at the end of the row (the star toggle).
-- **Right panel.** `ShellRightPanelSlot` panels (the Assistant) open in a column beside the page; the open panel is kept in the URL as `?panel=<id>`.
+- **Right panel.** `ShellRightPanelSlot` panels (the Assistant) open in a column beside the page from `md` up and as a sheet over the page on narrow screens; the open panel is kept in the URL as `?panel=<id>`. A panel that declares `accessRule` in its metadata gets its toggle, shortcut and body only for users who hold the rule (checked through the `AccessApi`).
 - **Landing pages.** `/monitors`, `/explore` and `/settings` are shell pages that list the child pages the user can open, with counts from `IaLandingStatSlot` where a plugin contributes a cheap one.
 
 ## Shell slots
@@ -21,12 +21,13 @@ The app shell is the chrome around every `chrome: "app"` page: the sidebar, the 
 | `TopBarSearchSlot` | none | The command palette trigger. |
 | `TopBarScopeSlot` | metadata `{ kind: "environment" }` | Global scope controls a domain plugin owns (catalog's environment picker). |
 | `TopBarActionsSlot` | metadata `{ position: "notifications" \| "account", priority? }` | The bell and the account menu. |
-| `ShellRightPanelSlot` | context `{ onClose }`, metadata `{ id, label, shortcut? }` | Page-aware right-hand panels. |
+| `ShellRightPanelSlot` | context `{ onClose }`, metadata `{ id, label, shortcut?, accessRule? }` | Page-aware right-hand panels. |
+| `PaletteResultsSlot` | context `{ query, onResults }` | Headless client-side sources of command palette rows (the navigation plugin's Recent items). Rows lead while the query is empty. |
 | `SidebarTopBandSlot` | context `{ mode, onNavigate? }` | The band above the level-1 entries. |
 | `IaBadgeSlot` | context `{ mode }`, metadata `{ node }` | A live badge on a level-1 entry. The triage plugin fills it for Home (unacknowledged systems in the user's scope). |
 | `AppStatusSlot` | context `{ reportStatus }` | Headless: report the worst status the user can see; drives the live favicon. The triage plugin reports `getIssueCount().worstStatus`. |
 | `HomeViewSlot` | context `{ viewSwitch }`, metadata `{ id, title, order? }` | A view of Home (`/`), switchable with `?view=<id>`. See [extension points](/checkstack/developer-guide/frontend/extension-points/). |
-| `NavItemDecoratorSlot` | context `{ resourceType, resourceId }`, metadata `{ resourceType }` | A status glyph before a Starred / Recent resource. |
+| `NavItemDecoratorSlot` | context `{ resourceType, resourceId, siblingIds }`, metadata `{ resourceType }` | A status glyph before a Starred / Recent resource. `siblingIds` lists every item of that type in the band, so a decorator issues one shared bulk read instead of one per row. The health-check plugin fills it for `catalog.system`. |
 | `BreadcrumbActionsSlot` | none | Small actions at the end of the breadcrumb row. |
 | `IaLandingStatSlot` | context `{ routeId }`, metadata `{ routeIds }` | A count on a landing page card. |
 
@@ -90,4 +91,4 @@ On a route with `kiosk: true` (and on Home), `?kiosk` renders the page without s
 
 ## Starred and Recent
 
-The navigation plugin (`navigation-common`, `-backend`, `-frontend`) stores each user's starred items, recent visits and default environment. The frontend records a visit when a route that declares `recent` settles, renders the sidebar band and adds the star toggle to the breadcrumb row. Domain plugins decorate resource items through `NavItemDecoratorSlot`. See the AI guidance `navigation.starring` for the agent side. It also owns the opt-in findability telemetry: a headless recorder that listens to the generic findability event bus only while an admin has turned it on (see [Findability events](/checkstack/developer-guide/frontend/findability-events/)).
+The navigation plugin (`navigation-common`, `-backend`, `-frontend`) stores each user's starred items, recent visits and default environment. The frontend records a visit when a route that declares `recent` settles, renders the sidebar band and adds the star toggle to the breadcrumb row. Domain plugins decorate resource items through `NavItemDecoratorSlot`. The palette lists Recent items through `PaletteResultsSlot`. Resource items are shown only while the user can still read them: `listStarred` and `listRecent` check read access per resource type against the owning plugin's `ResourceResolver` (which must set `readAccessRuleId`) and omit anything unreadable, deleted or of a type with no resolver, so a revoked grant never keeps leaking a stored name. See the AI guidance `navigation.starring` for the agent side. It also owns the opt-in findability telemetry: a headless recorder that listens to the generic findability event bus only while an admin has turned it on (see [Findability events](/checkstack/developer-guide/frontend/findability-events/)).

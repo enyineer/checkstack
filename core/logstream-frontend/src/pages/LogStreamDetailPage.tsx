@@ -1,10 +1,8 @@
-import { resolveRoute } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   PageLayout,
   Tabs,
   TabPanel,
-  BackLink,
   QueryErrorState,
   Skeleton,
 } from "@checkstack/ui";
@@ -16,8 +14,8 @@ import {
   Radio,
   Settings,
 } from "lucide-react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
-import { LogstreamApi, type ImportantEvent, logstreamRoutes } from "@checkstack/logstream-common";
+import { useParams, useSearchParams } from "react-router";
+import { LogstreamApi, type ImportantEvent } from "@checkstack/logstream-common";
 import { EXPLORE_PARAMS, EXPLORE_TAB_VALUE } from "../lib/explore-link";
 import { OverviewTab } from "../components/tabs/OverviewTab";
 import { ExploreTab } from "../components/tabs/ExploreTab";
@@ -45,7 +43,6 @@ const TAB_ITEMS = [
 export function LogStreamDetailPage() {
   const { streamId } = useParams<{ streamId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
   const client = usePluginClient(LogstreamApi);
 
   // gcTime:0 so the Settings form's one-shot seeding never races a warm cache
@@ -125,13 +122,6 @@ export function LogStreamDetailPage() {
       loading={isLoading}
     >
       <div className="space-y-4">
-        {/* onClick + navigate = SPA routing; BackLink's `to` prop renders a
-            raw anchor and would full-page-reload (repo convention: see the
-            healthcheck history pages). */}
-        <BackLink onClick={() => navigate(resolveRoute(logstreamRoutes.routes.home))}>
-          Back to streams
-        </BackLink>
-
         {isLoading ? (
           <div className="space-y-3" aria-busy="true">
             <Skeleton variant="card" />

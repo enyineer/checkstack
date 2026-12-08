@@ -54,7 +54,11 @@ import { createRouter } from "./router";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { registerSearchProvider } from "@checkstack/command-backend";
-import { resolveRoute, type InferClient } from "@checkstack/common";
+import {
+  qualifyAccessRuleId,
+  resolveRoute,
+  type InferClient,
+} from "@checkstack/common";
 import { createMaintenanceCache } from "./cache";
 import {
   createMaintenanceActions,
@@ -219,6 +223,10 @@ export default createBackendPlugin({
         // Resolve/search maintenances by title for cross-plugin grant display
         // (e.g. Teams admin UI rendering maintenance.maintenance:<id> grants).
         resourceResolverRegistry.register("maintenance.maintenance", {
+          readAccessRuleId: qualifyAccessRuleId(
+            pluginMetadata,
+            maintenanceAccess.maintenance.read,
+          ),
           resolveNames: async (ids) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb

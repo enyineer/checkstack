@@ -1,10 +1,9 @@
 import React from "react";
 import { describeRunSubject, describeStepPath } from "./run-labels";
 import { useRunNames } from "./use-run-names";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import {
   CheckCircle2,
-  ChevronLeft,
   CircleDot,
   XCircle,
   Clock,
@@ -21,7 +20,6 @@ import {
 import {
   AutomationApi,
   automationAccess,
-  automationRoutes,
 } from "@checkstack/automation-common";
 import type { StepStatus, RunStatus } from "@checkstack/automation-common";
 import {
@@ -41,7 +39,6 @@ import {
   AlertDescription,
   cn,
 } from "@checkstack/ui";
-import { resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
 import { RunStatusPill } from "./run-status-pill";
 import { formatDuration } from "./run-duration";
@@ -183,14 +180,6 @@ const RunDetailContent: React.FC = () => {
               Live
             </span>
           )}
-          <Link
-            to={resolveRoute(automationRoutes.routes.runs, { automationId })}
-          >
-            <Button variant="outline" size="sm">
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              All runs
-            </Button>
-          </Link>
           {cancelMutation.allowed &&
             query.data &&
             (query.data.run.status === "running" ||

@@ -17,6 +17,7 @@ import {
 import { extractErrorMessage } from "@checkstack/common";
 import type { NavigationStore } from "./store";
 import { refreshNavItemLabels, toNavItems } from "./items";
+import { createReadableIds } from "./read-access";
 import type { FindabilityService } from "./findability/service";
 
 /**
@@ -47,10 +48,22 @@ export const createNavigationRouter = ({
   const sessionUserId = (context: RpcContext): string =>
     (context.user as RealUser).id;
 
-  const refresh = (items: NavItem[]) =>
+  // Resource items are shown only while the caller can still read them, so a
+  // revoked grant never keeps leaking the stored name.
+  const refresh = ({
+    items,
+    context,
+  }: {
+    items: NavItem[];
+    context: RpcContext;
+  }) =>
     refreshNavItemLabels({
       items,
       registry: resourceResolvers,
+      readableIds: createReadableIds({
+        auth: context.auth,
+        user: context.user,
+      }),
       onError: ({ resourceType, error }) =>
         logger.warn(
           `Failed to resolve names for ${resourceType}; keeping stored labels: ${extractErrorMessage(error)}`,
@@ -63,7 +76,7 @@ export const createNavigationRouter = ({
         userId: sessionUserId(context),
         kind: "star",
       });
-      return refresh(toNavItems({ rows, kind: "star" }));
+      return refresh({ items: toNavItems({ rows, kind: "star" }), context });
     }),
 
     star: os.star.handler(async ({ input, context }) => {
@@ -105,7 +118,10 @@ export const createNavigationRouter = ({
         userId: sessionUserId(context),
         kind: "recent",
       });
-      const items = await refresh(toNavItems({ rows, kind: "recent" }));
+      const items = await refresh({
+        items: toNavItems({ rows, kind: "recent" }),
+        context,
+      });
       return items.slice(0, RECENT_LIMIT);
     }),
 

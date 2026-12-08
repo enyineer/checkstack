@@ -5,7 +5,7 @@
  * Uses the provider's connectionSchema with DynamicForm for the configuration UI.
  */
 import { useState } from "react";
-import { useParams, useNavigate } from "react-router";
+import { useParams } from "react-router";
 import {
   Plus,
   Settings2,
@@ -34,7 +34,6 @@ import {
   Label,
   useToast,
   ConfirmationModal,
-  BackLink,
   toastError,
   Spinner,
   deriveServerFieldErrors,
@@ -45,17 +44,14 @@ import {
   type LucideIconName,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
 import {
   IntegrationApi,
-  integrationRoutes,
   type ProviderConnectionRedacted,
 } from "@checkstack/integration-common";
 import { presentConnectionStatus } from "../components/connectionStatus.logic";
 
 export const ProviderConnectionsPage = () => {
   const { providerId } = useParams<{ providerId: string }>();
-  const navigate = useNavigate();
 
   const client = usePluginClient(IntegrationApi);
   const toast = useToast();
@@ -358,9 +354,6 @@ export const ProviderConnectionsPage = () => {
       loading={loading}
       actions={
         <div className="flex items-center gap-2">
-          <BackLink onClick={() => navigate(resolveRoute(integrationRoutes.routes.list))}>
-            Back to Integrations
-          </BackLink>
           <Button onClick={openCreateDialog}>
             <Plus className="h-4 w-4 mr-2" />
             New Connection

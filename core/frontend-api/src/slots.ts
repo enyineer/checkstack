@@ -1,5 +1,5 @@
 import type React from "react";
-import type { IaNodeId, StatusKind } from "@checkstack/common";
+import type { AccessRule, IaNodeId, StatusKind } from "@checkstack/common";
 
 /**
  * A type-safe slot definition that can be exported from plugin common packages.
@@ -178,6 +178,12 @@ export interface ShellRightPanelMetadata {
   label: string;
   /** Keyboard shortcut, e.g. `"mod+j"` (mod = Cmd on macOS, Ctrl elsewhere). */
   shortcut?: string;
+  /**
+   * Access rule the panel needs. The shell shows the toggle, registers the
+   * shortcut and mounts the panel only for users who hold it (through the
+   * AccessApi), so nobody gets a button that opens a "no access" screen.
+   */
+  accessRule?: AccessRule;
 }
 
 /** Context of a {@link ShellRightPanelSlot} extension. */
@@ -239,6 +245,13 @@ export const IaBadgeSlot = createSlot<IaBadgeContext, IaBadgeMetadata>(
 export interface NavItemDecoratorContext {
   resourceType: string;
   resourceId: string;
+  /**
+   * Ids of EVERY Starred / Recent item of this resource type, sorted and
+   * referentially stable between renders. A decorator that needs data per
+   * resource issues ONE bulk read keyed on this list: every row then shares
+   * the same query (deduped) instead of fetching row by row.
+   */
+  siblingIds: readonly string[];
 }
 
 /** Metadata of a {@link NavItemDecoratorSlot} extension. */
@@ -256,6 +269,47 @@ export const NavItemDecoratorSlot = createSlot<
   NavItemDecoratorContext,
   NavItemDecoratorMetadata
 >("core.shell.nav-item.decorator");
+
+/**
+ * One row a plugin adds to the command palette. Structurally a subset of
+ * `SearchResult` (`@checkstack/command-common`), which frontend-api cannot
+ * import.
+ */
+export interface PaletteSlotResult {
+  id: string;
+  type: "entity" | "command" | "setting";
+  title: string;
+  subtitle?: string;
+  iconName?: string;
+  category: string;
+  /** Route the palette navigates to when the row is chosen. */
+  route: string;
+}
+
+/** Context of a {@link PaletteResultsSlot} extension. */
+export interface PaletteResultsContext {
+  /** The text typed into the palette (empty right after opening). */
+  query: string;
+  /**
+   * Report the rows this source contributes for the current query (call it
+   * again whenever they change; an empty list clears them). `sourceId` keeps
+   * one source from overwriting another.
+   */
+  onResults: (props: {
+    sourceId: string;
+    results: PaletteSlotResult[];
+  }) => void;
+}
+
+/**
+ * Headless sources of command palette rows that live on the client (the
+ * navigation plugin's Recent items). Mounted only while the palette is open.
+ * Rows from a source come first while the query is empty and after the page
+ * results once the user types.
+ */
+export const PaletteResultsSlot = createSlot<PaletteResultsContext>(
+  "core.shell.palette.results",
+);
 
 /**
  * Small actions at the end of the shell's breadcrumb row (the navigation

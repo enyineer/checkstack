@@ -59,7 +59,11 @@ import {
   createTriageSystemDirectory,
 } from "./triage-scope";
 import { authHooks } from "@checkstack/auth-backend";
-import { type InferClient, extractErrorMessage } from "@checkstack/common";
+import {
+  qualifyAccessRuleId,
+  type InferClient,
+  extractErrorMessage,
+} from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { searchCatalogSystems } from "./system-search";
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
@@ -476,6 +480,10 @@ export default createBackendPlugin({
         // render grants by name and power the grant picker without depending on
         // catalog.
         resourceResolverRegistry.register("catalog.system", {
+          readAccessRuleId: qualifyAccessRuleId(
+            pluginMetadata,
+            catalogAccess.system.read,
+          ),
           resolveNames: async (ids) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb

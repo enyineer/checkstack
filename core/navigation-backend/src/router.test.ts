@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
 import {
   createMockRpcContext,
@@ -39,6 +39,7 @@ function setup({
     now: () => new Date(Date.UTC(2026, 0, 1) + tick++ * 1000),
   });
   const systemResolver: ResourceResolver = {
+    readAccessRuleId: "catalog.system.read",
     resolveNames: async (ids) =>
       new Map(
         ids.flatMap((id) => {
@@ -217,11 +218,50 @@ describe("navigation router: resource labels", () => {
     expect(memory.rows.length).toBe(3);
   });
 
-  it("keeps stored labels for resource types without a resolver", async () => {
+  it("hides resource types without a resolver (access cannot be checked)", async () => {
     const { router } = setup();
     await call(router.recordVisit, { target: system("s1"), label: "Stored" }, as(userA));
+    await call(router.recordVisit, { target: page("home"), label: "Home" }, as(userA));
     const recent = await call(router.listRecent, undefined, as(userA));
-    expect(recent.map((i) => i.label)).toEqual(["Stored"]);
+    expect(recent.map((i) => i.label)).toEqual(["Home"]);
+  });
+
+  it("never shows a resource the user can no longer read", async () => {
+    const { router } = setup({
+      names: new Map([
+        ["s1", "Checkout API"],
+        ["secret", "Secret system"],
+      ]),
+    });
+    await call(router.star, { target: system("s1"), label: "Checkout API" }, as(userA));
+    await call(router.star, { target: system("secret"), label: "Secret system" }, as(userA));
+    await call(router.recordVisit, { target: system("secret"), label: "Secret system" }, as(userA));
+
+    const context = createMockRpcContext({ user: userA });
+    (context.auth.listAccessibleObjectIds as unknown as ReturnType<typeof mock>).mockImplementation(
+      async (params: { objectIds: string[] }) =>
+        params.objectIds.filter((id) => id !== "secret"),
+    );
+    const starred = await call(router.listStarred, undefined, { context });
+    const recent = await call(router.listRecent, undefined, { context });
+    expect(starred.map((i) => i.label)).toEqual(["Checkout API"]);
+    expect(recent).toEqual([]);
+  });
+
+  it("asks the auth service for READ on the resolver's rule, honoring a global grant", async () => {
+    const { router } = setup({ names: new Map([["s1", "Checkout API"]]) });
+    await call(router.star, { target: system("s1"), label: "x" }, as(userA));
+    const withRule: RealUser = { ...userA, accessRules: ["catalog.system.read"] };
+    const context = createMockRpcContext({ user: withRule });
+    await call(router.listStarred, undefined, { context });
+    expect(context.auth.listAccessibleObjectIds).toHaveBeenCalledWith({
+      userId: "user-a",
+      userType: "user",
+      objectType: "catalog.system",
+      objectIds: ["s1"],
+      action: "read",
+      hasGlobalAccess: true,
+    });
   });
 
   it("skips rows with a malformed stored target", async () => {
