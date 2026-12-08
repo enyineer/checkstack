@@ -27,14 +27,13 @@ import {
   useToast,
   toastError,
   formatDateTime,
-  cn,
+  StatusBadge,
   // Brand marks were removed from lucide v1; use the vendored ones.
   GithubIcon as Github,
   GitlabIcon,
 } from "@checkstack/ui";
 import { Plus, RefreshCw, Trash2, Pencil } from "lucide-react";
 import { ProviderEditor } from "./ProviderEditor";
-import { toneStyles } from "./statusTone";
 import { classifySyncHealth } from "./providerSyncHealth.logic";
 
 const formatInterval = (seconds: number) => {
@@ -204,20 +203,9 @@ export const ProviderList = () => {
       </RowActions>
     ) : null;
 
-  // Sync-health pill, shared by the desktop cell and the mobile card.
+  // Sync-health badge, shared by the desktop cell and the mobile card.
   const renderSyncHealth = ({ health }: ProviderRow): ReactNode => (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-        toneStyles[health.tone].pill,
-      )}
-    >
-      <span
-        className={cn("size-1.5 rounded-full", toneStyles[health.tone].dot)}
-        aria-hidden
-      />
-      {health.label}
-    </span>
+    <StatusBadge status={health.status} label={health.label} />
   );
 
   const columns: DataTableColumn<ProviderRow>[] = [
