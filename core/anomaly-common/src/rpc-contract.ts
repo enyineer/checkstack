@@ -93,6 +93,71 @@ const VersionedPartialAnomalySettingsSchema = z.object({
   originalVersion: z.number().optional(),
 });
 
+/**
+ * One page of the anomaly feed (the Anomalies page "Detected" tab). Rows are
+ * ordered newest first by `startedAt`, ties broken by id; `nextCursor` is an
+ * opaque token for the following page (null on the last page).
+ */
+export const AnomalyPageSchema = z.object({
+  items: z.array(AnomalyDtoSchema),
+  nextCursor: z.string().nullable(),
+});
+export type AnomalyPage = z.infer<typeof AnomalyPageSchema>;
+
+/** Input of {@link anomalyContract.listAnomaliesPage}. */
+export const ListAnomaliesPageInputSchema = z.object({
+  /** Only anomalies of these systems (catalog system ids). Omit for all. */
+  systemIds: z.array(z.string()).max(200).optional(),
+  configurationId: z.string().optional(),
+  /** Same tristate as `getAnomalies`: omit = all, null = env-less slice only. */
+  environmentId: z.string().nullish(),
+  /** Only these states. Omit for every state. */
+  states: z.array(AnomalyStateSchema).optional(),
+  kind: AnomalyKindSchema.optional(),
+  /** "active" (default) hides suppressed rows, "suppressed" lists only them, "all" ignores the flag. */
+  suppression: z.enum(["active", "suppressed", "all"]).optional(),
+  /** Only anomalies that started at or after this time. */
+  from: z.coerce.date().optional(),
+  /** Only anomalies that started at or before this time. */
+  to: z.coerce.date().optional(),
+  /** `nextCursor` of the previous page. */
+  cursor: z.string().optional(),
+  limit: z.number().int().min(1).max(200).optional().default(50),
+});
+export type ListAnomaliesPageInput = z.infer<typeof ListAnomaliesPageInputSchema>;
+
+/**
+ * Anomaly detection settings of one health check, as listed on the Anomalies
+ * page "Rules" tab: whether it has its own (template) settings, a one-line
+ * summary of them, its per-system exceptions and how many anomalies are open.
+ */
+export const AnomalyRuleSchema = z.object({
+  configurationId: z.string(),
+  /** True when the check has stored settings; false = the built-in defaults. */
+  hasTemplate: z.boolean(),
+  enabled: z.boolean(),
+  /** Short readable summary, e.g. "Enabled, 7d baseline, notifications on". */
+  settingsSummary: z.string(),
+  /** Systems with a per-system override, and how many settings each overrides. */
+  exceptions: z.array(
+    z.object({ systemId: z.string(), overriddenSettings: z.number().int() }),
+  ),
+  /** Open (suspicious or confirmed, not suppressed) anomalies of this check. */
+  activeAnomalyCount: z.number().int(),
+});
+export type AnomalyRule = z.infer<typeof AnomalyRuleSchema>;
+
+/** Counts for the Anomalies page tabs and the Monitors landing card. */
+export const AnomalyCountsSchema = z.object({
+  /** Confirmed anomalies that are not suppressed. */
+  active: z.number().int(),
+  /** Suspicious rows that are not suppressed (not yet confirmed). */
+  suspicious: z.number().int(),
+  /** Suppressed rows that have not recovered. */
+  suppressed: z.number().int(),
+});
+export type AnomalyCounts = z.infer<typeof AnomalyCountsSchema>;
+
 export const anomalyContract = {
   getAnomalies: proc({
     ai: {
@@ -128,6 +193,65 @@ export const anomalyContract = {
       limit: z.number().optional().default(50),
     }))
     .output(z.array(AnomalyDtoSchema)),
+
+  listAnomaliesPage: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Page through detected anomalies (spikes and drift), newest first, with filters for systems, environment, states, kind, suppression and a start-time window. Pass the returned nextCursor to get the next page. System ids come from {{tool:catalog.listSystems}}; for a quick unpaged look use {{tool:anomaly.list}}.",
+    },
+    operationType: "query",
+    userType: "public",
+    access: [anomalyAccess.feed.read],
+    // The anomaly feed is not team-scoped (no grants are ever written for
+    // `anomaly.anomaly_feed`; its read rule is a default one). Same exposure as
+    // `getAnomalies` (anomaly.list), which pre-dates this page read.
+    instanceAccess: { global: true },
+  })
+    .input(ListAnomaliesPageInputSchema)
+    .output(AnomalyPageSchema),
+
+  getAnomalyCounts: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Count open anomalies: confirmed and active, suspicious, and suppressed. Optionally only for some systems (ids from {{tool:catalog.listSystems}}). Use it to answer how many anomalies are open without listing them.",
+    },
+    operationType: "query",
+    userType: "public",
+    access: [anomalyAccess.feed.read],
+    // Not team-scoped, like `getAnomalies` (see listAnomaliesPage).
+    instanceAccess: { global: true },
+  })
+    .input(
+      z
+        .object({ systemIds: z.array(z.string()).max(200).optional() })
+        .optional(),
+    )
+    .output(AnomalyCountsSchema),
+
+  listAnomalyRules: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List which health checks have anomaly detection settings, with a short settings summary, the systems that override them (exceptions) and how many anomalies are open per check, keyed by health check configuration id. Read a check's full settings with {{tool:anomaly.getAnomalyConfig}} and change them with {{tool:anomaly.updateAnomalyConfig}}.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [anomalyAccess.feed.read],
+    // Keyed by health check configuration: a rule is only listed when the
+    // caller may READ that health check (global rule or a team grant), the
+    // same parent the per-check `getAnomalyConfig` authorizes on.
+    instanceAccess: {
+      parentScope: {
+        resourceType: healthCheckResourceTypes.configuration,
+        action: "read",
+        recordKey: "rules",
+      },
+    },
+  })
+    .input(z.object({}).optional())
+    .output(z.object({ rules: z.record(z.string(), AnomalyRuleSchema) })),
 
   getAnomalyBaselines: proc({
     ai: {

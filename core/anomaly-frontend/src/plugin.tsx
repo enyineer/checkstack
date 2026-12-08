@@ -1,6 +1,10 @@
 import { lazy, Suspense } from "react";
 import { definePluginMetadata } from "@checkstack/common";
-import { FrontendPlugin, createSlotExtension } from "@checkstack/frontend-api";
+import {
+  FrontendPlugin,
+  IaLandingStatSlot,
+  createSlotExtension,
+} from "@checkstack/frontend-api";
 import {
   AssignmentIDENodeSlot,
   AssignmentIDEPanelSlot,
@@ -16,13 +20,18 @@ import {
   CatalogBrowseDataBoundarySlot,
 } from "@checkstack/catalog-common";
 import { registerSubscriptionSubControls } from "@checkstack/notification-frontend";
-import { anomalySystemSubscription } from "@checkstack/anomaly-common";
+import {
+  anomalyAccess,
+  anomalyRoutes,
+  anomalySystemSubscription,
+} from "@checkstack/anomaly-common";
 import { SystemAnomalyBadge } from "./components/SystemAnomalyBadge";
 import { CatalogBrowseAnomalyDataFiller } from "./components/CatalogBrowseAnomalyDataFiller";
 import { SystemAnomalyWidget } from "./components/SystemAnomalyWidget";
 import { AnomalyFieldMuteList } from "./components/AnomalyFieldMuteList";
 import { IDETreeNode } from "@checkstack/ui";
-import { Activity } from "lucide-react";
+import { Activity, ScanSearch } from "lucide-react";
+import { AnomalyLandingStat } from "./components/AnomalyLandingStat";
 
 // Heavy IDE panels — lazy-loaded so they stay out of the initial bundle and
 // load only when their IDE node is actually selected (the eager guards below
@@ -44,7 +53,25 @@ const pluginMetadata = definePluginMetadata({
 
 export const plugin: FrontendPlugin = {
   metadata: pluginMetadata,
+  routes: [
+    {
+      route: anomalyRoutes.routes.index,
+      load: () =>
+        import("./pages/AnomaliesPage").then((m) => ({
+          default: m.AnomaliesPage,
+        })),
+      // The feed read is a default rule (not team-scoped); the Rules tab is
+      // additionally gated per health check by its own procedure.
+      accessRule: anomalyAccess.feed.read,
+      nav: { icon: ScanSearch },
+    },
+  ],
   extensions: [
+    createSlotExtension(IaLandingStatSlot, {
+      id: "anomaly.landing.open-count",
+      component: AnomalyLandingStat,
+      metadata: { routeIds: [anomalyRoutes.routes.index.id] },
+    }),
     createSlotExtension(SystemStateBadgesSlot, {
       id: "anomaly.system-badge",
       component: SystemAnomalyBadge,

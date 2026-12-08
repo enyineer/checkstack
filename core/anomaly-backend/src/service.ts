@@ -1,4 +1,17 @@
-import { eq, and, desc, inArray, isNull, isNotNull, or } from "drizzle-orm";
+import {
+  eq,
+  and,
+  desc,
+  inArray,
+  isNull,
+  isNotNull,
+  or,
+  gte,
+  lte,
+  ne,
+  sql,
+  count,
+} from "drizzle-orm";
 import type { SafeDatabase, ScopedQueryRunner } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import {
@@ -8,9 +21,33 @@ import {
 } from "./config";
 import type { VersionedRecord } from "@checkstack/backend-api";
 import type {
+  AnomalyCounts,
+  AnomalyDto,
+  AnomalyPage,
+  AnomalyRule,
   AnomalySettings,
+  ListAnomaliesPageInput,
   PartialAnomalySettings,
 } from "@checkstack/anomaly-common";
+import {
+  buildAnomalyRules,
+  decodeAnomalyCursor,
+  encodeAnomalyCursor,
+  foldAnomalyCounts,
+} from "./rules.logic";
+
+type AnomalyRow = typeof schema.anomalies.$inferSelect;
+
+/** Project a stored anomaly row to its DTO (ISO timestamps). */
+function toAnomalyDto(row: AnomalyRow): AnomalyDto {
+  return {
+    ...row,
+    startedAt: row.startedAt.toISOString(),
+    confirmedAt: row.confirmedAt?.toISOString() ?? null,
+    recoveredAt: row.recoveredAt?.toISOString() ?? null,
+    suppressedAt: row.suppressedAt?.toISOString() ?? null,
+  };
+}
 
 /**
  * Composite map key for an assignment's (systemId, configurationId) pair.
@@ -100,6 +137,161 @@ export class AnomalyService {
 
       suppressedAt: r.suppressedAt?.toISOString() ?? null,
     }));
+  }
+
+  /**
+   * One keyset page of the anomaly feed, newest first (`started_at DESC, id
+   * DESC`, served by `anomalies_started_id_idx`). The cursor carries the last
+   * row's `started_at` as Postgres prints it, so microsecond timestamps never
+   * skip or repeat rows at a page boundary.
+   */
+  async listAnomaliesPage(
+    params: Omit<ListAnomaliesPageInput, "limit"> & { limit?: number },
+  ): Promise<AnomalyPage> {
+    const limit = params.limit ?? 50;
+    const conditions = [];
+    if (params.systemIds !== undefined) {
+      if (params.systemIds.length === 0) return { items: [], nextCursor: null };
+      conditions.push(inArray(schema.anomalies.systemId, params.systemIds));
+    }
+    if (params.configurationId) {
+      conditions.push(
+        eq(schema.anomalies.configurationId, params.configurationId),
+      );
+    }
+    if (params.environmentId !== undefined) {
+      conditions.push(
+        params.environmentId === null
+          ? isNull(schema.anomalies.environmentId)
+          : eq(schema.anomalies.environmentId, params.environmentId),
+      );
+    }
+    if (params.states !== undefined && params.states.length > 0) {
+      conditions.push(inArray(schema.anomalies.state, params.states));
+    }
+    if (params.kind) {
+      conditions.push(eq(schema.anomalies.kind, params.kind));
+    }
+    const suppression = params.suppression ?? "active";
+    if (suppression === "active") {
+      conditions.push(isNull(schema.anomalies.suppressedAt));
+    } else if (suppression === "suppressed") {
+      conditions.push(isNotNull(schema.anomalies.suppressedAt));
+    }
+    if (params.from) conditions.push(gte(schema.anomalies.startedAt, params.from));
+    if (params.to) conditions.push(lte(schema.anomalies.startedAt, params.to));
+    const cursor = params.cursor ? decodeAnomalyCursor(params.cursor) : undefined;
+    if (cursor) {
+      conditions.push(
+        sql`(${schema.anomalies.startedAt}, ${schema.anomalies.id}) < (${cursor.startedAt}::timestamp, ${cursor.id}::uuid)`,
+      );
+    }
+
+    const rows = await this.db
+      .select({
+        row: schema.anomalies,
+        startedAtText: sql<string>`${schema.anomalies.startedAt}::text`,
+      })
+      .from(schema.anomalies)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(schema.anomalies.startedAt), desc(schema.anomalies.id))
+      .limit(limit + 1);
+
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      items: page.map(({ row }) => toAnomalyDto(row)),
+      nextCursor:
+        rows.length > limit && last
+          ? encodeAnomalyCursor({ startedAt: last.startedAtText, id: last.row.id })
+          : null,
+    };
+  }
+
+  /**
+   * Open-anomaly counts (active, suspicious, suppressed), optionally for some
+   * systems. One grouped read; recovered rows are excluded in SQL.
+   */
+  async getAnomalyCounts({
+    systemIds,
+  }: {
+    systemIds?: string[];
+  }): Promise<AnomalyCounts> {
+    if (systemIds !== undefined && systemIds.length === 0) {
+      return { active: 0, suspicious: 0, suppressed: 0 };
+    }
+    const suppressed = sql<boolean>`${schema.anomalies.suppressedAt} IS NOT NULL`;
+    const conditions = [ne(schema.anomalies.state, "recovered")];
+    if (systemIds !== undefined) {
+      conditions.push(inArray(schema.anomalies.systemId, systemIds));
+    }
+    const rows = await this.db
+      .select({
+        state: schema.anomalies.state,
+        suppressed,
+        count: count(),
+      })
+      .from(schema.anomalies)
+      .where(and(...conditions))
+      .groupBy(schema.anomalies.state, suppressed);
+    return foldAnomalyCounts({
+      rows: rows.map((row) => ({
+        state: row.state,
+        suppressed: Boolean(row.suppressed),
+        count: Number(row.count),
+      })),
+    });
+  }
+
+  /**
+   * The anomaly rules of every health check that has stored settings, a
+   * per-system exception or an open anomaly, keyed by configuration id. Three
+   * set-based reads (no per-check queries).
+   */
+  async listAnomalyRules(): Promise<Record<string, AnomalyRule>> {
+    const [templateRows, assignmentRows, activeRows] = await Promise.all([
+      this.db.select().from(schema.anomalyConfigurations),
+      this.db.select().from(schema.anomalyAssignments),
+      this.db
+        .select({
+          configurationId: schema.anomalies.configurationId,
+          count: count(),
+        })
+        .from(schema.anomalies)
+        .where(
+          and(
+            inArray(schema.anomalies.state, ["anomaly", "suspicious"]),
+            isNull(schema.anomalies.suppressedAt),
+          ),
+        )
+        .groupBy(schema.anomalies.configurationId),
+    ]);
+    const templates = await Promise.all(
+      templateRows.map(async (row) => ({
+        configurationId: row.configurationId,
+        settings: (
+          await anomalySettingsConfig.parseRecord(toVersionedRecord(row.config))
+        ).data,
+      })),
+    );
+    const assignments = await Promise.all(
+      assignmentRows.map(async (row) => ({
+        systemId: row.systemId,
+        configurationId: row.configurationId,
+        override: (
+          await anomalyAssignmentConfig.parseRecord(
+            toVersionedRecord(row.config),
+          )
+        ).data,
+      })),
+    );
+    return buildAnomalyRules({
+      templates,
+      assignments,
+      activeCounts: new Map(
+        activeRows.map((row) => [row.configurationId, Number(row.count)]),
+      ),
+    });
   }
 
   /**

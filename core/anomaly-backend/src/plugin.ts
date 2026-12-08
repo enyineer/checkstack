@@ -5,6 +5,8 @@ import {
   withTriageNotify,
 } from "@checkstack/triage-backend";
 import { createAnomalyTriageSource } from "./triage-source";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { buildAnomalyGuidance } from "./ai/guidance";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend";
 import { setupBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
 import { processCheckCompleted } from "./detector";
@@ -38,6 +40,11 @@ export const plugin = createBackendPlugin({
   }),
   register(env) {
     env.registerAccessRules(anomalyAccessRules);
+    // How to investigate and tune anomaly detection (discover -> read -> update).
+    const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+    for (const section of buildAnomalyGuidance()) {
+      aiGuidance.contribute(section, anomalyPluginMetadata);
+    }
     // Every ANOMALY_STATE_CHANGED broadcast (the inline spike detector and the
     // drift evaluator) also tells triage its anomaly issues may have changed.
     const triageNotifier = createTriageChangeNotifier();

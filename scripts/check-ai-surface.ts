@@ -76,6 +76,8 @@ import { pluginMetadata as healthcheckMetadata } from "../core/healthcheck-commo
 import { pluginMetadata as logstreamMetadata } from "../core/logstream-common/src/plugin-metadata.ts";
 import { pluginMetadata as metricstreamMetadata } from "../core/metricstream-common/src/plugin-metadata.ts";
 import { buildMetricstreamGuidance } from "../core/metricstream-backend/src/ai/guidance.ts";
+import { pluginMetadata as anomalyMetadata } from "../core/anomaly-common/src/plugin-metadata.ts";
+import { buildAnomalyGuidance } from "../core/anomaly-backend/src/ai/guidance.ts";
 import { buildCatalogAiTools } from "../core/catalog-backend/src/ai/register-ai-tools.ts";
 import { buildIncidentAiTools } from "../core/incident-backend/src/ai/register-ai-tools.ts";
 import { buildMaintenanceAiTools } from "../core/maintenance-backend/src/ai/register-ai-tools.ts";
@@ -133,6 +135,7 @@ const HAND_AUTHORED_SOURCES = new Set([
   "metricstream-backend",
   "triage-backend",
   "navigation-backend",
+  "anomaly-backend",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -293,6 +296,7 @@ function registerHandAuthored({
     [buildLogstreamGuidance(), logstreamMetadata],
     [buildTriageGuidance(), triageMetadata],
     [buildNavigationGuidance(), navigationMetadata],
+    [buildAnomalyGuidance(), anomalyMetadata],
   ] as const) {
     for (const section of sections) {
       try {

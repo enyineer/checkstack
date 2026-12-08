@@ -222,7 +222,11 @@ const HealthCheckIDEPageContent = () => {
     collectors: [],
   });
 
-  const [selectedNode, setSelectedNode] = useState<TreeNodeId>("general");
+  // `?node=` opens the editor on a tree node (e.g. the Anomalies page's
+  // "Edit settings" link lands on `anomaly-template:<configId>`).
+  const [selectedNode, setSelectedNode] = useState<TreeNodeId>(
+    () => searchParams.get("node") ?? "general",
+  );
   const [strategyConfigValid, setStrategyConfigValid] = useState(true);
   const [collectorsValidity, setCollectorsValidity] = useState<
     Record<string, boolean>

@@ -30,6 +30,27 @@ export function createRouter(
       }
     ),
 
+    listAnomaliesPage: os.listAnomaliesPage.handler(async ({ input }) =>
+      // `proc` keeps the key apart from `getAnomalies` entries with the same
+      // filters; the shared `anomalies:` prefix means every detector write
+      // invalidates these pages too.
+      cache.wrapAnomalies({ proc: "page", ...input }, () =>
+        service.listAnomaliesPage(input),
+      ),
+    ),
+
+    getAnomalyCounts: os.getAnomalyCounts.handler(async ({ input }) =>
+      cache.wrapAnomalies({ proc: "counts", systemIds: input?.systemIds }, () =>
+        service.getAnomalyCounts({ systemIds: input?.systemIds }),
+      ),
+    ),
+
+    listAnomalyRules: os.listAnomalyRules.handler(async () =>
+      // Not cached: config writes are rare and the read is three small
+      // set-based queries; the parent-scope post-filter runs per caller.
+      ({ rules: await service.listAnomalyRules() }),
+    ),
+
     getAnomalyBaselines: os.getAnomalyBaselines.handler(
       async ({ input }) => {
         logger.debug("Fetching anomaly baselines", { input });
