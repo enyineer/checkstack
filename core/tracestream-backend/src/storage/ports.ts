@@ -18,6 +18,9 @@ import type {
   RecordImportantEventInput,
   SearchTraces,
   SearchTracesResult,
+  SearchTracesAcrossStreams,
+  StreamTraceSummary,
+  MultiStreamTraceCursor,
   StreamForPicker,
   TraceOpBucket,
   TraceOperationInfo,
@@ -255,6 +258,18 @@ export interface TraceSummaryStore {
     hourStarts: Date[];
   }): Promise<Map<number, number>>;
   searchSummaries(args: SearchTraces): Promise<SearchTracesResult>;
+  /**
+   * Keyset search over SEVERAL streams (the Signals explorer). The caller has
+   * already narrowed `streamIds` to the readable ones.
+   */
+  searchSummariesInStreams(
+    args: Omit<SearchTracesAcrossStreams, "streamIds" | "systemIds"> & {
+      streamIds: string[];
+    },
+  ): Promise<{
+    traces: StreamTraceSummary[];
+    nextCursor: MultiStreamTraceCursor | null;
+  }>;
   getSummary(args: {
     streamId: string;
     traceId: string;

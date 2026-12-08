@@ -35,6 +35,10 @@ import type {
   ListLinkedStreamStatusesResult,
 } from "@checkstack/telemetry-common";
 import type { Storage } from "../storage";
+import {
+  createTraceMultiStreamReads,
+  type TraceMultiStreamReads,
+} from "./multi-stream";
 import { resolveGrain } from "./grain";
 
 /** Overview / streams-list rollups look back this far. */
@@ -54,7 +58,7 @@ const OVERVIEW_TOP_SERVICES = 10;
  * telemetry platform (`tracestream.push` source instances), so this service no
  * longer mints/revokes tokens or invalidates ingest-auth caches.
  */
-export interface TracestreamService {
+export interface TracestreamService extends TraceMultiStreamReads {
   createStream(input: CreateTraceStream): Promise<TraceStream>;
   updateStream(input: { id: string; body: UpdateTraceStream }): Promise<TraceStream>;
   deleteStream(input: { id: string }): Promise<void>;
@@ -119,7 +123,7 @@ export function createTracestreamService({
     return stream;
   }
 
-  return {
+  const singleStream: Omit<TracestreamService, keyof TraceMultiStreamReads> = {
     async createStream(input) {
       return storage.streams.create({
         name: input.name,
@@ -333,6 +337,13 @@ export function createTracestreamService({
         }),
       };
     },
+  };
+
+  return {
+    ...singleStream,
+    // Multi-stream reads for the Signals explorer (see ./multi-stream). The
+    // router authorizes the stream scope before calling them.
+    ...createTraceMultiStreamReads({ storage }),
   };
 }
 

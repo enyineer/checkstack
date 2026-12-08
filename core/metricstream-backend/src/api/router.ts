@@ -5,6 +5,10 @@ import {
   type RpcContext,
 } from "@checkstack/backend-api";
 import { metricstreamContract } from "@checkstack/metricstream-common";
+import {
+  authorizeStreamScope,
+  scopeResult,
+} from "@checkstack/telemetry-common";
 import type { MetricstreamService } from "./service";
 import type { SystemLinksReadableAuthorizer } from "./system-links-auth";
 
@@ -71,6 +75,26 @@ export function createMetricstreamRouter({
     // ── Autocomplete + viewer reads ─────────────────────────────────────
     listMetricNames: os.listMetricNames.handler(async ({ input }) =>
       service.listMetricNames(input),
+    ),
+
+    // Multi-stream read (Signals explorer). Handler-enforced:
+    // `authorizeStreamScope` narrows the requested scope to the caller's
+    // readable streams (pure decision + behavioural tests in telemetry-common
+    // `multi-stream.test.ts` and `router.rlac.test.ts`) BEFORE the query.
+    listMetricNamesAcrossStreams: os.listMetricNamesAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, ...query } = input;
+        const scope = await authorizeStreamScope({
+          context,
+          scope: { streamIds, systemIds },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+        });
+        const names = await service.listMetricNamesInStreams({
+          ...query,
+          streamIds: scope.streamIds,
+        });
+        return { ...scopeResult(scope), names };
+      },
     ),
 
     listLabelKeys: os.listLabelKeys.handler(async ({ input }) =>

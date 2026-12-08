@@ -1,5 +1,5 @@
 import { createFrontendPlugin, createSlotExtension } from "@checkstack/frontend-api";
-import { Cable } from "lucide-react";
+import { Cable, Radio } from "lucide-react";
 import {
   pluginMetadata,
   telemetryAccess,
@@ -28,6 +28,11 @@ import {
  * cache invalidation to the changed instance; list queries opt back into
  * whole-plugin refresh with `meta: { signalScope: "plugin" }`.
  */
+const loadSignalsPage = () =>
+  import("./pages/signals/SignalsPage").then((m) => ({
+    default: m.SignalsPage,
+  }));
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   signals: [TELEMETRY_SOURCE_CHANGED],
@@ -47,6 +52,20 @@ export default createFrontendPlugin({
         icon: Cable,
         accessRule: telemetryAccess.read,
       },
+    },
+    // Explore > Signals. No route-level rule: each tab gates itself on its
+    // stream type (global rule OR any team grant), and the page shows an empty
+    // state when no tab is readable.
+    {
+      route: telemetryRoutes.routes.signals,
+      load: loadSignalsPage,
+      scope: { environment: true, time: true },
+      nav: { icon: Radio },
+    },
+    {
+      route: telemetryRoutes.routes.signalsKind,
+      load: loadSignalsPage,
+      scope: { environment: true, time: true },
     },
   ],
   // Bespoke config editors for the platform's built-in DERIVE source types. Each
@@ -82,3 +101,5 @@ export type { StreamSourcesSectionProps } from "./components/StreamSourcesSectio
 export { useLinkedStreamSignals } from "./hooks/useLinkedStreamSignals";
 export type { UseLinkedStreamSignalsOptions } from "./hooks/useLinkedStreamSignals";
 export * from "./api";
+// Shared scope line of the Signals explorer tabs (stream plugins render it).
+export { SignalsScopeNotice } from "./components/SignalsScopeNotice";

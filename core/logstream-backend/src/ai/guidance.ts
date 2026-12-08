@@ -49,6 +49,39 @@ export const LOG_PATTERN_ALERT_TOOLS = [
   "healthcheck.propose",
 ];
 
+/**
+ * How to investigate a system's logs, metrics and traces together - the agent
+ * equivalent of the Signals explorer (Explore > Signals). Starts from counts
+ * and the multi-stream reads (scoped by system, no stream id needed) and only
+ * reads raw lines once a pattern or a trace narrows the question.
+ */
+export const INVESTIGATING_SIGNALS_INSTRUCTION =
+  "To investigate what a system's telemetry shows, start broad and narrow " +
+  "down, as the Signals explorer does. 1) Check current problems with " +
+  "{{tool:system.issues}}. 2) Get log volume by severity for the system's " +
+  "streams in one call with {{tool:logstream.severityStatsAcrossStreams}} " +
+  "(pass systemIds; resolve the system id with {{tool:catalog.listSystems}}). " +
+  "3) Find the noisiest messages with " +
+  "{{tool:logstream.listPatternsAcrossStreams}} (bands error and fatal for " +
+  "failures). 4) Only then read lines with " +
+  "{{tool:logstream.searchLogsAcrossStreams}}, filtered by patternId, text " +
+  "or traceId, with a small limit. 5) For latency or failing requests, list " +
+  "traces with {{tool:tracestream.searchTracesAcrossStreams}} (status error, " +
+  "or minDurationMs), open one with {{tool:tracestream.getTraceSummary}} " +
+  "using the streamId the result names, and fetch its log lines with " +
+  "{{tool:logstream.findEventsByTraceId}}. 6) For metrics, list what the " +
+  "system measures with {{tool:metricstream.listMetricNamesAcrossStreams}}, " +
+  "then chart one metric with {{tool:metricstream.metricBuckets}}. Prefer " +
+  "counts over raw rows, keep time windows tight, and say which streams " +
+  "you looked at: the reads cover at most 20 streams and skip streams you " +
+  "cannot read.";
+
+/** The tools whose availability makes the investigation playbook relevant. */
+export const INVESTIGATING_SIGNALS_TOOLS = [
+  "logstream.severityStatsAcrossStreams",
+  "logstream.searchLogsAcrossStreams",
+];
+
 /** Guidance sections the log-stream plugin contributes. */
 export function buildLogstreamGuidance(): AiGuidanceSection[] {
   return [
@@ -57,6 +90,12 @@ export function buildLogstreamGuidance(): AiGuidanceSection[] {
       title: "Alerting on log messages",
       body: LOG_PATTERN_ALERT_INSTRUCTION,
       tools: LOG_PATTERN_ALERT_TOOLS,
+    },
+    {
+      id: "signals",
+      title: "Investigating signals",
+      body: INVESTIGATING_SIGNALS_INSTRUCTION,
+      tools: INVESTIGATING_SIGNALS_TOOLS,
     },
   ];
 }

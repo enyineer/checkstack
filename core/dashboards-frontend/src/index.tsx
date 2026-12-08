@@ -1,5 +1,6 @@
 import {
   HomeViewSlot,
+  IaLandingStatSlot,
   createFrontendPlugin,
   createSlotExtension,
 } from "@checkstack/frontend-api";
@@ -24,6 +25,17 @@ export default createFrontendPlugin({
       // Read-gated (default rule); creating is gated per system in the page.
       accessRule: dashboardsAccess.dashboard.read,
       nav: { icon: LayoutDashboard },
+    },
+    {
+      // Ad-hoc query ("Open as query" from Explore > Signals). Read-gated like
+      // the list; "Save to dashboard" is gated on the create procedure.
+      route: dashboardsRoutes.routes.explore,
+      load: () =>
+        import("./pages/ExploreQueryPage").then((m) => ({
+          default: m.ExploreQueryPage,
+        })),
+      accessRule: dashboardsAccess.dashboard.read,
+      scope: { time: true },
     },
     {
       route: dashboardsRoutes.routes.view,
@@ -52,6 +64,15 @@ export default createFrontendPlugin({
   extensions: [
     // Built-in panel types go through the same slot third-party plugins use.
     ...builtinVisualizations,
+    // "N dashboards" on the Explore landing card.
+    createSlotExtension(IaLandingStatSlot, {
+      id: "dashboards.landing-stat",
+      metadata: { routeIds: ["dashboards.list"] },
+      load: () =>
+        import("./components/DashboardsLandingStat").then((m) => ({
+          default: m.DashboardsLandingStat,
+        })),
+    }),
     // Home's "Dashboard" view: the configurable home dashboard. The triage
     // queue (triage plugin) is the default view; users switch with
     // `/?view=dashboard` or the view switch.

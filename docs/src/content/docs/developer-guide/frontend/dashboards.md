@@ -228,6 +228,25 @@ register(env) {
 
 Registration rejects a spec whose example query does not parse or leaves a required field empty, or that recommends an unknown visualization. Test your spec with `checkDataSourceSpec({ spec })` from `@checkstack/dashboards-common`. Write `howToFill` with `{{tool:...}}` placeholders; they are rendered to the tool names clients call.
 
+## Ad-hoc query page
+
+`/dashboards/explore` (`dashboardsRoutes.routes.explore`) previews one data-source query without a dashboard and saves it into a new dashboard through `CreateDashboardDialog` with `seedPanels`. Any surface can open it pre-filled with `buildExploreQueryHref` from `@checkstack/dashboards-common`; the page reads the seed back with `readExploreQueryParams`, and normalizes the query with the data source's own `normalizeQuery`, because the URL is untrusted input:
+
+```ts
+import { buildExploreQueryHref } from "@checkstack/dashboards-common";
+
+const href = buildExploreQueryHref({
+  dataSourceId: "metricstream.metric",
+  query: { streamId, metricName: "http_requests_total", aggregation: "rate" },
+  systemId, // optional: binds the query to a system
+});
+// /dashboards/explore?ds=metricstream.metric&q=<base64url JSON>&system=...
+```
+
+## Kiosk variant
+
+`DashboardView` has four variants: `page`, `home`, `public` and `kiosk`. `DashboardPage` renders `kiosk` when `useKioskMode().active` (the view route declares `kiosk: true`): read-only, the title only, no toolbar, no edit or panel actions. The time range comes from the URL through the global scope.
+
 ## Contracts and access
 
 The backend contract (`DashboardsApi`) exposes `listDashboards`, `listDashboardsForSystem`, `getDashboard`, `getPublishedDashboard`, `createDashboard`, `updateDashboard`, `deleteDashboard`, and the home procedures `getHomeDashboard`, `setMyHomeDashboard`, `resetMyHomeDashboard` and `setGlobalHomeDashboard`. Access rules:

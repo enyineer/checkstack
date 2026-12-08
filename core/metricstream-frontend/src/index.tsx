@@ -1,6 +1,7 @@
 import {
   createFrontendPlugin,
   createSlotExtension,
+  IaLandingStatSlot,
 } from "@checkstack/frontend-api";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
 import {
@@ -18,6 +19,8 @@ import {
   METRICSTREAM_IMPORTANT_EVENT,
 } from "@checkstack/metricstream-common";
 import { buildMetricstreamOptionsResolvers } from "./health-options-resolvers";
+import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
+import { METRICS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { metricDashboardDataSource } from "./dashboards/metric-data-source";
 
 /**
@@ -39,6 +42,33 @@ export default createFrontendPlugin({
   // `metricstream` health-check strategy's config fields. The editor reads the
   // metadata; the component is never rendered (metadata-only contribution).
   extensions: [
+    // The Metrics tab of Explore > Signals (multi-stream reads).
+    // "N metric streams" on the Explore > Signals landing card.
+    createSlotExtension(IaLandingStatSlot, {
+      id: "metricstream.signals-landing-stat",
+      metadata: { routeIds: ["telemetry.signals"] },
+      load: () =>
+        import("./components/signals/MetricStreamsLandingStat").then((m) => ({
+          default: m.MetricStreamsLandingStat,
+        })),
+    }),
+    createSlotExtension(SignalsExplorerTabSlot, {
+      id: "metricstream.signals-tab",
+      metadata: {
+        kind: "metrics",
+        label: "Metrics",
+        order: 10,
+        supportedFilters: METRICS_SIGNALS_FILTERS,
+        access: {
+          accessRule: metricstreamAccess.read,
+          objectType: metricstreamResourceTypes.stream,
+        },
+      },
+      load: () =>
+        import("./components/signals/MetricsSignalsTab").then((m) => ({
+          default: m.MetricsSignalsTab,
+        })),
+    }),
     createSlotExtension(HealthCheckConfigOptionsResolverSlot, {
       id: "metricstream.health-config-options-resolvers",
       component: () => null,

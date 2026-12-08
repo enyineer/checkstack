@@ -116,7 +116,7 @@ export function LogEventRow({
                 <button
                   type="button"
                   onClick={() => onFilterPattern(event.patternId!)}
-                  className="inline-flex items-center gap-1 rounded-full border bg-card px-2 py-0.5 text-xs text-primary transition-colors hover:bg-surface-inset"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-xs text-link transition-colors hover:bg-hover"
                 >
                   <Tag className="size-3" aria-hidden />
                   Filter to pattern

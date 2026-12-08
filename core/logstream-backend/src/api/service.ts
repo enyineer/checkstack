@@ -63,6 +63,10 @@ import {
   type SystemLinkOperations,
 } from "./system-links";
 import type { FindReferencingChecks } from "../health/pattern-references";
+import {
+  createLogMultiStreamReads,
+  type LogMultiStreamReads,
+} from "./multi-stream";
 import * as schema from "../schema";
 import {
   logStreams,
@@ -106,7 +110,7 @@ export type IngestCountersReader = (streamId: string) => IngestCounters | null;
  * own) lives here. RLAC is enforced by the contract's `instanceAccess` in the
  * auth middleware, so the service does NOT re-check grants - it only reads/writes.
  */
-export interface LogstreamService {
+export interface LogstreamService extends LogMultiStreamReads {
   createStream(input: CreateLogStream): Promise<LogStream>;
   updateStream(input: { id: string; body: UpdateLogStream }): Promise<LogStream>;
   deleteStream(input: { id: string }): Promise<void>;
@@ -279,7 +283,7 @@ export function createLogstreamService({
     });
   }
 
-  return {
+  const singleStream: Omit<LogstreamService, keyof LogMultiStreamReads> = {
     async createStream(input) {
       const config = LogStreamConfigSchema.parse(input.config ?? {});
       const id = crypto.randomUUID();
@@ -867,6 +871,19 @@ export function createLogstreamService({
         topPatterns: topPatternRows.map((row) => mapPatternRow(row, now())),
       };
     },
+  };
+
+  return {
+    ...singleStream,
+    // Multi-stream reads for the Signals explorer (see ./multi-stream). The
+    // router authorizes the stream scope before calling them.
+    ...createLogMultiStreamReads({
+      db,
+      getSeverityBuckets: singleStream.getSeverityBuckets,
+      mapEventRow,
+      escapeLikePattern,
+      now,
+    }),
   };
 }
 

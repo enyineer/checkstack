@@ -36,4 +36,4 @@ Theme (light, dark or automatic), compact density and reduce motion live on **Se
 
 ## Wall mode
 
-Home and dashboards can run on a wall display. Add `?kiosk` to the URL, for example `/dashboards/<id>?kiosk`, to hide the sidebar and top bar and switch to a dark theme that does not change your saved theme. A strip at the top shows the time and how fresh the data is. Press Esc to leave wall mode.
+Home and dashboards can run on a wall display; a dashboard in wall mode is read-only and shows only its title above the panels. Add `?kiosk` to the URL, for example `/dashboards/<id>?kiosk`, to hide the sidebar and top bar and switch to a dark theme that does not change your saved theme. A strip at the top shows the time and how fresh the data is. Press Esc to leave wall mode.

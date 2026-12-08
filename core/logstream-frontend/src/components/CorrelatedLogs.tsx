@@ -17,7 +17,7 @@ import {
   type FindEventsByTraceIdMatch,
 } from "@checkstack/logstream-common";
 import { ArrowUpRight } from "lucide-react";
-import { buildExploreHref } from "../lib/explore-link";
+import { buildSignalsLogsHref } from "../lib/explore-link";
 import { severityBandLabel } from "../lib/severity-tone";
 
 /** Pad (ms) applied to the trace's span window before the log lookup - a
@@ -53,10 +53,10 @@ function StreamGroup({
           {match.streamName}
         </span>
         <Link
-          to={buildExploreHref({ streamId: match.id, traceId, from, to })}
+          to={buildSignalsLogsHref({ streamId: match.id, traceId, from, to })}
           className="inline-flex shrink-0 items-center gap-1 text-xs text-primary transition-colors hover:underline"
         >
-          Open in Explore
+          Open in Signals
           <ArrowUpRight className="size-3" aria-hidden />
         </Link>
       </div>

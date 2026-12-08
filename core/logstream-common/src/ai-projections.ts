@@ -176,3 +176,36 @@ export function projectTraceCorrelationForModel(output: unknown): unknown {
     }),
   };
 }
+
+const MultiStreamSearchShape = z.object({
+  events: z.array(z.object({ streamId: z.string() }).passthrough()),
+  streams: z.array(z.object({ id: z.string(), name: z.string() })),
+  deniedStreamIds: z.array(z.string()),
+  truncated: z.boolean(),
+});
+
+/**
+ * Project a `searchEventsAcrossStreams` result: the lean per-line shape of
+ * {@link projectLogEventsForModel} plus each line's `streamId`, and the scope
+ * the read covered (stream names, denied ids, truncation) so the model can
+ * tell which streams it actually saw. Defensive like the single-stream mapper.
+ */
+export function projectMultiStreamLogEventsForModel(output: unknown): unknown {
+  const parsed = MultiStreamSearchShape.safeParse(output);
+  if (!parsed.success) return output;
+  const lean = projectLogEventsForModel(output);
+  const leanEvents = (lean as { events?: LeanLogEvent[] }).events;
+  if (!Array.isArray(leanEvents)) return output;
+  return {
+    streams: parsed.data.streams,
+    ...(parsed.data.deniedStreamIds.length > 0
+      ? { deniedStreamIds: parsed.data.deniedStreamIds }
+      : {}),
+    ...(parsed.data.truncated ? { truncated: true } : {}),
+    events: leanEvents.map((event, index) => ({
+      streamId: parsed.data.events[index]?.streamId,
+      ...event,
+    })),
+    returned: leanEvents.length,
+  };
+}

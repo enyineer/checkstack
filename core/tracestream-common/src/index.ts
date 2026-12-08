@@ -11,6 +11,7 @@ export { tracestreamRoutes } from "./routes";
 // Cross-plugin "View trace" deep-link builder (shared by tracestream's own
 // fillers and metricstream's exemplar jump-off).
 export { buildViewTraceHref } from "./view-trace-link";
+export { buildSignalsTraceHref } from "./signals-trace-link";
 
 // Plugin metadata
 export * from "./plugin-metadata";
@@ -20,6 +21,7 @@ export * from "./token";
 
 // Schemas and inferred types
 export * from "./schemas";
+export * from "./multi-stream-schemas";
 
 // Dashboard signal event-type set (shared by the backend status query + the
 // frontend signals deriver so they cannot drift).

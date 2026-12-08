@@ -16,6 +16,7 @@ export * from "./token";
 
 // Schemas and inferred types
 export * from "./schemas";
+export * from "./multi-stream-schemas";
 
 // Dashboard signal event-type set (shared by the backend status query + the
 // frontend signals deriver so they cannot drift).

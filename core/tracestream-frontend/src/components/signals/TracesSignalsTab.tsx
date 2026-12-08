@@ -1,0 +1,275 @@
+import { useEffect, useMemo, useState } from "react";
+import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  QueryErrorState,
+  Skeleton,
+  StatusBadge,
+  formatDateTime,
+  formatDuration,
+  formatNumber,
+  type DataTableColumn,
+} from "@checkstack/ui";
+import { CatalogApi } from "@checkstack/catalog-common";
+import {
+  TracestreamApi,
+  type MultiStreamTraceCursor,
+  type StreamTraceSummary,
+} from "@checkstack/tracestream-common";
+import type {
+  SignalsExplorerTabContext,
+  SignalsFilterOptions,
+} from "@checkstack/telemetry-common";
+import { SignalsScopeNotice } from "@checkstack/telemetry-frontend";
+import { Waypoints } from "lucide-react";
+import {
+  selectedTrace,
+  toTraceSearchInput,
+  toTraceStreamScope,
+  tracesOpenAsQueryHref,
+} from "../../lib/signals-tab.logic";
+import { TraceView } from "../TraceView";
+
+const PAGE_LIMIT = 50;
+
+/** De-duplicate pages by (stream, trace) while keeping order. */
+function mergeTraces(
+  current: readonly StreamTraceSummary[],
+  incoming: readonly StreamTraceSummary[],
+): StreamTraceSummary[] {
+  const seen = new Set(current.map((t) => `${t.streamId}:${t.traceId}`));
+  return [
+    ...current,
+    ...incoming.filter((t) => !seen.has(`${t.streamId}:${t.traceId}`)),
+  ];
+}
+
+/**
+ * Traces tab of the Signals explorer: the traces of every trace stream in
+ * scope, newest first, with the waterfall of the selected one (the `trace`
+ * filter) in place of the list.
+ */
+export function TracesSignalsTab({
+  filters,
+  setFilters,
+  from,
+  to,
+  reportFilterOptions,
+  setOpenAsQuery,
+}: SignalsExplorerTabContext) {
+  const client = usePluginClient(TracestreamApi);
+  const catalogClient = usePluginClient(CatalogApi);
+
+  const scope = useMemo(() => toTraceStreamScope({ filters }), [filters]);
+  const searchInput = useMemo(
+    () => toTraceSearchInput({ filters, from, to, limit: PAGE_LIMIT }),
+    [filters, from, to],
+  );
+  const search = client.searchTracesAcrossStreams.useQuery(searchInput, {
+    placeholderData: (previous) => previous,
+  });
+  const services = client.listServicesAcrossStreams.useQuery(scope, {
+    placeholderData: (previous) => previous,
+  });
+
+  const { data: streamList } = client.listStreams.useQuery();
+  const { data: systemList } = catalogClient.getSystems.useQuery({});
+  const options = useMemo<SignalsFilterOptions>(
+    () => ({
+      stream: (streamList?.streams ?? []).map((stream) => ({
+        value: stream.id,
+        label: stream.name,
+      })),
+      system: (systemList?.systems ?? []).map((system) => ({
+        value: system.id,
+        label: system.name,
+      })),
+      service: (services.data?.services ?? []).map((service) => ({
+        value: service.serviceName,
+        label: service.serviceName,
+      })),
+    }),
+    [streamList, systemList, services.data],
+  );
+  useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
+
+  const coveredStreamIds = useMemo(
+    () => (search.data?.streams ?? []).map((stream) => stream.id),
+    [search.data],
+  );
+  useEffect(() => {
+    const href = tracesOpenAsQueryHref({ filters, coveredStreamIds });
+    setOpenAsQuery(href ? { href } : undefined);
+  }, [filters, coveredStreamIds, setOpenAsQuery]);
+
+  const [olderPages, setOlderPages] = useState<StreamTraceSummary[]>([]);
+  const [olderCursor, setOlderCursor] =
+    useState<MultiStreamTraceCursor | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  useEffect(() => {
+    setOlderPages([]);
+    setOlderCursor(null);
+  }, [searchInput]);
+
+  const traces = useMemo(
+    () => mergeTraces(search.data?.traces ?? [], olderPages),
+    [search.data, olderPages],
+  );
+  const cursor =
+    olderPages.length > 0 ? olderCursor : (search.data?.nextCursor ?? null);
+  const loadOlder = async () => {
+    if (loadingOlder || !cursor) return;
+    setLoadingOlder(true);
+    try {
+      const page = await client.searchTracesAcrossStreams.call({
+        ...searchInput,
+        cursor,
+      });
+      setOlderPages((previous) => mergeTraces(previous, page.traces));
+      setOlderCursor(page.nextCursor);
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  const streamNames = useMemo(
+    () => new Map((options.stream ?? []).map((o) => [o.value, o.label])),
+    [options.stream],
+  );
+  const open = selectedTrace({ filters, traces });
+
+  const columns: DataTableColumn<StreamTraceSummary>[] = [
+    {
+      id: "trace",
+      header: "Trace",
+      truncate: true,
+      cell: (row) => (
+        <button
+          type="button"
+          className="min-w-0 truncate text-left hover:underline"
+          onClick={() => setFilters({ trace: row.traceId })}
+        >
+          <span className="font-medium text-foreground">
+            {row.rootServiceName ?? "unknown service"}
+          </span>{" "}
+          <span className="text-muted-foreground">
+            {row.rootSpanName ?? row.traceId}
+          </span>
+        </button>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      cell: (row) => (
+        <StatusBadge
+          status={row.hasError ? "down" : "up"}
+          label={
+            row.hasError ? `${formatNumber(row.errorSpanCount)} errors` : "OK"
+          }
+          size="sm"
+        />
+      ),
+    },
+    {
+      id: "duration",
+      header: "Duration",
+      cell: (row) => (
+        <span className="numeric">{formatDuration(row.durationMs)}</span>
+      ),
+    },
+    {
+      id: "spans",
+      header: "Spans",
+      desktopOnly: true,
+      cell: (row) => <span className="numeric">{row.spanCount}</span>,
+    },
+    {
+      id: "stream",
+      header: "Stream",
+      desktopOnly: true,
+      cell: (row) => (
+        <span className="text-sm text-muted-foreground">
+          {streamNames.get(row.streamId) ?? row.streamId}
+        </span>
+      ),
+    },
+    {
+      id: "start",
+      header: "Started",
+      cell: (row) => (
+        <span className="text-sm text-muted-foreground">
+          {formatDateTime(row.startTs)}
+        </span>
+      ),
+    },
+  ];
+
+  if (search.isError) {
+    return (
+      <QueryErrorState
+        error={search.error}
+        resource="traces"
+        onRetry={() => void search.refetch()}
+      />
+    );
+  }
+
+  if (open) {
+    return (
+      <TraceView
+        streamId={open.streamId}
+        traceId={open.traceId}
+        onBack={() => setFilters({ trace: undefined })}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {search.data && <SignalsScopeNotice scope={search.data} />}
+      {search.isLoading ? (
+        <div className="space-y-2" aria-busy="true">
+          <Skeleton variant="row" />
+          <Skeleton variant="row" />
+          <Skeleton variant="row" />
+        </div>
+      ) : traces.length === 0 ? (
+        <EmptyState
+          icon={<Waypoints className="h-8 w-8" />}
+          title="No matching traces"
+          description={
+            filters.trace
+              ? "No trace with this id in the selected range and streams. Widen the time range."
+              : "No traces match these filters in the selected range."
+          }
+        />
+      ) : (
+        <>
+          <DataTable
+            data={traces}
+            columns={columns}
+            getRowId={(row) => `${row.streamId}:${row.traceId}`}
+          />
+          <div className="flex justify-center">
+            {cursor ? (
+              <Button
+                variant="secondary"
+                onClick={() => void loadOlder()}
+                disabled={loadingOlder}
+              >
+                {loadingOlder ? "Loading..." : "Load older"}
+              </Button>
+            ) : (
+              <span className="py-2 text-xs text-muted-foreground">
+                End of results
+              </span>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

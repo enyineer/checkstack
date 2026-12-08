@@ -1,6 +1,7 @@
 import {
   createFrontendPlugin,
   createSlotExtension,
+  IaLandingStatSlot,
 } from "@checkstack/frontend-api";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
 import { TraceCorrelationsSlot } from "@checkstack/tracestream-common";
@@ -18,7 +19,9 @@ import {
   LOGSTREAM_ACTIVITY,
   LOGSTREAM_IMPORTANT_EVENT,
 } from "@checkstack/logstream-common";
+import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 import { buildLogstreamOptionsResolvers } from "./health-options-resolvers";
+import { LOGS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { CorrelatedLogs } from "./components/CorrelatedLogs";
 import { logsDashboardDataSource } from "./dashboards/logs-data-source";
 
@@ -40,6 +43,33 @@ export default createFrontendPlugin({
   // health-check strategy's config fields. The editor reads the metadata; the
   // component is never rendered (metadata-only contribution).
   extensions: [
+    // The Logs tab of Explore > Signals (multi-stream reads).
+    // "N log streams" on the Explore > Signals landing card.
+    createSlotExtension(IaLandingStatSlot, {
+      id: "logstream.signals-landing-stat",
+      metadata: { routeIds: ["telemetry.signals"] },
+      load: () =>
+        import("./components/signals/LogStreamsLandingStat").then((m) => ({
+          default: m.LogStreamsLandingStat,
+        })),
+    }),
+    createSlotExtension(SignalsExplorerTabSlot, {
+      id: "logstream.signals-tab",
+      metadata: {
+        kind: "logs",
+        label: "Logs",
+        order: 0,
+        supportedFilters: LOGS_SIGNALS_FILTERS,
+        access: {
+          accessRule: logstreamAccess.read,
+          objectType: logstreamResourceTypes.stream,
+        },
+      },
+      load: () =>
+        import("./components/signals/LogsSignalsTab").then((m) => ({
+          default: m.LogsSignalsTab,
+        })),
+    }),
     createSlotExtension(HealthCheckConfigOptionsResolverSlot, {
       id: "logstream.health-config-options-resolvers",
       component: () => null,

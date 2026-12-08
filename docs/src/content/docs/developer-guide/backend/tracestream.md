@@ -51,7 +51,7 @@ Head sampling drops exactly the traces an operator cares about, so tracestream d
 
 ## Query API
 
-The contract (`@checkstack/tracestream-common`) mirrors the reviewed stream RLAC modes. The notable reads: `searchTraces` (keyset-paginated summary search by service, operation, status, duration and time), `getTrace` (summary + spans for the waterfall), `getOpBuckets` (per-operation RED buckets with digest-backed `p95Ms`), `listServices` / `listOperations`, `getStreamOverview`, and the cross-stream `findTraceById`, which post-filters matches by the caller's stream grants - it powers every "View trace" jump the correlation phase adds.
+The contract (`@checkstack/tracestream-common`) mirrors the reviewed stream RLAC modes. The notable reads: `searchTraces` (keyset-paginated summary search by service, operation, status, duration and time), `getTrace` (summary + spans for the waterfall), `getOpBuckets` (per-operation RED buckets with digest-backed `p95Ms`), `listServices` / `listOperations`, `getStreamOverview`, and the cross-stream `findTraceById`, which post-filters matches by the caller's stream grants - it powers every "View trace" jump the correlation phase adds. The Signals explorer reads across streams with `searchTracesAcrossStreams` (keyset cursor `(startTs, traceId, streamId)`) and `listServicesAcrossStreams`, scoped and authorized in the handler like the logstream multi-stream reads (see [Signals explorer tabs](/checkstack/developer-guide/frontend/signals-explorer/)). Investigation links use `buildSignalsTraceHref`, which opens the trace on the Signals Traces tab over a window around the trace; `buildViewTraceHref` still targets the stream's own page.
 
 ## Health integration
 

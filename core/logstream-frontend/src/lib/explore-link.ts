@@ -9,6 +9,7 @@
 
 import { resolveRoute } from "@checkstack/common";
 import { logstreamRoutes } from "@checkstack/logstream-common";
+import { buildSignalsHref } from "@checkstack/telemetry-common";
 
 /** Search-param names the explorer deep link uses. */
 export const EXPLORE_PARAMS = {
@@ -52,4 +53,26 @@ export function buildExploreHref({
   if (from) params.set(EXPLORE_PARAMS.from, from.toISOString());
   if (to) params.set(EXPLORE_PARAMS.to, to.toISOString());
   return `${base}?${params.toString()}`;
+}
+
+/**
+ * Link into Explore > Signals (Logs tab) pre-filtered to a stream and a trace
+ * id, over an absolute window (`from`/`to` are global scope params, so a link
+ * to an OLD trace still shows its lines). Investigation surfaces (the trace
+ * view's correlated logs) link here rather than to the stream's own page.
+ */
+export function buildSignalsLogsHref({
+  streamId,
+  traceId,
+  from,
+  to,
+}: BuildExploreHrefInput): string {
+  const keep = new URLSearchParams();
+  if (from) keep.set("from", from.toISOString());
+  if (to) keep.set("to", to.toISOString());
+  return buildSignalsHref({
+    kind: "logs",
+    filters: { stream: [streamId], ...(traceId ? { trace: traceId } : {}) },
+    keep,
+  });
 }

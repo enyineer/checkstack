@@ -8,6 +8,12 @@ export const dashboardsRoutes = createRoutes("dashboards", {
     path: "/",
     ia: { parent: IaNodes.explore, label: "Dashboards", order: 0 },
   },
+  // Ad-hoc query (one data-source query without a dashboard). Declared before
+  // `view` for readability; static segments outrank `/:dashboardId` anyway.
+  explore: {
+    path: "/explore",
+    ia: { parentRoute: "dashboards.list", label: "Query" },
+  },
   view: {
     path: "/:dashboardId",
     ia: { parentRoute: "dashboards.list", label: "Dashboard" },

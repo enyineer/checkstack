@@ -2,7 +2,11 @@ import { Link } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { Button } from "@checkstack/ui";
 import { Waypoints } from "lucide-react";
-import { TracestreamApi, buildViewTraceHref } from "@checkstack/tracestream-common";
+import {
+  TracestreamApi,
+  buildSignalsTraceHref,
+  type FindTraceByIdMatch,
+} from "@checkstack/tracestream-common";
 
 /**
  * Compact "View trace" action for a single trace id, shared by the log-event
@@ -28,6 +32,22 @@ import { TracestreamApi, buildViewTraceHref } from "@checkstack/tracestream-comm
  */
 const STREAM_PROBE_STALE_MS = 5 * 60 * 1000;
 
+/** Explore > Signals link of one match, windowed around the trace. */
+function signalsHref({
+  match,
+  traceId,
+}: {
+  match: FindTraceByIdMatch;
+  traceId: string;
+}): string {
+  return buildSignalsTraceHref({
+    streamId: match.id,
+    traceId,
+    startTs: match.summary.startTs,
+    endTs: match.summary.lastSpanAt,
+  });
+}
+
 export function ViewTraceLink({ traceId }: { traceId: string }) {
   const client = usePluginClient(TracestreamApi);
   // Shared, long-cached gate: no readable/creatable trace stream => no match is
@@ -50,7 +70,7 @@ export function ViewTraceLink({ traceId }: { traceId: string }) {
     const match = matches[0];
     return (
       <Button asChild variant="outline" size="sm">
-        <Link to={buildViewTraceHref({ streamId: match.id, traceId })}>
+        <Link to={signalsHref({ match, traceId })}>
           <Waypoints className="mr-1.5 h-4 w-4" />
           View trace
         </Link>
@@ -63,7 +83,7 @@ export function ViewTraceLink({ traceId }: { traceId: string }) {
       <span className="text-xs text-muted-foreground">View trace in</span>
       {matches.map((match) => (
         <Button key={match.id} asChild variant="outline" size="sm">
-          <Link to={buildViewTraceHref({ streamId: match.id, traceId })}>
+          <Link to={signalsHref({ match, traceId })}>
             <Waypoints className="mr-1.5 h-4 w-4" />
             {match.streamName}
           </Link>
