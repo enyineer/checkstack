@@ -727,9 +727,11 @@
       "name": "@checkstack/command-backend",
       "version": "0.3.8",
       "dependencies": {
+        "@checkstack/api-docs-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-common": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/pluginmanager-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "zod": "^4.2.1",
       },

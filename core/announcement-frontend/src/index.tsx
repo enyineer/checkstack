@@ -6,6 +6,7 @@ import {
   announcementRoutes,
   pluginMetadata,
   announcementAccess,
+  announcementSettingsPage,
   ANNOUNCEMENTS_WIDGET_ID,
 } from "@checkstack/announcement-common";
 import { defineStatusWidgetRenderer } from "@checkstack/status-page-common";
@@ -22,11 +23,16 @@ export default createFrontendPlugin({
         import("./pages/AnnouncementManagePage").then((m) => ({
           default: m.AnnouncementManagePage,
         })),
-      title: "Manage Announcements",
+      title: "Announcements",
       accessRule: announcementAccess.manage,
       nav: { icon: Megaphone },
     },
   ],
+  settings: {
+    pages: [
+      { descriptor: announcementSettingsPage, sectionLayout: "stack" },
+    ],
+  },
   apis: [],
   extensions: [
     {

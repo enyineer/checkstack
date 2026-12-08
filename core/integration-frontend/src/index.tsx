@@ -3,6 +3,7 @@ import {
   integrationRoutes,
   pluginMetadata,
   integrationAccess,
+  integrationSettingsPage,
 } from "@checkstack/integration-common";
 import { Webhook } from "lucide-react";
 
@@ -36,6 +37,9 @@ export const integrationPlugin = createFrontendPlugin({
       accessRule: integrationAccess.manage,
     },
   ],
+  settings: {
+    pages: [{ descriptor: integrationSettingsPage, sectionLayout: "stack" }],
+  },
 });
 
 export default integrationPlugin;

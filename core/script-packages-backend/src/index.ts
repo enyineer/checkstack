@@ -16,6 +16,7 @@ import {
   SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL,
   type AuditRunSummary,
   type BlobGcSummary,
+  scriptPackagesSettingsPage,
 } from "@checkstack/script-packages-common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { resolveRoute } from "@checkstack/common";
@@ -454,6 +455,7 @@ export default createBackendPlugin({
         // reachable from Cmd+K.
         registerSearchProvider({
           pluginMetadata,
+          settings: { pages: [scriptPackagesSettingsPage] },
           commands: [
             {
               id: "settings",

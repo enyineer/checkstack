@@ -1,0 +1,30 @@
+import { defineSettingsPage } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
+import { apiDocsAccess } from "./access";
+
+/**
+ * Settings > Platform > Developer tools (`/settings/developer`): the REST API
+ * reference. Other plugins contribute sections by page id (GitOps adds the
+ * kind registry). api-docs has no backend, so `command-backend` registers this
+ * descriptor for the palette and the `findSettings` tool.
+ */
+export const apiDocsSettingsPage = defineSettingsPage({
+  pluginId: pluginMetadata.pluginId,
+  id: "developer",
+  group: "platform",
+  label: "Developer tools",
+  description: "API reference and schemas for building on Checkstack.",
+  iconName: "FileCode",
+  keywords: ["api", "openapi", "rest", "sdk", "developer"],
+  order: 6,
+  sections: [
+    {
+      id: "api",
+      label: "API reference",
+      description:
+        "Every REST endpoint with its access rule, input and output schema.",
+      keywords: ["openapi", "endpoints", "rest", "curl"],
+      gate: { accessRule: apiDocsAccess.view },
+    },
+  ],
+});

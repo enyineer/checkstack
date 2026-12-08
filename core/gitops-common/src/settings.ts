@@ -1,0 +1,71 @@
+import { defineSettingsPage, defineSettingsSection } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
+import { gitopsAccess } from "./access";
+import { gitopsContract } from "./rpc-contract";
+
+/**
+ * Settings > Organization > GitOps (`/settings/gitops`): Git providers and
+ * sync status. GitOps secrets live on Settings > Secrets (filter "Used by
+ * GitOps providers").
+ */
+export const gitopsSettingsPage = defineSettingsPage({
+  pluginId: pluginMetadata.pluginId,
+  id: "gitops",
+  group: "organization",
+  label: "GitOps",
+  description:
+    "Keep systems, health checks and more in Git and sync them into Checkstack.",
+  iconName: "GitBranch",
+  keywords: ["git", "repository", "infrastructure as code", "sync"],
+  order: 5,
+  sections: [
+    {
+      id: "providers",
+      label: "Providers",
+      description: "Git repositories Checkstack syncs from, and their sync state.",
+      keywords: ["github", "gitlab", "repository", "branch", "sync now"],
+      gate: { procedure: gitopsContract.listProviders },
+      aiTools: [
+        "gitops.listProviders",
+        "gitops.createProvider",
+        "gitops.updateProvider",
+        "gitops.deleteProvider",
+        "gitops.triggerSync",
+      ],
+    },
+    {
+      id: "status",
+      label: "Sync status",
+      description:
+        "Which objects are managed by GitOps and orphans waiting for a decision.",
+      keywords: ["provenance", "orphans", "managed by git"],
+      gate: { accessRule: gitopsAccess.provider.read },
+      aiTools: [
+        "gitops.listProvenance",
+        "gitops.getProvenance",
+        "gitops.confirmOrphanDeletion",
+        "gitops.dismissOrphan",
+      ],
+      order: 1,
+    },
+  ],
+});
+
+/**
+ * Settings > Platform > Developer tools > Kind registry, contributed to the
+ * api-docs plugin's `developer` page. Owns its route
+ * (`gitopsRoutes.routes.kinds`), so the frontend registers no `load`.
+ */
+export const gitopsKindRegistrySection = defineSettingsSection({
+  pageId: "developer",
+  pluginId: pluginMetadata.pluginId,
+  section: {
+    id: "kind-registry",
+    label: "Kind registry",
+    description: "Every entity kind GitOps understands, with its schema.",
+    keywords: ["kinds", "schema", "yaml", "apiVersion"],
+    gate: { accessRule: gitopsAccess.kinds.read },
+    aiTools: ["gitops.listKinds"],
+    order: 1,
+  },
+});

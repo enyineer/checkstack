@@ -24,7 +24,10 @@ import { automationRoutes } from "../core/automation-common/src/routes.ts";
 import { catalogRoutes } from "../core/catalog-common/src/routes.ts";
 import { dashboardsRoutes } from "../core/dashboards-common/src/routes.ts";
 import { dependencyRoutes } from "../core/dependency-common/src/routes.ts";
-import { gitopsRoutes } from "../core/gitops-common/src/routes.ts";
+import {
+  gitopsLegacyRedirects,
+  gitopsRoutes,
+} from "../core/gitops-common/src/routes.ts";
 import { healthcheckRoutes } from "../core/healthcheck-common/src/routes.ts";
 import { incidentRoutes } from "../core/incident-common/src/routes.ts";
 import { integrationRoutes } from "../core/integration-common/src/routes.ts";
@@ -92,6 +95,10 @@ const rules = buildRedirectRules({
   pluginRedirects: [
     ...authLegacyRedirects.map((redirect) => ({ pluginId: "auth", redirect })),
     ...queueLegacyRedirects.map((redirect) => ({ pluginId: "queue", redirect })),
+    ...gitopsLegacyRedirects.map((redirect) => ({
+      pluginId: "gitops",
+      redirect,
+    })),
   ],
 });
 const canonicalPaths = routes.map((route) => route.fullPath);
@@ -142,10 +149,13 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/dependency/map", "/systems/map"],
   ["/dependency/system/s1", "/systems/s1"],
   ["/gitops/", "/settings/gitops"],
-  ["/gitops/providers", "/settings/gitops"],
-  ["/gitops/secrets", "/settings/gitops"],
-  ["/gitops/status", "/settings/gitops"],
-  ["/gitops/kinds", "/settings/kind-registry"],
+  // GitOps tabs became sections; GitOps secrets moved to Settings > Secrets
+  // and the kind registry to Settings > Developer tools.
+  ["/gitops/providers", "/settings/gitops/providers"],
+  ["/gitops/secrets", "/settings/secrets?usedBy=gitops"],
+  ["/gitops/status", "/settings/gitops/status"],
+  ["/gitops/kinds", "/settings/developer/kind-registry"],
+  ["/settings/kind-registry", "/settings/developer/kind-registry"],
   ["/healthcheck/config?action=create", "/health-checks?action=create"],
   [
     "/healthcheck/config/create?strategy=http&systemId=s1",

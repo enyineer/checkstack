@@ -143,7 +143,8 @@ export function setSettingsRegistrySource(source: SettingsRegistrySource): void 
 }
 
 const EMPTY_SETTINGS: RegisteredSettings = { pages: [], sections: [] };
-const noopSubscribe = () => () => {};
+function noopUnsubscribe(): void {}
+const noopSubscribe = () => noopUnsubscribe;
 
 /** Every registered settings page and contributed section (reactive). */
 export function useRegisteredSettings(): RegisteredSettings {

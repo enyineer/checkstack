@@ -6,7 +6,7 @@ import {
   CardHeader,
   CardTitle,
   Badge,
-  PageLayout,
+  SettingsPageLayout,
   Select,
   SelectContent,
   SelectItem,
@@ -349,13 +349,7 @@ export function KindRegistryPage() {
   const { data: kinds, isLoading, error } = client.listKinds.useQuery({});
 
   return (
-    <PageLayout
-      title="Entity Kind Registry"
-      subtitle="Browse registered entity kinds, their spec schemas, and extensions from all plugins"
-      icon={Blocks}
-      loading={isLoading}
-      maxWidth="full"
-    >
+    <SettingsPageLayout title="Developer tools" loading={isLoading}>
       {error && (
         <Card>
           <CardHeader>
@@ -386,6 +380,6 @@ export function KindRegistryPage() {
             />
           ))}
       </div>
-    </PageLayout>
+    </SettingsPageLayout>
   );
 }

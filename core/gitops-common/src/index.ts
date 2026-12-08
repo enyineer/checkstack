@@ -27,7 +27,12 @@ export {
   type SpecSchemaDocumentationProvider,
 } from "./entity-kind-registry";
 export { gitopsAccess, gitopsAccessRules } from "./access";
-export { gitopsRoutes } from "./routes";
+export {
+  gitopsRoutes,
+  gitopsLegacyRedirect,
+  gitopsLegacyRedirects,
+} from "./routes";
+export { gitopsSettingsPage, gitopsKindRegistrySection } from "./settings";
 export {
   provenanceSchema,
   provenanceStatusSchema,
