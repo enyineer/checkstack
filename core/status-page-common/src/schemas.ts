@@ -11,11 +11,18 @@ import { SubscriptionCategorySchema } from "./subscription-categories";
 export const StatusPageVisibilitySchema = z.enum(["public", "authenticated"]);
 export type StatusPageVisibility = z.infer<typeof StatusPageVisibilitySchema>;
 
-/** Per-page branding. Colors are HSL triples ("262 83% 58%") to match the design tokens. */
+/**
+ * Per-page branding. Colours are HSL triples ("226 63% 38%") to match the
+ * design tokens. The brand colour is the page's LINK colour (links and the
+ * focus ring); it never repaints the filled button (ink) or status colours.
+ */
 export const StatusPageThemeSchema = z.object({
   brandColorHsl: z
     .string()
     .regex(/^\d{1,3} \d{1,3}% \d{1,3}%$/)
+    .describe(
+      'Brand colour as an HSL triple, e.g. "226 63% 38%". Used as the page link colour (links and focus ring) only; buttons and status colours are unchanged.',
+    )
     .optional(),
   logoUrl: HttpUrlSchema.optional(),
   mode: z.enum(["light", "dark", "auto"]).default("auto"),

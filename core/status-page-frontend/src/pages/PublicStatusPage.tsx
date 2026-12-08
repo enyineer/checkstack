@@ -34,6 +34,7 @@ import {
   type BuildDetailHref,
 } from "../renderers";
 import { usePublicMentions } from "../use-public-mentions";
+import { brandColorStyle } from "../utils/brandColorStyle";
 import { buildInAppDetailHref } from "../public-detail-href";
 import { useLoadRendererRemotes } from "../remote-renderers";
 
@@ -300,7 +301,7 @@ const SubscribeSection: React.FC<{
                   type="radio"
                   id="subscribe-systems-all"
                   name="subscribe-systems-mode"
-                  className="h-4 w-4 accent-[hsl(var(--primary))]"
+                  className="h-4 w-4 accent-link"
                   checked={systemsMode === "all"}
                   onChange={() => setSystemsMode("all")}
                 />
@@ -316,7 +317,7 @@ const SubscribeSection: React.FC<{
                   type="radio"
                   id="subscribe-systems-selected"
                   name="subscribe-systems-mode"
-                  className="h-4 w-4 accent-[hsl(var(--primary))]"
+                  className="h-4 w-4 accent-link"
                   checked={systemsMode === "selected"}
                   onChange={() => setSystemsMode("selected")}
                 />
@@ -426,9 +427,11 @@ export const PublicStatusPageView: React.FC<{
     );
   }
 
-  // Per-page brand color overrides the design token at the page root.
-  const style: React.CSSProperties & Record<string, string> = {};
-  if (data.theme.brandColorHsl) style["--primary"] = data.theme.brandColorHsl;
+  // Per-page brand colour = the page's link colour (links, focus ring). It
+  // never repaints `--primary` (ink) or any status colour.
+  const style: React.CSSProperties & Record<string, string> = brandColorStyle({
+    brandColorHsl: data.theme.brandColorHsl,
+  });
 
   return (
     <div style={style} className="min-h-screen bg-background text-foreground">
@@ -493,7 +496,7 @@ export const PublicStatusPageView: React.FC<{
                 href="https://checkstack.dev"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-foreground hover:text-primary hover:underline"
+                className="font-medium text-foreground hover:text-link hover:underline"
               >
                 Checkstack
               </a>
