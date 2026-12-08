@@ -1,6 +1,7 @@
 import React from "react";
 import { Card, CardContent } from "./Card";
 import { cn } from "../utils";
+import { useFindabilityPageEvent } from "@checkstack/frontend-api";
 import {
   DEFAULT_STATE_FOOTPRINT,
   stateFootprintClass,
@@ -42,6 +43,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   ...props
 }) => {
   const isCoaching = (steps && steps.length > 0) || !!actions;
+  // A dead end only if the user then leaves quickly (findability telemetry,
+  // admin opt-in; a no-op while it is off).
+  useFindabilityPageEvent("page.emptyState");
 
   return (
     <Card

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { ArrowLeft, BookOpen, Command, Search } from "lucide-react";
 import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
+import { useFindabilityPageEvent } from "@checkstack/frontend-api";
 import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { AppMark } from "./AppMark";
@@ -68,6 +69,8 @@ export const NotFound: React.FC<{
   const { isLowPower } = usePerformance();
   const navigate = useNavigate();
   const [hasFallen, setHasFallen] = useState(false);
+  // Counted as a dead end when an admin turned findability telemetry on.
+  useFindabilityPageEvent("page.notFound");
 
   const quip = useMemo(
     () =>

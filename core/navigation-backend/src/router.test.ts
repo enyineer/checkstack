@@ -13,6 +13,11 @@ import {
 } from "@checkstack/navigation-common";
 import { createNavigationRouter } from "./router";
 import { createInMemoryNavigationStore } from "./testing/in-memory-store";
+import { createFindabilityService } from "./findability/service";
+import {
+  createInMemoryFindabilitySettings,
+  createInMemoryFindabilityStore,
+} from "./testing/in-memory-findability";
 
 const userA: RealUser = { type: "user", id: "user-a" };
 const userB: RealUser = { type: "user", id: "user-b" };
@@ -45,6 +50,10 @@ function setup({
   };
   const router = createNavigationRouter({
     store: memory.store,
+    findability: createFindabilityService({
+      store: createInMemoryFindabilityStore().store,
+      settings: createInMemoryFindabilitySettings(),
+    }),
     resourceResolvers: {
       get: (type) =>
         names && type === "catalog.system" ? systemResolver : undefined,

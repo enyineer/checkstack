@@ -17,6 +17,7 @@ export const APP_DOC_SLUGS = {
   healthChecks: "user-guide/concepts/health-checks",
   slo: "user-guide/concepts/slo",
   incidents: "user-guide/concepts/incidents",
+  findabilityTelemetry: "user-guide/reference/findability-telemetry",
 } as const;
 
 export type AppDocSlugKey = keyof typeof APP_DOC_SLUGS;

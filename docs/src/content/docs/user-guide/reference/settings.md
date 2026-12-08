@@ -49,6 +49,7 @@ On **Secrets**, the **Used by** column shows which health checks, automations, i
 | Script packages | `/settings/script-packages` | npm packages scripts may import, and the script sandbox policy |
 | Queue and cache | `/settings/queue-and-cache` | Job queue and shared cache backends with their live state |
 | Developer tools | `/settings/developer` | The REST API reference and the GitOps kind registry |
+| Findability | `/settings/findability` | Opt-in, aggregate findability telemetry and its report (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)) |
 | About | `/settings/about` | Version and build information (linked from the bottom of the Settings navigation) |
 
 ## Old addresses

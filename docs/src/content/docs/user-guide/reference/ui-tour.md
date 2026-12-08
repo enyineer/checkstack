@@ -21,7 +21,7 @@ The sidebar groups pages by what you are doing:
 | **Automations** | Automations (tabs: Automations, Runs, Templates, Playground), Assistant memory, Assistant skills | `/automations`, `/automations/runs`, `/automations/templates`, `/automations/playground`, `/automations/assistant/memory`, `/automations/assistant/skills` |
 | **Settings: Personal** | Profile, API tokens, Notifications, Appearance | `/settings/profile`, `/settings/api-tokens`, `/settings/notifications`, `/settings/appearance` |
 | **Settings: Organization** | Teams and access, Sign-in, Announcements, Secrets, Integrations, GitOps, Notification routing, Telemetry (sources and log, metric and trace streams) | `/settings/...` |
-| **Settings: Platform** | Plugins, Satellites, Script packages, Queue and cache, Developer tools, About | `/settings/...` |
+| **Settings: Platform** | Plugins, Satellites, Script packages, Queue and cache, Developer tools, Findability, About | `/settings/...` |
 
 **Settings: Platform** starts collapsed; click a section heading to expand or collapse it, and Checkstack remembers your choice in this browser. Every settings page also shows a settings navigation with a search box that lists each settings page you can open (see [Settings pages](/checkstack/user-guide/reference/settings/)). Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The section holding the page you are on opens automatically. The **Docs** link at the bottom opens this user guide in a new tab, and the search box (`Cmd/Ctrl+K`) jumps to any page or command.
 

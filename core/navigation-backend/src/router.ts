@@ -17,18 +17,25 @@ import {
 import { extractErrorMessage } from "@checkstack/common";
 import type { NavigationStore } from "./store";
 import { refreshNavItemLabels, toNavItems } from "./items";
+import type { FindabilityService } from "./findability/service";
 
 /**
  * The navigation router. Every handler reads and writes ONLY the session
  * user's rows: the user id always comes from `context.user` (guaranteed a
  * real user by `userType: "user"` + autoAuthMiddleware), never from input.
+ *
+ * The findability handlers are the exception: they read and write
+ * instance-wide aggregate counters and never look at the user at all (the
+ * admin ones are gated on `navigation.findability.manage` by the contract).
  */
 export const createNavigationRouter = ({
   store,
+  findability,
   resourceResolvers,
   logger,
 }: {
   store: NavigationStore;
+  findability: FindabilityService;
   resourceResolvers: Pick<ResourceResolverRegistry, "get">;
   logger: Pick<Logger, "warn">;
 }) => {
@@ -125,6 +132,30 @@ export const createNavigationRouter = ({
         update: input,
       });
     }),
+
+    getFindabilityStatus: os.getFindabilityStatus.handler(() =>
+      findability.getStatus(),
+    ),
+
+    recordFindability: os.recordFindability.handler(({ input }) =>
+      findability.record({ counters: input.counters }),
+    ),
+
+    getFindabilitySettings: os.getFindabilitySettings.handler(() =>
+      findability.getSettings(),
+    ),
+
+    setFindabilitySettings: os.setFindabilitySettings.handler(({ input }) =>
+      findability.setSettings({ update: input }),
+    ),
+
+    getFindabilityReport: os.getFindabilityReport.handler(({ input }) =>
+      findability.getReport({ days: input.days }),
+    ),
+
+    clearFindabilityData: os.clearFindabilityData.handler(() =>
+      findability.clear(),
+    ),
   });
 };
 
