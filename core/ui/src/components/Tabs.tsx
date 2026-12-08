@@ -137,6 +137,7 @@ export const Tabs: React.FC<TabsProps> = ({
                 flashId === item.id && "ring-2 ring-ring/40",
               )}
               role="tab"
+              id={`tab-${item.id}`}
               aria-selected={isActive}
               aria-controls={`tabpanel-${item.id}`}
               tabIndex={isActive ? 0 : -1}

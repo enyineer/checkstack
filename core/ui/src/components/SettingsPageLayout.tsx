@@ -2,7 +2,7 @@ import React from "react";
 import { useNavigate } from "react-router";
 import { useSettingsPage } from "@checkstack/frontend-api";
 import { PageLayout } from "./PageLayout";
-import { Tabs } from "./Tabs";
+import { TabPanel, Tabs } from "./Tabs";
 import { cn } from "../utils";
 
 export interface SettingsPageLayoutProps {
@@ -37,6 +37,8 @@ export function SettingsPageLayout({
 }: SettingsPageLayoutProps): React.ReactElement {
   const view = useSettingsPage();
   const navigate = useNavigate();
+  const activeSectionId =
+    view?.activeSectionId ?? view?.sections[0]?.id ?? "";
   const showTabs =
     view !== undefined && view.layout === "tabs" && view.sections.length > 1;
   return (
@@ -54,14 +56,22 @@ export function SettingsPageLayout({
             id: section.id,
             label: section.label,
           }))}
-          activeTab={view.activeSectionId ?? view.sections[0].id}
+          activeTab={activeSectionId}
           onTabChange={(id) => {
             const target = view.sections.find((section) => section.id === id);
             if (target) navigate(target.href);
           }}
         />
       )}
-      {children}
+      {showTabs ? (
+        // The tabs' aria-controls point at this panel; only the active
+        // section is rendered, so it is the one panel.
+        <TabPanel id={activeSectionId} activeTab={activeSectionId}>
+          {children}
+        </TabPanel>
+      ) : (
+        children
+      )}
     </PageLayout>
   );
 }
