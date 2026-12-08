@@ -249,11 +249,8 @@ export default tseslint.config(
   // surfaces and design tokens only - no gradients, resting shadows, blurs,
   // glows, raw palette colours, pills or status stripes. The rule ships in the
   // published `@checkstack/eslint-plugin` so third-party plugins run the same
-  // check. Severity is `warn` WHILE the repo-wide sweep reduces the backlog:
-  // the CI gate meanwhile is the ratcheting budget `bun run check:style-budget`
-  // (scripts/style-budget.json), which fails when any package's count rises.
-  // Once the budget reaches zero everywhere, flip this to `error` and delete
-  // the budget. Stories are excluded like `no-unguarded-animation`.
+  // check. Every package is at zero, so the rule is an `error`: CI fails on any
+  // new violation. Stories are excluded like `no-unguarded-animation`.
   {
     files: [
       "core/*-frontend/src/**/*.{ts,tsx}",
@@ -262,7 +259,7 @@ export default tseslint.config(
     ],
     ignores: ["core/ui/stories/**"],
     rules: {
-      "checkstack/porcelain-visual-rules": "warn",
+      "checkstack/porcelain-visual-rules": "error",
     },
   },
   // Gate-fusion nudge (PROTOTYPE scope): prefer `.useGatedMutation()` over raw

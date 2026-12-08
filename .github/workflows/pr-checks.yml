@@ -166,20 +166,14 @@ jobs:
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
 
-      # `checkstack/porcelain-visual-rules` runs at `warn` while the repo-wide
-      # sweep reduces the backlog; the ratcheting budget below is its CI gate:
-      # it fails when any package's violation count rises above
-      # scripts/style-budget.json and prints a "can lower" hint when it drops.
+      # `checkstack/porcelain-visual-rules` is an `error`, so lint itself gates
+      # Porcelain style violations.
       - name: Lint
         id: lint
         run: |
           set +e
           bun run lint 2>&1 | tee /tmp/lint-output.txt
           rc=${PIPESTATUS[0]}
-          echo "" | tee -a /tmp/lint-output.txt
-          echo "── Porcelain style budget ──" | tee -a /tmp/lint-output.txt
-          bun run check:style-budget 2>&1 | tee -a /tmp/lint-output.txt
-          [ "${PIPESTATUS[0]}" != "0" ] && rc=1
           echo "exit_code=$rc" >> $GITHUB_OUTPUT
 
       - name: Upload Output
@@ -1241,7 +1235,7 @@ jobs:
                   output,
                   '```',
                   '',
-                  '**How to fix:** Run `bun run lint` locally to reproduce these errors. Fix all ESLint violations shown above. If the Porcelain style budget failed, fix the new `checkstack/porcelain-visual-rules` warnings in the named package (`bunx eslint <path>` shows each one with the token to use instead); when a count dropped, run `bun run check:style-budget --update` and commit `scripts/style-budget.json`. Never add `eslint-disable` comments to suppress errors — fix the root cause instead. Follow the project\'s coding standards.',
+                  '**How to fix:** Run `bun run lint` locally to reproduce these errors. Fix all ESLint violations shown above. For `checkstack/porcelain-visual-rules` errors, `bunx eslint <path>` shows each one with the token to use instead. Never add `eslint-disable` comments to suppress errors — fix the root cause instead. Follow the project\'s coding standards.',
                   '',
                   '</details>',
                 ].join('\n'));

@@ -330,3 +330,15 @@ Risks:
 - Visible wording changes: catalog rollup "N unhealthy" -> "N down", map nodes "Healthy/Unhealthy" -> "Up/Down", dashboard status words follow `STATUS_WORD` ("No data" for "Unknown"), threshold labels Up/Degraded/Down/Neutral/Ink/Muted. No e2e matches found.
 - Stored bar-gauge `gradient` mode now renders segmented (enum value kept for stored panels).
 - No visual check.
+
+## P5h sweep C (notification, announcement, api-docs, integration, pluginmanager, queue, satellite, script-packages, cache, gitops) and close-out
+
+- Some labels are still in Title Case because e2e specs match on them: "New Announcement", "Create Satellite", "Cache Usage", "Save Configuration", "Webex Connections", "Orphaned Entities". To sentence-case them, update the specs in the same change.
+- The Satellites settings section is now titled "Fleet". Check that this naming matches the glossary.
+- Some statuses now render neutral, where they used to have a colour: plugin runtime/core, queue pending, audit moderate/low, announcement scheduled/expired. Check that each one is intended.
+- The status-page `Section` header and the announcement widget's h3 are still uppercase.
+- The deprecated `pillToneStyles` export is still in `core/ui`. Remove it in P9.
+- The sweep agent did no visual check and did not run e2e.
+- Close-out: every package reached zero, so `checkstack/porcelain-visual-rules` now runs at `error`. The style budget was deleted (script, JSON, CI step, docs section).
+- `checkstack/no-inline-detail-card-chrome` is still enabled, although porcelain-visual-rules supersedes it (F7). Decide in P9 whether to drop it.
+- E2E did not run locally after the close-out: this worktree has no `.env`. CI covers it.

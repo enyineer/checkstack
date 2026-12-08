@@ -1,6 +1,6 @@
 ---
 title: "UI guards"
-description: "The CI guards that keep the Checkstack UI consistent: Porcelain style lint and budget, story coverage, Storybook render and a11y checks, docs UI paths."
+description: "The CI guards that keep the Checkstack UI consistent: Porcelain style lint, story coverage, Storybook render and a11y checks, docs UI paths."
 ---
 
 The Porcelain redesign comes with a set of automated guards so the UI stays flat, token-based, documented in Storybook, accessible, and correctly described in the docs. Each guard is a root script that CI runs on every pull request. This page explains what each one checks, how to run it locally, and how to fix a failure.
@@ -8,7 +8,6 @@ The Porcelain redesign comes with a set of automated guards so the UI stays flat
 | Guard | Command | CI job |
 |---|---|---|
 | Porcelain visual rules | `bun run lint` (rule `checkstack/porcelain-visual-rules`) | Lint |
-| Style budget | `bun run check:style-budget` | Lint |
 | Story coverage | `bun run check:story-coverage` | Typecheck |
 | Storybook render and accessibility | `bun run storybook:test` in `core/ui` | Storybook |
 | Docs UI locations | `bun run check:docs-ui-paths` | Typecheck |
@@ -43,7 +42,7 @@ Two escape hatches exist:
 <Loader2 className="size-4 animate-spin" />
 ```
 
-In the monorepo the rule runs at `warn` on `core/*-frontend/src`, `plugins/*-frontend/src` and `core/ui/src` (stories are excluded) while the repo-wide sweep removes the backlog. The style budget below is the CI gate meanwhile. Once every package reaches zero, the rule becomes `error` and the budget is removed.
+In the monorepo the rule runs at `error` on `core/*-frontend/src`, `plugins/*-frontend/src` and `core/ui/src` (stories are excluded), so `bun run lint` fails on any new violation.
 
 To use the rule in a third-party plugin:
 
@@ -53,19 +52,6 @@ import checkstack from "@checkstack/eslint-plugin";
 
 export default [checkstack.configs.recommended];
 ```
-
-## Style budget
-
-`bun run check:style-budget` counts `checkstack/porcelain-visual-rules` violations per workspace package and compares them with the ceilings in `scripts/style-budget.json`. The budget ratchets:
-
-- The check fails when a package's count rises above its ceiling, or when a package without a ceiling gains violations. Fix the new violations; `bunx eslint <path>` lists them with the token to use instead.
-- When a count drops, the check prints a "can lower" hint. Lower the ceilings in the same pull request:
-
-```bash
-bun run check:style-budget --update
-```
-
-`--update` refuses to raise a ceiling. Raising one needs `--allow-increase` and a reviewer who agrees.
 
 ## Story coverage
 
