@@ -36,7 +36,6 @@ import {
   useToast,
   PageLayout,
   toastError,
-  cn,
   MarkdownBlock,
   ReferencedItems,
   LinksEditor,
@@ -58,7 +57,6 @@ import {
   getIncidentStatusBadge,
   getIncidentSeverityBadge,
   getIncidentHealthOverrideBadge,
-  getIncidentSeverityAccentClass,
 } from "../utils/badges";
 
 const IncidentDetailPageContent: React.FC = () => {
@@ -236,19 +234,10 @@ const IncidentDetailPageContent: React.FC = () => {
     >
       <div className="space-y-6">
         {/* Incident summary panel: severity-led hero with a duration figure,
-            multi-encoded status (hue + pill + left accent stripe), and a quiet
+            status carried by the severity glyph and word, and a quiet
             metadata zone beneath. Static depth - this is a detail page. */}
         <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)]">
-          {/* Severity accent stripe: signal by hue + position, not color alone. */}
-          <span
-            className={cn(
-              "absolute inset-y-0 left-0 w-1",
-              getIncidentSeverityAccentClass(incident.severity),
-            )}
-            aria-hidden
-          />
-
-          <div className="pl-2">
+          <div>
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Incident Details
             </h3>

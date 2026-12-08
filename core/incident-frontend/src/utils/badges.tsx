@@ -12,7 +12,6 @@ import {
 } from "./badges.logic";
 
 export {
-  getIncidentSeverityAccentClass,
   presentIncidentStatus,
   presentIncidentSeverity,
   incidentSeverityRank,

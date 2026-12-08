@@ -4,7 +4,6 @@ import type {
   IncidentStatus,
 } from "@checkstack/incident-common";
 import {
-  getIncidentSeverityAccentClass,
   presentIncidentSeverity,
   presentIncidentStatus,
   type StatusTone,
@@ -47,12 +46,4 @@ describe("presentIncidentSeverity", () => {
       expect(presentIncidentSeverity(severity)).toEqual({ tone, label });
     },
   );
-});
-
-describe("getIncidentSeverityAccentClass", () => {
-  test("the accent is the neutral Porcelain rule (status is carried by the badge)", () => {
-    expect(getIncidentSeverityAccentClass("critical")).toBe("bg-border");
-    expect(getIncidentSeverityAccentClass("major")).toBe("bg-border");
-    expect(getIncidentSeverityAccentClass("minor")).toBe("bg-border");
-  });
 });

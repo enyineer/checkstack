@@ -196,7 +196,7 @@ const MaybeLink: React.FC<{
  */
 const BlockLabel: React.FC<{ label?: string }> = ({ label }) =>
   label ? (
-    <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <h3 className="mb-2 text-sm font-semibold text-muted-foreground">
       {label}
     </h3>
   ) : null;
@@ -210,7 +210,7 @@ const Section: React.FC<{
   <section className="overflow-hidden rounded-[var(--d-card-r)] border border-border bg-surface">
     {(label || action) && (
       <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-2 px-5 py-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <h3 className="text-sm font-semibold text-muted-foreground">
           {label}
         </h3>
         {action}
@@ -439,7 +439,7 @@ const WidgetUpdatesTimeline: React.FC<{
 
 /** Section divider label for the "recently resolved / past" subsection. */
 const PastHeader: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <p className="border-t border-border pt-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+  <p className="border-t border-border pt-4 text-sm font-semibold text-muted-foreground">
     {children}
   </p>
 );

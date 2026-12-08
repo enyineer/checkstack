@@ -14,8 +14,6 @@ import { Wrench, ArrowRight } from "lucide-react";
 import { MaintenanceScheduleHero } from "./MaintenanceScheduleHero";
 import {
   getMaintenanceStatusBadge,
-  getMaintenanceStatusTone,
-  getMaintenanceToneAccentClass,
 } from "../utils/badges";
 import { summarizeSystemNames } from "../pages/maintenanceConfig.logic";
 import { selectUpcomingMaintenances } from "./dashboardUpcoming.logic";
@@ -106,8 +104,6 @@ const UpcomingMaintenanceRow: React.FC<{
   systems: { id: string; name: string }[];
 }> = ({ maintenance, systems }) => {
   const { isLowPower } = usePerformance();
-  const tone = getMaintenanceStatusTone(maintenance.status);
-  const accent = getMaintenanceToneAccentClass(tone);
   const start = new Date(maintenance.startAt);
 
   // Relative hint for when the window starts ("in 3 days"). Falls back to an
@@ -120,16 +116,12 @@ const UpcomingMaintenanceRow: React.FC<{
         maintenanceId: maintenance.id,
       })}
       className={cn(
-        "group relative block overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)] pl-5",
+        "group relative block overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)]",
         PANEL_SHADOW,
         !isLowPower &&
           "transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40",
       )}
     >
-      <span
-        className={cn("absolute inset-y-0 left-0 w-1", accent)}
-        aria-hidden
-      />
       <div className="flex items-center gap-4">
         <MaintenanceScheduleHero
           startAt={maintenance.startAt}

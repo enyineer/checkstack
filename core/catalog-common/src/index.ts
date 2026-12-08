@@ -11,6 +11,7 @@ export * from "./notifications";
 export * from "./signals";
 export * from "./system-situation";
 export * from "./system-tabs";
+export * from "./system-badge-order";
 export {
   catalogRoutes,
   catalogConfigureHref,

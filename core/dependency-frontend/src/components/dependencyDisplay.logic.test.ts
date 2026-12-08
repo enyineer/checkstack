@@ -4,7 +4,7 @@ import {
   centerLayout,
   combineStatus,
   getBadgeLabel,
-  getBadgeTone,
+  getBadgeStatus,
   nodeStatusKind,
   type SavedNodePosition,
   sugiyamaLayout,
@@ -52,11 +52,11 @@ describe("combineStatus", () => {
   });
 });
 
-describe("getBadgeTone", () => {
+describe("getBadgeStatus", () => {
   test("maps each derived state to a tone", () => {
-    expect(getBadgeTone({ state: "down" })).toBe("error");
-    expect(getBadgeTone({ state: "degraded" })).toBe("warn");
-    expect(getBadgeTone({ state: "info" })).toBe("info");
+    expect(getBadgeStatus({ state: "down" })).toBe("down");
+    expect(getBadgeStatus({ state: "degraded" })).toBe("degraded");
+    expect(getBadgeStatus({ state: "info" })).toBe("neutral");
   });
 });
 

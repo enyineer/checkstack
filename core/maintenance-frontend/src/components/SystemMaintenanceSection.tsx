@@ -23,13 +23,10 @@ import {
   DataTable,
   type DataTableColumn,
 } from "@checkstack/ui";
-import { cn } from "@checkstack/ui";
 import { Calendar, Clock, Plus } from "lucide-react";
 import { format } from "date-fns";
 import {
   getMaintenanceStatusBadge,
-  getMaintenanceStatusTone,
-  getMaintenanceToneAccentClass,
   maintenanceStatusRank,
 } from "../utils/badges";
 import { MaintenanceScheduleHero } from "./MaintenanceScheduleHero";
@@ -91,16 +88,7 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
       sortValue: (maintenance) => maintenance.title,
       searchValue: (maintenance) => maintenance.title,
       cell: (maintenance) => (
-        <div className="relative pl-3">
-          <span
-            className={cn(
-              "absolute inset-y-0 left-0 w-1 rounded-sm",
-              getMaintenanceToneAccentClass(
-                getMaintenanceStatusTone(maintenance.status),
-              ),
-            )}
-            aria-hidden
-          />
+        <div>
           <p className="font-medium text-foreground">{maintenance.title}</p>
           {maintenance.description && (
             <p className="text-sm text-muted-foreground truncate max-w-xs">
@@ -190,16 +178,7 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
             className="relative cursor-pointer overflow-hidden p-3"
             onClick={() => openMaintenance(maintenance)}
           >
-            <span
-              className={cn(
-                "absolute inset-y-0 left-0 w-1",
-                getMaintenanceToneAccentClass(
-                  getMaintenanceStatusTone(maintenance.status),
-                ),
-              )}
-              aria-hidden
-            />
-            <div className="flex items-start justify-between gap-2 pl-2">
+            <div className="flex items-start justify-between gap-2">
               <p className="min-w-0 truncate font-medium text-foreground">
                 {maintenance.title}
               </p>

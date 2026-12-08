@@ -1,10 +1,12 @@
 import React from "react";
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
+import {
+  SystemStateBadgesSlot,
+  systemBadgeOrderClass,
+} from "@checkstack/catalog-common";
 import { DependencyApi } from "@checkstack/dependency-common";
-import { StatusIconChip } from "@checkstack/ui";
-import { GitBranch } from "lucide-react";
-import { getBadgeLabel, getBadgeTone } from "./dependencyDisplay.logic";
+import { StatusBadge } from "@checkstack/ui";
+import { getBadgeLabel, getBadgeStatus } from "./dependencyDisplay.logic";
 import { useDependencyBadgeDataOptional } from "./DependencyBadgeDataProvider";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
@@ -39,11 +41,13 @@ export const DependencyBadge: React.FC<Props> = ({ system }) => {
 
   if (!data) return;
 
+  const status = getBadgeStatus({ state: data.derivedState });
   return (
-    <StatusIconChip
-      tone={getBadgeTone({ state: data.derivedState })}
-      icon={GitBranch}
+    <StatusBadge
+      status={status}
+      size="sm"
       label={getBadgeLabel({ state: data.derivedState })}
+      className={systemBadgeOrderClass({ status })}
     />
   );
 };

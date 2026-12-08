@@ -68,12 +68,3 @@ export function getMaintenanceStatusBadge(
 export function getMaintenanceStatusTone(status: MaintenanceStatus): StatusTone {
   return presentMaintenanceStatus(status).tone;
 }
-
-/**
- * Returns the Tailwind background class for a card's left accent rule. Porcelain
- * has no coloured status stripes (the status pill's glyph and word carry it), so
- * every tone gets the same neutral hairline.
- */
-export function getMaintenanceToneAccentClass(_tone: StatusTone): string {
-  return "bg-border";
-}

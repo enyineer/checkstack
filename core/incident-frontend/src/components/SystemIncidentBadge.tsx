@@ -1,10 +1,12 @@
 import React from "react";
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
+import {
+  SystemStateBadgesSlot,
+  systemBadgeOrderClass,
+} from "@checkstack/catalog-common";
 import { IncidentApi } from "../api";
 import { type IncidentWithSystems } from "@checkstack/incident-common";
-import { StatusIconChip } from "@checkstack/ui";
-import { AlertTriangle } from "lucide-react";
+import { StatusBadge } from "@checkstack/ui";
 import { useSystemBadgeDataOptional } from "@checkstack/dashboard-frontend";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
@@ -61,17 +63,36 @@ export const SystemIncidentBadge: React.FC<Props> = ({ system }) => {
 
   if (!activeIncident) return;
 
+  // Critical reads as down, major as degraded; a minor incident is the lowest
+  // impact and carries no status colour (neutral word only).
   if (activeIncident.severity === "critical") {
     return (
-      <StatusIconChip tone="error" icon={AlertTriangle} label="Critical incident" />
+      <StatusBadge
+        status="down"
+        size="sm"
+        label="Critical incident"
+        className={systemBadgeOrderClass({ status: "down" })}
+      />
     );
   }
 
   if (activeIncident.severity === "major") {
     return (
-      <StatusIconChip tone="warn" icon={AlertTriangle} label="Major incident" />
+      <StatusBadge
+        status="degraded"
+        size="sm"
+        label="Major incident"
+        className={systemBadgeOrderClass({ status: "degraded" })}
+      />
     );
   }
 
-  return <StatusIconChip tone="info" icon={AlertTriangle} label="Incident" />;
+  return (
+    <StatusBadge
+      status="neutral"
+      size="sm"
+      label="Incident"
+      className={systemBadgeOrderClass({ status: "neutral" })}
+    />
+  );
 };

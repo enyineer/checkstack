@@ -59,14 +59,11 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { VisibilityBadge } from "../utils/visibilityBadge";
-import { cn } from "@checkstack/ui";
 import { format } from "date-fns";
 import { MaintenanceUpdatesSection } from "../components/MaintenanceUpdatesSection";
 import { MaintenanceWindowHero } from "../components/MaintenanceWindowHero";
 import {
   getMaintenanceStatusBadge,
-  getMaintenanceStatusTone,
-  getMaintenanceToneAccentClass,
 } from "../utils/badges";
 
 const MaintenanceDetailPageContent: React.FC = () => {
@@ -240,18 +237,6 @@ const MaintenanceDetailPageContent: React.FC = () => {
       <div className="space-y-6">
         {/* Maintenance Info Card */}
         <Card className="relative overflow-hidden border-border/70 bg-card">
-          {/* Status accent stripe: the panel itself encodes status by hue +
-              position, not color alone (the pill in the header carries the
-              text label). */}
-          <span
-            className={cn(
-              "absolute inset-y-0 left-0 w-1",
-              getMaintenanceToneAccentClass(
-                getMaintenanceStatusTone(maintenance.status),
-              ),
-            )}
-            aria-hidden
-          />
           <CardHeader className="border-b border-border">
             <CardHeaderRow>
               <div className="flex items-center gap-2">

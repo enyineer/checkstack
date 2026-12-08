@@ -16,28 +16,28 @@ describe("resolveHealthBadge", () => {
     expect(resolveHealthBadge({ status: undefined })).toBeNull();
   });
 
-  it("renders a warn 'Degraded' badge for a degraded system", () => {
+  it("renders a degraded 'Degraded' badge for a degraded system", () => {
     expect(resolveHealthBadge({ status: "degraded" })).toEqual({
-      tone: "warn",
+      status: "degraded",
       label: "Degraded",
     });
   });
 
-  it("renders an error 'Unhealthy' badge for an unhealthy system", () => {
+  it("renders a down 'Unhealthy' badge for an unhealthy system", () => {
     expect(resolveHealthBadge({ status: "unhealthy" })).toEqual({
-      tone: "error",
+      status: "down",
       label: "Unhealthy",
     });
   });
 
-  it("appends the incident override reason without changing the tone", () => {
+  it("appends the incident override reason without changing the status", () => {
     expect(
       resolveHealthBadge({
         status: "unhealthy",
         overrideReason: "Checkout outage",
       }),
     ).toEqual({
-      tone: "error",
+      status: "down",
       label: "Unhealthy - forced by incident: Checkout outage",
     });
   });
