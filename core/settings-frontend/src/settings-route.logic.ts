@@ -78,7 +78,9 @@ export function resolveSettingsLocation({
   visiblePages: readonly ResolvedSettingsPage[];
   layouts: ReadonlyMap<string, SettingsSectionLayout>;
 }): SettingsLocation {
-  const trimmed = pathname.replace(/\/+$/, "");
+  let end = pathname.length;
+  while (end > 0 && pathname[end - 1] === "/") end--;
+  const trimmed = pathname.slice(0, end);
   if (trimmed === SETTINGS_ROOT_PATH) return { kind: "index" };
   const { pageId, segment } = parseSettingsPath(trimmed);
   const page = allPages.find((candidate) => candidate.id === pageId);

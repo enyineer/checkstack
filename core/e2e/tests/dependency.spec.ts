@@ -160,8 +160,10 @@ test.describe("dependency map", () => {
 
     await dialog.getByRole("button", { name: "Create" }).click();
 
-    // The new upstream row renders under "Depends On".
-    await expect(dialog.getByText("Depends On (1)")).toBeVisible();
+    // The new upstream row renders under "Depends On", with a count of 1.
+    await expect(
+      dialog.locator("h4").filter({ hasText: "Depends On" }).filter({ hasText: "1" }),
+    ).toBeVisible();
 
 
     // The map now shows BOTH of our namespaced systems as graph nodes. The

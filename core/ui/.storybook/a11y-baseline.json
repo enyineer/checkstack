@@ -72,12 +72,6 @@
     "components-display-markdown--sanitizes-unsafe-html:dark": [
       "image-alt"
     ],
-    "components-display-terminalfeed--default": [
-      "color-contrast"
-    ],
-    "components-display-terminalfeed--default:dark": [
-      "color-contrast"
-    ],
     "components-feedback-accessdenied--custom-message": [
       "color-contrast"
     ],
