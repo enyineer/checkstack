@@ -359,3 +359,21 @@ Risks:
 - `IncidentsPage.tsx` and `MaintenancesPage.tsx` were kept (04 X1 expected them to be dead): they are still the routed overview pages.
 - The `system_issues` AI tool and `system-signals-contributor` were kept: the MCP instructions and the chat prompt still point to `system_issues`.
 - The old URL `/dependency/system/:id` now redirects to the system's Dependencies tab (`/systems/:id/dependencies`).
+
+## P9 docs sweep (55 docs pages; new glossary, navigation-changes, global-scope)
+
+Facts in the new docs that nobody verified against the running app:
+
+- The old sidebar group names in `navigation-changes.md` come from plan notes and old docs, not from old code.
+- The organization's default environment can only be set with the `catalog.setDefaultEnvironment` tool/RPC; there is no UI for it. `environments.md` says so. Add a UI, or keep that sentence.
+- `wire-up-slack.md` sends you to a **Subscribe** button in the system Settings tab's Notifications section. The section exists; the button label and the dialog fields are not confirmed.
+- `connect-a-satellite.md` and `satellites.md` send you to the health check editor > Assignment > **Execution** panel. That name comes from `health-checks.md`.
+- The system page's **Declare incident** and **Schedule maintenance** actions are described as preselecting the system. This was inferred from the `declareIncidentHref` / `scheduleMaintenanceHref` helpers.
+- `monitor-across-environments.md` puts the "slices" counting in Home's Dashboard view. Not checked against the Checks tab.
+- `create-a-team.md` links `/settings/access/teams`. Not confirmed that a team member or manager without `auth.teams.read` can open it.
+- Some quoted button labels are still in Title Case because the code is: "Create System", "Add Environment", "Create Environment", "Create Satellite". Sentence-case the code and the docs together.
+
+Other notes from the sweep:
+
+- `catalog-and-dashboards.md` still describes the old overview at length. Rewrite it, or merge it into the Home page.
+- `check:docs-ui-paths` does not read `legacy:` entries, and its route parser misses some mounts (it lists the auth routes as `/auth/access`, ignoring the `/settings` mount). So `navigation-changes.md` puts its URL maps in `text` blocks. Fix the checker.
