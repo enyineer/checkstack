@@ -207,7 +207,8 @@ Register UI to inject into extension slots. Provide exactly one of:
   code-splits it behind Suspense + a per-plugin error boundary.
 
 ```typescript
-import { UserMenuItemsSlot, SystemEditorSlot } from "@checkstack/frontend-api";
+import { UserMenuItemsSlot } from "@checkstack/frontend-api";
+import { SystemSettingsSectionsSlot } from "@checkstack/catalog-common";
 
 extensions: [
   {
@@ -216,8 +217,9 @@ extensions: [
     component: MyUserMenuItems, // light, always rendered → eager
   },
   {
-    id: "myplugin.system-editor",
-    slot: SystemEditorSlot,
+    id: "myplugin.system-settings",
+    slot: SystemSettingsSectionsSlot,
+    metadata: { order: 50, title: "My settings" },
     // heavy, page-scoped → lazy
     load: () =>
       import("./components/MyEditor").then((m) => ({ default: m.MyEditor })),
