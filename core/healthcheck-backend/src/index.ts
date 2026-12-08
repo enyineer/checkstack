@@ -74,7 +74,11 @@ import {
   healthCheckTriggers,
 } from "./automations";
 import { registerHealthcheckGitOpsKinds, registerHealthcheckGitOpsDocumentation } from "./healthcheck-gitops-kinds";
-import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend";
+import {
+  CATALOG_SYSTEM_ENTITY_KIND,
+  systemHubExtensionPoint,
+} from "@checkstack/catalog-backend";
+import { createHealthcheckHubContributor } from "./system-hub/contributor";
 import { satelliteHooks } from "@checkstack/satellite-backend";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
@@ -406,6 +410,17 @@ export default createBackendPlugin({
               resolver: createSystemAccessResolver(rpcClient),
             }),
           );
+
+        // System hub: status, failing checks and health-check activity for one
+        // system, read from the shared run / transition / change-log tables.
+        env.getExtensionPoint(systemHubExtensionPoint).contribute(
+          createHealthcheckHubContributor({
+            db: database,
+            getSystemHealthOverview: (systemId) =>
+              service.getSystemHealthOverview(systemId),
+          }),
+          pluginMetadata,
+        );
 
         // Create catalog client for notification delegation
         const catalogClient = rpcClient.forPlugin(CatalogApi);

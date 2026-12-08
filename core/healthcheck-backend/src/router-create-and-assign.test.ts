@@ -1,3 +1,4 @@
+import { healthCheckConfigChanges } from "./schema";
 import { describe, it, expect, mock } from "bun:test";
 import { createHealthCheckRouter } from "./router";
 import { createMockRpcContext } from "@checkstack/backend-api";
@@ -32,9 +33,11 @@ interface CapturedInsert {
  * `insert().values()`, and `transaction(fn)` (createAndAssign).
  */
 function createCapturingDb(captured: CapturedInsert[]) {
-  const insert = () => ({
+  const insert = (table: unknown) => ({
     values: (values: Record<string, unknown>) => {
-      captured.push({ values });
+      // The change log (system hub) is asserted in config-change-log.test.ts;
+      // these tests count only the configuration / assignment writes.
+      if (table !== healthCheckConfigChanges) captured.push({ values });
       return Object.assign(Promise.resolve(undefined), {
         onConflictDoUpdate: () => Promise.resolve(undefined),
         onConflictDoNothing: () => Promise.resolve(undefined),

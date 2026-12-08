@@ -352,3 +352,57 @@ export const healthCheckAggregates = pgTable(
     ),
   }),
 );
+
+/** What a configuration change-log row records (see config-change-log.ts). */
+export type ConfigChangeAction =
+  | "created"
+  | "updated"
+  | "deleted"
+  | "paused"
+  | "resumed"
+  | "assigned"
+  | "unassigned";
+
+/** Where a change came from: the API (UI, AI, automations) or GitOps. */
+export type ConfigChangeSource = "api" | "gitops";
+
+/** One field-level change. Values are rendered, truncated and secret-masked. */
+export interface ConfigChangeEntry {
+  path: string;
+  before: string | null;
+  after: string | null;
+}
+
+/**
+ * Append-only change log of health-check configurations and assignments, the
+ * health-check half of the system hub's "recent changes". No FK to the
+ * configuration: a deletion stays in the history. Pruned by retention.
+ */
+export const healthCheckConfigChanges = pgTable(
+  "health_check_config_changes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    configurationId: uuid("configuration_id").notNull(),
+    /** Name at the time of the change (survives rename and deletion). */
+    configurationName: text("configuration_name").notNull(),
+    /** Set for assignment changes (assigned / unassigned). */
+    systemId: text("system_id"),
+    action: text("action").$type<ConfigChangeAction>().notNull(),
+    source: text("source").$type<ConfigChangeSource>().notNull(),
+    /** Display name of who made the change; null when unknown. */
+    actor: text("actor"),
+    changes: jsonb("changes").$type<ConfigChangeEntry[]>().notNull().default([]),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    configCreatedIdx: index("health_check_config_changes_config_created_idx").on(
+      t.configurationId,
+      t.createdAt,
+    ),
+    systemCreatedIdx: index("health_check_config_changes_system_created_idx").on(
+      t.systemId,
+      t.createdAt,
+    ),
+    createdIdx: index("health_check_config_changes_created_idx").on(t.createdAt),
+  }),
+);

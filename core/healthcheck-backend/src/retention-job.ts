@@ -7,6 +7,10 @@ import {
   healthCheckStateTransitions,
   DEFAULT_RETENTION_CONFIG,
 } from "./schema";
+import {
+  CONFIG_CHANGE_RETENTION_DAYS,
+  pruneConfigChanges,
+} from "./config-change-log";
 import { eq, and, lt, sql, desc } from "drizzle-orm";
 import {
   ASSERTIONS_AGG_KEY,
@@ -89,6 +93,19 @@ export async function runRetentionJob(deps: RetentionJobDeps) {
     if (existing === undefined || days > existing) {
       rawRetentionBySystem.set(assignment.systemId, days);
     }
+  }
+
+  // The configuration change log (system hub "recent changes") has one fixed
+  // window, independent of the per-assignment run retention.
+  try {
+    await pruneConfigChanges({
+      db,
+      olderThan: new Date(
+        Date.now() - CONFIG_CHANGE_RETENTION_DAYS * 24 * 60 * 60 * 1000,
+      ),
+    });
+  } catch (error) {
+    logger.error("Health check change-log prune failed", { error });
   }
 
   for (const [systemId, rawRetentionDays] of rawRetentionBySystem) {

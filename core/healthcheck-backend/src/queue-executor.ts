@@ -22,6 +22,9 @@ import {
 import * as schema from "./schema";
 import { eq, and, desc, isNull } from "drizzle-orm";
 import { type SignalService } from "@checkstack/signal-common";
+import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
+import { statusVectorChanged } from "./status-fingerprint";
+import { HEALTHCHECK_HUB_SOURCE_ID } from "./system-hub/source-id";
 import {
   HEALTH_CHECK_RUN_COMPLETED,
   SYSTEM_STATUS_CHANGED,
@@ -387,6 +390,14 @@ export async function recomputeSystemRollupHealth(args: {
           systemId,
           previousStatus: previousState.status,
           newStatus: newState.status,
+        });
+      }
+      // System hub: the failing-check list moves with the per-check vector,
+      // not just the rollup enum (see catalog SYSTEM_SITUATION_CHANGED).
+      if (statusVectorChanged(previousState, newState)) {
+        await signalService?.broadcast(SYSTEM_SITUATION_CHANGED, {
+          systemId,
+          sourceId: HEALTHCHECK_HUB_SOURCE_ID,
         });
       }
     }
@@ -815,6 +826,10 @@ export async function persistRunAndReact(params: {
         systemId,
         previousStatus,
         newStatus: newState.status,
+      });
+      await signalService.broadcast(SYSTEM_SITUATION_CHANGED, {
+        systemId,
+        sourceId: HEALTHCHECK_HUB_SOURCE_ID,
       });
     }
   }
@@ -1872,6 +1887,10 @@ async function executeHealthCheckJob(props: {
         systemId,
         previousStatus: previousStatus as HealthCheckStatus,
         newStatus: newState.status,
+      });
+      await signalService.broadcast(SYSTEM_SITUATION_CHANGED, {
+        systemId,
+        sourceId: HEALTHCHECK_HUB_SOURCE_ID,
       });
 
       // The directional + umbrella system-health hooks were removed in

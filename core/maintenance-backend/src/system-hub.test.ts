@@ -96,7 +96,7 @@ describe("buildMaintenanceActivity", () => {
 
 describe("relaySystemSituationChanges", () => {
   it("re-announces each affected system once after a maintenance.updated broadcast", async () => {
-    const broadcast = mock(async () => {});
+    const broadcast = mock(async (_signal: unknown, _payload: unknown) => {});
     const sendToUser = mock(async () => {});
     const relayed = relaySystemSituationChanges({
       broadcast,
@@ -121,7 +121,7 @@ describe("relaySystemSituationChanges", () => {
   });
 
   it("passes other signals and methods through untouched", async () => {
-    const broadcast = mock(async () => {});
+    const broadcast = mock(async (_signal: unknown, _payload: unknown) => {});
     const sendToUser = mock(async () => {});
     const relayed = relaySystemSituationChanges({
       broadcast,

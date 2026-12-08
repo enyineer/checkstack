@@ -16,6 +16,12 @@ import {
 import type { StrategyCategory } from "@checkstack/healthcheck-common";
 import { type SignalService } from "@checkstack/signal-common";
 import {
+  buildConfigDiff,
+  describeActor,
+  recordConfigChange,
+} from "./config-change-log";
+import type { ConfigChangeAction, ConfigChangeEntry } from "./schema";
+import {
   resolveResolutionRootFromStore,
   resolveScriptPackagesDir,
 } from "@checkstack/script-packages-backend";
@@ -148,6 +154,47 @@ export const createHealthCheckRouter = (opts: {
     catalogClient,
     opts.configSecrets,
   );
+
+  /**
+   * Append a health-check change-log row (system hub "recent changes").
+   * Best-effort: a failed log write is reported and never fails the mutation.
+   */
+  const logConfigChange = async ({
+    user,
+    configurationId,
+    configurationName,
+    systemId,
+    action,
+    changes,
+  }: {
+    user: RpcContext["user"];
+    configurationId: string;
+    configurationName?: string;
+    systemId?: string;
+    action: ConfigChangeAction;
+    changes?: ConfigChangeEntry[];
+  }) => {
+    const stored = configurationName
+      ? undefined
+      : await service.getConfiguration(configurationId);
+    const name = configurationName ?? stored?.name ?? configurationId;
+    await recordConfigChange({
+      db: database,
+      record: {
+        configurationId,
+        configurationName: name,
+        systemId,
+        action,
+        source: "api",
+        actor: describeActor({ user, source: "api" }),
+        changes,
+      },
+      onError: (error) =>
+        logger.warn(
+          `Failed to record health check change log for ${configurationId}: ${extractErrorMessage(error, "unknown")}`,
+        ),
+    });
+  };
 
   /**
    * Fold active incident health overrides into a batch of checks-only system
@@ -425,6 +472,12 @@ export const createHealthCheckRouter = (opts: {
           next: input,
         });
         const created = await service.createConfiguration(input);
+        await logConfigChange({
+          user: context.user,
+          configurationId: created.id,
+          configurationName: created.name,
+          action: "created",
+        });
         // A new configuration could be associated with any system later; the
         // safe move is to drop every per-system status cache so the next read
         // recomputes from fresh DB state.
@@ -509,6 +562,20 @@ export const createHealthCheckRouter = (opts: {
             message: "Configuration not found",
           });
         }
+        // Diff the REDACTED before/after so no secret value enters the log.
+        const redactedAfter = service.redactConfiguration(config);
+        await logConfigChange({
+          user: context.user,
+          configurationId: config.id,
+          configurationName: config.name,
+          action: "updated",
+          changes: stored
+            ? buildConfigDiff({
+                before: service.redactConfiguration(stored),
+                after: redactedAfter,
+              })
+            : [],
+        });
         // Configuration update affects every system that has it associated.
         await cache.invalidateAllSystems();
         await broadcastConfigChanged({
@@ -517,24 +584,40 @@ export const createHealthCheckRouter = (opts: {
           configurationId: config.id,
         });
         // The response goes back to the editor: keep it redacted like reads.
-        return service.redactConfiguration(config);
+        return redactedAfter;
       },
     ),
 
-    deleteConfiguration: os.deleteConfiguration.handler(async ({ input }) => {
+    deleteConfiguration: os.deleteConfiguration.handler(
+      async ({ input, context }) => {
       await enforceNotGitOpsLocked("Healthcheck", input.id);
+      const existing = await service.getConfiguration(input.id);
       await service.deleteConfiguration(input.id);
+      if (existing) {
+        await logConfigChange({
+          user: context.user,
+          configurationId: input.id,
+          configurationName: existing.name,
+          action: "deleted",
+        });
+      }
       await cache.invalidateAllSystems();
       await broadcastConfigChanged({
         entity: "configuration",
         action: "deleted",
         configurationId: input.id,
       });
-    }),
+    },
+    ),
 
-    pauseConfiguration: os.pauseConfiguration.handler(async ({ input }) => {
+    pauseConfiguration: os.pauseConfiguration.handler(async ({ input, context }) => {
       await enforceNotGitOpsLocked("Healthcheck", input.id);
       await service.pauseConfiguration(input.id);
+      await logConfigChange({
+        user: context.user,
+        configurationId: input.id,
+        action: "paused",
+      });
       await cache.invalidateAllSystems();
       await broadcastConfigChanged({
         entity: "configuration",
@@ -568,9 +651,14 @@ export const createHealthCheckRouter = (opts: {
       }
     }),
 
-    resumeConfiguration: os.resumeConfiguration.handler(async ({ input }) => {
+    resumeConfiguration: os.resumeConfiguration.handler(async ({ input, context }) => {
       await enforceNotGitOpsLocked("Healthcheck", input.id);
       await service.resumeConfiguration(input.id);
+      await logConfigChange({
+        user: context.user,
+        configurationId: input.id,
+        action: "resumed",
+      });
       await cache.invalidateAllSystems();
       await broadcastConfigChanged({
         entity: "configuration",
@@ -730,6 +818,12 @@ export const createHealthCheckRouter = (opts: {
         includeLocal: input.body.includeLocal,
         notificationPolicy: input.body.notificationPolicy,
       });
+      await logConfigChange({
+        user,
+        configurationId,
+        systemId: input.systemId,
+        action: alreadyAssociated ? "updated" : "assigned",
+      });
       await scheduleAndNotifyAssignment({
         systemId: input.systemId,
         configurationId: input.body.configurationId,
@@ -758,6 +852,19 @@ export const createHealthCheckRouter = (opts: {
         includeLocal: input.includeLocal,
         notificationPolicy: input.notificationPolicy,
       });
+      await logConfigChange({
+        user: context.user,
+        configurationId: configuration.id,
+        configurationName: configuration.name,
+        action: "created",
+      });
+      await logConfigChange({
+        user: context.user,
+        configurationId: configuration.id,
+        configurationName: configuration.name,
+        systemId: input.systemId,
+        action: "assigned",
+      });
       await scheduleAndNotifyAssignment({
         systemId: input.systemId,
         configurationId: configuration.id,
@@ -769,9 +876,15 @@ export const createHealthCheckRouter = (opts: {
       return service.redactConfiguration(configuration);
     }),
 
-    disassociateSystem: os.disassociateSystem.handler(async ({ input }) => {
+    disassociateSystem: os.disassociateSystem.handler(async ({ input, context }) => {
       await enforceNotGitOpsLocked("System", input.systemId);
       await service.disassociateSystem(input.systemId, input.configId);
+      await logConfigChange({
+        user: context.user,
+        configurationId: input.configId,
+        systemId: input.systemId,
+        action: "unassigned",
+      });
       await cache.invalidateSystem(input.systemId);
 
       // Notify subscribers that assignments changed
