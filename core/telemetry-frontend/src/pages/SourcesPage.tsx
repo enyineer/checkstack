@@ -27,7 +27,6 @@ import {
   Pencil,
   Trash2,
   KeyRound,
-  TriangleAlert,
 } from "lucide-react";
 import { signalScopeMeta } from "@checkstack/signal-common";
 import {
@@ -195,15 +194,16 @@ export function SourcesPage() {
       cell: (s) => {
         const health = deriveSourceHealth(s);
         return health.failing ? (
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
-            title={health.lastError ?? undefined}
-          >
-            <TriangleAlert className="size-3" aria-hidden />
-            Failing
-            {health.consecutiveFailures > 1
-              ? ` (${health.consecutiveFailures})`
-              : ""}
+          <span title={health.lastError ?? undefined}>
+            <StatusBadge
+              status="down"
+              size="sm"
+              label={`Failing${
+                health.consecutiveFailures > 1
+                  ? ` (${health.consecutiveFailures})`
+                  : ""
+              }`}
+            />
           </span>
         ) : (
           <span className="text-xs text-muted-foreground">Healthy</span>
