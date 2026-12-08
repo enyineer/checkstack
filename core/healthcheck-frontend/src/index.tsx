@@ -3,7 +3,6 @@ import { buildHealthCheckAutomationResolvers } from "./automation-options-resolv
 import {
   createFrontendPlugin,
   createSlotExtension,
-  AppStatusSlot,
 } from "@checkstack/frontend-api";
 import { Activity } from "lucide-react";
 import { SystemHealthCheckAssignment } from "./components/SystemHealthCheckAssignment";
@@ -192,15 +191,6 @@ export default createFrontendPlugin({
       load: () =>
         import("./components/CatalogBrowseHealthFiller").then((m) => ({
           default: m.CatalogBrowseHealthFiller,
-        })),
-    }),
-    createSlotExtension(AppStatusSlot, {
-      id: "healthcheck.app-status.favicon",
-      // Headless: reports the worst visible system health for the live
-      // favicon (mounted once by the app shell).
-      load: () =>
-        import("./components/HealthFaviconStatusSource").then((m) => ({
-          default: m.HealthFaviconStatusSource,
         })),
     }),
     createSlotExtension(SystemSignalsSlot, {

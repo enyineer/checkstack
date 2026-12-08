@@ -3,7 +3,8 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 /**
  * Dashboard (overview landing + tips banner).
  *
- * The dashboard is the landing route ("/"): `core/frontend/src/App.tsx` mounts
+ * The dashboard is Home's Dashboard view ("/?view=dashboard"; the default
+ * Home view is the triage queue). The home dashboard renders
  * the `DashboardSlot` there and the dashboard-frontend plugin fills it with
  * three section extensions (welcome, system-health, recent-activity). This spec goes DEEPER than `smoke.spec.ts` (which only proves the
  * app shell boots): it asserts the dashboard's own overview section, its
@@ -35,7 +36,7 @@ test.describe("dashboard overview & tips banner", () => {
   test("the landing route renders the dashboard overview section", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/?view=dashboard");
 
     // The dashboard's stable overview heading (volatile widget values are
     // avoided - this <h2> is always present once the slot mounts).
@@ -55,7 +56,7 @@ test.describe("dashboard overview & tips banner", () => {
   test("a fresh install shows the dashboard onboarding empty state", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/?view=dashboard");
 
     // EmptyState title (a <p>, not a heading) - matched by exact text because
     // getByText is a case-insensitive substring match by default.
@@ -86,7 +87,7 @@ test.describe("dashboard overview & tips banner", () => {
   test("with no systems, the empty state suppresses the activity feed and catalog link", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/?view=dashboard");
 
     await expect(
       page.getByText("Nothing to show on the dashboard yet", { exact: true }),
@@ -108,7 +109,7 @@ test.describe("dashboard overview & tips banner", () => {
   test("the welcome tips banner renders with its lightbulb explanation hint", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/?view=dashboard");
 
     // The TipBanner headline.
     await expect(
@@ -133,7 +134,7 @@ test.describe("dashboard overview & tips banner", () => {
   test("the welcome tips banner can be dismissed and stays gone after reload", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/?view=dashboard");
 
     const banner = page.getByText("Welcome to Checkstack", { exact: true });
     await expect(banner).toBeVisible({ timeout: NAV_TIMEOUT });

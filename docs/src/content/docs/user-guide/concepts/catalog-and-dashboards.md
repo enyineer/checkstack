@@ -11,7 +11,10 @@ The catalog holds your **systems** (the logical services you monitor), the **gro
 
 ## The dashboard
 
-The dashboard is the landing page. It is built to show you the few systems that need attention rather than a wall of green:
+> [!NOTE]
+> The landing page is now [Home](/checkstack/user-guide/concepts/home/): the triage list of problems grouped by system, with Acknowledge and Snooze. The overview described here lives on as widgets of the **Dashboard** view of Home (`/?view=dashboard`) and of any dashboard you build.
+
+The dashboard overview is built to show you the few systems that need attention rather than a wall of green:
 
 - A **fleet header** summarises the whole estate: "all systems healthy", or how many need attention, broken into critical, degraded, and watch counts you can click to filter.
 - **Problem cards** show only the systems that currently have a signal. Each card lists that system's signals, worst first, each with a short detail and a link to the source (the incident, the SLO, the failing check, the dependency map).
@@ -23,7 +26,7 @@ Healthy systems are deliberately absent from the problem list; their absence is 
 > [!TIP]
 > For a deep, hand-built view of one system (latency charts, SLO budgets, metric, log and trace panels), build a [system dashboard](/checkstack/user-guide/concepts/system-dashboards/).
 >
-> The start page itself is a configurable dashboard: these sections are widgets you can rearrange, and you can make any dashboard your home page. See [your home dashboard](/checkstack/user-guide/concepts/system-dashboards/#your-home-dashboard).
+> Home's **Dashboard** view is a configurable dashboard: these sections are widgets you can rearrange, and you can make any dashboard your home dashboard. See [your home dashboard](/checkstack/user-guide/concepts/system-dashboards/#your-home-dashboard).
 
 ## Signals
 

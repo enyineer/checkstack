@@ -77,13 +77,48 @@ export interface DashboardSectionMetadata {
 }
 
 /**
- * Replaces the platform's home page (`/`). When a plugin fills this slot, the
- * FIRST registered extension renders the home route instead of the stacked
- * {@link DashboardSlot} sections - e.g. the dashboards plugin renders a
- * configurable home dashboard composed of those same sections. With no
- * filler, `/` keeps rendering the sections in priority order.
+ * @deprecated Use {@link HomeViewSlot}. Home (`/`) now offers several views
+ * (the triage queue, the configurable home dashboard, ...) and the user
+ * switches between them. A remaining `HomePageSlot` filler is still offered
+ * as an extra view (titled "Home page", after every `HomeViewSlot` view) for
+ * one minor release, then this slot is removed.
  */
 export const HomePageSlot = createSlot("core.home-page");
+
+/** Metadata of a {@link HomeViewSlot} extension. */
+export interface HomeViewMetadata {
+  /**
+   * Stable view id, used in the URL (`/?view=<id>`) and to remember the
+   * user's last choice. Lowercase, e.g. `triage` or `dashboard`.
+   */
+  id: string;
+  /** Label in Home's view switch, e.g. "Triage". */
+  title: string;
+  /** Position in the view switch (lower first). The lowest is the default view. */
+  order?: number;
+}
+
+/** Context of a {@link HomeViewSlot} extension. */
+export interface HomeViewContext {
+  /**
+   * The view switch ("Triage | Dashboard"), or `null` when only one view is
+   * installed. Render it in your page header, next to your own actions, so
+   * the user can always get to the other views.
+   */
+  viewSwitch: React.ReactNode;
+}
+
+/**
+ * A view of the home page (`/`). The shell renders ONE view at a time: the
+ * one named by `?view=<id>`, else the user's last choice (kept per browser),
+ * else the view with the lowest `order`. The triage plugin contributes the
+ * triage queue (`triage`, order 0); the dashboards plugin contributes the
+ * configurable home dashboard (`dashboard`, order 10). With no view at all,
+ * `/` renders the {@link DashboardSlot} sections stacked.
+ */
+export const HomeViewSlot = createSlot<HomeViewContext, HomeViewMetadata>(
+  "core.home-view",
+);
 
 /**
  * Context for {@link AppStatusSlot}: a filler reports the worst status it

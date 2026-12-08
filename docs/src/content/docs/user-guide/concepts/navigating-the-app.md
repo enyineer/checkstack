@@ -11,7 +11,7 @@ The sidebar lists six areas: **Home**, **Systems**, **Monitors**, **Incidents**,
 
 - **Starred** and **Recent** sit at the top. Star a system, incident, maintenance or dashboard with the **Star** button at the end of the breadcrumb row; the pages you opened most recently appear under Recent.
 - On narrower screens the sidebar becomes a slim rail with an icon and a short label per area. Hover or focus an item to see its pages. Use the button at the bottom, or press `[`, to switch between the full list and the rail.
-- Some areas show a count, for example the number of open incidents.
+- Some areas show a count, for example the number of open incidents. **Home** shows how many systems in your Home scope have problems nobody has acknowledged yet, see [Home](/checkstack/user-guide/concepts/home/).
 
 ## The top bar
 

@@ -11,6 +11,7 @@ Triage is the platform plugin that answers "what needs attention right now" acro
 | --- | --- |
 | `@checkstack/triage-common` | The RPC contract (`triageContract`, `TriageApi`), zod schemas, severity helpers, access rules, the `TRIAGE_ISSUES_CHANGED` signal and the AI result projection. |
 | `@checkstack/triage-backend` | The plugin, the three extension points, the aggregation rules, the per-source gate, acknowledgement/snooze storage and helpers for contributors (`withTriageNotify`, `filterAccessibleIds`, `createLinkedStreamTriageSource`, `signalToDraft`). |
+| `@checkstack/triage-frontend` | Home's default view (the triage queue, a `HomeViewSlot` filler), the Home sidebar badge (`IaBadgeSlot`) and the live favicon source (`AppStatusSlot`). |
 
 ## Contribute an issue source
 
@@ -99,7 +100,7 @@ interface TriageSystemDirectory {
 }
 ```
 
-The catalog contributes the `teams` scope (systems the principal's teams own or edit, through auth's S2S `listObjectsForTeams`) and the directory (names, the system route, the owning team through `getObjectOwners`, and the readable-system count). The navigation plugin contributes `starred`. When no scope is requested, Home uses `teams` if it resolves to at least one system, otherwise `all`. Passing `systemId` or `systemIds` ignores the scope.
+The catalog contributes the `teams` scope (systems the principal's teams own or edit, through auth's S2S `listObjectsForTeams`) and the directory (names, the system route, the owning team through `getObjectOwners`, and the readable-system count). The navigation plugin contributes `starred`: the systems the user starred in the sidebar (`catalog.system` resource targets of their `star` items, in star order). It returns `null` for non-user principals and `[]` for a user with no starred systems, so an empty Starred scope stays Starred instead of falling back to All. When no scope is requested, Home uses `teams` if it resolves to at least one system, otherwise `all`. Passing `systemId` or `systemIds` ignores the scope.
 
 ## My tasks
 
@@ -117,6 +118,27 @@ The catalog contributes the `teams` scope (systems the principal's teams own or 
 - **Snooze** (`snoozeSystem` / `unsnoozeSystem`) is personal, at most 7 days ahead, and also ends early on escalation.
 
 Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes`). Expired or stale rows are cleaned up lazily on read; a deleted user's snoozes are removed on `auth.userDeleted`.
+
+## Home frontend
+
+`@checkstack/triage-frontend` renders Home from these reads; it adds no procedures of its own.
+
+| Piece | Reads | Notes |
+| --- | --- | --- |
+| `HomeTriagePage` (`HomeViewSlot`, view `triage`, order 0) | `getIssues({ scope, environmentId, includeSnoozed })`, `getMyTasks` | Scope from `?scope=`, else the stored choice (`checkstack.home.scope` in localStorage), else the server default. Environment from `useGlobalScope()`. |
+| `HomeIssueBadge` (`IaBadgeSlot`, node `home`) | `getIssueCount({ scope })` | Unacknowledged, not snoozed systems; glyph in the worst status. |
+| `TriageFaviconStatusSource` (`AppStatusSlot`) | the same `getIssueCount` query | Reports `worstStatus` under source id `triage`. |
+
+- **Acknowledge** uses `client.acknowledgeSystem.useGatedMutation({ gateInput: { systemId } })`, so the button only renders for users the contract's `parentScope` gate admits (system managers). **Snooze** offers 1 h, 4 h, 24 h and "until tomorrow 9:00" (local time).
+- Every query belongs to the triage plugin, so `TRIAGE_ISSUES_CHANGED` invalidates them through the signal auto-invalidator; the page also refetches every 60 s as a safety net.
+- The page has no animations, so it needs no `isLowPower` fallback.
+
+```tsx
+const { data } = client.getIssues.useQuery(
+  { scope: requested, environmentId: globalScope.environmentId },
+  { refetchInterval: 60_000 },
+);
+```
 
 ## State and scale
 

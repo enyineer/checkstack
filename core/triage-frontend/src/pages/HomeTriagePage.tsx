@@ -1,0 +1,238 @@
+import React, { useMemo, useState } from "react";
+import { Link } from "react-router";
+import { IaNodes, iaNodeLanding } from "@checkstack/common";
+import {
+  accessApiRef,
+  useApi,
+  useGlobalScope,
+  usePluginClient,
+  type HomeViewSlot,
+  type SlotContext,
+} from "@checkstack/frontend-api";
+import { useAccessRules } from "@checkstack/auth-frontend";
+import {
+  TriageApi,
+  triageAccess,
+  type GetIssuesOutput,
+  type TriageScope,
+} from "@checkstack/triage-common";
+import {
+  Button,
+  PageLayout,
+  QueryErrorState,
+  SegmentedControl,
+  Skeleton,
+  StatusGlyph,
+  useNow,
+} from "@checkstack/ui";
+import { useHomeScope } from "../hooks/useHomeScope";
+import {
+  healthyText,
+  summaryText,
+  systemNameMap,
+} from "../logic/group.logic";
+import { scopeOptions, scopeSuffix } from "../logic/scope.logic";
+import { MyTasksPanel } from "../components/MyTasksPanel";
+import { TriageGroupCard } from "../components/TriageGroupCard";
+
+/** The Systems area (an IA constant: triage imports no catalog package). */
+const SYSTEMS_HREF = iaNodeLanding(IaNodes.systems);
+
+/** Safety refetch on top of the `TRIAGE_ISSUES_CHANGED` live updates. */
+const SAFETY_REFETCH_MS = 60_000;
+
+const SURFACE_ROW_CLASSES =
+  "flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border border-border bg-card px-3.5 py-2.5";
+
+/** Sources Home could not check: never read as "clear" (honest coverage). */
+const CoverageNote: React.FC<{ data: GetIssuesOutput }> = ({ data }) => {
+  const parts: string[] = [];
+  if (data.inaccessibleSources.length > 0) {
+    parts.push(`not visible to you: ${data.inaccessibleSources.join(", ")}`);
+  }
+  if (data.failedSources.length > 0) {
+    parts.push(`failed to load: ${data.failedSources.join(", ")}`);
+  }
+  if (parts.length === 0) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      Not checked ({parts.join("; ")}). Problems there are not shown.
+    </p>
+  );
+};
+
+/** The calm empty state: no celebration, just the fact and the scope. */
+const AllHealthy: React.FC<{
+  data: GetIssuesOutput;
+  onShowAll: () => void;
+}> = ({ data, onShowAll }) => {
+  const complete =
+    data.inaccessibleSources.length === 0 && data.failedSources.length === 0;
+  if (data.scope === "starred" && data.healthy.count === 0) {
+    return (
+      <div className={SURFACE_ROW_CLASSES}>
+        <span className="flex-1">
+          You have not starred any systems yet. Star a system from its page to
+          follow it here.
+        </span>
+        <Button variant="link" size="sm" onClick={onShowAll}>
+          Show all systems
+        </Button>
+      </div>
+    );
+  }
+  const healthy = healthyText({ count: data.healthy.count, scope: data.scope });
+  return (
+    <div className={SURFACE_ROW_CLASSES}>
+      <StatusGlyph status="up" size={10} />
+      <span className="font-semibold">
+        {complete ? "All systems healthy" : "No problems found"}
+      </span>
+      <span className="text-muted-foreground">
+        {healthy ?? `Nothing needs attention${scopeSuffix({ scope: data.scope })}.`}
+      </span>
+    </div>
+  );
+};
+
+/**
+ * Home's default view: the triage queue. Current problems grouped by system,
+ * worst first, in the chosen scope (Starred / My teams / All) and the top
+ * bar's environment. Live via `TRIAGE_ISSUES_CHANGED`.
+ */
+export const HomeTriagePage: React.FC<SlotContext<typeof HomeViewSlot>> = ({
+  viewSwitch,
+}) => {
+  const accessApi = useApi(accessApiRef);
+  const { allowed, loading: accessLoading } = accessApi.useAccess(
+    triageAccess.issues,
+  );
+  const { accessRules } = useAccessRules();
+  const globalScope = useGlobalScope();
+  const { requested, setScope } = useHomeScope();
+  const [showSnoozed, setShowSnoozed] = useState(false);
+  const now = useNow({ intervalMs: 30_000 });
+
+  const client = usePluginClient(TriageApi);
+  const issuesQuery = client.getIssues.useQuery(
+    {
+      scope: requested,
+      environmentId: globalScope.environmentId,
+      includeSnoozed: showSnoozed,
+    },
+    {
+      enabled: allowed,
+      refetchInterval: SAFETY_REFETCH_MS,
+      // Keep the previous answer on screen while a scope switch loads.
+      placeholderData: (previous) => previous,
+    },
+  );
+  const data = issuesQuery.data;
+
+  const shownScope: TriageScope | undefined = data?.scope ?? requested;
+  const options = useMemo(
+    () =>
+      scopeOptions({
+        availableScopes: data?.availableScopes,
+        current: shownScope,
+      }),
+    [data?.availableScopes, shownScope],
+  );
+  const systemNames = useMemo(
+    () => systemNameMap({ groups: data?.groups ?? [] }),
+    [data?.groups],
+  );
+
+  const actions = (
+    <div className="flex flex-wrap items-center gap-2">
+      {viewSwitch}
+      {shownScope && (
+        <SegmentedControl
+          ariaLabel="Scope"
+          options={options}
+          value={shownScope}
+          onValueChange={setScope}
+        />
+      )}
+    </div>
+  );
+
+  const healthy = data
+    ? healthyText({ count: data.healthy.count, scope: data.scope })
+    : null;
+
+  return (
+    <PageLayout
+      title="Needs attention"
+      subtitle={data ? summaryText({ totals: data.totals }) : undefined}
+      actions={actions}
+      loading={accessLoading}
+      allowed={allowed}
+      maxWidth="5xl"
+    >
+      {issuesQuery.isError && !data ? (
+        <QueryErrorState
+          error={issuesQuery.error}
+          onRetry={() => void issuesQuery.refetch()}
+          resource="issues"
+        />
+      ) : data ? (
+        <div className="space-y-3.5">
+          <MyTasksPanel now={now} />
+          <CoverageNote data={data} />
+          {data.groups.length === 0 ? (
+            <AllHealthy data={data} onShowAll={() => setScope("all")} />
+          ) : (
+            <>
+              {data.groups.map((group) => (
+                <TriageGroupCard
+                  key={group.systemId}
+                  group={group}
+                  systemNames={systemNames}
+                  grantedRules={accessRules}
+                  now={now}
+                />
+              ))}
+              {healthy && (
+                <div className={SURFACE_ROW_CLASSES}>
+                  <StatusGlyph status="up" size={10} />
+                  <span className="flex-1">{healthy}</span>
+                  {SYSTEMS_HREF && (
+                    <Link
+                      to={SYSTEMS_HREF}
+                      className="text-sm text-link underline-offset-2 hover:underline"
+                    >
+                      Show all systems
+                    </Link>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+          {(data.snoozed > 0 || showSnoozed) && (
+            <p className="text-sm text-muted-foreground">
+              {showSnoozed
+                ? "Showing the systems you snoozed."
+                : `${data.snoozed} snoozed ${
+                    data.snoozed === 1 ? "system is" : "systems are"
+                  } hidden.`}{" "}
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto px-0"
+                onClick={() => setShowSnoozed((value) => !value)}
+              >
+                {showSnoozed ? "Hide snoozed" : "Show snoozed"}
+              </Button>
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3.5">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      )}
+    </PageLayout>
+  );
+};

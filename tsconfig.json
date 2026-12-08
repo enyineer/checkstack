@@ -391,6 +391,9 @@
       "path": "./core/triage-common"
     },
     {
+      "path": "./core/triage-frontend"
+    },
+    {
       "path": "./core/ui"
     },
     {

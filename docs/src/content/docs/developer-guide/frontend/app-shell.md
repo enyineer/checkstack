@@ -23,7 +23,9 @@ The app shell is the chrome around every `chrome: "app"` page: the sidebar, the 
 | `TopBarActionsSlot` | metadata `{ position: "notifications" \| "account", priority? }` | The bell and the account menu. |
 | `ShellRightPanelSlot` | context `{ onClose }`, metadata `{ id, label, shortcut? }` | Page-aware right-hand panels. |
 | `SidebarTopBandSlot` | context `{ mode, onNavigate? }` | The band above the level-1 entries. |
-| `IaBadgeSlot` | context `{ mode }`, metadata `{ node }` | A live badge on a level-1 entry. |
+| `IaBadgeSlot` | context `{ mode }`, metadata `{ node }` | A live badge on a level-1 entry. The triage plugin fills it for Home (unacknowledged systems in the user's scope). |
+| `AppStatusSlot` | context `{ reportStatus }` | Headless: report the worst status the user can see; drives the live favicon. The triage plugin reports `getIssueCount().worstStatus`. |
+| `HomeViewSlot` | context `{ viewSwitch }`, metadata `{ id, title, order? }` | A view of Home (`/`), switchable with `?view=<id>`. See [extension points](/checkstack/developer-guide/frontend/extension-points/). |
 | `NavItemDecoratorSlot` | context `{ resourceType, resourceId }`, metadata `{ resourceType }` | A status glyph before a Starred / Recent resource. |
 | `BreadcrumbActionsSlot` | none | Small actions at the end of the breadcrumb row. |
 | `IaLandingStatSlot` | context `{ routeId }`, metadata `{ routeIds }` | A count on a landing page card. |

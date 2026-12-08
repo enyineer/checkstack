@@ -506,7 +506,31 @@ A `DashboardSlot` extension is a section of the start page. The dashboards plugi
 
 A widget is sized to its content on view, so render nothing (return `null`) when there is nothing to show and it takes no space.
 
-`HomePageSlot` replaces the start page itself: the first extension renders `/`. The dashboards plugin fills it with the configurable home dashboard; without a filler, `/` renders the `DashboardSlot` sections stacked by priority.
+##### Home views
+
+Home (`/`) shows one **view** at a time, contributed through `HomeViewSlot` (`@checkstack/frontend-api`). The triage plugin contributes the triage queue (`triage`, order 0) and the dashboards plugin the configurable home dashboard (`dashboard`, order 10).
+
+```typescript
+import { createSlotExtension, HomeViewSlot } from "@checkstack/frontend-api";
+
+createSlotExtension(HomeViewSlot, {
+  id: "myplugin.home-view",
+  // `id` goes into the URL (`/?view=board`); lower `order` comes first.
+  metadata: { id: "board", title: "Board", order: 20 },
+  load: () => import("./BoardHome").then((m) => ({ default: m.BoardHome })),
+});
+
+// The view receives the "Triage | Dashboard | Board" switch as `viewSwitch`
+// (null when only one view is installed) and renders it in its header.
+export const BoardHome: React.FC<SlotContext<typeof HomeViewSlot>> = ({ viewSwitch }) => (
+  <PageLayout title="Board" actions={viewSwitch}>...</PageLayout>
+);
+```
+
+The shell picks the view from `?view=<id>`, else the user's last choice (kept per browser under `checkstack.home.view`), else the lowest `order`. With no view installed, `/` renders the `DashboardSlot` sections stacked by priority.
+
+> [!WARNING]
+> `HomePageSlot` is deprecated. A remaining filler is still offered as an extra view titled "Home page" (after every `HomeViewSlot` view, without the switch in its header) for one minor release. Move to `HomeViewSlot`.
 
 #### Plugin-Defined Slots
 

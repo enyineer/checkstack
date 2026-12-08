@@ -1,5 +1,5 @@
 import {
-  HomePageSlot,
+  HomeViewSlot,
   createFrontendPlugin,
   createSlotExtension,
 } from "@checkstack/frontend-api";
@@ -52,15 +52,15 @@ export default createFrontendPlugin({
   extensions: [
     // Built-in panel types go through the same slot third-party plugins use.
     ...builtinVisualizations,
-    // The start page becomes a configurable home dashboard.
-    {
-      id: "dashboards.home-page",
-      slot: HomePageSlot,
+    // Home's "Dashboard" view: the configurable home dashboard. The triage
+    // queue (triage plugin) is the default view; users switch with
+    // `/?view=dashboard` or the view switch.
+    createSlotExtension(HomeViewSlot, {
+      id: "dashboards.home-view",
+      metadata: { id: "dashboard", title: "Dashboard", order: 10 },
       load: () =>
-        import("./pages/HomePage").then((m) => ({
-          default: m.HomePage as React.ComponentType<unknown>,
-        })),
-    },
+        import("./pages/HomePage").then((m) => ({ default: m.HomePage })),
+    }),
     createSlotExtension(SystemDetailsSlot, {
       id: "dashboards.system-details.card",
       load: () =>
