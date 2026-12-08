@@ -1,6 +1,7 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { authHooks } from "@checkstack/auth-backend";
+import { triageScopeExtensionPoint } from "@checkstack/triage-backend";
 import {
   navigationContract,
   pluginMetadata,
@@ -9,6 +10,7 @@ import * as schema from "./schema";
 import { createNavigationRouter } from "./router";
 import { createDbNavigationStore } from "./store";
 import { buildNavigationGuidance } from "./ai/guidance";
+import { createStarredTriageScope } from "./triage-scope";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -35,6 +37,18 @@ export default createBackendPlugin({
           logger,
         });
         rpc.registerRouter(router, navigationContract);
+
+        // Home's "Starred" scope (PLAN.md M8): the sidebar stars ARE the
+        // scope. Triage defines the extension point; navigation contributes,
+        // so triage imports no navigation package.
+        env
+          .getExtensionPoint(triageScopeExtensionPoint)
+          .registerScope(
+            createStarredTriageScope({
+              store: createDbNavigationStore({ db: database }),
+            }),
+            pluginMetadata,
+          );
       },
       afterPluginsReady: async ({ database, logger, onHook }) => {
         const store = createDbNavigationStore({ db: database });
