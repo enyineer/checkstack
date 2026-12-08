@@ -44,7 +44,7 @@ export const OptionGroup: React.FC<{ title: string; children: React.ReactNode }>
   children,
 }) => (
   <section className="space-y-3 border-b border-border pb-4 last:border-b-0">
-    <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+    <h4 className="text-[11px] font-semibold text-muted-foreground">
       {title}
     </h4>
     {children}

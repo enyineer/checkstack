@@ -84,7 +84,7 @@ const Legend: React.FC<LegendProps> = ({
       <table className="w-full border-separate border-spacing-0">
         {options.legendValues && (
           <thead>
-            <tr className="text-[10px] uppercase tracking-wide text-muted-foreground">
+            <tr className="text-[10px] text-muted-foreground">
               <th className="text-left font-medium" />
               <th className="px-1.5 text-right font-medium">
                 {summary.columns[0]}

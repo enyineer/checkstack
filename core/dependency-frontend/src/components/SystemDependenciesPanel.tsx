@@ -257,7 +257,7 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
         <>
           {upstream.length > 0 && (
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <ArrowUpRight className="h-3.5 w-3.5" />
                 Depends on
               </div>
@@ -278,7 +278,7 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
 
           {downstream.length > 0 && (
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <ArrowDownLeft className="h-3.5 w-3.5" />
                 Depended on by
               </div>

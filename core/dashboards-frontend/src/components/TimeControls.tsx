@@ -50,7 +50,7 @@ const CustomRangeForm: React.FC<{
         if (fromOk && toOk) onApply({ from, to });
       }}
     >
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="text-xs font-medium text-muted-foreground">
         Custom range
       </p>
       <label className="block space-y-1">

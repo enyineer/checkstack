@@ -180,7 +180,7 @@ export const HealthCheckOverviewRow: React.FC<{
           <span className="text-lg font-semibold leading-none tabular-nums text-foreground">
             {healthyCount}/{historyLength}
           </span>
-          <span className="mt-0.5 block text-[10px] uppercase tracking-wide text-muted-foreground">
+          <span className="mt-0.5 block text-[10px] text-muted-foreground">
             healthy
           </span>
         </div>
