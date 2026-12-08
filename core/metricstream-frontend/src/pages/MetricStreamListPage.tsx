@@ -1,8 +1,12 @@
 import { resolveRoute } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import {
-  PageLayout,
+  useApi,
+  usePluginClient,
+  accessApiRef,
+} from "@checkstack/frontend-api";
+import {
+  SettingsPageLayout,
   EmptyState,
   DataTable,
   Button,
@@ -41,10 +45,8 @@ export function MetricStreamListPage() {
   // activity), so they opt into whole-plugin refresh on ANY stream's activity
   // signal via `meta: signalScopeMeta`. Detail-page queries need no opt-in -
   // their input carries the streamId, so they auto-match only their own stream.
-  const { data, isLoading, isError, error, refetch } = client.listStreams.useQuery(
-    {},
-    { meta: signalScopeMeta },
-  );
+  const { data, isLoading, isError, error, refetch } =
+    client.listStreams.useQuery({}, { meta: signalScopeMeta });
   // Per-stream activity metrics in ONE batched, RLAC-filtered query (never a
   // per-row fetch); joined to the stream rows client-side by `id`.
   const { data: summaryData, isLoading: summariesLoading } =
@@ -179,10 +181,9 @@ export function MetricStreamListPage() {
   ];
 
   return (
-    <PageLayout
-      title="Metric Streams"
-      subtitle="Ingest OTLP, Prometheus and native metrics, then assert on them from health checks"
-      icon={Gauge}
+    <SettingsPageLayout
+      title="Telemetry"
+
       actions={streams.length > 0 ? createButton : undefined}
     >
       {isLoading ? (
@@ -217,11 +218,17 @@ export function MetricStreamListPage() {
           searchable
           searchPlaceholder="Search streams..."
           defaultSort={{ columnId: "name", direction: "asc" }}
-          onRowClick={(s) => navigate(resolveRoute(metricstreamRoutes.routes.detail, { streamId: s.id }))}
+          onRowClick={(s) =>
+            navigate(
+              resolveRoute(metricstreamRoutes.routes.detail, {
+                streamId: s.id,
+              }),
+            )
+          }
         />
       )}
 
       <CreateStreamDialog open={createOpen} onOpenChange={setCreateOpen} />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 }

@@ -7,6 +7,7 @@ export {
 
 // Routes
 export { logstreamRoutes } from "./routes";
+export { logstreamSettingsSection } from "./settings";
 
 // Plugin metadata
 export * from "./plugin-metadata";

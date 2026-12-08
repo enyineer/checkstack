@@ -2,11 +2,13 @@ import {
   createFrontendPlugin,
   createSlotExtension,
 } from "@checkstack/frontend-api";
-import { Waypoints } from "lucide-react";
 import { LogEventDetailSlot } from "@checkstack/logstream-common";
 import { RunDetailExtrasSlot } from "@checkstack/healthcheck-common";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
-import { SystemDetailsSlot, SystemSignalsSlot } from "@checkstack/catalog-common";
+import {
+  SystemDetailsSlot,
+  SystemSignalsSlot,
+} from "@checkstack/catalog-common";
 import {
   tracestreamRoutes,
   pluginMetadata,
@@ -15,6 +17,7 @@ import {
   TRACESTREAM_ACTIVITY,
   TRACESTREAM_IMPORTANT_EVENT,
   TRACESTREAM_STRATEGY_ID,
+  tracestreamSettingsSection,
 } from "@checkstack/tracestream-common";
 import { buildTracestreamOptionsResolvers } from "./health-options-resolvers";
 import { ViewTraceForLogEvent } from "./components/ViewTraceForLogEvent";
@@ -87,6 +90,9 @@ export default createFrontendPlugin({
     // error rate, latency and trace lists. The query editor is lazy.
     tracesDashboardDataSource,
   ],
+  // Settings > Organization > Telemetry > streams: the list route above is
+  // the section's own page, so the contribution has no `load`.
+  settings: { sections: [{ contribution: tracestreamSettingsSection }] },
   routes: [
     {
       route: tracestreamRoutes.routes.home,
@@ -103,10 +109,6 @@ export default createFrontendPlugin({
       accessRule: tracestreamAccess.read,
       manageCapability: {
         objectType: tracestreamResourceTypes.stream,
-      },
-      nav: {
-        icon: Waypoints,
-        accessRule: tracestreamAccess.read,
       },
     },
     {

@@ -171,12 +171,15 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ],
   ["/integration/", "/settings/integrations"],
   ["/integration/connections/jira", "/settings/integrations/jira"],
-  ["/logstream/", "/signals/logs/streams"],
+  // D13: stream lists are Settings > Telemetry sections.
+  ["/logstream/", "/settings/telemetry/log-streams"],
+  ["/signals/logs/streams", "/settings/telemetry/log-streams"],
   ["/logstream/l1?tab=explore", "/signals/logs/streams/l1?tab=explore"],
   // Interim (P3): its own system sub-page until the Incidents tab gains a
   // maintenance filter.
   ["/maintenance/system/s1/history", "/systems/s1/maintenance"],
-  ["/metricstream/", "/signals/metrics/streams"],
+  ["/metricstream/", "/settings/telemetry/metric-streams"],
+  ["/signals/metrics/streams", "/settings/telemetry/metric-streams"],
   ["/metricstream/m1", "/signals/metrics/streams/m1"],
   ["/notification/", "/notifications"],
   ["/notification/settings", "/settings/notifications"],
@@ -196,8 +199,10 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/slo/o1", "/slos/o1"],
   ["/statuspage/", "/status-pages"],
   ["/statuspage/p1", "/status-pages/p1"],
-  ["/telemetry/sources", "/settings/telemetry-sources"],
-  ["/tracestream/", "/signals/traces/streams"],
+  ["/telemetry/sources", "/settings/telemetry"],
+  ["/settings/telemetry-sources", "/settings/telemetry"],
+  ["/tracestream/", "/settings/telemetry/trace-streams"],
+  ["/signals/traces/streams", "/settings/telemetry/trace-streams"],
   [
     "/tracestream/t1?tab=traces&trace=x&service=y",
     "/signals/traces/streams/t1?tab=traces&trace=x&service=y",

@@ -7,6 +7,7 @@ export {
 
 // Routes
 export { tracestreamRoutes } from "./routes";
+export { tracestreamSettingsSection } from "./settings";
 
 // Cross-plugin "View trace" deep-link builder (shared by tracestream's own
 // fillers and metricstream's exemplar jump-off).

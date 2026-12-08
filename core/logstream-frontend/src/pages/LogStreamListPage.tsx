@@ -1,8 +1,12 @@
 import { resolveRoute } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import {
-  PageLayout,
+  useApi,
+  usePluginClient,
+  accessApiRef,
+} from "@checkstack/frontend-api";
+import {
+  SettingsPageLayout,
   EmptyState,
   DataTable,
   Button,
@@ -60,7 +64,8 @@ export function LogStreamListPage() {
   ): ReactNode => {
     const summary = summaryById.get(streamId);
     if (summary) return render(summary);
-    if (summariesLoading) return <Skeleton variant="text" className="h-4 w-10" />;
+    if (summariesLoading)
+      return <Skeleton variant="text" className="h-4 w-10" />;
     return <span className="text-sm text-muted-foreground">0</span>;
   };
 
@@ -156,10 +161,9 @@ export function LogStreamListPage() {
   ];
 
   return (
-    <PageLayout
-      title="Log Streams"
-      subtitle="Ship application and infrastructure logs, then assert on log-derived health"
-      icon={ScrollText}
+    <SettingsPageLayout
+      title="Telemetry"
+
       actions={streams.length > 0 ? createButton : undefined}
     >
       {isLoading ? (
@@ -194,11 +198,15 @@ export function LogStreamListPage() {
           searchable
           searchPlaceholder="Search streams..."
           defaultSort={{ columnId: "name", direction: "asc" }}
-          onRowClick={(s) => navigate(resolveRoute(logstreamRoutes.routes.detail, { streamId: s.id }))}
+          onRowClick={(s) =>
+            navigate(
+              resolveRoute(logstreamRoutes.routes.detail, { streamId: s.id }),
+            )
+          }
         />
       )}
 
       <CreateStreamDialog open={createOpen} onOpenChange={setCreateOpen} />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 }

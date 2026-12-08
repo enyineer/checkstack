@@ -14,7 +14,9 @@ import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend
 import {
   telemetryAccessRules,
   pluginMetadata,
+  telemetrySettingsPage,
 } from "@checkstack/telemetry-common";
+import { registerSearchProvider } from "@checkstack/command-backend";
 import * as schema from "./schema";
 import {
   createTelemetrySinkRegistry,
@@ -184,6 +186,11 @@ export default createBackendPlugin({
         internalSecrets,
         secretResolver,
       }) => {
+        // Settings > Organization > Telemetry (palette, findSettings).
+        registerSearchProvider({
+          pluginMetadata,
+          settings: { pages: [telemetrySettingsPage] },
+        });
         // The runtime injects the plugin's schema-scoped db typed generically;
         // narrow it to this plugin's schema (established repo pattern).
         const db = database as SafeDatabase<typeof schema>;

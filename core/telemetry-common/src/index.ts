@@ -10,6 +10,7 @@ export * from "./plugin-metadata";
 
 // Routes
 export { telemetryRoutes } from "./routes";
+export { telemetrySettingsPage } from "./settings";
 
 // Signal model (logs/metrics/traces) + normalized records
 export * from "./signal-model";
