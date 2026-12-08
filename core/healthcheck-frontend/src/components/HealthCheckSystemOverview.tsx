@@ -1,10 +1,10 @@
-import React, { useState, useEffect, lazy, Suspense } from "react";
+import React, { useState, lazy, Suspense } from "react";
 import { useSearchParams } from "react-router";
 import {
   usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
-import { SystemDetailsSlot, CatalogApi } from "@checkstack/catalog-common";
+import { SystemTabsSlot, CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
   LoadingSpinner,
@@ -62,11 +62,10 @@ function matchesFilter(
   return state !== "healthy";
 }
 
-type SlotProps = SlotContext<typeof SystemDetailsSlot>;
+type SlotProps = SlotContext<typeof SystemTabsSlot>;
 
 export function HealthCheckSystemOverview(props: SlotProps) {
   const systemId = props.system.id;
-  const { onLoadingChange } = props;
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const catalogClient = usePluginClient(CatalogApi);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -152,12 +151,6 @@ export function HealthCheckSystemOverview(props: SlotProps) {
   // flash live checks into "Old checks" or mislabel envs as "Removed".
   const overviewLoading =
     initialLoading || assignedEnvsLoading || allEnvsLoading;
-
-  // Report load state so the detail page reveals all overview cards together
-  // instead of each popping in as its own fetch settles.
-  useEffect(() => {
-    onLoadingChange?.("healthcheck.overview", overviewLoading);
-  }, [overviewLoading, onLoadingChange]);
 
   if (overviewLoading) {
     return <LoadingSpinner />;

@@ -1,7 +1,8 @@
 import React from "react";
 import {
   MarkdownBlock,
-  pillToneStyles,
+  statusKindStyles,
+  pillToneKind,
   resolveEffectiveStatuses,
   type MentionResolver,
   type StatusPillTone,
@@ -91,7 +92,7 @@ export const UpdatesTimeline: React.FC<{
               event's own tone. */}
           <span
             data-rail-dot
-            className={`absolute -left-[21px] top-1.5 size-2 rounded-sm ${pillToneStyles[dotTone].dot}`}
+            className={`absolute -left-[21px] top-1.5 size-2 rounded-sm ${statusKindStyles[pillToneKind[dotTone]].fill}`}
           />
           {u.statusChange && (
             // `block`, NOT `inline-block`: the message below renders as block
@@ -100,7 +101,7 @@ export const UpdatesTimeline: React.FC<{
             // The label owns its own line so the entry reads status -> message
             // -> time.
             <span
-              className={`mb-1.5 block text-[11px] font-semibold uppercase tracking-wide ${pillToneStyles[status.tone(u.statusChange)].text}`}
+              className={`mb-1.5 block text-[11px] font-semibold uppercase tracking-wide ${statusKindStyles[pillToneKind[status.tone(u.statusChange)]].text}`}
             >
               {status.label(u.statusChange)}
             </span>

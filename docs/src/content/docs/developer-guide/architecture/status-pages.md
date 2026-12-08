@@ -315,7 +315,7 @@ argument, because a caller holding a single update cannot derive it:
   updates={updates}
   renderDot={(_update, _index, statusInEffect) => (
     <TimelineDot
-      className={pillToneStyles[toneFor(statusInEffect ?? currentStatus)].dot}
+      className={statusKindStyles[pillToneKind[toneFor(statusInEffect ?? currentStatus)]].fill}
     />
   )}
 />

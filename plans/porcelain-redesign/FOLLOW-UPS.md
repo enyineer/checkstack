@@ -20,7 +20,7 @@ Not done:
 - [ ] `focusRing` is not used across all primitives.
 - [ ] No Storybook Foundations page.
 - [ ] `TabItem.href` was not implemented.
-- [ ] `pillToneStyles` is flattened and deprecated, not removed. About 39 consumers.
+- [x] `pillToneStyles` is flattened and deprecated, not removed. About 39 consumers. (P9: removed; consumers read `statusKindStyles` via `pillToneKind`.)
 
 Deviations to confirm:
 - [ ] The old `StatusBadge` became `StatusIconChip`. The per-system badge fillers (incident, anomaly, maintenance, health, SLO, dependency) still use these icon chips.
@@ -337,10 +337,10 @@ Risks:
 - The Satellites settings section is now titled "Fleet". Check that this naming matches the glossary.
 - Some statuses now render neutral, where they used to have a colour: plugin runtime/core, queue pending, audit moderate/low, announcement scheduled/expired. Check that each one is intended.
 - The status-page `Section` header and the announcement widget's h3 are still uppercase.
-- The deprecated `pillToneStyles` export is still in `core/ui`. Remove it in P9.
+- The deprecated `pillToneStyles` export is still in `core/ui`. Remove it in P9. (Done in P9.)
 - The sweep agent did no visual check and did not run e2e.
 - Close-out: every package reached zero, so `checkstack/porcelain-visual-rules` now runs at `error`. The style budget was deleted (script, JSON, CI step, docs section).
-- `checkstack/no-inline-detail-card-chrome` is still enabled, although porcelain-visual-rules supersedes it (F7). Decide in P9 whether to drop it.
+- `checkstack/no-inline-detail-card-chrome` is still enabled, although porcelain-visual-rules supersedes it (F7). Decide in P9 whether to drop it. (P9: dropped; porcelain-visual-rules covers its gradient and shadow signatures.)
 - E2E did not run locally after the close-out: this worktree has no `.env`. CI covers it.
 
 ## F10 screenshots

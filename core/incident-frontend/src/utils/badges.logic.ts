@@ -3,21 +3,16 @@ import type {
   IncidentSeverity,
   IncidentHealthOverride,
 } from "@checkstack/incident-common";
-import {
-  pillToneStyles as toneStyles,
-  type StatusPillTone as StatusTone,
-} from "@checkstack/ui";
+import type { StatusPillTone as StatusTone } from "@checkstack/ui";
 
 /**
  * Pure mapping from incident status/severity to the shared, colorblind-safe
- * status tones. `StatusTone` + `toneStyles` are hoisted into `@checkstack/ui`
- * (a DOM-free module) so both this plugin and maintenance consume ONE copy - the
- * type import is erased at runtime and the value import carries no React.
+ * status tones. `StatusTone` is hoisted into `@checkstack/ui` so both this
+ * plugin and maintenance use ONE tone set; the type import is erased at
+ * runtime, so this module stays free of React.
  *
- * Status is multi-encoded (hue + a dot + a text label, and a left accent stripe
- * on cards/rows) so it never reads by color alone.
+ * Status is carried by the glyph + word (`StatusPill`), never by colour alone.
  */
-export { pillToneStyles as toneStyles } from "@checkstack/ui";
 export type { StatusPillTone as StatusTone } from "@checkstack/ui";
 
 /**
@@ -127,13 +122,13 @@ export function presentIncidentHealthOverride(
 }
 
 /**
- * Returns the Tailwind background class for a left accent stripe / dot tinted by
- * an incident's severity, driven by the same triad tone as the severity badge.
- * Lets cards and list rows be multi-encoded by hue + position without
- * re-deriving the severity-to-tone mapping.
+ * Returns the Tailwind background class for a card's left accent rule. Porcelain
+ * has no coloured status stripes (status is carried by the severity pill's glyph
+ * and word), so every severity gets the same neutral hairline. Kept as the one
+ * place cards and rows ask for their accent.
  */
 export function getIncidentSeverityAccentClass(
-  severity: IncidentSeverity,
+  _severity: IncidentSeverity,
 ): string {
-  return toneStyles[presentIncidentSeverity(severity).tone].accent;
+  return "bg-border";
 }

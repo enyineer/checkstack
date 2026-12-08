@@ -530,7 +530,7 @@ export const BoardHome: React.FC<SlotContext<typeof HomeViewSlot>> = ({ viewSwit
 The shell picks the view from `?view=<id>`, else the user's last choice (kept per browser under `checkstack.home.view`), else the lowest `order`. With no view installed, `/` renders the `DashboardSlot` sections stacked by priority.
 
 > [!WARNING]
-> `HomePageSlot` is deprecated. A remaining filler is still offered as an extra view titled "Home page" (after every `HomeViewSlot` view, without the switch in its header) for one minor release. Move to `HomeViewSlot`.
+> `HomePageSlot` was removed. A plugin that still fills it no longer compiles; contribute a `HomeViewSlot` view instead.
 
 #### Plugin-Defined Slots
 
@@ -542,9 +542,9 @@ Plugins can expose their own slots using the `createSlot` utility from `@checkst
 import { createSlot } from "@checkstack/frontend-api";
 import type { System } from "./types";
 
-// Slot for extending the System Details page
-export const SystemDetailsSlot = createSlot<{ system: System }>(
-  "plugin.catalog.system-details"
+// Slot for state badges next to a system's name
+export const SystemStateBadgesSlot = createSlot<{ system: System }>(
+  "plugin.catalog.system-state-badges"
 );
 
 // Slot for adding actions to the system configuration page
@@ -858,15 +858,15 @@ export const myPlugin = createFrontendPlugin({
 
 **To a plugin-defined slot:**
 ```typescript
-import { SystemDetailsSlot } from "@checkstack/catalog-common";
+import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
 
 export const myPlugin = createFrontendPlugin({
   name: "myplugin-frontend",
   extensions: [
     {
-      id: "myplugin.system-details",
-      slot: SystemDetailsSlot,
-      component: MySystemDetailsExtension, // Receives { system: System }
+      id: "myplugin.system-state-badge",
+      slot: SystemStateBadgesSlot,
+      component: MySystemBadge, // Receives { system: System }
     },
   ],
 });
@@ -879,15 +879,15 @@ For strict typing that infers component props directly from the slot definition,
 **Using `createSlotExtension` for registration:**
 ```typescript
 import { createFrontendPlugin, createSlotExtension } from "@checkstack/frontend-api";
-import { SystemDetailsSlot, CatalogSystemActionsSlot } from "@checkstack/catalog-common";
+import { SystemStateBadgesSlot, CatalogSystemActionsSlot } from "@checkstack/catalog-common";
 
 export default createFrontendPlugin({
   name: "myplugin-frontend",
   extensions: [
-    // Type-safe: component props are inferred from SystemDetailsSlot
-    createSlotExtension(SystemDetailsSlot, {
-      id: "myplugin.system-details",
-      component: MySystemDetailsPanel, // Must accept { system: System }
+    // Type-safe: component props are inferred from SystemStateBadgesSlot
+    createSlotExtension(SystemStateBadgesSlot, {
+      id: "myplugin.system-state-badge",
+      component: MySystemBadge, // Must accept { system: System }
     }),
     createSlotExtension(CatalogSystemActionsSlot, {
       id: "myplugin.system-actions",
@@ -929,9 +929,10 @@ Every extension provides exactly one of `component` or `load`:
   contributions (dashboards, editors, chart panels).
 
 ```typescript
-createSlotExtension(SystemEditorSlot, {
-  id: "myplugin.system-editor",
-  // Heavy editor → lazy; only loads when the editor slot renders.
+createSlotExtension(SystemSettingsSectionsSlot, {
+  id: "myplugin.system-settings",
+  metadata: { order: 50, title: "My settings" },
+  // Heavy editor -> lazy; only loads when the system's Settings tab renders.
   load: () =>
     import("./components/MyEditor").then((m) => ({ default: m.MyEditor })),
 });
@@ -1110,7 +1111,7 @@ The system page is built from slots defined in `@checkstack/catalog-common` (`sy
 | `SystemTabSectionsSlot` | A section inside a container tab. |
 | `SystemOverviewCardsSlot` | A card on the overview tab. |
 | `SystemActionsSlot` | An action in the system header. |
-| `SystemSettingsSectionsSlot` | A section on the settings tab (replaces `SystemMetaSlot`). |
+| `SystemSettingsSectionsSlot` | A section on the settings tab. |
 | `SystemRailSectionsSlot` | A section in the side rail. |
 
 ```ts
@@ -1140,7 +1141,8 @@ How the page (`SystemHubPage` in `catalog-frontend`) uses the slots:
 - **Overview.** `SystemOverviewCardsSlot` cards render in a grid (`full` / `half` width) and reveal together once every card reported `onLoadingChange(sourceId, false)`.
 - **Settings.** `SystemSettingsSectionsSlot` sections render under their `title` after the built-in About, Contacts, Links, Groups, Ownership and access, and Notifications sections, gated by `readAccess`.
 
-The deprecated `SystemDetailsSlot` (rendered as a legacy block on Overview) and `SystemMetaSlot` (on Settings) still render for third-party fillers for one release; no core plugin fills them any more. `SystemDetailsTopSlot` and `SystemEditorSlot` are no longer rendered.
+> [!WARNING]
+> The pre-hub slots `SystemDetailsSlot`, `SystemDetailsTopSlot`, `SystemEditorSlot` and `SystemMetaSlot` were removed. Move a full panel to `SystemTabsSlot` (or a section of a container tab via `SystemTabSectionsSlot`), a summary to `SystemOverviewCardsSlot`, an editor or read-only fact to `SystemSettingsSectionsSlot`, and a prominent alert to the situation banner (contribute to `catalog.getSystemSituation` from your backend, see the [system hub](/checkstack/developer-guide/backend/system-hub/)).
 
 Contributions in the tree, as a reference:
 

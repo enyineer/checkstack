@@ -8,7 +8,7 @@
  */
 
 import type { HealthCheckStatus } from "@checkstack/healthcheck-common";
-import { pillToneStyles, type StackedBucket } from "@checkstack/ui";
+import { statusKindStyles, type StackedBucket } from "@checkstack/ui";
 
 /** The colorblind-safe status-triad stem a check status maps onto. */
 export type StatusTone = "ok" | "warn" | "down" | "unknown";
@@ -162,14 +162,29 @@ export function bucketsToStacked({
   }));
 }
 
+/** Status-word colour and row accent rule of one tone. */
+export interface ToneClasses {
+  /** Text colour of the status word (Porcelain `-text` token). */
+  pill: string;
+  /** Left rule of a row or card: a neutral hairline (no coloured stripes). */
+  accent: string;
+}
+
+const toneClasses = (
+  kind: "up" | "degraded" | "down" | "nodata",
+): ToneClasses => ({
+  pill: statusKindStyles[kind].text,
+  accent: "bg-border",
+});
+
 /**
- * Per-tone class sets for the status pill, its dot, and a card's left accent
- * stripe, taken from the shared `pillToneStyles` table rather than a private
- * copy so the healthcheck surfaces cannot drift from the rest of the app.
+ * Per-tone classes, derived from the Porcelain status tokens
+ * (`statusKindStyles`) rather than a private copy so the healthcheck surfaces
+ * cannot drift from the rest of the app.
  */
-export const toneStyles: Pick<typeof pillToneStyles, StatusTone> = {
-  ok: pillToneStyles.ok,
-  warn: pillToneStyles.warn,
-  down: pillToneStyles.down,
-  unknown: pillToneStyles.unknown,
+export const toneStyles: Record<StatusTone, ToneClasses> = {
+  ok: toneClasses("up"),
+  warn: toneClasses("degraded"),
+  down: toneClasses("down"),
+  unknown: toneClasses("nodata"),
 };

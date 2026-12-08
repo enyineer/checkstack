@@ -204,8 +204,8 @@ export {
 } from "./components/StreamSystemLinksSettingsCard";
 
 // Shared presentational card listing a system's linked streams for one signal,
-// used by each stream plugin's `SystemDetailsSlot` filler so the Logs/Metrics/
-// Traces cards on a system detail page share identical chrome.
+// used by each stream plugin's Signals-tab section on the system hub so the
+// Logs/Metrics/Traces cards share identical chrome.
 export {
   LinkedStreamsCard,
   type LinkedStreamsCardProps,

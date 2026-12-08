@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemDetailsSlot } from "@checkstack/catalog-common";
+import { usePluginClient } from "@checkstack/frontend-api";
+import type { System } from "@checkstack/catalog-common";
 import { SloApi } from "../api";
 import { sloRoutes } from "@checkstack/slo-common";
 import { resolveRoute } from "@checkstack/common";
@@ -10,12 +10,19 @@ import { DetailCard, formatPercent } from "@checkstack/ui";
 import { Target } from "lucide-react";
 import { Link } from "react-router";
 
-type Props = SlotContext<typeof SystemDetailsSlot>;
+/**
+ * Rendered both as the hub's SLOs tab body (`SystemTabsSlot`) and as an
+ * Overview card (`SystemOverviewCardsSlot`); only the Overview passes
+ * `onLoadingChange`.
+ */
+interface Props {
+  system: System;
+  onLoadingChange?: (sourceId: string, loading: boolean) => void;
+}
 
 /**
- * Compact SLO card in the system detail page's left (monitoring) column, beside
- * dependencies and health. Shows SLO objectives with error budget bars in a
- * minimal layout; self-hides when the system has no objectives.
+ * Compact SLO card: objectives with error budget bars in a minimal layout;
+ * self-hides when the system has no objectives.
  */
 export const SystemSloPanel: React.FC<Props> = ({ system, onLoadingChange }) => {
   const sloClient = usePluginClient(SloApi);
@@ -26,8 +33,8 @@ export const SystemSloPanel: React.FC<Props> = ({ system, onLoadingChange }) => 
       { enabled: !!system?.id },
     );
 
-  // Report load state so the detail page reveals all overview cards together
-  // instead of each popping in as its own fetch settles.
+  // Report load state so the Overview reveals all its cards together instead
+  // of each popping in as its own fetch settles.
   useEffect(() => {
     onLoadingChange?.("slo.panel", isLoading);
   }, [isLoading, onLoadingChange]);

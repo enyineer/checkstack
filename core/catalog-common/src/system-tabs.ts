@@ -224,8 +224,7 @@ export interface SystemSettingsSectionContext {
 
 /**
  * Sections of the hub's Settings tab (ownership and access, assistant memory,
- * notification subscription, GitOps provenance, ...). Replaces the deprecated
- * `SystemMetaSlot`.
+ * notification subscription, GitOps provenance, ...).
  */
 export const SystemSettingsSectionsSlot = createSlot<
   SystemSettingsSectionContext,

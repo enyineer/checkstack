@@ -112,7 +112,7 @@ type ExtensionSlotProps<TSlot extends SlotDefinition<unknown, unknown>> =
  * @example
  * ```tsx
  * // Slot with context - context is required and type-checked
- * <ExtensionSlot slot={SystemDetailsSlot} context={{ system }} />
+ * <ExtensionSlot slot={SystemStateBadgesSlot} context={{ system }} />
  *
  * // Slot without context
  * <ExtensionSlot slot={ShellHeadlessSlot} />

@@ -1,14 +1,12 @@
 import React from "react";
 import {
   StatusPill,
-  pillToneStyles as toneStyles,
   type StatusPillTone as StatusTone,
 } from "@checkstack/ui";
 import type { MaintenanceStatus } from "@checkstack/maintenance-common";
 
-// `StatusTone` + `toneStyles` are hoisted into `@checkstack/ui` so incidents and
-// maintenance share ONE colorblind-safe tone set (including the new blue `info`
-// hue). Re-exported for existing local consumers.
+// `StatusTone` is hoisted into `@checkstack/ui` so incidents and maintenance
+// share ONE colorblind-safe tone set. Re-exported for existing local consumers.
 export type { StatusPillTone as StatusTone } from "@checkstack/ui";
 
 /**
@@ -71,7 +69,11 @@ export function getMaintenanceStatusTone(status: MaintenanceStatus): StatusTone 
   return presentMaintenanceStatus(status).tone;
 }
 
-/** Returns the Tailwind background class for a tone's left accent stripe. */
-export function getMaintenanceToneAccentClass(tone: StatusTone): string {
-  return toneStyles[tone].accent;
+/**
+ * Returns the Tailwind background class for a card's left accent rule. Porcelain
+ * has no coloured status stripes (the status pill's glyph and word carry it), so
+ * every tone gets the same neutral hairline.
+ */
+export function getMaintenanceToneAccentClass(_tone: StatusTone): string {
+  return "bg-border";
 }

@@ -24,7 +24,7 @@ export const TIMELINE_RAIL_LEFT = "left-4";
 
 export interface TimelineDotProps {
   /**
-   * Tone classes for the dot - typically `pillToneStyles[tone].dot`. Positioning
+   * Tone classes for the dot - typically `statusKindStyles[kind].fill`. Positioning
    * and sizing are owned by this component; pass colour only.
    */
   className?: string;

@@ -1,18 +1,18 @@
 /**
  * Colorblind-safe status tones, shared across every plugin that presents a
- * status pill (incidents, maintenance, ...). Status is multi-encoded (hue + a
- * dot + a text label, plus a left accent stripe on cards/rows) so it never
- * reads by color alone.
+ * status pill (incidents, maintenance, ...). Status is carried by a glyph and a
+ * word (`StatusPill` / `StatusBadge`), so it never reads by colour alone.
  *
  * This module is intentionally DOM-free (no React import) so pure presentation
  * logic - e.g. an incident plugin's `badges.logic.ts` - can consume the tones
- * and their class sets without pulling React into its test process.
+ * without pulling React into its test process. For classes, map a tone to its
+ * Porcelain status kind with {@link pillToneKind} and read `statusKindStyles`.
  *
  * Tones:
  * - `ok` / `warn` / `down` - the luminance-separated triad.
  * - `unknown` - a neutral grey for genuinely unknown / inert states.
- * - `info` - a fifth blue hue OUTSIDE the ok/warn/down ladder, for states that
- *   are neither good, bad, nor unknown (e.g. a scheduled maintenance window).
+ * - `info` - OUTSIDE the ok/warn/down ladder, for states that are neither good,
+ *   bad, nor unknown (e.g. a scheduled maintenance window); it renders neutral.
  *
  * ## At most ONE coloured dimension per row
  *
@@ -41,8 +41,8 @@ export type StatusPillTone = "ok" | "warn" | "down" | "unknown" | "info";
  * The NEUTRAL treatment: the deliberate absence of a tone, for a state read
  * from its label alone.
  *
- * Not a member of {@link pillToneStyles} because it is not a tone - it is what
- * you use when the row already spends its colour on a more important dimension
+ * Not a {@link StatusPillTone} because it is not a tone - it is what you use
+ * when the row already spends its colour on a more important dimension
  * (see the "at most one coloured dimension per row" rule above), or when a value
  * genuinely carries no good/bad/informational signal.
  *
@@ -55,82 +55,7 @@ export const neutralToneStyle = {
   accent: "bg-border",
 } as const;
 
-/**
- * Per-tone class sets for the status pill, its leading dot, a left accent
- * stripe used by cards/rows, and the standalone foreground/tint/border classes
- * a banner or icon needs.
- *
- * @deprecated Porcelain carries status by glyph + word: prefer `StatusBadge`
- * and `statusKindStyles`. The tinted fills, tinted borders and coloured left
- * stripes are gone - `tint` is the opaque card surface, `border` the neutral
- * hairline and `accent` a neutral rule - so existing callers render flat until
- * the visual sweep moves them over. `text` uses the AA-safe `-text` tokens. Spelled out as full literal strings (never
- * interpolated) so Tailwind's JIT keeps `bg-status-*` / `text-status-*` /
- * `border-status-*`, and driven by the shared status tokens (see `themes.css`).
- *
- * Named `pillToneStyles` (not `toneStyles`) to avoid colliding with the
- * unrelated `StatusTone` already exported by `StatusIconChip`.
- */
-export const pillToneStyles: Record<
-  StatusPillTone,
-  {
-    pill: string;
-    dot: string;
-    accent: string;
-    text: string;
-    tint: string;
-    border: string;
-    tintHover: string;
-  }
-> = {
-  ok: {
-    pill: "text-status-up-text",
-    dot: "bg-status-up",
-    accent: "bg-border",
-    text: "text-status-up-text",
-    tint: "bg-card",
-    border: "border-border",
-    tintHover: "hover:bg-hover",
-  },
-  warn: {
-    pill: "text-status-degraded-text",
-    dot: "bg-status-degraded",
-    accent: "bg-border",
-    text: "text-status-degraded-text",
-    tint: "bg-card",
-    border: "border-border",
-    tintHover: "hover:bg-hover",
-  },
-  down: {
-    pill: "text-status-down-text",
-    dot: "bg-status-down",
-    accent: "bg-border",
-    text: "text-status-down-text",
-    tint: "bg-card",
-    border: "border-border",
-    tintHover: "hover:bg-hover",
-  },
-  unknown: {
-    pill: "text-status-nodata-text",
-    dot: "bg-status-nodata",
-    accent: "bg-border",
-    text: "text-status-nodata-text",
-    tint: "bg-card",
-    border: "border-border",
-    tintHover: "hover:bg-hover",
-  },
-  info: {
-    pill: "text-muted-foreground",
-    dot: "bg-muted-foreground",
-    accent: "bg-border",
-    text: "text-muted-foreground",
-    tint: "bg-card",
-    border: "border-border",
-    tintHover: "hover:bg-hover",
-  },
-};
-
-/** The Porcelain status kind each legacy pill tone maps onto (`info` is neutral). */
+/** The Porcelain status kind each pill tone maps onto (`info` is neutral). */
 export const pillToneKind = {
   ok: "up",
   warn: "degraded",

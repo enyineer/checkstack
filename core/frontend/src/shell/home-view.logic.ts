@@ -1,7 +1,6 @@
 /**
- * Pure view selection for Home (`/`). Views come from `HomeViewSlot` (plus a
- * deprecated `HomePageSlot` filler, offered as one extra view); the shell
- * renders one at a time. No React, so it is unit-tested directly.
+ * Pure view selection for Home (`/`). Views come from `HomeViewSlot`; the
+ * shell renders one at a time. No React, so it is unit-tested directly.
  */
 
 /** `?view=<id>` selects a Home view. */
@@ -9,12 +8,6 @@ export const HOME_VIEW_PARAM = "view";
 
 /** localStorage key of the user's last chosen Home view (per browser). */
 export const HOME_VIEW_STORAGE_KEY = "checkstack.home.view";
-
-/** View id the deprecated `HomePageSlot` filler is offered under. */
-export const LEGACY_HOME_PAGE_VIEW_ID = "page";
-
-/** Order of the legacy view: after every `HomeViewSlot` view. */
-const LEGACY_HOME_PAGE_ORDER = Number.MAX_SAFE_INTEGER;
 
 export interface HomeViewEntry {
   /** Stable id (URL + stored choice). */
@@ -30,12 +23,10 @@ const compareIds = (a: string, b: string): number =>
 
 /**
  * The views in switch order: ascending `order`, then id. Views with a
- * duplicate id keep the first registered one; the legacy page is appended
- * last when present and its id is free.
+ * duplicate id keep the first registered one.
  */
 export function orderHomeViews({
   views,
-  legacyExtensionId,
 }: {
   views: ReadonlyArray<{
     extensionId: string;
@@ -43,7 +34,6 @@ export function orderHomeViews({
     title: string;
     order?: number;
   }>;
-  legacyExtensionId?: string;
 }): HomeViewEntry[] {
   const seen = new Set<string>();
   const entries: HomeViewEntry[] = [];
@@ -55,14 +45,6 @@ export function orderHomeViews({
       title: view.title,
       order: view.order ?? 0,
       extensionId: view.extensionId,
-    });
-  }
-  if (legacyExtensionId && !seen.has(LEGACY_HOME_PAGE_VIEW_ID)) {
-    entries.push({
-      id: LEGACY_HOME_PAGE_VIEW_ID,
-      title: "Home page",
-      order: LEGACY_HOME_PAGE_ORDER,
-      extensionId: legacyExtensionId,
     });
   }
   return entries.toSorted((a, b) =>

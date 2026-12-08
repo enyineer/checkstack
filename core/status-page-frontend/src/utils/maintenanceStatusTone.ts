@@ -11,7 +11,7 @@ import { type StatusPillTone } from "@checkstack/ui";
  *
  * status-page-frontend is a platform-layer package and MUST NOT import the
  * domain `maintenance-*` packages (see `.claude/rules/dependencies.md`), so the
- * mapping is replicated here against the shared `pillToneStyles` tones from
+ * mapping is replicated here against the shared `StatusPillTone` tones from
  * `@checkstack/ui` rather than imported - the same arrangement `severityTone.ts`
  * uses for incident severity.
  *

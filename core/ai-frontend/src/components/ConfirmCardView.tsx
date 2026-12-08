@@ -127,7 +127,7 @@ export function ConfirmCardView({
             className={cn(
               toolCardPill,
               state === "applied"
-                ? toolCardToneStyles.ok.pill
+                ? toolCardToneStyles.ok.text
                 : "bg-surface-inset text-muted-foreground",
             )}
           >

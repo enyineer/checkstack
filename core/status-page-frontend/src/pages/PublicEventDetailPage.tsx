@@ -5,7 +5,8 @@ import {
   LoadingSpinner,
   MarkdownBlock,
   StatusPill,
-  pillToneStyles,
+  statusKindStyles,
+  pillToneKind,
   type MentionResolver,
 } from "@checkstack/ui";
 import { ArrowLeft, FileQuestion, Wrench } from "lucide-react";
@@ -215,7 +216,7 @@ export const PublicMaintenanceDetailView: React.FC<{
       <BackLink href={backHref} />
       <div className="flex flex-wrap items-center gap-2">
         <Wrench
-          className={`size-5 ${pillToneStyles[maintenanceStatusTone(data.status)].text}`}
+          className={`size-5 ${statusKindStyles[pillToneKind[maintenanceStatusTone(data.status)]].text}`}
         />
         <h1 className="text-2xl font-bold tracking-tight">{data.title}</h1>
         {/* Maintenance carries no severity, so its LIFECYCLE gets the hue -

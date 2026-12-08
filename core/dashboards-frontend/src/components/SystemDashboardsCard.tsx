@@ -1,35 +1,31 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Link } from "react-router";
 import { LayoutDashboard, Plus } from "lucide-react";
 import { accessApiRef, useApi, usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
-import { SystemDetailsSlot } from "@checkstack/catalog-common";
+import type { SystemTabsSlot } from "@checkstack/catalog-common";
 import { DashboardsApi, dashboardsRoutes } from "@checkstack/dashboards-common";
 import { Button, DetailCard } from "@checkstack/ui";
 import { CreateDashboardDialog } from "./CreateDashboardDialog";
 
-type Props = SlotContext<typeof SystemDetailsSlot>;
+type Props = SlotContext<typeof SystemTabsSlot>;
 
 /**
  * "Dashboards" card on the system detail page: links to the system's
  * dashboards plus a create shortcut. Hides itself when the system has none
  * and the viewer cannot create one.
  */
-export const SystemDashboardsCard: React.FC<Props> = ({ system, onLoadingChange }) => {
+export const SystemDashboardsCard: React.FC<Props> = ({ system }) => {
   const client = usePluginClient(DashboardsApi);
   const accessApi = useApi(accessApiRef);
   const [createOpen, setCreateOpen] = useState(false);
   const systemId = system?.id ?? "";
 
-  const { data, isLoading } = client.listDashboardsForSystem.useQuery(
+  const { data } = client.listDashboardsForSystem.useQuery(
     { systemId },
     { enabled: systemId !== "" },
   );
   const { allowed: canCreate } = accessApi.useProcedureAccess(DashboardsApi.contract.createDashboard);
-
-  useEffect(() => {
-    onLoadingChange?.("dashboards.system-card", isLoading);
-  }, [isLoading, onLoadingChange]);
 
   const dashboards = data?.dashboards ?? [];
   if (!system || (dashboards.length === 0 && !canCreate)) return null;

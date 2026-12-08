@@ -1,4 +1,8 @@
-import { pillToneStyles, type StatusPillTone } from "@checkstack/ui";
+import {
+  statusKindStyles,
+  pillToneKind,
+  type StatusPillTone,
+} from "@checkstack/ui";
 
 /**
  * Incident severity -> colorblind-safe status tone for the PUBLIC status page.
@@ -11,7 +15,7 @@ import { pillToneStyles, type StatusPillTone } from "@checkstack/ui";
  *
  * status-page-frontend is a platform-layer package and MUST NOT import the
  * domain `incident-*` packages (see `.claude/rules/dependencies.md`), so the
- * mapping is replicated here against the shared `pillToneStyles` tones from
+ * mapping is replicated here against the shared `StatusPillTone` tones from
  * `@checkstack/ui` rather than imported from `incident-frontend`.
  */
 const SEVERITY_TONE: Record<string, StatusPillTone> = {
@@ -25,12 +29,7 @@ export function severityTone(severity: string): StatusPillTone {
   return SEVERITY_TONE[severity] ?? "unknown";
 }
 
-/** Soft pill classes (bg tint + text) for an incident severity badge. */
+/** Text colour class (Porcelain status token) for an incident severity. */
 export function severityPillClass(severity: string): string {
-  return pillToneStyles[severityTone(severity)].pill;
-}
-
-/** Solid accent-stripe hue for an incident severity. */
-export function severityStripeClass(severity: string): string {
-  return pillToneStyles[severityTone(severity)].accent;
+  return statusKindStyles[pillToneKind[severityTone(severity)]].text;
 }
