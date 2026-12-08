@@ -137,3 +137,23 @@ Risks:
 - Per-card gated Acknowledge / Snooze hooks: for users without the global rule that is one `listMyAccessibleResources` query per card; batch it if Home lists many systems.
 - The Home badge follows the scope saved in the browser, not the URL, so a shared `?scope=` link changes the page but not the badge.
 - On first load the scope switch shows every scope until the first answer arrives (the server picks My teams or All).
+
+## P5d Explore (Signals explorer, multi-stream reads, ad-hoc dashboard queries)
+
+Not done:
+- No browser check of Signals, the ad-hoc query page or the dashboard kiosk view.
+- No Storybook stories for the new frontend components (story coverage only covers `@checkstack/ui`).
+- The mockup's "Linked to the selected pattern" right-hand panel was not built.
+- Stream detail and Settings pages were not restyled.
+
+Deviations:
+- Environment comes from the top bar but does not filter Signals (streams are not environment-scoped); no environment chip.
+- Signals tabs show no counts (a tab's count is only known once mounted).
+- "Open as query" is enabled only for a single-stream view (one dashboard data source reads one stream).
+- `buildViewTraceHref` and per-stream Explore links stay for the stream pages under Settings; only investigation links moved to Signals.
+
+Risks:
+- MCP instructions hit the 4096-character limit on merge. I tightened two generic prompt sections to make room (about 150 characters spare); more guidance sections will eat that up again.
+- `LogstreamService`, `MetricstreamService`, `TracestreamService` and the tracestream storage port gained methods (BREAKING for other implementations / test doubles).
+- `getSeverityBucketsAcrossStreams` does one bucket read per stream (up to 20), not one SQL query.
+- Each Signals tab loads the full `listStreams` and catalog `getSystems` for filter options; narrow on large instances.

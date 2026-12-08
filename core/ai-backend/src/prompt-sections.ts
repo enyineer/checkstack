@@ -124,14 +124,13 @@ export const ACCESS_SCOPE_INSTRUCTION =
  */
 export const INVESTIGATION_INSTRUCTION =
   "When asked whether something is wrong, or what is down, failing or " +
-  "breaching, start with {{tool:system.issues}}. It returns every current " +
-  "problem across all systems in one call, which keeps you from reporting the " +
-  "first thing you happen to find and missing the rest. If it is unavailable, " +
-  "check health status, SLOs, anomalies and open incidents separately and " +
-  "give one consolidated summary (find the tools with {{tool:ai.findTools}}); " +
-  "an empty result from one source says nothing about the others. For a past " +
-  "or time-bounded question, current-status tools cannot help because they " +
-  "only report the present, so use a history tool with a time window.";
+  "breaching, start with {{tool:system.issues}}: it returns every current " +
+  "problem across all systems in one call, so you do not stop at the first " +
+  "thing you find. If it is unavailable, check health status, SLOs, anomalies " +
+  "and open incidents separately (find the tools with {{tool:ai.findTools}}) " +
+  "and give one summary; an empty result from one source says nothing about " +
+  "the others. For a past or time-bounded question, use a history tool with a " +
+  "time window, since current-status tools only report the present.";
 
 /**
  * Ids and enum values. Invented ones either fail or, worse, act on the wrong
@@ -150,15 +149,13 @@ export const IDS_INSTRUCTION =
  * failure this guards against.
  */
 export const DISCOVERY_INSTRUCTION =
-  "Only a small set of core tools is loaded at the start. The platform has " +
-  "many more for reading and changing nearly everything an operator can do in " +
-  "the UI. When you need one you do not have, call {{tool:ai.findTools}} with a " +
-  "few keywords describing the action; the tools it returns can then be used " +
-  "for the rest of the conversation. Search before you tell the operator " +
-  "something is impossible, because a tool missing from your current list " +
-  "usually means it has not been loaded yet, not that it does not exist. If " +
-  "the search finds nothing relevant, the capability does not exist or the " +
-  "operator lacks the permission for it, and you should say which.";
+  "Only a few core tools are loaded at the start; the platform has many more, " +
+  "covering nearly everything an operator can do in the UI. When you need one " +
+  "you do not have, call {{tool:ai.findTools}} with a few keywords; the tools " +
+  "it returns stay usable for the rest of the conversation. Search before you " +
+  "tell the operator something is impossible: a missing tool is usually just " +
+  "not loaded yet. If the search finds nothing relevant, the capability does " +
+  "not exist or the operator lacks the permission for it; say which.";
 
 /** Ground concepts in the docs and do not fabricate. Shared by chat and headless. */
 export const DOCS_GROUNDING_INSTRUCTION =
