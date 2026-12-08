@@ -169,7 +169,7 @@ export async function readGitopsActivity({
 export function triageGroupToStatusPart({
   group,
 }: {
-  group: Pick<TriageGroup, "status" | "since"> | undefined;
+  group: Pick<TriageGroup, "status" | "since" | "issues"> | undefined;
 }): SystemHubStatusPart | null {
   if (!group?.status) return null;
   const since = group.since ? new Date(group.since) : null;
@@ -178,6 +178,10 @@ export function triageGroupToStatusPart({
     since: since && !Number.isNaN(since.getTime()) ? since : null,
     sinceEnvironmentId: null,
     environments: [],
+    scopedStatuses: group.issues.map((issue) => ({
+      environmentId: issue.environmentId,
+      status: issue.status,
+    })),
   };
 }
 

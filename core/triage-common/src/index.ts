@@ -10,3 +10,4 @@ export * from "./routes";
 export * from "./settings";
 export * from "./rule-grant";
 export * from "./home-preferences";
+export * from "./system-status";

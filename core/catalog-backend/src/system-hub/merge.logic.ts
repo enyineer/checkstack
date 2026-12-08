@@ -3,6 +3,7 @@ import {
   STATUS_RANK,
   worstStatus,
 } from "@checkstack/common";
+import { resolveEnvironmentStatus } from "@checkstack/triage-common";
 import type {
   SystemActivityItem,
   SystemActivityPage,
@@ -310,10 +311,23 @@ export function applyStatusSource({
       byEnvironment.set(env.environmentId, list);
     }
   }
+  // One status model: an environment's status is its measured health combined
+  // with the issues that apply to it (its own and the system-wide ones), so
+  // the environment subline never contradicts the banner.
+  const scoped = owner.scopedStatuses ?? [];
+  for (const issue of scoped) {
+    if (issue.environmentId && !byEnvironment.has(issue.environmentId)) {
+      byEnvironment.set(issue.environmentId, []);
+    }
+  }
   const environments = [...byEnvironment.entries()].map(
     ([environmentId, statuses]) => ({
       environmentId,
-      status: worstStatus({ statuses }) ?? ("nodata" as SystemDisplayStatus),
+      status: resolveEnvironmentStatus({
+        environmentId,
+        healthStatus: worstStatus({ statuses }),
+        issues: scoped,
+      }),
     }),
   );
 

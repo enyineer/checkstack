@@ -43,6 +43,44 @@ isProblemStatus("nodata"); // true (down, degraded and nodata need attention)
 
 `STATUS_WORD` holds the default word per kind, and `statusKindOrUndefined` narrows a `StatusOrNeutral` to a `StatusKind`.
 
+## One status per system
+
+A system has exactly one status, and every surface shows the same one: the Systems list (status column and its worst-first order), the system page header and its per-environment subline, Home, the sidebar badge, the favicon, the wall and the `system.issues` AI tool.
+
+The status is the worst of two inputs:
+
+1. **The issue verdict**: the worst status across the system's triage issues, which covers failing checks, breaching SLOs, open major and critical incidents, anomalies, dependency problems, stream alerts and an active maintenance. A **minor** incident is neutral (informational): it has no status, so it never turns a system down or degraded.
+2. **The measured health**: what the system's checks report, or `nodata` when it has none.
+
+`nodata` only wins when nothing else is known. A system with passing checks and an open major incident is `down`. A system with healthy checks and only a minor incident is `up`. A system with no checks and no issues is `nodata`, never a false `up`.
+
+```ts
+import { resolveSystemStatus, resolveEnvironmentStatus } from "@checkstack/triage-common";
+
+resolveSystemStatus({ issueStatus: "down", healthStatus: "up" }); // "down"
+resolveSystemStatus({ issueStatus: null, healthStatus: "up" }); // "up"
+resolveSystemStatus({ issueStatus: null, healthStatus: "nodata" }); // "nodata"
+
+// An environment-less issue applies to every environment.
+resolveEnvironmentStatus({
+  environmentId: "prod",
+  healthStatus: "up",
+  issues: [{ environmentId: null, status: "down" }],
+}); // "down"
+```
+
+`resolveSystemStatus` lives in `@checkstack/triage-common`, the platform package that owns the issue verdict, and every consumer resolves through it:
+
+| Surface | Where it resolves |
+|---|---|
+| Systems list | `buildSystemsTableRows` combines the batched `triage.getIssues` verdicts with the bulk health filler (`CatalogBrowseHealthSlot`), so the status column and the worst-first sort agree with Home. The health filter and group rollups use `overlayVerdicts`. |
+| System page header | `resolveBannerStatus` (triage verdict plus the hub's rollup). |
+| Environment subline | `catalog.getSystemSituation` folds the triage issues into each environment (`resolveEnvironmentStatus`), so "production down" never contradicts the header. |
+| Wall tiles | `buildWallSnapshot` (the verdict, else the strip's measured health). |
+| Home, sidebar badge, favicon | The triage group status and `worstStatus` of the visible groups. |
+
+Per-signal widgets stay per-signal on purpose: the Checks card on a system page counts checks ("2 of 2 checks up"), and the health badge in the Signals column reports checks. They describe one input; the status is the verdict.
+
 ## Per-domain mappers
 
 Each domain maps its own vocabulary onto the model in its `*-common` package (a `status-kind.ts` next to its schemas), so the backend (`system.issues`) and the frontend agree. The tables are typed against the domain enum: adding an enum value fails to compile until it is mapped.

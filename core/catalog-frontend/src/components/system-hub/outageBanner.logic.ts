@@ -1,4 +1,5 @@
 import type { StatusKind } from "@checkstack/common";
+import { resolveSystemStatus } from "@checkstack/triage-common";
 import type { SystemSituation } from "@checkstack/catalog-common";
 
 /** Compact duration: "45 s", "34 min", "2 h 5 min", "3 d 4 h". */
@@ -45,11 +46,13 @@ export interface OutageBannerModel {
 }
 
 /**
- * Banner status (PLAN D10): triage owns the system's issue state, so its
- * group status wins when the caller can read triage (`triageStatus` is
- * `null` when triage reports no issue for the system). `undefined` means
- * triage is unavailable (no access, still loading, failed): fall back to the
- * hub's own rollup from `catalog.getSystemSituation`.
+ * The system's status on its page (PLAN D10 and the one status model): the
+ * worst of triage's issue verdict and what the hub's own rollup measured
+ * (`resolveSystemStatus`), so the header agrees with the Systems list, Home
+ * and the wall. `triageStatus` is `null` when triage reports no problem issue
+ * for the system (a minor incident is neutral); `undefined` means triage is
+ * unavailable (no access, still loading, failed): the hub's rollup stands
+ * alone.
  */
 export function resolveBannerStatus({
   triageStatus,
@@ -58,8 +61,11 @@ export function resolveBannerStatus({
   triageStatus: StatusKind | null | undefined;
   situationStatus: StatusKind | undefined;
 }): StatusKind | undefined {
-  if (triageStatus === null) return "up";
-  return triageStatus ?? situationStatus;
+  if (triageStatus === undefined) return situationStatus;
+  return resolveSystemStatus({
+    issueStatus: triageStatus,
+    healthStatus: situationStatus,
+  });
 }
 
 function headline({

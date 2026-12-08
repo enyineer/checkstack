@@ -70,6 +70,10 @@ env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
 
 Telemetry stream plugins build their source with `createLinkedStreamTriageSource`, which turns the existing `listLinkedStreamStatuses` result into one issue per linked system, keyed and gated per stream.
 
+## System status
+
+A group's status is the issue verdict of its system. `resolveSystemStatus` (`@checkstack/triage-common`) combines that verdict with the system's measured health into the ONE status every surface shows; see [Status model and glyphs](/checkstack/developer-guide/frontend/status-model/#one-status-per-system). A minor incident is neutral (no status), so it never changes a system's status.
+
 ## Aggregation rules
 
 `computeSystemIssues` (pure, in `aggregate.ts`) turns the gated drafts into per-system issue lists:

@@ -60,6 +60,16 @@ export interface SystemHubStatusPart {
   /** Environment `since` refers to; null = env-less / rollup. */
   sinceEnvironmentId: string | null;
   environments: Array<{ environmentId: string; status: SystemDisplayStatus }>;
+  /**
+   * Issue-level statuses with their scope, for a dedicated status source
+   * (triage). The merge folds them into every environment's status
+   * (`resolveEnvironmentStatus`), so an environment-less major incident turns
+   * every environment down. `environmentId: null` = the whole system.
+   */
+  scopedStatuses?: Array<{
+    environmentId: string | null;
+    status: SystemDisplayStatus | null;
+  }>;
 }
 
 /** One contributor's slice of the situation. Every field is optional. */

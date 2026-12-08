@@ -84,17 +84,27 @@ describe("formatDuration", () => {
 });
 
 describe("resolveBannerStatus", () => {
-  it("prefers triage, treats no triage issue as up, falls back to the situation", () => {
-    expect(resolveBannerStatus({ triageStatus: "degraded", situationStatus: "down" })).toBe(
+  it("is the worst of triage and the situation, and the situation alone without triage", () => {
+    expect(resolveBannerStatus({ triageStatus: "degraded", situationStatus: "up" })).toBe(
       "degraded",
     );
-    expect(resolveBannerStatus({ triageStatus: null, situationStatus: "down" })).toBe("up");
+    expect(resolveBannerStatus({ triageStatus: "down", situationStatus: "up" })).toBe("down");
+    expect(resolveBannerStatus({ triageStatus: null, situationStatus: "up" })).toBe("up");
     expect(resolveBannerStatus({ triageStatus: undefined, situationStatus: "down" })).toBe(
       "down",
     );
     expect(
       resolveBannerStatus({ triageStatus: undefined, situationStatus: undefined }),
     ).toBeUndefined();
+  });
+
+  it("a system without checks or issues is no data, not a false up", () => {
+    expect(resolveBannerStatus({ triageStatus: null, situationStatus: "nodata" })).toBe(
+      "nodata",
+    );
+    expect(resolveBannerStatus({ triageStatus: null, situationStatus: undefined })).toBe(
+      "nodata",
+    );
   });
 });
 

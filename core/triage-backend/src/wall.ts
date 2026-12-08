@@ -3,6 +3,7 @@ import {
   MAX_WALL_TILES,
   SEVERITY_RANK,
   WALL_HEARTBEAT_BUCKETS,
+  resolveSystemStatus,
   WALL_WINDOW_MS,
   WallSnapshotSchema,
   type TriageIssue,
@@ -228,8 +229,12 @@ export function buildWallSnapshot({
     });
     const fromIssues = issueStatusOf({ issues: system.issues });
     const hasData = heartbeat.some((b) => b !== null);
-    const status: StatusKind =
-      fromIssues ?? (hasData || system.issues.length > 0 ? "up" : "nodata");
+    // One status model (`resolveSystemStatus`): the issue verdict, else what
+    // the strip measured (a system with runs and no problem is up).
+    const status: StatusKind = resolveSystemStatus({
+      issueStatus: fromIssues,
+      healthStatus: hasData || system.issues.length > 0 ? "up" : "nodata",
+    });
     const viaId = viaSystemIdOf({ issues: system.issues });
     return {
       key: revealIds ? system.systemId : `t${index + 1}`,

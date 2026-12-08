@@ -2,6 +2,7 @@ import {
   compareStatusWorstFirst,
   type StatusKind,
 } from "@checkstack/common";
+import { resolveSystemStatus } from "@checkstack/triage-common";
 import type {
   CatalogHealthStatus,
   CatalogHealthStatuses,
@@ -57,18 +58,52 @@ export interface SystemsTableRow {
 }
 
 /**
+ * Per-system issue verdicts from triage: the worst status of a system's
+ * issues (`null` = only neutral issues, such as a minor incident). A system
+ * absent from the map has no issue. `undefined` = triage did not answer.
+ */
+export type SystemVerdicts = ReadonlyMap<string, StatusKind | null>;
+
+/**
+ * Overlay the issue verdicts on the reported health so the health filter and
+ * the group rollups agree with the status column: a system an open major
+ * incident or a breaching SLO takes down is "unhealthy" even when every one
+ * of its checks passes. Verdicts only ever make a status WORSE.
+ */
+export function overlayVerdicts({
+  statuses,
+  verdicts,
+}: {
+  statuses: CatalogHealthStatuses | null;
+  verdicts: SystemVerdicts | undefined;
+}): CatalogHealthStatuses | null {
+  if (!verdicts) return statuses;
+  const merged: CatalogHealthStatuses = { ...statuses };
+  for (const [systemId, verdict] of verdicts) {
+    if (verdict === "down") merged[systemId] = "unhealthy";
+    else if (verdict === "degraded" && merged[systemId] !== "unhealthy") {
+      merged[systemId] = "degraded";
+    }
+  }
+  return merged;
+}
+
+/**
  * Table rows, worst status first (down, degraded, no data, ...), then by name.
- * `statuses` is undefined while no health source reported: every row is then
- * "no data" and the order is by name.
+ * Each status is the one status model (`resolveSystemStatus`): the worst of
+ * the system's issue verdict and its measured health. `statuses` is undefined
+ * while no health source reported and `verdicts` while triage did not answer.
  */
 export function buildSystemsTableRows({
   systems,
   groups,
   statuses,
+  verdicts,
 }: {
   systems: readonly System[];
   groups: readonly Group[];
   statuses: CatalogHealthStatuses | undefined;
+  verdicts?: SystemVerdicts | undefined;
 }): SystemsTableRow[] {
   const groupsBySystem = new Map<string, string[]>();
   const orderedGroups = groups.toSorted((a, b) => a.sortOrder - b.sortOrder);
@@ -83,7 +118,10 @@ export function buildSystemsTableRows({
     .map(
       (system): SystemsTableRow => ({
         system,
-        status: catalogHealthToStatus(statuses?.[system.id]),
+        status: resolveSystemStatus({
+          issueStatus: verdicts?.get(system.id) ?? null,
+          healthStatus: catalogHealthToStatus(statuses?.[system.id]),
+        }),
         groupNames: groupsBySystem.get(system.id) ?? [],
       }),
     )

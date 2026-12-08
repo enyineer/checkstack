@@ -3,6 +3,7 @@ import type { Group, System } from "@checkstack/catalog-common";
 import {
   buildSystemsTableRows,
   catalogHealthToStatus,
+  overlayVerdicts,
   parseSystemsView,
 } from "./systemsTable.logic";
 
@@ -77,5 +78,57 @@ describe("buildSystemsTableRows", () => {
       "docs",
     ]);
     expect(new Set(rows.map((row) => row.status))).toEqual(new Set(["nodata"]));
+  });
+
+  it("a system with passing checks but a major incident or breaching SLO is down and sorts first", () => {
+    const rows = buildSystemsTableRows({
+      systems,
+      groups: [],
+      // Every check passes ...
+      statuses: { a: "healthy", b: "healthy", c: "healthy", d: "healthy" },
+      // ... but triage's verdict takes `d` down and `b` degraded; `c` only has
+      // a minor (neutral) incident.
+      verdicts: new Map([
+        ["d", "down"],
+        ["b", "degraded"],
+        ["c", null],
+      ]),
+    });
+    expect(rows.map((row) => [row.system.id, row.status])).toEqual([
+      ["d", "down"],
+      ["b", "degraded"],
+      ["a", "up"],
+      ["c", "up"],
+    ]);
+  });
+
+  it("an issue verdict on a system without checks is down, not no data", () => {
+    const rows = buildSystemsTableRows({
+      systems: [system("a", "api")],
+      groups: [],
+      statuses: {},
+      verdicts: new Map([["a", "down"]]),
+    });
+    expect(rows[0]?.status).toBe("down");
+  });
+});
+
+describe("overlayVerdicts", () => {
+  it("only makes health worse and leaves it alone without verdicts", () => {
+    const statuses = { a: "healthy", b: "degraded", c: "healthy" } as const;
+    expect(overlayVerdicts({ statuses, verdicts: undefined })).toEqual(statuses);
+    expect(
+      overlayVerdicts({
+        statuses,
+        verdicts: new Map([
+          ["a", "down"],
+          ["b", "degraded"],
+          ["c", null],
+          ["d", "degraded"],
+        ]),
+      }),
+    ).toEqual({ a: "unhealthy", b: "degraded", c: "healthy", d: "degraded" });
+    expect(overlayVerdicts({ statuses: null, verdicts: new Map() })).toEqual({});
+    expect(overlayVerdicts({ statuses: null, verdicts: undefined })).toBeNull();
   });
 });

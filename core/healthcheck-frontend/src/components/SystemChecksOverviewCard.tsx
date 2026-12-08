@@ -48,7 +48,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
         <h3 className="text-sm font-semibold text-foreground">
           Checks
           <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">
-            {healthy} of {checks.length} up
+            {healthy} of {checks.length} checks up
           </span>
         </h3>
         <Link
