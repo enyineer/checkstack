@@ -20,13 +20,14 @@ export {
  *
  * Routes:
  *
- *   - `/automations/`                          → list view
- *   - `/automations/new`                       → template picker (create)
- *   - `/automations/new/blank`                 → blank / template-seeded editor
- *   - `/automations/:automationId`             → edit page
- *   - `/automations/:automationId/runs`        → run history
- *   - `/automations/:automationId/runs/:runId` → single run drill-down
- *   - `/automations/playground`                → template playground
+ *   - `/automations/`                          -> Automations tab
+ *   - `/automations/runs`                      -> Runs tab (every automation)
+ *   - `/automations/templates`                 -> Templates tab (create)
+ *   - `/automations/playground`                -> Playground tab
+ *   - `/automations/new/blank`                 -> blank / template-seeded editor
+ *   - `/automations/:automationId`             -> edit page
+ *   - `/automations/:automationId/runs`        -> run history
+ *   - `/automations/:automationId/runs/:runId` -> single run drill-down
  *
  * Run history pages and the playground are gated on `automation.read`;
  * everything that mutates state (create/edit/delete/toggle, manual run,
@@ -46,8 +47,8 @@ export default createFrontendPlugin({
     {
       route: automationRoutes.routes.list,
       load: () =>
-        import("./pages/AutomationListPage").then((m) => ({
-          default: m.AutomationListPage,
+        import("./pages/AutomationsIndexPage").then((m) => ({
+          default: m.AutomationsPage,
         })),
       title: "Automations",
       accessRule: automationAccess.read,
@@ -57,12 +58,24 @@ export default createFrontendPlugin({
       nav: { icon: Workflow },
     },
     {
+      route: automationRoutes.routes.allRuns,
+      load: () =>
+        import("./pages/AutomationsIndexPage").then((m) => ({
+          default: m.AutomationRunsPage,
+        })),
+      title: "Automation runs",
+      // Every automation's runs: `listRuns` without an automation id needs the
+      // GLOBAL read rule (team grants read runs per automation instead), so no
+      // manageCapability here.
+      accessRule: automationAccess.read,
+    },
+    {
       route: automationRoutes.routes.create,
       load: () =>
-        import("./pages/AutomationTemplatePickerPage").then((m) => ({
-          default: m.AutomationTemplatePickerPage,
+        import("./pages/AutomationsIndexPage").then((m) => ({
+          default: m.AutomationTemplatesPage,
         })),
-      title: "New automation",
+      title: "Automation templates",
       accessRule: automationAccess.manage,
       // Team-scoped: a team with an automation creator grant may reach create.
       manageCapability: { objectType: automationResourceTypes.automation },
@@ -108,11 +121,14 @@ export default createFrontendPlugin({
     {
       route: automationRoutes.routes.playground,
       load: () =>
-        import("./pages/TemplatePlaygroundPage").then((m) => ({
-          default: m.TemplatePlaygroundPage,
+        import("./pages/AutomationsIndexPage").then((m) => ({
+          default: m.AutomationPlaygroundPage,
         })),
       title: "Template playground",
       accessRule: automationAccess.read,
+      // `renderTemplate` is type-scoped: any automation grant may use it, so a
+      // team-scoped user reaches the tab like the list.
+      manageCapability: { objectType: automationResourceTypes.automation },
     },
   ],
 });

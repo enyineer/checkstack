@@ -606,6 +606,14 @@ export default createBackendPlugin({
               requiredAccessRules: [automationAccess.manage],
             },
             {
+              id: "runs",
+              title: "Automation runs",
+              subtitle: "Every automation run, newest first, filterable by outcome",
+              iconName: "ListChecks",
+              route: resolveRoute(automationRoutes.routes.allRuns),
+              requiredAccessRules: [automationAccess.read],
+            },
+            {
               id: "playground",
               title: "Template Playground",
               subtitle: "Test automation templates against a sample payload",

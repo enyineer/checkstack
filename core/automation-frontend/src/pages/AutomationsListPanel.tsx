@@ -1,14 +1,13 @@
 import React from "react";
 import { useRunNames } from "./use-run-names";
 import { RunStatusPill } from "./run-status-pill";
-import { Link, useNavigate } from "react-router";
-import { Workflow, Plus, FlaskConical, Trash2, History } from "lucide-react";
+import { useNavigate } from "react-router";
+import { Workflow, Trash2, History } from "lucide-react";
 import {
   usePluginClient,
   accessApiRef,
   useApi,
   useQueryClient,
-  wrapInSuspense,
 } from "@checkstack/frontend-api";
 import {
   AutomationApi,
@@ -19,12 +18,10 @@ import {
   type AutomationListItem as Automation,
 } from "@checkstack/automation-common";
 import {
-  PageLayout,
   Card,
   CardHeader,
   CardTitle,
   CardContent,
-  Button,
   Badge,
   Toggle,
   DataTable,
@@ -65,8 +62,7 @@ const automationAccent = (status: Automation["status"]): string =>
 
 /**
  * Lists every automation the operator can see, with quick enable / disable
- * toggle and delete. The "Create" button navigates to `/automations/new`
- * which Phase 12.x will route to a blank edit page.
+ * toggle and delete. Creating one starts on the Templates tab.
  *
  * Status filter, name + last-run columns, and a tiny mode badge per row.
  * Pagination defers to a "Load more" button rather than numbered pagers —
@@ -106,15 +102,6 @@ const AutomationListContent: React.FC = () => {
   const toast = useToast();
   const navigate = useNavigate();
 
-  // Surface gate: the GLOBAL read rule OR any team-derived grant on the
-  // automation type. A team-scoped creator/manager holds no global rule but must
-  // still reach the list (the backend `listAutomations` post-filters to their
-  // own automations via `listKey`), so they can find and open their automation.
-  const { allowed: canAccessSurface, loading: accessLoading } =
-    accessApi.useCanAccessType({
-      accessRule: automationAccess.read,
-      objectType: automationResourceTypes.automation,
-    });
   // Create/page gate: whether the user may create a new automation at all
   // (global manage rule OR team-derived create capability).
   const { allowed: canCreate } = accessApi.useProcedureAccess(
@@ -396,7 +383,7 @@ const AutomationListContent: React.FC = () => {
   const renderMobileCard = (automation: Automation) => (
     <div
       key={automation.id}
-      className="group relative cursor-pointer overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-xl"
+      className="group relative cursor-pointer overflow-hidden rounded-md border border-border bg-surface p-4 hover:border-border-strong"
       onClick={() =>
         navigate(
           resolveRoute(automationRoutes.routes.edit, {
@@ -508,31 +495,7 @@ const AutomationListContent: React.FC = () => {
   );
 
   return (
-    <PageLayout
-      title="Automations"
-      subtitle="Trigger-driven workflows that react to platform events"
-      icon={Workflow}
-      loading={accessLoading}
-      allowed={canAccessSurface}
-      actions={
-        <div className="flex items-center gap-2">
-          <Link to={resolveRoute(automationRoutes.routes.playground)}>
-            <Button variant="outline" size="sm">
-              <FlaskConical className="mr-1 h-4 w-4" />
-              Playground
-            </Button>
-          </Link>
-          {canCreate && (
-            <Link to={resolveRoute(automationRoutes.routes.create)}>
-              <Button size="sm">
-                <Plus className="mr-1 h-4 w-4" />
-                New automation
-              </Button>
-            </Link>
-          )}
-        </div>
-      }
-    >
+    <>
       <Card>
         <CardHeader className="border-b">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -644,11 +607,15 @@ const AutomationListContent: React.FC = () => {
           }
         }}
       />
-    </PageLayout>
+    </>
   );
 };
 
-export const AutomationListPage = wrapInSuspense(AutomationListContent);
+/**
+ * The Automations tab of the Automations page: every automation the caller can
+ * see, grouped, with enable / disable and delete. The page gates the surface.
+ */
+export const AutomationsListPanel = AutomationListContent;
 
 /**
  * The automation's most recent run at a glance: status pill + when, with the

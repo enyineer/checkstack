@@ -1,15 +1,6 @@
 import React from "react";
-import { FlaskConical } from "lucide-react";
-import {
-  usePluginClient,
-  accessApiRef,
-  useApi,
-  wrapInSuspense,
-} from "@checkstack/frontend-api";
-import {
-  AutomationApi,
-  automationAccess,
-} from "@checkstack/automation-common";
+import { usePluginClient } from "@checkstack/frontend-api";
+import { AutomationApi } from "@checkstack/automation-common";
 import {
   Card,
   CardHeader,
@@ -22,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
   CodeEditor,
-  PageLayout,
   Alert,
   AlertTitle,
   AlertDescription,
@@ -60,10 +50,6 @@ const DEFAULT_CONTEXT = `{
  */
 const TemplatePlaygroundContent: React.FC = () => {
   const client = usePluginClient(AutomationApi);
-  const accessApi = useApi(accessApiRef);
-  const { allowed, loading: accessLoading } = accessApi.useAccess(
-    automationAccess.read,
-  );
 
   const [template, setTemplate] = React.useState(DEFAULT_TEMPLATE);
   const [contextText, setContextText] = React.useState(DEFAULT_CONTEXT);
@@ -122,13 +108,10 @@ const TemplatePlaygroundContent: React.FC = () => {
   };
 
   return (
-    <PageLayout
-      title="Template Playground"
-      subtitle="Test templates and conditions against a sample trigger payload"
-      icon={FlaskConical}
-      loading={accessLoading}
-      allowed={allowed}
-    >
+    <>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Test templates and conditions against a sample trigger payload.
+      </p>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="border-b">
@@ -222,8 +205,9 @@ const TemplatePlaygroundContent: React.FC = () => {
           )}
         </CardContent>
       </Card>
-    </PageLayout>
+    </>
   );
 };
 
-export const TemplatePlaygroundPage = wrapInSuspense(TemplatePlaygroundContent);
+/** The Playground tab of the Automations page (surface-gated by the page). */
+export const PlaygroundPanel = TemplatePlaygroundContent;

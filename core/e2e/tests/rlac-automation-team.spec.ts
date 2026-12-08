@@ -110,7 +110,7 @@ test("a team with automation-create rights gets the full create flow incl. servi
 
     // Baseline NEGATIVE: with no grant and no global rule, the member cannot
     // reach the automation create surface.
-    await memberPage.goto("/automations/new", { timeout: NAV });
+    await memberPage.goto("/automations/templates", { timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toBeVisible({
       timeout: NAV,
     });
@@ -176,11 +176,11 @@ test("a team with automation-create rights gets the full create flow incl. servi
     ).toBeVisible({ timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toHaveCount(0);
 
-    // The template picker is reachable.
-    await memberPage.goto("/automations/new", { timeout: NAV });
+    // The template picker (the Automations page's Templates tab) is reachable.
+    await memberPage.goto("/automations/templates", { timeout: NAV });
     await expect(memberPage.getByText("Access Denied")).toHaveCount(0);
     await expect(
-      memberPage.getByRole("heading", { name: "New automation" }),
+      memberPage.getByRole("tab", { name: "Templates", selected: true }),
     ).toBeVisible({ timeout: NAV });
 
     // The blank editor is reachable and interactive (the create/edit page

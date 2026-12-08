@@ -134,7 +134,9 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/auth/profile", "/settings/profile"],
   ["/auth/change-password", "/settings/profile/password"],
   ["/automation/", "/automations"],
-  ["/automation/new", "/automations/new"],
+  // The template picker became the Automations page's Templates tab (P5f).
+  ["/automation/new", "/automations/templates"],
+  ["/automations/new", "/automations/templates"],
   ["/automation/new/blank?template=x", "/automations/new/blank?template=x"],
   ["/automation/playground", "/automations/playground"],
   ["/automation/a1", "/automations/a1"],
