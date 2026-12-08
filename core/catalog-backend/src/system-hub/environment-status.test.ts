@@ -24,7 +24,7 @@ function situationFor({
   status,
   scopedStatuses,
 }: {
-  status: "down" | "degraded";
+  status: "down" | "degraded" | "up";
   scopedStatuses: NonNullable<SystemHubStatusPart["scopedStatuses"]>;
 }) {
   return mergeSituation({
