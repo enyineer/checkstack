@@ -2,6 +2,7 @@ import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   QueueApi,
+  jobStateToKind,
   type JobStateDto,
   type JobSummaryDto,
 } from "@checkstack/queue-common";
@@ -208,7 +209,7 @@ const JobsTable = ({ state }: JobsTableProps) => {
       cell: (job) => (
         <span
           className={cn(
-            hasRetried(job.attempts) && "font-medium text-status-warn",
+            hasRetried(job.attempts) && "font-medium text-status-degraded-text",
           )}
         >
           {job.attempts}
@@ -244,15 +245,15 @@ const JobsTable = ({ state }: JobsTableProps) => {
         getRowId={(job) => job.id}
         surface={false}
         renderMobileCard={(job) => (
-          <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-            {/* Accent stripe only on the down signal; color reserved for it. */}
-            {showError && (
-              <span
-                className="absolute inset-y-0 left-0 w-1 bg-status-down"
-                aria-hidden
-              />
+          <div
+            className={cn(
+              "rounded-lg border bg-card p-[var(--d-pad)]",
+              // The failed-jobs list marks each card with the down border:
+              // colour reserved for the one signal that needs it.
+              showError ? "border-status-down" : "border-border",
             )}
-            <div className={cn(showError && "pl-2")}>
+          >
+            <div>
               <div className="flex items-start justify-between gap-2">
                 <span
                   className="font-mono text-xs whitespace-nowrap"
@@ -270,7 +271,7 @@ const JobsTable = ({ state }: JobsTableProps) => {
                     className={cn(
                       "text-xs tabular-nums",
                       hasRetried(job.attempts)
-                        ? "font-medium text-status-warn"
+                        ? "font-medium text-status-degraded-text"
                         : "text-muted-foreground",
                     )}
                   >
@@ -397,25 +398,25 @@ export const QueueRuntimePanel = () => {
                 label="Pending"
                 value={isLoading ? undefined : stats?.pending}
                 icon={Clock}
-                tone="warning"
+                status={jobStateToKind({ state: "pending" })}
               />
               <CountTile
                 label="Processing"
                 value={isLoading ? undefined : stats?.processing}
                 icon={Loader2}
-                tone="default"
+                status={jobStateToKind({ state: "active" })}
               />
               <CountTile
                 label="Completed"
                 value={isLoading ? undefined : stats?.completed}
                 icon={CheckCircle2}
-                tone="success"
+                status={jobStateToKind({ state: "completed" })}
               />
               <CountTile
                 label="Failed"
                 value={isLoading ? undefined : stats?.failed}
                 icon={AlertTriangle}
-                tone="danger"
+                status={jobStateToKind({ state: "failed" })}
               />
             </div>
           )}
