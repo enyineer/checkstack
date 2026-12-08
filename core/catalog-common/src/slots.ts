@@ -275,6 +275,14 @@ export interface SystemSignalsSlotContext {
 
 /**
  * Extensible platform contract for the dashboard "needs attention" overview.
+ *
+ * @deprecated Nothing in the platform renders this slot any more: Home and the
+ * dashboard "System health" widget read `triage.getIssues`, and the system page
+ * reads the system hub. Fillers still register and compile, but their signals
+ * are never shown. Contribute a `TriageIssueSource` from your backend instead
+ * (`triageIssuesExtensionPoint`). The slot id is a published third-party
+ * contract, so it stays until a major release.
+ *
  * Any plugin FILLS this slot to contribute per-system state signals; the
  * dashboard CONSUMES it (rendering the slot once, headless) and aggregates
  * every source's signals to surface, sort, count, and deep-link problem

@@ -1,4 +1,5 @@
 import type { SafeDatabase } from "@checkstack/backend-api";
+import { eq } from "drizzle-orm";
 import { resolveRoute } from "@checkstack/common";
 import {
   automationAccess,
@@ -58,7 +59,10 @@ export function createAutomationSecretReferenceContributor({
       const t = schema.automations;
       const rows = await db
         .select({ id: t.id, name: t.name, definition: t.definition })
-        .from(t);
+        .from(t)
+        // Partial index `references_secrets`: only automations that mention a
+        // secret are read, not the whole table.
+        .where(eq(t.referencesSecrets, true));
       return automationsToSecretCandidates({ rows, secretNames });
     },
   };

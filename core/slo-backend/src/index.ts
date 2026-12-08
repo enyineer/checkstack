@@ -43,9 +43,11 @@ import {
 } from "@checkstack/incident-common";
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
+  situationRelay,
   systemHubExtensionPoint,
+  withSystemSituationRelay,
 } from "@checkstack/catalog-backend";
-import { createSloHubContributor } from "./system-hub";
+import { createSloHubContributor, SLO_HUB_SOURCE_ID } from "./system-hub";
 import {
   HEALTH_ENTITY_KIND,
   classifyHealthChange,
@@ -226,6 +228,25 @@ export default createBackendPlugin({
     // its SLO issues may have changed.
     const triageIssuesExt = env.getExtensionPoint(triageIssuesExtensionPoint);
     const triageNotifier = createTriageChangeNotifier();
+    // The same broadcast also re-announces the system hub situation of the
+    // objective's system, so an open system page refreshes its SLO section.
+    const notifyingSignals = (
+      signalService: Parameters<typeof withTriageNotify>[0]["signalService"],
+    ) =>
+      withSystemSituationRelay({
+        signalService: withTriageNotify({
+          signalService,
+          signals: [SLO_STATUS_CHANGED],
+          notifier: triageNotifier,
+        }),
+        relays: [
+          situationRelay({
+            signal: SLO_STATUS_CHANGED,
+            sourceId: SLO_HUB_SOURCE_ID,
+            systemIds: (payload) => [payload.systemId],
+          }),
+        ],
+      });
 
     // Shared references across init/afterPluginsReady (maintenance-backend pattern)
     let sharedEngine: SloEngine;
@@ -268,11 +289,7 @@ export default createBackendPlugin({
         resourceResolverRegistry,
       }) => {
         logger.debug("🔧 Initializing SLO Backend...");
-        const signalService = withTriageNotify({
-          signalService: rawSignalService,
-          signals: [SLO_STATUS_CHANGED],
-          notifier: triageNotifier,
-        });
+        const signalService = notifyingSignals(rawSignalService);
 
         const typedDb = database as SafeDatabase<typeof schema>;
         const service = new SloService(typedDb);
@@ -385,11 +402,7 @@ export default createBackendPlugin({
         advisoryLock,
       }) => {
         const typedDb = database as SafeDatabase<typeof schema>;
-        const signalService = withTriageNotify({
-          signalService: rawSignalService,
-          signals: [SLO_STATUS_CHANGED],
-          notifier: triageNotifier,
-        });
+        const signalService = notifyingSignals(rawSignalService);
         const service = new SloService(typedDb);
         const engine = new SloEngine({
           service,

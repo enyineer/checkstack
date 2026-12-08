@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { SystemAccessResolver } from "@checkstack/triage-backend";
+import { createTriageChangeNotifier } from "@checkstack/triage-backend";
 import {
   createAutomationTaskSource,
   createAutomationTriageSource,
@@ -75,6 +76,26 @@ describe("deriveAutomationTriageDrafts", () => {
     expect(await source.readAll()).toEqual([]);
     expect(listSuccessfulRunsSince).not.toHaveBeenCalled();
     expect(source.resourceType).toBe("automation.automation");
+  });
+
+  test("subscribes triage to the run notifier so a finished run refreshes Home", () => {
+    const notifier = createTriageChangeNotifier();
+    const source = createAutomationTriageSource({
+      reader: { listFailedRunsSince: async () => [], listSuccessfulRunsSince: async () => [] },
+      notifier,
+      now: () => NOW,
+    });
+    const seen: unknown[] = [];
+    source.subscribe?.((args) => seen.push(args));
+    notifier.notify({ systemIds: ["sys-1"] });
+    expect(seen).toEqual([{ systemIds: ["sys-1"] }]);
+  });
+
+  test("without a notifier the source has no change subscription", () => {
+    const source = createAutomationTriageSource({
+      reader: { listFailedRunsSince: async () => [], listSuccessfulRunsSince: async () => [] },
+    });
+    expect(source.subscribe).toBeUndefined();
   });
 });
 

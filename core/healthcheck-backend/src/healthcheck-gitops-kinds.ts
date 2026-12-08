@@ -33,9 +33,11 @@ import type * as schema from "./schema";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import {
   buildConfigDiff,
+  MAX_CHANGE_ENTRIES,
   recordConfigChange,
   type ConfigChangeRecord,
 } from "./config-change-log";
+import { buildSecretChanges } from "./config-secret-diff";
 
 /**
  * Lazy accessor functions — populated during init(), consumed during reconcile.
@@ -303,10 +305,24 @@ export function buildHealthcheckKind(
         // Every sync re-applies the YAML: log only a REAL change (diffed on the
         // redacted shapes, so no secret value enters the log).
         if (before && updated) {
-          const changes = buildConfigDiff({
-            before: service.redactConfiguration(before),
-            after: service.redactConfiguration(updated),
-          });
+          const changes = [
+            ...buildConfigDiff({
+              before: service.redactConfiguration(before),
+              after: service.redactConfiguration(updated),
+            }),
+            // A change that only swaps a `${{ secrets.NAME }}` reference (names
+            // only, never a value).
+            ...(await buildSecretChanges({
+              strategySchema: deps
+                .getHealthCheckRegistry()
+                .getStrategy(updated.strategyId)?.config.schema,
+              getCollectorSchema: (collectorId) =>
+                deps.getCollectorRegistry().getCollector(collectorId)?.collector
+                  .config.schema,
+              before,
+              after: updated,
+            })),
+          ].slice(0, MAX_CHANGE_ENTRIES);
           if (changes.length > 0) {
             await logGitOpsChange({
               deps,

@@ -4,7 +4,8 @@ import {
   publicHostResolverExtensionPoint,
   publicPathExtensionPoint,
 } from "@checkstack/backend-api";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
+import { statusPageHooks } from "./hooks";
 import { inArray, ilike } from "drizzle-orm";
 import {
   pluginMetadata,
@@ -49,6 +50,9 @@ export default createBackendPlugin({
         registry.register(definition, meta),
     });
 
+    // Wired in afterPluginsReady (pod-local setup handle, not state).
+    let emitHookRef: EmitHookFn | undefined;
+
     env.registerInit({
       schema,
       deps: {
@@ -72,6 +76,10 @@ export default createBackendPlugin({
           ? new URL(process.env.BASE_URL).hostname.toLowerCase()
           : null;
         const service = new StatusPageService({
+          onSystemReferencesChanged: async (change) => {
+            // Bound after plugins are ready; a write before that is a no-op.
+            await emitHookRef?.(statusPageHooks.systemReferencesChanged, change);
+          },
           db,
           registry,
           rpcClient,
@@ -218,6 +226,9 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Status Pages backend initialized.");
+      },
+      afterPluginsReady: async ({ emitHook }) => {
+        emitHookRef = emitHook;
       },
     });
   },

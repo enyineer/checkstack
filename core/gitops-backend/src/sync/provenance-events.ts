@@ -10,6 +10,23 @@ import { PROVENANCE_EVENTS_PER_ENTITY } from "./provenance-event.logic";
 
 type Db = SafeDatabase<typeof schema>;
 
+/** What a sync-history listener learns: which entity got a new event. */
+export interface SyncEventAnnouncement {
+  kind: string;
+  entityId: string;
+}
+
+type SyncEventListener = (event: SyncEventAnnouncement) => void;
+
+// Pod-local wiring handle (the real `emitHook` is only injectable in
+// afterPluginsReady), never queryable state.
+let syncEventListener: SyncEventListener | undefined;
+
+/** Bind the listener told after every appended sync-history event. */
+export function bindSyncEventListener(listener: SyncEventListener | undefined) {
+  syncEventListener = listener;
+}
+
 /** The fields of one sync-history event to append. */
 export interface NewProvenanceEvent {
   provenanceId: string | null;
@@ -64,6 +81,11 @@ export async function appendProvenanceEvent({
         notInArray(schema.provenanceEvents.id, keep),
       ),
     );
+  try {
+    syncEventListener?.({ kind: event.kind, entityId: event.entityId });
+  } catch {
+    // Announcing is informational; it must never fail the sync.
+  }
 }
 
 /** Sync history of entities of one kind, newest first. */

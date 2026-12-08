@@ -46,6 +46,14 @@ function wildcardRefFor(ref: string): string {
   return `${kind}:*`;
 }
 
+/** What a run store announces after a create / status change. */
+export interface RunChange {
+  runId: string;
+  /** The run's context key (a system id for system-scoped runs), else null. */
+  contextKey: string | null;
+  status: "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped";
+}
+
 const ACTIVE_STATUSES = ["pending", "running", "waiting"] as const;
 
 /**
@@ -84,7 +92,22 @@ export function createRunStore(
    * boots degrade to no masking.
    */
   secretRegistry?: RunSecretRegistry,
+  /**
+   * Called (fire-and-forget) after a run row is created or changes status,
+   * with the run's context key (a system id for system-scoped runs, else
+   * null) and its new status. Lets a consumer refresh the views that list
+   * runs. A throw is swallowed: announcing must never fail the run.
+   */
+  onRunChanged?: (change: RunChange) => void,
 ): RunStore {
+  const announce = (change: RunChange) => {
+    if (!onRunChanged) return;
+    try {
+      onRunChanged(change);
+    } catch (error) {
+      logger?.warn(`automation run change announcement failed: ${String(error)}`);
+    }
+  };
   return {
     async createRun(input: CreateRunInput): Promise<string> {
       const [row] = await db
@@ -99,6 +122,11 @@ export function createRunStore(
         })
         .returning({ id: automationRuns.id });
       if (!row) throw new Error("createRun: insert returned no rows");
+      announce({
+        runId: row.id,
+        contextKey: input.contextKey ?? null,
+        status: "running",
+      });
       return row.id;
     },
 
@@ -114,16 +142,22 @@ export function createRunStore(
         errorMessage === undefined
           ? null
           : (secretRegistry?.maskText(runId, errorMessage) ?? errorMessage);
-      await db
+      const updatedRows = await db
         .update(automationRuns)
         .set({
           status,
           errorMessage: maskedError,
           finishedAt: isTerminal ? new Date() : null,
         })
-        .where(eq(automationRuns.id, runId));
+        .where(eq(automationRuns.id, runId))
+        .returning({ contextKey: automationRuns.contextKey });
       // Drop the run's accumulated mask set once it is terminal (memory-only).
       if (isTerminal) secretRegistry?.drop(runId);
+      announce({
+        runId,
+        contextKey: updatedRows[0]?.contextKey ?? null,
+        status,
+      });
     },
 
     async loadRun(runId: string): Promise<LoadedRun | undefined> {

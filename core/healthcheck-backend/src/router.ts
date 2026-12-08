@@ -19,8 +19,10 @@ import { type SignalService } from "@checkstack/signal-common";
 import {
   buildConfigDiff,
   describeActor,
+  MAX_CHANGE_ENTRIES,
   recordConfigChange,
 } from "./config-change-log";
+import { buildSecretChanges } from "./config-secret-diff";
 import type { ConfigChangeAction, ConfigChangeEntry } from "./schema";
 import {
   resolveResolutionRootFromStore,
@@ -574,10 +576,27 @@ export const createHealthCheckRouter = (opts: {
           configurationName: config.name,
           action: "updated",
           changes: stored
-            ? buildConfigDiff({
-                before: service.redactConfiguration(stored),
-                after: redactedAfter,
-              })
+            ? [
+                ...buildConfigDiff({
+                  before: service.redactConfiguration(stored),
+                  after: redactedAfter,
+                }),
+                // Secret-only edits: reference NAMES and "inline secret
+                // updated" markers, never a value (see config-secret-diff.ts).
+                ...(await buildSecretChanges({
+                  strategySchema: registry.getStrategy(config.strategyId)
+                    ?.config.schema,
+                  getCollectorSchema: (collectorId) =>
+                    collectorRegistry.getCollector(collectorId)?.collector
+                      .config.schema,
+                  before: stored,
+                  after: config,
+                  incoming: {
+                    config: input.body.config,
+                    collectors: input.body.collectors,
+                  },
+                })),
+              ].slice(0, MAX_CHANGE_ENTRIES)
             : [],
         });
         // Configuration update affects every system that has it associated.

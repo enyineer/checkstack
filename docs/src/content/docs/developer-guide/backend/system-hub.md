@@ -96,6 +96,17 @@ The frontend refetches the hub on the `catalog.system.situation_changed` signal 
 - catalog subscribes to every contributor's `changeHooks` (work-queue delivery, so one pod broadcasts per event) and re-emits the signal for the systems each payload names;
 - a source without a suitable hook broadcasts the signal itself: health checks next to `SYSTEM_STATUS_CHANGED` and whenever the per-check status vector changes, maintenance for every `maintenance.updated` broadcast.
 
+Writers announce their changes so the hub and triage refresh without waiting for the next fetch:
+
+- SLO and anomaly relay their existing domain signals through `withSystemSituationRelay` (`situationRelay` names the source id), so every SLO or anomaly change also emits the situation signal.
+- Platform sources define a hook and know nothing about systems: `statusPageHooks.systemReferencesChanged` (a status page's system references changed, with the before and after sets), `automationHooks.runChanged` (a run started, finished or changed status) and `gitopsHooks.syncEventRecorded` (a sync event was written). catalog adapts them in `createPlatformChangeContributors()` and maps each payload to the systems it names, then emits the signal.
+- Automation actions that write maintenance through the entity handle call `MaintenanceActionDeps.onChanged`, which invalidates the cache and broadcasts `MAINTENANCE_UPDATED` like the UI path does.
+
+```ts
+// A platform plugin announces; the domain plugin (catalog) subscribes.
+await emitHook(automationHooks.runChanged, { runId, automationId, contextKey, status });
+```
+
 ## Contributors in the tree
 
 | Source | Access | Situation | Activity |
@@ -111,6 +122,8 @@ The frontend refetches the hub on the `catalog.system.situation_changed` signal 
 ## The health-check change log
 
 Every configuration and assignment write appends a row to `health_check_config_changes` (created, updated, deleted, paused, resumed, assigned, unassigned), from the API (actor = the user or application) and from GitOps (actor `GitOps`, logged only when a sync really changed something). Updates store a field-level diff built from the **redacted** configurations, and any secret-looking key is masked as a second line of defence, so no secret value enters the log. Rows outlive a deleted configuration and are pruned after 90 days by the health-check retention job.
+
+A change that only touches a secret reference still appears in the log: `buildSecretChanges` (`config-secret-diff.ts`) compares the secret names a configuration references before and after and adds entries such as `secrets.API_TOKEN` (added, removed) or `[secret updated]` for a rotated inline value. Entries carry secret NAMES only, never values.
 
 ## Frontend slot contract
 

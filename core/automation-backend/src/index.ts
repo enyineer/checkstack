@@ -34,6 +34,7 @@ import {
 } from "./ai/register-ai-tools";
 import {
   createSystemAccessResolver,
+  createTriageChangeNotifier,
   triageIssuesExtensionPoint,
   triageTasksExtensionPoint,
 } from "@checkstack/triage-backend";
@@ -86,6 +87,7 @@ import {
 import { createDwellStore } from "./dispatch/dwell-store";
 import { createWindowStore } from "./dispatch/window-store";
 import { createRunStore } from "./dispatch/run-state";
+import { automationHooks } from "./hooks";
 import { createRunStateStore } from "./dispatch/run-state-store";
 import { createRunSecretRegistry } from "./dispatch/run-secret-registry";
 import {
@@ -191,6 +193,11 @@ export default createBackendPlugin({
     // the real `onHook`.
     const changeDerivers = createChangeDeriverRegistry();
     const entityChangedSubscriptions = createEntityChangedSubscriptions();
+    // Wired in afterPluginsReady (the real `emitHook` is only injectable there).
+    const triageRunNotifier = createTriageChangeNotifier();
+    let emitRunChanged:
+      | ((payload: { runId: string; contextKey: string }) => Promise<void>)
+      | undefined;
 
     // Bridge holders for values created in init() and consumed by
     // afterPluginsReady()/registerCleanup() (all closures nested in this
@@ -397,7 +404,25 @@ export default createBackendPlugin({
         // run-state scope snapshot, artifact data, AND run-originated entity
         // writes) masks before write.
         const artifactStore = createArtifactStore(database, secretRegistry);
-        const runStore = createRunStore(database, logger, secretRegistry);
+        const runStore = createRunStore(
+          database,
+          logger,
+          secretRegistry,
+          ({ runId, contextKey, status }) => {
+            // A finished run may add or clear an automation issue on Home.
+            if (status !== "running" && status !== "waiting") {
+              triageRunNotifier.notify(
+                contextKey ? { systemIds: [contextKey] } : {},
+              );
+            }
+            // System-scoped runs refresh the system hub's recent runs. Bound
+            // in afterPluginsReady; runs before that are not announced.
+            if (contextKey === null) return;
+            void emitRunChanged?.({ runId, contextKey })?.catch((error) => {
+              logger.warn(`automation run.changed hook failed: ${String(error)}`);
+            });
+          },
+        );
         const runStateStore = createRunStateStore(
           database,
           advisoryLock,
@@ -574,7 +599,10 @@ export default createBackendPlugin({
         // "My tasks" item for the automation's managers.
         const triageRunReader = createAutomationRunReader({ db: typedDb });
         env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
-          createAutomationTriageSource({ reader: triageRunReader }),
+          createAutomationTriageSource({
+            reader: triageRunReader,
+            notifier: triageRunNotifier,
+          }),
           pluginMetadata,
         );
         env.getExtensionPoint(triageTasksExtensionPoint).contribute(
@@ -666,6 +694,8 @@ export default createBackendPlugin({
         await entityChangeEmitter.wire((payload) =>
           emitHook(ENTITY_CHANGED_HOOK, payload),
         );
+        emitRunChanged = (payload) =>
+          emitHook(automationHooks.runChanged, payload);
 
         // Wire the public cross-plugin entity-change subscription service
         // (§6.1). Subscriptions registered by other plugins during their
@@ -845,6 +875,7 @@ export {
 // Entity state machine — the typed path to reactive state. The internal
 // ENTITY_CHANGED hook is intentionally NOT re-exported (§6.1).
 export { entityExtensionPoint } from "./entity";
+export { automationHooks } from "./hooks";
 export { withEntityWrite, withEntityRemove } from "./entity";
 export type {
   EntityExtensionPoint,

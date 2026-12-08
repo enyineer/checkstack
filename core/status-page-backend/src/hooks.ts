@@ -14,4 +14,14 @@ export const statusPageHooks = {
     publishedBy: string;
     publishedAt: string;
   }>("statuspage.page.published"),
+  /**
+   * A page write changed which systems the status pages show (create, edit,
+   * publish, unpublish, delete). Carries every system the page showed before
+   * OR shows now, so a consumer can refresh exactly those systems. Cluster-wide
+   * (subscribe in work-queue mode to act once per event).
+   */
+  systemReferencesChanged: createHook<{
+    pageId: string;
+    systemIds: string[];
+  }>("statuspage.systemReferences.announced"),
 } as const;

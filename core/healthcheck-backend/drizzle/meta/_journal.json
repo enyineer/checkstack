@@ -169,6 +169,13 @@
       "when": 1796712051469,
       "tag": "0023_neat_paper_doll",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796738561787,
+      "tag": "0024_quick_black_crow",
+      "breakpoints": true
     }
   ]
 }

@@ -26,6 +26,7 @@ import {
 import {
   canMintPersonalAccessToken,
   createPersonalAccessTokenStore,
+  type PersonalAccessTokenStore,
 } from "./personal-access-tokens";
 import { hashPassword } from "better-auth/crypto";
 import * as schema from "./schema";
@@ -328,6 +329,8 @@ export const createAuthRouter = (
     ) => Promise<string | undefined>;
     /** Session store; defaults to the real one on `internalDb`. */
     accountSessions?: AccountSessionService;
+    /** Personal access token store; defaults to the real one on `internalDb`. */
+    patStore?: PersonalAccessTokenStore;
   } = {},
 ) => {
   const accountSessions =
@@ -335,7 +338,9 @@ export const createAuthRouter = (
     createAccountSessionService({ db: internalDb });
   const resolveCurrentSessionId =
     sessionDeps.resolveCurrentSessionId ?? noCurrentSession;
-  const patStore = createPersonalAccessTokenStore({ db: internalDb });
+  const patStore =
+    sessionDeps.patStore ??
+    createPersonalAccessTokenStore({ db: internalDb });
   // The single sanctioned writer of role / role_access_rule / user_role. Every
   // mutation of those tables MUST go through this store so the write and its
   // shared-cache invalidation can never drift apart (enforced by the

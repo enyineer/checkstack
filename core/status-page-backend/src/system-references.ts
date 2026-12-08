@@ -160,6 +160,45 @@ export function selectSystemReferences({
   return { pages };
 }
 
+/** Every system a page's components show in `index` (empty when absent). */
+export function systemIdsOfPage({
+  index,
+  pageId,
+}: {
+  index: SystemReferencePage[];
+  pageId: string;
+}): string[] {
+  const ids = new Set<string>();
+  for (const page of index) {
+    if (page.id !== pageId) continue;
+    for (const component of page.components) {
+      for (const system of component.systems) ids.add(system.id);
+    }
+  }
+  return [...ids];
+}
+
+/**
+ * The systems whose status-page references changed for one page write: every
+ * system the page showed before or shows now (sorted, deduplicated).
+ */
+export function changedSystemIds({
+  before,
+  after,
+  pageId,
+}: {
+  before: SystemReferencePage[];
+  after: SystemReferencePage[];
+  pageId: string;
+}): string[] {
+  return [
+    ...new Set([
+      ...systemIdsOfPage({ index: before, pageId }),
+      ...systemIdsOfPage({ index: after, pageId }),
+    ]),
+  ].toSorted();
+}
+
 /** Shared-cache key of the whole index (one entry for all pages). */
 export const SYSTEM_REFERENCE_INDEX_KEY = "system-refs:index";
 
