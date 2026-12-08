@@ -116,11 +116,11 @@ function AnomalyRow({
       {/* Status column — multi-encoded: hue + dot + icon + label. */}
       <span
         className={cn(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+          "inline-flex shrink-0 items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium",
           tone.pill,
         )}
       >
-        <span className={cn("size-1.5 rounded-full", tone.dot)} aria-hidden />
+        <span className={cn("size-1.5 rounded-sm", tone.dot)} aria-hidden />
         <StateIcon className="h-3 w-3" />
         {stateLabel}
       </span>
@@ -137,7 +137,7 @@ function AnomalyRow({
             </span>
           ) : undefined}
           {environmentLabel ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-surface-inset px-1.5 py-0.5 text-[10px] text-muted-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-border/60 bg-surface-inset px-1.5 py-0.5 text-[10px] text-muted-foreground">
               <Layers className="h-2.5 w-2.5" />
               {environmentLabel}
             </span>
@@ -405,12 +405,12 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
             {confirmedCount > 0 && (
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+                  "inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium",
                   confirmedStyles.pill,
                 )}
               >
                 <span
-                  className={cn("size-1.5 rounded-full", confirmedStyles.dot)}
+                  className={cn("size-1.5 rounded-sm", confirmedStyles.dot)}
                   aria-hidden
                 />
                 <AlertTriangle className="h-3 w-3" />
@@ -420,12 +420,12 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
             {suspiciousCount > 0 && (
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+                  "inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium",
                   suspiciousStyles.pill,
                 )}
               >
                 <span
-                  className={cn("size-1.5 rounded-full", suspiciousStyles.dot)}
+                  className={cn("size-1.5 rounded-sm", suspiciousStyles.dot)}
                   aria-hidden
                 />
                 <HelpCircle className="h-3 w-3" />
