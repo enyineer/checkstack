@@ -10,7 +10,7 @@ import {
   cn,
   statusKindStyles,
 } from "@checkstack/ui";
-import type { SeverityCounts } from "../logic/systemSignals";
+import type { SeverityCounts } from "../logic/triageProblems";
 import { resolveProblemToneStyle } from "./problemToneStyles";
 
 /** One segment of the composition bar (worst-first). */

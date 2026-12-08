@@ -121,7 +121,7 @@ The catalog contributes the `teams` scope (systems the principal's teams own or 
 - **Acknowledge** (`acknowledgeSystem` / `unacknowledgeSystem`) is shared and per system. Only principals who can MANAGE the system may call it (`parentScope` on `catalog.system`). It stores the system's GLOBAL issue fingerprint and clears itself when the system recovers or escalates (a new source or a worse severity).
 - **Snooze** (`snoozeSystem` / `unsnoozeSystem`) is personal, at most 7 days ahead, and also ends early on escalation.
 
-Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes`). Expired or stale rows are cleaned up lazily on read; a deleted user's snoozes are removed on `auth.userDeleted`.
+Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes`). Expired or stale rows are also swept by a recurring queue job (`triage-state-sweep`, every 15 minutes, one pod per tick through `scheduleRecurring`; see `sweep.ts`). The sweep deletes expired snoozes and the acknowledgements of systems that recovered or escalated, but only when every source read succeeded, so a failing source never wipes an acknowledgement. A deleted user's snoozes are removed on `auth.userDeleted`. A deleted system's acknowledgement and snoozes are removed when the directory's `onSystemDeleted` listener fires; the catalog drives it from the system entity tombstone with a work-queue delivery, so it runs once per cluster.
 
 ## Home frontend
 
@@ -204,16 +204,23 @@ A wall link is an anonymous, read-only, revocable URL that shows the wall for a 
 - **Token.** `ckwall_<linkId>_<secret>`. Only a SHA-256 hash of the secret is stored and compared in constant time. The frontend puts the token in the URL fragment (`/triage/wall#<token>`), so it never reaches access logs or a `Referer` header.
 - **Frozen scope, authorized at create time.** `authorizeWallLinkScope` admits only an interactive user (not an application, a personal access token or an OAuth token). A `systems` scope must be a subset of the systems the creator can read (`directory.listReadableSystemIds`); a `teams` scope must be a subset of the creator's own teams. Every rejected id is reported at once.
 - **Trusted reader.** `getTrustedWall` reads the frozen scope as the triage service principal and builds the snapshot with `revealIds: false`: tiles carry opaque keys and only names, statuses, durations, counts and strips. Issue titles, incident text, ids and team names never leave the server. The output is parsed through `WallSnapshotSchema`.
+- **Creator re-validation at read time.** The scope is frozen, the creator's access is not. Each read resolves the creator's CURRENT view through `auth.enrichUserPrincipal` (a service-to-service procedure that returns roles, access rules and teams; the verdict is cached 60 s on the shared platform cache, key `wall-creator:<userId>`) and applies the pure `decideWallLinkAudience`: a `systems` scope is narrowed to what the creator can still read, a `teams` scope to the creator's teams that still exist and to readable systems. When nothing is left, or the creator is gone, the link is revoked and answers `unavailable`. When the readable set cannot be resolved, the read fails closed for that request without revoking.
+- **Per-client limit on `unavailable`.** The link's own counter only covers links that exist, so the public endpoint also counts `unavailable` answers per client. The client key is a SHA-256 of the address resolved by `resolveClientIp` (same trusted-proxy setting as the rest of the platform). The count lives in `triage_wall_link_probes` (one row per hashed client and minute, one atomic upsert), so it holds across pods. Above `WALL_LINK_UNAVAILABLE_LIMIT_PER_MINUTE` (20) the endpoint answers `rate_limited` before it looks the token up. A recurring sweep deletes the rows after an hour.
 - **Uniform failure.** A malformed token, an unknown id, a wrong secret, a revoked or an expired link all return `{ state: "unavailable" }`, so the endpoint does not reveal which links exist.
 - **Rate limit and last use.** Each successful lookup runs one atomic `UPDATE` that rolls a fixed 60 s window, increments the count and sets `last_used_at`. Above `WALL_LINK_RATE_LIMIT_PER_MINUTE` (30) the read returns `{ state: "rate_limited", retryAfterSeconds }`.
 - **Lifecycle.** Optional expiry (1 to 365 days); at most 100 active links per instance; a deleted user's links are revoked on `auth.userDeleted`.
 
-Authorization that a mode cannot express (the scope subset check and the token check) is enforced in the handler, pinned by behaviour tests in `wall-links.test.ts`, and documented with `accessNote` on `createWallLink` and `getWallLinkSnapshot`.
+The system picker of the create dialog reads `searchWallLinkSystems` (a search and a page of the caller's readable systems, name-sorted; the catalog implements `searchSystemNames` on the directory seam, with an in-memory fallback). It is not capped at the wall's 200 systems.
+
+Incident issues carry the incident's `reference` (`INC-<n>`) on the issue, and a wall tile carries `incidentReference` (the most severe incident's reference, a public-safe field). Check issues get their `since` from one bulk query over the run history in `healthcheck-backend`.
+
+Authorization that a mode cannot express (the scope subset check, the creator re-validation and the token check) is enforced in the handler, pinned by behaviour tests in `wall-links.test.ts`, and documented with `accessNote` on `createWallLink` and `getWallLinkSnapshot`.
 
 ## State and scale
 
 - Issues are derived on read from each owning plugin's durable tables. The per-source global result is cached on the SHARED platform cache (`createCachedScope`, key `source:<id>`, 15 s) and evicted on change, so every pod returns the same answer.
 - Acknowledgements and snoozes live in Postgres.
+- The per-client probe counters live in `triage_wall_link_probes` (Postgres), the creator verdict on the shared platform cache; nothing is pod-local.
 - Wall links live in `triage_wall_links`. The per-link rate-limit window and `last_used_at` are updated in ONE atomic `UPDATE ... RETURNING` on that row, so the limit holds across every pod.
 - Heartbeat strips are cached on the shared platform cache by healthcheck-backend (30 s, evicted with the system's status cache).
 - The source registry and the 1 s signal debounce are pod-local, but they are derived at boot or pure timing, never a source of truth.

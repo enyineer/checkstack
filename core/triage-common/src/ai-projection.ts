@@ -7,6 +7,8 @@ interface LeanIssue {
   severity: TriageIssue["severity"];
   status: TriageIssue["status"];
   title: string;
+  /** Human reference such as `INC-208`; pass it to the owning tool. */
+  reference?: string;
   detail?: string;
   since?: string;
   environmentId?: string;
@@ -51,6 +53,7 @@ export function projectIssuesForModel(output: unknown): unknown {
           status: issue.status,
           title: issue.title,
         };
+        if (issue.reference) lean.reference = issue.reference;
         if (issue.detail) lean.detail = issue.detail;
         if (issue.since) lean.since = issue.since;
         if (issue.environmentId) lean.environmentId = issue.environmentId;

@@ -9,6 +9,7 @@ import {
 import {
   createLinkedStreamTriageSource,
   type LinkedStreamEventMapping,
+  type LinkedStreamStatusLike,
   type TriageChangeNotifier,
   type TriageIssueSource,
 } from "@checkstack/triage-backend";
@@ -30,10 +31,43 @@ export const METRICSTREAM_TRIAGE_EVENTS = {
   series_cap: { severity: "warn", title: "Metric cardinality cap hit" },
 } satisfies Record<MetricstreamSignalEventType, LinkedStreamEventMapping>;
 
+/** The reads a linked-stream triage source needs (the DB wiring supplies them). */
+export interface MetricstreamTriageReaders {
+  listLinkedSystemIds: () => Promise<string[]>;
+  listLinkedStreamStatuses: (args: {
+    systemIds: string[];
+  }) => Promise<readonly LinkedStreamStatusLike[]>;
+}
+
 /**
- * The metricstream triage source: one issue per linked system of a stream
- * whose newest recent important event is signal-worthy. Triage gates it on
- * `metricstream.stream.read` per STREAM id.
+ * The metricstream triage source over explicit readers (what the tests drive).
+ * Triage gates it on `metricstream.stream.read` per STREAM id.
+ */
+export function createMetricstreamTriageSourceFromReaders({
+  readers,
+  notifier,
+}: {
+  readers: MetricstreamTriageReaders;
+  notifier?: TriageChangeNotifier;
+}): TriageIssueSource {
+  return createLinkedStreamTriageSource({
+    sourceId: METRICSTREAM_TRIAGE_SOURCE_ID,
+    kind: "metric",
+    accessRule: metricstreamAccess.read,
+    resourceType: metricstreamResourceTypes.stream,
+    listLinkedSystemIds: readers.listLinkedSystemIds,
+    listLinkedStreamStatuses: readers.listLinkedStreamStatuses,
+    events: METRICSTREAM_TRIAGE_EVENTS,
+    href: ({ streamId }) =>
+      resolveRoute(metricstreamRoutes.routes.detail, { streamId }),
+    notifier,
+  });
+}
+
+/**
+ * The metricstream triage source: one issue per linked system of a stream whose
+ * newest recent important event is signal-worthy. Reads every linked system
+ * from the durable link table, then the existing set-based status query.
  */
 export function createMetricstreamTriageSource({
   db,
@@ -43,24 +77,19 @@ export function createMetricstreamTriageSource({
   notifier?: TriageChangeNotifier;
 }): TriageIssueSource {
   const links = createSystemLinkOperations({ db });
-  return createLinkedStreamTriageSource({
-    sourceId: METRICSTREAM_TRIAGE_SOURCE_ID,
-    kind: "metric",
-    accessRule: metricstreamAccess.read,
-    resourceType: metricstreamResourceTypes.stream,
-    listLinkedSystemIds: async () => {
-      const rows = await db
-        .selectDistinct({ systemId: metricStreamSystemLinks.systemId })
-        .from(metricStreamSystemLinks);
-      return rows.map((r) => r.systemId);
+  return createMetricstreamTriageSourceFromReaders({
+    readers: {
+      listLinkedSystemIds: async () => {
+        const rows = await db
+          .selectDistinct({ systemId: metricStreamSystemLinks.systemId })
+          .from(metricStreamSystemLinks);
+        return rows.map((r) => r.systemId);
+      },
+      listLinkedStreamStatuses: async ({ systemIds }) => {
+        const { matches } = await links.listLinkedStreamStatuses({ systemIds });
+        return matches;
+      },
     },
-    listLinkedStreamStatuses: async ({ systemIds }) => {
-      const { matches } = await links.listLinkedStreamStatuses({ systemIds });
-      return matches;
-    },
-    events: METRICSTREAM_TRIAGE_EVENTS,
-    href: ({ streamId }) =>
-      resolveRoute(metricstreamRoutes.routes.detail, { streamId }),
     notifier,
   });
 }

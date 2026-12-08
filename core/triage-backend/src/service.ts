@@ -12,6 +12,8 @@ import {
   type TriageScope,
   type TriageTask,
   type GetWallInput,
+  type SearchWallLinkSystemsOutput,
+  WALL_LINK_SYSTEM_PAGE_SIZE,
   type WallLinkScope,
   type WallSnapshot,
 } from "@checkstack/triage-common";
@@ -21,6 +23,7 @@ import {
   countGroups,
   filterByEnvironment,
   fingerprintOf,
+  isEscalation,
   type SourceDrafts,
   type SystemDescription,
 } from "./aggregate";
@@ -37,6 +40,7 @@ import {
   selectWallSystems,
 } from "./wall";
 import { draftsFromLegacyMap } from "./legacy";
+import { pageSystemOptions } from "./wall-links";
 import type { TriageRegistry } from "./registry";
 
 /** Default freshness ceiling of a cached source result. */
@@ -95,7 +99,24 @@ export interface TriageService {
     title: string;
     scope: WallLinkScope;
     environmentId: string | null;
+    /** Narrow the scope's systems to these (the creator's current view). */
+    restrictSystemIds?: ReadonlySet<string> | null;
   }): Promise<WallSnapshot>;
+  /** One page of the systems the caller may put on a wall link, by name. */
+  searchWallLinkSystems(args: {
+    principal: AuthUser;
+    query?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<SearchWallLinkSystemsOutput>;
+  /** A system was deleted: drop its acknowledgement and every snooze of it. */
+  forgetSystem(args: { systemId: string }): Promise<void>;
+  /**
+   * Periodic housekeeping of shared state: expired snoozes and acknowledgements
+   * that no longer apply (system recovered or escalated). Idempotent, safe on
+   * any pod.
+   */
+  sweepStaleState(): Promise<{ snoozes: number; acks: number }>;
   /** Systems the principal can read, or `null` when the directory cannot tell. */
   readableSystemIds(args: { principal: AuthUser }): Promise<Set<string> | null>;
 }
@@ -588,7 +609,7 @@ export function createTriageService({
       });
     },
 
-    async getTrustedWall({ title, scope, environmentId }) {
+    async getTrustedWall({ title, scope, environmentId, restrictSystemIds }) {
       let systemIds: string[] = [];
       if (scope.kind === "systems") {
         systemIds = scope.systemIds;
@@ -597,6 +618,9 @@ export function createTriageService({
           teamIds: scope.teamIds,
         });
       }
+      if (restrictSystemIds) {
+        systemIds = systemIds.filter((id) => restrictSystemIds.has(id));
+      }
       return assembleWall({
         principal: TRUSTED_WALL_PRINCIPAL,
         trusted: true,
@@ -604,6 +628,84 @@ export function createTriageService({
         title,
         environmentId,
       });
+    },
+
+    async searchWallLinkSystems({ principal, query, limit, offset }) {
+      const pageSize = limit ?? WALL_LINK_SYSTEM_PAGE_SIZE;
+      const start = offset ?? 0;
+      const empty = { systems: [], total: 0, hasMore: false };
+      const readable = await readableSystemIds({ principal });
+      if (!readable || readable.size === 0) return empty;
+      const directory = registry.directory;
+      if (!directory) return empty;
+      try {
+        if (directory.searchSystemNames) {
+          const found = await directory.searchSystemNames({
+            systemIds: [...readable],
+            query: (query ?? "").trim(),
+            limit: pageSize,
+            offset: start,
+          });
+          return {
+            systems: found.systems,
+            total: found.total,
+            hasMore: start + found.systems.length < found.total,
+          };
+        }
+        const described = await describe([...readable]);
+        return pageSystemOptions({
+          systems: [...described.entries()].map(([id, d]) => ({
+            id,
+            name: d.name,
+          })),
+          query,
+          limit: pageSize,
+          offset: start,
+        });
+      } catch (error) {
+        logger.warn(
+          `[triage] wall-link system search failed: ${extractErrorMessage(error)}`,
+        );
+        return empty;
+      }
+    },
+
+    async forgetSystem({ systemId }) {
+      await store.deleteForSystem({ systemId });
+      emitChanged({ systemIds: [systemId] });
+    },
+
+    async sweepStaleState() {
+      const at = now();
+      const snoozes = await store.deleteStaleSnoozes({ now: at });
+      const acks = await store.listAcks();
+      if (acks.size === 0) return { snoozes, acks: 0 };
+      const { ok, failed } = await readGlobal();
+      // A source that could not be read might hide the problem: only judge
+      // acknowledgements when every source answered, and never with legacy
+      // (per-principal) sources, which have no global read.
+      if (failed.length > 0 || registry.legacy.length > 0) {
+        return { snoozes, acks: 0 };
+      }
+      const issues = computeSystemIssues({ sources: ok });
+      const stale: string[] = [];
+      for (const [systemId, ack] of acks) {
+        const current = issues.get(systemId);
+        if (
+          !current ||
+          isEscalation({
+            previous: ack.fingerprint,
+            current: fingerprintOf({ issues: current }),
+          })
+        ) {
+          stale.push(systemId);
+        }
+      }
+      if (stale.length > 0) {
+        await store.deleteAcks({ systemIds: stale });
+        emitChanged({ systemIds: stale });
+      }
+      return { snoozes, acks: stale.length };
     },
 
     async getIssueCount({ principal, scope }) {

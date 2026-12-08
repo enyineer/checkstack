@@ -102,6 +102,7 @@ export const PLUGINS: readonly PluginEntry[] = [
   { pluginId: "slo", pkg: "@checkstack/slo-common", apiExport: "SloApi" },
   { pluginId: "theme", pkg: "@checkstack/theme-common", apiExport: "ThemeApi" },
   { pluginId: "tips", pkg: "@checkstack/tips-common", apiExport: "TipsApi" },
+  { pluginId: "triage", pkg: "@checkstack/triage-common", apiExport: "TriageApi" },
 ] as const;
 
 const GENERIC_CONFIG = "Record<string, unknown>";

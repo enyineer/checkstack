@@ -9,7 +9,7 @@ Home (`/`) answers one question: what needs attention right now? It collects eve
 
 Each system with a problem gets one card:
 
-- The card header shows the system's status glyph and name, the state ("Down for 34 min") and the owning team. A coloured rule along the top repeats the worst status.
+- The card header shows the system's status glyph and name, the state ("Down for 34 min") and the owning team. A coloured rule along the top repeats the worst status. An incident issue starts with its reference, for example "INC-208 Elevated 5xx", and a failing check shows how long it has been failing, taken from its run history.
 - Each row is one issue: its kind (Check, Incident, SLO, Anomaly, Log pattern, ...), its title, how much is folded into it and how long it has been going on.
 - **Folded counts** keep the list short. While a system has an open incident, its failing checks fold into the incident row ("3 checks · 18 alerts"). A system whose only problem is that it depends on another failing system is listed under that system ("Also affects 2 downstream systems") instead of as its own card, and its own rows say "downstream of checkout-api".
 - During maintenance, check failures of that system stay visible but dimmed and marked "expected during maintenance".
@@ -36,6 +36,8 @@ The **Environment** picker in the top bar applies too: with an environment selec
 - **Acknowledge** tells everyone that someone is on it: the card shows "Acknowledged by Nico · 12m ago" and moves below the unacknowledged ones. It is shared and it does not silence any notification. It clears itself when the system recovers or gets worse (a new kind of problem or a higher severity). Only people who can manage the system see the button.
 - **Snooze** hides a system from your own Home and badge for 1 hour, 4 hours, 24 hours or until tomorrow at 9:00. Nobody else's Home changes. A snoozed system comes back early if it gets worse. Home tells you how many systems you snoozed and lets you show them again.
 
+Expired snoozes and acknowledgements are cleaned up in the background every 15 minutes, and a deleted system takes its acknowledgement and snoozes with it.
+
 ## Your tasks
 
 Above the cards, Home shows a short list of things waiting for you: a maintenance on your systems that starts within a day, an open incident nobody has updated for an hour, or an automation run that failed. The list is hidden when there is nothing to do.
@@ -60,7 +62,7 @@ The wall shows:
 
 - A header with the scope ("My teams"), a live clock and "Updated 12s ago". When the data stops refreshing for longer than two refresh intervals, the header says "Paused at 14:02" instead, so a frozen screen never looks current.
 - A row of counts: how many systems are down, degraded, in maintenance, up and without data.
-- One tile per system, problems first. Each tile shows the status glyph, the name, the state ("Down for 34 min", "Maintenance in 2h", "Downstream of checkout-api") and a heartbeat strip of the last 6 hours in 10-minute buckets. Maintenance windows are hatched in the strip.
+- One tile per system, problems first. Each tile shows the status glyph, the name, the state ("Down for 34 min", "Down for 34 min · INC-208", "Maintenance in 2h", "Downstream of checkout-api") and a heartbeat strip of the last 6 hours in 10-minute buckets. Maintenance windows are hatched in the strip.
 
 The wall refreshes every 30 seconds (or at the interval set in the global scope) and keeps refreshing while the tab is in the background. It shows at most 200 systems; a larger scope shows the 200 that need attention most. The Dashboard view has its own wall layout: open `/?kiosk&view=dashboard`.
 
@@ -72,7 +74,7 @@ A wall link is a read-only address that shows Home's wall screen for chosen syst
 
 1. Click **Create link**.
 2. Give the link a name, for example the screen it runs on.
-3. Choose what it shows: a list of **systems** you can see, or the systems owned by one or more of **your teams** (this list follows the teams as their systems change).
+3. Choose what it shows: a list of **systems** you can see, or the systems owned by one or more of **your teams** (this list follows the teams as their systems change). The system picker searches by name and pages through all of your systems, 25 at a time, so a large catalog is fully reachable.
 4. Optionally set an expiry (7 to 365 days). Without one, the link works until it is revoked.
 5. Copy the link. It is shown only once.
 
@@ -85,8 +87,8 @@ https://checkstack.example.com/triage/wall#ckwall_2f6c...
 What a wall link can and cannot do:
 
 - It shows only system names, statuses, durations, counts and heartbeat strips. It never shows issue titles, incident text, check names, team names or ids.
-- Its systems are fixed when you create it. You can only include systems you can see yourself.
-- It is read-only and refreshes about every 30 seconds. Each link may refresh at most 30 times a minute; a screen that asks more often waits and retries.
+- Its systems are fixed when you create it. You can only include systems you can see yourself. The link keeps following **your** access: if you lose access to some of the systems, the link stops showing them, and when nothing is left it is revoked.
+- It is read-only and refreshes about every 30 seconds. Each link may refresh at most 30 times a minute; a screen that asks more often waits and retries. A client that keeps trying addresses that do not work is slowed down as well (20 failed lookups a minute per client address), so guessing links does not pay off.
 - The list shows when each link was last used. **Revoke** a link as soon as its screen is retired: the screen shows "Wall link unavailable" on its next refresh. Links also stop working when they expire or when the person who created them is deleted.
 
 > [!WARNING]

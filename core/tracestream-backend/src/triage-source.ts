@@ -9,6 +9,7 @@ import {
 import {
   createLinkedStreamTriageSource,
   type LinkedStreamEventMapping,
+  type LinkedStreamStatusLike,
   type TriageChangeNotifier,
   type TriageIssueSource,
 } from "@checkstack/triage-backend";
@@ -30,10 +31,43 @@ export const TRACESTREAM_TRIAGE_EVENTS = {
   error_spike: { severity: "warn", title: "Trace error spike" },
 } satisfies Record<TracestreamSignalEventType, LinkedStreamEventMapping>;
 
+/** The reads a linked-stream triage source needs (the DB wiring supplies them). */
+export interface TracestreamTriageReaders {
+  listLinkedSystemIds: () => Promise<string[]>;
+  listLinkedStreamStatuses: (args: {
+    systemIds: string[];
+  }) => Promise<readonly LinkedStreamStatusLike[]>;
+}
+
 /**
- * The tracestream triage source: one issue per linked system of a stream
- * whose newest recent important event is an error spike. Triage gates it on
- * `tracestream.stream.read` per STREAM id.
+ * The tracestream triage source over explicit readers (what the tests drive).
+ * Triage gates it on `tracestream.stream.read` per STREAM id.
+ */
+export function createTracestreamTriageSourceFromReaders({
+  readers,
+  notifier,
+}: {
+  readers: TracestreamTriageReaders;
+  notifier?: TriageChangeNotifier;
+}): TriageIssueSource {
+  return createLinkedStreamTriageSource({
+    sourceId: TRACESTREAM_TRIAGE_SOURCE_ID,
+    kind: "trace",
+    accessRule: tracestreamAccess.read,
+    resourceType: tracestreamResourceTypes.stream,
+    listLinkedSystemIds: readers.listLinkedSystemIds,
+    listLinkedStreamStatuses: readers.listLinkedStreamStatuses,
+    events: TRACESTREAM_TRIAGE_EVENTS,
+    href: ({ streamId }) =>
+      resolveRoute(tracestreamRoutes.routes.detail, { streamId }),
+    notifier,
+  });
+}
+
+/**
+ * The tracestream triage source: one issue per linked system of a stream whose
+ * newest recent important event is signal-worthy. Reads every linked system
+ * from the durable link table, then the existing set-based status query.
  */
 export function createTracestreamTriageSource({
   db,
@@ -45,25 +79,20 @@ export function createTracestreamTriageSource({
   now?: () => Date;
 }): TriageIssueSource {
   const links = createSystemLinkStore({ db });
-  return createLinkedStreamTriageSource({
-    sourceId: TRACESTREAM_TRIAGE_SOURCE_ID,
-    kind: "trace",
-    accessRule: tracestreamAccess.read,
-    resourceType: tracestreamResourceTypes.stream,
-    listLinkedSystemIds: async () => {
-      const rows = await db
-        .selectDistinct({ systemId: traceStreamSystemLinks.systemId })
-        .from(traceStreamSystemLinks);
-      return rows.map((r) => r.systemId);
+  return createTracestreamTriageSourceFromReaders({
+    readers: {
+      listLinkedSystemIds: async () => {
+        const rows = await db
+          .selectDistinct({ systemId: traceStreamSystemLinks.systemId })
+          .from(traceStreamSystemLinks);
+        return rows.map((r) => r.systemId);
+      },
+      listLinkedStreamStatuses: ({ systemIds }) =>
+        links.listLinkedStreamStatuses({
+          systemIds,
+          since: new Date(now().getTime() - LINKED_STATUS_WINDOW_MS),
+        }),
     },
-    listLinkedStreamStatuses: ({ systemIds }) =>
-      links.listLinkedStreamStatuses({
-        systemIds,
-        since: new Date(now().getTime() - LINKED_STATUS_WINDOW_MS),
-      }),
-    events: TRACESTREAM_TRIAGE_EVENTS,
-    href: ({ streamId }) =>
-      resolveRoute(tracestreamRoutes.routes.detail, { streamId }),
     notifier,
   });
 }

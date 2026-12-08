@@ -15,6 +15,11 @@ import type {
   TriageChangeNotifier,
   TriageIssueSource,
 } from "@checkstack/triage-backend";
+import {
+  applyFailingSince,
+  parseCheckDedupeKey,
+  type FailingSinceReader,
+} from "./failing-since";
 
 /**
  * The slice of `HealthCheckService` the source needs: the candidate set for
@@ -147,11 +152,16 @@ export function deriveHealthcheckTriageDrafts({
 export function createHealthcheckTriageSource({
   candidateSource,
   cache,
+  sinceReader,
   notifier,
+  now = () => new Date(),
 }: {
   candidateSource: HealthcheckCandidateSource;
   cache: HealthcheckStatusCacheReader;
+  /** Start of each failing check's streak (one bulk query); omit to leave `since` unknown. */
+  sinceReader?: FailingSinceReader;
   notifier?: TriageChangeNotifier;
+  now?: () => Date;
 }): TriageIssueSource {
   return {
     sourceId: HEALTHCHECK_SIGNAL_SOURCE_ID,
@@ -161,7 +171,26 @@ export function createHealthcheckTriageSource({
       const systemIds = await candidateSource.getUnhealthyCandidateSystemIds();
       if (systemIds.length === 0) return [];
       const all = await cache.readBulk(systemIds);
-      return deriveHealthcheckTriageDrafts({ statuses: all });
+      const drafts = deriveHealthcheckTriageDrafts({ statuses: all });
+      if (!sinceReader || drafts.length === 0) return drafts;
+      try {
+        const since = await sinceReader.readFailingSince({
+          systemIds: [...new Set(drafts.map((d) => d.systemId))],
+          configurationIds: [
+            ...new Set(
+              drafts.map(
+                (d) =>
+                  parseCheckDedupeKey({ dedupeKey: d.dedupeKey }).configurationId,
+              ),
+            ),
+          ],
+          now: now(),
+        });
+        return applyFailingSince({ drafts, since });
+      } catch {
+        // "Since" is a nicety: never let it fail the issue read.
+        return drafts;
+      }
     },
     subscribe: notifier ? (listener) => notifier.subscribe(listener) : undefined,
   };

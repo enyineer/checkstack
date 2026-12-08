@@ -484,3 +484,17 @@ describe("countGroups", () => {
     });
   });
 });
+
+describe("issue reference", () => {
+  it("carries a draft's reference onto the issue", () => {
+    const issues = mergeDrafts({
+      sources: [
+        src("incident", "incident", [
+          draft({ systemId: "s1", dedupeKey: "i1", reference: "INC-208" }),
+          draft({ systemId: "s1", dedupeKey: "i2" }),
+        ]),
+      ],
+    });
+    expect(issues.map((i) => i.reference)).toEqual(["INC-208", undefined]);
+  });
+});

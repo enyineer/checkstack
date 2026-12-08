@@ -448,3 +448,17 @@ Other notes from the sweep:
 - On mobile, `useIsMobile()` starts false, so the docked panel can paint for one frame before the sheet.
 - "Back to automation" on the runs page stays, because e2e clicks it.
 - Needs a visual check: the drag handle and keyboard flow, the sheet height, the palette's Recent group, the sidebar glyphs, and the pages that lost their back links.
+
+## Triage follow-ups (wall links, sweep, System health)
+
+Done: the dashboards System health section reads `triage.getIssues` once; incident issues and wall tiles carry `INC-<n>`; check `since` comes from one bulk run-history query; expired acks/snoozes are swept every 15 minutes and removed with a deleted system; wall links re-validate the creator at read time and rate-limit `unavailable` answers per client (Postgres table); triage is in the SDK manifest; log/metric/trace triage sources have tests; the wall-link system picker searches and pages.
+
+Not done or at risk:
+
+- The old `SystemSignalsSlot` fillers in other plugins are still registered, but nothing renders the slot any more. Remove the slot and its fillers, or keep it for third parties.
+- The creator re-validation costs one `auth.enrichUserPrincipal` call per creator per 60 s (cached on the shared cache). A creator whose access is lowered keeps the old view for up to 60 s.
+- The per-client `unavailable` limit trusts `resolveClientIp` with the platform's trusted-proxy hop setting. Behind an unconfigured proxy all clients share one address and one bucket.
+- The dashboard System health section shows the empty state when triage cannot say how many systems are in scope and no system has a problem.
+- The failing-since query looks back 30 days only; a check failing for longer shows the 30-day mark.
+- Needs a visual browser check: the System health cards (reference in the label), the wall-link picker dialog (search, paging, chips), wall tiles with an incident reference.
+- e2e specs were not run. `dashboard.empty.spec.ts` only matches the "System health" heading, which is unchanged.

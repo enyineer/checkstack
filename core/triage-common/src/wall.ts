@@ -26,6 +26,12 @@ export const WallTileSchema = z.object({
   since: z.string().nullable(),
   /** Number of current issues on the system. */
   issueCount: z.number().int().min(0),
+  /**
+   * Reference of the most severe open incident on the system (`INC-208`), when
+   * there is one. A bare number, no title: it is the one incident fact the
+   * public wall may show.
+   */
+  incidentReference: z.string().nullable(),
   /** Name of the upstream system this one is down through, if that is its only problem. */
   viaName: z.string().nullable(),
   /** Next maintenance start within a day (ISO), when known. */
@@ -86,6 +92,14 @@ export const MAX_WALL_LINK_SCOPE_IDS = MAX_WALL_TILES;
 export const MAX_WALL_LINK_DAYS = 365;
 /** Reads one link may make per minute (a wall polls every 30 s). */
 export const WALL_LINK_RATE_LIMIT_PER_MINUTE = 30;
+/**
+ * `unavailable` answers one client address may cause per minute on the public
+ * endpoint (unknown, wrong, revoked and expired tokens alike), counted across
+ * every server. Past it the address gets `rate_limited` instead.
+ */
+export const WALL_LINK_UNAVAILABLE_LIMIT_PER_MINUTE = 20;
+/** Systems the wall-link picker returns per page. */
+export const WALL_LINK_SYSTEM_PAGE_SIZE = 25;
 
 /** What a link shows. Only Home's wall today; dashboards may follow. */
 export const WallLinkViewSchema = z.enum(["home"]);
@@ -160,4 +174,32 @@ export const GetWallLinkSnapshotOutputSchema = z.discriminatedUnion("state", [
 ]);
 export type GetWallLinkSnapshotOutput = z.infer<
   typeof GetWallLinkSnapshotOutputSchema
+>;
+
+/** One system the wall-link picker offers. */
+export const WallLinkSystemOptionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+});
+export type WallLinkSystemOption = z.infer<typeof WallLinkSystemOptionSchema>;
+
+/** Search and page through the systems the caller may put on a wall link. */
+export const SearchWallLinkSystemsInputSchema = z.object({
+  /** Case-insensitive part of the system name. */
+  query: z.string().trim().max(100).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  offset: z.number().int().min(0).optional(),
+});
+export type SearchWallLinkSystemsInput = z.infer<
+  typeof SearchWallLinkSystemsInputSchema
+>;
+
+export const SearchWallLinkSystemsOutputSchema = z.object({
+  systems: z.array(WallLinkSystemOptionSchema),
+  /** Systems matching the query, over all pages. */
+  total: z.number().int(),
+  hasMore: z.boolean(),
+});
+export type SearchWallLinkSystemsOutput = z.infer<
+  typeof SearchWallLinkSystemsOutputSchema
 >;

@@ -253,21 +253,5 @@ export function taskKindText({
   return words.length === 0 ? "Task" : words[0].toUpperCase() + words.slice(1);
 }
 
-/**
- * Whether the signed-in user may open a link gated on a QUALIFIED access-rule
- * id (`<plugin>.<rule>`, as issues carry it). A `.read` rule is also satisfied
- * by its `.manage` sibling, mirroring `isAccessRuleSatisfied`.
- */
-export function isQualifiedRuleGranted({
-  granted,
-  ruleId,
-}: {
-  granted: readonly string[];
-  ruleId: string;
-}): boolean {
-  if (granted.includes("*") || granted.includes(ruleId)) return true;
-  if (ruleId.endsWith(".read")) {
-    return granted.includes(`${ruleId.slice(0, -".read".length)}.manage`);
-  }
-  return false;
-}
+/** Moved to `@checkstack/triage-common` so other surfaces share it. */
+export { isQualifiedRuleGranted } from "@checkstack/triage-common";

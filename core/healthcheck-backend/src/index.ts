@@ -42,6 +42,7 @@ import {
   buildHealthcheckGuidance,
 } from "./ai/register-ai-tools";
 import { createHealthcheckTriageSource } from "./triage/issue-source";
+import { createFailingSinceReader } from "./triage/failing-since";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 import { registerHealthcheckStatusWidgets } from "./status-page/widgets";
 import {
@@ -458,6 +459,7 @@ export default createBackendPlugin({
           createHealthcheckTriageSource({
             candidateSource: service,
             cache,
+            sinceReader: createFailingSinceReader({ db: typedDb }),
             notifier: triageNotifier,
           }),
           pluginMetadata,

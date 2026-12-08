@@ -83,6 +83,7 @@ function toIssue({
   };
   if (draft.detail !== undefined) issue.detail = draft.detail;
   if (draft.href !== undefined) issue.href = draft.href;
+  if (draft.reference !== undefined) issue.reference = draft.reference;
   if (draft.accessRule !== undefined) issue.accessRule = draft.accessRule;
   if (draft.relatedIncidentId !== undefined) {
     issue.relatedIncidentId = draft.relatedIncidentId;

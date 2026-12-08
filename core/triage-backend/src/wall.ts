@@ -1,6 +1,7 @@
 import { STATUS_RANK, worstStatus, type StatusKind } from "@checkstack/common";
 import {
   MAX_WALL_TILES,
+  SEVERITY_RANK,
   WALL_HEARTBEAT_BUCKETS,
   WALL_WINDOW_MS,
   WallSnapshotSchema,
@@ -96,6 +97,28 @@ export function viaSystemIdOf({
   }
   const causes = [...new Set(issues.map((i) => i.causedBySystemId ?? ""))];
   return causes.toSorted()[0] ?? null;
+}
+
+/**
+ * The incident reference a tile names: the most severe open incident's, the
+ * oldest first among equals. `null` when no incident issue carries one.
+ */
+export function incidentReferenceOf({
+  issues,
+}: {
+  issues: readonly TriageIssue[];
+}): string | null {
+  const incidents = issues.filter(
+    (i) => i.kind === "incident" && i.reference !== undefined,
+  );
+  if (incidents.length === 0) return null;
+  const [first] = incidents.toSorted(
+    (a, b) =>
+      SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] ||
+      (a.since ?? NO_SINCE).localeCompare(b.since ?? NO_SINCE) ||
+      (a.reference ?? "").localeCompare(b.reference ?? ""),
+  );
+  return first.reference ?? null;
 }
 
 /** Tile order: worst status first, then the oldest problem, then name. */
@@ -215,6 +238,7 @@ export function buildWallSnapshot({
       since:
         system.issues.length > 0 ? summarize({ issues: system.issues }).since : null,
       issueCount: system.issues.length,
+      incidentReference: incidentReferenceOf({ issues: system.issues }),
       // Only name an upstream the wall itself shows (never leak another name).
       viaName: viaId ? (nameById.get(viaId) ?? null) : null,
       nextMaintenanceAt,

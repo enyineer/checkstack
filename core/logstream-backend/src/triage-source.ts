@@ -9,6 +9,7 @@ import {
 import {
   createLinkedStreamTriageSource,
   type LinkedStreamEventMapping,
+  type LinkedStreamStatusLike,
   type TriageChangeNotifier,
   type TriageIssueSource,
 } from "@checkstack/triage-backend";
@@ -28,11 +29,43 @@ export const LOGSTREAM_TRIAGE_EVENTS = {
   spike: { severity: "warn", title: "Log error spike" },
 } satisfies Record<LogstreamSignalEventType, LinkedStreamEventMapping>;
 
+/** The reads a linked-stream triage source needs (the DB wiring supplies them). */
+export interface LogstreamTriageReaders {
+  listLinkedSystemIds: () => Promise<string[]>;
+  listLinkedStreamStatuses: (args: {
+    systemIds: string[];
+  }) => Promise<readonly LinkedStreamStatusLike[]>;
+}
+
+/**
+ * The logstream triage source over explicit readers (what the tests drive).
+ * Triage gates it on `logstream.stream.read` per STREAM id.
+ */
+export function createLogstreamTriageSourceFromReaders({
+  readers,
+  notifier,
+}: {
+  readers: LogstreamTriageReaders;
+  notifier?: TriageChangeNotifier;
+}): TriageIssueSource {
+  return createLinkedStreamTriageSource({
+    sourceId: LOGSTREAM_TRIAGE_SOURCE_ID,
+    kind: "log_pattern",
+    accessRule: logstreamAccess.read,
+    resourceType: logstreamResourceTypes.stream,
+    listLinkedSystemIds: readers.listLinkedSystemIds,
+    listLinkedStreamStatuses: readers.listLinkedStreamStatuses,
+    events: LOGSTREAM_TRIAGE_EVENTS,
+    href: ({ streamId }) =>
+      resolveRoute(logstreamRoutes.routes.detail, { streamId }),
+    notifier,
+  });
+}
+
 /**
  * The logstream triage source: one issue per linked system of a stream whose
- * newest recent important event is a spike. Reads every linked system from
- * the durable link table, then the existing set-based status query. Triage
- * gates it on `logstream.stream.read` per STREAM id.
+ * newest recent important event is signal-worthy. Reads every linked system
+ * from the durable link table, then the existing set-based status query.
  */
 export function createLogstreamTriageSource({
   db,
@@ -42,24 +75,19 @@ export function createLogstreamTriageSource({
   notifier?: TriageChangeNotifier;
 }): TriageIssueSource {
   const links = createSystemLinkOperations({ db });
-  return createLinkedStreamTriageSource({
-    sourceId: LOGSTREAM_TRIAGE_SOURCE_ID,
-    kind: "log_pattern",
-    accessRule: logstreamAccess.read,
-    resourceType: logstreamResourceTypes.stream,
-    listLinkedSystemIds: async () => {
-      const rows = await db
-        .selectDistinct({ systemId: logStreamSystemLinks.systemId })
-        .from(logStreamSystemLinks);
-      return rows.map((r) => r.systemId);
+  return createLogstreamTriageSourceFromReaders({
+    readers: {
+      listLinkedSystemIds: async () => {
+        const rows = await db
+          .selectDistinct({ systemId: logStreamSystemLinks.systemId })
+          .from(logStreamSystemLinks);
+        return rows.map((r) => r.systemId);
+      },
+      listLinkedStreamStatuses: async ({ systemIds }) => {
+        const { matches } = await links.listLinkedStreamStatuses({ systemIds });
+        return matches;
+      },
     },
-    listLinkedStreamStatuses: async ({ systemIds }) => {
-      const { matches } = await links.listLinkedStreamStatuses({ systemIds });
-      return matches;
-    },
-    events: LOGSTREAM_TRIAGE_EVENTS,
-    href: ({ streamId }) =>
-      resolveRoute(logstreamRoutes.routes.detail, { streamId }),
     notifier,
   });
 }

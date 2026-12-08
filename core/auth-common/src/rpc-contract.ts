@@ -1017,6 +1017,30 @@ export const authContract = {
     .output(z.object({ secret: z.string() })),
 
   /**
+   * S2S: resolve a user's CURRENT roles, access rules, and team memberships
+   * (the same enrichment a live session gets). Lets a plugin re-check what a
+   * stored creator can see NOW, e.g. triage narrowing an anonymous wall link to
+   * its creator's present view. Returns `null` when the user no longer exists.
+   */
+  enrichUserPrincipal: proc({
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(z.object({ userId: z.string() }))
+    .output(
+      z
+        .object({
+          id: z.string(),
+          name: z.string(),
+          roles: z.array(z.string()),
+          accessRules: z.array(z.string()),
+          teamIds: z.array(z.string()),
+        })
+        .nullable(),
+    ),
+
+  /**
    * S2S: resolve an application's CURRENT roles, access rules, and team
    * memberships. Used by the core auth service to build an `application`
    * principal from an app-principal token (automation `runAs` service

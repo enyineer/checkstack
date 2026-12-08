@@ -42,6 +42,7 @@ import {
   toastError,
   useToast,
 } from "@checkstack/ui";
+import { WallLinkSystemPicker } from "../components/WallLinkSystemPicker";
 import {
   WALL_LINK_EXPIRY_CHOICES,
   expiryChoiceLabel,
@@ -55,49 +56,27 @@ import {
 type Option = { id: string; name: string };
 
 /**
- * The systems and teams the creator may freeze into a link. Systems come from
- * the caller's own signed-in wall (`triage.getWall`, scope "all": every system
- * they can read, capped like the wall); triage is a platform plugin and does
- * not reach into the catalog. Teams are the caller's own teams - the backend
- * only accepts those.
+ * The teams the creator may freeze into a link: the caller's own teams, which
+ * is all the backend accepts. Systems are NOT listed here; the dialog's
+ * {@link WallLinkSystemPicker} searches and pages them on demand.
  */
-function useScopeOptions(): {
-  systems: Option[];
-  teams: Option[];
-  names: Map<string, string>;
-  loading: boolean;
-} {
-  const triage = usePluginClient(TriageApi);
+function useTeamOptions(): Option[] {
   const auth = usePluginClient(AuthApi);
-  const wall = triage.getWall.useQuery({ scope: "all" });
   const teams = auth.getMyTeams.useQuery({});
-  return useMemo(() => {
-    const systems = (wall.data?.tiles ?? []).map((tile) => ({
-      id: tile.key,
-      name: tile.name,
-    }));
-    const teamList = teams.data?.teams ?? [];
-    const names = new Map<string, string>();
-    for (const option of [...systems, ...teamList]) names.set(option.id, option.name);
-    return {
-      systems,
-      teams: teamList,
-      names,
-      loading: wall.isLoading || teams.isLoading,
-    };
-  }, [wall.data, wall.isLoading, teams.data, teams.isLoading]);
+  return useMemo(() => teams.data?.teams ?? [], [teams.data]);
 }
 
 function CreateWallLinkDialog({
   open,
   onOpenChange,
-  systems,
   teams,
+  onSystemNames,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  systems: Option[];
   teams: Option[];
+  /** Names of the systems the picker has shown, for the links table summary. */
+  onSystemNames: (names: ReadonlyMap<string, string>) => void;
 }): React.ReactElement {
   const client = usePluginClient(TriageApi);
   const toast = useToast();
@@ -197,10 +176,10 @@ function CreateWallLinkDialog({
                 ]}
               />
               {kind === "systems" ? (
-                <SystemMultiSelect
-                  systems={systems}
+                <WallLinkSystemPicker
                   selectedIds={systemIds}
                   onChange={setSystemIds}
+                  onNamesChange={onSystemNames}
                   labelledBy="wall-link-scope-label"
                 />
               ) : (
@@ -336,7 +315,15 @@ export function WallLinksSettingsPage(): React.ReactElement {
   const toast = useToast();
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<WallLink>();
-  const options = useScopeOptions();
+  const teams = useTeamOptions();
+  const [systemNames, setSystemNames] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  );
+  const names = useMemo(() => {
+    const merged = new Map(systemNames);
+    for (const team of teams) merged.set(team.id, team.name);
+    return merged;
+  }, [systemNames, teams]);
   const { data, isLoading } = client.listWallLinks.useQuery({});
   const revokeMutation = client.revokeWallLink.useMutation({
     onSuccess: () => {
@@ -364,14 +351,14 @@ export function WallLinksSettingsPage(): React.ReactElement {
             description="Create a link for a lobby or team TV that shows Home's wall screen."
           />
         ) : (
-          <WallLinkTable links={links} names={options.names} onRevoke={setRevoking} />
+          <WallLinkTable links={links} names={names} onRevoke={setRevoking} />
         )}
       </SettingsSection>
       <CreateWallLinkDialog
         open={creating}
         onOpenChange={setCreating}
-        systems={options.systems}
-        teams={options.teams}
+        teams={teams}
+        onSystemNames={setSystemNames}
       />
       <ConfirmationModal
         isOpen={revoking !== undefined}

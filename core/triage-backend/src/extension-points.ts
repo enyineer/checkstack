@@ -105,6 +105,25 @@ export interface TriageSystemDirectory {
   }): Promise<string[] | null>;
   /** Systems the given teams own or edit (a wall link's frozen team scope). */
   listSystemIdsForTeams?(args: { teamIds: string[] }): Promise<string[]>;
+  /**
+   * Search the NAMES of the given systems (case-insensitive substring, sorted
+   * by name), one page at a time. Lets the wall-link picker page through a
+   * large catalog without describing every system.
+   */
+  searchSystemNames?(args: {
+    systemIds: string[];
+    query: string;
+    limit: number;
+    offset: number;
+  }): Promise<{ systems: Array<{ id: string; name: string }>; total: number }>;
+  /**
+   * Register a listener for the deletion of a system. The owner calls it ONCE
+   * per cluster per deletion (work-queue delivery), so triage can drop the
+   * acknowledgement and snoozes of a system that no longer exists.
+   */
+  onSystemDeleted?(
+    listener: (args: { systemId: string }) => Promise<void>,
+  ): void;
 }
 
 export interface TriageScopeExtensionPoint {

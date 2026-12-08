@@ -66,6 +66,8 @@ export const TriageIssueDraftSchema = z.object({
   foldedUnit: z.string().optional(),
   /** Deep link (resolved route path) to where the issue originates. */
   href: z.string().optional(),
+  /** Short human reference of the underlying object, e.g. an incident's `INC-208`. */
+  reference: z.string().optional(),
   /** Qualified access-rule id the link target needs; the UI renders plain text without it. */
   accessRule: z.string().optional(),
   /** The open incident this issue IS (incident sources set it so checks can fold into it). */
@@ -101,6 +103,8 @@ export const TriageIssueSchema = z.object({
   foldedCount: z.number().int().min(1),
   foldedUnit: z.string(),
   href: z.string().optional(),
+  /** Short human reference of the underlying object (`INC-208`), shown before the title. */
+  reference: z.string().optional(),
   accessRule: z.string().optional(),
   relatedIncidentId: z.string().optional(),
   causedBySystemId: z.string().optional(),
