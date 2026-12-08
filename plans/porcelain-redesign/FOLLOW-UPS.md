@@ -385,3 +385,9 @@ Other notes from the sweep:
 - `incidentRoutes.routes.config` is removed (BREAKING), and the incident palette commands now use `overview`.
 - Maintenance has no hub "View all" link, because it is a section of the Incidents tab.
 - Not checked in a browser: the "View all" chips and the `/health-checks?systemId=` rewrite.
+
+### Per-system badges, stripes, status page headers (c077c27d1)
+- The six per-system badges now render word `StatusBadge`s, not icon chips, and no longer have a tooltip. The health override reason is now visible text, so the badge can be long. Check in a browser that badge rows in `CatalogSystemRow`, `SystemsTable` and the system page do not overflow.
+- Decision to confirm: incident `minor` maps to neutral (word only), not to degraded. The plan table says degraded but marks it as open question 3. The other neutral statuses match the status model table.
+- `StatusIconChip` is deprecated and now has no consumers. Delete it, with its story, test and export, before ui 2.0.0 ships (wave 2).
+- Stripes and their padding were removed on the incident and maintenance detail pages, the upcoming-maintenance rows, and the maintenance table and mobile card. Check these visually.
