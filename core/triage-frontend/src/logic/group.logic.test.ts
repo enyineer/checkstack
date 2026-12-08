@@ -1,0 +1,274 @@
+import { describe, expect, it } from "bun:test";
+import type { TriageGroup, TriageIssue } from "@checkstack/triage-common";
+import {
+  acknowledgementText,
+  ageText,
+  countWithUnit,
+  downstreamText,
+  durationText,
+  groupMetaText,
+  groupStateWord,
+  healthyText,
+  isQualifiedRuleGranted,
+  issueFoldText,
+  primaryAction,
+  summaryText,
+  systemNameMap,
+  taskKindText,
+} from "./group.logic";
+
+const now = new Date("2026-12-08T12:00:00Z");
+const minutesAgo = (m: number) => new Date(now.getTime() - m * 60_000).toISOString();
+
+const issue = (overrides: Partial<TriageIssue> = {}): TriageIssue => ({
+  id: "healthcheck:s1:c1",
+  systemId: "s1",
+  environmentId: null,
+  source: "healthcheck",
+  kind: "check",
+  severity: "error",
+  tone: "error",
+  status: "down",
+  title: "HTTP check",
+  since: minutesAgo(34),
+  foldedCount: 1,
+  foldedUnit: "alerts",
+  foldedIssueIds: [],
+  expectedDuringMaintenance: false,
+  ...overrides,
+});
+
+const group = (overrides: Partial<TriageGroup> = {}): TriageGroup => ({
+  systemId: "s1",
+  systemName: "checkout-api",
+  systemHref: "/catalog/system/s1",
+  ownerTeam: { id: "t1", name: "Payments" },
+  status: "down",
+  worstSeverity: "critical",
+  since: minutesAgo(34),
+  issues: [issue()],
+  foldedTotal: 1,
+  downstreamSystemIds: [],
+  acknowledgement: null,
+  snoozedUntil: null,
+  fingerprint: "f",
+  ...overrides,
+});
+
+describe("time text", () => {
+  it("formats compact ages", () => {
+    expect(ageText({ since: null, now })).toBe("");
+    expect(ageText({ since: "garbage", now })).toBe("");
+    expect(ageText({ since: minutesAgo(0.5), now })).toBe("now");
+    expect(ageText({ since: minutesAgo(34), now })).toBe("34m");
+    expect(ageText({ since: minutesAgo(180), now })).toBe("3h");
+    expect(ageText({ since: minutesAgo(3 * 24 * 60), now })).toBe("3d");
+  });
+
+  it("formats durations", () => {
+    expect(durationText({ since: minutesAgo(34), now })).toBe("for 34 min");
+    expect(durationText({ since: minutesAgo(60), now })).toBe("for 1 h");
+    expect(durationText({ since: minutesAgo(50 * 60), now })).toBe("for 2 d");
+    expect(durationText({ since: null, now })).toBe("");
+  });
+});
+
+describe("group header", () => {
+  it("uses the status word, or the severity for a neutral group", () => {
+    expect(groupStateWord({ group: group() })).toBe("Down");
+    expect(
+      groupStateWord({ group: group({ status: null, worstSeverity: "warn" }) }),
+    ).toBe("Warning");
+  });
+
+  it("joins state, duration and owner team", () => {
+    expect(groupMetaText({ group: group(), now })).toBe(
+      "Down for 34 min · Payments",
+    );
+    expect(
+      groupMetaText({ group: group({ since: null, ownerTeam: null }), now }),
+    ).toBe("Down");
+  });
+
+  it("says who acknowledged and when", () => {
+    expect(
+      acknowledgementText({
+        acknowledgement: {
+          byUserId: "u",
+          byName: "Nico",
+          at: minutesAgo(12),
+          note: null,
+        },
+        now,
+      }),
+    ).toBe("Acknowledged by Nico · 12m ago");
+  });
+});
+
+describe("issueFoldText", () => {
+  const names = new Map([["up1", "payments-db"]]);
+
+  it("is empty for a single, plain issue", () => {
+    expect(issueFoldText({ issue: issue(), systemNames: names })).toBe("");
+  });
+
+  it("names folded checks and folded alerts", () => {
+    expect(
+      issueFoldText({
+        issue: issue({
+          kind: "incident",
+          foldedIssueIds: ["a", "b", "c"],
+          foldedCount: 18,
+        }),
+        systemNames: names,
+      }),
+    ).toBe("3 checks · 18 alerts");
+    expect(
+      issueFoldText({
+        issue: issue({ foldedIssueIds: ["a"] }),
+        systemNames: names,
+      }),
+    ).toBe("1 check");
+  });
+
+  it("says what a dependency issue is downstream of", () => {
+    expect(
+      issueFoldText({
+        issue: issue({ kind: "dependency", causedBySystemId: "up1" }),
+        systemNames: names,
+      }),
+    ).toBe("downstream of payments-db");
+    expect(
+      issueFoldText({
+        issue: issue({ kind: "dependency", causedBySystemId: "unknown" }),
+        systemNames: names,
+      }),
+    ).toBe("downstream of another system");
+  });
+
+  it("marks maintenance-demoted issues", () => {
+    expect(
+      issueFoldText({
+        issue: issue({ expectedDuringMaintenance: true, severity: "info" }),
+        systemNames: names,
+      }),
+    ).toBe("expected during maintenance");
+  });
+});
+
+describe("primaryAction", () => {
+  it("opens the incident when the group has one", () => {
+    expect(
+      primaryAction({
+        group: group({
+          issues: [issue(), issue({ kind: "incident", href: "/incident/i1" })],
+        }),
+      }),
+    ).toEqual({ label: "Open incident", href: "/incident/i1" });
+  });
+
+  it("falls back to the system page, or nothing", () => {
+    expect(primaryAction({ group: group() })).toEqual({
+      label: "Open system",
+      href: "/catalog/system/s1",
+    });
+    expect(primaryAction({ group: group({ systemHref: null }) })).toBeNull();
+  });
+});
+
+describe("summary and footer", () => {
+  it("summarizes issues, systems and folded alerts", () => {
+    expect(
+      summaryText({ totals: { issues: 6, systems: 3, folded: 41 } }),
+    ).toBe("6 issues on 3 systems · 41 alerts folded into them · worst first");
+    expect(summaryText({ totals: { issues: 1, systems: 1, folded: 1 } })).toBe(
+      "1 issue on 1 system · worst first",
+    );
+    expect(summaryText({ totals: { issues: 0, systems: 0, folded: 0 } })).toBe(
+      "Nothing needs attention",
+    );
+  });
+
+  it("counts healthy systems in the scope", () => {
+    expect(healthyText({ count: 38, scope: "teams" })).toBe(
+      "38 systems in My teams are up",
+    );
+    expect(healthyText({ count: 1, scope: "all" })).toBe("1 system is up");
+    expect(healthyText({ count: 0, scope: "all" })).toBeNull();
+    expect(healthyText({ count: null, scope: "all" })).toBeNull();
+  });
+
+  it("counts downstream systems", () => {
+    expect(downstreamText({ group: group() })).toBe("");
+    expect(
+      downstreamText({ group: group({ downstreamSystemIds: ["a", "b"] }) }),
+    ).toBe("Also affects 2 downstream systems");
+  });
+
+  it("maps system ids to names", () => {
+    expect(systemNameMap({ groups: [group()] }).get("s1")).toBe("checkout-api");
+  });
+
+  it("formats counts with units", () => {
+    expect(countWithUnit({ count: 1284, unit: "lines" })).toBe("1,284 lines");
+    expect(countWithUnit({ count: 1, unit: "runs" })).toBe("1 run");
+  });
+});
+
+describe("taskKindText", () => {
+  it("says when maintenance starts", () => {
+    expect(
+      taskKindText({
+        task: {
+          kind: "maintenance_soon",
+          dueAt: new Date(now.getTime() + 2 * 3_600_000).toISOString(),
+        },
+        now,
+      }),
+    ).toBe("Maintenance in 2 h");
+    expect(
+      taskKindText({
+        task: {
+          kind: "maintenance_soon",
+          dueAt: new Date(now.getTime() + 20 * 60_000).toISOString(),
+        },
+        now,
+      }),
+    ).toBe("Maintenance in 20 min");
+  });
+
+  it("labels known kinds and humanizes unknown ones", () => {
+    expect(taskKindText({ task: { kind: "incident_needs_update" }, now })).toBe(
+      "Incident needs an update",
+    );
+    expect(taskKindText({ task: { kind: "automation_failed" }, now })).toBe(
+      "Automation failed",
+    );
+    expect(taskKindText({ task: { kind: "review_runbook" }, now })).toBe(
+      "Review runbook",
+    );
+  });
+});
+
+describe("isQualifiedRuleGranted", () => {
+  it("matches exact, wildcard and manage-implies-read grants", () => {
+    expect(
+      isQualifiedRuleGranted({ granted: ["*"], ruleId: "incident.incident.read" }),
+    ).toBe(true);
+    expect(
+      isQualifiedRuleGranted({
+        granted: ["incident.incident.manage"],
+        ruleId: "incident.incident.read",
+      }),
+    ).toBe(true);
+    expect(
+      isQualifiedRuleGranted({
+        granted: ["incident.incident.read"],
+        ruleId: "incident.incident.manage",
+      }),
+    ).toBe(false);
+    expect(
+      isQualifiedRuleGranted({ granted: [], ruleId: "healthcheck.status" }),
+    ).toBe(false);
+  });
+});

@@ -3005,6 +3005,26 @@
         "typescript": "^5.7.2",
       },
     },
+    "core/triage-frontend": {
+      "name": "@checkstack/triage-frontend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/auth-frontend": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/triage-common": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "lucide-react": "^1.17.0",
+        "react": "19.2.7",
+        "react-router": "^8.5.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "core/tsconfig": {
       "name": "@checkstack/tsconfig",
       "version": "0.0.7",
@@ -4418,6 +4438,8 @@
     "@checkstack/triage-backend": ["@checkstack/triage-backend@workspace:core/triage-backend"],
 
     "@checkstack/triage-common": ["@checkstack/triage-common@workspace:core/triage-common"],
+
+    "@checkstack/triage-frontend": ["@checkstack/triage-frontend@workspace:core/triage-frontend"],
 
     "@checkstack/tsconfig": ["@checkstack/tsconfig@workspace:core/tsconfig"],
 

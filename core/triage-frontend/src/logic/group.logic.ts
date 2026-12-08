@@ -1,0 +1,273 @@
+import { STATUS_WORD } from "@checkstack/common";
+import type {
+  GetIssuesOutput,
+  TriageAcknowledgement,
+  TriageGroup,
+  TriageIssue,
+  TriageIssueKind,
+  TriageScope,
+  TriageSeverity,
+  TriageTask,
+} from "@checkstack/triage-common";
+import { scopeSuffix } from "./scope.logic";
+
+/** The row label of each issue kind (sentence case). */
+export const KIND_LABEL: Readonly<Record<TriageIssueKind, string>> = {
+  check: "Check",
+  incident: "Incident",
+  slo: "SLO",
+  anomaly: "Anomaly",
+  maintenance: "Maintenance",
+  dependency: "Dependency",
+  log_pattern: "Log pattern",
+  metric: "Metric",
+  trace: "Trace",
+  automation: "Automation",
+  other: "Other",
+};
+
+const SEVERITY_WORD: Readonly<Record<TriageSeverity, string>> = {
+  critical: "Critical",
+  error: "Failing",
+  warn: "Warning",
+  info: "Notice",
+};
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+const elapsedMs = ({ since, now }: { since: string; now: Date }): number | null => {
+  const start = Date.parse(since);
+  if (Number.isNaN(start)) return null;
+  return Math.max(0, now.getTime() - start);
+};
+
+/** Compact age for an issue row: "now", "34m", "3h", "2d". Empty when unknown. */
+export function ageText({
+  since,
+  now,
+}: {
+  since: string | null;
+  now: Date;
+}): string {
+  if (!since) return "";
+  const ms = elapsedMs({ since, now });
+  if (ms === null) return "";
+  if (ms < MINUTE_MS) return "now";
+  if (ms < HOUR_MS) return `${Math.floor(ms / MINUTE_MS)}m`;
+  if (ms < 2 * DAY_MS) return `${Math.floor(ms / HOUR_MS)}h`;
+  return `${Math.floor(ms / DAY_MS)}d`;
+}
+
+/** "for 34 min" / "for 3 h" / "for 2 d"; empty when the start is unknown. */
+export function durationText({
+  since,
+  now,
+}: {
+  since: string | null;
+  now: Date;
+}): string {
+  if (!since) return "";
+  const ms = elapsedMs({ since, now });
+  if (ms === null) return "";
+  if (ms < MINUTE_MS) return "for less than a minute";
+  if (ms < HOUR_MS) return `for ${Math.floor(ms / MINUTE_MS)} min`;
+  if (ms < 2 * DAY_MS) return `for ${Math.floor(ms / HOUR_MS)} h`;
+  return `for ${Math.floor(ms / DAY_MS)} d`;
+}
+
+/** The state word of a group: the status word, or the severity when neutral. */
+export function groupStateWord({ group }: { group: TriageGroup }): string {
+  return group.status
+    ? STATUS_WORD[group.status]
+    : SEVERITY_WORD[group.worstSeverity];
+}
+
+/** "Down for 34 min · Payments" (parts that are unknown are left out). */
+export function groupMetaText({
+  group,
+  now,
+}: {
+  group: TriageGroup;
+  now: Date;
+}): string {
+  const state = [groupStateWord({ group }), durationText({ since: group.since, now })]
+    .filter((part) => part.length > 0)
+    .join(" ");
+  return [state, group.ownerTeam?.name]
+    .filter((part): part is string => !!part && part.length > 0)
+    .join(" · ");
+}
+
+/** `1 alert` / `18 alerts`; strips a plural "s" for one. */
+export function countWithUnit({
+  count,
+  unit,
+}: {
+  count: number;
+  unit: string;
+}): string {
+  const word = count === 1 && unit.endsWith("s") ? unit.slice(0, -1) : unit;
+  return `${count.toLocaleString("en-US")} ${word}`;
+}
+
+/**
+ * The folded-count column of an issue row: "3 checks" (issues folded into
+ * it), "18 alerts" (its own folded count), "downstream of checkout-api"
+ * (a dependency issue), "expected during maintenance". Empty when there is
+ * nothing to say.
+ */
+export function issueFoldText({
+  issue,
+  systemNames,
+}: {
+  issue: TriageIssue;
+  /** System id -> name, for "downstream of X". */
+  systemNames: ReadonlyMap<string, string>;
+}): string {
+  const parts: string[] = [];
+  if (issue.foldedIssueIds.length > 0) {
+    parts.push(countWithUnit({ count: issue.foldedIssueIds.length, unit: "checks" }));
+  }
+  if (issue.foldedCount > 1) {
+    parts.push(countWithUnit({ count: issue.foldedCount, unit: issue.foldedUnit }));
+  }
+  if (issue.causedBySystemId) {
+    const name = systemNames.get(issue.causedBySystemId);
+    parts.push(name ? `downstream of ${name}` : "downstream of another system");
+  }
+  if (issue.expectedDuringMaintenance) {
+    parts.push("expected during maintenance");
+  }
+  return parts.join(" · ");
+}
+
+/** "Also affects 2 downstream systems", or empty. */
+export function downstreamText({ group }: { group: TriageGroup }): string {
+  const count = group.downstreamSystemIds.length;
+  if (count === 0) return "";
+  return `Also affects ${countWithUnit({ count, unit: "downstream systems" })}`;
+}
+
+/** A group's primary action: its open incident when it has one, else the system. */
+export interface PrimaryAction {
+  label: string;
+  href: string;
+}
+
+export function primaryAction({
+  group,
+}: {
+  group: TriageGroup;
+}): PrimaryAction | null {
+  const incident = group.issues.find(
+    (issue) => issue.kind === "incident" && issue.href,
+  );
+  if (incident?.href) return { label: "Open incident", href: incident.href };
+  if (group.systemHref) return { label: "Open system", href: group.systemHref };
+  return null;
+}
+
+/** "Acknowledged by Nico · 12m ago". */
+export function acknowledgementText({
+  acknowledgement,
+  now,
+}: {
+  acknowledgement: TriageAcknowledgement;
+  now: Date;
+}): string {
+  const age = ageText({ since: acknowledgement.at, now });
+  const when = age === "" ? "" : age === "now" ? " · just now" : ` · ${age} ago`;
+  return `Acknowledged by ${acknowledgement.byName}${when}`;
+}
+
+/** "6 issues on 3 systems · 41 alerts folded into them · worst first". */
+export function summaryText({
+  totals,
+}: {
+  totals: GetIssuesOutput["totals"];
+}): string {
+  if (totals.systems === 0) return "Nothing needs attention";
+  const parts = [
+    `${countWithUnit({ count: totals.issues, unit: "issues" })} on ${countWithUnit({
+      count: totals.systems,
+      unit: "systems",
+    })}`,
+  ];
+  if (totals.folded > totals.issues) {
+    parts.push(`${countWithUnit({ count: totals.folded, unit: "alerts" })} folded into them`);
+  }
+  parts.push("worst first");
+  return parts.join(" · ");
+}
+
+/** "38 systems in My teams are up"; null when the count is unknown or zero. */
+export function healthyText({
+  count,
+  scope,
+}: {
+  count: number | null;
+  scope: TriageScope;
+}): string | null {
+  if (count === null || count === 0) return null;
+  const subject = countWithUnit({ count, unit: "systems" });
+  return `${subject}${scopeSuffix({ scope })} ${count === 1 ? "is" : "are"} up`;
+}
+
+/** System id -> name over the groups (for "downstream of X"). */
+export function systemNameMap({
+  groups,
+}: {
+  groups: readonly TriageGroup[];
+}): Map<string, string> {
+  return new Map(groups.map((group) => [group.systemId, group.systemName]));
+}
+
+const TASK_KIND_LABEL: Readonly<Record<string, string>> = {
+  maintenance_soon: "Maintenance soon",
+  incident_needs_update: "Incident needs an update",
+  automation_failed: "Automation failed",
+};
+
+/** "Maintenance in 2 h" / "Incident needs an update" / a humanized kind. */
+export function taskKindText({
+  task,
+  now,
+}: {
+  task: Pick<TriageTask, "kind" | "dueAt">;
+  now: Date;
+}): string {
+  if (task.kind === "maintenance_soon" && task.dueAt) {
+    const due = Date.parse(task.dueAt);
+    if (!Number.isNaN(due)) {
+      const ms = due - now.getTime();
+      if (ms <= 0) return "Maintenance starting now";
+      if (ms < HOUR_MS) return `Maintenance in ${Math.max(1, Math.round(ms / MINUTE_MS))} min`;
+      return `Maintenance in ${Math.round(ms / HOUR_MS)} h`;
+    }
+  }
+  const known = TASK_KIND_LABEL[task.kind];
+  if (known) return known;
+  const words = task.kind.replaceAll("_", " ").trim();
+  return words.length === 0 ? "Task" : words[0].toUpperCase() + words.slice(1);
+}
+
+/**
+ * Whether the signed-in user may open a link gated on a QUALIFIED access-rule
+ * id (`<plugin>.<rule>`, as issues carry it). A `.read` rule is also satisfied
+ * by its `.manage` sibling, mirroring `isAccessRuleSatisfied`.
+ */
+export function isQualifiedRuleGranted({
+  granted,
+  ruleId,
+}: {
+  granted: readonly string[];
+  ruleId: string;
+}): boolean {
+  if (granted.includes("*") || granted.includes(ruleId)) return true;
+  if (ruleId.endsWith(".read")) {
+    return granted.includes(`${ruleId.slice(0, -".read".length)}.manage`);
+  }
+  return false;
+}

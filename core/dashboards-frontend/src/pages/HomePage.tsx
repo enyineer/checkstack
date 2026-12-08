@@ -1,5 +1,11 @@
 import React, { useMemo } from "react";
-import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  useApi,
+  usePluginClient,
+  type HomeViewSlot,
+  type SlotContext,
+} from "@checkstack/frontend-api";
 import {
   DashboardsApi,
   dashboardsAccess,
@@ -30,10 +36,11 @@ const SourceBadge: React.FC<{ source: HomeDashboardSource }> = ({ source }) => (
  * Customizing it saves a real global dashboard and makes it everyone's home,
  * so the default itself becomes a configurable dashboard.
  */
-const DefaultHome: React.FC<{ dashboard: Dashboard; canManageHome: boolean }> = ({
-  dashboard,
-  canManageHome,
-}) => {
+const DefaultHome: React.FC<{
+  dashboard: Dashboard;
+  canManageHome: boolean;
+  viewSwitch: React.ReactNode;
+}> = ({ dashboard, canManageHome, viewSwitch }) => {
   const client = usePluginClient(DashboardsApi);
   const toast = useToast();
   const createMutation = client.createDashboard.useMutation({
@@ -63,13 +70,23 @@ const DefaultHome: React.FC<{ dashboard: Dashboard; canManageHome: boolean }> = 
       canEdit={canManageHome}
       saving={createMutation.isPending || setGlobal.isPending}
       onSave={save}
-      extraActions={<HomeMenu dashboardId={null} />}
+      extraActions={
+        <>
+          {viewSwitch}
+          <HomeMenu dashboardId={null} />
+        </>
+      }
     />
   );
 };
 
-/** The start page (`/`): the caller's home dashboard. */
-export const HomePage: React.FC = () => {
+/**
+ * Home's "Dashboard" view (`/?view=dashboard`): the caller's home dashboard.
+ * `viewSwitch` (from the shell) sits in the header next to the home menu.
+ */
+export const HomePage: React.FC<SlotContext<typeof HomeViewSlot>> = ({
+  viewSwitch,
+}) => {
   const client = usePluginClient(DashboardsApi);
   const accessApi = useApi(accessApiRef);
   const { allowed: canRead } = accessApi.useAccess(dashboardsAccess.dashboard.read);
@@ -102,8 +119,16 @@ export const HomePage: React.FC = () => {
         dashboard={home.dashboard}
         variant="home"
         titleBadge={<SourceBadge source={home.source} />}
+        leadingActions={viewSwitch}
       />
     );
   }
-  return <DefaultHome key={widgetKey} dashboard={defaultHome} canManageHome={canManageHome && canRead} />;
+  return (
+    <DefaultHome
+      key={widgetKey}
+      dashboard={defaultHome}
+      canManageHome={canManageHome && canRead}
+      viewSwitch={viewSwitch}
+    />
+  );
 };

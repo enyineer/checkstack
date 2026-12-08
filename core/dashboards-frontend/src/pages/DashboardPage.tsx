@@ -22,8 +22,10 @@ export const StoredDashboardView: React.FC<
   Pick<DashboardViewProps, "dashboard" | "systemName" | "variant" | "titleBadge"> & {
     /** Where to go after deleting it. */
     onDeleted?: () => void;
+    /** Extra header actions before the home menu (Home's view switch). */
+    leadingActions?: React.ReactNode;
   }
-> = ({ dashboard, systemName, variant, titleBadge, onDeleted }) => {
+> = ({ dashboard, systemName, variant, titleBadge, onDeleted, leadingActions }) => {
   const client = usePluginClient(DashboardsApi);
   const toast = useToast();
   const updateMutation = client.updateDashboard.useGatedMutation({
@@ -62,7 +64,12 @@ export const StoredDashboardView: React.FC<
       onSave={save}
       onDelete={deleteMutation.allowed ? () => deleteMutation.mutate({ id: dashboard.id }) : undefined}
       deleting={deleteMutation.isPending}
-      extraActions={<HomeMenu dashboardId={dashboard.id} />}
+      extraActions={
+        <>
+          {leadingActions}
+          <HomeMenu dashboardId={dashboard.id} />
+        </>
+      }
     />
   );
 };
