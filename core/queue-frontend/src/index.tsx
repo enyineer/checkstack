@@ -1,28 +1,35 @@
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
-  createFrontendPlugin,
-  createSlotExtension,
-} from "@checkstack/frontend-api";
-import { InfrastructureTabsSlot } from "@checkstack/infrastructure-common";
-import { pluginMetadata, queueAccess } from "@checkstack/queue-common";
-import { QueueInfrastructureTab } from "./components/QueueInfrastructureTab";
-import { Gauge } from "lucide-react";
+  pluginMetadata,
+  queueAndCacheSettingsPage,
+  queueLegacyRedirects,
+  queueRoutes,
+} from "@checkstack/queue-common";
+import { Server } from "lucide-react";
+
+const loadPage = () =>
+  import("./pages/QueueAndCachePage").then((m) => ({
+    default: m.QueueAndCachePage,
+  }));
 
 export const queuePlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  // No routes — the queue tab lives inside the infrastructure page.
-  extensions: [
-    createSlotExtension(InfrastructureTabsSlot, {
-      id: "queue.infrastructure.tab",
-      component: QueueInfrastructureTab,
-      metadata: {
-        label: "Queue",
-        icon: Gauge,
-        readAccess: queueAccess.settings.read,
-        manageAccess: queueAccess.settings.manage,
-        order: 10,
-      },
-    }),
+  routes: [
+    {
+      // Settings > Platform > Queue and cache. The settings shell gates the
+      // page and each section from the descriptors (a cache-only reader sees
+      // the page with just the contributed Cache section).
+      route: queueRoutes.routes.settings,
+      load: loadPage,
+      nav: { icon: Server },
+    },
+    { route: queueRoutes.routes.settingsSection, load: loadPage },
   ],
+  // `/infrastructure/config?tab=*` -> the matching section.
+  redirects: [...queueLegacyRedirects],
+  settings: {
+    pages: [{ descriptor: queueAndCacheSettingsPage, sectionLayout: "tabs" }],
+  },
 });
 
 export * from "./api";

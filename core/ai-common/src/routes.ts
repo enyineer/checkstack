@@ -10,10 +10,13 @@ export const aiRoutes = mergeRoutes(
     {
       chat: {
         path: "/",
+        // The Assistant is the top bar's right-hand panel (mod+J); this full
+        // view is reached from the panel and the palette, not the sidebar.
         ia: {
           parent: IaNodes.automations,
           label: "Assistant",
           order: 1,
+          listed: false,
           keywords: ["AI", "chat", "agent"],
         },
         legacy: ["/ai/chat"],

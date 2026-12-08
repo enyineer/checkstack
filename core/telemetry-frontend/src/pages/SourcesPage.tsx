@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import {
-  PageLayout,
+  useApi,
+  usePluginClient,
+  accessApiRef,
+} from "@checkstack/frontend-api";
+import {
+  SettingsPageLayout,
   EmptyState,
   DataTable,
   Button,
@@ -65,7 +69,9 @@ export function SourcesPage() {
     source: TelemetrySource;
     descriptor: SourceTypeDescriptor;
   } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<TelemetrySource | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TelemetrySource | null>(
+    null,
+  );
 
   const {
     data: sourcesData,
@@ -77,14 +83,8 @@ export function SourcesPage() {
   const { data: typesData, isLoading: typesLoading } =
     client.listSourceTypes.useQuery({});
 
-  const sources = useMemo(
-    () => sourcesData?.sources ?? [],
-    [sourcesData],
-  );
-  const sourceTypes = useMemo(
-    () => typesData?.sourceTypes ?? [],
-    [typesData],
-  );
+  const sources = useMemo(() => sourcesData?.sources ?? [], [sourcesData]);
+  const sourceTypes = useMemo(() => typesData?.sourceTypes ?? [], [typesData]);
   const typeIndex = useMemo(() => indexSourceTypes(sourceTypes), [sourceTypes]);
 
   const { allowed: canCreate } = accessApi.useProcedureAccess(
@@ -136,14 +136,17 @@ export function SourcesPage() {
       id: "type",
       header: "Type",
       desktopOnly: true,
-      sortValue: (s) => typeIndex.get(s.sourceTypeId)?.displayName ?? s.sourceTypeId,
+      sortValue: (s) =>
+        typeIndex.get(s.sourceTypeId)?.displayName ?? s.sourceTypeId,
       cell: (s) => {
         const descriptor = typeIndex.get(s.sourceTypeId);
         return (
           <div className="flex items-center gap-2">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-inset text-foreground">
               <DynamicIcon
-                name={(descriptor?.icon as LucideIconName | undefined) ?? undefined}
+                name={
+                  (descriptor?.icon as LucideIconName | undefined) ?? undefined
+                }
                 className="size-4"
               />
             </span>
@@ -198,7 +201,9 @@ export function SourcesPage() {
           >
             <TriangleAlert className="size-3" aria-hidden />
             Failing
-            {health.consecutiveFailures > 1 ? ` (${health.consecutiveFailures})` : ""}
+            {health.consecutiveFailures > 1
+              ? ` (${health.consecutiveFailures})`
+              : ""}
           </span>
         ) : (
           <span className="text-xs text-muted-foreground">Healthy</span>
@@ -265,10 +270,9 @@ export function SourcesPage() {
   ];
 
   return (
-    <PageLayout
-      title="Sources"
-      subtitle="Push endpoints, pollers, webhooks and listeners that ingest telemetry into your streams"
-      icon={Cable}
+    <SettingsPageLayout
+      title="Telemetry"
+
       actions={sources.length > 0 ? createButton : undefined}
     >
       {isLoading || typesLoading ? (
@@ -351,6 +355,6 @@ export function SourcesPage() {
         variant="danger"
         isLoading={deleteMutation.isPending}
       />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 }

@@ -9,7 +9,9 @@ import {
   pluginMetadata,
   tracesDataSourceSpec,
   TRACESTREAM_IMPORTANT_EVENT,
+  tracestreamSettingsSection,
 } from "@checkstack/tracestream-common";
+import { registerSearchProvider } from "@checkstack/command-backend";
 import {
   telemetrySinkExtensionPoint,
   telemetrySourceExtensionPoint,
@@ -103,6 +105,11 @@ export default createBackendPlugin({
         pushTokenVerifier,
         sourceLifecycle,
       }) => {
+        // Settings > Organization > Telemetry (palette, findSettings).
+        registerSearchProvider({
+          pluginMetadata,
+          settings: { sections: [tracestreamSettingsSection] },
+        });
         // The runtime injects the plugin's schema-scoped db typed as
         // `SafeDatabase<Record<string, unknown>>`; narrow it to this plugin's
         // schema (established repo pattern).

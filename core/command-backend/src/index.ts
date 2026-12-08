@@ -9,6 +9,7 @@ import {
 } from "@checkstack/command-common";
 import { createCommandRouter } from "./router";
 import { unregisterProvidersByPluginId } from "./registry";
+import { registerHostSettingsPages } from "./host-settings";
 
 // Re-export registry functions for other plugins to use
 export {
@@ -45,6 +46,7 @@ export default createBackendPlugin({
         // Register oRPC router
         const commandRouter = createCommandRouter({ logger });
         rpc.registerRouter(commandRouter, commandContract);
+        registerHostSettingsPages();
 
         logger.debug("✅ Command Backend initialized.");
       },

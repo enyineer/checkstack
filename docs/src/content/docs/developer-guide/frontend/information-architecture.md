@@ -23,9 +23,11 @@ Settings has three sections, chosen by audience:
 
 | Node | Section | Audience |
 |------|---------|----------|
-| `settings.personal` | Personal | You (profile, your notifications and subscriptions) |
-| `settings.organization` | Organization | Managers (access, teams, secrets, integrations, GitOps, telemetry sources and streams) |
-| `settings.platform` | Platform | Admins (queue and cache, plugins, satellites, script packages, kind registry, developer tools) |
+| `settings.personal` | Personal | You (profile, API tokens, notifications, appearance) |
+| `settings.organization` | Organization | Managers (teams and access, sign-in, announcements, secrets, integrations, GitOps, notification routing, telemetry) |
+| `settings.platform` | Platform | Admins (queue and cache, plugins, satellites, script packages, developer tools, about) |
+
+Each settings page is also described by a settings descriptor that drives the settings navigation, search and agent tools; see [Settings descriptors](/checkstack/developer-guide/frontend/settings/).
 
 > [!NOTE]
 > `/monitors` and `/explore` exist as IA nodes so pages can be placed under them; their landing pages arrive with the new app shell.

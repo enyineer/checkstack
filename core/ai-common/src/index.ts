@@ -11,3 +11,4 @@ export * from "./capability-summary";
 export * from "./integration";
 export * from "./rpc-contract";
 export * from "./routes";
+export * from "./page-context";

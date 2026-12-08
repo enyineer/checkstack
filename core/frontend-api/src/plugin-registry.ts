@@ -19,6 +19,10 @@ import { buildIaTree, type IaTree } from "./ia-tree";
 import { buildRedirectRules, type RedirectRule } from "./legacy-redirects";
 import { normalizePattern } from "./route-match";
 import { legacyNavGroupToIaNode } from "./nav-groups";
+import {
+  setSettingsRegistrySource,
+  type RegisteredSettings,
+} from "./settings";
 
 /** Lazy page loader, as declared on a {@link PluginRoute}. */
 type RouteLoader = () => Promise<{ default: ComponentType }>;
@@ -266,11 +270,43 @@ class PluginRegistry {
   private routesMemo: { version: number; value: AppRoute[] } | undefined;
   private treeMemo: { version: number; value: IaTree } | undefined;
   private redirectsMemo: { version: number; value: RedirectRule[] } | undefined;
+  private settingsMemo: { version: number; value: RegisteredSettings } | undefined;
 
   /**
    * Validate a plugin's routes against the registered ones. Throws BEFORE any
    * state is mutated, so a conflicting plugin is rejected as a whole.
    */
+  /**
+   * A plugin registers only ITS OWN settings pages and contributions, and a
+   * page id is unique across plugins.
+   */
+  private validateSettings(plugin: FrontendPlugin): void {
+    const pluginId = plugin.metadata.pluginId;
+    const taken = new Set(
+      this.getSettings().pages.map((page) => page.descriptor.id),
+    );
+    for (const { descriptor } of plugin.settings?.pages ?? []) {
+      if (descriptor.pluginId !== pluginId) {
+        throw new Error(
+          `Plugin "${pluginId}" may not register the settings page "${descriptor.id}" owned by "${descriptor.pluginId}".`,
+        );
+      }
+      if (taken.has(descriptor.id)) {
+        throw new Error(
+          `Settings page id "${descriptor.id}" is registered twice (plugin "${pluginId}").`,
+        );
+      }
+      taken.add(descriptor.id);
+    }
+    for (const { contribution } of plugin.settings?.sections ?? []) {
+      if (contribution.pluginId !== pluginId) {
+        throw new Error(
+          `Plugin "${pluginId}" may not register the settings section "${contribution.pageId}/${contribution.section.id}" contributed by "${contribution.pluginId}".`,
+        );
+      }
+    }
+  }
+
   private validateRoutes(plugin: FrontendPlugin): AppRoute[] {
     const pluginId = plugin.metadata.pluginId;
     const incoming: AppRoute[] = [];
@@ -313,6 +349,7 @@ class PluginRegistry {
     }
 
     const routes = this.validateRoutes(plugin);
+    this.validateSettings(plugin);
 
     console.log(`🔌 Registering frontend plugin: ${pluginId}`);
     this.plugins.push(plugin);
@@ -447,6 +484,26 @@ class PluginRegistry {
   }
 
   /**
+   * Every settings page and contributed section registered through
+   * `FrontendPlugin.settings`, memoized per registry version (a stable
+   * snapshot for `useSyncExternalStore`).
+   */
+  getSettings(): RegisteredSettings {
+    if (this.settingsMemo?.version !== this.version) {
+      this.settingsMemo = {
+        version: this.version,
+        value: {
+          pages: this.plugins.flatMap((plugin) => plugin.settings?.pages ?? []),
+          sections: this.plugins.flatMap(
+            (plugin) => plugin.settings?.sections ?? [],
+          ),
+        },
+      };
+    }
+    return this.settingsMemo.value;
+  }
+
+  /**
    * Resolve a route by its ID to get the full (mounted) path.
    *
    * @param routeId - Route ID in format "{pluginId}.{routeName}"
@@ -501,3 +558,8 @@ class PluginRegistry {
 }
 
 export const pluginRegistry = new PluginRegistry();
+
+setSettingsRegistrySource({
+  subscribe: (listener) => pluginRegistry.subscribe(listener),
+  getSettings: () => pluginRegistry.getSettings(),
+});

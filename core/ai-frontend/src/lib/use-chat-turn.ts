@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useApi, fetchApiRef } from "@checkstack/frontend-api";
-import { pluginMetadata } from "@checkstack/ai-common";
+import { pluginMetadata, type ChatPageContext } from "@checkstack/ai-common";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   appendUserMessage,
@@ -120,15 +120,25 @@ export function useChatTurn({
       model,
       text,
       skillId,
+      pageContext,
     }: {
       conversationId: string;
       connectionId: string;
       model?: string;
       text: string;
       skillId?: string;
+      /** The page the operator is looking at (Assistant panel only). */
+      pageContext?: ChatPageContext;
     }) =>
       runStream({
-        body: { conversationId, connectionId, model, message: text, skillId },
+        body: {
+          conversationId,
+          connectionId,
+          model,
+          message: text,
+          skillId,
+          pageContext,
+        },
         userText: text,
       }),
     [runStream],

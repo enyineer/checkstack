@@ -277,11 +277,11 @@ const SkillsContent: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setViewing(skill)}
-                    className="relative flex h-full w-full flex-col gap-3 overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] text-left shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl group-hover:shadow-primary/10"
+                    className="relative flex h-full w-full flex-col gap-3 overflow-hidden rounded-md border border-border bg-surface p-4 text-left group-hover:border-border-strong"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded border border-border bg-surface-inset text-foreground">
                           <Lightbulb className="h-4 w-4" />
                         </span>
                         <span className="truncate text-base font-semibold leading-snug">
@@ -290,10 +290,10 @@ const SkillsContent: React.FC = () => {
                       </div>
                       <span
                         className={cn(
-                          "inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium",
+                          "inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-xs font-medium",
                           builtin
-                            ? "bg-surface-inset text-muted-foreground"
-                            : "bg-primary/10 text-primary",
+                            ? "border-border bg-surface-inset text-muted-foreground"
+                            : "border-border bg-surface text-foreground",
                         )}
                       >
                         {builtin ? "Builtin" : "User"}
@@ -306,7 +306,7 @@ const SkillsContent: React.FC = () => {
                       {skill.targets.map((t) => (
                         <span
                           key={t}
-                          className="inline-flex items-center rounded-full bg-surface-inset px-2 py-0.5 text-xs text-muted-foreground"
+                          className="inline-flex items-center rounded bg-surface-inset px-2 py-0.5 text-xs text-muted-foreground"
                         >
                           {t === "chat" ? "Chat" : "Analyze"}
                         </span>

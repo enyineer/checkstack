@@ -15,7 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import {
-  PageLayout,
+  SettingsPageLayout,
   cn,
   Button,
   Dialog,
@@ -326,41 +326,40 @@ export const ProviderConnectionsPage = () => {
 
   if (!providerId) {
     return (
-      <PageLayout title="Error" icon={Settings2}>
+      <SettingsPageLayout title="Error">
         Missing provider ID
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
   if (!loading && !provider) {
     return (
-      <PageLayout title="Provider Not Found" icon={Settings2}>
+      <SettingsPageLayout title="Provider Not Found">
         <EmptyState
           icon={<Settings2 className="h-12 w-12" />}
           title="Provider not found"
           description={`No provider found with ID: ${providerId}`}
         />
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
   if (!loading && !provider?.hasConnectionSchema) {
     return (
-      <PageLayout title={provider?.displayName ?? "Provider"} icon={Settings2}>
+      <SettingsPageLayout title={provider?.displayName ?? "Provider"}>
         <EmptyState
           icon={<Settings2 className="h-12 w-12" />}
           title="No connection management"
           description="This provider does not support site-wide connections"
         />
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
   return (
-    <PageLayout
+    <SettingsPageLayout
       title={`${provider?.displayName ?? "Provider"} Connections`}
-      subtitle="Manage site-wide connections for this integration provider"
-      icon={Settings2}
+      description="Manage site-wide connections for this integration provider"
       loading={loading}
       actions={
         <div className="flex items-center gap-2">
@@ -551,7 +550,7 @@ export const ProviderConnectionsPage = () => {
         variant="danger"
         onConfirm={() => void handleDelete()}
       />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 

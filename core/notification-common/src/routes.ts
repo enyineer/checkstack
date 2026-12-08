@@ -24,29 +24,71 @@ export const notificationRoutes = mergeRoutes(
   createRoutes(
     "notification",
     {
+      /** Settings > Personal > Notifications (channels, subscriptions). */
       settings: {
         path: "/notifications",
         ia: {
           parent: IaNodes.settingsPersonal,
           label: "Notifications",
           order: 1,
-          keywords: ["channels", "delivery", "email", "retention"],
+          keywords: ["channels", "delivery", "email", "subscriptions"],
+          sections: [
+            { id: "channels", label: "Your channels" },
+            { id: "subscriptions", label: "Subscriptions" },
+          ],
         },
         legacy: ["/notification/settings"],
+      },
+      settingsSection: {
+        path: "/notifications/:section",
+        ia: {
+          parent: IaNodes.settingsPersonal,
+          label: "Notifications",
+          listed: false,
+        },
       },
       subscriptions: {
         path: "/notifications/subscriptions",
         ia: {
           parent: IaNodes.settingsPersonal,
           label: "Notification subscriptions",
-          order: 2,
+          listed: false,
           keywords: ["subscribe", "follow"],
         },
         legacy: ["/notification/subscriptions"],
       },
+      /**
+       * Settings > Organization > Notification routing (delivery channels,
+       * retention, delivery attempts).
+       */
+      routing: {
+        path: "/notification-routing",
+        ia: {
+          parent: IaNodes.settingsOrganization,
+          label: "Notification routing",
+          order: 2,
+          keywords: ["delivery channels", "retention", "smtp", "slack"],
+          sections: [
+            { id: "channels", label: "Delivery channels" },
+            { id: "retention", label: "Retention" },
+            { id: "attempts", label: "Delivery attempts" },
+          ],
+        },
+      },
+      routingSection: {
+        path: "/notification-routing/:section",
+        ia: {
+          parent: IaNodes.settingsOrganization,
+          label: "Notification routing",
+          listed: false,
+        },
+      },
       deliveryAttempts: {
         path: "/notification-routing/attempts",
-        ia: { parentRoute: "notification.settings", label: "Delivery attempts" },
+        ia: {
+          parentRoute: "notification.routing",
+          label: "Delivery attempts",
+        },
         legacy: ["/notification/delivery-attempts"],
       },
     },

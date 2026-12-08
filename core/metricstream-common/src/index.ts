@@ -7,6 +7,7 @@ export {
 
 // Routes
 export { metricstreamRoutes } from "./routes";
+export { metricstreamSettingsSection } from "./settings";
 
 // Plugin metadata
 export * from "./plugin-metadata";

@@ -108,7 +108,7 @@ Within one interval you should see the first run on the system detail page. Late
 
 ### 4. Invite the rest of the team
 
-Add other users from **Infrastructure -> Auth -> Users**. Or, if you configured SSO, let them log in through that path and assign them roles via the SSO group mapping covered in [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/).
+Add other users from **Settings -> Teams and access -> Users**. Or, if you configured SSO, let them log in through that path and assign them roles via the SSO group mapping covered in [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/).
 
 > [!TIP]
 > Hold off on creating teams until you have at least one or two real systems in the catalog. Team grants make more sense when there is something to grant access to.

@@ -21,7 +21,9 @@ import {
   logstreamAccessRules,
   logsDataSourceSpec,
   LOGSTREAM_IMPORTANT_EVENT,
+  logstreamSettingsSection,
 } from "@checkstack/logstream-common";
+import { registerSearchProvider } from "@checkstack/command-backend";
 import { createSetPatternMutedTool } from "./ai/set-pattern-muted-tool";
 import { buildLogstreamGuidance } from "./ai/guidance";
 import { eq, inArray } from "drizzle-orm";
@@ -142,6 +144,11 @@ export default createBackendPlugin({
         pushTokenVerifier,
         sourceLifecycle,
       }) => {
+        // Settings > Organization > Telemetry (palette, findSettings).
+        registerSearchProvider({
+          pluginMetadata,
+          settings: { sections: [logstreamSettingsSection] },
+        });
         // The runtime injects the plugin's schema-scoped db typed as
         // `SafeDatabase<Record<string, unknown>>`; narrow it to this plugin's
         // schema. Established repo pattern (see e.g. announcement-backend).

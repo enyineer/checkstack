@@ -6,6 +6,7 @@ import {
   announcementAccessRules,
   announcementAccess,
   announcementRoutes,
+  announcementSettingsPage,
 } from "@checkstack/announcement-common";
 import { resolveRoute } from "@checkstack/common";
 import { eq } from "drizzle-orm";
@@ -68,6 +69,7 @@ export default createBackendPlugin({
         // Register commands in the command palette
         registerSearchProvider({
           pluginMetadata,
+          settings: { pages: [announcementSettingsPage] },
           commands: [
             {
               id: "create",

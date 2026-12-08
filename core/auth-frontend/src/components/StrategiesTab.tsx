@@ -1,17 +1,11 @@
 import React, { useState } from "react";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
   Button,
-  LoadingSpinner,
   Alert,
   AlertIcon,
   AlertContent,
   AlertTitle,
   AlertDescription,
-  DynamicForm,
   useToast,
   toastError,
   usePerformance,
@@ -26,14 +20,12 @@ import { AuthStrategyCard } from "./AuthStrategyCard";
 export interface StrategiesTabProps {
   strategies: AuthStrategy[];
   canManageStrategies: boolean;
-  canManageRegistration: boolean;
   onDataChange: () => Promise<void>;
 }
 
 export const StrategiesTab: React.FC<StrategiesTabProps> = ({
   strategies,
   canManageStrategies,
-  canManageRegistration,
   onDataChange,
 }) => {
   const authClient = usePluginClient(AuthApi);
@@ -45,12 +37,6 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
   const [strategyConfigs, setStrategyConfigs] = useState<
     Record<string, Record<string, unknown>>
   >({});
-
-  // Registration state
-  const [registrationSettings, setRegistrationSettings] = useState<{
-    allowRegistration: boolean;
-  }>({ allowRegistration: true });
-  const [registrationValid, setRegistrationValid] = useState(true);
 
   // Seed the editable per-strategy configs once per set of strategies. Keying
   // on the strategy-id list re-seeds when a strategy is added/removed but
@@ -68,30 +54,6 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
     },
   );
 
-  // Query: Registration schema (admin only)
-  const { data: registrationSchema, isLoading: schemaLoading } =
-    authClient.getRegistrationSchema.useQuery(
-      {},
-      { enabled: canManageRegistration }
-    );
-
-  // Query: Registration status (admin only)
-  const { data: registrationStatus, isLoading: statusLoading } =
-    authClient.getRegistrationStatus.useQuery(
-      {},
-      { enabled: canManageRegistration }
-    );
-
-  // Seed the editable registration form once per load - a background
-  // refetch of the same (singleton) settings must not overwrite in-progress edits.
-  useInitOnceForKey(
-    registrationStatus,
-    registrationStatus ? "registration-loaded" : null,
-    setRegistrationSettings,
-  );
-
-  const loadingRegistration = schemaLoading || statusLoading;
-
   // Mutations
   const updateStrategyMutation = authClient.updateStrategy.useMutation({
     onSuccess: () => {
@@ -100,15 +62,6 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
     },
     onError: (error) => {
       toastError(toast, "Failed to update strategy", error);
-    },
-  });
-
-  const setRegistrationMutation = authClient.setRegistrationStatus.useMutation({
-    onSuccess: () => {
-      toast.success("Registration settings saved");
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to save settings", error);
     },
   });
 
@@ -151,10 +104,6 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
     );
   };
 
-  const handleSaveRegistration = () => {
-    setRegistrationMutation.mutate(registrationSettings);
-  };
-
   const handleReloadAuth = () => {
     setReloading(true);
     reloadAuthMutation.mutate({});
@@ -165,55 +114,9 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Platform Settings */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Platform Settings</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {canManageRegistration ? (
-            loadingRegistration ? (
-              <div className="flex justify-center py-4">
-                <LoadingSpinner />
-              </div>
-            ) : registrationSchema ? (
-              <div className="space-y-4">
-                <DynamicForm
-                  schema={registrationSchema as Record<string, unknown>}
-                  value={registrationSettings}
-                  onChange={(value) =>
-                    setRegistrationSettings(
-                      value as { allowRegistration: boolean }
-                    )
-                  }
-                  onValidChange={setRegistrationValid}
-                />
-                <Button
-                  onClick={handleSaveRegistration}
-                  disabled={
-                    setRegistrationMutation.isPending || !registrationValid
-                  }
-                >
-                  {setRegistrationMutation.isPending
-                    ? "Saving..."
-                    : "Save Settings"}
-                </Button>
-              </div>
-            ) : (
-              <p className="text-muted-foreground">
-                Failed to load registration settings
-              </p>
-            )
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              You don't have access to manage registration settings.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
       <div className="flex justify-end">
         <Button
+          variant="outline"
           onClick={handleReloadAuth}
           disabled={!canManageStrategies || reloading}
           className="gap-2"
@@ -221,7 +124,7 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
           <RefreshCw
             className={`h-4 w-4 ${reloading && !isLowPower ? "animate-spin" : ""}`}
           />
-          {reloading ? "Reloading..." : "Reload Authentication"}
+          {reloading ? "Reloading..." : "Reload sign-in"}
         </Button>
       </div>
 
@@ -240,15 +143,14 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
         </Alert>
       )}
 
-      <Alert className="mt-6">
+      <Alert>
         <AlertIcon>
           <Shield className="h-4 w-4" />
         </AlertIcon>
         <AlertContent>
           <AlertDescription>
-            Changes to authentication strategies require clicking the "Reload
-            Authentication" button to take effect. This reloads the auth system
-            without requiring a full restart.
+            Changes to sign-in strategies take effect after you select "Reload
+            sign-in". This reloads authentication without a restart.
           </AlertDescription>
         </AlertContent>
       </Alert>

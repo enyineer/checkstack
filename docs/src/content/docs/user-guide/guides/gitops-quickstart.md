@@ -31,13 +31,14 @@ Copy the token. You will paste it into Checkstack in step 4.
 
 ## 3. Open the GitOps page in Checkstack
 
-Sign in as a user with the `gitops.providers.manage` access rule (included in the administrator role). From the user menu, open **GitOps**.
+Sign in as a user with the `gitops.providers.manage` access rule (included in the administrator role). Open **Settings > Organization > GitOps** (`/settings/gitops`).
 
-The page has three tabs:
+The page has two tabs:
 
 - **Providers** - Git repositories Checkstack syncs from.
-- **Secrets** - opaque values referenced by `${{ secrets.NAME }}` in your YAML.
-- **Sync Status** - per-entity reconcile log and any errors.
+- **Sync status** - per-entity reconcile log and any errors.
+
+The opaque values referenced by `${{ secrets.NAME }}` in your YAML live on **Settings > Organization > Secrets**.
 
 Stay on the **Providers** tab.
 
@@ -94,7 +95,7 @@ git push origin main
 
 ## 7. Watch the reconcile log
 
-Back in Checkstack, open the **Sync Status** tab on the GitOps page. Wait for the next sync cycle (up to the sync interval you configured in step 4) - or click **Sync now** on the provider row to force one.
+Back in Checkstack, open the **Sync status** tab on the GitOps page. Wait for the next sync cycle (up to the sync interval you configured in step 4) - or click **Sync now** on the provider row to force one.
 
 After the sync, the log shows a new entry for `payments-api`:
 
@@ -122,7 +123,7 @@ Commit and push. After the next sync, the system's description is updated. The c
 
 For sensitive values (database passwords, satellite tokens that you mint locally, integration credentials), use the `${{ secrets.NAME }}` template:
 
-1. Open the **Secrets** tab on the GitOps page and click **Add Secret**.
+1. Open **Settings > Organization > Secrets** and click **Add secret**.
 2. Fill in:
    - **Name** - for example `payment-db-password`.
    - **Value** - the actual secret. Stored encrypted at rest.

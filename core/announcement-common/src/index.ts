@@ -31,3 +31,4 @@ export {
   type AnnouncementsWidgetDto,
 } from "./widget";
 export * from "./status-kind";
+export { announcementSettingsPage } from "./settings";

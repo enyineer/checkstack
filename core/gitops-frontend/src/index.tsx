@@ -3,8 +3,14 @@ import {
   gitopsRoutes,
   pluginMetadata,
   gitopsAccess,
+  gitopsKindRegistrySection,
+  gitopsLegacyRedirects,
+  gitopsSettingsPage,
 } from "@checkstack/gitops-common";
-import { GitBranch, Blocks } from "lucide-react";
+import { GitBranch } from "lucide-react";
+
+const loadGitOpsPage = () =>
+  import("./pages/GitOpsPage").then((m) => ({ default: m.GitOpsPage }));
 
 export const gitopsPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
@@ -12,24 +18,35 @@ export const gitopsPlugin = createFrontendPlugin({
   routes: [
     {
       route: gitopsRoutes.routes.home,
-      load: () => import("./pages/GitOpsPage").then((m) => ({ default: m.GitOpsPage })),
+      load: loadGitOpsPage,
       accessRule: gitopsAccess.provider.read,
       nav: {
         icon: GitBranch,
       },
     },
     {
+      route: gitopsRoutes.routes.section,
+      load: loadGitOpsPage,
+      accessRule: gitopsAccess.provider.read,
+    },
+    {
+      // Settings > Developer tools > Kind registry (a section of the api-docs
+      // plugin's page that owns its own route).
       route: gitopsRoutes.routes.kinds,
       load: () =>
         import("./pages/KindRegistryPage").then((m) => ({
           default: m.KindRegistryPage,
         })),
       accessRule: gitopsAccess.kinds.read,
-      nav: {
-        icon: Blocks,
-      },
     },
   ],
+  // `/gitops/<tab>` -> the matching section; the old Secrets tab -> Settings >
+  // Secrets filtered to GitOps usage.
+  redirects: [...gitopsLegacyRedirects],
+  settings: {
+    pages: [{ descriptor: gitopsSettingsPage, sectionLayout: "tabs" }],
+    sections: [{ contribution: gitopsKindRegistrySection }],
+  },
   extensions: [],
 });
 

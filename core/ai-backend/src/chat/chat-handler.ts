@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { AuthService } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
+import { ChatPageContextSchema } from "@checkstack/ai-common";
 import type { ChatService } from "./chat-service";
 import { forwardableAuthHeadersFrom } from "@checkstack/backend-api";
 
@@ -14,6 +15,8 @@ const ChatTurnBodySchema = z.object({
   timeZone: z.string().optional(),
   /** Optional active skill (reusable prompt) for this turn. */
   skillId: z.string().optional(),
+  /** What the operator is looking at (sent by the Assistant panel). */
+  pageContext: ChatPageContextSchema.optional(),
 });
 
 /**
@@ -109,6 +112,7 @@ export function createChatRequestHandler({
         userText: body.message,
         timeZone: body.timeZone,
         skillId: body.skillId,
+        pageContext: body.pageContext,
       });
     } catch (error) {
       return Response.json(

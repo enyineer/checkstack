@@ -3,35 +3,6 @@ import type { BackendConfigDto } from "@checkstack/secrets-common";
 /** The colorblind-safe status triad used across the secrets UI. */
 export type StatusTone = "ok" | "warn" | "down" | "unknown";
 
-/** Minimal shape of a secret needed to summarize inventory health. */
-export interface SecretInventoryItem {
-  hasValue: boolean;
-}
-
-export interface SecretInventory {
-  total: number;
-  withValue: number;
-  missingValue: number;
-}
-
-/**
- * Derive the secrets inventory breakdown purely from the loaded list. No query,
- * no mutation - this is presentation-only state for the hero summary strip.
- */
-export const summarizeSecrets = (
-  secrets: readonly SecretInventoryItem[],
-): SecretInventory => {
-  let withValue = 0;
-  for (const secret of secrets) {
-    if (secret.hasValue) withValue += 1;
-  }
-  return {
-    total: secrets.length,
-    withValue,
-    missingValue: secrets.length - withValue,
-  };
-};
-
 /**
  * Classify the active-backend connection posture into the status triad so the
  * header can multi-encode it (hue + dot + label + left accent stripe).

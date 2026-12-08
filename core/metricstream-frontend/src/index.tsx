@@ -8,7 +8,6 @@ import {
   SystemSignalsSlot,
 } from "@checkstack/catalog-common";
 import { metricstreamSystemHubExtensions } from "./system-hub";
-import { Gauge } from "lucide-react";
 import {
   metricstreamRoutes,
   pluginMetadata,
@@ -17,6 +16,7 @@ import {
   METRICSTREAM_STRATEGY_ID,
   METRICSTREAM_ACTIVITY,
   METRICSTREAM_IMPORTANT_EVENT,
+  metricstreamSettingsSection,
 } from "@checkstack/metricstream-common";
 import { buildMetricstreamOptionsResolvers } from "./health-options-resolvers";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
@@ -95,6 +95,9 @@ export default createFrontendPlugin({
     // `metricstream.metric` data source for system dashboards (editor lazy).
     metricDashboardDataSource,
   ],
+  // Settings > Organization > Telemetry > streams: the list route above is
+  // the section's own page, so the contribution has no `load`.
+  settings: { sections: [{ contribution: metricstreamSettingsSection }] },
   routes: [
     {
       route: metricstreamRoutes.routes.home,
@@ -111,10 +114,6 @@ export default createFrontendPlugin({
       accessRule: metricstreamAccess.read,
       manageCapability: {
         objectType: metricstreamResourceTypes.stream,
-      },
-      nav: {
-        icon: Gauge,
-        accessRule: metricstreamAccess.read,
       },
     },
     {

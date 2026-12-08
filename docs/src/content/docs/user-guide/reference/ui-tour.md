@@ -18,14 +18,25 @@ The sidebar groups pages by what you are doing:
 | **Monitors** | Health checks, SLOs | `/health-checks`, `/slos` |
 | **Incidents** | Incidents, Maintenance, Status pages | `/incidents`, `/maintenance`, `/status-pages` |
 | **Explore** | Dashboards | `/dashboards` |
-| **Automations** | Automations, Assistant, Assistant memory, Assistant skills | `/automations`, `/assistant` |
-| **Settings: Personal** | Profile, Notifications, Notification subscriptions | `/settings/profile`, `/settings/notifications` |
-| **Settings: Organization** | Users and access, Teams, Announcements, Secrets, Integrations, GitOps, Telemetry sources, Log / Metric / Trace streams | `/settings/...`, `/signals/...` |
-| **Settings: Platform** | Queue and cache, Plugins, Satellites, Script packages, Script sandbox, Kind registry, API and developer tools | `/settings/...` |
+| **Automations** | Automations (tabs: Automations, Runs, Templates, Playground), Assistant memory, Assistant skills | `/automations`, `/automations/runs`, `/automations/templates`, `/automations/playground`, `/automations/assistant/memory`, `/automations/assistant/skills` |
+| **Settings: Personal** | Profile, API tokens, Notifications, Appearance | `/settings/profile`, `/settings/api-tokens`, `/settings/notifications`, `/settings/appearance` |
+| **Settings: Organization** | Teams and access, Sign-in, Announcements, Secrets, Integrations, GitOps, Notification routing, Telemetry (sources and log, metric and trace streams) | `/settings/...` |
+| **Settings: Platform** | Plugins, Satellites, Script packages, Queue and cache, Developer tools, About | `/settings/...` |
 
-**Settings: Platform** starts collapsed; click a section heading to expand or collapse it, and Checkstack remembers your choice in this browser. Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The section holding the page you are on opens automatically. The **Docs** link at the bottom opens this user guide in a new tab, and the search box (`Cmd/Ctrl+K`) jumps to any page or command.
+**Settings: Platform** starts collapsed; click a section heading to expand or collapse it, and Checkstack remembers your choice in this browser. Every settings page also shows a settings navigation with a search box that lists each settings page you can open (see [Settings pages](/checkstack/user-guide/reference/settings/)). Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The section holding the page you are on opens automatically. The **Docs** link at the bottom opens this user guide in a new tab, and the search box (`Cmd/Ctrl+K`) jumps to any page or command.
 
 Each feature has a single entry and a single page. **Incidents**, **Maintenance** and **SLOs** list everything you may read and add the management controls (create, edit, resolve, bulk actions) when you are allowed to manage them.
+
+## Automations
+
+The Automations page has four tabs, each with its own address:
+
+- **Automations** lists every automation you can see, grouped, with its last run and an enable switch.
+- **Runs** lists every automation's runs, newest first, with a status filter. It needs the global automation read permission; if your access comes from a team, open an automation and use its **Runs** instead.
+- **Templates** starts a new automation, blank or from a ready-made template. **New automation** opens it. You see it when you may create automations.
+- **Playground** evaluates a template or condition against sample JSON.
+
+**Assistant memory** and **Assistant skills** sit under Automations too. The assistant itself is not a sidebar entry: open it from the top bar (`Ctrl+J` / `Cmd+J`) beside any page, or use **Open full view** in the panel to continue at `/assistant`.
 
 ## Status pages
 

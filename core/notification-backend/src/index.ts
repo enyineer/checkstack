@@ -10,6 +10,8 @@ import {
   notificationRoutes,
   pluginMetadata,
   notificationContract,
+  notificationRoutingSettingsPage,
+  notificationsSettingsPage,
 } from "@checkstack/notification-common";
 import {
   resolveRoute,
@@ -251,16 +253,18 @@ export default createBackendPlugin({
         });
         rpc.registerHttpHandler(oauthHandler, "/oauth");
 
-        // Register the "Notification Settings" navigation command in the command
-        // palette so the sidebar destination is reachable from Cmd+K. The nav
-        // entry is gated only on being authenticated (no access rule), so the
-        // command carries no `requiredAccessRules` to match.
+        // Settings > Notifications and Settings > Notification routing
+        // (palette results + command.findSettings, gated by the descriptors),
+        // plus the "Notification settings" navigation command.
         registerSearchProvider({
           pluginMetadata,
+          settings: {
+            pages: [notificationsSettingsPage, notificationRoutingSettingsPage],
+          },
           commands: [
             {
               id: "settings",
-              title: "Notification Settings",
+              title: "Notification settings",
               subtitle: "Manage notification channels and subscriptions",
               iconName: "Bell",
               route: resolveRoute(notificationRoutes.routes.settings),

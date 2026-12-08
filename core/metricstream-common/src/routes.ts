@@ -1,27 +1,37 @@
-import { createRoutes, IaNodes } from "@checkstack/common";
+import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
 
 /**
- * Route definitions for the metricstream plugin. Stream management lives in
- * Settings > Organization (telemetry); the URL sits under `/signals/metrics`.
+ * Route definitions for the metricstream plugin. The stream LIST is a section of
+ * Settings > Organization > Telemetry (`/settings/telemetry/metric-streams`,
+ * contributed to the telemetry page); a stream's detail page stays under
+ * `/signals/metrics/streams/:streamId`.
  */
-export const metricstreamRoutes = createRoutes(
-  "metricstream",
-  {
-    home: {
-      path: "/metrics/streams",
-      ia: {
-        parent: IaNodes.settingsOrganization,
-        label: "Metric streams",
-        order: 8,
-        keywords: ["telemetry", "metrics", "streams"],
+export const metricstreamRoutes = mergeRoutes(
+  createRoutes(
+    "metricstream",
+    {
+      home: {
+        path: "/telemetry/metric-streams",
+        ia: {
+          parent: IaNodes.settingsOrganization,
+          label: "Metric streams",
+          listed: false,
+          keywords: ["telemetry", "metrics", "streams"],
+        },
+        legacy: ["/metricstream", "/signals/metrics/streams"],
       },
-      legacy: ["/metricstream"],
     },
-    detail: {
-      path: "/metrics/streams/:streamId",
-      ia: { parentRoute: "metricstream.home", label: "Metric stream" },
-      legacy: ["/metricstream/:streamId"],
+    { mount: "/settings" },
+  ),
+  createRoutes(
+    "metricstream",
+    {
+      detail: {
+        path: "/metrics/streams/:streamId",
+        ia: { parentRoute: "metricstream.home", label: "Metric stream" },
+        legacy: ["/metricstream/:streamId"],
+      },
     },
-  },
-  { mount: "/signals" },
+    { mount: "/signals" },
+  ),
 );

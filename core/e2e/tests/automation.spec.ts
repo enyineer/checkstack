@@ -35,7 +35,7 @@ async function createServiceAccount({
   page: import("@playwright/test").Page;
   name: string;
 }): Promise<void> {
-  await page.goto("/settings/access?tab=applications");
+  await page.goto("/settings/access/applications");
   await expect(
     page.getByRole("heading", { name: "External Applications" }),
   ).toBeVisible({ timeout: 20_000 });
@@ -331,5 +331,23 @@ test.describe("automations", () => {
     await expect(page.getByText(AUTOMATION_NAME)).toHaveCount(0, {
       timeout: 15_000,
     });
+  });
+});
+
+test.describe("Automations page tabs", () => {
+  test("each tab opens at its own URL", async ({ page }) => {
+    for (const [path, tab] of [
+      ["/automations/runs", "Runs"],
+      ["/automations/templates", "Templates"],
+      ["/automations/playground", "Playground"],
+    ] as const) {
+      await page.goto(path);
+      await expect(
+        page.getByRole("tab", { name: tab, selected: true }),
+      ).toBeVisible({ timeout: 20_000 });
+      await expect(
+        page.getByRole("heading", { name: "Route not found" }),
+      ).toHaveCount(0);
+    }
   });
 });

@@ -2,7 +2,12 @@ import {
   createBackendPlugin,
   coreServices,
 } from "@checkstack/backend-api";
-import { pluginMetadata, themeContract } from "@checkstack/theme-common";
+import {
+  appearanceSettingsPage,
+  pluginMetadata,
+  themeContract,
+} from "@checkstack/theme-common";
+import { registerSearchProvider } from "@checkstack/command-backend";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createThemeRouter } from "./router";
@@ -24,6 +29,11 @@ export default createBackendPlugin({
         // Create and register the theme router
         const router = createThemeRouter(database);
         rpc.registerRouter(router, themeContract);
+        // Settings > Personal > Appearance: palette + command.findSettings.
+        registerSearchProvider({
+          pluginMetadata,
+          settings: { pages: [appearanceSettingsPage] },
+        });
       },
       afterPluginsReady: async ({ database, logger, onHook }) => {
         const db = database;

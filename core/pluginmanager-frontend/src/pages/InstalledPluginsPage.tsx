@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router";
 import { Puzzle, Trash2, Plus, History } from "lucide-react";
 import {
-  PageLayout,
+  SettingsPageLayout,
   Button,
   EmptyState,
   ListEmptyState,
@@ -107,15 +107,14 @@ const InstalledPluginsPageContent: React.FC = () => {
 
   if (view.loading || isLoading) {
     return (
-      <PageLayout
+      <SettingsPageLayout
         title="Plugins"
-        icon={Puzzle}
         actions={headerActions}
         loading
         allowed={view.allowed}
       >
         <div />
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
@@ -191,9 +190,8 @@ const InstalledPluginsPageContent: React.FC = () => {
   ];
 
   return (
-    <PageLayout
+    <SettingsPageLayout
       title="Plugins"
-      icon={Puzzle}
       actions={headerActions}
       allowed={view.allowed}
     >
@@ -315,7 +313,7 @@ const InstalledPluginsPageContent: React.FC = () => {
           )
         }
       />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 

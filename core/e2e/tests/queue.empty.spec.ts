@@ -12,20 +12,19 @@ import {
  */
 const infraTab = (page: Page, name: string): Locator =>
   page
-    .getByRole("navigation", { name: "Infrastructure settings" })
-    .getByRole("button", { name, exact: true });
+    .getByRole("tablist", { name: "Tabs" })
+    .first()
+    .getByRole("tab", { name, exact: true });
 
 /**
  * Queue admin area E2E.
  *
- * The queue has NO route of its own: `core/queue-frontend` contributes a
- * "Queue" tab into the `InfrastructureTabsSlot`, so the admin surface lives
- * inside the Infrastructure Settings shell at `/settings/queue-and-cache`
- * (verified: `infrastructureRoutes.routes.config` is mounted under `/settings`
- * at `/settings/queue-and-cache`; the old infrastructure config URL redirects). Queue is the
- * lowest-order tab (order 10), so it is the default active tab.
+ * `core/queue-frontend` owns Settings > Queue and cache
+ * (`/settings/queue-and-cache`, `queueRoutes.routes.settings`; the old
+ * infrastructure URL redirects). Queue is the first section, so it is the
+ * default active tab.
  *
- * The tab stacks two sub-sections (see `QueueInfrastructureTab`):
+ * The section stacks two parts (see `QueueAndCachePage`):
  *  - `QueueRuntimePanel`: an observability view — instance-scope banner,
  *    aggregated count tiles, and a job-state sub-tab table.
  *  - `QueueConfigTab`: provider selection + tuning guidance.
@@ -58,7 +57,7 @@ test.describe("Queue admin area", () => {
 
     // The shell mounted (PageHeader renders the title as a heading).
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Queue is the default active tab, but click it explicitly so this test
@@ -88,7 +87,7 @@ test.describe("Queue admin area", () => {
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await infraTab(page, "Queue").click();
     await expect(
@@ -114,7 +113,7 @@ test.describe("Queue admin area", () => {
   test("the job-state sub-tabs render their listings", async ({ page }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await infraTab(page, "Queue").click();
     await expect(
@@ -154,7 +153,7 @@ test.describe("Queue admin area", () => {
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await infraTab(page, "Queue").click();
 

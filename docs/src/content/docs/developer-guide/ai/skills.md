@@ -41,7 +41,7 @@ skills.registerSkill(
 
 ## User skills + access
 
-Operators manage global skills on the **AI skills** settings page. Three access rules gate the surface (all default-on, admin-revocable):
+Operators manage global skills on the **Assistant skills** page (**Automations > Assistant skills**, `/automations/assistant/skills`). Three access rules gate the surface (all default-on, admin-revocable):
 
 - `ai.skill.read` - list and use skills (the pickers + the settings page).
 - `ai.skill-create.manage` - publish a new global skill (a dedicated create permission, so an admin can stop new-skill creation without affecting use or editing).

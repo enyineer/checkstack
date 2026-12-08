@@ -1,27 +1,37 @@
-import { createRoutes, IaNodes } from "@checkstack/common";
+import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
 
 /**
- * Route definitions for the logstream plugin. Stream management lives in
- * Settings > Organization (telemetry); the URL sits under `/signals/logs`.
+ * Route definitions for the logstream plugin. The stream LIST is a section of
+ * Settings > Organization > Telemetry (`/settings/telemetry/log-streams`,
+ * contributed to the telemetry page); a stream's detail page stays under
+ * `/signals/logs/streams/:streamId`.
  */
-export const logstreamRoutes = createRoutes(
-  "logstream",
-  {
-    home: {
-      path: "/logs/streams",
-      ia: {
-        parent: IaNodes.settingsOrganization,
-        label: "Log streams",
-        order: 7,
-        keywords: ["telemetry", "logs", "streams"],
+export const logstreamRoutes = mergeRoutes(
+  createRoutes(
+    "logstream",
+    {
+      home: {
+        path: "/telemetry/log-streams",
+        ia: {
+          parent: IaNodes.settingsOrganization,
+          label: "Log streams",
+          listed: false,
+          keywords: ["telemetry", "logs", "streams"],
+        },
+        legacy: ["/logstream", "/signals/logs/streams"],
       },
-      legacy: ["/logstream"],
     },
-    detail: {
-      path: "/logs/streams/:streamId",
-      ia: { parentRoute: "logstream.home", label: "Log stream" },
-      legacy: ["/logstream/:streamId"],
+    { mount: "/settings" },
+  ),
+  createRoutes(
+    "logstream",
+    {
+      detail: {
+        path: "/logs/streams/:streamId",
+        ia: { parentRoute: "logstream.home", label: "Log stream" },
+        legacy: ["/logstream/:streamId"],
+      },
     },
-  },
-  { mount: "/signals" },
+    { mount: "/signals" },
+  ),
 );

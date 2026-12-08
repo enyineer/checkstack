@@ -16,21 +16,30 @@ import { aboutRoutes } from "../core/about-common/src/routes.ts";
 import { aiRoutes } from "../core/ai-common/src/routes.ts";
 import { announcementRoutes } from "../core/announcement-common/src/routes.ts";
 import { apiDocsRoutes } from "../core/api-docs-common/src/routes.ts";
-import { authRoutes } from "../core/auth-common/src/routes.ts";
+import {
+  authLegacyRedirects,
+  authRoutes,
+} from "../core/auth-common/src/routes.ts";
 import { automationRoutes } from "../core/automation-common/src/routes.ts";
 import { catalogRoutes } from "../core/catalog-common/src/routes.ts";
 import { dashboardsRoutes } from "../core/dashboards-common/src/routes.ts";
 import { dependencyRoutes } from "../core/dependency-common/src/routes.ts";
-import { gitopsRoutes } from "../core/gitops-common/src/routes.ts";
+import {
+  gitopsLegacyRedirects,
+  gitopsRoutes,
+} from "../core/gitops-common/src/routes.ts";
 import { healthcheckRoutes } from "../core/healthcheck-common/src/routes.ts";
 import { incidentRoutes } from "../core/incident-common/src/routes.ts";
-import { infrastructureRoutes } from "../core/infrastructure-common/src/routes.ts";
 import { integrationRoutes } from "../core/integration-common/src/routes.ts";
 import { logstreamRoutes } from "../core/logstream-common/src/routes.ts";
 import { maintenanceRoutes } from "../core/maintenance-common/src/routes.ts";
 import { metricstreamRoutes } from "../core/metricstream-common/src/routes.ts";
 import { notificationRoutes } from "../core/notification-common/src/routes.ts";
 import { pluginManagerRoutes } from "../core/pluginmanager-common/src/routes.ts";
+import {
+  queueLegacyRedirects,
+  queueRoutes,
+} from "../core/queue-common/src/routes.ts";
 import { satelliteRoutes } from "../core/satellite-common/src/routes.ts";
 import { scriptPackagesRoutes } from "../core/script-packages-common/src/routes.ts";
 import { secretsRoutes } from "../core/secrets-common/src/routes.ts";
@@ -55,13 +64,13 @@ const ALL: PluginRoutes[] = [
   gitopsRoutes,
   healthcheckRoutes,
   incidentRoutes,
-  infrastructureRoutes,
   integrationRoutes,
   logstreamRoutes,
   maintenanceRoutes,
   metricstreamRoutes,
   notificationRoutes,
   pluginManagerRoutes,
+  queueRoutes,
   satelliteRoutes,
   scriptPackagesRoutes,
   secretsRoutes,
@@ -82,6 +91,15 @@ const rules = buildRedirectRules({
     path: route.fullPath,
     legacy: route.legacy,
   })),
+  // Query-aware function redirects the frontend plugins register.
+  pluginRedirects: [
+    ...authLegacyRedirects.map((redirect) => ({ pluginId: "auth", redirect })),
+    ...queueLegacyRedirects.map((redirect) => ({ pluginId: "queue", redirect })),
+    ...gitopsLegacyRedirects.map((redirect) => ({
+      pluginId: "gitops",
+      redirect,
+    })),
+  ],
 });
 const canonicalPaths = routes.map((route) => route.fullPath);
 const matchable = routes.map((route) => ({ id: route.id, path: route.fullPath }));
@@ -105,16 +123,20 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/ai/skills", "/automations/assistant/skills"],
   ["/announcement/manage", "/settings/announcements"],
   ["/api-docs/", "/settings/developer"],
-  // Interim (P3): the auth settings page is split into access / sign-in later;
-  // until then the whole page moves and keeps its `?tab=`.
+  // The auth settings page split into Teams and access and Sign-in; `?tab=`
+  // picks the page and section (function redirect, `authLegacyRedirects`).
   ["/auth/settings", "/settings/access"],
-  ["/auth/settings?tab=roles", "/settings/access?tab=roles"],
-  ["/auth/settings?tab=strategies", "/settings/access?tab=strategies"],
+  ["/auth/settings?tab=roles", "/settings/access/roles"],
+  ["/auth/settings?tab=applications", "/settings/access/applications"],
+  ["/auth/settings?tab=strategies", "/settings/sign-in/strategies"],
+  ["/auth/settings?tab=mcp&x=1", "/settings/sign-in/mcp?x=1"],
   ["/auth/teams?team=t1", "/settings/access/teams?team=t1"],
   ["/auth/profile", "/settings/profile"],
   ["/auth/change-password", "/settings/profile/password"],
   ["/automation/", "/automations"],
-  ["/automation/new", "/automations/new"],
+  // The template picker became the Automations page's Templates tab (P5f).
+  ["/automation/new", "/automations/templates"],
+  ["/automations/new", "/automations/templates"],
   ["/automation/new/blank?template=x", "/automations/new/blank?template=x"],
   ["/automation/playground", "/automations/playground"],
   ["/automation/a1", "/automations/a1"],
@@ -129,10 +151,13 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/dependency/map", "/systems/map"],
   ["/dependency/system/s1", "/systems/s1"],
   ["/gitops/", "/settings/gitops"],
-  ["/gitops/providers", "/settings/gitops"],
-  ["/gitops/secrets", "/settings/gitops"],
-  ["/gitops/status", "/settings/gitops"],
-  ["/gitops/kinds", "/settings/kind-registry"],
+  // GitOps tabs became sections; GitOps secrets moved to Settings > Secrets
+  // and the kind registry to Settings > Developer tools.
+  ["/gitops/providers", "/settings/gitops/providers"],
+  ["/gitops/secrets", "/settings/secrets?usedBy=gitops"],
+  ["/gitops/status", "/settings/gitops/status"],
+  ["/gitops/kinds", "/settings/developer/kind-registry"],
+  ["/settings/kind-registry", "/settings/developer/kind-registry"],
   ["/healthcheck/config?action=create", "/health-checks?action=create"],
   [
     "/healthcheck/config/create?strategy=http&systemId=s1",
@@ -156,15 +181,23 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/maintenance/config?action=create", "/maintenance?action=create"],
   ["/incident/i1?from=s1", "/incidents/i1?from=s1"],
   ["/incident/system/s1/incidents", "/systems/s1/incidents"],
-  ["/infrastructure/config?tab=cache", "/settings/queue-and-cache?tab=cache"],
+  ["/infrastructure/config", "/settings/queue-and-cache"],
+  ["/infrastructure/config?tab=cache", "/settings/queue-and-cache/cache"],
+  [
+    "/infrastructure/config?tab=queue.infrastructure.tab",
+    "/settings/queue-and-cache/queue",
+  ],
   ["/integration/", "/settings/integrations"],
   ["/integration/connections/jira", "/settings/integrations/jira"],
-  ["/logstream/", "/signals/logs/streams"],
+  // D13: stream lists are Settings > Telemetry sections.
+  ["/logstream/", "/settings/telemetry/log-streams"],
+  ["/signals/logs/streams", "/settings/telemetry/log-streams"],
   ["/logstream/l1?tab=explore", "/signals/logs/streams/l1?tab=explore"],
   // Interim (P3): its own system sub-page until the Incidents tab gains a
   // maintenance filter.
   ["/maintenance/system/s1/history", "/systems/s1/maintenance"],
-  ["/metricstream/", "/signals/metrics/streams"],
+  ["/metricstream/", "/settings/telemetry/metric-streams"],
+  ["/signals/metrics/streams", "/settings/telemetry/metric-streams"],
   ["/metricstream/m1", "/signals/metrics/streams/m1"],
   ["/notification/", "/notifications"],
   ["/notification/settings", "/settings/notifications"],
@@ -185,8 +218,10 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/slo/o1", "/slos/o1"],
   ["/statuspage/", "/status-pages"],
   ["/statuspage/p1", "/status-pages/p1"],
-  ["/telemetry/sources", "/settings/telemetry-sources"],
-  ["/tracestream/", "/signals/traces/streams"],
+  ["/telemetry/sources", "/settings/telemetry"],
+  ["/settings/telemetry-sources", "/settings/telemetry"],
+  ["/tracestream/", "/settings/telemetry/trace-streams"],
+  ["/signals/traces/streams", "/settings/telemetry/trace-streams"],
   [
     "/tracestream/t1?tab=traces&trace=x&service=y",
     "/signals/traces/streams/t1?tab=traces&trace=x&service=y",

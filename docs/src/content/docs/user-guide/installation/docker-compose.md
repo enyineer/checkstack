@@ -194,7 +194,7 @@ Store the dump and your `.env` somewhere safe. You need both to restore: the dum
 
 The compose file ships with a commented `satellite:` block. To use it:
 
-1. Create a satellite record in the Checkstack UI (**Infrastructure -> Satellites -> Add satellite**). Copy the client ID and token shown after creation.
+1. Create a satellite record in the Checkstack UI (**Settings -> Satellites -> Add satellite**). Copy the client ID and token shown after creation.
 2. Add the values to your `.env`:
    ```env
    SATELLITE_CLIENT_ID=<uuid-from-ui>

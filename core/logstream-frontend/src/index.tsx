@@ -9,7 +9,6 @@ import {
   SystemSignalsSlot,
 } from "@checkstack/catalog-common";
 import { logstreamSystemHubExtensions } from "./system-hub";
-import { ScrollText } from "lucide-react";
 import {
   logstreamRoutes,
   pluginMetadata,
@@ -18,6 +17,7 @@ import {
   LOGSTREAM_STRATEGY_ID,
   LOGSTREAM_ACTIVITY,
   LOGSTREAM_IMPORTANT_EVENT,
+  logstreamSettingsSection,
 } from "@checkstack/logstream-common";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 import { buildLogstreamOptionsResolvers } from "./health-options-resolvers";
@@ -104,6 +104,9 @@ export default createFrontendPlugin({
     // volume and top-pattern volume. The query editor is lazy.
     logsDashboardDataSource,
   ],
+  // Settings > Organization > Telemetry > streams: the list route above is
+  // the section's own page, so the contribution has no `load`.
+  settings: { sections: [{ contribution: logstreamSettingsSection }] },
   routes: [
     {
       route: logstreamRoutes.routes.home,
@@ -120,10 +123,6 @@ export default createFrontendPlugin({
       accessRule: logstreamAccess.read,
       manageCapability: {
         objectType: logstreamResourceTypes.stream,
-      },
-      nav: {
-        icon: ScrollText,
-        accessRule: logstreamAccess.read,
       },
     },
     {

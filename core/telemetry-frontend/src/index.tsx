@@ -1,10 +1,14 @@
-import { createFrontendPlugin, createSlotExtension } from "@checkstack/frontend-api";
+import {
+  createFrontendPlugin,
+  createSlotExtension,
+} from "@checkstack/frontend-api";
 import { Cable, Radio } from "lucide-react";
 import {
   pluginMetadata,
   telemetryAccess,
   telemetryResourceTypes,
   telemetryRoutes,
+  telemetrySettingsPage,
   SourceConfigSlot,
   LOG_TO_METRIC_SOURCE_TYPE_ID,
   LOG_TO_TRACE_SOURCE_TYPE_ID,
@@ -28,6 +32,11 @@ import {
  * cache invalidation to the changed instance; list queries opt back into
  * whole-plugin refresh with `meta: { signalScope: "plugin" }`.
  */
+const loadSources = () =>
+  import("./pages/SourcesPage").then((m) => ({
+    default: m.SourcesPage,
+  }));
+
 const loadSignalsPage = () =>
   import("./pages/signals/SignalsPage").then((m) => ({
     default: m.SignalsPage,
@@ -35,15 +44,17 @@ const loadSignalsPage = () =>
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
+  settings: {
+    pages: [{ descriptor: telemetrySettingsPage, sectionLayout: "tabs" }],
+  },
   signals: [TELEMETRY_SOURCE_CHANGED],
   routes: [
     {
+      // Settings > Organization > Telemetry, Sources section. The stream
+      // sections are contributed by the stream plugins on their own routes.
       route: telemetryRoutes.routes.sources,
-      load: () =>
-        import("./pages/SourcesPage").then((m) => ({
-          default: m.SourcesPage,
-        })),
-      title: "Sources",
+      load: loadSources,
+      title: "Telemetry",
       accessRule: telemetryAccess.read,
       manageCapability: {
         objectType: telemetryResourceTypes.source,
@@ -66,6 +77,14 @@ export default createFrontendPlugin({
       route: telemetryRoutes.routes.signalsKind,
       load: loadSignalsPage,
       scope: { environment: true, time: true },
+    },
+    {
+      route: telemetryRoutes.routes.section,
+      load: loadSources,
+      accessRule: telemetryAccess.read,
+      manageCapability: {
+        objectType: telemetryResourceTypes.source,
+      },
     },
   ],
   // Bespoke config editors for the platform's built-in DERIVE source types. Each

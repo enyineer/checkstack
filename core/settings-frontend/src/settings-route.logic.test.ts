@@ -1,0 +1,239 @@
+import { describe, expect, it } from "bun:test";
+import {
+  defineSettingsPage,
+  defineSettingsSection,
+  filterVisibleSettings,
+  type SettingsPrincipal,
+} from "@checkstack/common";
+import {
+  fieldAnchorFromHash,
+  firstSettingsPath,
+  groupSettingsPages,
+  moveSelection,
+  parseSettingsPath,
+  resolveRegisteredPages,
+  resolveSettingsLocation,
+} from "./settings-route.logic";
+
+const ADMIN_RULE = {
+  id: "secret.manage",
+  pluginId: "secrets",
+  resource: "secret",
+  level: "manage" as const,
+  description: "Manage secrets",
+};
+
+const profile = defineSettingsPage({
+  pluginId: "auth",
+  id: "profile",
+  group: "personal",
+  label: "Profile",
+  description: "Your account.",
+  iconName: "UserRound",
+  sections: [
+    { id: "account", label: "Account", gate: { requiresAuth: true } },
+    { id: "password", label: "Password", gate: { requiresAuth: true } },
+  ],
+});
+
+const secrets = defineSettingsPage({
+  pluginId: "secrets",
+  id: "secrets",
+  group: "organization",
+  label: "Secrets",
+  description: "One list.",
+  iconName: "KeyRound",
+  sections: [
+    { id: "list", label: "Secrets", gate: { requiresAuth: true } },
+    { id: "storage", label: "Storage", gate: { accessRule: ADMIN_RULE } },
+  ],
+});
+
+const queue = defineSettingsPage({
+  pluginId: "queue",
+  id: "queue-and-cache",
+  group: "platform",
+  label: "Queue and cache",
+  description: "Jobs and cache.",
+  iconName: "Gauge",
+  sections: [{ id: "queue", label: "Queue", gate: { accessRule: ADMIN_RULE } }],
+});
+
+const cacheSection = defineSettingsSection({
+  pageId: "queue-and-cache",
+  pluginId: "cache",
+  section: {
+    id: "cache",
+    label: "Cache",
+    gate: { accessRule: ADMIN_RULE },
+    order: 1,
+  },
+});
+
+const registered = resolveRegisteredPages({
+  settings: {
+    pages: [
+      { descriptor: profile },
+      { descriptor: secrets, sectionLayout: "tabs" },
+      { descriptor: queue, sectionLayout: "tabs" },
+    ],
+    sections: [{ contribution: cacheSection }],
+  },
+});
+
+const member: SettingsPrincipal = {
+  isAuthenticated: true,
+  accessRules: [],
+  isInAnyTeam: false,
+  manageableTypes: new Set(),
+};
+const admin: SettingsPrincipal = { ...member, accessRules: ["*"] };
+
+function locate({
+  pathname,
+  principal,
+}: {
+  pathname: string;
+  principal: SettingsPrincipal;
+}) {
+  return resolveSettingsLocation({
+    pathname,
+    allPages: registered.pages,
+    visiblePages: filterVisibleSettings({ pages: registered.pages, principal }),
+    layouts: registered.layouts,
+  });
+}
+
+describe("resolveRegisteredPages", () => {
+  it("merges contributed sections and keeps the declared layout", () => {
+    const page = registered.pages.find((p) => p.id === "queue-and-cache");
+    expect(page?.sections.map((s) => s.id)).toEqual(["queue", "cache"]);
+    expect(registered.layouts.get("secrets")).toBe("tabs");
+    expect(registered.layouts.get("profile")).toBe("stack");
+  });
+});
+
+describe("parseSettingsPath", () => {
+  it("splits page and segment", () => {
+    expect(parseSettingsPath("/settings/secrets/storage")).toEqual({
+      pageId: "secrets",
+      segment: "storage",
+    });
+    expect(parseSettingsPath("/settings/profile")).toEqual({
+      pageId: "profile",
+      segment: undefined,
+    });
+    expect(parseSettingsPath("/systems")).toEqual({});
+  });
+});
+
+describe("resolveSettingsLocation", () => {
+  it("resolves the index", () => {
+    expect(locate({ pathname: "/settings", principal: member })).toEqual({
+      kind: "index",
+    });
+    expect(locate({ pathname: "/settings/", principal: member }).kind).toBe(
+      "index",
+    );
+  });
+
+  it("passes unregistered paths (e.g. About) through", () => {
+    expect(locate({ pathname: "/settings/about", principal: member }).kind).toBe(
+      "unregistered",
+    );
+  });
+
+  it("selects the first visible section of a tabs page without a segment", () => {
+    const location = locate({ pathname: "/settings/secrets", principal: admin });
+    expect(location.kind).toBe("page");
+    if (location.kind !== "page") return;
+    expect(location.view.activeSectionId).toBe("list");
+    expect(location.view.sections.map((s) => s.href)).toEqual([
+      "/settings/secrets/list",
+      "/settings/secrets/storage",
+    ]);
+  });
+
+  it("selects the section named by the URL", () => {
+    const location = locate({
+      pathname: "/settings/secrets/storage",
+      principal: admin,
+    });
+    expect(location.kind === "page" && location.view.activeSectionId).toBe(
+      "storage",
+    );
+  });
+
+  it("hides sections the caller may not see and denies their deep link", () => {
+    const location = locate({ pathname: "/settings/secrets", principal: member });
+    expect(
+      location.kind === "page" && location.view.sections.map((s) => s.id),
+    ).toEqual(["list"]);
+    expect(
+      locate({ pathname: "/settings/secrets/storage", principal: member }).kind,
+    ).toBe("denied");
+  });
+
+  it("denies a page with no visible section", () => {
+    expect(
+      locate({ pathname: "/settings/queue-and-cache", principal: member }).kind,
+    ).toBe("denied");
+  });
+
+  it("leaves a sub-route segment on the page default", () => {
+    const location = locate({
+      pathname: "/settings/profile/unknown-sub-route",
+      principal: member,
+    });
+    expect(location.kind === "page" && location.view.activeSectionId).toBe(
+      undefined,
+    );
+  });
+
+  it("selects a section of a stack page for scrolling", () => {
+    const location = locate({
+      pathname: "/settings/profile/password",
+      principal: member,
+    });
+    expect(location.kind === "page" && location.view.activeSectionId).toBe(
+      "password",
+    );
+  });
+});
+
+describe("groupSettingsPages / firstSettingsPath", () => {
+  it("groups by Personal, Organization, Platform and drops empty groups", () => {
+    const visible = filterVisibleSettings({
+      pages: registered.pages,
+      principal: member,
+    });
+    expect(groupSettingsPages({ pages: visible }).map((g) => g.group)).toEqual(
+      ["personal", "organization"],
+    );
+    expect(firstSettingsPath({ pages: visible })).toBe("/settings/profile");
+  });
+
+  it("returns undefined when nothing is visible", () => {
+    expect(firstSettingsPath({ pages: [] })).toBeUndefined();
+  });
+});
+
+describe("moveSelection", () => {
+  it("wraps in both directions and starts at the edge", () => {
+    expect(moveSelection({ current: -1, count: 3, delta: 1 })).toBe(0);
+    expect(moveSelection({ current: -1, count: 3, delta: -1 })).toBe(2);
+    expect(moveSelection({ current: 2, count: 3, delta: 1 })).toBe(0);
+    expect(moveSelection({ current: 0, count: 3, delta: -1 })).toBe(2);
+    expect(moveSelection({ current: 0, count: 0, delta: 1 })).toBe(-1);
+  });
+});
+
+describe("fieldAnchorFromHash", () => {
+  it("maps #field-<id> to the anchor element id", () => {
+    expect(fieldAnchorFromHash("#field-vault-address")).toBe(
+      "field-vault-address",
+    );
+    expect(fieldAnchorFromHash("#other")).toBeUndefined();
+    expect(fieldAnchorFromHash("")).toBeUndefined();
+  });
+});

@@ -195,7 +195,7 @@ With `concurrency_scope: context_key` the mode applies per context (per system, 
 
 ## Build, test, and debug
 
-**Start from a template.** **Automations > New automation** opens a gallery of ready-made automations (for example *Mirror Jira issues as incidents* or *Page on-call on sustained degradation*). Picking one opens it in the editor with placeholders to fill in. Nothing is saved until you click **Save**. **Start blank** opens an empty editor.
+**Start from a template.** **New automation** on the Automations page opens the **Templates** tab (`/automations/templates`), a gallery of ready-made automations (for example *Mirror Jira issues as incidents* or *Page on-call on sustained degradation*). Picking one opens it in the editor with placeholders to fill in. Nothing is saved until you click **Save**. **Start blank** opens an empty editor.
 
 **Edit visually or as YAML.** The editor has a **Visual** builder and a **YAML** tab that edit the same definition. Problems show as a red badge on the affected card and as **issues blocking** next to **Save**.
 
@@ -204,9 +204,9 @@ With `concurrency_scope: context_key` the mode applies per context (per system, 
 **Test.**
 
 - **Run now** on a saved automation opens a dialog: choose which trigger to simulate and edit the event payload. It is pre-filled from that trigger's most recent run (a real example), or with the trigger's fields if it has never fired. You can also test by causing the real event, for example a test ticket in Jira.
-- The **Template playground** (linked from the Automations list) evaluates a template or condition against sample JSON, so you can try `{{ }}` templates and filters without running anything.
+- The **Playground** tab of the Automations page evaluates a template or condition against sample JSON, so you can try `{{ }}` templates and filters without running anything.
 
-**Debug.** The **Automations** list shows each automation's **Last run** (status and when), so a failing one stands out. **Runs** on an automation lists its runs, each labelled with its trigger and what it was about (*Jira Issue Lifecycle · OPS-42 · closed*). A run's page shows:
+**Debug.** The **Automations** list shows each automation's **Last run** (status and when), so a failing one stands out. **Runs** on an automation lists its runs, each labelled with its trigger and what it was about (*Jira Issue Lifecycle · OPS-42 · closed*). The **Runs** tab of the Automations page (`/automations/runs`) lists every automation's runs in one place, filterable by outcome, so you can find all failed runs at once. It needs the global automation read permission; team members use each automation's own **Runs**. A run's page shows:
 
 - the trigger payload it started with,
 - every step by name and position (*Resolve Incident · Step 1 › branch 3 › step 1*) with its status, attempts, and error message,

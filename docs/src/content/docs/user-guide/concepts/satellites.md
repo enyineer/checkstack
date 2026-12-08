@@ -33,7 +33,7 @@ A satellite identifies itself with two pieces of credential material:
 
 The pairing flow:
 
-1. An admin clicks **Add satellite** in the Checkstack UI under **Infrastructure -> Satellites**. They give it a name and a region label.
+1. An admin clicks **Add satellite** in the Checkstack UI under **Settings -> Satellites**. They give it a name and a region label.
 2. Checkstack generates the client ID and a fresh token. The token is shown only once; copy it now or rotate later.
 3. The admin deploys the satellite container with three environment variables:
    - `CHECKSTACK_CORE_URL`: the URL of the core Checkstack instance.
@@ -165,7 +165,7 @@ Checks also surface how old their last run is. When a check has been silent for 
 > [!NOTE]
 > These degraded runs do **not** send a notification each. One satellite going offline degrades every check assigned to it at once, so alerting per check would bury the actual cause under its own symptoms. The satellite's **Satellite connectivity** subscription reports the offline satellite once; the degraded runs are still recorded, so the dashboard and the check's history stay accurate.
 
-The satellites list in **Infrastructure -> Satellites** shows current online state, last heartbeat timestamp, satellite version, and tags.
+The satellites list in **Settings -> Satellites** shows current online state, last heartbeat timestamp, satellite version, and tags.
 
 ### How long before a satellite counts as offline
 
@@ -209,7 +209,7 @@ Satellites report their version on connect. The core does not auto-update satell
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Infrastructure -> Satellites** | List, create, delete, and rotate tokens for satellites. |
+| **Settings -> Satellites** | List, create, delete, and rotate tokens for satellites. |
 | **Satellite detail** | See online status, last heartbeat, version, tags, and capability badges. Rotate the token. |
 | **System detail -> Health check assignment** | Pick which satellites execute the check. Toggle `Include local`. |
 | **Health check run row** | See the source label per result (Local, EU West, ...). |

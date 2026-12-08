@@ -29,10 +29,10 @@ import {
 const DOCS_TEAMS_AND_ACCESS = docsPath(APP_DOC_SLUGS.teamsAndAccess);
 const DOCS_SERVICE_ACCOUNTS = docsPath(APP_DOC_SLUGS.apiKeys);
 
-/** Route to the Applications admin tab in auth settings. */
-const APPLICATIONS_ADMIN_ROUTE = `${resolveRoute(
-  authRoutes.routes.settings,
-)}?tab=applications`;
+/** Settings > Teams and access > Applications. */
+const APPLICATIONS_ADMIN_ROUTE = resolveRoute(authRoutes.routes.accessSection, {
+  section: "applications",
+});
 
 export interface RunAsServiceAccountPickerProps {
   /** Selected application id, or empty string when nothing is chosen yet. */

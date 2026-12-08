@@ -1,8 +1,12 @@
 import { resolveRoute } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import {
-  PageLayout,
+  useApi,
+  usePluginClient,
+  accessApiRef,
+} from "@checkstack/frontend-api";
+import {
+  SettingsPageLayout,
   EmptyState,
   DataTable,
   Button,
@@ -39,12 +43,13 @@ export function TraceStreamListPage() {
   // into whole-plugin refresh on ANY stream's activity signal via
   // `meta: { signalScope: "plugin" }`. Detail-page queries need no opt-in -
   // their input carries the streamId, so they auto-match only their own stream.
-  const { data, isLoading, isError, error, refetch } = client.listStreams.useQuery(
-    {},
-    { meta: { signalScope: "plugin" } },
-  );
+  const { data, isLoading, isError, error, refetch } =
+    client.listStreams.useQuery({}, { meta: { signalScope: "plugin" } });
   const { data: summaryData, isLoading: summariesLoading } =
-    client.listStreamSummaries.useQuery({}, { meta: { signalScope: "plugin" } });
+    client.listStreamSummaries.useQuery(
+      {},
+      { meta: { signalScope: "plugin" } },
+    );
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     TracestreamApi.contract.createStream,
   );
@@ -149,10 +154,9 @@ export function TraceStreamListPage() {
   ];
 
   return (
-    <PageLayout
-      title="Trace Streams"
-      subtitle="Ingest OpenTelemetry traces, sample the interesting ones, then search and inspect waterfalls"
-      icon={Waypoints}
+    <SettingsPageLayout
+      title="Telemetry"
+
       actions={streams.length > 0 ? createButton : undefined}
     >
       {isLoading ? (
@@ -188,11 +192,15 @@ export function TraceStreamListPage() {
           searchable
           searchPlaceholder="Search streams..."
           defaultSort={{ columnId: "name", direction: "asc" }}
-          onRowClick={(s) => navigate(resolveRoute(tracestreamRoutes.routes.detail, { streamId: s.id }))}
+          onRowClick={(s) =>
+            navigate(
+              resolveRoute(tracestreamRoutes.routes.detail, { streamId: s.id }),
+            )
+          }
         />
       )}
 
       <CreateStreamDialog open={createOpen} onOpenChange={setCreateOpen} />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 }

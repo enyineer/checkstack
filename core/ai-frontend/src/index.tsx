@@ -4,7 +4,7 @@ import {
   ShellRightPanelSlot,
 } from "@checkstack/frontend-api";
 import { aiRoutes, pluginMetadata, aiAccess } from "@checkstack/ai-common";
-import { Sparkles, Brain, Lightbulb } from "lucide-react";
+import { Brain, Lightbulb } from "lucide-react";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -13,11 +13,8 @@ export default createFrontendPlugin({
       route: aiRoutes.routes.chat,
       load: () =>
         import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })),
-      title: "AI assistant",
+      title: "Assistant",
       accessRule: aiAccess.chatUse,
-      nav: {
-        icon: Sparkles,
-      },
     },
     {
       route: aiRoutes.routes.memories,
@@ -37,7 +34,7 @@ export default createFrontendPlugin({
         import("./pages/SkillsPage").then((m) => ({
           default: m.SkillsPage,
         })),
-      title: "AI skills",
+      title: "Assistant skills",
       accessRule: aiAccess.skillRead,
       nav: {
         icon: Lightbulb,

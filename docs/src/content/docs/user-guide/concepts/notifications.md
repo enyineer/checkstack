@@ -136,7 +136,7 @@ Silencing checks happen before subscriber resolution; if a system is silenced, t
 | **Notification subscriptions** | Subscribe to systems, groups, and event families. |
 | **Catalog page -> bell** | Subscribe directly from the browse page: a bell on each group header covers every system in the group, and a bell on each system row subscribes to that one system (showing when it is already inherited from a group). |
 | **System detail page -> Subscribe** | Subscribe to all notification families for one system in one click. |
-| **Infrastructure -> Notifications -> Delivery log** | Admin view of every external delivery attempt. |
+| **Settings -> Notification routing -> Delivery attempts** | Admin view of every external delivery attempt. |
 
 ## Where to go next
 
