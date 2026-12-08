@@ -157,3 +157,27 @@ Risks:
 - `LogstreamService`, `MetricstreamService`, `TracestreamService` and the tracestream storage port gained methods (BREAKING for other implementations / test doubles).
 - `getSeverityBucketsAcrossStreams` does one bucket read per stream (up to 20), not one SQL query.
 - Each Signals tab loads the full `listStreams` and catalog `getSystems` for filter options; narrow on large instances.
+
+## P5c Monitors and Incidents (health checks, SLOs, anomalies, incident/maintenance indexes, status pages)
+
+Not done:
+- No e2e / Playwright run; specs were updated for the new routes but not run.
+- D16 only partly done: no backend change; relies on `getConfigurations` already redacting secrets for read-only users. Verify.
+- `INC-<n>` rendering: the agent built against a base without `incident.number`. P5b backend (already merged) adds it, so it should now render; confirm in the browser.
+
+Deviations:
+- The agent could not edit `incident-backend` (classifier refused). `incidentRoutes.routes.config` stays in incident-common as a deprecated alias of `overview`; the palette command lands on `/incidents`. Remove the alias once incident-backend switches to `overview`.
+- `announcement-frontend` was edited (outside scope) to pass the new widget `manageLink`.
+- slo-backend and maintenance-backend: only palette commands changed.
+- `catalog.config` is the last entry in the `/config` allowlist (folds in with P5b UI).
+
+Risks:
+- `listAnomaliesPage` / `getAnomalyCounts` are `instanceAccess: { global: true }` on `anomaly_feed.read`. Low risk: `anomaly_feed` is not team-scoped and its read rule is a default one, matching the existing anomaly list. Revisit if anomaly_feed ever becomes team-scoped.
+- The health-check landing count reads all systems plus `getBulkSystemHealthMatrix`; heavier than a dedicated count on large catalogs.
+- anomaly-backend migration 0009 (an index) not applied to a populated database.
+- The agent's last full run hit 4 failures in `tarball-utils.test.ts` (test leakage in a shared group). My post-merge full run was clean.
+
+## CI state after P5c merge
+
+- Unit and integration CI pass as of `ed94c5bf1`. Storybook a11y fixed after that (VirtualList focus, no-data scale role, 81 stale baseline entries pruned).
+- E2E on `ed94c5bf1` had 8 failing specs, deferred until the Settings agent merges (it owns the `/auth/settings` redirects): automation invalid YAML, healthcheck empty-name validation, markdown-editor mentions on maintenance + keyboard picker, status-page event feed summary, dependency map create, navigation sidebar groups, theme selector in user menu, legacy redirect `/auth/settings?tab=applications`, rlac healthcheck-anomaly editor, user-guide sidebar Docs link.
