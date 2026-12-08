@@ -553,11 +553,11 @@ Not done or at risk:
 
 ## Still open after waves 1-3 (needs a decision or is out of scope)
 - Decisions:
-  - incident `minor` maps to neutral or degraded;
-  - should "Create satellite" show twice on an empty list;
-  - should Home preferences be stored per user on the server (today they are per browser);
+  - (done in wave 4: shown as "Informational", neutral) incident `minor` maps to neutral or degraded;
+  - (done in wave 4: shown once) should "Create satellite" show twice on an empty list;
+  - (done in wave 4) should Home preferences be stored per user on the server (today they are per browser);
   - (done in follow-up wave 4) dashboard wall links and the wall-link environment picker;
-  - Signals "Alert when this pattern appears" (needs an alert-creation flow);
+  - (done in wave 4) Signals "Alert when this pattern appears" (needs an alert-creation flow);
   - per-kind counts for Signals tabs.
 - A visual review of everything marked "needs a visual check" above, in light and dark, rail and docked, mobile and kiosk.
 - Release mechanics: the final `main` merge; the scaffold depends on `@checkstack/eslint-plugin@^0.1.0`, which is published by this release.
@@ -577,3 +577,37 @@ Not done / risks:
 - `createWallLink` stays `ai.exclude` for both views (a link is an anonymous credential and the token is shown once), so agents list and revoke dashboard links but do not create them.
 - Needs a browser check: the create dialog (view switch, dashboard picker, environment picker), a dashboard wall on a TV-sized screen (grid, tile sizes, dark theme, the "not available" tiles), the paused/updated line.
 - The wall dashboard grid is a plain CSS grid (24 columns, 30 px rows), not react-grid-layout, so very tall widget panels do not auto-size.
+
+## Follow-up wave 4: the other maintainer decisions
+
+### Minor incidents as "Informational", single create CTA (03e90c75c)
+- The stored value stays `minor` (DB, API, MCP, GitOps); only the label changes via `incidentSeverityLabel` in `incident-common`. The status-page DTO gains an optional `severityLabel` (status-page-frontend cannot import incident-common); a cached payload without it falls back to the raw word.
+- `SettingsPageLayout` gains `emptyStateOwnsActions`; satellites, announcements and provider connections show one create button on an empty list. Telemetry and stream lists already did this with ad-hoc ternaries and were left as they are.
+
+### Home preferences per user (ed129e297)
+- `triage.getHomePreferences` / `setHomePreferences`, table `triage_home_preferences` (migration 0003), one-time import of the old localStorage keys, badge and favicon follow the saved scope.
+- Risks: the shell now depends on `@checkstack/triage-common`; a change on another device shows after the 60 s cache window; `?view=` / `?scope=` links do not save.
+
+### Alert when a log pattern appears (9a4939cb9)
+- An alert is a health check (`logstream.logstream` strategy + `logstream.pattern-occurrence` collector), created with `validateConfiguration` (dry run) then `createAndAssign`.
+- Not done / risks: the preview is a summary card in the dialog, not the AI proposal card, and skips the extra assertion validation `healthcheck.propose` does (the assertion is fixed and unit-tested); the entry gate is coarse (a creator with no manageable system sees the bell, the dialog then explains); existing alerts are found by filtering readable checks in the browser; nothing prevents a duplicate alert; no component test for the dialog.
+
+### Secrets page to the mockup (f88a64d9a, f39c6a1cc)
+- Storage is a one-line status strip with a "Change storage" drawer; filter chips show counts; "Used by GitOps providers" chip appears when relevant; mockup columns and footnote.
+- Not done: Name is not a link (no secret detail page); no fixed "Not rotated in 90 days" chip (the policy-based "Due or overdue" stays); Used-by chips still read "2 checks"; users without the admin storage gate do not see the strip at all.
+
+### One status per system (09be8ef8a)
+- `resolveSystemStatus` / `resolveEnvironmentStatus` in `triage-common`: a system's status is the worst of triage's issue verdict and measured check health; minor incidents are neutral; no checks and no issues is "No data". Systems list (status + worst-first), header, environment subline and wall use it.
+- Not done / risks: the Signals-column `SystemHealthBadge` still reports checks only; the Systems list queries triage with the global environment while the health filler ignores environment, so they can differ in a scoped view.
+
+### System hub Overview to the mockup (da3ec7d82)
+- Status box with a status top rule and a two-column fact grid; per-check 96-tick heartbeat strips with uptime and a time axis (new `healthcheck.getSystemCheckHeartbeats`, maintenance hatching); SLO cards (large value, ruler, note); `StatusRow` in `@checkstack/ui` for the rail.
+- Not done / risks: "Depends on" meta has no duration (needs an upstream slice on `getSystemSituation`); the banner says "locations", not "regions"; no integration test for `getSystemCheckHeartbeats`; maintenance hatching needs `maintenance.read`.
+
+### Wave 4 merge verification and visual review (coordinator)
+- Found and fixed during the browser review: Home sometimes opened on the Dashboard view with no switch, because the plugin registry mutated slot extension arrays in place and `HomeRoute` memoized on identity (8cdfe08cb, the registry now replaces the array). Check names in the heartbeat card were truncated (column widened).
+- Merge interaction: the hub agent's `foldSystemWideStatus` and the status agent's scoped environment statuses both raise environments; a test fixture claiming a degraded owner with only a neutral issue was made consistent.
+- Seen in the browser (light): Home triage with the view switch and saved view (survives cleared localStorage); Systems list worst-first with Down rows; system page Overview against R3System; "Informational" on the incidents list; one "Create satellite"; Secrets against R3Settings; the wall-link dialog with the view switch and environment picker.
+- Found in the review, handed to a polish agent: the wall-link dialog clears the name when switching view, shows "Pick a dashboard." before interaction, and has no hint when no dashboards exist; the seed has no dashboard, so the dashboard wall was not seen rendering.
+- Not seen in a browser: the log-pattern alert dialog (the seed has no log streams), the dark variant of the new system page, low-power mode, mobile.
+- Remaining gaps against the mockups: Home has no top strip (follow-up / upcoming maintenance / on-call) and no owner team on the row headers; Secrets name links; Signals could not be compared (no streams in the seed).
