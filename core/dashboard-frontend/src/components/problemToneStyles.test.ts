@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import type { SystemSignalTone } from "@checkstack/catalog-common";
+import {
+  signalStatusKind,
+  type SystemSignalTone,
+} from "@checkstack/catalog-common";
 import {
   problemToneStyles,
   resolveProblemToneStyle,
@@ -7,22 +10,19 @@ import {
 } from "./problemToneStyles";
 
 describe("resolveProblemToneStyle", () => {
-  it("maps each signal tone onto the colorblind-safe status triad", () => {
-    expect(resolveProblemToneStyle("error").dot).toBe("bg-status-down");
-    expect(resolveProblemToneStyle("warn").dot).toBe("bg-status-degraded");
-    // Porcelain: info is not a status, so it reads neutral.
-    expect(resolveProblemToneStyle("info").dot).toBe("bg-muted-foreground");
+  it("maps each signal tone onto a Porcelain status kind", () => {
+    expect(resolveProblemToneStyle("error").status).toBe("down");
+    expect(resolveProblemToneStyle("warn").status).toBe("degraded");
+    // Porcelain: info is not a status, so it reads neutral (no glyph).
+    expect(resolveProblemToneStyle("info").status).toBe("neutral");
   });
 
-  it("keeps the accent neutral and gives the pill a text colour", () => {
+  it("agrees with catalog's signalStatusKind for every tone", () => {
     const tones: SystemSignalTone[] = ["error", "warn", "info"];
     for (const tone of tones) {
-      const style = resolveProblemToneStyle(tone);
-      // Porcelain has no coloured stripes: the accent is the neutral rule.
-      expect(style.accent).toBe("bg-border");
-      // Flat pill: a text colour, no tinted fill.
-      expect(style.pill).toContain("text-");
-      expect(style.pill).not.toContain("/10");
+      expect(resolveProblemToneStyle(tone).status).toBe(
+        signalStatusKind({ signal: { tone } }),
+      );
     }
   });
 

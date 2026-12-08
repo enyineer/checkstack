@@ -4,54 +4,34 @@ import {
   CardContent,
   DynamicIcon,
   AnimatedCounter,
-  cn,
+  StatusBadge,
 } from "@checkstack/ui";
 
 /**
- * The dashboard's resting state: a calm, reassuring "all clear" hero shown when
- * every monitored system is healthy. A soft success glow is used only when the
- * device can afford it; low-power devices get a solid tint instead.
+ * The dashboard's resting state: a calm "all clear" hero shown when every
+ * monitored system is healthy. A flat Porcelain card (no glow, no gradient);
+ * the up status is carried by the glyph + word badge. `AnimatedCounter`
+ * already jumps straight to its value on low-power devices.
  */
 export const DashboardAllClear: React.FC<{
   systemsCount: number;
+  /** Kept for API stability; the flat card has no effects left to degrade. */
   isLowPower: boolean;
-}> = ({ systemsCount, isLowPower }) => {
+}> = ({ systemsCount }) => {
   return (
-    <Card
-      className={cn(
-        "relative overflow-hidden rounded-[var(--d-card-r)] border border-status-ok/30 bg-gradient-to-b from-surface-2 to-surface @container",
-        !isLowPower &&
-          "shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
-      )}
-    >
-      {/* Success accent: a soft wash on capable devices, a solid tint otherwise. */}
-      <div
-        className={cn(
-          "pointer-events-none absolute inset-0",
-          isLowPower
-            ? "bg-status-ok/5"
-            : "bg-gradient-to-br from-status-ok/10 via-transparent to-transparent",
-        )}
-        aria-hidden="true"
-      />
+    <Card className="relative overflow-hidden @container">
       <CardContent className="relative flex flex-col items-center px-4 py-6 text-center @sm:px-6 @md:py-14">
-        <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-status-ok/10 text-status-ok @md:mb-5 @md:size-14">
+        <div className="mb-3 flex size-11 items-center justify-center rounded-lg bg-surface-inset text-status-up-text @md:mb-5 @md:size-14">
           <DynamicIcon name="ShieldCheck" className="h-7 w-7" />
         </div>
         {/* Number-led hero: how many systems are healthy is the dominant figure. */}
-        <p className="text-3xl font-bold leading-none tabular-nums text-status-ok">
+        <p className="font-mono text-3xl font-bold leading-none numeric text-status-up-text">
           <AnimatedCounter value={systemsCount} />
         </p>
-        <p className="mt-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="mt-1.5 text-xs font-medium text-muted-foreground">
           systems healthy
         </p>
-        <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-status-ok/10 px-2.5 py-1 text-xs font-medium text-status-ok">
-          <span
-            className="size-1.5 rounded-full bg-status-ok"
-            aria-hidden="true"
-          />
-          All clear
-        </span>
+        <StatusBadge status="up" label="All clear" size="sm" className="mt-4" />
         <p className="mt-3 max-w-prose text-xs text-muted-foreground">
           All <AnimatedCounter value={systemsCount} /> systems are healthy.
           Nothing needs your attention right now.
