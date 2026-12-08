@@ -4,6 +4,7 @@ import {
   expiryChoiceLabel,
   sortWallLinks,
   validateWallLinkDraft,
+  visibleWallLinkErrors,
   wallLinkScopeSummary,
   wallLinkStatusDisplay,
   wallLinkUrl,
@@ -113,6 +114,34 @@ describe("wallLinks.logic", () => {
     ).toBe("Pick a dashboard.");
     expect(
       validateWallLinkDraft({ name: "TV", selectedIds: ["d1"], kind: "dashboard" }),
+    ).toEqual({});
+  });
+});
+
+describe("visibleWallLinkErrors", () => {
+  const errors = { name: "Give the link a name.", scope: "Pick a dashboard." };
+
+  it("shows nothing on a pristine form", () => {
+    expect(
+      visibleWallLinkErrors({ errors, nameTouched: false, submitted: false }),
+    ).toEqual({});
+  });
+
+  it("leaving the name field shows only the name error, never the scope one", () => {
+    expect(
+      visibleWallLinkErrors({ errors, nameTouched: true, submitted: false }),
+    ).toEqual({ name: errors.name });
+  });
+
+  it("shows every error after a submit attempt", () => {
+    expect(
+      visibleWallLinkErrors({ errors, nameTouched: false, submitted: true }),
+    ).toEqual(errors);
+  });
+
+  it("shows nothing when the draft is valid", () => {
+    expect(
+      visibleWallLinkErrors({ errors: {}, nameTouched: true, submitted: true }),
     ).toEqual({});
   });
 });

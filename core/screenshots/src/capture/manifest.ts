@@ -1,4 +1,6 @@
 import type { Page } from "@playwright/test";
+import { resolveRoute } from "@checkstack/common";
+import { triageRoutes } from "@checkstack/triage-common";
 import type { SeedRefs } from "../seed/types.ts";
 import { AI_CHAT_TITLE } from "../seed/ai-chat.ts";
 
@@ -85,6 +87,19 @@ async function openCollectorConfig(page: Page): Promise<void> {
     .first()
     .waitFor({ timeout: 6000 })
     .catch(() => {});
+  await page.waitForTimeout(400);
+}
+
+/**
+ * Open Settings > Wall links > Create link, switch to the Dashboard view, type
+ * a name and pick the seeded dashboard, so the dialog is captured filled in.
+ */
+async function openDashboardWallLinkDialog(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Create link" }).first().click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.locator("#wall-link-name").fill("Lobby TV");
+  await page.getByRole("combobox", { name: /dashboard/i }).first().click();
+  await page.getByRole("option").first().click();
   await page.waitForTimeout(400);
 }
 
@@ -198,6 +213,22 @@ export function buildShots(refs: SeedRefs): Shot[] {
     { name: "notification-overview", route: "/notifications", settleMs: 1000 },
     { name: "notification-settings", route: "/settings/notifications" },
     { name: "integrations", route: "/settings/integrations" },
+
+    // ── Wall links ────────────────────────────────────────────────────────
+    // The create dialog on its Dashboard view (a name typed, a dashboard
+    // picked), and the anonymous dashboard wall a link opens (kiosk mode: the
+    // token travels in the URL fragment, and the page needs no sign-in).
+    {
+      name: "wall-link-create-dashboard",
+      route: "/settings/wall-links",
+      preActions: openDashboardWallLinkDialog,
+      settleMs: 800,
+    },
+    {
+      name: "wall-dashboard",
+      route: `${resolveRoute(triageRoutes.routes.wall)}#${encodeURIComponent(refs.wallToken)}`,
+      settleMs: 3000,
+    },
 
     // ── GitOps ────────────────────────────────────────────────────────────
     // Providers/Sync-Status need a REAL reachable Git repo to look clean (a demo

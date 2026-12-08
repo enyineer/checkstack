@@ -91,6 +91,27 @@ export function validateWallLinkDraft({
 }
 
 /**
+ * PURE: which validation errors to show. The name error shows once the field
+ * was left or a submit was attempted; the scope error (nothing picked yet)
+ * shows only after a submit attempt, so a freshly opened or switched form
+ * never greets the user with an error for a field they have not reached.
+ */
+export function visibleWallLinkErrors({
+  errors,
+  nameTouched,
+  submitted,
+}: {
+  errors: { name?: string; scope?: string };
+  nameTouched: boolean;
+  submitted: boolean;
+}): { name?: string; scope?: string } {
+  return {
+    ...(errors.name && (nameTouched || submitted) ? { name: errors.name } : {}),
+    ...(errors.scope && submitted ? { scope: errors.scope } : {}),
+  };
+}
+
+/**
  * PURE: the full URL to open on the wall screen. The token goes in the
  * fragment so it never reaches server logs or a Referer header.
  */

@@ -1,4 +1,5 @@
-import { onboardAndAuthenticate } from "./client.ts";
+import { onboardSession } from "./client.ts";
+import { seedDashboardWall } from "./dashboards.ts";
 import { seedEntities } from "./entities.ts";
 import { seedHistory } from "./history.ts";
 import { desc, eq } from "drizzle-orm";
@@ -19,8 +20,16 @@ export async function seed({
 }): Promise<SeedRefs> {
    
   console.log("  onboarding admin + creating entities...");
-  const client = await onboardAndAuthenticate();
+  const { client, cookie } = await onboardSession();
   const result = await seedEntities({ client });
+  const wall = await seedDashboardWall({
+    client,
+    cookie,
+    systemId: result.refs.systemId,
+    paymentsSystemId:
+      result.notificationSystems.find((s) => s.name === "payments-service")?.id ??
+      result.refs.systemId,
+  });
 
    
   console.log("  writing historic runs / aggregates / SLO / anomaly data...");
@@ -59,7 +68,7 @@ export async function seed({
     if (!latestRun) {
       throw new Error("Seed invariant broken: no runs for the flagship check");
     }
-    return { ...result.refs, historyRunId: latestRun.id };
+    return { ...result.refs, ...wall, historyRunId: latestRun.id };
   } finally {
     await close();
   }

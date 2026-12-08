@@ -50,7 +50,7 @@ export interface SeedResult {
    * Refs known at entity-creation time. `historyRunId` is filled in later, from
    * the synthesized runs in the DB phase, so it is omitted here.
    */
-  refs: Omit<SeedRefs, "historyRunId">;
+  refs: Omit<SeedRefs, "historyRunId" | "dashboardId" | "wallToken">;
   checks: RunnableCheck[];
   slos: RunnableSlo[];
   /** The seeded admin's user id - owner of the seeded chat and notifications. */

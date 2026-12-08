@@ -35,6 +35,12 @@ export interface WallLinkTargetPickerProps {
   value: string | undefined;
   onChange: (args: { id: string | undefined; name?: string }) => void;
   labelledBy?: string;
+  /**
+   * Reports whether the picker has anything to offer (`false` when the caller
+   * can see no targets, e.g. no dashboards). The dialog disables Create link
+   * while it is `false`; the picker itself shows the empty hint.
+   */
+  onAvailabilityChange?: (available: boolean) => void;
 }
 
 /** Metadata of a {@link WallLinkViewSlot} extension. */

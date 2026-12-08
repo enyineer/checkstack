@@ -54,6 +54,7 @@ import {
   expiryChoiceLabel,
   sortWallLinks,
   validateWallLinkDraft,
+  visibleWallLinkErrors,
   wallLinkScopeSummary,
   wallLinkStatusDisplay,
   wallLinkUrl,
@@ -96,7 +97,10 @@ function CreateWallLinkDialog({
   const [environmentId, setEnvironmentId] = useState<string | undefined>();
   const [targetId, setTargetId] = useState<string | undefined>();
   const [days, setDays] = useState(0);
-  const [touched, setTouched] = useState(false);
+  const [nameTouched, setNameTouched] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  // False when the picked view has no targets to offer (no dashboards visible).
+  const [targetAvailable, setTargetAvailable] = useState(true);
   const [createdUrl, setCreatedUrl] = useState<string>();
   const viewChoices = useMemo(
     () => viewExtensions.toSorted((a, b) => (a.metadata.order ?? 0) - (b.metadata.order ?? 0)),
@@ -112,7 +116,19 @@ function CreateWallLinkDialog({
     : kind === "systems"
       ? systemIds
       : teamIds;
-  const errors = validateWallLinkDraft({ name, selectedIds, kind: scopeKind });
+  const errors = visibleWallLinkErrors({
+    errors: validateWallLinkDraft({ name, selectedIds, kind: scopeKind }),
+    nameTouched,
+    submitted,
+  });
+  const noTargets = viewExtension !== undefined && !targetAvailable;
+  const switchView = (next: string) => {
+    // Shared fields (name, expiry) are kept; only the pick and its errors reset.
+    setView(next);
+    setTargetId(undefined);
+    setTargetAvailable(true);
+    setSubmitted(false);
+  };
   const handleTarget = useCallback(
     ({ id, name: targetName }: { id: string | undefined; name?: string }) => {
       setTargetId(id);
@@ -151,7 +167,9 @@ function CreateWallLinkDialog({
       setEnvironmentId(undefined);
       setTargetId(undefined);
       setDays(0);
-      setTouched(false);
+      setNameTouched(false);
+      setSubmitted(false);
+      setTargetAvailable(true);
       setCreatedUrl(undefined);
     }
     onOpenChange(next);
@@ -180,8 +198,9 @@ function CreateWallLinkDialog({
             className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
-              setTouched(true);
-              if (errors.name || errors.scope) return;
+              setSubmitted(true);
+              const problems = validateWallLinkDraft({ name, selectedIds, kind: scopeKind });
+              if (problems.name || problems.scope || noTargets) return;
               const expiry = days > 0 ? { expiresInDays: days } : {};
               if (viewExtension && targetId) {
                 createMutation.mutate({
@@ -211,10 +230,10 @@ function CreateWallLinkDialog({
                 value={name}
                 placeholder="e.g. Lobby TV"
                 onChange={(event) => setName(event.target.value)}
-                onBlur={() => setTouched(true)}
-                aria-invalid={touched && errors.name !== undefined}
+                onBlur={() => setNameTouched(true)}
+                aria-invalid={errors.name !== undefined}
               />
-              {touched && errors.name && (
+              {errors.name && (
                 <p className="text-sm text-destructive">{errors.name}</p>
               )}
             </div>
@@ -225,7 +244,7 @@ function CreateWallLinkDialog({
                   ariaLabel="Wall screen"
                   size="sm"
                   value={view}
-                  onValueChange={setView}
+                  onValueChange={switchView}
                   options={[
                     { value: "home", label: "Home" },
                     ...viewChoices.map((entry) => ({
@@ -245,6 +264,7 @@ function CreateWallLinkDialog({
                   value={targetId}
                   onChange={handleTarget}
                   labelledBy="wall-link-scope-label"
+                  onAvailabilityChange={setTargetAvailable}
                 />
               ) : (
                 <SegmentedControl
@@ -283,7 +303,7 @@ function CreateWallLinkDialog({
                     ? "Only systems you can see are offered. The link keeps showing exactly these systems."
                     : "The link shows the systems these teams own or edit, as they change over time."}
               </p>
-              {touched && errors.scope && (
+              {errors.scope && (
                 <p className="text-sm text-destructive">{errors.scope}</p>
               )}
             </div>
@@ -326,7 +346,7 @@ function CreateWallLinkDialog({
               <Button
                 type="submit"
                 form="create-wall-link"
-                disabled={createMutation.isPending}
+                disabled={createMutation.isPending || noTargets}
               >
                 {createMutation.isPending ? "Creating..." : "Create link"}
               </Button>
@@ -441,12 +461,12 @@ export function WallLinksSettingsPage(): React.ReactElement {
       <SettingsSection
         id="links"
         title="Wall links"
-        description="Anyone with a link sees its wall screen without signing in: system names and status only. Revoke a link as soon as the screen is retired."
+        description="Anyone with a link sees its wall screen without signing in: Home's system names and status, or a dashboard. Revoke a link as soon as the screen is retired."
       >
         {links.length === 0 ? (
           <EmptyState
             title="No wall links yet"
-            description="Create a link for a lobby or team TV that shows Home's wall screen."
+            description="Create a link for a lobby or team TV that shows Home's wall screen or one of your dashboards."
           />
         ) : (
           <WallLinkTable links={links} names={names} onRevoke={setRevoking} />
