@@ -106,8 +106,8 @@ export const incidentSystemHubExtensions = [
       readAccess: incidentAccess.incident.read,
       configurable: true,
       useTabState: useIncidentsTabState,
-      globalLink: () => ({
-        href: resolveRoute(incidentRoutes.routes.overview),
+      globalLink: ({ systemId }) => ({
+        href: `${resolveRoute(incidentRoutes.routes.overview)}?system=${encodeURIComponent(systemId)}`,
         label: "All incidents",
         accessRule: incidentAccess.incident.read,
       }),

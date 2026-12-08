@@ -294,7 +294,7 @@ export default createBackendPlugin({
               subtitle: "Report a new incident affecting systems",
               iconName: "CircleAlert",
               route:
-                resolveRoute(incidentRoutes.routes.config) + "?action=create",
+                resolveRoute(incidentRoutes.routes.overview) + "?action=create",
               requiredAccessRules: [incidentAccess.incident.manage],
               // Team-scoped: a team that may create/manage incidents sees this
               // even without the global rule (see command-common filterByAccessRules).
@@ -306,7 +306,7 @@ export default createBackendPlugin({
               subtitle: "Manage incidents affecting systems",
               iconName: "CircleAlert",
               shortcuts: ["meta+shift+i", "ctrl+shift+i"],
-              route: resolveRoute(incidentRoutes.routes.config),
+              route: resolveRoute(incidentRoutes.routes.overview),
               requiredAccessRules: [incidentAccess.incident.manage],
               // Team-scoped: a team that may create/manage incidents sees this
               // even without the global rule (see command-common filterByAccessRules).

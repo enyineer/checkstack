@@ -273,6 +273,17 @@ const HealthChecksPageContent = ({
     [systems],
   );
 
+  // `?systemId=<id>` is an alias of the canonical `?system=<id>` facet: move it
+  // onto the facet so the filter chip shows and can be removed.
+  useEffect(() => {
+    const alias = searchParams.get("systemId");
+    if (alias === null) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("systemId");
+    if (!next.has("system")) next.set("system", alias);
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   // Handle ?action=create URL parameter (from command palette)
   useEffect(() => {
     if (searchParams.get("action") === "create" && canManage) {

@@ -38,7 +38,12 @@ import {
 import { Edit2, Plus, Trash2 } from "lucide-react";
 import { SloEditor } from "../components/SloEditor";
 import { MilestoneFeed } from "../components/MilestoneFeed";
-import { compareSloRows, sloRowView, type SloRowView } from "./sloIndex.logic";
+import {
+  compareSloRows,
+  sloRowView,
+  systemFilterFromSearch,
+  type SloRowView,
+} from "./sloIndex.logic";
 
 const DOCS_SLO = docsPath(APP_DOC_SLUGS.slo);
 
@@ -61,7 +66,7 @@ const SlosPageContent: React.FC = () => {
   const accessApi = useApi(accessApiRef);
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const systemFilter = searchParams.get("system") ?? undefined;
+  const systemFilter = systemFilterFromSearch({ searchParams });
 
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     SloApi.contract.createObjective,
@@ -275,6 +280,7 @@ const SlosPageContent: React.FC = () => {
             onClick={() => {
               const next = new URLSearchParams(searchParams);
               next.delete("system");
+              next.delete("systemId");
               setSearchParams(next, { replace: true });
             }}
           >

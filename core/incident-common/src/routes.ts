@@ -25,17 +25,4 @@ const definedRoutes = createRoutes(
 /**
  * Route definitions for the incident plugin.
  */
-export const incidentRoutes = {
-  ...definedRoutes,
-  routes: {
-    ...definedRoutes.routes,
-    /**
-     * @deprecated The management page (`/incidents/config`) folded into the
-     * Incidents index; this alias resolves to `overview`. Kept only so
-     * existing callers (incident-backend's command palette entries) keep
-     * compiling; switch them to `overview` and delete this alias. It is NOT
-     * registered as a frontend route.
-     */
-    config: definedRoutes.routes.overview,
-  },
-};
+export const incidentRoutes = definedRoutes;

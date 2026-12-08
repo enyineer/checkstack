@@ -64,8 +64,8 @@ export const sloSystemHubExtensions = [
       readAccess: sloAccess.slo.read,
       configurable: true,
       useTabState: useSlosTabState,
-      globalLink: () => ({
-        href: resolveRoute(sloRoutes.routes.overview),
+      globalLink: ({ systemId }) => ({
+        href: `${resolveRoute(sloRoutes.routes.overview)}?system=${encodeURIComponent(systemId)}`,
         label: "All SLOs",
         accessRule: sloAccess.slo.read,
       }),
