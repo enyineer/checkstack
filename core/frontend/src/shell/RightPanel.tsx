@@ -28,6 +28,30 @@ import {
 
 type PanelEntry = SlotExtensionEntry<typeof ShellRightPanelSlot>;
 
+const accessApiKeys = new WeakMap<object, number>();
+let nextAccessApiKey = 0;
+
+/**
+ * A stable number per AccessApi instance. The shell mounts before the auth
+ * plugin registers, so the AccessApi starts as a hook-free stub and is later
+ * replaced by the real one (which calls hooks). Components that call
+ * `useRouteAccess` must remount when that happens, or React sees a different
+ * hook count and the whole shell crashes. Use this in their `key`.
+ */
+export function useAccessApiKey(): number {
+  return accessApiKeyFor({ accessApi: useApi(accessApiRef) });
+}
+
+/** The stable key of one AccessApi instance (see `useAccessApiKey`). */
+export function accessApiKeyFor({ accessApi }: { accessApi: object }): number {
+  let key = accessApiKeys.get(accessApi);
+  if (key === undefined) {
+    key = nextAccessApiKey++;
+    accessApiKeys.set(accessApi, key);
+  }
+  return key;
+}
+
 /**
  * Whether the user may use a panel: it declares no `accessRule`, or the user
  * holds it (resolved through the AccessApi; false while that is loading).
@@ -102,10 +126,15 @@ export function RightPanelShortcuts({
   ReturnType<typeof useRightPanels>,
   "panels" | "toggle"
 >): React.ReactElement {
+  const apiKey = useAccessApiKey();
   return (
     <>
       {panels.map((panel) => (
-        <PanelShortcut key={panel.id} panel={panel} toggle={toggle} />
+        <PanelShortcut
+          key={`${panel.id}:${apiKey}`}
+          panel={panel}
+          toggle={toggle}
+        />
       ))}
     </>
   );
@@ -124,9 +153,10 @@ export function RightPanel({
   ReturnType<typeof useRightPanels>,
   "panels" | "openId" | "close"
 >): React.ReactElement | null {
+  const apiKey = useAccessApiKey();
   const panel = panels.find((candidate) => candidate.metadata?.id === openId);
   if (!panel) return null;
-  return <OpenPanel panel={panel} close={close} />;
+  return <OpenPanel key={`${panel.id}:${apiKey}`} panel={panel} close={close} />;
 }
 
 function OpenPanel({

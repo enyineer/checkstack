@@ -14,7 +14,11 @@ import {
 import { AppMark, cn, focusRing } from "@checkstack/ui";
 import { FreshnessMarker } from "./FreshnessMarker";
 import { TimeRangeControl } from "./TimeRangeControl";
-import { usePanelAllowed, type useRightPanels } from "./RightPanel";
+import {
+  useAccessApiKey,
+  usePanelAllowed,
+  type useRightPanels,
+} from "./RightPanel";
 import { sortTopBarActions } from "./top-bar.logic";
 
 function TopBarActions(): React.ReactElement {
@@ -73,11 +77,12 @@ function PanelToggles({
   ReturnType<typeof useRightPanels>,
   "panels" | "openId" | "toggle"
 >): React.ReactElement {
+  const apiKey = useAccessApiKey();
   return (
     <>
       {panels.map((panel) => (
         <PanelToggle
-          key={panel.id}
+          key={`${panel.id}:${apiKey}`}
           panel={panel}
           open={openId === panel.metadata?.id}
           toggle={toggle}
