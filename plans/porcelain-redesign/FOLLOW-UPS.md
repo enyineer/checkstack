@@ -280,3 +280,24 @@ Product fixes made in this pass: settings-only plugins were never registered (Ca
 Open:
 - DECISION NEEDED: `core/auth-backend/drizzle/0015_personal_access_tokens.sql` is the only committed migration containing `"public".` (`REFERENCES "public"."user"`). The plugin loader strips `"public".` from migration files IN PLACE at startup (`core/backend/src/utils/strip-public-schema.ts`), so every local backend start (dev or e2e) dirties this file. RESOLVED with option (c): the loader now strips into a temp copy (`prepareRuntimeMigrationsFolder`), so 0015 is never rewritten. Original options were: (a) commit the stripped form of 0015 - hash-safe in practice, because every database has only ever run the stripped text, but it breaks the append-only rule's letter and was refused by the classifier earlier; or (b) leave it and live with the dirty file; or (c) change the loader to strip into a temp copy instead of rewriting in place (the IT test harness already does this), which fixes the class of problem. (c) is the recommended fix.
 - navigation.spec's user-menu test asserts `getByRole("menu")` and may be vacuous; tighten.
+
+## P7 findability telemetry (navigation plugin, `/settings/findability`)
+
+Verified by the coordinator: `store.it.test.ts` passes against a throwaway Postgres 16 (`CHECKSTACK_IT=1`, port 55432).
+
+Not done:
+- Recorder, settings page and report never run in a browser.
+- Not measured (outside the P7 scope, from older 06 notes): how a page view arrives (sidebar / breadcrumb / link), redirect hits per old URL, time to first action on Home.
+- A not-found or empty state inside a dialog or dashboard widget counts the same as a page-level one.
+
+Deviations:
+- `"navigation"` added to `RESERVED_MOUNTS["/settings"]` (shared IA decision; same as `"triage"` for wall links).
+- Generic event bus in `@checkstack/frontend-api` (`emitFindabilityEvent` / `subscribeFindabilityEvents` / `useFindabilityPageEvent`); one-line emits in `ui` `EmptyState` / `NotFound` and the palette.
+- `navigation-backend` gained a `command-backend` dependency (settings search).
+- Batches go through `useMutation`, which refreshes the navigation plugin's queries on success; the send interval is 5 minutes to keep that cheap.
+
+Risks:
+- Any signed-in user can post batches; counters can be inflated (capped at 200 counters x 1000 per batch). Aggregate-only, no user id stored.
+- With search terms enabled, a normalized term may still contain a name someone typed (documented).
+- Batches on tab close are best effort; failed batches are dropped.
+- Each send reads the settings row (PK lookup, uncached).
