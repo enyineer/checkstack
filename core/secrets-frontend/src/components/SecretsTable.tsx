@@ -10,6 +10,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  formatDate,
+  formatRelativeTime,
 } from "@checkstack/ui";
 import type { SecretListItem } from "@checkstack/secrets-common";
 import type { ResourceOwnership } from "@checkstack/auth-frontend";
@@ -31,7 +33,8 @@ export interface SecretRowActions {
 }
 
 /**
- * The secrets list: name, used by, owner team, rotation, actions. Per-row
+ * The secrets list: name, used by, owner, last rotated (mono date + relative
+ * age, then the rotation state), actions. Per-row
  * actions show only for secrets the caller may manage (`canManage`).
  */
 export function SecretsTable({
@@ -63,8 +66,8 @@ export function SecretsTable({
         <TableRow>
           <TableHead>Name</TableHead>
           <TableHead>Used by</TableHead>
-          {showOwner && <TableHead>Owner team</TableHead>}
-          <TableHead>Rotation</TableHead>
+          {showOwner && <TableHead>Owner</TableHead>}
+          <TableHead>Last rotated</TableHead>
           <TableHead className="w-0 text-right">
             <span className="sr-only">Actions</span>
           </TableHead>
@@ -83,7 +86,7 @@ export function SecretsTable({
             <TableRow key={secret.id}>
               <TableCell>
                 <div className="min-w-0">
-                  <code className="font-mono text-sm font-semibold">
+                  <code className="font-mono text-sm">
                     {secret.name}
                   </code>
                   {!secret.hasValue && (
@@ -111,12 +114,22 @@ export function SecretsTable({
                 </TableCell>
               )}
               <TableCell>
-                <StatusPill tone={rotation.tone}>{rotation.label}</StatusPill>
-                {secret.rotateEveryDays !== null && (
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    every {secret.rotateEveryDays}d
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-mono tabular-nums">
+                    {secret.rotatedAt ? formatDate(secret.rotatedAt) : "never"}
                   </span>
-                )}
+                  {secret.rotatedAt && (
+                    <span className="text-muted-foreground">
+                      {formatRelativeTime(secret.rotatedAt)}
+                    </span>
+                  )}
+                  <StatusPill tone={rotation.tone}>{rotation.label}</StatusPill>
+                  {secret.rotateEveryDays !== null && (
+                    <span className="text-xs text-muted-foreground">
+                      every {secret.rotateEveryDays}d
+                    </span>
+                  )}
+                </div>
               </TableCell>
               <TableCell>
                 {manageable && (

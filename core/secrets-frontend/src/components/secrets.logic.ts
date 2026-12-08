@@ -83,7 +83,11 @@ export interface UsedByChip {
 
 /** "Check" -> "checks" (count-aware, lower-case after the number). */
 function pluralize({ label, count }: { label: string; count: number }) {
-  const lower = label.toLowerCase();
+  // Lower-case a leading capital ("Check" -> "check") but keep brand casing
+  // ("GitOps provider" stays as written).
+  const lower = /^[A-Z][a-z]*(\s|$)/.test(label)
+    ? label.charAt(0).toLowerCase() + label.slice(1)
+    : label;
   if (count === 1) return lower;
   return lower.endsWith("s") ? lower : `${lower}s`;
 }
@@ -123,19 +127,37 @@ export function hiddenUsageLabel({ hidden }: { hidden: number }) {
 /** The list filters. `used-by:<sourceId>` narrows to one referencing kind. */
 export type SecretFilter = "all" | "due" | "unused" | `used-by:${string}`;
 
-/** Filter chips offered above the list: kinds come from the live usage. */
+/** One filter chip: its id, label and how many secrets it would show. */
+export interface FilterOption {
+  id: SecretFilter;
+  label: string;
+  count: number;
+}
+
+/**
+ * Filter chips offered above the list, each with the number of secrets it
+ * matches. Kinds come from the live usage; counts are computed from the
+ * already loaded list (no extra queries) and ignore the free-text query so
+ * the chips stay stable while typing.
+ */
 export function filterOptions({
   usage,
+  secrets,
+  grouped,
+  inaccessibleSources,
 }: {
   usage: SecretUsage | undefined;
-}): { id: SecretFilter; label: string }[] {
+  secrets: readonly FilterableSecret[];
+  grouped: Map<string, SecretUsageEntry>;
+  inaccessibleSources: readonly string[];
+}): FilterOption[] {
   const kinds = new Map<string, string>();
   for (const reference of usage?.references ?? []) {
     if (!kinds.has(reference.sourceId)) {
       kinds.set(reference.sourceId, reference.kindLabel);
     }
   }
-  return [
+  const chips: { id: SecretFilter; label: string }[] = [
     { id: "all", label: "All" },
     ...[...kinds.entries()]
       .toSorted(([a], [b]) => a.localeCompare(b))
@@ -146,6 +168,15 @@ export function filterOptions({
     { id: "due", label: "Due or overdue" },
     { id: "unused", label: "Not used" },
   ];
+  return chips.map((chip) => ({
+    ...chip,
+    count: filterSecrets({
+      secrets,
+      grouped,
+      inaccessibleSources,
+      filter: chip.id,
+    }).length,
+  }));
 }
 
 /** Read the initial filter from the URL (`?usedBy=gitops`, `?filter=due`). */

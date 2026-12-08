@@ -28,6 +28,62 @@ export const classifyBackendPosture = (
   return "ok";
 };
 
+/** The one-line storage strip shown under the page header. */
+export interface StorageStatusLine {
+  /** Status for the glyph. */
+  status: "up" | "degraded" | "down" | "nodata";
+  /** "HashiCorp Vault", "Local encrypted store", ... */
+  backendLabel: string;
+  /** "connected", "not configured", "last check failed", "not checked yet". */
+  state: string;
+  /** "checked 2 minutes ago", or undefined when it was never checked. */
+  checked?: string;
+}
+
+const BACKEND_LABELS: Record<string, string> = {
+  local: "Local encrypted store",
+  vault: "HashiCorp Vault",
+};
+
+/**
+ * Condense the backend config into the strip's words. `formatAgo` is injected
+ * so the function stays pure and testable.
+ */
+export const storageStatusLine = ({
+  config,
+  formatAgo,
+}: {
+  config: BackendConfigDto | undefined;
+  formatAgo: (date: Date) => string;
+}): StorageStatusLine => {
+  if (!config) {
+    return { status: "nodata", backendLabel: "Loading", state: "loading" };
+  }
+  const backendLabel =
+    BACKEND_LABELS[config.activeBackend] ?? config.activeBackend;
+  const checked = config.lastCheck
+    ? `checked ${formatAgo(config.lastCheck.checkedAt)}`
+    : undefined;
+  if (classifyBackendPosture(config) === "warn") {
+    return {
+      status: "degraded",
+      backendLabel,
+      state: "not configured",
+      checked,
+    };
+  }
+  if (config.lastCheck && !config.lastCheck.ok) {
+    return { status: "down", backendLabel, state: "last check failed", checked };
+  }
+  if (config.lastCheck) {
+    return { status: "up", backendLabel, state: "connected", checked };
+  }
+  // The local store needs no connection; a remote one was never tested.
+  return config.activeBackend === "local"
+    ? { status: "up", backendLabel, state: "ready" }
+    : { status: "nodata", backendLabel, state: "not checked yet" };
+};
+
 /** Human label for the writable vs. read-through posture pill. */
 export const presentWritability = (
   config: BackendConfigDto | undefined,

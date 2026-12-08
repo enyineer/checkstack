@@ -97,8 +97,27 @@ describe("filters", () => {
       (s) => s.name,
     );
 
+  const options = () =>
+    filterOptions({ usage, secrets, grouped, inaccessibleSources: [] });
+
+  it("counts each chip from the loaded list", () => {
+    expect(Object.fromEntries(options().map((o) => [o.id, o.count]))).toEqual({
+      all: 4,
+      "used-by:automation": 1,
+      "used-by:gitops": 1,
+      "used-by:healthcheck": 1,
+      due: 2,
+      unused: 1,
+    });
+  });
+
+  it("keeps brand casing in the kind chip labels", () => {
+    expect(options().map((o) => o.label)).toContain("Used by GitOps providers");
+    expect(options().map((o) => o.label)).toContain("Used by checks");
+  });
+
   it("offers All, one chip per referencing kind, due and unused", () => {
-    expect(filterOptions({ usage }).map((o) => o.id)).toEqual([
+    expect(options().map((o) => o.id)).toEqual([
       "all",
       "used-by:automation",
       "used-by:gitops",
