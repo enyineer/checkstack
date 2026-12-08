@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useMemo } from "react";
 import type { StatusKind } from "@checkstack/common";
-import { cn } from "../../utils";
+import { cn, focusRing } from "../../utils";
 import { formatDateTime } from "../../formatting";
 import {
   HEARTBEAT_DEFAULT_HEIGHT,
@@ -124,7 +124,7 @@ export const HeartbeatStrip: React.FC<HeartbeatStripProps> = ({
               aria-label={title}
               data-status={bucket.status}
               onClick={() => onBucketClick(index)}
-              className="flex h-full min-w-[2px] flex-[1_0_2px] items-end hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(focusRing, "flex h-full min-w-[2px] flex-[1_0_2px] items-end hover:bg-hover")}
             >
               {tick}
             </button>

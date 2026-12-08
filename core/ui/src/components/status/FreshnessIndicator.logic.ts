@@ -1,16 +1,9 @@
-export type FreshnessMode = "live" | "paused" | "stale";
+import { formatCompactAgo } from "../../formatting/relativeTime";
 
-/** Compact "x ago": "just now", "8s ago", "3m ago", "2h ago", "4d ago". */
-export function formatAgo({ from, now }: { from: Date; now: Date }): string {
-  const seconds = Math.max(0, Math.round((now.getTime() - from.getTime()) / 1000));
-  if (seconds < 5) return "just now";
-  if (seconds < 60) return `${seconds}s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
-}
+/** @deprecated Use `formatCompactAgo` (shared formatting helper). */
+export { formatCompactAgo as formatAgo } from "../../formatting/relativeTime";
+
+export type FreshnessMode = "live" | "paused" | "stale";
 
 function formatClock(date: Date): string {
   return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -33,7 +26,7 @@ export function freshnessText({
   switch (mode) {
     case "live": {
       return updatedAt
-        ? `Live · updated ${formatAgo({ from: updatedAt, now })}`
+        ? `Live · updated ${formatCompactAgo({ from: updatedAt, now })}`
         : "Live";
     }
     case "paused": {
@@ -41,7 +34,7 @@ export function freshnessText({
     }
     case "stale": {
       return updatedAt
-        ? `Stale · updated ${formatAgo({ from: updatedAt, now })}`
+        ? `Stale · updated ${formatCompactAgo({ from: updatedAt, now })}`
         : "Stale";
     }
   }

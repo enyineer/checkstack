@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { Badge } from "../Badge";
+import { cn, focusRing } from "../../utils";
 import { StatusGlyph } from "../status/StatusGlyph";
 
 // =============================================================================
@@ -76,18 +77,21 @@ export const IDETreeNode: React.FC<IDETreeNodeProps> = ({
     <button
       type="button"
       onClick={onClick}
-      className={`flex items-center gap-2 w-full px-3 py-2 text-sm text-left transition-colors ${
-        indent ? "pl-7" : ""
-      } ${
+      aria-current={selected ? "true" : undefined}
+      className={cn(
+        "flex h-[34px] w-full items-center gap-2 px-3 text-left text-sm transition-colors",
+        focusRing,
+        "focus-visible:ring-inset focus-visible:ring-offset-0",
+        indent && "pl-7",
         selected
-          ? "bg-selection text-foreground font-medium"
-          : "hover:bg-muted/50"
-      }`}
+          ? "bg-selection font-bold text-foreground"
+          : "hover:bg-hover",
+      )}
     >
       <Icon className="h-4 w-4 shrink-0 opacity-60" />
       <span className="truncate flex-1">{label}</span>
       {badge && (
-        <Badge variant="secondary" className="text-[10px] shrink-0">
+        <Badge variant="secondary" className="shrink-0">
           {badge}
         </Badge>
       )}
@@ -129,7 +133,7 @@ export const IDEStatusBar: React.FC<IDEStatusBarProps> = ({
 }) => {
   if (issues.length === 0) {
     return (
-      <div className="flex items-center gap-2 px-4 py-2 mt-2 rounded-md border bg-card text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 px-4 py-2 mt-2 rounded-md border border-border bg-card text-xs text-muted-foreground">
         <CheckCircle2 className="h-3.5 w-3.5 text-success" />
         <span>No issues found</span>
       </div>
@@ -137,7 +141,7 @@ export const IDEStatusBar: React.FC<IDEStatusBarProps> = ({
   }
 
   return (
-    <div className="flex items-center gap-3 px-4 py-2 mt-2 rounded-md border bg-card text-xs">
+    <div className="flex items-center gap-3 px-4 py-2 mt-2 rounded-md border border-border bg-card text-xs">
       <div className="flex items-center gap-1.5 text-destructive shrink-0">
         <AlertCircle className="h-3.5 w-3.5" />
         <span className="font-medium">
@@ -187,9 +191,9 @@ export const IDELayout: React.FC<IDELayoutProps> = ({
 }) => {
   return (
     <>
-      <div className="flex flex-col md:flex-row gap-0 min-h-[60vh] border rounded-lg bg-card overflow-hidden">
+      <div className="flex flex-col md:flex-row gap-0 min-h-[60vh] border border-border rounded-lg bg-card overflow-hidden">
         {/* Explorer Tree — Left Panel */}
-        <div className="w-full md:w-64 shrink-0 border-b md:border-b-0 md:border-r bg-muted/30">
+        <div className="w-full md:w-64 shrink-0 border-b border-border md:border-b-0 md:border-r bg-surface-inset">
           {tree}
         </div>
 

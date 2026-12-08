@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { CountPill } from "./status/CountPill";
 
@@ -14,6 +14,30 @@ export interface TabItem {
   count?: { problems?: number; total?: number };
   /** `"end"` pins the tab (and every tab after it) to the right, e.g. Settings. */
   align?: "end";
+  /**
+   * Makes the tab a real link (`<a role="tab">`) so it is deep-linkable and
+   * supports open-in-new-tab. A plain left click still calls `onTabChange`
+   * (with the default navigation suppressed) so the host can route client-side;
+   * modified clicks fall through to the browser.
+   */
+  href?: string;
+}
+
+/** True for a plain primary-button click with no modifier keys. */
+function isPlainLeftClick(event: {
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
 }
 
 export interface TabsProps {
@@ -29,7 +53,7 @@ export const Tabs: React.FC<TabsProps> = ({
   onTabChange,
   className = "",
 }) => {
-  const tabRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const tabRefs = useRef<Map<string, HTMLElement>>(new Map());
   const { isLowPower } = usePerformance();
 
   // Deliberate activation feedback: a short-lived ring on the tab that was
@@ -100,18 +124,26 @@ export const Tabs: React.FC<TabsProps> = ({
       >
         {items.map((item, index) => {
           const isActive = activeTab === item.id;
+          const Tag = item.href === undefined ? "button" : "a";
           return (
-            <button
+            <Tag
               key={item.id}
-              type="button"
-              ref={(el) => {
+              {...(item.href === undefined
+                ? { type: "button" as const }
+                : { href: item.href })}
+              ref={(el: HTMLElement | null) => {
                 if (el) {
                   tabRefs.current.set(item.id, el);
                 } else {
                   tabRefs.current.delete(item.id);
                 }
               }}
-              onClick={() => {
+              onClick={(event: React.MouseEvent) => {
+                if (item.href !== undefined) {
+                  // Let the browser handle modified clicks (new tab/window).
+                  if (!isPlainLeftClick(event)) return;
+                  event.preventDefault();
+                }
                 selectTab(item.id);
                 // Mouse-down focus is prevented below; restore focus here so
                 // arrow-key navigation continues from the clicked tab.
@@ -121,7 +153,10 @@ export const Tabs: React.FC<TabsProps> = ({
               // focus ring already on press, before the click commits. The
               // deliberate flash in `selectTab` replaces it, and keyboard
               // focus (focus-visible) is unaffected.
-              onMouseDown={(e) => e.preventDefault()}
+              onMouseDown={(e: React.MouseEvent) => {
+                // Links keep their native mouse behaviour (middle-click etc.).
+                if (item.href === undefined) e.preventDefault();
+              }}
               onKeyDown={(e) => handleKeyDown(e, index)}
               // Porcelain underline tabs: the active tab is ink 700 with a
               // 2px cobalt underline (cobalt = selection), inactive tabs are
@@ -129,7 +164,8 @@ export const Tabs: React.FC<TabsProps> = ({
               className={cn(
                 "relative -mb-px flex items-center justify-start gap-2 border-b-2 px-1 py-2 text-sm transition-colors",
                 "[-webkit-tap-highlight-color:transparent]",
-                "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0",
+                focusRing,
+                "focus-visible:ring-offset-0",
                 isActive
                   ? "border-link font-bold text-foreground"
                   : "border-transparent font-medium text-muted-foreground hover:text-foreground",
@@ -159,7 +195,7 @@ export const Tabs: React.FC<TabsProps> = ({
                   total={item.count.total}
                 />
               )}
-            </button>
+            </Tag>
           );
         })}
       </div>

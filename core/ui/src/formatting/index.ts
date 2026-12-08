@@ -8,7 +8,7 @@
  */
 
 export { formatDate, formatDateTime, formatTime, type DateInput } from "./date";
-export { formatRelativeTime } from "./relativeTime";
+export { formatRelativeTime, formatCompactAgo } from "./relativeTime";
 export {
   formatNumber,
   formatBytes,

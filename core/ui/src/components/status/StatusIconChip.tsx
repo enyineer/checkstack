@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn } from "../../utils";
+import { cn, focusRing } from "../../utils";
 
 export type StatusTone = "ok" | "warn" | "error" | "info" | "neutral";
 
@@ -64,7 +64,8 @@ export const StatusIconChip: React.FC<StatusIconChipProps> = ({
         aria-label={label}
         tabIndex={0}
         className={cn(
-          "inline-flex size-6 items-center justify-center rounded border border-border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "inline-flex size-6 items-center justify-center rounded border border-border bg-card",
+          focusRing,
           toneClass[tone],
         )}
       >

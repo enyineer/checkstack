@@ -8,7 +8,7 @@ import {
   ListOrdered,
   Quote,
 } from "lucide-react";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 import { Textarea } from "./Textarea";
 import { MarkdownBlock } from "./Markdown";
 import { Popover, PopoverAnchor, PopoverContent } from "./Popover";
@@ -310,7 +310,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
               onClick={() => setTab(mode)}
               className={cn(
                 "rounded px-2 py-1 text-xs font-medium capitalize transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                focusRing,
                 tab === mode
                   ? "bg-card text-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -339,7 +339,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                 className={cn(
                   "rounded p-1 text-muted-foreground transition-colors",
                   "hover:bg-accent hover:text-accent-foreground",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  focusRing,
                   "disabled:pointer-events-none disabled:opacity-50",
                 )}
               >

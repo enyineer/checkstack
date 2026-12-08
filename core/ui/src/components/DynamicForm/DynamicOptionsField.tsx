@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronDown } from "lucide-react";
+import { cn, focusRing } from "../../utils";
 
 import {
   Badge,
@@ -190,7 +191,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
             id={id}
             type="button"
             onClick={() => setCatalogOpen(true)}
-            className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm text-left ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+            className={cn(focusRing, "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm text-left")}
           >
             <span className={selected ? "" : "text-muted-foreground"}>
               {selected?.label ?? `Choose ${label}`}
@@ -267,7 +268,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
           <button
             type="button"
             onClick={() => setOpen(!open)}
-            className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm text-left ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            className={cn(focusRing, "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm text-left placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50")}
           >
             <span className={selectedLabel ? "" : "text-muted-foreground"}>
               {selectedLabel || `Select ${label}`}

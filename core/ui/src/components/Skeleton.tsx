@@ -51,7 +51,7 @@ export const Skeleton = React.forwardRef<HTMLDivElement, SkeletonProps>(
         ref={ref}
         aria-hidden="true"
         className={cn(
-          "rounded-md bg-muted",
+          "rounded bg-surface-inset",
           variant && VARIANT_CLASS[variant],
           !isLowPower && "animate-pulse",
           className,

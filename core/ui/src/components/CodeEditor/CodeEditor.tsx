@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "../Dialog";
 import { Skeleton } from "../Skeleton";
-import { cn } from "../../utils";
+import { cn, focusRing } from "../../utils";
 
 // Load the Monaco-backed editor chunk on demand WITHOUT React.lazy/Suspense.
 //
@@ -148,7 +148,7 @@ export const CodeEditor = ({
             "absolute right-2 top-2 z-10 inline-flex h-7 w-7 items-center justify-center",
             "rounded-md border border-border bg-card text-muted-foreground",
             "transition-colors hover:bg-accent hover:text-accent-foreground",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+            focusRing, "focus-visible:ring-offset-1",
           )}
         >
           <Maximize2 className="h-4 w-4" />

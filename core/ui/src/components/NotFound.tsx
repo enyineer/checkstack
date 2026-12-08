@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { ArrowLeft, BookOpen, Command, Search } from "lucide-react";
 import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import { useFindabilityPageEvent } from "@checkstack/frontend-api";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { AppMark } from "./AppMark";
 
@@ -161,7 +161,7 @@ export const NotFound: React.FC<{
           className={cn(
             "inline-flex h-8 items-center gap-2 px-3 rounded text-sm font-medium cursor-pointer",
             "bg-primary text-primary-foreground hover:bg-primary/90",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+            focusRing,
             !isLowPower && "transition-colors duration-200",
           )}
         >

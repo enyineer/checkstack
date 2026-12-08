@@ -14,19 +14,19 @@ Mark an item `[x]` when it is resolved, and say how (commit or decision).
 ## P1 foundation (tokens, fonts, status model, primitives, favicon)
 
 Not done:
-- [ ] Restyle Table / DataTable, IDELayout, Accordion, EmptyState, Skeleton, TerminalFeed, and the Stepper / timeline glyphs.
-- [ ] ChartCard gradients and the dashboard problem-card glow (`from-status-*`).
-- [ ] `StatTile` is not built on `KpiValue`.
-- [ ] `focusRing` is not used across all primitives.
-- [ ] No Storybook Foundations page.
-- [ ] `TabItem.href` was not implemented.
+- [x] Restyle Table / DataTable, IDELayout, Accordion, EmptyState, Skeleton, TerminalFeed, and the Stepper / timeline glyphs.
+- [x] ChartCard gradients and the dashboard problem-card glow (`from-status-*`).
+- [x] `StatTile` is not built on `KpiValue`.
+- [x] `focusRing` is not used across all primitives.
+- [x] No Storybook Foundations page.
+- [x] `TabItem.href` was not implemented.
 - [x] `pillToneStyles` is flattened and deprecated, not removed. About 39 consumers. (P9: removed; consumers read `statusKindStyles` via `pillToneKind`.)
 
 Deviations to confirm:
 - [ ] The old `StatusBadge` became `StatusIconChip`. The per-system badge fillers (incident, anomaly, maintenance, health, SLO, dependency) still use these icon chips.
 - [ ] `GraduatedScale` was added as the generic base under `SloScale`.
 - [ ] `info` maps to neutral grey and `unknown` to nodata. This changes, for example, the "monitoring" dot on the public status timeline. Confirm grey is right for maintenance-like and monitoring states.
-- [ ] `FreshnessIndicator` uses its own `formatAgo`.
+- [x] `FreshnessIndicator` uses its own `formatAgo`.
 
 Risks:
 - [ ] Global visual shift for about 94 `Card` consumers (type scale, shadows, padding, title size). Not checked visually.
@@ -355,7 +355,7 @@ Risks:
   - The Overview tab no longer renders legacy fillers.
 - `getIncidentSeverityAccentClass` and `getMaintenanceToneAccentClass` now always return `"bg-border"`. Their grey stripes still render on other cards and rows; remove the stripes, or drop the helpers.
 - Third-party plugins that fill a removed slot, or import `pillToneStyles` or `useAnimatedNumber`, no longer compile. The changesets say so.
-- `core/ai-frontend/src/components/tool-card-styles.ts` `toolCardShell` still has a hand-rolled gradient and shadow (this predates P9). `porcelain-visual-rules` does not see it because the variable name does not match its class-container pattern. Fix the shell, and consider widening the pattern.
+- (Fixed: `toolCardShell` is flat now. `porcelain-visual-rules` still does not see class strings in such variables.) `core/ai-frontend/src/components/tool-card-styles.ts` `toolCardShell` had a hand-rolled gradient and shadow (this predates P9). `porcelain-visual-rules` does not see it because the variable name does not match its class-container pattern. Fix the shell, and consider widening the pattern.
 - `IncidentsPage.tsx` and `MaintenancesPage.tsx` were kept (04 X1 expected them to be dead): they are still the routed overview pages.
 - The `system_issues` AI tool and `system-signals-contributor` were kept: the MCP instructions and the chat prompt still point to `system_issues`.
 - The old URL `/dependency/system/:id` now redirects to the system's Dependencies tab (`/systems/:id/dependencies`).

@@ -10,7 +10,7 @@ import {
 } from "./Sheet";
 import { MenuCloseContext, DropdownMenuLabel, DropdownMenuSeparator } from "./Menu";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 import {
   DESKTOP_POPOVER_CONTENT_CLASS,
   shouldRenderProfileHeaderLink,
@@ -111,7 +111,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
       onClick={() => setIsOpen(false)}
       className={cn(
         "col-span-full block px-4 py-2 rounded-sm",
-        "hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+        focusRing, "hover:bg-accent focus-visible:ring-offset-1",
         "transition-colors",
       )}
     >

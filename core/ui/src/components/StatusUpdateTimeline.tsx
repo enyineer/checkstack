@@ -370,8 +370,8 @@ function StatusUpdateTimelineItem<
     <div
       className={
         showTimeline
-          ? "p-4 rounded-lg border border-border bg-muted/20"
-          : "p-3 bg-muted/20 rounded-lg border text-sm"
+          ? "p-4 rounded-lg border border-border bg-card"
+          : "p-3 bg-card rounded-lg border border-border text-sm"
       }
     >
       <div className="flex items-start justify-between gap-2 mb-2">
@@ -439,7 +439,7 @@ function StatusUpdateTimelineItem<
       </div>
 
       {hasHistory && historyOpen && (
-        <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
+        <div className="mt-3 space-y-2 border-t border-border pt-3">
           <p className="text-xs font-medium text-muted-foreground">
             Edit history
           </p>
@@ -448,7 +448,7 @@ function StatusUpdateTimelineItem<
           {history.toReversed().map((snapshot, index) => (
             <div
               key={index}
-              className="rounded-md border border-border/60 bg-background/40 p-2 text-xs"
+              className="rounded-md border border-border bg-surface-inset p-2 text-xs"
             >
               <div className="mb-1 flex flex-wrap items-center gap-1.5 text-muted-foreground">
                 <span>

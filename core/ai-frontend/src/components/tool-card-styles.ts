@@ -36,17 +36,17 @@ export const toolCardToneStyles: Record<ToolCardTone, ToolCardToneClasses> = {
 };
 
 /**
- * The shared card shell: gradient surface, layered shadow, soft border, density
- * padding, and a relative/overflow-hidden context for the left accent stripe.
+ * The shared card shell: Porcelain flat surface (opaque card fill, 1px border),
+ * density padding, and a relative/overflow-hidden context for the left rule.
+ * No gradient and no shadow.
  */
 export const toolCardShell =
-  "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 " +
-  "bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] " +
-  "shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]";
+  "relative overflow-hidden rounded-[var(--d-card-r)] border border-border " +
+  "bg-card p-[var(--d-pad)]";
 
 /** Recessed inset look for the diff / JSON preview blocks. */
 export const toolCardInset =
-  "rounded-md border border-border/60 bg-surface-inset";
+  "rounded-md border border-border bg-surface-inset";
 
 /**
  * Chip shape matching the shared `StatusPill`, for the ONE chip that carries no

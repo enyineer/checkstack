@@ -116,12 +116,35 @@ const { theme, resolvedTheme, setTheme } = useTheme();
 > [!IMPORTANT]
 > A control that writes the theme must be able to write `system` too. A binary switch can only store `light` or `dark` and silently destroys a user's Auto preference.
 
+## Foundations in Storybook
+
+The **Foundations** page in the `@checkstack/ui` Storybook shows the tokens as live swatches in both themes: surfaces, ink and text, borders, status colours, the type scale, radii, spacing and the focus ring. Check it before adding a new colour or size.
+
+## Tabs as links
+
+A `TabItem` with an `href` renders as `<a role="tab">`, so the tab can be deep-linked and opened in a new tab. A plain left click still calls `onTabChange` (navigation is suppressed so you can route client-side); modified clicks go to the browser. Arrow keys, Home and End keep working.
+
+```tsx
+<Tabs
+  items={[
+    { id: "overview", label: "Overview", href: "/systems/42" },
+    { id: "checks", label: "Checks", href: "/systems/42/checks", count: { problems: 1, total: 4 } },
+  ]}
+  activeTab={active}
+  onTabChange={(id) => navigate(hrefFor(id))}
+/>
+```
+
+## Relative time
+
+Use `formatRelativeTime` (date-fns wording, "5 minutes ago") for static text and `formatCompactAgo({ from, now })` ("8s ago") for labels that tick on a shared `useNow` clock. `FreshnessIndicator` uses the compact helper; the old `formatAgo` export is a deprecated alias.
+
 ## Visual rules
 
 Every new surface follows these rules. Reviewers check them; most cannot be linted.
 
 - **One filled ink button per view.** `<Button>` (primary) is the main action. Everything else is `variant="secondary"` (bordered) or `variant="ghost"`. `destructive` is an outlined red button; the filled `destructiveSolid` belongs only inside a confirmation dialog.
-- **Cobalt only for links, focus and selection.** Never colour a heading, icon or button cobalt for emphasis. Use `focusRing` from `@checkstack/ui` for custom focusable elements.
+- **Cobalt only for links, focus and selection.** Never colour a heading, icon or button cobalt for emphasis. Every interactive primitive (buttons, inputs, tabs, toggles, menu items, links, clickable rows) uses the shared `focusRing` from `@checkstack/ui`; use it for custom focusable elements too, and never re-spell the ring classes.
 - **Status is shape plus word.** Use `StatusGlyph` / `StatusBadge` (see [Status model and glyphs](/checkstack/developer-guide/frontend/status-model/)). No tinted status backgrounds, no coloured left stripes, no status by hue alone.
 - **Opaque surfaces.** Every bordered box carries its own background (`bg-card`, `bg-surface`, `bg-inset`); see the opaque-surfaces code-style rule.
 - **No gradients, glow, blur, aurora or violet.** Overlay scrims are `bg-ink/40` without `backdrop-blur`.

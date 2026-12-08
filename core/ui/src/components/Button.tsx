@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 
 /**
  * Porcelain buttons. `primary` is the ink-filled button and there should be
@@ -11,7 +11,7 @@ import { cn } from "../utils";
  * confirmation dialog. 4px radius, 32px default height, cobalt focus ring.
  */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  ["inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50", focusRing],
   {
     variants: {
       variant: {

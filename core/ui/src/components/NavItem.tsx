@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { NavLink, useLocation } from "react-router";
 import { ChevronDown } from "lucide-react";
-import { cn, isNavRouteActive } from "../utils";
+import { cn, focusRing, isNavRouteActive } from "../utils";
 import { useApi, accessApiRef } from "@checkstack/frontend-api";
 import type { AccessRule } from "@checkstack/common";
 import { usePerformance } from "./PerformanceProvider";
@@ -63,7 +63,7 @@ export const NavItem: React.FC<NavItemProps> = ({
   const baseClasses = cn(
     "flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer",
     "text-foreground hover:bg-accent hover:text-accent-foreground",
-    "focus:outline-none focus:ring-2 focus:ring-ring/50",
+    focusRing,
     className
   );
 
