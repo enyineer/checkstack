@@ -147,6 +147,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
       cell: (user) => (
         <div className="flex items-center gap-3">
           <span
+            data-avatar
             className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-inset text-xs font-semibold text-muted-foreground"
             aria-hidden
           >
@@ -230,10 +231,11 @@ export const UsersTab: React.FC<UsersTabProps> = ({
               }
               renderMobileCard={(user) => (
                 <div className="group">
-                  <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40">
+                  <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)] transition-colors group-hover:border-border-strong">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <span
+                          data-avatar
                           className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-inset text-xs font-semibold text-muted-foreground"
                           aria-hidden
                         >

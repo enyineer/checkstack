@@ -35,7 +35,7 @@ const SessionRow: React.FC<{
     <li className="flex items-start justify-between gap-3 p-3">
       <div className="flex min-w-0 items-start gap-3">
         <span
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-inset text-muted-foreground"
+          className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-inset text-muted-foreground"
           aria-hidden
         >
           <Icon className="h-4 w-4" />
