@@ -3,54 +3,6 @@ import type { IconName, AccessRule, StatusKind, StatusOrNeutral } from "@checkst
 import type { System } from "./types";
 
 /**
- * @deprecated Replaced by the system hub (see `system-tabs.ts`): banner facts come from `catalog.getSystemSituation`, full lists move into `SystemTabsSlot` tabs. No longer rendered by the system page; removed in a later release.
- *
- * Slot for extending the top of the System Details page.
- * Use for important alerts like active maintenances that should be shown prominently.
- * Extensions receive the full system object.
- *
- * @example
- * extensions: [{
- *   id: "my-plugin.system-details-top",
- *   slotId: SystemDetailsTopSlot.id,
- *   component: ({ system }) => <MaintenanceAlert system={system} />,
- * }]
- */
-export const SystemDetailsTopSlot = createSlot<{ system: System }>(
-  "plugin.catalog.system-details-top"
-);
-
-/**
- * @deprecated Use `SystemTabsSlot` (tab body), `SystemTabSectionsSlot` and `SystemOverviewCardsSlot` instead. Still rendered as a legacy block on the hub's Overview tab for one release.
- *
- * Slot for extending the System Details page with additional content.
- * Extensions receive the full system object.
- *
- * @example
- * // In your plugin
- * import { SystemDetailsSlot } from "@checkstack/catalog-common";
- *
- * extensions: [{
- *   id: "my-plugin.system-details",
- *   slotId: SystemDetailsSlot.id,
- *   component: ({ system }) => <MyComponent system={system} />,
- * }]
- */
-export const SystemDetailsSlot = createSlot<{
-  system: System;
-  /**
-   * Optional: the card reports whether its own data is still loading, tagged
-   * with a stable `sourceId`. The system detail page holds the overview column
-   * on a skeleton set until every card has settled, then reveals them together,
-   * so the cards do not pop in one after another. Cards that self-hide when
-   * empty simply never appear on reveal; a card that never reports is bounded by
-   * a grace period. A card with no async data can ignore this (it is treated as
-   * settled once the column's other cards are).
-   */
-  onLoadingChange?: (sourceId: string, loading: boolean) => void;
-}>("plugin.catalog.system-details");
-
-/**
  * Slot for adding actions to the catalog system configuration page.
  * Extensions receive the system ID and name.
  *
@@ -124,25 +76,6 @@ export const CatalogSystemBulkActionsSlot = createSlot<{
  */
 export const SystemStateBadgesSlot = createSlot<{ system: System }>(
   "plugin.catalog.system-state-badges"
-);
-
-/**
- * @deprecated Replaced by `SystemSettingsSectionsSlot` (hub Settings tab). Still rendered on the hub's Settings tab for one release.
- *
- * Slot for read-only metadata sections in the System Details right sidebar
- * (alongside About / Contacts / Links / Groups). Use for quiet, contextual
- * facts about the system — e.g. auth-frontend contributes a "who can change
- * this" access indicator. Extensions receive the full system.
- *
- * @example
- * extensions: [{
- *   id: "my-plugin.system-meta",
- *   slotId: SystemMetaSlot.id,
- *   component: ({ system }) => <MyMetaSection system={system} />,
- * }]
- */
-export const SystemMetaSlot = createSlot<{ system: System }>(
-  "plugin.catalog.system-meta"
 );
 
 /**
@@ -362,28 +295,6 @@ export interface SystemSignalsSlotContext {
  */
 export const SystemSignalsSlot = createSlot<SystemSignalsSlotContext>(
   "plugin.catalog.system-signals"
-);
-
-/**
- * @deprecated The dependency editor renders inside the Dependencies tab (`SystemTabsSlot`). No longer rendered; removed in a later release.
- *
- * Slot for extending a system's editable surface with additional sections
- * (e.g. the dependency editor). Mounts on the system detail page's manage
- * area, only for callers who can manage the system. Extensions receive the
- * system ID.
- *
- * @example
- * // In your plugin
- * import { SystemEditorSlot } from "@checkstack/catalog-common";
- *
- * extensions: [{
- *   id: "my-plugin.system-editor",
- *   slotId: SystemEditorSlot.id,
- *   component: ({ systemId }) => <MySection systemId={systemId} />,
- * }]
- */
-export const SystemEditorSlot = createSlot<{ systemId: string }>(
-  "plugin.catalog.system-editor"
 );
 
 /**

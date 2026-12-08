@@ -1,11 +1,11 @@
-import React, { useEffect } from "react";
+import React from "react";
 import {
   usePluginClient,
   useApi,
   accessApiRef,
   type SlotContext,
 } from "@checkstack/frontend-api";
-import { SystemDetailsSlot, CatalogApi } from "@checkstack/catalog-common";
+import { SystemTabsSlot, CatalogApi } from "@checkstack/catalog-common";
 import {
   AnomalyApi,
   anomalyAccess,
@@ -45,7 +45,7 @@ import {
 } from "./anomalyTone.logic";
 import { parseFieldPath } from "./fieldPath.logic";
 
-type Props = SlotContext<typeof SystemDetailsSlot>;
+type Props = SlotContext<typeof SystemTabsSlot>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Anomaly Row Component
@@ -243,7 +243,6 @@ function AnomalyRow({
 
 export const SystemAnomalyWidget: React.FC<Props> = ({
   system,
-  onLoadingChange,
 }) => {
   const anomalyClient = usePluginClient(AnomalyApi);
   const catalogClient = usePluginClient(CatalogApi);
@@ -336,12 +335,6 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
   };
 
   const isLoading = loadingConfirmed || loadingSuspicious;
-
-  // Report load state so the detail page reveals all overview cards together
-  // instead of each popping in as its own fetch settles.
-  useEffect(() => {
-    onLoadingChange?.("anomaly.widget", isLoading);
-  }, [isLoading, onLoadingChange]);
 
   // Confirmed anomalies first, then suspicious
   const activeAnomalies = [...confirmedAnomalies, ...suspiciousAnomalies];

@@ -162,7 +162,7 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/systems/config?tab=groups", "/systems/groups"],
   ["/catalog/system/s1", "/systems/s1"],
   ["/dependency/map", "/systems/map"],
-  ["/dependency/system/s1", "/systems/s1"],
+  ["/dependency/system/s1", "/systems/s1/dependencies"],
   ["/gitops/", "/settings/gitops"],
   // GitOps tabs became sections; GitOps secrets moved to Settings > Secrets
   // and the kind registry to Settings > Developer tools.

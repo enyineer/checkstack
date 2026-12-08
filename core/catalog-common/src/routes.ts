@@ -1,5 +1,6 @@
 import { createRoutes, IaNodes, resolveRoute } from "@checkstack/common";
 import type { LegacyRedirect } from "@checkstack/frontend-api";
+import { SystemTabIds } from "./system-tabs";
 
 /**
  * Route definitions for the catalog plugin (the Systems area).
@@ -46,9 +47,7 @@ export const catalogRoutes = createRoutes(
     systemDetail: {
       path: "/:systemId",
       ia: { parentRoute: "catalog.home", label: "System" },
-      // `/dependency/system/:systemId` was defined but never registered; it
-      // is kept as a defensive redirect to the system page.
-      legacy: ["/catalog/system/:systemId", "/dependency/system/:systemId"],
+      legacy: ["/catalog/system/:systemId"],
     },
     systemTab: {
       path: "/:systemId/:tab",
@@ -119,6 +118,16 @@ export const catalogLegacyRedirects: readonly LegacyRedirect[] = [
     from: "/maintenance/system/:systemId/history",
     to: ({ params }) =>
       incidentsTab({ systemId: params.systemId, maintenance: true }),
+  },
+  {
+    // The removed `dependencyRoutes.systemDependencies` page became the
+    // hub's Dependencies tab.
+    from: "/dependency/system/:systemId",
+    to: ({ params }) =>
+      resolveRoute(catalogRoutes.routes.systemTab, {
+        systemId: params.systemId,
+        tab: SystemTabIds.dependencies,
+      }),
   },
   {
     from: "/systems/:systemId/maintenance",

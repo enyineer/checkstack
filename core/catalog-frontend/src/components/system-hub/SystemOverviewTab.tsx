@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   accessApiRef,
   ExtensionComponent,
-  ExtensionSlot,
   useApi,
   useSlotExtensions,
   type SlotExtensionEntry,
@@ -10,7 +9,6 @@ import {
 import { resolveRoute, type AccessRule } from "@checkstack/common";
 import {
   catalogRoutes,
-  SystemDetailsSlot,
   SystemOverviewCardsSlot,
   type System,
   type SystemOverviewCardContext,
@@ -41,8 +39,7 @@ const GatedCard: React.FC<{
 /**
  * Overview: summary cards contributed through `SystemOverviewCardsSlot`
  * (full or half width), revealed together once every card settled so they
- * do not pop in one by one. Unmigrated `SystemDetailsSlot` fillers render in
- * an "Other" section for one release (deprecated, removed with P9).
+ * do not pop in one by one.
  */
 export const SystemOverviewTab: React.FC<{
   system: System;
@@ -50,7 +47,6 @@ export const SystemOverviewTab: React.FC<{
   rail: React.ReactNode;
 }> = ({ system, environmentId, rail }) => {
   const cards = useSlotExtensions(SystemOverviewCardsSlot);
-  const legacy = useSlotExtensions(SystemDetailsSlot);
   const ordered = useMemo(
     () =>
       cards.toSorted(
@@ -59,7 +55,7 @@ export const SystemOverviewTab: React.FC<{
     [cards],
   );
 
-  const expected = ordered.length + legacy.length;
+  const expected = ordered.length;
   const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
   const [loadingIds, setLoadingIds] = useState<ReadonlySet<string>>(new Set());
   const [graceElapsed, setGraceElapsed] = useState(false);
@@ -130,14 +126,6 @@ export const SystemOverviewTab: React.FC<{
               </div>
             );
           })}
-          {legacy.length > 0 && (
-            <div className="space-y-4 md:col-span-2">
-              <ExtensionSlot
-                slot={SystemDetailsSlot}
-                context={{ system, onLoadingChange }}
-              />
-            </div>
-          )}
         </div>
         {!pending && expected === 0 && (
           <p className="text-sm text-muted-foreground">

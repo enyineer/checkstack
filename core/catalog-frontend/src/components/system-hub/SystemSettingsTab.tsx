@@ -3,7 +3,6 @@ import { useNavigate } from "react-router";
 import {
   accessApiRef,
   ExtensionComponent,
-  ExtensionSlot,
   useApi,
   usePluginClient,
   useSlotExtensions,
@@ -15,7 +14,6 @@ import {
   catalogRoutes,
   catalogSystemTarget,
   safeLinkHref,
-  SystemMetaSlot,
   SystemSettingsSectionsSlot,
   type System,
   type SystemSettingsSectionContext,
@@ -285,8 +283,6 @@ export const SystemSettingsTab: React.FC<{
       )}
 
       <ContributedSections context={sectionContext} />
-      {/* Deprecated SystemMetaSlot fillers, kept for one release. */}
-      <ExtensionSlot slot={SystemMetaSlot} context={{ system }} />
 
       {deleteSystem.allowed && !isGitOpsLocked && (
         <SettingsSection

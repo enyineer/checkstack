@@ -1,18 +1,17 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useMemo } from "react";
 import { Link } from "react-router";
 import {
   usePluginClient,
   useApi,
   accessApiRef,
-  type SlotContext,
 } from "@checkstack/frontend-api";
 import { STATUS_WORD, resolveRoute, type StatusKind } from "@checkstack/common";
 import {
-  SystemDetailsSlot,
   CatalogApi,
   catalogAccess,
   catalogResourceTypes,
   catalogRoutes,
+  type System,
 } from "@checkstack/catalog-common";
 import {
   HealthCheckApi,
@@ -40,7 +39,7 @@ import {
   type ImpactTone,
 } from "../utils/impact.logic";
 
-type Props = SlotContext<typeof SystemDetailsSlot>;
+type Props = { system: System };
 
 /** One neighbour system in a given direction, with the edge that links it. */
 interface NeighbourRow {
@@ -168,7 +167,6 @@ function DependencyRow({
  */
 export const SystemDependenciesPanel: React.FC<Props> = ({
   system,
-  onLoadingChange,
 }) => {
   const systemId = system?.id ?? "";
   const accessApi = useApi(accessApiRef);
@@ -221,12 +219,6 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
     { enabled: allowed && neighbourIds.length > 0 },
   );
   const healthStatuses = healthData?.statuses ?? {};
-
-  // Report load state so the detail page reveals all overview cards together
-  // instead of each popping in as its own fetch settles.
-  useEffect(() => {
-    onLoadingChange?.("dependency.panel", isLoading);
-  }, [isLoading, onLoadingChange]);
 
   if (!allowed) return null;
 

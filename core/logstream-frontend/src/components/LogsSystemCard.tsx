@@ -1,12 +1,11 @@
-import { useEffect } from "react";
 import { resolveRoute } from "@checkstack/common";
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemDetailsSlot } from "@checkstack/catalog-common";
+import type { SystemTabSectionsSlot } from "@checkstack/catalog-common";
 import { LinkedStreamsCard } from "@checkstack/catalog-frontend";
 import { ScrollText } from "lucide-react";
 import { LogstreamApi, logstreamRoutes } from "@checkstack/logstream-common";
 
-type SlotProps = SlotContext<typeof SystemDetailsSlot>;
+type SlotProps = SlotContext<typeof SystemTabSectionsSlot>;
 
 /**
  * Compact "Logs" card on the catalog system detail page: the log streams
@@ -16,17 +15,11 @@ type SlotProps = SlotContext<typeof SystemDetailsSlot>;
  * `listStreamsForSystem` (RLAC post-filtered to readable streams) and supplies
  * the route builder.
  */
-export function LogsSystemCard({ system, onLoadingChange }: SlotProps) {
+export function LogsSystemCard({ system }: SlotProps) {
   const client = usePluginClient(LogstreamApi);
-  const { data, isLoading } = client.listStreamsForSystem.useQuery({
+  const { data } = client.listStreamsForSystem.useQuery({
     systemId: system.id,
   });
-
-  // Report load state so the detail page reveals all overview cards together
-  // instead of each popping in as its own fetch settles.
-  useEffect(() => {
-    onLoadingChange?.("logstream.card", isLoading);
-  }, [isLoading, onLoadingChange]);
 
   return (
     <LinkedStreamsCard

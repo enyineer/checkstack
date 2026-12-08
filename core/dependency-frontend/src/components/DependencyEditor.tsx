@@ -1,10 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router";
-import {
-  usePluginClient,
-  type SlotContext,
-} from "@checkstack/frontend-api";
-import { SystemEditorSlot } from "@checkstack/catalog-common";
+import { usePluginClient } from "@checkstack/frontend-api";
 import {
   DependencyApi,
   dependencyRoutes,
@@ -42,7 +38,7 @@ import {
   useProvenanceLocks,
 } from "@checkstack/gitops-frontend";
 
-type Props = SlotContext<typeof SystemEditorSlot>;
+type Props = { systemId: string };
 
 /**
  * Impact severity as a multi-encoded status pill (dot + label), driven by the
@@ -51,9 +47,9 @@ type Props = SlotContext<typeof SystemEditorSlot>;
  */
 
 /**
- * Dependency editor section injected into the SystemEditorSlot.
- * Renders inside the system editor dialog for managing upstream/downstream
- * dependencies. Access is already enforced by the editor dialog itself.
+ * Dependency editor of the system hub's Dependencies tab, for managing
+ * upstream/downstream dependencies. Rendered only for managers of the system
+ * (see `SystemDependenciesTab`); the backend enforces access on every write.
  */
 export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   const depClient = usePluginClient(DependencyApi);
