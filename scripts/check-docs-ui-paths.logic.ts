@@ -58,8 +58,12 @@ export interface PhraseMention {
 const INLINE_CODE_PATH = /`(\/[A-Za-z0-9][^`\s]*)`/g;
 const APP_URL =
   /\bhttps?:\/\/(?:localhost|127\.0\.0\.1|checkstack\.example\.com|<your-host>|your-checkstack-host)(?::\d+)?(\/(?:<[^>\s]+>|[^\s)`'"<>\]])*)/g;
-/** A bold run with at least one breadcrumb separator: `>`, `->`, `→`, `›`. */
-const BOLD_PHRASE = /\*\*([^*\n]{1,60}?(?:\s(?:->|>|→|›)\s[^*\n]{1,60}?)+)\*\*/g;
+/**
+ * A bold run (`**...**`, one line, no `*` inside). Breadcrumb separators
+ * (`>`, `->`, `→`, `›`) are checked afterwards with PHRASE_SEPARATOR: one flat
+ * character class keeps the match linear (nested lazy quantifiers backtrack).
+ */
+const BOLD_PHRASE = /\*\*([^*\n]{1,200})\*\*/g;
 const PHRASE_SEPARATOR = /\s(?:->|>|→|›)\s/;
 
 function lineOf({ text, index }: { text: string; index: number }): number {

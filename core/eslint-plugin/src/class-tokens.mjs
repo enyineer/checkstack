@@ -119,7 +119,12 @@ export function baseUtility(token) {
  * @returns {string}
  */
 function withoutOpacity(base) {
-  return base.replace(/\/(?:\d+|\[[^\]]+\])$/, "");
+  // Linear: split at the last "/" and test only the suffix (an anchored
+  // pattern on the whole token backtracks polynomially on long input).
+  const slash = base.lastIndexOf("/");
+  if (slash === -1) return base;
+  const suffix = base.slice(slash + 1);
+  return /^(?:\d+|\[[^\]/]+\])$/.test(suffix) ? base.slice(0, slash) : base;
 }
 
 /**
