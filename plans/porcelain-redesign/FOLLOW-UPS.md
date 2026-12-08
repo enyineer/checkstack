@@ -542,3 +542,24 @@ Not done or at risk:
   - the status page hero at `rounded-lg`;
   - the upcoming-maintenance panel without its shadow;
   - the `TerminalFeed` warning glyph `!`.
+
+### Storybook a11y baseline cleared (7652da403)
+- The baseline went from 54 to 0. All 570 stories pass axe, re-run by the coordinator on the merged tree.
+- Fixes: names on comboboxes and icon buttons, `Toggle` `id`, no nested interactive elements (`TraceWaterfall`, `ColorPicker`), `Tabs` `aria-controls` only once the panel exists, `Slider` thumb labels, focusable multiline `CopyableValue`, `alt=""` default on markdown images, and Checkstack Monaco themes (the shell attribute colour now meets 7.4:1).
+- Needs a visual check: `Tabs` `aria-controls` is set through DOM mutation in an effect; the `TraceWaterfall` row with its 24px chevron; the secret-field eye toggle position; the CodeEditor may flash the built-in theme on first paint.
+
+### Wave 3 merge verification (coordinator)
+- On the merged tree all checks pass: unit tests 13662 + 708, 0 fail; frontend build OK; Storybook 570/570 clean. The screenshot pipeline captured 34/34 screens (the app boots and renders after waves 2 and 3), and the README screenshots are re-captured.
+
+## Still open after waves 1-3 (needs a decision or is out of scope)
+- Decisions:
+  - incident `minor` maps to neutral or degraded;
+  - should "Create satellite" show twice on an empty list;
+  - should Home preferences be stored per user on the server (today they are per browser);
+  - dashboard wall links need a server-side widget snapshot contract;
+  - wall-link environment picker (blocked by dependency direction);
+  - Signals "Alert when this pattern appears" (needs an alert-creation flow);
+  - per-kind counts for Signals tabs.
+- A visual review of everything marked "needs a visual check" above, in light and dark, rail and docked, mobile and kiosk.
+- Release mechanics: the final `main` merge; the scaffold depends on `@checkstack/eslint-plugin@^0.1.0`, which is published by this release.
+- Older items not addressed: P5e notification split contracts; the satellite -> healthcheck back-edge; layering inversion M13; light-mode status colours.
