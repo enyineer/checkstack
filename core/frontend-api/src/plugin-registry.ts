@@ -356,10 +356,13 @@ class PluginRegistry {
 
     if (plugin.extensions) {
       for (const extension of plugin.extensions) {
-        if (!this.extensions.has(extension.slot.id)) {
-          this.extensions.set(extension.slot.id, []);
-        }
-        this.extensions.get(extension.slot.id)!.push(extension);
+        // Replace, never mutate: consumers memoize on the array identity
+        // (`useSlotExtensions` + `useMemo`), so an in-place push would leave
+        // them on a stale list when plugins register in a different order.
+        this.extensions.set(extension.slot.id, [
+          ...(this.extensions.get(extension.slot.id) ?? []),
+          extension,
+        ]);
       }
     }
 
@@ -391,12 +394,10 @@ class PluginRegistry {
       for (const extension of plugin.extensions) {
         const slotExtensions = this.extensions.get(extension.slot.id);
         if (slotExtensions) {
-          const extIndex = slotExtensions.findIndex(
-            (e) => e.id === extension.id,
+          this.extensions.set(
+            extension.slot.id,
+            slotExtensions.filter((e) => e.id !== extension.id),
           );
-          if (extIndex !== -1) {
-            slotExtensions.splice(extIndex, 1);
-          }
         }
       }
     }

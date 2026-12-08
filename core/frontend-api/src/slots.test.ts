@@ -198,3 +198,38 @@ describe("SlotDefinition type safety", () => {
     expect(slot.id).toBe("no-context.slot");
   });
 });
+
+describe("slot extension list identity", () => {
+  const IdentitySlot = createSlot("identity.test.slot");
+  const Mock = () => null;
+  const pluginWith = ({ pluginId }: { pluginId: string }) =>
+    createFrontendPlugin({
+      metadata: { pluginId },
+      extensions: [{ id: `${pluginId}.ext`, slot: IdentitySlot, component: Mock }],
+    });
+
+  beforeEach(() => pluginRegistry.reset());
+  afterEach(() => pluginRegistry.reset());
+
+  // Consumers memoize on the returned array (useSlotExtensions + useMemo), so
+  // a later registration must hand back a NEW array, never mutate the old one.
+  test("a later registration returns a new array and leaves the old one intact", () => {
+    pluginRegistry.register(pluginWith({ pluginId: "first" }));
+    const before = pluginRegistry.getExtensions(IdentitySlot.id);
+    pluginRegistry.register(pluginWith({ pluginId: "second" }));
+    const after = pluginRegistry.getExtensions(IdentitySlot.id);
+    expect(after).not.toBe(before);
+    expect(before.map((e) => e.id)).toEqual(["first.ext"]);
+    expect(after.map((e) => e.id)).toEqual(["first.ext", "second.ext"]);
+  });
+
+  test("unregistering returns a new array too", () => {
+    pluginRegistry.register(pluginWith({ pluginId: "first" }));
+    pluginRegistry.register(pluginWith({ pluginId: "second" }));
+    const before = pluginRegistry.getExtensions(IdentitySlot.id);
+    pluginRegistry.unregister("first");
+    const after = pluginRegistry.getExtensions(IdentitySlot.id);
+    expect(after).not.toBe(before);
+    expect(after.map((e) => e.id)).toEqual(["second.ext"]);
+  });
+});
