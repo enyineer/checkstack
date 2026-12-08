@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router";
 import {
   SettingsPageLayout,
+  SettingsSection,
   Alert,
   AlertIcon,
   AlertContent,
@@ -98,9 +99,13 @@ const InstallPluginPageContent: React.FC = () => {
         </AlertContent>
       </Alert>
 
-      <div className="mt-6 rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-        <h2 className="text-sm font-semibold text-foreground">Source</h2>
-        <div className="mt-4">
+      <SettingsSection
+        id="source"
+        title="Source"
+        description="Install from npm, a GitHub release or an uploaded tarball. You review a preview before anything is installed."
+        className="mt-6"
+      >
+        <div>
           <SourceForm
             onSubmit={handleSourceSubmit}
             isLoading={previewMutation.isPending}
@@ -109,7 +114,7 @@ const InstallPluginPageContent: React.FC = () => {
             <p className="text-destructive text-sm mt-3">{previewError}</p>
           ) : undefined}
         </div>
-      </div>
+      </SettingsSection>
 
       <ConfirmationModal
         isOpen={confirmOpen && !!preview}
