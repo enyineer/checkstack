@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 
 /**
@@ -13,9 +14,9 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * run serially (the create -> rotate -> delete chain).
  *
  * Hard security invariant under test: secret VALUES are write-only. The
- * create/rotate forms accept a value but no endpoint ever returns one, so
- * the list shows only the name + a `hasValue` badge and the entered value
- * must never appear back in the page.
+ * add/rotate dialogs accept a value but no endpoint ever returns one, so the
+ * table shows only the name (plus a "no value" marker when none is stored)
+ * and the entered value must never appear back in the page.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -25,24 +26,24 @@ const SECRET_NAME = `jira_token-${NS}`;
 const SECRET_VALUE = `s3cr3t-value-${NS}`;
 const ROTATED_VALUE = `rotated-value-${NS}`;
 
-/** The list renders each secret name inside a <code> element. */
-function secretRow(page: import("@playwright/test").Page, name: string) {
-  // The name lives in a <code>; the controls live in the same <li> row.
-  return page.locator("li", { has: page.getByText(name, { exact: true }) });
+/**
+ * The secrets table row for a name. The name renders in a <code> cell; the
+ * row actions (Rotate / Rotation policy / Delete) live in the same row.
+ */
+function secretRow(page: Page, name: string) {
+  return page
+    .getByRole("row")
+    .filter({ has: page.getByText(name, { exact: true }) });
 }
 
-/**
- * The delete control is an icon-only destructive button (no text) and is the
- * only button in the row without an accessible name; the rotate button is
- * labelled "Rotate".
- */
-function deleteButton(
-  page: import("@playwright/test").Page,
-  name: string,
-) {
-  return secretRow(page, name)
-    .getByRole("button")
-    .filter({ hasNotText: "Rotate" });
+/** Opens the Add secret dialog from the page's primary action. */
+async function openAddDialog(page: Page) {
+  await page.getByRole("button", { name: "Add secret" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("heading", { name: "Add secret" }),
+  ).toBeVisible();
+  return dialog;
 }
 
 test.describe("admin secrets", () => {
@@ -51,34 +52,35 @@ test.describe("admin secrets", () => {
   }) => {
     await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
 
-    // The page-level title renders as an <h2>; the list card uses an <h3>
-    // also titled "Secrets", so scope to the heading level to disambiguate.
+    // The page title and the list section are both "Secrets" headings; the
+    // page title comes first.
     await expect(
-      page.getByRole("heading", { name: "Secrets", level: 2 }),
+      page.getByRole("heading", { name: "Secrets", level: 2 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Create form is present (local backend is writable).
-    await expect(
-      page.getByRole("heading", { name: "Add a secret" }),
-    ).toBeVisible();
-
-    const addButton = page.getByRole("button", { name: "Add secret" });
-    await expect(addButton).toBeVisible();
+    // Create lives in a dialog opened by the page's primary action (local
+    // backend is writable).
+    const dialog = await openAddDialog(page);
+    const addButton = dialog.getByRole("button", { name: "Add secret" });
     // Required-field validation: both name AND value are required.
     await expect(addButton).toBeDisabled();
 
     // Name only -> still disabled.
-    await page.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
+    await dialog.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
     await expect(addButton).toBeDisabled();
 
     // Value only -> still disabled.
-    await page.getByLabel("Name", { exact: true }).fill("");
-    await page.getByLabel("Value", { exact: true }).fill(SECRET_VALUE);
+    await dialog.getByLabel("Name", { exact: true }).fill("");
+    await dialog.getByLabel("Value", { exact: true }).fill(SECRET_VALUE);
     await expect(addButton).toBeDisabled();
 
     // Both present -> enabled.
-    await page.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
+    await dialog.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
     await expect(addButton).toBeEnabled();
+
+    // Close without creating anything.
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
   });
 
   test("creates a secret and lists it without ever exposing the value", async ({
@@ -86,29 +88,27 @@ test.describe("admin secrets", () => {
   }) => {
     await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
 
-    await page.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
-    await page.getByLabel("Value", { exact: true }).fill(SECRET_VALUE);
-
-    const valueInput = page.getByLabel("Value", { exact: true });
+    const dialog = await openAddDialog(page);
+    await dialog.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
+    const valueInput = dialog.getByLabel("Value", { exact: true });
+    await valueInput.fill(SECRET_VALUE);
     // The value field is a password input - it is never rendered as plain text.
     await expect(valueInput).toHaveAttribute("type", "password");
 
-    await page.getByRole("button", { name: "Add secret" }).click();
+    await dialog.getByRole("button", { name: "Add secret" }).click();
+    // The dialog closes after a successful create.
+    await expect(dialog).toBeHidden();
 
-    // The new secret appears in the list with its name + a "set" badge.
+    // The new secret appears in the table, with a value stored.
     const row = secretRow(page, SECRET_NAME);
     await expect(row).toBeVisible();
-    await expect(row.getByText("set", { exact: true })).toBeVisible();
-
-    // The form clears after a successful create.
-    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("");
-    await expect(page.getByLabel("Value", { exact: true })).toHaveValue("");
+    await expect(row.getByText("no value")).toHaveCount(0);
 
     // Security invariant: the secret VALUE is never displayed back anywhere.
     await expect(page.locator("body")).not.toContainText(SECRET_VALUE);
   });
 
-  test("creating with an existing name rotates it rather than duplicating", async ({
+  test("creating with an existing name is refused instead of duplicating", async ({
     page,
   }) => {
     await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
@@ -116,21 +116,23 @@ test.describe("admin secrets", () => {
     // Wait for the existing secret to load.
     await expect(secretRow(page, SECRET_NAME)).toBeVisible();
 
-    // setSecret upserts: re-submitting the same name rotates the value and
-    // does NOT create a second row.
-    await page.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
-    await page
+    // Create does not overwrite: an existing name is a conflict and the user
+    // is pointed at Rotate.
+    const dialog = await openAddDialog(page);
+    await dialog.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
+    await dialog
       .getByLabel("Value", { exact: true })
       .fill(`dup-${ROTATED_VALUE}`);
-    await page.getByRole("button", { name: "Add secret" }).click();
+    await dialog.getByRole("button", { name: "Add secret" }).click();
 
-    // Form clears -> the upsert succeeded.
-    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("");
+    await expect(dialog.getByText(/already exists/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
 
-    // Still exactly one row for THIS namespaced name (upsert, not duplicate).
+    // Still exactly one row for THIS namespaced name.
     await expect(secretRow(page, SECRET_NAME)).toHaveCount(1);
 
-    // The rotated value is never shown.
+    // The rejected value is never shown.
     await expect(page.locator("body")).not.toContainText(
       `dup-${ROTATED_VALUE}`,
     );
@@ -144,12 +146,14 @@ test.describe("admin secrets", () => {
     const row = secretRow(page, SECRET_NAME);
     await expect(row).toBeVisible();
 
-    await row.getByRole("button", { name: "Rotate" }).click();
+    await row
+      .getByRole("button", { name: `Rotate ${SECRET_NAME}`, exact: true })
+      .click();
 
     // Rotate dialog opens, scoped to this secret.
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: `Rotate "${SECRET_NAME}"` }),
+      dialog.getByRole("heading", { name: `Rotate ${SECRET_NAME}` }),
     ).toBeVisible();
 
     // The Rotate confirm button is disabled until a new value is entered.
@@ -169,9 +173,9 @@ test.describe("admin secrets", () => {
     // Dialog closes after a successful rotation.
     await expect(dialog).toBeHidden();
 
-    // The secret is still listed (rotation keeps the same row + "set" badge).
+    // The secret is still listed with a value.
     await expect(row).toBeVisible();
-    await expect(row.getByText("set", { exact: true })).toBeVisible();
+    await expect(row.getByText("no value")).toHaveCount(0);
 
     // The rotated value never appears in the UI.
     await expect(page.locator("body")).not.toContainText(ROTATED_VALUE);
@@ -182,14 +186,17 @@ test.describe("admin secrets", () => {
 
     const row = secretRow(page, SECRET_NAME);
     await expect(row).toBeVisible();
+    const deleteButton = row.getByRole("button", {
+      name: `Delete ${SECRET_NAME}`,
+      exact: true,
+    });
 
-    // The delete control is the destructive (icon-only) button in the row.
-    await deleteButton(page, SECRET_NAME).click();
+    await deleteButton.click();
 
-    // Confirmation modal appears.
+    // Confirmation dialog appears, naming the secret.
     const confirm = page.getByRole("dialog");
     await expect(
-      confirm.getByRole("heading", { name: "Delete secret" }),
+      confirm.getByRole("heading", { name: `Delete ${SECRET_NAME}` }),
     ).toBeVisible();
 
     // Cancel first - the secret must survive.
@@ -197,10 +204,12 @@ test.describe("admin secrets", () => {
     await expect(confirm).toBeHidden();
     await expect(row).toBeVisible();
 
-    // Now actually delete it.
-    await deleteButton(page, SECRET_NAME).click();
+    // Now actually delete it. Nothing references it, so the plain "Delete".
+    await deleteButton.click();
     await expect(
-      page.getByRole("dialog").getByRole("heading", { name: "Delete secret" }),
+      page
+        .getByRole("dialog")
+        .getByRole("heading", { name: `Delete ${SECRET_NAME}` }),
     ).toBeVisible();
     await page
       .getByRole("dialog")

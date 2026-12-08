@@ -112,8 +112,8 @@ test.describe("catalog cloning", () => {
   test("creates an environment, then clones it the same way", async ({
     page,
   }) => {
-    await page.goto("/systems?configure=1", { timeout: NAV });
-    await page.getByRole("tab", { name: /Environments/i }).click();
+    // Environments are their own page under Systems now.
+    await page.goto("/systems/environments", { timeout: NAV });
 
     await page
       .getByRole("button", { name: /Add (your first )?[Ee]nvironment/ })

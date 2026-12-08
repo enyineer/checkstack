@@ -59,20 +59,18 @@ test.describe("markdown editor", () => {
     await dialog.getByRole("button", { name: "Create System" }).click();
     await expect(dialog).toBeHidden({ timeout: NAV });
 
-    // Resolve the system's id from the browse view. Systems sit inside
-    // collapsible group sections, so expand any collapsed one first.
+    // Resolve the system's id from the browse view.
     await page.goto("/systems", { waitUntil: "commit" });
-    const groupHeaders = page.getByRole("button", { name: /\d+ systems?$/ });
-    await expect(groupHeaders.first()).toBeVisible({ timeout: NAV });
-    const headerCount = await groupHeaders.count();
-    for (let i = 0; i < headerCount; i++) {
-      const header = groupHeaders.nth(i);
-      if ((await header.getAttribute("aria-expanded")) !== "true") {
-        await header.click();
-      }
-    }
+    // The Systems landing is a flat table (worst status first); wait for
+    // its rows instead of expanding group sections.
+    await expect(
+      page.getByRole("main").getByTestId("systems-table-row").first(),
+    ).toBeVisible({ timeout: NAV });
 
-    const systemLink = page.getByRole("link").filter({ hasText: SYSTEM_NAME });
+    const systemLink = page
+      .getByRole("main")
+      .getByRole("link")
+      .filter({ hasText: SYSTEM_NAME });
     await expect(systemLink.first()).toBeVisible({ timeout: NAV });
     const href = await systemLink.first().getAttribute("href");
     systemId = href?.split("/").pop() ?? "";
@@ -449,7 +447,9 @@ test.describe("markdown editor", () => {
     // dead text (react-markdown blanks any href outside its safe-protocol list
     // before the renderer sees it). Asserting the count is what distinguishes
     // "the mention resolved" from "the chip exists".
-    const mentionLinks = page.getByRole("link", { name: MAINTENANCE_TITLE });
+    const mentionLinks = page
+      .getByRole("main")
+      .getByRole("link", { name: MAINTENANCE_TITLE });
     await expect(mentionLinks).toHaveCount(2, { timeout: NAV });
     for (const link of await mentionLinks.all()) {
       await expect(link).toHaveAttribute("href", /\/maintenance\/[\w-]+/);
@@ -497,7 +497,9 @@ test.describe("markdown editor", () => {
     });
 
     // Inline mention + "Referenced items" chip, both pointing at the incident.
-    const mentionLinks = page.getByRole("link", { name: INCIDENT_TITLE });
+    const mentionLinks = page
+      .getByRole("main")
+      .getByRole("link", { name: INCIDENT_TITLE });
     await expect(mentionLinks).toHaveCount(2, { timeout: NAV });
     for (const link of await mentionLinks.all()) {
       await expect(link).toHaveAttribute("href", /\/incidents\/[\w-]+/);

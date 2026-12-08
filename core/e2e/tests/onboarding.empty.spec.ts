@@ -124,19 +124,22 @@ test.describe("Secrets (empty state)", () => {
   test("shows the empty state with no secrets", async ({ page }) => {
     await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
 
-    // The page-level title renders as an <h2>; the list card uses an <h3>
-    // also titled "Secrets", so scope to the heading level to disambiguate.
+    // The page title and the list section are both "Secrets" headings; the
+    // page title comes first in document order.
     await expect(
-      page.getByRole("heading", { name: "Secrets", level: 2 }),
+      page.getByRole("heading", { name: "Secrets", level: 2 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Create form is present (local backend is writable).
+    // The page's primary action opens the add dialog (local backend is
+    // writable).
     await expect(
-      page.getByRole("heading", { name: "Add a secret" }),
+      page.getByRole("button", { name: "Add secret" }),
     ).toBeVisible();
 
     // Empty-state copy for a writable backend.
-    await expect(page.getByText("No secrets yet. Add one above.")).toBeVisible();
+    await expect(
+      page.getByText("No secrets yet. Add one to reference it as"),
+    ).toBeVisible();
   });
 });
 
@@ -146,9 +149,11 @@ test.describe("Announcements (empty state)", () => {
   }) => {
     await page.goto("/settings/announcements", { waitUntil: "domcontentloaded" });
 
-    // Page chrome from PageLayout.
+    // Page chrome: the settings shell titles the page from its descriptor
+    // label ("Announcements"); the list card repeats the word, so take the
+    // page-level heading.
     await expect(
-      page.getByRole("heading", { name: "Announcement Management" }),
+      page.getByRole("heading", { name: "Announcements", level: 2 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
     // Empty state copy from the manage page (EmptyState renders the title as a
@@ -247,13 +252,14 @@ test.describe("Satellites (empty state)", () => {
   }) => {
     await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
 
-    // PageLayout renders the title as an <h2> heading.
+    // The settings shell titles the page from its descriptor (label and
+    // description) as an <h2> heading.
     await expect(
-      page.getByRole("heading", { name: "Satellites" }),
+      page.getByRole("heading", { name: "Satellites", level: 2 }),
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Manage distributed satellite nodes for remote health check execution",
+        "Remote agents that run health checks from other networks.",
       ),
     ).toBeVisible();
 
@@ -307,7 +313,7 @@ test.describe("Auth admin (empty state)", () => {
   }) => {
     await page.goto("/settings/access", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Authentication Settings" }),
+      page.getByRole("heading", { name: "Teams and access", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     const tab = page.getByRole("tab", { name: "Applications" });
     await expect(tab).toBeVisible();
@@ -328,11 +334,17 @@ test.describe("Auth admin (empty state)", () => {
   test("teams page starts empty with a create action", async ({ page }) => {
     await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
 
+    // Teams is the first section of Settings > Teams and access; its tab is
+    // selected and the section body shows the team manager.
     await expect(
-      page.getByRole("heading", { name: "Teams" }),
+      page.getByRole("heading", { name: "Teams and access", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
+    await expect(page.getByRole("tab", { name: "Teams" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await expect(
-      page.getByText("Manage team membership, managers, and resource access."),
+      page.getByRole("heading", { name: "Team Management" }),
     ).toBeVisible();
 
     // Fresh DB: no teams exist yet.

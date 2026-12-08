@@ -30,16 +30,18 @@ test.describe("in-app user guide", () => {
     await expect(page.locator("body")).not.toContainText("Route not found");
   });
 
-  test("the sidebar Docs link targets the user guide", async ({ page }) => {
+  test("the account menu's Documentation item opens the user guide", async ({
+    page,
+  }) => {
     await page.goto("/");
-    const docsLink = page.getByRole("link", { name: "Docs" });
-    await expect(docsLink).toBeVisible();
-    // Opens in a new tab; assert the target rather than managing a popup (the
-    // serving itself is covered above).
-    await expect(docsLink).toHaveAttribute(
-      "href",
-      "/checkstack/user-guide/",
-    );
+    // The Porcelain sidebar has no Docs entry; the account menu's Help section
+    // carries "Documentation", which opens the user guide in a new tab.
+    await page.getByRole("button", { name: "Account menu for" }).click();
+    const popupPromise = page.waitForEvent("popup");
+    await page.getByRole("menuitem", { name: /Documentation/ }).click();
+    const popup = await popupPromise;
+    await expect(popup).toHaveURL(/\/checkstack\/user-guide\/?$/);
+    await popup.close();
   });
 
   test("an unknown /checkstack/ path returns the docs 404, not the SPA shell", async ({

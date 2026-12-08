@@ -172,8 +172,8 @@ test.describe("dependency map", () => {
       page.getByRole("heading", { name: "Dependency Map" }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await expect(page.getByText(SOURCE_SYSTEM)).toBeVisible();
-    await expect(page.getByText(TARGET_SYSTEM)).toBeVisible();
+    await expect(page.getByRole("main").getByText(SOURCE_SYSTEM)).toBeVisible();
+    await expect(page.getByRole("main").getByText(TARGET_SYSTEM)).toBeVisible();
 
     // A connected node renders its directional footer; the dependency wired the
     // source's "depends" count and the target's "used by" count. Other specs'
@@ -235,10 +235,10 @@ test.describe("dependency map", () => {
       await expect(
         memberPage.getByRole("heading", { name: "Dependency Map" }),
       ).toBeVisible({ timeout: 30_000 });
-      await expect(memberPage.getByText(SOURCE_SYSTEM)).toBeVisible({
+      await expect(memberPage.getByRole("main").getByText(SOURCE_SYSTEM)).toBeVisible({
         timeout: 30_000,
       });
-      await expect(memberPage.getByText(TARGET_SYSTEM)).toBeVisible();
+      await expect(memberPage.getByRole("main").getByText(TARGET_SYSTEM)).toBeVisible();
 
       // THE regression assertion: at least one edge element is rendered. The
       // member manages no system at all, so before the fix React Flow created

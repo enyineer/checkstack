@@ -4,12 +4,12 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 /**
  * Theme switcher (cross-cutting appearance).
  *
- * For a logged-in user the theme control lives in the user menu (the
- * `UserMenu` popover, opened from the trigger button labelled with the admin's
- * name). `ThemeToggleMenuItem` (theme-frontend) renders `ThemeModeSelector`: a
- * `role="radiogroup"` labelled "Theme" holding three `role="radio"` options -
- * Light, Dark and Auto. Auto persists `system`, which follows the OS preference
- * rather than pinning a colour.
+ * For a signed-in user the theme control lives on Settings > Appearance
+ * (`/settings/appearance`), linked from the account menu's "Appearance" item.
+ * Its Theme section renders `ThemeModeSelector`: a `role="radiogroup"`
+ * labelled "Theme" holding three `role="radio"` options - Light, Dark and
+ * Auto. Auto persists `system`, which follows the OS preference rather than
+ * pinning a colour.
  *
  * The applied signal comes from `@checkstack/ui`'s `ThemeProvider`: it
  * `classList.remove("light", "dark")` then `classList.add(resolvedTheme)` on
@@ -32,16 +32,19 @@ const ADMIN_NAME = "E2E Admin";
 // ThemeProvider's storage key (core/ui ThemeProvider `storageKey` default).
 const THEME_STORAGE_KEY = "checkstack-ui-theme";
 
-/** Opens the user menu and returns the theme options inside its popover. */
+const APPEARANCE_PATH = "/settings/appearance";
+
+/**
+ * Opens Settings > Appearance (unless already there) and returns the theme
+ * options of its Theme section.
+ */
 async function openThemeSelector(page: Page) {
-  await page.getByRole("button", { name: ADMIN_NAME }).click();
-  // The desktop UserMenu renders a Radix Popover (role="dialog").
-  const menu = page.getByRole("dialog");
-  await expect(menu).toBeVisible({ timeout: NAV_TIMEOUT });
-  const group = menu.getByRole("radiogroup", { name: "Theme" });
-  await expect(group).toBeVisible();
+  if (new URL(page.url()).pathname !== APPEARANCE_PATH) {
+    await page.goto(APPEARANCE_PATH);
+  }
+  const group = page.getByRole("radiogroup", { name: "Theme" });
+  await expect(group).toBeVisible({ timeout: NAV_TIMEOUT });
   return {
-    menu,
     group,
     light: group.getByRole("radio", { name: "Light" }),
     dark: group.getByRole("radio", { name: "Dark" }),
@@ -67,15 +70,21 @@ async function chooseTheme(page: Page, name: "Light" | "Dark" | "Auto") {
     "aria-checked",
     "true",
   );
-  // Close the popover so the next navigation/assertion is not covered by it.
-  await page.keyboard.press("Escape");
 }
 
 test.describe("theme switcher", () => {
-  test("the theme selector lives in the user menu and reflects the applied theme", async ({
+  test("the account menu links to Appearance, whose theme selector reflects the applied theme", async ({
     page,
   }) => {
     await page.goto("/");
+
+    // The account menu carries an "Appearance" item that opens the settings
+    // page holding the theme selector.
+    await page.getByRole("button", { name: ADMIN_NAME }).click();
+    await page.getByRole("menuitem", { name: "Appearance" }).click();
+    await expect(page).toHaveURL(/\/settings\/appearance$/, {
+      timeout: NAV_TIMEOUT,
+    });
 
     const html = page.locator("html");
     // Resolved theme is always one of the two classes once ThemeProvider runs.

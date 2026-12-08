@@ -112,6 +112,27 @@ describe("frontend loadPlugins", () => {
     pluginRegistry.reset();
   });
 
+  it("registers a plugin that contributes only settings sections", async () => {
+    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { registerLocalPlugins } = await import("./plugin-loader");
+
+    pluginRegistry.reset();
+    registerLocalPlugins({
+      "../../cache-frontend/src/index.tsx": {
+        cachePlugin: {
+          metadata: { pluginId: "settings-only" },
+          settings: { sections: [] },
+        },
+      },
+    });
+
+    expect(
+      pluginRegistry.getPlugins().map((p) => p.metadata.pluginId),
+    ).toContain("settings-only");
+
+    pluginRegistry.reset();
+  });
+
   it("loadRemotePlugins uses the inlined enabledPlugins list without fetching /api/plugins", async () => {
     const { pluginRegistry } = await import("@checkstack/frontend-api");
     const { loadRemotePlugins } = await import("./plugin-loader");

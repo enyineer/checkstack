@@ -1,14 +1,17 @@
+import type { Page } from "@playwright/test";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 
 /**
  * Navigation, sidebar & access (cross-cutting).
  *
- * Exercises the authenticated app shell: the left SIDEBAR lists feature nav
- * grouped by section and its entries navigate to the right SPA routes (rendering
- * the destination `<h2>` from `PageLayout`, never the catch-all "Route not
- * found"); the user menu is now ACCOUNT-ONLY (logout/theme/about, no feature
- * nav); the global search affordance is present. Edge cases: an unknown route
- * renders NotFound, and the AI chat route renders its shell with no model.
+ * Exercises the authenticated app shell: the left SIDEBAR (`navigation
+ * "Main"`) lists the six IA roots (Home, Systems, Monitors, Incidents, Explore,
+ * Automations), each with an expand toggle for its children, plus Settings at
+ * the bottom; its entries navigate to the right SPA routes (rendering the
+ * destination `<h2>` from `PageLayout`, never the catch-all "Route not
+ * found"); the account menu is ACCOUNT-ONLY (no feature nav); the global search
+ * affordance is in the top bar. Edge cases: an unknown route renders NotFound,
+ * and the AI chat route renders its shell with no model.
  *
  * Runs in the authenticated `chromium` project (admin session from
  * `auth.setup.ts`) at the default desktop viewport, so the sidebar is visible
@@ -19,6 +22,20 @@ test.describe.configure({ mode: "serial" });
 
 // Matches the onboarded admin created by auth.setup.ts (support/auth.ts).
 const ADMIN_NAME = "E2E Admin";
+
+/** The docked sidebar's primary navigation. */
+const sidebarNav = (page: Page) =>
+  page.getByRole("navigation", { name: "Main", exact: true });
+
+/**
+ * A level-1 sidebar entry. A root may carry a problem badge that joins its
+ * accessible name ("Incidents 1 open incident"), so match the label at the
+ * start of the name.
+ */
+const rootLink = (page: Page, label: string) =>
+  sidebarNav(page).getByRole("link", {
+    name: new RegExp(String.raw`^${label}(?:\s|$)`),
+  });
 
 test.describe("navigation, sidebar & access", () => {
   test("the app shell renders the logo and the global search affordance", async ({
@@ -42,37 +59,37 @@ test.describe("navigation, sidebar & access", () => {
   test("the sidebar lists grouped feature navigation", async ({ page }) => {
     await page.goto("/");
 
-    const sidebar = page.getByRole("navigation", { name: "Primary" });
+    const sidebar = sidebarNav(page);
     await expect(sidebar).toBeVisible({ timeout: 15_000 });
 
-    // Section headers (collapsible group buttons) for the admin (sees all),
-    // one per IA node: Systems / Monitors / Incidents / ... / Settings: Platform.
-    await expect(
-      sidebar.getByRole("button", { name: "Monitors", exact: true }),
-    ).toBeVisible();
-    await expect(
-      sidebar.getByRole("button", { name: "Incidents", exact: true }),
-    ).toBeVisible();
-    await expect(
-      sidebar.getByRole("button", {
-        name: "Settings: Organization",
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(
-      sidebar.getByRole("button", { name: "Settings: Platform", exact: true }),
-    ).toBeVisible();
+    // The six IA roots are links directly in the rail.
+    for (const name of [
+      "Home",
+      "Systems",
+      "Monitors",
+      "Incidents",
+      "Explore",
+      "Automations",
+    ]) {
+      await expect(rootLink(page, name)).toBeVisible();
+    }
 
-    // Key entries are links directly in the rail (no menu to open).
+    // Roots other than the active one (Home) collapse their children behind
+    // an expand toggle; expanding Monitors reveals its child entries.
     await expect(
-      sidebar.getByRole("link", { name: "Home", exact: true }),
-    ).toBeVisible();
-    await expect(
-      sidebar.getByRole("link", { name: "Automations" }),
-    ).toBeVisible();
+      sidebar.getByRole("link", { name: "Health checks", exact: true }),
+    ).toHaveCount(0);
+    await sidebar
+      .getByRole("button", { name: "Expand Monitors", exact: true })
+      .click();
     await expect(
       sidebar.getByRole("link", { name: "Health checks", exact: true }),
     ).toBeVisible();
+
+    // Settings sits at the bottom of the sidebar, outside the root list.
+    await expect(
+      page.getByRole("link", { name: "Settings", exact: true }).first(),
+    ).toHaveAttribute("href", "/settings");
   });
 
   test("the user menu is account-only (logout present, no feature nav)", async ({
@@ -95,7 +112,7 @@ test.describe("navigation, sidebar & access", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Automations" }).click();
+    await rootLink(page, "Automations").click();
 
     await expect(page).toHaveURL(/\/automations$/, { timeout: 15_000 });
     await expect(
@@ -106,11 +123,16 @@ test.describe("navigation, sidebar & access", () => {
     ).toHaveCount(0);
   });
 
-  test("the Health Checks sidebar entry navigates to the config page", async ({
+  test("the Health checks sidebar entry navigates to the config page", async ({
     page,
   }) => {
     await page.goto("/");
-    await page
+    // Health checks is a child of Monitors: expand the root, then follow it.
+    const sidebar = sidebarNav(page);
+    await sidebar
+      .getByRole("button", { name: "Expand Monitors", exact: true })
+      .click();
+    await sidebar
       .getByRole("link", { name: "Health checks", exact: true })
       .click();
 
@@ -127,7 +149,7 @@ test.describe("navigation, sidebar & access", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Systems", exact: true }).click();
+    await rootLink(page, "Systems").click();
 
     await expect(page).toHaveURL(/\/systems$/, { timeout: 15_000 });
     await expect(
@@ -142,7 +164,7 @@ test.describe("navigation, sidebar & access", () => {
     page,
   }) => {
     await page.goto("/");
-    const sidebar = page.getByRole("navigation", { name: "Primary" });
+    const sidebar = sidebarNav(page);
 
     // The former separate view / manage entries are merged.
     await expect(
@@ -152,16 +174,19 @@ test.describe("navigation, sidebar & access", () => {
       sidebar.getByRole("link", { name: "Manage Maintenances" }),
     ).toHaveCount(0);
 
-    await sidebar.getByRole("link", { name: "Incidents", exact: true }).click();
+    await rootLink(page, "Incidents").click();
     await expect(page).toHaveURL(/\/incidents$/, { timeout: 15_000 });
     // The admin can manage, so the merged page shows the management action.
     await expect(
       page.getByRole("button", { name: "Report Incident" }).first(),
     ).toBeVisible({ timeout: 15_000 });
-    // The entry stays highlighted on its own page.
-    await expect(
-      sidebar.getByRole("link", { name: "Incidents", exact: true }),
-    ).toHaveAttribute("aria-current", "page");
+    // The root entry stays highlighted on its own page. (The active root also
+    // lists its children, whose first entry is "Incidents" too; the root comes
+    // first.)
+    await expect(rootLink(page, "Incidents").first()).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   test("an unknown route renders the NotFound page", async ({ page }) => {

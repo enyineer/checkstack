@@ -39,13 +39,14 @@ test.describe("satellites", () => {
   }) => {
     await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
 
-    // PageLayout renders the title as an <h2> heading.
+    // The settings shell titles the page from its descriptor (label and
+    // description) as an <h2> heading.
     await expect(
-      page.getByRole("heading", { name: "Satellites" }),
+      page.getByRole("heading", { name: "Satellites", level: 2 }),
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Manage distributed satellite nodes for remote health check execution",
+        "Remote agents that run health checks from other networks.",
       ),
     ).toBeVisible();
 

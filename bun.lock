@@ -2411,6 +2411,7 @@
       "name": "@checkstack/settings-frontend",
       "version": "0.0.0",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",

@@ -74,13 +74,13 @@ test.describe("dashboard overview & tips banner", () => {
 
     // Admins can create systems, so the empty state's primary "Add your first
     // system" CTA renders (it opens catalog management with the add-system
-    // editor already open). The welcome tip banner keeps its own "Open Catalog"
+    // editor already open). The welcome tip banner keeps its own "Open systems"
     // button.
     await expect(
       page.getByRole("button", { name: "Add your first system" }),
     ).toHaveCount(1);
     await expect(
-      page.getByRole("button", { name: "Open Catalog" }),
+      page.getByRole("button", { name: "Open systems" }),
     ).toHaveCount(1);
   });
 

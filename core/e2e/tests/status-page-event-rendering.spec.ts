@@ -130,16 +130,15 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
 
     await page.goto("/systems", { waitUntil: "commit" });
-    const groupHeaders = page.getByRole("button", { name: /\d+ systems?$/ });
-    await expect(groupHeaders.first()).toBeVisible({ timeout: NAV_TIMEOUT });
-    const headerCount = await groupHeaders.count();
-    for (let i = 0; i < headerCount; i++) {
-      const header = groupHeaders.nth(i);
-      if ((await header.getAttribute("aria-expanded")) !== "true") {
-        await header.click();
-      }
-    }
-    const systemLink = page.getByRole("link").filter({ hasText: SYSTEM_NAME });
+    // The Systems landing is a flat table (worst status first); wait for
+    // its rows instead of expanding group sections.
+    await expect(
+      page.getByRole("main").getByTestId("systems-table-row").first(),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
+    const systemLink = page
+      .getByRole("main")
+      .getByRole("link")
+      .filter({ hasText: SYSTEM_NAME });
     await expect(systemLink).toBeVisible({ timeout: NAV_TIMEOUT });
     const href = await systemLink.getAttribute("href");
     systemId = href?.match(/\/systems\/(?!config|map)([^/?#]+)/)?.[1] ?? "";
@@ -253,15 +252,17 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(page.getByText(UPDATE_TWO_LINK)).toBeVisible();
     await expect(page.getByText(UPDATE_ONE)).toHaveCount(0);
 
-    // #3: the status-change label is on its own line AND coloured by a status
-    // tone (a `text-status-*` class), never the muted `text-muted-foreground`.
+    // #3: the status-change label is on its own line (a block above the
+    // message). Its colour follows the lifecycle tone: "Monitoring" maps to the
+    // `info` tone, which Porcelain renders neutral (decision D7: `info` ->
+    // neutral), so only the line placement is asserted here. A coloured
+    // lifecycle status (`Identified` -> warn) is asserted on the detail page.
     const statusLabel = page
       .locator("span.uppercase")
       .filter({ hasText: "Monitoring" })
       .first();
     await expect(statusLabel).toBeVisible();
-    await expect(statusLabel).toHaveClass(/text-status-/);
-    await expect(statusLabel).not.toHaveClass(/text-muted-foreground/);
+    await expect(statusLabel).toHaveClass(/(?:^|\s)block(?:\s|$)/);
 
     // #4 (block): the update message markdown renders a real link.
     const dashLink = page.getByRole("link", { name: UPDATE_TWO_LINK });

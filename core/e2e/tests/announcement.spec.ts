@@ -36,9 +36,12 @@ test.describe("announcements (boot-once)", () => {
   test("validates that title and message are required", async ({ page }) => {
     await page.goto(MANAGE_ROUTE, { waitUntil: "domcontentloaded" });
 
-    // Page chrome from PageLayout.
+    // Page chrome: the settings shell titles the page "Announcements" (the
+    // list card repeats it, so take the first heading).
     await expect(
-      page.getByRole("heading", { name: "Announcement Management" }),
+      page
+        .getByRole("heading", { name: "Announcements", level: 2 })
+        .first(),
     ).toBeVisible({ timeout: 30_000 });
 
     // The DB is shared/non-empty, so the "Create your first announcement"

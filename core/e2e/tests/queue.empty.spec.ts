@@ -6,9 +6,10 @@ import {
 } from "@checkstack/test-utils-frontend/playwright";
 
 /**
- * The left tab-rail entry ("Queue"), scoped to the tab-rail nav so it never
- * collides with a same-named column-header sort button in the Queue runtime
- * data table (the "Queue" column header is now a sortable button).
+ * A section tab of the settings page ("Queue"). The section tabs are the first
+ * tablist on the page; scoping to it keeps the locator from colliding with the
+ * job-state sub-tabs or the "Queue" column-header sort button in the Queue
+ * runtime data table.
  */
 const infraTab = (page: Page, name: string): Locator =>
   page

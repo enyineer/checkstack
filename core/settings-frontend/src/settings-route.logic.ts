@@ -111,6 +111,7 @@ export function resolveSettingsLocation({
       layout,
       sections,
       activeSectionId,
+      subRoute: segment !== undefined && !declaresSegment,
     },
   };
 }
@@ -169,4 +170,20 @@ export function moveSelection({
 export function fieldAnchorFromHash(hash: string): string | undefined {
   const match = /^#field-(.+)$/.exec(hash);
   return match ? `field-${decodeURIComponent(match[1])}` : undefined;
+}
+
+/**
+ * PURE: what a page the caller may not see renders. Wait while access facts
+ * load; send a signed-out visitor to sign in (every settings page is for a
+ * signed-in user); otherwise the standard access-denied state.
+ */
+export function deniedOutcome({
+  loading,
+  isAuthenticated,
+}: {
+  loading: boolean;
+  isAuthenticated: boolean;
+}): "loading" | "sign-in" | "denied" {
+  if (loading) return "loading";
+  return isAuthenticated ? "denied" : "sign-in";
 }
