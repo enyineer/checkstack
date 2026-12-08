@@ -10,7 +10,9 @@ import {
   DataTable,
   type DataTableColumn,
   SettingsPageLayout,
-  StatusPill,
+  StatusBadge,
+  StatusGlyph,
+  statusKindStyles,
   MarkdownBlock,
   cn,
   usePerformance,
@@ -27,10 +29,10 @@ import {
 } from "lucide-react";
 import { extractErrorMessage } from "@checkstack/common";
 import {
-  accessToneForUserType,
+  accessKindForUserType,
   isExternallyAccessible,
+  type AccessKind,
 } from "./apiDocsStatus.logic";
-import { accessToneStyles } from "./apiDocsTone";
 import {
   generateFetchExample,
   type OpenApiSpec,
@@ -42,10 +44,10 @@ import {
 /**
  * Pick the access-status icon for a userType. The glyph distinguishes the four
  * concrete types (public/user/service/authenticated); its color is driven by
- * the colorblind-safe access triad so the hue still maps to security posture.
+ * the access status so the hue still maps to security posture.
  */
 function getUserTypeIcon(userType?: string) {
-  const iconColor = accessToneStyles[accessToneForUserType(userType)].icon;
+  const iconColor = statusKindStyles[accessKindForUserType(userType)].text;
   switch (userType) {
     case "public": {
       return <Globe className={cn("w-4 h-4", iconColor)} />;
@@ -66,15 +68,17 @@ function getUserTypeIcon(userType?: string) {
 }
 
 /**
- * The multi-encoded access status pill: a tone-colored dot plus the exact
- * userType label (public/user/service/authenticated/unknown). Hue and dot
- * both carry the security posture so the signal is not color-only.
+ * The access status badge: a status glyph plus the exact userType label
+ * (public/user/service/authenticated/unknown). Glyph shape and word both
+ * carry the security posture so the signal is not colour-only.
  */
 function AccessStatusPill({ userType }: { userType?: string }) {
   return (
-    <StatusPill tone={accessToneForUserType(userType)}>
-      {userType ?? "unknown"}
-    </StatusPill>
+    <StatusBadge
+      size="sm"
+      status={accessKindForUserType(userType)}
+      label={userType ?? "unknown"}
+    />
   );
 }
 
@@ -96,11 +100,16 @@ function CopyButton({ text }: { text: string }) {
 
 const SchemasContext = createContext<Record<string, SchemaObject>>({});
 
+/**
+ * Schema syntax colours from the Porcelain chart tokens (contrast-checked in
+ * both themes), never raw palette colours. Status tokens are deliberately not
+ * used: a string type is not "up".
+ */
 const PRIMITIVE_COLORS: Record<string, string> = {
-  string: "text-green-600 dark:text-green-400",
-  number: "text-amber-600 dark:text-amber-400",
-  boolean: "text-red-600 dark:text-red-400",
-  integer: "text-amber-600 dark:text-amber-400",
+  string: "text-chart-3",
+  number: "text-chart-4",
+  boolean: "text-chart-5",
+  integer: "text-chart-4",
   null: "text-muted-foreground",
 };
 
@@ -212,7 +221,7 @@ function SchemaDisplay({
 
   if (schema.enum) {
     return (
-      <span className="text-green-600 dark:text-green-400">
+      <span className="text-chart-3">
         {schema.enum
           .map((e) => (typeof e === "string" ? `"${e}"` : String(e)))
           .join(" | ")}
@@ -257,9 +266,9 @@ function SchemaDisplay({
           {"{"}
           {Object.entries(props).map(([key, value]) => (
             <div key={key} className="ml-4">
-              <span className="text-blue-600 dark:text-blue-400">{key}</span>
+              <span className="text-link">{key}</span>
               {schema.required?.includes(key) && (
-                <span className="text-red-500">*</span>
+                <span className="text-destructive">*</span>
               )}
               :{" "}
               <SchemaDisplay
@@ -319,8 +328,8 @@ const parameterColumns: DataTableColumn<ParameterObject>[] = [
     sortValue: (p) => p.name,
     cell: (p) => (
       <>
-        <span className="text-blue-600 dark:text-blue-400">{p.name}</span>
-        {p.required && <span className="text-red-500">*</span>}
+        <span className="text-link">{p.name}</span>
+        {p.required && <span className="text-destructive">*</span>}
       </>
     ),
   },
@@ -397,36 +406,19 @@ function EndpointCard({
 
   const { isLowPower } = usePerformance();
 
-  // Raw HTTP-method palette colors are an intentional API-docs convention and
-  // are preserved deliberately; only the security/access status moves to the
-  // colorblind-safe triad.
-  const methodColors: Record<string, string> = {
-    get: "bg-green-500",
-    post: "bg-blue-500",
-    put: "bg-amber-500",
-    patch: "bg-orange-500",
-    delete: "bg-red-500",
-  };
-
-  const accent = accessToneStyles[accessToneForUserType(meta?.userType)].accent;
-
   return (
     <div className="group mb-2">
       <Card
         className={cn(
-          "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-0 shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all",
-          !isLowPower &&
-            "group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl",
+          "relative overflow-hidden p-0 group-hover:border-border-strong",
+          !isLowPower && "transition-colors",
         )}
       >
-        {/* Access status accent stripe: status by position + hue, not color alone. */}
-        <span
-          className={cn("absolute inset-y-0 left-0 w-1", accent)}
-          aria-hidden
-        />
-
         <CardHeader
-          className="cursor-pointer py-3 pl-5 transition-colors hover:bg-surface-inset/60"
+          className={cn(
+            "cursor-pointer py-3 hover:bg-surface-inset",
+            !isLowPower && "transition-colors",
+          )}
           onClick={() => setIsOpen(!isOpen)}
         >
           <div className="flex items-center gap-3">
@@ -436,11 +428,11 @@ function EndpointCard({
                 !isOpen && "-rotate-90",
               )}
             />
-            <Badge
-              className={`${methodColors[method]} text-white uppercase text-xs font-mono`}
-            >
+            {/* The HTTP method as a mono code token (uppercase is fine in
+                code): a hairline box, no palette fill. */}
+            <code className="inline-flex w-16 shrink-0 justify-center rounded border border-border bg-surface-inset px-1.5 py-0.5 text-xs font-bold uppercase text-foreground">
               {method}
-            </Badge>
+            </code>
             <div className="flex min-w-0 flex-1 flex-col text-left">
               <code className="truncate font-mono text-sm font-medium text-foreground">
                 {path}
@@ -464,7 +456,7 @@ function EndpointCard({
         </CardHeader>
 
         {isOpen && (
-          <CardContent className="space-y-4 border-t border-border/60 bg-surface/40 pl-5 pt-4">
+          <CardContent className="space-y-4 border-t border-border pt-4">
           {operation.description && (
             <div className="text-sm leading-relaxed text-muted-foreground">
               {/* Block: an operation description is authored prose that may
@@ -536,9 +528,9 @@ function EndpointCard({
 }
 
 /**
- * An access filter button that echoes the same status triad used on the
- * endpoint rows via a leading tone dot. Selection logic is unchanged: it is
- * still primary when active and outline otherwise.
+ * An access filter button that echoes the access status used on the endpoint
+ * rows via a leading status glyph. Selection logic is unchanged: it is still
+ * primary when active and outline otherwise.
  */
 function FilterChip({
   label,
@@ -547,7 +539,7 @@ function FilterChip({
   onClick,
 }: {
   label: string;
-  tone: "ok" | "warn";
+  tone: AccessKind;
   active: boolean;
   onClick: () => void;
 }) {
@@ -558,10 +550,7 @@ function FilterChip({
       onClick={onClick}
       className="gap-1.5"
     >
-      <span
-        className={cn("size-1.5 rounded-full", accessToneStyles[tone].dot)}
-        aria-hidden
-      />
+      <StatusGlyph status={tone} size={8} />
       {label}
     </Button>
   );
@@ -671,33 +660,33 @@ export function ApiDocsPage() {
           </Button>
           <FilterChip
             label="Authenticated"
-            tone="ok"
+            tone="up"
             active={selectedTypes.has("authenticated")}
             onClick={() => toggleType("authenticated")}
           />
           <FilterChip
             label="Public"
-            tone="ok"
+            tone="up"
             active={selectedTypes.has("public")}
             onClick={() => toggleType("public")}
           />
           <FilterChip
             label="User Only"
-            tone="warn"
+            tone="degraded"
             active={selectedTypes.has("user")}
             onClick={() => toggleType("user")}
           />
           <FilterChip
             label="Service Only"
-            tone="warn"
+            tone="degraded"
             active={selectedTypes.has("service")}
             onClick={() => toggleType("service")}
           />
         </div>
 
-        <Card className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
+        <Card className="p-[var(--d-pad)]">
           <CardHeader className="flex-row items-start gap-3 space-y-0 p-0">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-surface-inset text-muted-foreground">
               <KeyRound className="size-5" />
             </span>
             <div className="space-y-1">

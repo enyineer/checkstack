@@ -1,39 +1,40 @@
+import type { StatusKind } from "@checkstack/common";
+
 /**
  * Access-status presentation logic for the API docs browser.
  *
- * Endpoint access is encoded on SECURITY semantics with the colorblind-safe
- * status triad rather than an ad-hoc four-color palette:
+ * Endpoint access is encoded on SECURITY semantics with the Porcelain status
+ * glyphs rather than an ad-hoc palette:
  *
- * - externally accessible (public / authenticated) -> `ok`
- * - internal only (user / service)                 -> `warn`
- * - unknown / unmapped                             -> `unknown`
+ * - externally accessible (public / authenticated) -> `up`
+ * - internal only (user / service)                 -> `degraded`
+ * - unknown / unmapped                             -> `nodata`
  *
- * The same tone feeds the status pill, its leading dot, the matching icon
- * color, the endpoint card's left accent stripe, and the filter chips, so the
- * signal is multi-encoded (hue + dot + label + stripe position).
+ * The same status feeds the access badge (glyph + word), the user-type icon
+ * colour and the filter buttons, so the signal never rests on hue alone.
  */
 
-export type AccessTone = "ok" | "warn" | "unknown";
+export type AccessKind = Extract<StatusKind, "up" | "degraded" | "nodata">;
 
 /**
- * Map an endpoint's `userType` to a security access tone.
+ * Map an endpoint's `userType` to its access status.
  *
  * `public` and `authenticated` are reachable with an application token, so they
- * read as `ok`. `user` and `service` are internal-only, so they read as `warn`.
- * Anything else (including `undefined`) reads as `unknown`.
+ * read as `up`. `user` and `service` are internal-only, so they read as
+ * `degraded`. Anything else (including `undefined`) reads as `nodata`.
  */
-export function accessToneForUserType(userType?: string): AccessTone {
+export function accessKindForUserType(userType?: string): AccessKind {
   switch (userType) {
     case "public":
     case "authenticated": {
-      return "ok";
+      return "up";
     }
     case "user":
     case "service": {
-      return "warn";
+      return "degraded";
     }
     default: {
-      return "unknown";
+      return "nodata";
     }
   }
 }
