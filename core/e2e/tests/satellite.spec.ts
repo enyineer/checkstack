@@ -52,7 +52,7 @@ test.describe("satellites", () => {
 
     // The header action button to register a satellite.
     await expect(
-      page.getByRole("button", { name: "Create Satellite", exact: true }),
+      page.getByRole("button", { name: "Create satellite", exact: true }),
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
@@ -65,13 +65,13 @@ test.describe("satellites", () => {
     await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
 
     await page
-      .getByRole("button", { name: "Create Satellite", exact: true })
+      .getByRole("button", { name: "Create satellite", exact: true })
       .click();
 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "Create Satellite" }),
+      dialog.getByRole("heading", { name: "Create satellite" }),
     ).toBeVisible();
     await expect(
       dialog.getByText(
@@ -98,7 +98,7 @@ test.describe("satellites", () => {
     await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
 
     await page
-      .getByRole("button", { name: "Create Satellite", exact: true })
+      .getByRole("button", { name: "Create satellite", exact: true })
       .click();
 
     const dialog = page.getByRole("dialog");
@@ -107,16 +107,16 @@ test.describe("satellites", () => {
     await dialog.getByLabel("Name").fill(SATELLITE_NAME);
     await dialog.getByLabel("Region").fill(SATELLITE_REGION);
 
-    // The dialog's submit button shares the "Create Satellite" label with the
+    // The dialog's submit button shares the "Create satellite" label with the
     // header action, so scope the click to the dialog.
     await dialog
-      .getByRole("button", { name: "Create Satellite", exact: true })
+      .getByRole("button", { name: "Create satellite", exact: true })
       .click();
 
     // On success the dialog switches to the credentials view (it does not
     // auto-close); the one-time token must be acknowledged via "Done".
     await expect(
-      dialog.getByRole("heading", { name: "Satellite Created" }),
+      dialog.getByRole("heading", { name: "Satellite created" }),
     ).toBeVisible({ timeout: 30_000 });
     await dialog.getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);

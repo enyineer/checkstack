@@ -45,13 +45,13 @@ test.describe("announcements (boot-once)", () => {
     ).toBeVisible({ timeout: 30_000 });
 
     // The DB is shared/non-empty, so the "Create your first announcement"
-    // empty-state button may not exist. Use the header "New Announcement"
+    // empty-state button may not exist. Use the header "New announcement"
     // action, which is always present, to open the create dialog.
-    await page.getByRole("button", { name: "New Announcement" }).click();
+    await page.getByRole("button", { name: "New announcement" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Announcement" }),
+      dialog.getByRole("heading", { name: "Create announcement" }),
     ).toBeVisible();
 
     const titleInput = dialog.getByLabel("Title");
@@ -72,7 +72,7 @@ test.describe("announcements (boot-once)", () => {
     // dialog open with the field invalid.
     await createButton.click();
     await expect(
-      dialog.getByRole("heading", { name: "Create Announcement" }),
+      dialog.getByRole("heading", { name: "Create announcement" }),
     ).toBeVisible();
     await expect(titleInput).toHaveJSProperty("validity.valid", false);
 
@@ -86,11 +86,11 @@ test.describe("announcements (boot-once)", () => {
   }) => {
     await page.goto(MANAGE_ROUTE, { waitUntil: "domcontentloaded" });
 
-    await page.getByRole("button", { name: "New Announcement" }).click();
+    await page.getByRole("button", { name: "New announcement" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Announcement" }),
+      dialog.getByRole("heading", { name: "Create announcement" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Title").fill(TITLE);
@@ -137,7 +137,7 @@ test.describe("announcements (boot-once)", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Edit Announcement" }),
+      dialog.getByRole("heading", { name: "Edit announcement" }),
     ).toBeVisible();
 
     // Existing values are pre-filled.
@@ -167,7 +167,7 @@ test.describe("announcements (boot-once)", () => {
 
     const confirm = page.getByRole("dialog");
     await expect(
-      confirm.getByRole("heading", { name: "Delete Announcement" }),
+      confirm.getByRole("heading", { name: "Delete announcement" }),
     ).toBeVisible();
     await expect(
       confirm.getByText(
@@ -184,7 +184,7 @@ test.describe("announcements (boot-once)", () => {
     await row.getByRole("button", { name: "Delete announcement" }).click();
     await expect(
       page.getByRole("dialog").getByRole("heading", {
-        name: "Delete Announcement",
+        name: "Delete announcement",
       }),
     ).toBeVisible();
     await page

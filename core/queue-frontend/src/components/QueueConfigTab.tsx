@@ -81,7 +81,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
       <QueueLagAlert requireAccess={false} />
       <Card>
         <CardHeader>
-          <CardTitle>Queue Configuration</CardTitle>
+          <CardTitle>Queue configuration</CardTitle>
           <p className="text-sm text-muted-foreground">
             Select and configure the queue plugin
           </p>
@@ -104,7 +104,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
           )}
 
           <PluginConfigForm
-            label="Queue Plugin"
+            label="Queue plugin"
             plugins={plugins}
             selectedPluginId={selectedPluginId}
             onPluginChange={(value) => {
@@ -119,7 +119,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         <CardFooter className="flex justify-end gap-2">
           <Button onClick={handleSave} disabled={!canUpdate || isSaving}>
             <Save className="mr-2 h-4 w-4" />
-            {isSaving ? "Saving..." : "Save Configuration"}
+            {isSaving ? "Saving..." : "Save configuration"}
           </Button>
         </CardFooter>
       </Card>
@@ -129,7 +129,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Info className="h-5 w-5" />
-            Performance Tuning
+            Performance tuning
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -137,7 +137,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             <div className="space-y-2">
               <h4 className="flex items-center gap-2 font-medium">
                 <Gauge className="h-4 w-4" />
-                Concurrency Settings
+                Concurrency settings
               </h4>
               <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
                 <li>
@@ -161,7 +161,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             <div className="space-y-2">
               <h4 className="flex items-center gap-2 font-medium">
                 <Activity className="h-4 w-4" />
-                Bottleneck Indicators
+                Bottleneck indicators
               </h4>
               <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
                 <li>

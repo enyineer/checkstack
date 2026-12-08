@@ -39,7 +39,7 @@ interface DefinitionRowProps {
 }
 
 /**
- * A single reference row in the Cache Usage card: a leading icon chip, the term
+ * A single reference row in the Cache usage card: a leading icon chip, the term
  * as the emphasized line, and its description demoted beneath. Rendered inside a
  * `<dl>` with low-contrast dividers so the card reads as scannable reference.
  */
@@ -111,7 +111,7 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Cache Configuration</CardTitle>
+          <CardTitle>Cache configuration</CardTitle>
           <p className="text-sm text-muted-foreground">
             Select and configure the cache backend
           </p>
@@ -141,7 +141,7 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
           )}
 
           <PluginConfigForm
-            label="Cache Plugin"
+            label="Cache plugin"
             plugins={plugins}
             selectedPluginId={selectedPluginId}
             onPluginChange={(value) => {
@@ -156,7 +156,7 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         <CardFooter className="flex justify-end gap-2">
           <Button onClick={handleSave} disabled={!canUpdate || isSaving}>
             <Save className="mr-2 h-4 w-4" />
-            {isSaving ? "Saving..." : "Save Configuration"}
+            {isSaving ? "Saving..." : "Save configuration"}
           </Button>
         </CardFooter>
       </Card>
@@ -166,7 +166,7 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Info className="h-5 w-5" />
-            Cache Usage
+            Cache usage
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -174,12 +174,12 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             <div className="space-y-3">
               <h4 className="flex items-center gap-2 font-medium">
                 <HardDrive className="h-4 w-4" />
-                How Cache is Used
+                How cache is used
               </h4>
               <dl className="divide-y divide-border/60">
                 <DefinitionRow
                   icon={Database}
-                  term="Anomaly Detection"
+                  term="Anomaly detection"
                   description="Stores computed baselines for metric comparison"
                 />
                 <DefinitionRow
@@ -189,7 +189,7 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
                 />
                 <DefinitionRow
                   icon={Boxes}
-                  term="Plugin Data"
+                  term="Plugin data"
                   description="Scoped key-value storage for plugin-specific state"
                 />
               </dl>
@@ -198,17 +198,17 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             <div className="space-y-3">
               <h4 className="flex items-center gap-2 font-medium">
                 <AlertTriangle className="h-4 w-4" />
-                Configuration Notes
+                Configuration notes
               </h4>
               <dl className="divide-y divide-border/60">
                 <DefinitionRow
                   icon={Gauge}
-                  term="Max Entries"
+                  term="Max entries"
                   description="Limits memory usage; oldest entries are evicted first"
                 />
                 <DefinitionRow
                   icon={Timer}
-                  term="Sweep Interval"
+                  term="Sweep interval"
                   description="How often expired entries are cleaned up"
                 />
                 <DefinitionRow

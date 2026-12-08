@@ -115,7 +115,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
       <Dialog open={open} onOpenChange={handleClose}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Satellite Created</DialogTitle>
+            <DialogTitle>Satellite created</DialogTitle>
             <DialogDescription>
               Save these credentials securely. The token will not be shown again.
             </DialogDescription>
@@ -224,7 +224,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create Satellite</DialogTitle>
+          <DialogTitle>Create satellite</DialogTitle>
           <DialogDescription>
             Deploy a satellite node to run health checks from a remote location.
           </DialogDescription>
@@ -262,7 +262,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={createMutation.isPending}>
-            {createMutation.isPending ? "Creating..." : "Create Satellite"}
+            {createMutation.isPending ? "Creating..." : "Create satellite"}
           </Button>
         </DialogFooter>
       </DialogContent>

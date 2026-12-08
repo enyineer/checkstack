@@ -348,7 +348,7 @@ const SUB_TABS = [
 ] as const;
 
 /**
- * Queue Runtime panel. Aggregated counts, then a paginated tabbed listing
+ * Queue runtime panel. Aggregated counts, then a paginated tabbed listing
  * of Active / Recent failed / Recent completed jobs. Job payloads are
  * deliberately not surfaced — they may carry secrets.
  */
@@ -376,7 +376,7 @@ export const QueueRuntimePanel = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Activity className="h-5 w-5" />
-            Queue Runtime
+            Queue runtime
           </CardTitle>
           <CardDescription>
             Live aggregated job counts. Refreshes every{" "}

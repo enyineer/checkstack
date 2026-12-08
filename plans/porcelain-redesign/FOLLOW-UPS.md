@@ -41,13 +41,13 @@ Risks:
 ## P3 IA as data
 
 Interim redirects, which differ from the plan's redirect table (section 2.14):
-- [ ] `/auth/settings?tab=*` goes to `/settings/access?tab=*`, not to the split pages. The Settings frontend phase is doing the function redirects.
+- [x] `/auth/settings?tab=*` goes to the split pages (function redirect; rows in `ia-redirect-table.test.ts`).
 - [ ] `/catalog/config` goes to `/systems/config`. Fold it into Systems, then remove the `check:ia` allowlist entry.
 - [ ] `/incident/config` goes to `/incidents/config`; `/maintenance/config` and `/slo/config` (now `/slos/config`) are interim too. The Monitors/Incidents phase folds these.
-- [ ] `/infrastructure/config?tab=x` goes to `/settings/queue-and-cache?tab=x`, not per-extension paths.
+- [x] `/infrastructure/config?tab=x` goes to the per-extension page (function redirect; rows added).
 - [ ] `/maintenance/system/:id/history` goes to `/systems/:id/maintenance`, not `/systems/:id/incidents?kind=maintenance` (D14).
 - [ ] `/dependency/system/:id` goes to `/systems/:id`, not to a dependencies tab.
-- [ ] `/gitops/providers`, `/gitops/secrets` and `/gitops/status` all go to `/settings/gitops`.
+- [x] `/gitops/providers` and `/gitops/status` go to their `/settings/gitops/<section>`; `/gitops/secrets` goes to `/settings/secrets?usedBy=gitops` (the secrets moved).
 
 Other items:
 - [ ] Some routes have no access rule today and still have none: catalog home, system detail, SLO overview, system histories, delivery attempts. Adding one could lock out team-scoped users, so decide per route.
@@ -186,10 +186,10 @@ Risks:
 
 Not done:
 - No browser check of any settings page; e2e specs edited but not run.
-- `aiTools` strings in settings descriptors are not validated by any CI check (checked once by script).
-- `docs/.../user-guide/troubleshooting/plugins.md` line 34 still says "Settings -> Infrastructure" for npm registry credentials; confirm the owning page and fix.
-- The comment in e2e `infrastructure.empty.spec.ts` still mentions infrastructure.
-- Plugins, Integrations, Satellites, Announcements and Script packages were only rewrapped in `SettingsPageLayout`, not redesigned to Porcelain (P5h visual sweep).
+- [x] `aiTools` strings in settings descriptors are validated by `check:ai-surface` (`checkSettingsAiTools`).
+- [x] `troubleshooting/plugins.md` and `faq.md` no longer point at "Infrastructure" settings (the GitHub token field and Queue and cache page are named).
+- [x] The stale comment in e2e `infrastructure.empty.spec.ts` is fixed (the `describe` title still says "infrastructure settings").
+- [x] Plugins, Integrations, Satellites, Announcements and Script packages: most were already Porcelain-conformant (sections, DataTable, StatusBadge). Fixed: sentence case, plugin events and provider connections in a `SettingsSection`, connections page back link replaced by a runtime breadcrumb label. Still needs a visual check.
 
 Deviations:
 - Queue owns the Queue and cache page; `infrastructure-frontend` and `infrastructure-common` were deleted (BREAKING).
@@ -198,8 +198,8 @@ Deviations:
 - `command-backend` registers descriptors for api-docs and the plugin manager (no backend plugin of their own) and gained deps on `api-docs-common` and `pluginmanager-common`. Check this against the dependency-direction rule (command-backend is a platform package; these are platform-level commons, but confirm).
 
 Risks:
-- The descriptor title overrides the page title, so plugin install / plugin events sub-routes and integration connections show the parent title.
-- Script packages route is gated on `scriptPackagesAccess.manage`; a sandbox-only user can open `/settings/script-packages/sandbox` but not the parent.
+- [x] Sub-routes show their own title (`subRoute` in `SettingsPageLayout`); the integration connections crumb names the provider.
+- [x] Script packages: the route has no `accessRule`; the shell gates each section and a sandbox-only user lands on the Sandbox body.
 - BREAKING removals: infrastructure packages, GitOps secret components (`SecretList`, `SecretEditor`, `SecretRotateDialog`), old auth settings pages.
 - Merge needed a hand fix in `telemetry-frontend/src/index.tsx` (Signals + Sources routes); both loaders kept.
 

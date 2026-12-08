@@ -194,11 +194,11 @@ export const UsersTab: React.FC<UsersTabProps> = ({
       <Card>
         <CardHeader>
           <CardHeaderRow>
-            <CardTitle>User Management</CardTitle>
+            <CardTitle>User management</CardTitle>
             {canCreateUsers && hasCredentialStrategy && (
               <Button onClick={() => setCreateUserDialogOpen(true)} size="sm">
                 <Plus className="h-4 w-4 mr-2" />
-                Create User
+                Create user
               </Button>
             )}
           </CardHeaderRow>
@@ -285,7 +285,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         isOpen={!!userToDelete}
         onClose={() => setUserToDelete(undefined)}
         onConfirm={handleDeleteUser}
-        title="Delete User"
+        title="Delete user"
         message="Are you sure you want to delete this user? This action cannot be undone."
       />
 

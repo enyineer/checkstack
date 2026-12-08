@@ -5,9 +5,9 @@ description: "Curate a pinned allowlist of npm packages, configure your registry
 
 Checkstack lets you maintain a global, admin-curated allowlist of npm packages that your TypeScript scripts can `import` in every script editor (automation `run_script` actions and inline-script health-check collectors). The central server is the only host that talks to your registry; it resolves and bundles the packages and distributes them to every core instance and satellite, so a script that imports an allowlisted package runs the same everywhere.
 
-This guide covers the **Script Packages** admin page. You need the `script-packages.manage` permission to see it.
+This guide covers the **Script packages** admin page. You need the `script-packages.manage` permission to see the Packages tab. The Sandbox tab (the global script sandbox policy) has its own `script-sandbox.manage` permission: a user who holds only that permission opens the page on the Sandbox tab.
 
-## Open the Script Packages page
+## Open the Script packages page
 
 Open **Settings > Platform > Script packages** (`/settings/script-packages`). The page covers install state, vulnerability audit findings, the package allowlist, registry and storage configuration, and per-satellite sync status.
 

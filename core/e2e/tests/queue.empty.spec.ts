@@ -64,13 +64,13 @@ test.describe("Queue admin area", () => {
     // Queue is the default active tab, but click it explicitly so this test
     // does not depend on tab-ordering staying at order 10. The left-nav entry
     // is a plain button whose accessible name is exactly "Queue" (label +
-    // icon); `exact` keeps it from matching "Queue Runtime"/"Queue
+    // icon); `exact` keeps it from matching "Queue runtime"/"Queue
     // Configuration" headings under substring rules.
     await infraTab(page, "Queue").click();
 
     // Runtime panel header (CardTitle -> <h3>).
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
     // Its description is static copy that pins the live-refresh contract.
     await expect(
@@ -92,7 +92,7 @@ test.describe("Queue admin area", () => {
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await infraTab(page, "Queue").click();
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
 
     // The default in-memory queue reports an "instance" scope, so the
@@ -118,7 +118,7 @@ test.describe("Queue admin area", () => {
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await infraTab(page, "Queue").click();
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
 
     // Pending is the default sub-tab. The platform self-registers recurring
@@ -161,15 +161,15 @@ test.describe("Queue admin area", () => {
     // The Configuration sub-section is stacked below the runtime panel inside
     // the same Queue tab.
     await expect(
-      page.getByRole("heading", { name: "Queue Configuration" }),
+      page.getByRole("heading", { name: "Queue configuration" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Save Configuration" }),
+      page.getByRole("button", { name: "Save configuration" }),
     ).toBeVisible();
 
     // The static performance-tuning guidance card is always present.
     await expect(
-      page.getByRole("heading", { name: "Performance Tuning" }),
+      page.getByRole("heading", { name: "Performance tuning" }),
     ).toBeVisible();
   });
 });

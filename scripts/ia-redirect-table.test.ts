@@ -137,6 +137,11 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/auth/settings?tab=applications", "/settings/access/applications"],
   ["/auth/settings?tab=strategies", "/settings/sign-in/strategies"],
   ["/auth/settings?tab=mcp&x=1", "/settings/sign-in/mcp?x=1"],
+  ["/auth/settings?tab=users", "/settings/access/users"],
+  ["/auth/settings?tab=teams", "/settings/access/teams"],
+  ["/auth/settings?tab=registration", "/settings/sign-in/registration"],
+  // An unknown tab opens the default section of Teams and access.
+  ["/auth/settings?tab=bogus", "/settings/access"],
   ["/auth/teams?team=t1", "/settings/access/teams?team=t1"],
   ["/auth/profile", "/settings/profile"],
   ["/auth/change-password", "/settings/profile/password"],
@@ -200,6 +205,9 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
     "/infrastructure/config?tab=queue.infrastructure.tab",
     "/settings/queue-and-cache/queue",
   ],
+  ["/infrastructure/config?tab=queue", "/settings/queue-and-cache/queue"],
+  // An unknown extension tab opens the page itself; other params are kept.
+  ["/infrastructure/config?tab=bogus&x=1", "/settings/queue-and-cache?x=1"],
   ["/integration/", "/settings/integrations"],
   ["/integration/connections/jira", "/settings/integrations/jira"],
   // D13: stream lists are Settings > Telemetry sections.

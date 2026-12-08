@@ -21,7 +21,7 @@ Any reachable Postgres 14+ instance works. The reference `docker-compose.yml` sh
 
 ## Can I run multiple replicas?
 
-**Yes, with caveats.** The platform is built for multi-instance operation: plugin installs, uninstalls, and config changes are broadcast across replicas; the queue and cache layers have multi-instance backends (BullMQ, Redis) you can swap to from the Infrastructure settings page.
+**Yes, with caveats.** The platform is built for multi-instance operation: plugin installs, uninstalls, and config changes are broadcast across replicas; the queue and cache layers have multi-instance backends (BullMQ, Redis) you can swap to from **Settings > Platform > Queue and cache** (`/settings/queue-and-cache`).
 
 To run more than one replica:
 

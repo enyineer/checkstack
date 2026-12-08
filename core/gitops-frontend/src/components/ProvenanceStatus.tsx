@@ -241,7 +241,7 @@ export const ProvenanceStatus = () => {
               <CardHeaderRow>
                 <CardTitle className="flex items-center gap-2">
                   <AlertTriangle className="w-5 h-5 text-status-degraded-text" />
-                  Orphaned Entities
+                  Orphaned entities
                 </CardTitle>
               </CardHeaderRow>
               <p className="text-xs text-muted-foreground mt-1">

@@ -212,7 +212,7 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
 
           <ToggleRow
             id="mcp-dcr"
-            label="Allow Dynamic Client Registration"
+            label="Allow dynamic client registration"
             help={MCP_OAUTH_SETTING_DESCRIPTIONS.allowDynamicClientRegistration}
             checked={draft.allowDynamicClientRegistration}
             disabled={busy}
@@ -229,7 +229,7 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
               <AlertContent>
                 <AlertTitle>Open client registration</AlertTitle>
                 <AlertDescription>
-                  While Dynamic Client Registration is on, any client that can
+                  While dynamic client registration is on, any client that can
                   reach this instance can register itself (rate limited per IP
                   below). A registered client still needs a user to sign in and
                   approve it. You can turn registration off again once your

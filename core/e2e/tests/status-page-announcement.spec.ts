@@ -45,10 +45,10 @@ test.describe("status page - announcement block renders on the public bundle (#2
         .first(),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    await page.getByRole("button", { name: "New Announcement" }).click();
+    await page.getByRole("button", { name: "New announcement" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Announcement" }),
+      dialog.getByRole("heading", { name: "Create announcement" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Title").fill(ANNOUNCEMENT_TITLE);

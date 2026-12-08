@@ -26,7 +26,7 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 
 | Page | Address | What it controls |
 | --- | --- | --- |
-| Teams and access | `/settings/access` | Teams, users, roles and API keys (External Applications) |
+| Teams and access | `/settings/access` | Teams, users, roles and API keys (External applications) |
 | Sign-in | `/settings/sign-in` | Sign-in strategies, self-registration and the MCP server |
 | Announcements | `/settings/announcements` | Banners shown to every signed-in user |
 | Secrets | `/settings/secrets` | Every secret with its owner team, rotation status and where it is used |

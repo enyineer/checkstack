@@ -11,14 +11,14 @@ You need an account that can manage authentication strategies (`auth.strategies.
 
 1. Open **Settings > Organization > Sign-in** and select the **MCP server** tab (`/settings/sign-in/mcp`).
 2. Turn on **Enable MCP server**.
-3. Turn on **Allow Dynamic Client Registration** if your clients should register themselves (Claude Code and Claude Desktop do). Leave **Registrations per IP** and **Rate-limit window** at their defaults unless many people register from one address.
+3. Turn on **Allow dynamic client registration** if your clients should register themselves (Claude Code and Claude Desktop do). Leave **Registrations per IP** and **Rate-limit window** at their defaults unless many people register from one address.
 4. Choose **Write tools**: **None** keeps the server read-only, **Non-destructive** also allows creating and updating, and **All** (the default) also allows deleting and revoking. Each client still asks you to approve a change.
 5. Click **Save**. The status badge switches to **Enabled** and the **Connect a client** card shows your endpoint, for example `https://checkstack.example.com/api/ai/mcp`, and the compact endpoint for clients that load every tool up front (see [Keep the client's context small](#keep-the-clients-context-small)).
 
 Saving applies to every replica of a multi-pod deployment, no restart needed.
 
 > [!WARNING]
-> While Dynamic Client Registration is on, any client that can reach your instance can register itself, limited per IP by the rate limit. A registered client still needs a Checkstack user to sign in and approve it, and it only gets that user's access. You can turn registration off again once your clients have registered: they keep working, and new clients can no longer register.
+> While dynamic client registration is on, any client that can reach your instance can register itself, limited per IP by the rate limit. A registered client still needs a Checkstack user to sign in and approve it, and it only gets that user's access. You can turn registration off again once your clients have registered: they keep working, and new clients can no longer register.
 
 ## Connect your agent
 
@@ -80,7 +80,7 @@ https://checkstack.example.com/api/ai/mcp?toolset=compact
 ```
 
 > [!NOTE]
-> Claude connects to custom connectors from the internet, so this only works when your Checkstack instance is publicly reachable over HTTPS on port 443, with **Allow Dynamic Client Registration** turned on.
+> Claude connects to custom connectors from the internet, so this only works when your Checkstack instance is publicly reachable over HTTPS on port 443, with **Allow dynamic client registration** turned on.
 
 ### Other clients
 
@@ -124,6 +124,6 @@ See [Manage sessions and connected apps](/checkstack/user-guide/guides/manage-se
 
 - **The client says the server needs authentication but never opens a browser.** Check that the MCP server is enabled and that `BASE_URL` matches the address the client uses: the client discovers the sign-in server from `<BASE_URL>/.well-known/oauth-protected-resource/api/ai/mcp`.
 - **Registration fails with a rate-limit error.** Wait for the window to pass or raise **Registrations per IP**.
-- **Registration fails because it is not allowed.** Turn on **Allow Dynamic Client Registration**, register the client, and turn it off again if you like.
+- **Registration fails because it is not allowed.** Turn on **Allow dynamic client registration**, register the client, and turn it off again if you like.
 
 For the protocol details, see the developer guide pages on the [MCP server](/checkstack/developer-guide/ai/mcp-server/) and [OAuth and scopes](/checkstack/developer-guide/ai/oauth-and-scopes/).

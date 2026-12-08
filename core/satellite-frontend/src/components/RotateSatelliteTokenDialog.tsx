@@ -83,7 +83,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
       <Dialog open onOpenChange={handleClose}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>New Token Issued</DialogTitle>
+            <DialogTitle>New token issued</DialogTitle>
             <DialogDescription>
               Save the new token securely - the previous token has been
               invalidated and the new one will not be shown again.
@@ -122,7 +122,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="rotated-token">New Token</Label>
+              <Label htmlFor="rotated-token">New token</Label>
               <div className="flex gap-2">
                 <Input
                   id="rotated-token"
@@ -143,7 +143,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
             </div>
 
             <div className="grid gap-2 mt-2">
-              <Label>Environment Variables</Label>
+              <Label>Environment variables</Label>
               <pre className="rounded-md bg-surface-inset p-3 text-xs font-mono overflow-x-auto">
                 {`CHECKSTACK_CORE_URL=<your-core-url>\nCHECKSTACK_SATELLITE_CLIENT_ID=${credentials.clientId}\nCHECKSTACK_SATELLITE_TOKEN=${credentials.token}`}
               </pre>
@@ -162,7 +162,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
     <Dialog open onOpenChange={handleClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Reset Satellite Token</DialogTitle>
+          <DialogTitle>Reset satellite token</DialogTitle>
           <DialogDescription>
             Issue a new token for satellite &ldquo;{satellite.name}&rdquo;. The
             existing token will stop working immediately.
@@ -186,7 +186,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
             disabled={rotateMutation.isPending}
           >
             <RefreshCw className="h-4 w-4 mr-2" />
-            {rotateMutation.isPending ? "Rotating..." : "Rotate Token"}
+            {rotateMutation.isPending ? "Rotating..." : "Rotate token"}
           </Button>
         </DialogFooter>
       </DialogContent>

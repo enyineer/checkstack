@@ -79,7 +79,7 @@ test.describe("infrastructure settings", () => {
 
     // Runtime panel header.
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
 
     // Aggregated count tiles (labels rendered by CountTile). The processor /
@@ -97,10 +97,10 @@ test.describe("infrastructure settings", () => {
 
     // The Configuration sub-section also lives in the Queue tab.
     await expect(
-      page.getByRole("heading", { name: "Queue Configuration" }),
+      page.getByRole("heading", { name: "Queue configuration" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Save Configuration" }),
+      page.getByRole("button", { name: "Save configuration" }),
     ).toBeVisible();
   });
 
@@ -114,7 +114,7 @@ test.describe("infrastructure settings", () => {
 
     await infraTab(page, "Queue").click();
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
 
     // The runtime panel exposes a job-state Tabs control. On a fresh boot the
@@ -157,15 +157,15 @@ test.describe("infrastructure settings", () => {
     // Queue runtime content is gone (the tab body is swapped, not stacked).
     await infraTab(page, "Queue").click();
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
 
     await infraTab(page, "Cache").click();
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toHaveCount(0);
 
-    // Still on the infrastructure shell, no error / 404.
+    // Still on the Queue and cache page, no error / 404.
     await expect(
       page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible();

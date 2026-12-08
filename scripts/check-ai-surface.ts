@@ -18,6 +18,7 @@
  *    chat / headless / MCP prompts resolves, and no prose names a tool as bare
  *    dotted text;
  *  - every `coveredBy` target exists;
+ *  - every `aiTools` name in a settings descriptor resolves to a real tool;
  *  - every tool input converts with `toInputJsonSchema` (the serializer MCP and
  *    chat use) to a JSON OBJECT schema and every output schema converts;
  *  - no tool description claims who approves a write (that is chat-only and
@@ -29,7 +30,11 @@
 
 import { Glob } from "bun";
 import { toInputJsonSchema, toJsonSchema } from "../core/backend-api/src/schema-utils.ts";
-import type { PluginMetadata } from "../core/common/src/index.ts";
+import {
+  isSettingsPageDescriptor,
+  type PluginMetadata,
+  type SettingsPageDescriptor,
+} from "../core/common/src/index.ts";
 import {
   createAiToolRegistry,
   type RegisteredAiTool,
@@ -105,6 +110,7 @@ import {
   checkPlaceholders,
   checkProviderSafeNames,
   checkReservedNames,
+  checkSettingsAiTools,
   checkInstructionsLength,
   checkSchemaDescriptions,
   checkToolSchemas,
@@ -119,6 +125,37 @@ const CONTRACT_GLOBS = [
   "core/*-common/src/rpc-contract.ts",
   "plugins/*-common/src/rpc-contract.ts",
 ];
+
+/** Settings descriptors (`defineSettingsPage` exports of `*-common`). */
+const SETTINGS_GLOBS = [
+  "core/*-common/src/settings.ts",
+  "plugins/*-common/src/settings.ts",
+];
+
+async function loadSettingsPages(): Promise<{
+  pages: SettingsPageDescriptor[];
+  problems: SurfaceProblem[];
+}> {
+  const pages: SettingsPageDescriptor[] = [];
+  const problems: SurfaceProblem[] = [];
+  for (const pattern of SETTINGS_GLOBS) {
+    for await (const file of new Glob(pattern).scan(".")) {
+      try {
+        const mod = (await import(`../${file}`)) as Record<string, unknown>;
+        for (const exported of Object.values(mod)) {
+          if (isSettingsPageDescriptor(exported)) pages.push(exported);
+        }
+      } catch (error) {
+        problems.push({
+          kind: "registration",
+          subject: file,
+          message: `settings descriptor could not be imported: ${(error as Error).message.split("\n")[0]}`,
+        });
+      }
+    }
+  }
+  return { pages, problems };
+}
 
 /**
  * Backend packages that register hand-authored AI tools or guidance, and are
@@ -379,8 +416,14 @@ async function main(): Promise<void> {
   const toolNames = new Set(tools.map((tool) => tool.name));
   const resolveName = (name: string) => registry.resolveName(name);
 
+  // Settings descriptors name AI tools (`aiTools`); each must be real.
+  const { pages: settingsPages, problems: settingsProblems } =
+    await loadSettingsPages();
+
   // 2. Names and aliases.
   problems.push(
+    ...settingsProblems,
+    ...checkSettingsAiTools({ pages: settingsPages, resolveName }),
     ...checkProviderSafeNames({ names: tools.map((tool) => tool.name) }),
     ...checkAliases({ aliases: registry.listAliases(), toolNames }),
     ...checkReservedNames({
@@ -531,7 +574,7 @@ async function main(): Promise<void> {
   if (problems.length === 0) {
     console.log(
       `AI tool surface is consistent (${tools.length} tools: ${handAuthoredCount} hand-authored, ${report.registered.length} projected; ` +
-        `${registry.listAliases().size} aliases, ${guidance.getSections().length} guidance sections, ${rendered.length} rendered prompts).`,
+        `${registry.listAliases().size} aliases, ${guidance.getSections().length} guidance sections, ${rendered.length} rendered prompts, ${settingsPages.length} settings pages).`,
     );
     return;
   }

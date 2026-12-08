@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test";
  *
  * `profile.spec.ts` already covers: the profile page, the change-password
  * flow + validation, the "Auth Strategies" tab listing "Email & Password" +
- * the "Reload Authentication" control, and logout. `permissions.spec.ts`
+ * the "Reload authentication" control, and logout. `permissions.spec.ts`
  * covers the Access-Denied gate for a non-admin. This file therefore exercises
  * the remaining high-value admin flows on Settings > Teams and access and
  * Settings > Sign-in:
@@ -106,12 +106,12 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     await openSettingsTab(page, "Applications");
 
     await page
-      .getByRole("button", { name: "Create Application" })
+      .getByRole("button", { name: "Create application" })
       .click();
 
     const createDialog = page.getByRole("dialog");
     await expect(
-      createDialog.getByRole("heading", { name: "Create Application" }),
+      createDialog.getByRole("heading", { name: "Create application" }),
     ).toBeVisible();
 
     // The create dialog's inputs are plain <input>s whose <label>s are NOT
@@ -126,7 +126,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
 
     // The dialog's submit button is "Create" (becomes "Creating..." while
     // pending). Scope to the dialog so we don't hit the card's
-    // "Create Application" trigger behind the modal.
+    // "Create application" trigger behind the modal.
     await createDialog.getByRole("button", { name: "Create" }).click();
 
     // On success the create dialog closes and the one-time SECRET dialog opens,
@@ -135,7 +135,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     const secretDialog = page.getByRole("dialog");
     await expect(
       secretDialog.getByRole("heading", {
-        name: `Application Secret: ${APP_NAME}`,
+        name: `Application secret: ${APP_NAME}`,
       }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     // The warning copy uses an em-dash in the source; match the leading,
@@ -176,7 +176,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     // The confirmation modal names the action; confirm the delete.
     const confirm = page.getByRole("dialog");
     await expect(
-      confirm.getByText("Delete Application"),
+      confirm.getByText("Delete application"),
     ).toBeVisible();
     // The ConfirmationModal uses its default confirm label ("Confirm").
     await confirm.getByRole("button", { name: "Confirm" }).click();
@@ -192,14 +192,14 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   test("creates a team and lists it", async ({ page }) => {
     await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Team Management" }),
+      page.getByRole("heading", { name: "Team management" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    await page.getByRole("button", { name: "Create Team" }).click();
+    await page.getByRole("button", { name: "Create team" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Team" }),
+      dialog.getByRole("heading", { name: "Create team" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Name").fill(TEAM_NAME);
@@ -223,7 +223,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   test("edits a team's name", async ({ page }) => {
     await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Team Management" }),
+      page.getByRole("heading", { name: "Team management" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     const teamRow = page
@@ -238,7 +238,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Edit Team" }),
+      dialog.getByRole("heading", { name: "Edit team" }),
     ).toBeVisible();
 
     const nameField = dialog.getByLabel("Name");
@@ -257,7 +257,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   test("deletes a team with confirmation", async ({ page }) => {
     await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Team Management" }),
+      page.getByRole("heading", { name: "Team management" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     const teamRow = page
@@ -270,7 +270,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     await teamRow.getByRole("button").last().click();
 
     const confirm = page.getByRole("dialog");
-    await expect(confirm.getByText("Delete Team")).toBeVisible();
+    await expect(confirm.getByText("Delete team")).toBeVisible();
     // The ConfirmationModal uses its default confirm label ("Confirm").
     await confirm.getByRole("button", { name: "Confirm" }).click();
 

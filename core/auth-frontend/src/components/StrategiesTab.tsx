@@ -100,7 +100,7 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
       config,
     });
     toast.success(
-      "Configuration saved successfully! Click 'Reload Authentication' to apply changes."
+      "Configuration saved successfully! Click 'Reload authentication' to apply changes."
     );
   };
 

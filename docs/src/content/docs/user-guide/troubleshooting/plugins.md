@@ -41,7 +41,7 @@ The GitHub installer fetches a release asset by URL. Failures here are almost al
 **Fix**:
 
 1. Check the Checkstack container can reach `https://github.com` and `https://objects.githubusercontent.com` outbound.
-2. For private repos, the release asset must be accessible without auth, or you must configure a GitHub token in the integration settings.
+2. For private repos, the release asset must be accessible without auth, or you must name the environment variable that holds a GitHub token in the **Token env var name** field of the GitHub release tab on **Settings > Platform > Plugins > Install plugin** (`/settings/plugins/install`).
 3. Verify the release URL points to a `.tgz` asset, not a source archive.
 
 ### Symptom: install warns about install scripts
@@ -52,7 +52,7 @@ The plugin's `package.json` sets `checkstack.allowInstallScripts: true`. The pla
 
 ### Symptom: "Plugin signature could not be verified"
 
-Reserved for a future signed-plugin flow. Current v1.0 BETA installs do not require signatures, so if you see this you're on a build that has signature enforcement turned on - either install from a trusted source that signs releases or temporarily relax the policy in Infrastructure settings.
+Reserved for a future signed-plugin flow. Current v1.0 BETA installs do not require signatures, so if you see this you're on a build that has signature enforcement turned on - install from a trusted source that signs releases. There is no signature setting in the settings pages; enforcement comes from the build you run.
 
 ## Version compatibility
 

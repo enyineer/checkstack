@@ -209,7 +209,7 @@ const SatelliteListPageContent: React.FC = () => {
         >
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
-            Create Satellite
+            Create satellite
           </Button>
         </Tip>
       }
@@ -299,7 +299,7 @@ const SatelliteListPageContent: React.FC = () => {
       <ConfirmationModal
         isOpen={!!deleteTarget}
         onClose={() => setDeleteTarget(undefined)}
-        title="Delete Satellite"
+        title="Delete satellite"
         message={`Are you sure you want to delete satellite "${deleteTarget?.name}"? This will remove all satellite assignments from health checks.`}
         confirmText="Delete"
         variant="danger"

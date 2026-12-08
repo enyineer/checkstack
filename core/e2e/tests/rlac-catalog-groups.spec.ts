@@ -110,10 +110,10 @@ test("a system-creator team may also create & manage its own groups and environm
     await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible({
       timeout: NAV,
     });
-    await page.getByRole("button", { name: "Create Team" }).click();
+    await page.getByRole("button", { name: "Create team" }).click();
     const createDialog = page.getByRole("dialog");
     await expect(
-      createDialog.getByRole("heading", { name: "Create Team" }),
+      createDialog.getByRole("heading", { name: "Create team" }),
     ).toBeVisible();
     await createDialog.getByLabel("Name").fill(TEAM_NAME);
     await createDialog
