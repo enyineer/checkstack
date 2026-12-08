@@ -15,6 +15,7 @@ const env = (
   description: null,
   systemIds: [],
   metadata,
+  isDefault: false,
   createdAt: new Date(),
   updatedAt: new Date(),
 });

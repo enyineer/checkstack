@@ -9,7 +9,7 @@ import { TipsApi } from "@checkstack/tips-common";
  * the page would have to issue its own request — visible as a brief
  * flash of an already-dismissed popover.
  *
- * Renders nothing; mounted into NavbarRightSlot so it's present on every
+ * Renders nothing; mounted into ShellHeadlessSlot so it's present on every
  * page that uses the standard layout.
  */
 export const TipsSynchronizer = () => {

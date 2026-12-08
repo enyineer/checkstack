@@ -1,0 +1,75 @@
+import { describe, expect, it } from "bun:test";
+import {
+  PANEL_PARAM,
+  closePanelParams,
+  matchesShortcut,
+  togglePanelParams,
+} from "./right-panel.logic";
+
+const key = (
+  overrides: Partial<{
+    key: string;
+    metaKey: boolean;
+    ctrlKey: boolean;
+    altKey: boolean;
+    shiftKey: boolean;
+  }>,
+) => ({
+  key: "j",
+  metaKey: false,
+  ctrlKey: false,
+  altKey: false,
+  shiftKey: false,
+  ...overrides,
+});
+
+describe("togglePanelParams", () => {
+  it("opens a closed panel and keeps other params", () => {
+    const next = togglePanelParams({
+      params: new URLSearchParams("env=prod"),
+      id: "assistant",
+    });
+    expect(next.get(PANEL_PARAM)).toBe("assistant");
+    expect(next.get("env")).toBe("prod");
+  });
+
+  it("closes the panel when it is already open", () => {
+    const next = togglePanelParams({
+      params: new URLSearchParams("panel=assistant"),
+      id: "assistant",
+    });
+    expect(next.has(PANEL_PARAM)).toBe(false);
+  });
+
+  it("switches to another panel", () => {
+    const next = togglePanelParams({
+      params: new URLSearchParams("panel=other"),
+      id: "assistant",
+    });
+    expect(next.get(PANEL_PARAM)).toBe("assistant");
+  });
+
+  it("closePanelParams removes only the panel", () => {
+    const next = closePanelParams({
+      params: new URLSearchParams("panel=a&from=now-1h"),
+    });
+    expect(next.toString()).toBe("from=now-1h");
+  });
+});
+
+describe("matchesShortcut", () => {
+  it("accepts Cmd or Ctrl for mod", () => {
+    expect(matchesShortcut({ shortcut: "mod+j", event: key({ metaKey: true }) })).toBe(true);
+    expect(matchesShortcut({ shortcut: "mod+j", event: key({ ctrlKey: true }) })).toBe(true);
+  });
+
+  it("rejects a missing modifier, an extra modifier or another key", () => {
+    expect(matchesShortcut({ shortcut: "mod+j", event: key({}) })).toBe(false);
+    expect(
+      matchesShortcut({ shortcut: "mod+j", event: key({ metaKey: true, shiftKey: true }) }),
+    ).toBe(false);
+    expect(
+      matchesShortcut({ shortcut: "mod+j", event: key({ metaKey: true, key: "k" }) }),
+    ).toBe(false);
+  });
+});

@@ -5,14 +5,15 @@ import {
   accessApiRef,
   createFrontendPlugin,
   createSlotExtension,
-  NavbarRightSlot,
+  TopBarActionsSlot,
   UserMenuItemsSlot,
-  NavbarLeftSlot,
+  ShellHeadlessSlot,
 } from "@checkstack/frontend-api";
 import {
   LoginPage,
   LoginNavbarAction,
   LogoutMenuItem,
+  ProfileMenuItem,
 } from "./components/LoginPage";
 import { RegisterPage } from "./components/RegisterPage";
 import { AuthErrorPage } from "./components/AuthErrorPage";
@@ -273,18 +274,25 @@ export const authPlugin = createFrontendPlugin({
       component: () => null,
       metadata: { buildResolvers: buildAuthAutomationResolvers },
     }),
-    {
-      id: "auth.navbar.action",
-      slot: NavbarRightSlot,
+    createSlotExtension(TopBarActionsSlot, {
+      id: "auth.topbar.account",
+      metadata: { position: "account" },
       component: LoginNavbarAction,
-    },
+    }),
+    // Account menu order: Profile 10, Notification preferences 20,
+    // Appearance 30, Help 40, About 50, Sign out 100.
+    createSlotExtension(UserMenuItemsSlot, {
+      id: "auth.user-menu.profile",
+      metadata: { priority: 10 },
+      component: ProfileMenuItem,
+    }),
     createSlotExtension(UserMenuItemsSlot, {
       id: "auth.user-menu.logout",
-      // Logout is the terminal action, so it is pinned last in the section.
+      // Sign out is the terminal action, so it is pinned last.
       metadata: { priority: 100 },
       component: LogoutMenuItem,
     }),
-    createSlotExtension(NavbarLeftSlot, {
+    createSlotExtension(ShellHeadlessSlot, {
       id: "auth.onboarding-guard",
       component: OnboardingCheck,
     }),

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { useIsFetching } from "@tanstack/react-query";
 import {
   LayoutDashboard,
@@ -9,9 +9,8 @@ import {
   Settings2,
   X,
 } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
-import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
+import { useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
+import { CatalogApi } from "@checkstack/catalog-common";
 import {
   DASHBOARD_MAX_PANELS,
   DASHBOARD_WIDGET_PANEL_TYPE,
@@ -92,7 +91,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   extraActions,
   titleBadge,
 }) => {
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const dataSources = useDataSources();
   const visualizations = useVisualizations();
@@ -107,6 +105,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
   const editing = draft !== null && canEdit;
   const current = editing ? draft : dashboard;
+  // The shell's breadcrumb row (IA trail) shows the dashboard's title.
+  useBreadcrumbLabel({
+    routeId: dashboardsRoutes.routes.view.id,
+    label: variant === "page" ? current.title : undefined,
+  });
   const dirty = editing && draft !== dashboard;
   useUnsavedChanges({ isDirty: dirty });
 
@@ -264,7 +267,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // Two groups that wrap as whole units, so a narrow screen gets one clean
   // row of time controls and one of edit actions instead of a ragged mix.
-  const timeControls = (hasQueryPanels || editing) && (
+  // On the dashboard's own page the shell's top bar carries the time range
+  // (route `scope.time`); home and public views keep their own controls.
+  const timeControls = variant !== "page" && (hasQueryPanels || editing) && (
     <div className="flex items-center gap-2">
       <TimeRangePicker
         range={time.range}
@@ -543,28 +548,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       }
       icon={LayoutDashboard}
       maxWidth="full"
-      breadcrumbs={
-        variant === "public"
-          ? undefined
-          : [
-              {
-                label: "Dashboards",
-                to: resolveRoute(dashboardsRoutes.routes.list, {}),
-              },
-              ...(systemName && dashboard.systemId
-                ? [
-                    {
-                      label: systemName,
-                      to: resolveRoute(catalogRoutes.routes.systemDetail, {
-                        systemId: dashboard.systemId,
-                      }),
-                    },
-                  ]
-                : []),
-              { label: current.title },
-            ]
-      }
-      onBreadcrumbNavigate={(to) => navigate(to)}
       actions={actions}
     >
       {body}

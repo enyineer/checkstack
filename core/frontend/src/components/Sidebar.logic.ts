@@ -2,9 +2,12 @@ import {
   IA_LEVEL1,
   IA_SETTINGS,
   IA_SETTINGS_SECTIONS,
+  IaNodes,
   type AccessRule,
+  type IaNodeId,
 } from "@checkstack/common";
 import {
+  iaRootOf,
   isNavEntryVisible,
   listedAncestorOf,
   matchRouteId,
@@ -214,4 +217,106 @@ export function isGroupCollapsed({
   if (explicit !== undefined) return explicit;
   if (group === activeGroup) return false;
   return collapsedByDefault.has(group);
+}
+
+/** One level-1 entry of the sidebar with its visible children. */
+export interface SidebarRoot<R> {
+  id: IaNodeId;
+  label: string;
+  /** Path of the node's landing page. */
+  landing: string;
+  /** Visible listed children, minus the entry whose path IS the landing. */
+  children: R[];
+}
+
+function trimTrailingSlash(path: string): string {
+  return path.length > 1 ? path.replace(/\/+$/, "") : path;
+}
+
+function samePath(a: string, b: string): boolean {
+  return trimTrailingSlash(a) === trimTrailingSlash(b);
+}
+
+/**
+ * The six level-1 entries (from `IA_LEVEL1`) with the children the user can
+ * see. Home is always shown. Any other node is shown when at least one of its
+ * listed routes is visible (its landing page is one of them, or the shell
+ * renders a landing listing them). Pure.
+ */
+export function selectSidebarRoots<R extends { path: string; nav: NavLike }>({
+  visibleRoutes,
+}: {
+  /** Listed routes the user may see (already access-filtered). */
+  visibleRoutes: readonly R[];
+}): SidebarRoot<R>[] {
+  const roots: SidebarRoot<R>[] = [];
+  for (const node of IA_LEVEL1) {
+    const all = visibleRoutes
+      .filter((route) => route.nav.group === node.id)
+      .toSorted(
+        (a, b) =>
+          a.nav.order - b.nav.order || a.nav.label.localeCompare(b.nav.label),
+      );
+    if (node.id !== IaNodes.home && all.length === 0) continue;
+    roots.push({
+      id: node.id,
+      label: node.label,
+      landing: node.landing,
+      children: all.filter((route) => !samePath(route.path, node.landing)),
+    });
+  }
+  return roots;
+}
+
+/**
+ * The IA root (a level-1 node or Settings) the current URL belongs to, by IA
+ * rather than by URL prefix: the matched route's root, else (shell pages such
+ * as Home and the landings) the node whose landing the path equals or sits
+ * under. Settings sections collapse to Settings. Pure.
+ */
+export function selectActiveRoot({
+  pathname,
+  routes,
+  tree,
+}: {
+  pathname: string;
+  routes: readonly { id: string; path: string }[];
+  tree: IaTree;
+}): IaNodeId | undefined {
+  const match = matchRouteId({ pathname, routes });
+  if (match !== undefined) {
+    const root = iaRootOf({ tree, routeId: match.routeId });
+    if (root !== undefined) return root;
+  }
+  if (samePath(pathname, "/")) return IaNodes.home;
+  for (const node of [...IA_LEVEL1, IA_SETTINGS]) {
+    if (node.landing === "/") continue;
+    if (samePath(pathname, node.landing) || pathname.startsWith(`${node.landing}/`)) {
+      return node.id;
+    }
+  }
+  return undefined;
+}
+
+/** Sidebar presentation: full rows, or the 88px labelled rail. */
+export type SidebarMode = "docked" | "rail";
+
+/** Parse the persisted mode; unknown values fall back to `fallback`. */
+export function parseSidebarMode({
+  raw,
+  fallback,
+}: {
+  raw: string | null | undefined;
+  fallback: SidebarMode;
+}): SidebarMode {
+  return raw === "docked" || raw === "rail" ? raw : fallback;
+}
+
+/** Default mode for a viewport: the rail below 1280px, docked above. */
+export function defaultSidebarMode({
+  viewportWidth,
+}: {
+  viewportWidth: number | undefined;
+}): SidebarMode {
+  return viewportWidth !== undefined && viewportWidth < 1280 ? "rail" : "docked";
 }

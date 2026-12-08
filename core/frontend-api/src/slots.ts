@@ -1,5 +1,5 @@
 import type React from "react";
-import type { StatusKind } from "@checkstack/common";
+import type { IaNodeId, StatusKind } from "@checkstack/common";
 
 /**
  * A type-safe slot definition that can be exported from plugin common packages.
@@ -106,9 +106,158 @@ export const AppStatusSlot = createSlot<AppStatusSlotContext>(
   "core.layout.app-status",
 );
 
-export const NavbarLeftSlot = createSlot("core.layout.navbar.left");
-export const NavbarCenterSlot = createSlot("core.layout.navbar.center");
-export const NavbarRightSlot = createSlot("core.layout.navbar.right");
+/**
+ * Headless components mounted ONCE by the app shell (synchronizers, guards,
+ * registrars). They render nothing visible. Use this instead of hiding a
+ * headless component inside a visible slot. Also mounted in kiosk mode.
+ */
+export const ShellHeadlessSlot = createSlot("core.shell.headless");
+
+/** The top bar's search entry (the command palette trigger). */
+export const TopBarSearchSlot = createSlot("core.shell.topbar.search");
+
+/** Metadata of a {@link TopBarScopeSlot} extension. */
+export interface TopBarScopeMetadata {
+  /** Which global scope control the extension renders. */
+  kind: "environment";
+}
+
+/**
+ * Global scope controls the shell cannot own because a domain plugin owns the
+ * data (the environment picker is contributed by the catalog plugin). Shown on
+ * every app page whose route keeps `scope.environment` on (the default).
+ */
+export const TopBarScopeSlot = createSlot<undefined, TopBarScopeMetadata>(
+  "core.shell.topbar.scope",
+);
+
+/** Metadata of a {@link TopBarActionsSlot} extension. */
+export interface TopBarActionsMetadata {
+  /** Fixed position group, left to right: notifications, then account. */
+  position: "notifications" | "account";
+  /** Order within the group (lower first, default 0). */
+  priority?: number;
+}
+
+/** Right-hand top bar actions: notification bell and account menu. */
+export const TopBarActionsSlot = createSlot<undefined, TopBarActionsMetadata>(
+  "core.shell.topbar.actions",
+);
+
+/** Metadata of a {@link ShellRightPanelSlot} extension. */
+export interface ShellRightPanelMetadata {
+  /** Stable id; the open panel is kept in the URL as `?panel=<id>`. */
+  id: string;
+  /** Label of the top bar toggle button and the panel heading. */
+  label: string;
+  /** Keyboard shortcut, e.g. `"mod+j"` (mod = Cmd on macOS, Ctrl elsewhere). */
+  shortcut?: string;
+}
+
+/** Context of a {@link ShellRightPanelSlot} extension. */
+export interface ShellRightPanelContext {
+  /** Close the panel. */
+  onClose: () => void;
+}
+
+/**
+ * Page-aware right-hand panels (the Assistant). The shell renders a toggle in
+ * the top bar for each registered panel and mounts the open one as a right
+ * column (a sheet on small screens).
+ */
+export const ShellRightPanelSlot = createSlot<
+  ShellRightPanelContext,
+  ShellRightPanelMetadata
+>("core.shell.right-panel");
+
+/** Context of a {@link SidebarTopBandSlot} extension. */
+export interface SidebarTopBandContext {
+  /** `docked` shows full rows; `rail` shows one compact item with a flyout. */
+  mode: "docked" | "rail";
+  /** Called after an entry was clicked (closes the mobile drawer). */
+  onNavigate?: () => void;
+}
+
+/** Metadata of a {@link SidebarTopBandSlot} extension. */
+export interface SidebarTopBandMetadata {
+  priority?: number;
+}
+
+/** The band above the level-1 sidebar entries (Starred and Recent). */
+export const SidebarTopBandSlot = createSlot<
+  SidebarTopBandContext,
+  SidebarTopBandMetadata
+>("core.shell.sidebar.top");
+
+/** Context of an {@link IaBadgeSlot} extension. */
+export interface IaBadgeContext {
+  /** `docked`: a count; `rail`: a small mark with an aria label. */
+  mode: "docked" | "rail";
+}
+
+/** Metadata of an {@link IaBadgeSlot} extension. */
+export interface IaBadgeMetadata {
+  /** The level-1 IA node the badge decorates. */
+  node: IaNodeId;
+}
+
+/**
+ * A live badge on a level-1 sidebar entry (e.g. open incidents). The filler
+ * renders nothing when there is nothing to report.
+ */
+export const IaBadgeSlot = createSlot<IaBadgeContext, IaBadgeMetadata>(
+  "core.shell.ia-badge",
+);
+
+/** Context of a {@link NavItemDecoratorSlot} extension. */
+export interface NavItemDecoratorContext {
+  resourceType: string;
+  resourceId: string;
+}
+
+/** Metadata of a {@link NavItemDecoratorSlot} extension. */
+export interface NavItemDecoratorMetadata {
+  /** Qualified resource type the decorator handles, e.g. `catalog.system`. */
+  resourceType: string;
+}
+
+/**
+ * A small decoration (usually a status glyph) before a Starred / Recent entry
+ * that points at a resource. Domain plugins contribute one per resource type
+ * they own, so the navigation plugin never imports a domain package.
+ */
+export const NavItemDecoratorSlot = createSlot<
+  NavItemDecoratorContext,
+  NavItemDecoratorMetadata
+>("core.shell.nav-item.decorator");
+
+/**
+ * Small actions at the end of the shell's breadcrumb row (the navigation
+ * plugin's star toggle). Read the current page via `usePageContext()`.
+ */
+export const BreadcrumbActionsSlot = createSlot("core.shell.breadcrumb.actions");
+
+/** Context of an {@link IaLandingStatSlot} extension. */
+export interface IaLandingStatContext {
+  /** The child route the landing card links to. */
+  routeId: string;
+}
+
+/** Metadata of an {@link IaLandingStatSlot} extension. */
+export interface IaLandingStatMetadata {
+  /** Route ids (from `*-common` route definitions) the stat applies to. */
+  routeIds: string[];
+}
+
+/**
+ * A count on a shell landing page card (`/monitors`, `/explore`), e.g.
+ * "12 health checks". Contribute one only where a cheap read exists; the
+ * filler renders nothing while loading or on error.
+ */
+export const IaLandingStatSlot = createSlot<
+  IaLandingStatContext,
+  IaLandingStatMetadata
+>("core.shell.landing.stat");
 
 /**
  * Context for user menu item slots.

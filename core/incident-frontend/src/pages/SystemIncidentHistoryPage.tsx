@@ -5,7 +5,11 @@ import { resolveRoute } from "@checkstack/common";
 import { IncidentApi } from "../api";
 import { incidentRoutes } from "@checkstack/incident-common";
 import type { IncidentWithSystems } from "@checkstack/incident-common";
-import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
+import {
+  CatalogApi,
+  catalogRoutes,
+  FROM_SYSTEM_PARAM,
+} from "@checkstack/catalog-common";
 import {
   PageLayout,
   EmptyState,
@@ -54,7 +58,7 @@ const SystemIncidentHistoryPageContent: React.FC = () => {
     navigate(
       `${resolveRoute(incidentRoutes.routes.detail, {
         incidentId: incident.id,
-      })}?from=${systemId}`,
+      })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(systemId ?? "")}`,
     );
   };
 

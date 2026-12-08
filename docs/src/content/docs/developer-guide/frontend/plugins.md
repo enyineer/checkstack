@@ -507,8 +507,8 @@ Core slots are available from `@checkstack/frontend-api`:
 import {
   DashboardSlot,
   UserMenuItemsSlot,
-  NavbarRightSlot,
-  NavbarLeftSlot,
+  ShellHeadlessSlot,
+  TopBarActionsSlot,
 } from "@checkstack/frontend-api";
 ```
 

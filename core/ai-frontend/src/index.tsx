@@ -1,4 +1,8 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import {
+  createFrontendPlugin,
+  createSlotExtension,
+  ShellRightPanelSlot,
+} from "@checkstack/frontend-api";
 import { aiRoutes, pluginMetadata, aiAccess } from "@checkstack/ai-common";
 import { Sparkles, Brain, Lightbulb } from "lucide-react";
 
@@ -39,6 +43,17 @@ export default createFrontendPlugin({
         icon: Lightbulb,
       },
     },
+  ],
+  extensions: [
+    // The top bar's Assistant toggle opens this right-hand panel (mod+J).
+    createSlotExtension(ShellRightPanelSlot, {
+      id: "ai.shell.assistant-panel",
+      metadata: { id: "assistant", label: "Assistant", shortcut: "mod+j" },
+      load: () =>
+        import("./components/AssistantPanel").then((m) => ({
+          default: m.AssistantPanel,
+        })),
+    }),
   ],
   apis: [],
 });

@@ -7,6 +7,7 @@ import { LayoutDashboard } from "lucide-react";
 import { SystemDetailsSlot } from "@checkstack/catalog-common";
 import {
   dashboardsAccess,
+  dashboardsResourceTypes,
   dashboardsRoutes,
   pluginMetadata,
 } from "@checkstack/dashboards-common";
@@ -29,6 +30,13 @@ export default createFrontendPlugin({
       load: () => import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
       title: "Dashboard",
       accessRule: dashboardsAccess.dashboard.read,
+      // Uses the global time range; supports wall (kiosk) mode; starrable.
+      scope: { time: true },
+      kiosk: true,
+      recent: {
+        resourceType: dashboardsResourceTypes.dashboard,
+        idParam: "dashboardId",
+      },
     },
     {
       // PUBLIC view of a dashboard published to `public`: no app chrome, no

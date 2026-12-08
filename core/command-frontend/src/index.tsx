@@ -1,7 +1,8 @@
 import { useEffect, useCallback, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import {
   createFrontendPlugin,
-  NavbarCenterSlot,
+  TopBarSearchSlot,
   usePluginClient,
 } from "@checkstack/frontend-api";
 import {
@@ -21,7 +22,7 @@ export const commandPlugin = createFrontendPlugin({
   extensions: [
     {
       id: "command.navbar.search",
-      slot: NavbarCenterSlot,
+      slot: TopBarSearchSlot,
       component: NavbarSearch,
     },
   ],
@@ -304,10 +305,14 @@ export function useCommands(): {
  */
 export function GlobalShortcuts(): React.ReactNode {
   const { commands } = useCommands();
-  const navigate = useCallback((route: string) => {
-    // Use window.location for reliable navigation
-    globalThis.location.href = route;
-  }, []);
+  // SPA navigation (no full page reload, so the shell keeps its state).
+  const routerNavigate = useNavigate();
+  const navigate = useCallback(
+    (route: string) => {
+      void routerNavigate(route);
+    },
+    [routerNavigate],
+  );
 
   // For now, pass "*" as access rule since the backend already filters
   // The commands returned from getCommands are already filtered

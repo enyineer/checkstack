@@ -472,11 +472,18 @@ Core slots are defined using the `createSlot` utility and exported as `SlotDefin
 ```typescript
 import {
   DashboardSlot,
-  NavbarRightSlot,
-  NavbarLeftSlot,
+  ShellHeadlessSlot,
+  TopBarActionsSlot,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
 ```
+
+The app shell (sidebar, top bar, breadcrumb row, right panel) is filled
+through the shell slots listed in
+[App shell](/checkstack/developer-guide/frontend/app-shell/#shell-slots). The
+old `NavbarLeftSlot`, `NavbarCenterSlot` and `NavbarRightSlot` are gone: mount
+headless components on `ShellHeadlessSlot` and top bar controls on
+`TopBarActionsSlot`.
 
 ##### Start-page sections are dashboard widgets
 
@@ -820,8 +827,8 @@ export const myPlugin = createFrontendPlugin({
 ```
 
 > [!NOTE]
-> Primary **navigation** is NOT a user-menu extension. The user menu is
-> account-only (profile, theme, logout); to add a page to the left sidebar, give
+> Primary **navigation** is NOT a user-menu extension. The account menu is
+> account-only (profile, preferences, help, sign out); to add a page to the left sidebar, give
 > its route `nav` metadata - see
 > [Frontend Routing](/checkstack/developer-guide/frontend/routing/#sidebar-navigation).
 
@@ -1036,10 +1043,12 @@ gaps for third-party plugins to slot between them:
 
 | Priority | Contribution |
 |---|---|
-| `-10` | Help (`tips-frontend`) |
-| `10` / `20` / `30` | Theme, Reduce motion, Density (`theme-frontend`) |
-| `40` | About (`about-frontend`) |
-| `100` | Logout (`auth-frontend`) |
+| `10` | Profile (`auth-frontend`) |
+| `20` | Notification preferences (`notification-frontend`) |
+| `30` | Appearance, a link to Settings > Appearance (`theme-frontend`) |
+| `40` | Help and Documentation (`tips-frontend`) |
+| `50` | About (`about-frontend`) |
+| `100` | Sign out (`auth-frontend`) |
 
 To render a visual divider above your section, emit a `DropdownMenuSeparator`
 as your component's first child.

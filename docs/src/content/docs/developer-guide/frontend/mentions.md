@@ -150,7 +150,7 @@ export const IncidentMentionRegistrar = () => {
 ```
 
 > [!WARNING]
-> Mount the registrar on `NavbarRightSlot` or another app-level slot, never on a
+> Mount the registrar on `ShellHeadlessSlot` (mounted once by the shell), never on a
 > per-row slot. A per-row slot mounts it once per visible row, turning one query
 > into one query per row.
 

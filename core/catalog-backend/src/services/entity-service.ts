@@ -658,6 +658,43 @@ export class EntityService {
       .where(eq(schema.environments.id, id));
   }
 
+  /**
+   * Set (or, with `environmentId: null`, clear) the organization's default
+   * environment. Runs in ONE scoped transaction: verify the target exists,
+   * clear the current default, then flag the new one - in that order, so the
+   * `environments_single_default` partial unique index never sees two `true`
+   * rows. Returns `{ found: false }` (and writes nothing) when the target id
+   * does not exist.
+   */
+  async setDefaultEnvironment({
+    environmentId,
+  }: {
+    environmentId: string | null;
+  }): Promise<{ found: boolean; defaultEnvironmentId: string | null }> {
+    return withScopedTransaction(this.database, async (tx) => {
+      if (environmentId !== null) {
+        const existing = await tx
+          .select({ id: schema.environments.id })
+          .from(schema.environments)
+          .where(eq(schema.environments.id, environmentId));
+        if (existing.length === 0) {
+          return { found: false, defaultEnvironmentId: null };
+        }
+      }
+      await tx
+        .update(schema.environments)
+        .set({ isDefault: false })
+        .where(eq(schema.environments.isDefault, true));
+      if (environmentId !== null) {
+        await tx
+          .update(schema.environments)
+          .set({ isDefault: true })
+          .where(eq(schema.environments.id, environmentId));
+      }
+      return { found: true, defaultEnvironmentId: environmentId };
+    });
+  }
+
   async getEnvironmentsForSystem(systemId: string) {
     return this.database
       .select()

@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
 import { useNavigate } from "react-router";
 import {
   Dialog,
@@ -13,6 +19,7 @@ import { useDebouncedSearch, useFormatShortcut } from "../index";
 import type { SearchResult } from "@checkstack/command-common";
 import { Search, ArrowUp, ArrowDown, CornerDownLeft } from "lucide-react";
 import { SearchResultRow } from "./SearchResultRow";
+import { usePageResults } from "../usePageIndex";
 import { PaletteEmptyState } from "./PaletteEmptyState";
 import { PALETTE_KBD_CHIP, PALETTE_SHELL_SHADOW } from "./paletteChrome";
 
@@ -29,7 +36,7 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
   const formatShortcut = useFormatShortcut();
   const { isLowPower } = usePerformance();
   const {
-    results,
+    results: backendResults,
     loading,
     setQuery: setSearchQuery,
     reset,
@@ -53,6 +60,14 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
       reset();
     }
   }, [open, query, setSearchQuery, reset]);
+
+  // Pages (the IA page index, filtered client-side by the user's access)
+  // come first, then entities and commands from the backend search.
+  const pageResults = usePageResults({ query });
+  const results = useMemo(
+    () => [...pageResults, ...backendResults],
+    [pageResults, backendResults],
+  );
 
   // Group results by category
   const groupedResults: Record<string, SearchResult[]> = {};

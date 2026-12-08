@@ -3,7 +3,7 @@ import { buildIncidentAutomationResolvers } from "./automation-options-resolvers
 import {
   createFrontendPlugin,
   createSlotExtension,
-  NavbarRightSlot,
+  ShellHeadlessSlot,
 } from "@checkstack/frontend-api";
 import {
   incidentRoutes,
@@ -76,6 +76,10 @@ export default createFrontendPlugin({
         import("./pages/IncidentDetailPage").then((m) => ({
           default: m.IncidentDetailPage,
         })),
+      recent: {
+        resourceType: incidentResourceTypes.incident,
+        idParam: "incidentId",
+      },
       title: "Incident Details",
       // Read-gated; the anonymous role holds this by default (isPublic) but an
       // admin can revoke it, so the route guard always checks the actual grant.
@@ -104,10 +108,10 @@ export default createFrontendPlugin({
       component: () => null,
       metadata: { buildResolvers: buildIncidentAutomationResolvers },
     }),
-    // Mounted on the app-level navbar slot, NOT a per-row slot: this is a
-    // headless singleton that issues one query, and a per-row slot would mount
-    // (and query) once per visible system.
-    createSlotExtension(NavbarRightSlot, {
+    // Mounted once by the shell (ShellHeadlessSlot), NOT on a per-row slot:
+    // this is a headless singleton that issues one query, and a per-row slot
+    // would mount (and query) once per visible system.
+    createSlotExtension(ShellHeadlessSlot, {
       id: "incident.mention-registrar",
       component: IncidentMentionRegistrar,
     }),

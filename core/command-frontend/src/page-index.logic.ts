@@ -1,0 +1,117 @@
+import type { SearchResult } from "@checkstack/command-common";
+
+/** The route fields the page index reads (structural, for tests). */
+export interface IndexableRoute {
+  id: string;
+  path: string;
+  ia?:
+    | {
+        parent: string;
+        label: string;
+        listed?: boolean;
+        keywords?: readonly string[];
+        sections?: readonly { id: string; label: string; keywords?: readonly string[] }[];
+      }
+    | {
+        parentRoute: string;
+        label: string;
+        keywords?: readonly string[];
+        sections?: readonly { id: string; label: string; keywords?: readonly string[] }[];
+      }
+    | { exempt: string; reason: string };
+}
+
+/** One searchable entry: a page or one of its sections (tabs). */
+export interface PageIndexEntry {
+  id: string;
+  title: string;
+  /** Where it sits, e.g. "Settings > Organization" or "Users and access". */
+  subtitle?: string;
+  route: string;
+  /** Lower-cased text the query is matched against. */
+  haystack: string;
+}
+
+/**
+ * The palette's page index: every page reachable without an id (listed IA
+ * pages and param-less child pages such as "Manage systems"), plus one entry
+ * per declared section (`?tab=<id>`). `isVisible` applies the user's access
+ * (the same gate the sidebar uses); `contextOf` names where the page sits.
+ * Pure.
+ */
+export function buildPageIndex({
+  routes,
+  isVisible,
+  contextOf,
+}: {
+  routes: readonly IndexableRoute[];
+  isVisible: (route: IndexableRoute) => boolean;
+  contextOf: (route: IndexableRoute) => string | undefined;
+}): PageIndexEntry[] {
+  const entries: PageIndexEntry[] = [];
+  for (const route of routes) {
+    const ia = route.ia;
+    if (ia === undefined || "exempt" in ia) continue;
+    if ("parent" in ia && ia.listed === false) continue;
+    if (route.path.includes(":")) continue;
+    if (!isVisible(route)) continue;
+    const context = contextOf(route);
+    const keywords = (ia.keywords ?? []).join(" ");
+    entries.push({
+      id: `page:${route.id}`,
+      title: ia.label,
+      subtitle: context,
+      route: route.path,
+      haystack: `${ia.label} ${keywords} ${context ?? ""}`.toLowerCase(),
+    });
+    for (const section of ia.sections ?? []) {
+      entries.push({
+        id: `page:${route.id}#${section.id}`,
+        title: section.label,
+        subtitle: ia.label,
+        route: `${route.path}?tab=${encodeURIComponent(section.id)}`,
+        haystack: `${section.label} ${(section.keywords ?? []).join(" ")} ${ia.label}`.toLowerCase(),
+      });
+    }
+  }
+  return entries;
+}
+
+/**
+ * Match the page index against a query: every word must appear; a title
+ * that starts with the query ranks first, then a title containing it, then
+ * keyword-only matches. An empty query matches nothing (the palette shows
+ * its own empty state). Pure.
+ */
+export function searchPageIndex({
+  entries,
+  query,
+  limit = 8,
+}: {
+  entries: readonly PageIndexEntry[];
+  query: string;
+  limit?: number;
+}): SearchResult[] {
+  const needle = query.trim().toLowerCase();
+  if (needle.length === 0) return [];
+  const words = needle.split(/\s+/);
+  const rank = (entry: PageIndexEntry): number => {
+    const title = entry.title.toLowerCase();
+    if (title.startsWith(needle)) return 0;
+    if (title.includes(needle)) return 1;
+    return 2;
+  };
+  return entries
+    .filter((entry) => words.every((word) => entry.haystack.includes(word)))
+    .map((entry, index) => ({ entry, index, score: rank(entry) }))
+    .toSorted((a, b) => a.score - b.score || a.index - b.index)
+    .slice(0, limit)
+    .map(({ entry }) => ({
+      id: entry.id,
+      type: "entity" as const,
+      title: entry.title,
+      subtitle: entry.subtitle,
+      category: "Pages",
+      route: entry.route,
+    }));
+}

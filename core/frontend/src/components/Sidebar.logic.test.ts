@@ -12,6 +12,10 @@ import {
   parseGroupCollapseOverrides,
   selectActiveNavRouteId,
   selectNavGroups,
+  selectSidebarRoots,
+  selectActiveRoot,
+  parseSidebarMode,
+  defaultSidebarMode,
   type NavLike,
 } from "./Sidebar.logic";
 
@@ -397,5 +401,102 @@ describe("isGroupCollapsed", () => {
     expect(isGroupCollapsed({ group: "Platform", overrides: { Platform: false }, collapsedByDefault, activeGroup: undefined })).toBe(false);
     expect(isGroupCollapsed({ group: "Platform", overrides: { Platform: true }, collapsedByDefault, activeGroup: "Platform" })).toBe(true);
     expect(isGroupCollapsed({ group: "Monitoring", overrides: { Monitoring: true }, collapsedByDefault, activeGroup: undefined })).toBe(true);
+  });
+});
+
+describe("selectSidebarRoots", () => {
+  const listed = (path: string, group: string, label = path, order = 0) => ({
+    path,
+    nav: { group, label, order },
+  });
+
+  test("always shows Home and hides nodes without a visible child", () => {
+    const roots = selectSidebarRoots({
+      visibleRoutes: [listed("/systems", IaNodes.systems, "Systems")],
+    });
+    expect(roots.map((r) => r.id)).toEqual([IaNodes.home, IaNodes.systems]);
+  });
+
+  test("keeps level-1 order and drops the child that is the landing itself", () => {
+    const roots = selectSidebarRoots({
+      visibleRoutes: [
+        listed("/incidents", IaNodes.incidents, "Incidents", 0),
+        listed("/status-pages", IaNodes.incidents, "Status pages", 2),
+        listed("/maintenance", IaNodes.incidents, "Maintenance", 1),
+        listed("/health-checks", IaNodes.monitors, "Health checks"),
+      ],
+    });
+    expect(roots.map((r) => r.id)).toEqual([
+      IaNodes.home,
+      IaNodes.monitors,
+      IaNodes.incidents,
+    ]);
+    const incidents = roots.find((r) => r.id === IaNodes.incidents);
+    expect(incidents?.children.map((c) => c.path)).toEqual([
+      "/maintenance",
+      "/status-pages",
+    ]);
+  });
+
+  test("settings sections are never level-1 entries", () => {
+    const roots = selectSidebarRoots({
+      visibleRoutes: [listed("/settings/secrets", IaNodes.settingsOrganization)],
+    });
+    expect(roots.map((r) => r.id)).toEqual([IaNodes.home]);
+  });
+});
+
+describe("selectActiveRoot", () => {
+  const routes = [
+    { id: "catalog.home", path: "/systems" },
+    { id: "catalog.systemDetail", path: "/systems/:systemId" },
+    { id: "hc.check", path: "/systems/:systemId/health-checks/:cid" },
+    { id: "secrets.home", path: "/settings/secrets" },
+    { id: "hc.list", path: "/health-checks" },
+  ];
+  const tree = buildIaTree({
+    routes: [
+      { id: "catalog.home", path: "/systems", ia: { parent: IaNodes.systems, label: "Systems" } },
+      { id: "catalog.systemDetail", path: "/systems/:systemId", ia: { parentRoute: "catalog.home", label: "System" } },
+      { id: "hc.check", path: "/systems/:systemId/health-checks/:cid", ia: { parentRoute: "catalog.systemDetail", label: "Health check" } },
+      { id: "secrets.home", path: "/settings/secrets", ia: { parent: IaNodes.settingsOrganization, label: "Secrets" } },
+      { id: "hc.list", path: "/health-checks", ia: { parent: IaNodes.monitors, label: "Health checks" } },
+    ],
+  });
+  const active = (pathname: string) =>
+    selectActiveRoot({ pathname, routes, tree });
+
+  test("a deep system page belongs to Systems", () => {
+    expect(active("/systems/1/health-checks/2")).toBe(IaNodes.systems);
+  });
+
+  test("settings pages belong to Settings", () => {
+    expect(active("/settings/secrets")).toBe(IaNodes.settings);
+    expect(active("/settings")).toBe(IaNodes.settings);
+  });
+
+  test("shell pages resolve by landing", () => {
+    expect(active("/")).toBe(IaNodes.home);
+    expect(active("/monitors")).toBe(IaNodes.monitors);
+    expect(active("/explore/")).toBe(IaNodes.explore);
+    expect(active("/health-checks")).toBe(IaNodes.monitors);
+  });
+
+  test("unknown paths have no root", () => {
+    expect(active("/nope")).toBeUndefined();
+  });
+});
+
+describe("sidebar mode", () => {
+  test("parses persisted values defensively", () => {
+    expect(parseSidebarMode({ raw: "rail", fallback: "docked" })).toBe("rail");
+    expect(parseSidebarMode({ raw: "x", fallback: "docked" })).toBe("docked");
+    expect(parseSidebarMode({ raw: null, fallback: "rail" })).toBe("rail");
+  });
+
+  test("defaults to the rail below 1280px", () => {
+    expect(defaultSidebarMode({ viewportWidth: 1024 })).toBe("rail");
+    expect(defaultSidebarMode({ viewportWidth: 1440 })).toBe("docked");
+    expect(defaultSidebarMode({ viewportWidth: undefined })).toBe("docked");
   });
 });

@@ -26,3 +26,4 @@ export * from "./ai-exposure";
 export * from "./ai-exposure-audit";
 export * from "./status";
 export * from "./settings";
+export * from "./time-range";

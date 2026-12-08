@@ -10,6 +10,7 @@ const env = (over: Partial<Environment> & Pick<Environment, "id" | "name">): Env
   description: null,
   systemIds: [],
   metadata: null,
+  isDefault: false,
   createdAt: new Date(0),
   updatedAt: new Date(0),
   ...over,

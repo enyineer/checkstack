@@ -91,6 +91,8 @@ import { createSetPatternMutedTool } from "../core/logstream-backend/src/ai/set-
 import { buildLogstreamGuidance } from "../core/logstream-backend/src/ai/guidance.ts";
 import { pluginMetadata as triageMetadata } from "../core/triage-common/src/plugin-metadata.ts";
 import { buildTriageGuidance } from "../core/triage-backend/src/guidance.ts";
+import { pluginMetadata as navigationMetadata } from "../core/navigation-common/src/plugin-metadata.ts";
+import { buildNavigationGuidance } from "../core/navigation-backend/src/ai/guidance.ts";
 import {
   checkAliases,
   checkApprovalClaims,
@@ -130,6 +132,7 @@ const HAND_AUTHORED_SOURCES = new Set([
   "dashboards-backend",
   "metricstream-backend",
   "triage-backend",
+  "navigation-backend",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -289,6 +292,7 @@ function registerHandAuthored({
     [buildMetricstreamGuidance(), metricstreamMetadata],
     [buildLogstreamGuidance(), logstreamMetadata],
     [buildTriageGuidance(), triageMetadata],
+    [buildNavigationGuidance(), navigationMetadata],
   ] as const) {
     for (const section of sections) {
       try {

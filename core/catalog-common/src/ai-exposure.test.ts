@@ -60,6 +60,7 @@ describe("catalog-common AI exposure", () => {
     expect(exposed("getSystemLinks").effect).toBe("read");
     expect(exposed("addSystemLink").effect).toBe("mutate");
     expect(exposed("updateEnvironment").effect).toBe("mutate");
+    expect(exposed("setDefaultEnvironment").effect).toBe("mutate");
     expect(exposed("removeSystemLink").effect).toBe("destructive");
     expect(exposed("removeSystemContact").effect).toBe("destructive");
     expect(exposed("deleteEnvironment").effect).toBe("destructive");

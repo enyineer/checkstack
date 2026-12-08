@@ -13,6 +13,11 @@ import {
   resolveSignalResourceId,
   type InvalidationTarget,
 } from "./signal-invalidation";
+import {
+  createPauseBuffer,
+  scopePauseStore,
+  type PauseBuffer,
+} from "../shell/scope/pause-store";
 
 /**
  * Trailing debounce window for coalescing invalidations.
@@ -101,16 +106,33 @@ export function SignalAutoInvalidator(): React.ReactNode {
     });
   }
 
+  // While the global scope is paused ("Paused at 14:22"), invalidations are
+  // held (deduplicated per bucket) and released on resume, so a paused page
+  // does not change under the user.
+  const bufferRef = useRef<PauseBuffer<InvalidationTarget> | null>(null);
+  if (bufferRef.current === null) {
+    bufferRef.current = createPauseBuffer<InvalidationTarget>({
+      isPaused: scopePauseStore.isPaused,
+      keyOf: invalidationBucketKey,
+      run: (job) => coalescerRef.current?.schedule({ job }),
+    });
+  }
+
   useEffect(() => {
+    const unsubscribe = scopePauseStore.subscribe((paused) => {
+      if (!paused) bufferRef.current?.flush();
+    });
     return () => {
+      unsubscribe();
       coalescerRef.current?.dispose();
       coalescerRef.current = null;
     };
   }, []);
 
   useSubscribeAllSignals(({ signalId, pluginId, payload }) => {
-    const coalescer = coalescerRef.current;
-    if (!coalescer) return;
+    const buffer = bufferRef.current;
+    if (!buffer) return;
+    const coalescer = { schedule: ({ job }: { job: InvalidationTarget }) => buffer.submit(job) };
 
     // Owning plugin: resource-scoped when the signal declares a resourceKey and
     // it yields an id, else blanket.

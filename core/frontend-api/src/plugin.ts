@@ -236,6 +236,27 @@ interface PluginRouteBase {
   chrome?: "app" | "minimal" | "none";
   /** @deprecated Use `chrome: "none"`. */
   standalone?: boolean;
+  /**
+   * Which global scope controls the top bar shows for this page (see
+   * `useGlobalScope`). Default `{ environment: true, time: false }`: a page
+   * that reads data over time opts in with `time: true`.
+   */
+  scope?: RouteScope;
+  /** The page supports wall mode (`?kiosk`): no chrome, forced dark theme. */
+  kiosk?: boolean;
+  /**
+   * Record visits to this page in the user's Recent list. For a detail page,
+   * name the resource it shows (`resourceType` + the route param holding the
+   * id) so the Recent entry points at the object; `true` records the page.
+   * Listed level-2 pages are recorded without this.
+   */
+  recent?: true | { resourceType: ResourceType; idParam: string };
+}
+
+/** Global scope controls a route shows in the top bar. */
+export interface RouteScope {
+  environment?: boolean;
+  time?: boolean;
 }
 
 /**

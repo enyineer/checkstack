@@ -88,6 +88,12 @@ export const EnvironmentSchema = z.object({
    * edit it; see `decideEnvironmentFieldsScope`.
    */
   fieldsHidden: z.boolean().optional(),
+  /**
+   * True for the organization's default environment (at most one): the one
+   * the app's environment picker selects for users who have not chosen their
+   * own default. Set with `setDefaultEnvironment`.
+   */
+  isDefault: z.boolean(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });
@@ -106,6 +112,21 @@ export const CreateEnvironmentSchema = z.object({
 export type CreateEnvironment = z.infer<typeof CreateEnvironmentSchema>;
 
 export const UpdateEnvironmentSchema = CreateEnvironmentSchema.partial();
+
+export const SetDefaultEnvironmentInputSchema = z.object({
+  /** The environment to make the organization default, or `null` to clear it. */
+  environmentId: z.string().min(1).nullable(),
+});
+export type SetDefaultEnvironmentInput = z.infer<
+  typeof SetDefaultEnvironmentInputSchema
+>;
+
+export const SetDefaultEnvironmentOutputSchema = z.object({
+  defaultEnvironmentId: z.string().nullable(),
+});
+export type SetDefaultEnvironmentOutput = z.infer<
+  typeof SetDefaultEnvironmentOutputSchema
+>;
 export type UpdateEnvironment = z.infer<typeof UpdateEnvironmentSchema>;
 
 export const ViewSchema = z.object({

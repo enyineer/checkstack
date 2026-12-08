@@ -701,6 +701,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/gitops-frontend": "workspace:*",
+        "@checkstack/navigation-common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/notification-frontend": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
@@ -758,6 +759,7 @@
       "name": "@checkstack/command-frontend",
       "version": "0.6.7",
       "dependencies": {
+        "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/command-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -1793,6 +1795,63 @@
         "typescript": "^5.0.0",
       },
     },
+    "core/navigation-backend": {
+      "name": "@checkstack/navigation-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/auth-backend": "workspace:*",
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/navigation-common": "workspace:*",
+        "@orpc/server": "1.15.0",
+        "drizzle-orm": "^0.45.0",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/drizzle-helper": "workspace:*",
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/node": "^26.2.0",
+        "drizzle-kit": "^0.31.10",
+        "typescript": "^5.0.0",
+      },
+    },
+    "core/navigation-common": {
+      "name": "@checkstack/navigation-common",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@orpc/contract": "^1.15.7",
+        "zod": "^4.0.0",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "typescript": "^5.7.2",
+      },
+    },
+    "core/navigation-frontend": {
+      "name": "@checkstack/navigation-frontend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/auth-frontend": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/navigation-common": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "lucide-react": "^1.17.0",
+        "react": "19.2.7",
+        "react-router": "^8.5.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "core/notification-backend": {
       "name": "@checkstack/notification-backend",
       "version": "1.8.18",
@@ -2746,6 +2805,7 @@
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.17.0",
         "react": "19.2.7",
+        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -4215,6 +4275,12 @@
     "@checkstack/metricstream-common": ["@checkstack/metricstream-common@workspace:core/metricstream-common"],
 
     "@checkstack/metricstream-frontend": ["@checkstack/metricstream-frontend@workspace:core/metricstream-frontend"],
+
+    "@checkstack/navigation-backend": ["@checkstack/navigation-backend@workspace:core/navigation-backend"],
+
+    "@checkstack/navigation-common": ["@checkstack/navigation-common@workspace:core/navigation-common"],
+
+    "@checkstack/navigation-frontend": ["@checkstack/navigation-frontend@workspace:core/navigation-frontend"],
 
     "@checkstack/notification-backend": ["@checkstack/notification-backend@workspace:core/notification-backend"],
 

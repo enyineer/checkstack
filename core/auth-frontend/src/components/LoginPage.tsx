@@ -1,6 +1,13 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { LogIn, LogOut, AlertCircle, ArrowLeft, Lock } from "lucide-react";
+import {
+  LogIn,
+  LogOut,
+  AlertCircle,
+  ArrowLeft,
+  Lock,
+  UserRound,
+} from "lucide-react";
 import {
   useApi,
   ExtensionSlot,
@@ -453,7 +460,20 @@ export const LogoutMenuItem = (_props: UserMenuItemsContext) => {
       onClick={() => authApi.signOut()}
       icon={<LogOut className="h-4 w-4" />}
     >
-      Logout
+      Sign out
+    </DropdownMenuItem>
+  );
+};
+
+/** Account menu link to the profile page (SPA navigation). */
+export const ProfileMenuItem = (_props: UserMenuItemsContext) => {
+  const navigate = useNavigate();
+  return (
+    <DropdownMenuItem
+      onClick={() => void navigate(resolveRoute(authRoutes.routes.profile))}
+      icon={<UserRound className="h-4 w-4" />}
+    >
+      Profile
     </DropdownMenuItem>
   );
 };
@@ -487,7 +507,7 @@ export const LoginNavbarAction = () => {
     return (
       <div
         className={cn(
-          "w-20 h-9 bg-muted rounded-full",
+          "w-20 h-8 bg-muted rounded-md",
           !isLowPower && "animate-pulse",
         )}
       />
@@ -495,9 +515,9 @@ export const LoginNavbarAction = () => {
   }
 
   if (session?.user) {
-    // The user menu is account-only: profile header (rendered by UserMenu) plus
-    // the item slot (help, theme, low-power, density, about, logout), ordered by
-    // each extension's `priority`. Feature navigation lives in the left sidebar
+    // The account menu: profile header (rendered by UserMenu) plus the item
+    // slot (profile, notification preferences, appearance, help, about, sign
+    // out), ordered by each extension's `priority`. Feature navigation lives in the left sidebar
     // (routes that declare `nav` metadata).
     const menuContext: UserMenuItemsContext = {
       accessRules,
@@ -516,7 +536,7 @@ export const LoginNavbarAction = () => {
 
   return (
     <Link to={resolveRoute(authRoutes.routes.login)}>
-      <Button variant="outline" className="flex items-center rounded-full px-5">
+      <Button variant="outline" size="sm" className="flex items-center">
         <LogIn className="mr-2 h-4 w-4" />
         Login
       </Button>

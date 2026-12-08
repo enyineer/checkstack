@@ -1,4 +1,5 @@
 import React, {
+  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -8,12 +9,17 @@ import {
   BrowserRouter,
   Routes,
   Route,
-  Link,
   Outlet,
   useNavigate,
+  useSearchParams,
 } from "react-router";
-import { Menu, AlertTriangle } from "lucide-react";
-import type { AccessRule } from "@checkstack/common";
+import { AlertTriangle } from "lucide-react";
+import {
+  IA_SETTINGS,
+  IaNodes,
+  iaNodeLanding,
+  type AccessRule,
+} from "@checkstack/common";
 import {
   ApiProvider,
   ApiRegistryBuilder,
@@ -29,9 +35,10 @@ import {
   HomePageSlot,
   ExtensionComponent,
   useSlotExtensions,
-  NavbarRightSlot,
-  NavbarLeftSlot,
-  NavbarCenterSlot,
+  ShellHeadlessSlot,
+  KioskContext,
+  KIOSK_PARAM,
+  isKioskActive,
   RuntimeConfigProvider,
   useRuntimeConfigLoading,
   useRuntimeConfig,
@@ -57,7 +64,6 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
-  AppMark,
   Button,
 } from "@checkstack/ui";
 import { SignalProvider } from "@checkstack/signal-frontend";
@@ -68,6 +74,23 @@ import {
   defaultAuthApi,
 } from "@checkstack/auth-frontend";
 import { Sidebar } from "./components/Sidebar";
+import {
+  defaultSidebarMode,
+  parseSidebarMode,
+  type SidebarMode,
+} from "./components/Sidebar.logic";
+import { useCurrentRoute, type CurrentRoute } from "./shell/current-route";
+import { GlobalScopeProvider } from "./shell/scope/GlobalScopeProvider";
+import { PageContextProvider } from "./shell/page-context/PageContextProvider";
+import { KioskLayout } from "./shell/KioskLayout";
+import { TopBar } from "./shell/TopBar";
+import { ShellBreadcrumbs } from "./shell/ShellBreadcrumbs";
+import {
+  RightPanel,
+  RightPanelShortcuts,
+  useRightPanels,
+} from "./shell/RightPanel";
+import { LandingPage } from "./shell/LandingPage";
 import { LegacyRedirectRoute } from "./components/LegacyRedirectRoute";
 import { uniqueRedirectRules } from "./components/legacy-redirect.logic";
 import { WorstStatusFavicon } from "./shell/WorstStatusFavicon";
@@ -297,76 +320,168 @@ function routeElement(
   return route.element;
 }
 
+const SIDEBAR_MODE_KEY = "checkstack.sidebar.mode.v1";
+
+function initialSidebarMode(): SidebarMode {
+  const fallback = defaultSidebarMode({
+    viewportWidth: globalThis.innerWidth,
+  });
+  try {
+    return parseSidebarMode({
+      raw: globalThis.localStorage?.getItem(SIDEBAR_MODE_KEY),
+      fallback,
+    });
+  } catch {
+    return fallback;
+  }
+}
+
+/** Sidebar mode, persisted per browser; `[` toggles it. */
+function useSidebarMode(): [SidebarMode, (mode: SidebarMode) => void] {
+  const [mode, setModeState] = useState<SidebarMode>(initialSidebarMode);
+  const setMode = useCallback((next: SidebarMode) => {
+    setModeState(next);
+    try {
+      globalThis.localStorage?.setItem(SIDEBAR_MODE_KEY, next);
+    } catch {
+      // Storage unavailable (private mode): keep the in-memory choice.
+    }
+  }, []);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "[" || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      if (isTypingTarget(event.target)) return;
+      event.preventDefault();
+      setModeState((prev) => {
+        const next = prev === "rail" ? "docked" : "rail";
+        try {
+          globalThis.localStorage?.setItem(SIDEBAR_MODE_KEY, next);
+        } catch {
+          // Storage unavailable: keep the in-memory choice.
+        }
+        return next;
+      });
+    };
+    globalThis.addEventListener("keydown", onKeyDown);
+    return () => globalThis.removeEventListener("keydown", onKeyDown);
+  }, []);
+  return [mode, setMode];
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT"
+  );
+}
+
 /**
- * The authenticated app chrome: header, sidebar, ambient background, command
- * palette. A LAYOUT route (`<Outlet/>`); only non-`standalone` routes render
- * inside it. Standalone routes (e.g. a public status page) render as siblings,
- * so they show none of this.
+ * The authenticated app chrome (Porcelain): sidebar, top bar, breadcrumb row,
+ * right-hand panel, plus the global scope, page context and kiosk providers.
+ * A LAYOUT route (`<Outlet/>`); only non-`standalone` routes render inside
+ * it. On a kiosk-capable page `?kiosk` swaps the chrome for the wall layout.
  */
 function AppShellLayout() {
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const current = useCurrentRoute();
+  const [params, setParams] = useSearchParams();
+  const kioskActive = isKioskActive({
+    routeSupportsKiosk: current.kiosk,
+    params,
+  });
+  const exitKiosk = useCallback(
+    () =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete(KIOSK_PARAM);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const kiosk = useMemo(
+    () => ({ active: kioskActive, exit: exitKiosk }),
+    [kioskActive, exitKiosk],
+  );
 
   return (
-    <>
-      <GlobalShortcuts />
-      <WorstStatusFavicon />
-      <div className="bg-background text-foreground font-sans">
-        <div className="flex flex-col h-screen overflow-hidden">
-          <InstanceNamespaceBanner />
-          <AnnouncementBanner />
-          <header className="shrink-0 p-4 border-b border-border z-40 relative bg-surface">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-4 md:gap-8 flex-shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setMobileNavOpen(true)}
-                  aria-label="Open navigation"
-                  className="md:hidden inline-flex items-center justify-center rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  <Menu className="h-5 w-5" />
-                </button>
-                <Link to="/" className="flex items-center gap-2">
-                  <AppMark size={24} title="Checkstack" />
-                  {/* The wordmark is dropped below `sm`: it fits, but it is the
-                      widest low-value element in the bar, and the logo already
-                      anchors the home link. */}
-                  <h1 className="hidden text-lg font-bold text-foreground sm:block">
-                    Checkstack
-                  </h1>
-                </Link>
-                <nav className="hidden md:flex gap-1">
-                  <ExtensionSlot slot={NavbarLeftSlot} />
-                </nav>
-              </div>
-              <div className="flex-1 flex justify-center max-w-md">
-                <ExtensionSlot slot={NavbarCenterSlot} />
-              </div>
-              {/* Help used to sit here as a standalone `?` popover. It now lives
-                  in the user menu (contributed by tips-frontend): a static
-                  utility is not a peer of the notification bell (a stateful
-                  indicator) or the avatar (identity). */}
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <ExtensionSlot slot={NavbarRightSlot} />
-              </div>
-            </div>
-          </header>
-          <div className="flex flex-1 min-h-0">
-            <Sidebar
-              mobileOpen={mobileNavOpen}
-              onMobileOpenChange={setMobileNavOpen}
+    <GlobalScopeProvider
+      routeScope={current.scope}
+      pathname={current.pathname}
+    >
+      <PageContextProvider current={current}>
+        <KioskContext.Provider value={kiosk}>
+          <GlobalShortcuts />
+          <WorstStatusFavicon />
+          <ExtensionSlot slot={ShellHeadlessSlot} />
+          {kioskActive ? (
+            <KioskLayout onExit={exitKiosk}>
+              <Outlet />
+            </KioskLayout>
+          ) : (
+            <AppChrome current={current} />
+          )}
+        </KioskContext.Provider>
+      </PageContextProvider>
+    </GlobalScopeProvider>
+  );
+}
+
+function AppChrome({ current }: { current: CurrentRoute }) {
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarMode, setSidebarMode] = useSidebarMode();
+  const rightPanels = useRightPanels();
+
+  return (
+    <div className="bg-background text-foreground font-sans">
+      <RightPanelShortcuts
+        panels={rightPanels.panels}
+        toggle={rightPanels.toggle}
+      />
+      <div className="flex flex-col h-screen overflow-hidden">
+        <InstanceNamespaceBanner />
+        <AnnouncementBanner />
+        <div className="flex flex-1 min-h-0">
+          <Sidebar
+            mobileOpen={mobileNavOpen}
+            onMobileOpenChange={setMobileNavOpen}
+            mode={sidebarMode}
+            onModeChange={setSidebarMode}
+          />
+          <div className="flex flex-1 min-w-0 flex-col">
+            <TopBar
+              scope={current.scope}
+              showFreshness={!current.isSettings}
+              onOpenMobileNav={() => setMobileNavOpen(true)}
+              rightPanels={rightPanels}
             />
-            <main className="flex flex-1 min-w-0 flex-col overflow-y-auto">
-              {/* `flex-1 min-h-0 flex flex-col` establishes a bounded height
-                  chain so a page can fill the viewport (PageLayout `fillHeight`)
-                  and scroll an inner pane instead of the whole page. */}
-              <div className="flex flex-1 min-h-0 flex-col px-3 py-4 md:p-8 w-full max-w-7xl mx-auto">
-                <Outlet />
-              </div>
-            </main>
+            <div className="flex flex-1 min-h-0">
+              <main className="flex flex-1 min-w-0 flex-col overflow-y-auto">
+                {/* `flex-1 min-h-0 flex flex-col` establishes a bounded height
+                    chain so a page can fill the viewport (PageLayout
+                    `fillHeight`) and scroll an inner pane instead of the
+                    whole page. */}
+                <div className="flex flex-1 min-h-0 flex-col px-3 py-4 md:px-8 md:py-5 w-full max-w-7xl mx-auto">
+                  <ShellBreadcrumbs />
+                  <Outlet />
+                </div>
+              </main>
+              <RightPanel
+                panels={rightPanels.panels}
+                openId={rightPanels.openId}
+                close={rightPanels.close}
+              />
+            </div>
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -425,6 +540,19 @@ function AppContent() {
           <Route
             path="/"
             element={<HomeRoute pluginsInitializing={pluginsInitializing} />}
+          />
+          {/* Shell landing pages for IA nodes without a page of their own. */}
+          <Route
+            path={iaNodeLanding(IaNodes.monitors)}
+            element={<LandingPage node={IaNodes.monitors} />}
+          />
+          <Route
+            path={iaNodeLanding(IaNodes.explore)}
+            element={<LandingPage node={IaNodes.explore} />}
+          />
+          <Route
+            path={IA_SETTINGS.landing}
+            element={<LandingPage node={IaNodes.settings} />}
           />
           {/* Plugin Routes — code-split via `load` (Suspense + error boundary). */}
           {shellRoutes.map((route) => (
