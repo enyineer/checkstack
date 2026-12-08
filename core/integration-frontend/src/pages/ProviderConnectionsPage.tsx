@@ -11,12 +11,10 @@ import {
   Settings2,
   Trash2,
   TestTube2,
-  CheckCircle2,
-  XCircle,
 } from "lucide-react";
 import {
   SettingsPageLayout,
-  cn,
+  StatusBadge,
   Button,
   Dialog,
   DialogContent,
@@ -53,10 +51,7 @@ import {
   integrationRoutes,
   type ProviderConnectionRedacted,
 } from "@checkstack/integration-common";
-import {
-  connectionToneStyles,
-  presentConnectionStatus,
-} from "../components/connectionStatus.logic";
+import { presentConnectionStatus } from "../components/connectionStatus.logic";
 
 export const ProviderConnectionsPage = () => {
   const { providerId } = useParams<{ providerId: string }>();
@@ -288,7 +283,7 @@ export const ProviderConnectionsPage = () => {
       searchValue: (conn) => conn.name,
       cell: (conn) => (
         <div className="flex items-center gap-3">
-          <span className="grid size-8 shrink-0 place-items-center rounded-[calc(var(--d-card-r)-4px)] border border-border/60 bg-surface-inset text-primary">
+          <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface-inset text-muted-foreground">
             <DynamicIcon name={providerIcon} className="h-4 w-4" />
           </span>
           <span className="font-medium text-foreground">{conn.name}</span>
@@ -412,18 +407,12 @@ export const ProviderConnectionsPage = () => {
           renderMobileCard={(conn) => {
             const testResult = testResults[conn.id];
             const isTesting = testingId === conn.id;
-            const { tone } = presentConnectionStatus({ testResult });
-            const { accent } = connectionToneStyles({ tone });
 
             return (
-              <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-                <span
-                  className={cn("absolute inset-y-0 left-0 w-1", accent)}
-                  aria-hidden
-                />
-                <div className="flex items-start justify-between gap-2 pl-2">
+              <div className="rounded-lg border border-border bg-card p-[var(--d-pad)]">
+                <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-[calc(var(--d-card-r)-4px)] border border-border/60 bg-surface-inset text-primary">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface-inset text-muted-foreground">
                       <DynamicIcon name={providerIcon} className="h-4 w-4" />
                     </span>
                     <div className="flex min-w-0 flex-col">
@@ -437,7 +426,7 @@ export const ProviderConnectionsPage = () => {
                   </div>
                   <ConnectionStatus testResult={testResult} />
                 </div>
-                <div className="mt-3 flex justify-end pl-2">
+                <div className="mt-3 flex justify-end">
                   <ConnectionActions
                     connection={conn}
                     isTesting={isTesting}
@@ -560,34 +549,13 @@ interface ConnectionStatusProps {
 
 /**
  * Shared connection status indicator, rendered in both the desktop table cell
- * and the mobile card. Always meaningful via the colorblind-safe triad: a
- * resting "Untested" pill before any test runs, "Connected" on success, and
- * "Failed" on failure - each multi-encoded with a status dot plus (for the
- * tested states) the existing CheckCircle2 / XCircle glyph.
+ * and the mobile card: a neutral "Untested" word before any test runs,
+ * "Connected" (up) on success and "Failed" (down) on failure, each as a
+ * Porcelain status glyph plus word.
  */
 const ConnectionStatus = ({ testResult }: ConnectionStatusProps) => {
-  const { label, tone } = presentConnectionStatus({ testResult });
-  const { pill, dot } = connectionToneStyles({ tone });
-
-  return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-        pill,
-      )}
-    >
-      {testResult ? (
-        testResult.success ? (
-          <CheckCircle2 className="h-3.5 w-3.5" />
-        ) : (
-          <XCircle className="h-3.5 w-3.5" />
-        )
-      ) : (
-        <span className={cn("size-1.5 rounded-full", dot)} aria-hidden />
-      )}
-      {label}
-    </span>
-  );
+  const { label, status } = presentConnectionStatus({ testResult });
+  return <StatusBadge size="sm" status={status} label={label} />;
 };
 
 interface ConnectionActionsProps {
