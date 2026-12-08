@@ -11,6 +11,7 @@ export * from "./run-queue";
 export * from "./health-window";
 export * from "./environment-slices";
 export * from "./run-slices";
+export * from "./heartbeat";
 
 // --- DTOs for API Responses ---
 //

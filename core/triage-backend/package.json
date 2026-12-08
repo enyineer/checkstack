@@ -21,6 +21,7 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",
+    "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/triage-common": "workspace:*",

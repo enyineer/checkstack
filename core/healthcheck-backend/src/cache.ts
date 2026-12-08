@@ -133,12 +133,28 @@ export function createHealthCheckCache({
   cacheManager,
   logger,
   service,
+  onStatusChanged,
 }: {
   cacheManager: CacheManager;
   logger: Logger;
   /** Read source for cache misses. `HealthCheckService` satisfies this. */
   service: HealthStatusReader;
+  /**
+   * Called after a system's status entry was evicted because its status
+   * changed (`null`: every system). Derived caches keyed on the same system
+   * (the bulk heartbeat strips) evict alongside, on the same shared backend.
+   */
+  onStatusChanged?: (systemId: string | null) => Promise<void>;
 }): HealthCheckCache {
+  const notifyChanged = async (systemId: string | null): Promise<void> => {
+    if (!onStatusChanged) return;
+    try {
+      await onStatusChanged(systemId);
+    } catch (error) {
+      logger.warn(`healthcheck derived cache eviction failed: ${String(error)}`);
+    }
+  };
+
   const scope: CachedScope = createCachedScope({
     cacheManager,
     pluginId: "healthcheck",
@@ -218,16 +234,22 @@ export function createHealthCheckCache({
       // Env-less / rollup change: the bare key IS the rollup.
       await scope.invalidate(statusKey(systemId));
     }
+    await notifyChanged(systemId);
   };
 
   const invalidateSystem: HealthCheckCache["invalidateSystem"] = async (
     systemId,
   ) => {
     await scope.invalidatePrefix(systemPrefix(systemId));
+    await notifyChanged(systemId);
   };
 
-  const invalidateAllSystems: HealthCheckCache["invalidateAllSystems"] = () =>
-    scope.invalidatePrefix(STATUS_KEY_PREFIX);
+  const invalidateAllSystems: HealthCheckCache["invalidateAllSystems"] =
+    async () => {
+      const removed = await scope.invalidatePrefix(STATUS_KEY_PREFIX);
+      await notifyChanged(null);
+      return removed;
+    };
 
   return {
     read,

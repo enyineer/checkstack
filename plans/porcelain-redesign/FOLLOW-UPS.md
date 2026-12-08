@@ -220,3 +220,23 @@ Risks:
 - A remembered (sessionStorage) conversation that was archived fails quietly to an empty chat.
 - On an already-open `/assistant`, changing `?conversation=` externally does not reload the conversation.
 - `pageContext` is user-controlled; it is wrapped as `<untrusted_data>` and grants nothing, but adds about 1-2 KB per panel turn.
+
+## P5g Wall and P5g+ wall links (branch `porcelain/p5g-wall`)
+
+Not done:
+- Dashboard wall links. The token view enum supports `home` only. Dashboard widgets fetch their data client-side through each data source's own RPCs, so there is no trusted server-side reader to allow-list. Needs a server-side widget snapshot contract first.
+- The wall-link create dialog has no environment picker (triage-frontend cannot list catalog environments without a dependency-direction violation). The contract accepts `environmentId`; agents and API callers can set it.
+- The wall-link system picker is fed from the caller's own `triage.getWall` (scope all), which is capped at 200 systems. A creator with more readable systems cannot pick beyond the top 200 in the UI.
+- The tile state line has no `INC-<n>` reference: triage issues do not carry the incident number.
+- No browser check of the wall, the kiosk variants or the Wall links page; no e2e spec added; not run against a populated database.
+
+Deviations:
+- `"triage"` added to `RESERVED_MOUNTS["/settings"]` in `@checkstack/common` (needed for `/settings/wall-links`).
+- `getWall` is `ai.exclude` (agents use `system.issues`), not `coveredBy`, because `coveredBy` needs a hand-authored tool.
+- triage-frontend gained a dep on `auth-common` (team list for the teams scope); triage-backend gained a dep on `command-backend` (settings search registration). Both are platform-level packages.
+
+Risks:
+- Anonymous reader: the scope is authorized only at create time. If the creator later loses access to a system, an existing link keeps showing its name and status until revoked or expired (only user deletion revokes automatically). A `teams` scope follows the teams' current systems, so it can grow after creation.
+- No per-IP limit on invalid-token lookups; the per-link limit only applies once a link id resolves. Brute force is infeasible (random secret), but the endpoint can be hammered with garbage tokens (each costs one indexed primary-key lookup).
+- Rate limit: one atomic `UPDATE` on the link row, correct across pods. Pod clock skew can shift a window boundary by the skew.
+- healthcheck migration 0023 builds `health_check_runs_system_time_idx` without `CONCURRENTLY`; on a large `health_check_runs` table it blocks writes during the build.

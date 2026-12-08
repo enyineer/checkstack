@@ -17,6 +17,8 @@ const EXPECTED_EFFECTS: Record<string, "read" | "mutate" | "destructive"> = {
   snoozeSystem: "mutate",
   unsnoozeSystem: "mutate",
   getMyTasks: "read",
+  listWallLinks: "read",
+  revokeWallLink: "destructive",
 };
 
 const exposableKeys = Object.keys(procedures).filter((key) =>
@@ -85,8 +87,22 @@ describe("triage-common AI exposure", () => {
     }
   });
 
+  it("an agent can never mint a wall link, and the anonymous reads are excluded", () => {
+    for (const key of ["createWallLink", "getWallLinkSnapshot", "getWall"]) {
+      const ai = aiOf(key);
+      expect(ai && "exclude" in ai ? ai.exclude.length : 0).toBeGreaterThan(20);
+    }
+  });
+
   it("handler-enforced reads carry an accessNote", () => {
-    for (const key of ["getIssues", "getIssueCount", "getMyTasks"]) {
+    for (const key of [
+      "getIssues",
+      "getIssueCount",
+      "getMyTasks",
+      "getWall",
+      "createWallLink",
+      "getWallLinkSnapshot",
+    ]) {
       expect(
         procedures[key]["~orpc"].meta.accessNote?.summary.length,
       ).toBeGreaterThan(20);

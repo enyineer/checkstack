@@ -11,17 +11,31 @@ import {
   type TriageIssueDraft,
   type TriageScope,
   type TriageTask,
+  type GetWallInput,
+  type WallLinkScope,
+  type WallSnapshot,
 } from "@checkstack/triage-common";
 import {
   buildGroups,
   computeSystemIssues,
   countGroups,
+  filterByEnvironment,
   fingerprintOf,
   type SourceDrafts,
   type SystemDescription,
 } from "./aggregate";
 import type { TriageAckStore } from "./ack-store";
-import { gateSources, type SystemAccessResolver } from "./gate";
+import {
+  filterAccessibleIds,
+  gateSources,
+  type SystemAccessResolver,
+} from "./gate";
+import type { TriageTimeline, TriageTimelineWindow } from "./extension-points";
+import {
+  buildWallSnapshot,
+  planWallWindow,
+  selectWallSystems,
+} from "./wall";
 import { draftsFromLegacyMap } from "./legacy";
 import type { TriageRegistry } from "./registry";
 
@@ -71,7 +85,30 @@ export interface TriageService {
   notifyChanged(args: { sourceId: string; systemIds?: string[] }): Promise<void>;
   /** Delete a user's personal state (user deleted). */
   forgetUser(args: { userId: string }): Promise<void>;
+  /** The signed-in wall screen: the caller's scope, gated like `getIssues`. */
+  getWall(args: { principal: AuthUser; input: GetWallInput }): Promise<WallSnapshot>;
+  /**
+   * The TRUSTED wall reader behind a wall link: the frozen scope read with
+   * service access, reduced to the public-safe snapshot (opaque tile keys).
+   */
+  getTrustedWall(args: {
+    title: string;
+    scope: WallLinkScope;
+    environmentId: string | null;
+  }): Promise<WallSnapshot>;
+  /** Systems the principal can read, or `null` when the directory cannot tell. */
+  readableSystemIds(args: { principal: AuthUser }): Promise<Set<string> | null>;
 }
+
+/** Header label of a signed-in wall per scope. */
+const WALL_SCOPE_TITLES: Readonly<Record<TriageScope, string>> = {
+  starred: "Starred",
+  teams: "My teams",
+  all: "All systems",
+};
+
+/** The trusted principal of the wall-link reader (holds every rule, like any service call). */
+const TRUSTED_WALL_PRINCIPAL: AuthUser = { type: "service", pluginId: "triage" };
 
 interface Collected {
   globalSources: SourceDrafts[];
@@ -394,8 +431,180 @@ export function createTriageService({
     };
   };
 
+  const readableSystemIds: TriageService["readableSystemIds"] = async ({
+    principal,
+  }) => {
+    const directory = registry.directory;
+    if (!directory?.listReadableSystemIds) return null;
+    try {
+      const ids = await directory.listReadableSystemIds({ principal });
+      return ids ? new Set(ids) : new Set();
+    } catch (error) {
+      logger.warn(
+        `[triage] readable systems failed: ${extractErrorMessage(error)}`,
+      );
+      return null;
+    }
+  };
+
+  /** Each provider's strips; a provider is gated per principal unless trusted. */
+  const readTimelines = async ({
+    principal,
+    trusted,
+    systemIds,
+    window,
+    environmentId,
+  }: {
+    principal: AuthUser;
+    trusted: boolean;
+    systemIds: string[];
+    window: TriageTimelineWindow;
+    environmentId: string | null;
+  }): Promise<{ strips: Array<Record<string, TriageTimeline>>; failed: boolean }> => {
+    const at = now();
+    const settled = await Promise.allSettled(
+      registry.timelines.map(async (provider) => {
+        let ids = systemIds;
+        if (!trusted) {
+          const accessible = await filterAccessibleIds({
+            principal,
+            accessRule: provider.accessRule,
+            resourceType: provider.resourceType,
+            ids: systemIds,
+            resolver,
+          });
+          ids = accessible.ids;
+        }
+        if (ids.length === 0) return {};
+        return provider.readTimelines({
+          systemIds: ids,
+          window,
+          environmentId,
+          now: at,
+        });
+      }),
+    );
+    let failed = false;
+    const strips = settled.map((result, index) => {
+      if (result.status === "fulfilled") return result.value;
+      failed = true;
+      logger.warn(
+        `[triage] timeline ${registry.timelines[index].sourceId} failed: ${extractErrorMessage(result.reason)}`,
+      );
+      return {};
+    });
+    return { strips, failed };
+  };
+
+  const assembleWall = async ({
+    principal,
+    trusted,
+    systemIds,
+    title,
+    environmentId,
+  }: {
+    principal: AuthUser;
+    trusted: boolean;
+    systemIds: readonly string[];
+    title: string;
+    environmentId: string | null;
+  }): Promise<WallSnapshot> => {
+    const at = now();
+    const collected = await collect({ principal });
+    const all = computeSystemIssues({ sources: collected.gatedSources });
+    const issuesBySystem = new Map(
+      systemIds.map((id) => [
+        id,
+        filterByEnvironment({ issues: all.get(id) ?? [], environmentId }),
+      ]),
+    );
+    const selected = selectWallSystems({ systemIds, issuesBySystem });
+    const window = planWallWindow({ now: at });
+    const [described, timelines] = await Promise.all([
+      describe(selected.systemIds),
+      readTimelines({
+        principal,
+        trusted,
+        systemIds: selected.systemIds,
+        window,
+        environmentId,
+      }),
+    ]);
+    // A system the directory does not know (deleted since) gets no tile.
+    const systems = selected.systemIds.flatMap((systemId) => {
+      const description = described.get(systemId);
+      if (!description) return [];
+      return [
+        {
+          systemId,
+          name: description.name,
+          issues: issuesBySystem.get(systemId) ?? [],
+          timelines: timelines.strips.map((strip) => strip[systemId]),
+        },
+      ];
+    });
+    return buildWallSnapshot({
+      title,
+      systems,
+      window,
+      now: at,
+      revealIds: !trusted,
+      truncated: selected.truncated,
+      incomplete:
+        timelines.failed ||
+        collected.failedSources.length > 0 ||
+        collected.inaccessibleSources.length > 0,
+    });
+  };
+
   return {
     getIssues,
+    readableSystemIds,
+
+    async getWall({ principal, input }) {
+      const scoped = await resolveScope({ principal, requested: input.scope });
+      const readable = await readableSystemIds({ principal });
+      let systemIds: string[];
+      if (scoped.systemIds) {
+        // A scope list (teams, starred) is narrowed to what the caller can read.
+        systemIds = [...scoped.systemIds].filter(
+          (id) => !readable || readable.has(id),
+        );
+      } else if (readable) {
+        systemIds = [...readable];
+      } else {
+        // No directory: the systems the caller's gated sources report.
+        const collected = await collect({ principal });
+        systemIds = [
+          ...computeSystemIssues({ sources: collected.gatedSources }).keys(),
+        ];
+      }
+      return assembleWall({
+        principal,
+        trusted: false,
+        systemIds,
+        title: WALL_SCOPE_TITLES[scoped.scope],
+        environmentId: input.environmentId ?? null,
+      });
+    },
+
+    async getTrustedWall({ title, scope, environmentId }) {
+      let systemIds: string[] = [];
+      if (scope.kind === "systems") {
+        systemIds = scope.systemIds;
+      } else if (registry.directory?.listSystemIdsForTeams) {
+        systemIds = await registry.directory.listSystemIdsForTeams({
+          teamIds: scope.teamIds,
+        });
+      }
+      return assembleWall({
+        principal: TRUSTED_WALL_PRINCIPAL,
+        trusted: true,
+        systemIds,
+        title,
+        environmentId,
+      });
+    },
 
     async getIssueCount({ principal, scope }) {
       const result = await getIssues({ principal, input: { scope } });

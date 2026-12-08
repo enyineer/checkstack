@@ -2972,6 +2972,7 @@
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
@@ -3008,6 +3009,7 @@
       "name": "@checkstack/triage-frontend",
       "version": "0.0.0",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
