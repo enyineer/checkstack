@@ -6,6 +6,7 @@ import type {
 import {
   applyStatusSource,
   buildCoverage,
+  foldSystemWideStatus,
   mergeActivity,
   mergeDownstream,
   mergeSituation,
@@ -438,5 +439,68 @@ describe("applyStatusSource", () => {
     });
     expect(situation.status).toBe("down");
     expect(situation.since).toEqual(t("2026-12-07T11:00:00Z"));
+  });
+});
+
+describe("foldSystemWideStatus", () => {
+  const envs = [
+    { environmentId: "e1", name: "production", status: "up" as const },
+    { environmentId: "e2", name: "staging", status: "up" as const },
+  ];
+
+  it("raises every environment to a system-wide status no environment explains", () => {
+    const folded = foldSystemWideStatus({ status: "down", environments: envs });
+    expect(folded.map((e) => e.status)).toEqual(["down", "down"]);
+  });
+
+  it("leaves environments alone when one of them explains the status", () => {
+    const explained = [{ ...envs[0]!, status: "down" as const }, envs[1]!];
+    const folded = foldSystemWideStatus({ status: "down", environments: explained });
+    expect(folded.map((e) => e.status)).toEqual(["down", "up"]);
+  });
+
+  it("does not raise for up, no data or paused", () => {
+    for (const status of ["up", "nodata", "paused"] as const) {
+      expect(
+        foldSystemWideStatus({ status, environments: envs }).map((e) => e.status),
+      ).toEqual(["up", "up"]);
+    }
+  });
+
+  it("keeps a worse environment worse than a milder system-wide status", () => {
+    const mixed = [{ ...envs[0]!, status: "degraded" as const }, envs[1]!];
+    const folded = foldSystemWideStatus({ status: "maintenance", environments: mixed });
+    expect(folded.map((e) => e.status)).toEqual(["degraded", "up"]);
+  });
+});
+
+describe("mergeSituation environments agree with the system status", () => {
+  it("an incident forcing Down puts every environment at Down while checks are healthy", () => {
+    const merged = mergeSituation({
+      ...base,
+      parts: [
+        ok("healthcheck", {
+          status: {
+            status: "up",
+            since: null,
+            sinceEnvironmentId: null,
+            environments: [
+              { environmentId: "env-prod", status: "up" },
+              { environmentId: "env-stg", status: "up" },
+            ],
+          },
+        }),
+        ok("incident", {
+          status: {
+            status: "down",
+            since: t("2026-12-07T11:00:00Z"),
+            sinceEnvironmentId: null,
+            environments: [],
+          },
+        }),
+      ],
+    });
+    expect(merged.status).toBe("down");
+    expect(merged.environments.map((e) => e.status)).toEqual(["down", "down"]);
   });
 });

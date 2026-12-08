@@ -981,6 +981,37 @@ export const healthCheckContract = {
     .output(z.object({ stats: z.record(z.string(), RunStatsSchema) })),
 
   /**
+   * Per-CHECK run statistics of ONE system over a window, in a single read: the
+   * system hub's "Health checks - last 24 hours" card draws one heartbeat strip
+   * per check from this instead of fanning out one `getAggregatedHistory` call
+   * per row. Keyed by configuration id; a check with no runs in the window is
+   * omitted. Same per-system read gate as {@link getSystemHealthStatus}.
+   */
+  getSystemCheckHeartbeats: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the recent run history of every health check of one system in a single call: per check, the uptime percentage and a bucketed series of healthy / degraded / unhealthy run counts (96 buckets over 24 hours by default), keyed by check id. Use it to see when each check started failing. Resolve the system id with {{tool:catalog.listSystems}}.",
+    },
+    operationType: "query",
+    userType: "public",
+    access: [healthCheckAccess.status],
+    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
+  })
+    .input(
+      z.object({
+        systemId: z.string(),
+        startDate: z.coerce.date(),
+        endDate: z.coerce.date(),
+        /** Time buckets per check (default 96, max 200). */
+        buckets: z.number().int().min(1).max(200).optional().default(96),
+        /** Restrict to one environment's runs; omitted = all environments. */
+        environmentId: z.string().nullish(),
+      }),
+    )
+    .output(z.object({ checks: z.record(z.string(), RunStatsSchema) })),
+
+  /**
    * Global run-history feed (the History page). AUTHORIZED IN THE HANDLER,
    * not declaratively: the caller needs global `configuration.manage` (full
    * feed) OR a team manage grant on a configuration OR manage access to a

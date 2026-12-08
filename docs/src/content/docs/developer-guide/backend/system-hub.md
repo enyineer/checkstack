@@ -129,6 +129,10 @@ A change that only touches a secret reference still appears in the log: `buildSe
 
 `@checkstack/catalog-common` (`system-tabs.ts`) defines the slots the system page renders, so plugins can add to the hub without catalog knowing them: `SystemTabsSlot` (tabs, owned or container), `SystemTabSectionsSlot`, `SystemOverviewCardsSlot`, `SystemActionsSlot`, `SystemSettingsSectionsSlot` and `SystemRailSectionsSlot`, with `orderSystemTabs` and `isSystemTabVisible` helpers. Tab ids match `/^[a-z][a-z0-9-]{1,31}$/`. The older `SystemDetailsTopSlot`, `SystemDetailsSlot`, `SystemMetaSlot` and `SystemEditorSlot` were removed.
 
+## Environment words agree with the system status
+
+Only health checks know environments, so the per-environment statuses come from the health check slice. An incident that forces the status, a breaching SLO, a maintenance window or a triage group describe the WHOLE system. `mergeSituation` therefore calls `foldSystemWideStatus`: when the rolled-up `status` is `down`, `degraded` or `maintenance` and worse than every environment (no environment explains it), each environment lower than it is raised to it. A cause an environment already explains ("production down, staging up") is left untouched. The header badge and the "production down, staging up" meta line then never contradict each other.
+
 ## The banner status comes from triage
 
 The `triage` platform plugin owns the per-system issue state, so `catalog.getSystemSituation` takes its status from the system's triage group (`triage.getIssues` with `systemId`), read through a client bound to the caller. catalog-backend is the more specific package, so it imports `@checkstack/triage-common` (platform) and triage never imports catalog: no cycle. The seam is `createSystemHubService({ statusSource })` with the `SituationStatusSource` interface; `index.ts` wires `createTriageStatusSource()`.

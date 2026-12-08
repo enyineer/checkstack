@@ -1,17 +1,46 @@
 import React from "react";
 import { Link } from "react-router";
+import type { StatusKind } from "@checkstack/common";
 import type { TriageAcknowledgement } from "@checkstack/triage-common";
 import { AcknowledgeButton, acknowledgementText } from "@checkstack/triage-frontend";
-import { Button, StatusGlyph } from "@checkstack/ui";
-import type { OutageBannerModel } from "./outageBanner.logic";
+import { Button, cn } from "@checkstack/ui";
+import type { BannerFact, OutageBannerModel } from "./outageBanner.logic";
 import type { ReportedAction } from "./systemActions.logic";
 
+/** Top rule colour per status (literal classes so Tailwind keeps them). */
+const TOP_RULE: Partial<Record<StatusKind, string>> = {
+  down: "border-t-status-down",
+  degraded: "border-t-status-degraded",
+  maintenance: "border-t-status-maintenance",
+};
+
+const Fact: React.FC<{ fact: BannerFact }> = ({ fact }) => (
+  <div className="min-w-0" data-testid={`outage-fact-${fact.id}`}>
+    <dt className="text-xs text-muted-foreground">{fact.label}</dt>
+    <dd className="text-sm text-foreground">
+      {fact.lead && (
+        <span className="numeric font-mono font-bold">{fact.lead}</span>
+      )}
+      {fact.lead && fact.text ? " · " : null}
+      {fact.link && (
+        <Link to={fact.link.href} className="text-link hover:underline">
+          {fact.link.text}
+        </Link>
+      )}
+      {fact.link && fact.text ? " " : null}
+      <span className={cn(fact.lead && "font-bold")}>{fact.text}</span>
+    </dd>
+  </div>
+);
+
 /**
- * The outage banner (down, degraded, maintenance): one headline and up to
- * three fact lines from `catalog.getSystemSituation`, the shared
+ * The outage banner (down, degraded, maintenance): a bordered box with a 3px
+ * status-coloured top rule and a two-column grid of labelled facts (Down for,
+ * Failing, Response, Reach) from `catalog.getSystemSituation`, then the shared
  * Acknowledge (triage, managers only) and the view's ONE filled button - the
  * highest-priority `SystemActionsSlot` primary candidate ("Open INC-208",
- * "Declare incident", "Open maintenance").
+ * "Declare incident", "Open maintenance"). The status itself is carried by the
+ * header badge and the top rule, never by a left stripe.
  */
 export const SystemOutageBanner: React.FC<{
   systemId: string;
@@ -31,28 +60,25 @@ export const SystemOutageBanner: React.FC<{
   onSelectAction,
   now,
 }) => {
-  const facts = [banner.failing, banner.response, banner.reach].filter(
-    (fact): fact is string => fact !== null,
-  );
   const primaryState = primary?.state;
   return (
     <section
       aria-label="System status"
       data-testid="system-outage-banner"
-      // Flat card; the status is carried by the headline's glyph + words,
-      // never by a coloured left stripe.
-      className="mb-4 flex flex-wrap items-start gap-x-6 gap-y-3 rounded-md border border-border bg-card px-4 py-3"
+      data-status={banner.status}
+      className={cn(
+        "mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-md border border-border border-t-[3px] bg-card px-4 py-3",
+        TOP_RULE[banner.status],
+      )}
     >
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="flex items-center gap-2 text-base font-semibold text-foreground">
-          <StatusGlyph status={banner.status} size={10} />
-          <span className="numeric">{banner.headline}</span>
-        </p>
-        {facts.map((fact) => (
-          <p key={fact} className="text-sm text-muted-foreground numeric">
-            {fact}
-          </p>
-        ))}
+      <div className="min-w-0 flex-[1_1_320px] space-y-2">
+        {banner.facts.length > 0 && (
+          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+            {banner.facts.map((fact) => (
+              <Fact key={fact.id} fact={fact} />
+            ))}
+          </dl>
+        )}
         {acknowledgement && (
           <p className="text-sm text-muted-foreground">
             {acknowledgementText({ acknowledgement, now })}
