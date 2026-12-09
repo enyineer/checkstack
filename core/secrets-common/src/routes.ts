@@ -16,6 +16,13 @@ export const secretsRoutes = createRoutes(
       },
       legacy: ["/secrets"],
     },
+    // One secret: metadata, rotation state and every place it is used. The
+    // value is never shown. `:name` is the secret name (letters, digits, `_`
+    // and `-`), so it is safe in a path. New page, so no legacy path.
+    detail: {
+      path: "/secrets/:name",
+      ia: { parentRoute: "secrets.home", label: "Secret" },
+    },
   },
   { mount: "/settings" },
 );

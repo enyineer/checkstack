@@ -108,6 +108,40 @@ test.describe("admin secrets", () => {
     await expect(page.locator("body")).not.toContainText(SECRET_VALUE);
   });
 
+  test("opens the secret detail page from the list without exposing the value", async ({
+    page,
+  }) => {
+    await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
+
+    // The name in the list is a link to the detail page.
+    await secretRow(page, SECRET_NAME)
+      .getByRole("link", { name: SECRET_NAME, exact: true })
+      .click();
+    await expect(page).toHaveURL(
+      new RegExp(`/settings/secrets/${SECRET_NAME}$`),
+    );
+
+    await expect(
+      page.getByRole("heading", { name: SECRET_NAME, level: 2 }).first(),
+    ).toBeVisible({ timeout: 30_000 });
+
+    // Metadata, rotation state and the Used by section render.
+    await expect(page.getByText("Storage backend")).toBeVisible();
+    await expect(page.getByText("Last rotated")).toBeVisible();
+    await expect(page.getByText("Rotation policy").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Used by" })).toBeVisible();
+    await expect(page.getByText("Nothing references this secret.")).toBeVisible();
+
+    // The existing actions are available on the page.
+    await expect(
+      page.getByRole("button", { name: "Set value" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete" })).toBeVisible();
+
+    // Security invariant: the value is never displayed.
+    await expect(page.locator("body")).not.toContainText(SECRET_VALUE);
+  });
+
   test("creating with an existing name is refused instead of duplicating", async ({
     page,
   }) => {

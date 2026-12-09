@@ -39,7 +39,7 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 > [!NOTE]
 > Secrets used by GitOps providers are managed on the Secrets page. Open it filtered with `/settings/secrets?usedBy=gitops`; the old GitOps **Secrets** tab redirects there.
 
-On **Secrets**, the **Used by** column shows which health checks, automations, integrations or GitOps providers reference each secret. Use the filters to show secrets that are due for rotation or unused. Deleting a secret that is still in use asks for confirmation and lists the references that will break.
+On **Secrets**, the **Used by** column names the health checks, automations, integrations or GitOps providers that reference each secret (with "+N more" and a popover for the rest). Click a secret's name to open its detail page with the full usage list, rotation state and actions. Use the filters to show secrets that are due for rotation or unused. Deleting a secret that is still in use asks for confirmation and lists the references that will break.
 
 ## Platform
 

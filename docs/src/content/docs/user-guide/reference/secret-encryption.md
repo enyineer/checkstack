@@ -13,6 +13,8 @@ Checkstack automatically encrypts sensitive configuration data (like OAuth clien
 Named secrets live in **Settings > Organization > Secrets**, one list for health checks, automations, integrations, telemetry sources and GitOps.
 
 - **Used by**: each secret shows what references it. References in things you cannot open are counted ("2 items you cannot see") but never named, so a secret is never shown as unused while hidden references remain.
+- **Secret detail page**: click a secret's name to open `/settings/secrets/<name>`. It shows the storage backend, owner team, created, updated and last rotated dates, the rotation policy with its due state, and the full list of everything that uses the secret, grouped by kind and linked to each item. Set a new value, change the rotation policy or delete the secret from there. The value is never shown. The page needs the same access as the list.
+- **Named Used by chips**: in the list, the Used by column names the items (for example "API probe", "DB check") and collapses the rest into a "+N more" chip that opens a popover listing every item.
 - **Delete safety**: deleting a secret that is still referenced is refused with the list of references. Remove the references first, or delete with force when you accept that they break.
 - **Owner team**: a secret can be owned by a team. Team members with a grant on the secret can change it without the global secrets rule.
 - **Rotation**: set "Rotate every (days)" to get an ok, due or overdue status. Replacing a value records the rotation. For HashiCorp Vault, where values change outside Checkstack, record a rotation with "Mark rotated", otherwise the status stays unknown.
