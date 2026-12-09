@@ -323,6 +323,101 @@ describe("system hub service: situation", () => {
     }
   });
 
+  describe("downstream carries the one system status", () => {
+    const downstreamContributor: SystemHubContributor = {
+      sourceId: "dependency",
+      access: { kind: "system" },
+      readSituation: async () => ({
+        accessible: true,
+        value: {
+          downstream: {
+            items: ["major", "minor", "clean"].map((systemId) => ({
+              systemId,
+              name: systemId,
+              status: "up" as const,
+              since: null,
+              depth: 1,
+            })),
+            hiddenCount: 0,
+          },
+        },
+      }),
+    };
+    const read = (
+      triage: SystemHubPlatformClients["triage"],
+      environmentId: string | null = null,
+    ) =>
+      service([downstreamContributor], {
+        statusSource: createTriageStatusSource(),
+      }).readSituation({
+        systemId: "sys-1",
+        environmentId,
+        user: reader,
+        auth,
+        clients: clients({ triage }),
+      });
+    const statuses = (s: Awaited<ReturnType<typeof read>>) =>
+      Object.fromEntries(s.reach.downstream.map((d) => [d.systemId, d.status]));
+
+    it("major incident + healthy checks is down, minor-only is up", async () => {
+      const seen: unknown[] = [];
+      const situation = await read({
+        getIssues: async (input: unknown) => {
+          seen.push(input);
+          return {
+            groups: [
+              { systemId: "major", status: "down", since: null, issues: [] },
+              { systemId: "minor", status: null, since: null, issues: [] },
+            ],
+          } as never;
+        },
+      });
+      expect(statuses(situation)).toEqual({
+        major: "down",
+        minor: "up",
+        clean: "up",
+      });
+      // One batched read for all downstream systems, as the caller.
+      expect(
+        seen.map((input) => (input as { systemIds?: string[] }).systemIds),
+      ).toContainEqual(["clean", "major", "minor"]);
+    });
+
+    it("passes the situation's environment to triage", async () => {
+      const seen: unknown[] = [];
+      await read(
+        {
+          getIssues: async (input: unknown) => {
+            seen.push(input);
+            return { groups: [] } as never;
+          },
+        },
+        "env-prod",
+      );
+      expect(
+        seen
+          .filter((input) => "systemIds" in (input as object))
+          .map((input) => (input as { environmentId?: string }).environmentId),
+      ).toEqual(["env-prod"]);
+    });
+
+    it("keeps the health-only status when triage is denied or fails", async () => {
+      for (const error of [
+        Object.assign(new Error("no"), { code: "FORBIDDEN" }),
+        new Error("boom"),
+      ]) {
+        const situation = await read({
+          getIssues: () => Promise.reject(error),
+        });
+        expect(statuses(situation)).toEqual({
+          major: "up",
+          minor: "up",
+          clean: "up",
+        });
+      }
+    });
+  });
+
   it("passes the environment scope to contributors", async () => {
     let seen: string | null | undefined;
     const spy: SystemHubContributor = {

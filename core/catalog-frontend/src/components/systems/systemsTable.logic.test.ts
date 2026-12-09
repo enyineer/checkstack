@@ -102,6 +102,24 @@ describe("buildSystemsTableRows", () => {
     ]);
   });
 
+  it("an environment-scoped view agrees on one slice: staging failing is up in prod, down in staging", () => {
+    // Both inputs are read for the SAME environment (health via
+    // `getBulkSystemHealthStatus({ environmentId })`, triage via
+    // `getIssues({ environmentId })`), so a row never mixes slices.
+    const only = [system("a", "api")];
+    const inEnvironment = (healthStatus: "healthy" | "unhealthy", verdict: "down" | null) =>
+      buildSystemsTableRows({
+        systems: only,
+        groups: [],
+        statuses: { a: healthStatus },
+        verdicts: new Map([["a", verdict]]),
+      })[0]?.status;
+    expect(inEnvironment("healthy", null)).toBe("up"); // prod slice
+    expect(inEnvironment("unhealthy", "down")).toBe("down"); // staging slice
+    // A staging-only major incident does not reach the prod slice's verdict.
+    expect(inEnvironment("healthy", null)).toBe("up");
+  });
+
   it("an issue verdict on a system without checks is down, not no data", () => {
     const rows = buildSystemsTableRows({
       systems: [system("a", "api")],

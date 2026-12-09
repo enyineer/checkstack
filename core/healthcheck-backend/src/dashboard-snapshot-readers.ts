@@ -1,7 +1,7 @@
 import type { DashboardSnapshotReader } from "@checkstack/dashboards-backend";
-import type { RpcClient } from "@checkstack/backend-api";
 import type { StatusKind } from "@checkstack/common";
-import { TriageApi, verdictsFromGroups } from "@checkstack/triage-common";
+import type { TriageCreatorIssueReader } from "@checkstack/triage-backend";
+import { verdictReason, verdictsFromGroups } from "@checkstack/triage-common";
 import {
   HealthCheckApi,
   buildHealthStatusFrame,
@@ -29,26 +29,31 @@ import {
  */
 
 /**
- * The system's triage verdict through the trusted client: `null` = only
- * neutral issues, `undefined` = triage did not answer (the health alone then
- * decides, never a false "all clear" of the verdict).
+ * The system's triage verdict and its reason, read AS the link's creator
+ * (`readIssues`, narrowed to the sources the creator may read): `verdict` is
+ * `null` for only neutral issues, `undefined` when triage did not answer (the
+ * health alone then decides, never a false "all clear" of the verdict). The
+ * reason names the KIND of the top issue only: a wall screen is anonymous, so
+ * an issue's title stays internal.
  */
 async function readSystemVerdict({
-  rpcClient,
+  readIssues,
   systemId,
 }: {
-  rpcClient: RpcClient;
+  readIssues: TriageCreatorIssueReader;
   systemId: string;
-}): Promise<StatusKind | null | undefined> {
+}): Promise<{ verdict: StatusKind | null | undefined; reason: string | null }> {
   try {
-    const { groups } = await rpcClient.forPlugin(TriageApi).getIssues({
-      systemIds: [systemId],
-      includeAcknowledged: true,
-      includeSnoozed: true,
-    });
-    return verdictsFromGroups({ groups }).get(systemId) ?? null;
+    const groups = await readIssues({ systemIds: [systemId] });
+    return {
+      verdict: verdictsFromGroups({ groups }).get(systemId) ?? null,
+      reason: verdictReason({
+        group: groups.find((group) => group.systemId === systemId),
+        includeTitle: false,
+      }),
+    };
   } catch {
-    return undefined;
+    return { verdict: undefined, reason: null };
   }
 }
 
@@ -56,7 +61,7 @@ async function readSystemVerdict({
 export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQuery> =
   {
     dataSourceId: healthStatusDataSourceSpec.dataSourceId,
-    async read({ query, systemId, rpcClient }) {
+    async read({ query, systemId, readIssues, rpcClient }) {
       const client = rpcClient.forPlugin(HealthCheckApi);
       // The bulk read goes through the system-health status cache.
       const { statuses } = await client.getBulkSystemHealthStatus({
@@ -66,12 +71,12 @@ export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQue
       if (!response) return { status: "ok", frames: [] };
       // The "System" row is the ONE system status: the triage verdict (open
       // major incident, breaching SLO, ...) combined with the checks' health,
-      // like the Systems list and the wall tiles. A service read sees every
-      // source, which is safe: the creator may already read this system, and
-      // only the resolved status (no issue detail) is shown.
-      const verdict = query.includeSystemRow
-        ? await readSystemVerdict({ rpcClient, systemId })
-        : undefined;
+      // like the Systems list and the wall tiles. The verdict is read AS the
+      // link's creator (`readIssues`), so an issue from a source the creator
+      // may not read never shapes the status or its reason.
+      const { verdict, reason } = query.includeSystemRow
+        ? await readSystemVerdict({ readIssues, systemId })
+        : { verdict: undefined, reason: null };
       return {
         status: "ok",
         frames: [
@@ -79,6 +84,7 @@ export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQue
             response,
             includeSystemRow: query.includeSystemRow,
             verdict,
+            verdictReason: reason,
           }),
         ],
       };

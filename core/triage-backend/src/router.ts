@@ -14,6 +14,7 @@ import {
 import type { HomePreferencesStore } from "./home-preferences-store";
 import { TriageInputError, type TriageService } from "./service";
 import type { TriageWallViewProvider } from "./extension-points";
+import { createCreatorIssueReader } from "./creator-issues";
 import {
   WallLinkLimitError,
   authorizeWallLinkScope,
@@ -235,6 +236,16 @@ export function createTriageRouter({
             },
             linkName,
             now: at,
+            readIssues: createCreatorIssueReader({
+              service,
+              creator: {
+                id: creator.userId,
+                name: creator.name,
+                roles: creator.roles,
+                accessRules: creator.accessRules,
+                teamIds: creator.teamIds,
+              },
+            }),
           });
         },
         probe: {

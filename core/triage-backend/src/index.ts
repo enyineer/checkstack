@@ -293,6 +293,7 @@ export {
 export type {
   TriageChangeListener,
   TriageChangeNotifier,
+  TriageCreatorIssueReader,
   TriageIssueSource,
   TriageIssuesExtensionPoint,
   TriageScopeExtensionPoint,

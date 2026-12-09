@@ -1,5 +1,6 @@
 import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
 import type { AccessRule, PluginMetadata } from "@checkstack/common";
+import type { TriageCreatorIssueReader } from "@checkstack/triage-backend";
 import type {
   DataFrame,
   DataSourceQuery,
@@ -53,6 +54,14 @@ export interface DashboardSnapshotReadArgs<Q extends DataSourceQuery> {
     resourceType?: string;
     ids: readonly string[];
   }): Promise<string[]>;
+  /**
+   * Triage's issue groups, read AS the link's creator: every source is gated by
+   * the creator's own rules and team grants. A reader that needs the system's
+   * issue verdict (the one status model) MUST use this and never read triage
+   * through `rpcClient`, which sees every source and would let an issue the
+   * creator may not read shape a status shown on an anonymous screen.
+   */
+  readIssues: TriageCreatorIssueReader;
   /** Trusted service client of the platform: reads are NOT filtered by it, so gate first. */
   rpcClient: RpcClient;
 }

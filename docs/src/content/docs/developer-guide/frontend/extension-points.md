@@ -543,9 +543,11 @@ import { createSlot } from "@checkstack/frontend-api";
 import type { System } from "./types";
 
 // Slot for state badges next to a system's name
-export const SystemStateBadgesSlot = createSlot<{ system: System }>(
-  "plugin.catalog.system-state-badges"
-);
+export const SystemStateBadgesSlot = createSlot<{
+  system: System;
+  /** The system's one resolved status, when the surface has it (the Systems list). */
+  resolvedStatus?: StatusKind;
+}>("plugin.catalog.system-state-badges");
 
 // Slot for adding actions to the system configuration page
 export const CatalogSystemActionsSlot = createSlot<{

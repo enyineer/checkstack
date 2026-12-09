@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
+import type { TriageCreatorIssueReader } from "@checkstack/triage-backend";
 import { healthStatusSnapshotReader } from "./dashboard-snapshot-readers";
 
 const checkStatus = {
@@ -10,27 +11,13 @@ const checkStatus = {
   failingSliceCount: 0,
 };
 
-function fakeRpc({
-  issueStatus,
-  triageFails = false,
-}: {
-  issueStatus: "down" | null | "absent";
-  triageFails?: boolean;
-}): RpcClient {
+/** The trusted service client: health only. Triage is NOT readable through it. */
+function fakeRpc(): RpcClient {
   const clients = {
     healthcheck: {
       getBulkSystemHealthStatus: async () => ({
         statuses: { s1: { status: "healthy", checkStatuses: [checkStatus] } },
       }),
-    },
-    triage: {
-      getIssues: async () => {
-        if (triageFails) throw new Error("triage unavailable");
-        return {
-          groups:
-            issueStatus === "absent" ? [] : [{ systemId: "s1", status: issueStatus }],
-        };
-      },
     },
   };
   return {
@@ -39,32 +26,64 @@ function fakeRpc({
   } as unknown as RpcClient;
 }
 
-async function systemRowStatus(rpcClient: RpcClient) {
+/** An issue reader bound to a creator who may (or may not) read the incident source. */
+function creatorReader({
+  issueStatus,
+  fails = false,
+}: {
+  issueStatus: "down" | null | "absent";
+  fails?: boolean;
+}): TriageCreatorIssueReader {
+  return async () => {
+    if (fails) throw new Error("triage unavailable");
+    return issueStatus === "absent"
+      ? []
+      : ([
+          {
+            systemId: "s1",
+            status: issueStatus,
+            issues: [
+              {
+                kind: "incident",
+                title: "Checkout outage",
+                status: issueStatus,
+              },
+            ],
+          },
+        ] as never);
+  };
+}
+
+async function systemRow(readIssues: TriageCreatorIssueReader) {
   const result = await healthStatusSnapshotReader.read({
     query: { includeSystemRow: true },
     systemId: "s1",
-    rpcClient,
-  } as Parameters<typeof healthStatusSnapshotReader.read>[0]);
+    readIssues,
+    rpcClient: fakeRpc(),
+  } as unknown as Parameters<typeof healthStatusSnapshotReader.read>[0]);
   if (result.status !== "ok") throw new Error("restricted");
   const frame = result.frames[0];
   if (frame?.kind !== "table") throw new Error("no table");
-  return frame.rows.map((row) => row.status);
+  return frame.rows.map((row) => ({ status: row.status, detail: row.detail }));
 }
+
+const statusesOf = async (readIssues: TriageCreatorIssueReader) =>
+  (await systemRow(readIssues)).map((row) => row.status);
 
 describe("healthStatusSnapshotReader system row", () => {
   it("shows a system with healthy checks and an open major incident as down", async () => {
-    expect(await systemRowStatus(fakeRpc({ issueStatus: "down" }))).toEqual([
+    expect(await statusesOf(creatorReader({ issueStatus: "down" }))).toEqual([
       "unhealthy",
       "healthy",
     ]);
   });
 
   it("keeps a minor-incident-only or issue-free system healthy", async () => {
-    expect(await systemRowStatus(fakeRpc({ issueStatus: null }))).toEqual([
+    expect(await statusesOf(creatorReader({ issueStatus: null }))).toEqual([
       "healthy",
       "healthy",
     ]);
-    expect(await systemRowStatus(fakeRpc({ issueStatus: "absent" }))).toEqual([
+    expect(await statusesOf(creatorReader({ issueStatus: "absent" }))).toEqual([
       "healthy",
       "healthy",
     ]);
@@ -72,7 +91,35 @@ describe("healthStatusSnapshotReader system row", () => {
 
   it("falls back to the checks' health when triage fails", async () => {
     expect(
-      await systemRowStatus(fakeRpc({ issueStatus: "down", triageFails: true })),
+      await statusesOf(creatorReader({ issueStatus: "down", fails: true })),
     ).toEqual(["healthy", "healthy"]);
+  });
+
+  it("explains a verdict-driven status by the issue KIND only (the wall is anonymous)", async () => {
+    const [system] = await systemRow(creatorReader({ issueStatus: "down" }));
+    expect(system?.detail).toBe("Open incident");
+    expect(system?.detail).not.toContain("Checkout outage");
+  });
+});
+
+describe("healthStatusSnapshotReader is narrowed to the link creator", () => {
+  // The same system and the same incident: what differs is only whether the
+  // creator may read the incident source. `readIssues` is triage's per-principal
+  // gate (see triage-backend `creator-issues.test.ts`); the reader must use it,
+  // never the trusted service client, which sees every source.
+  it("creator WITH access to the incident source: the system is down", async () => {
+    expect(await statusesOf(creatorReader({ issueStatus: "down" }))).toEqual([
+      "unhealthy",
+      "healthy",
+    ]);
+  });
+
+  it("creator WITHOUT access: the incident is invisible, the system reads from its checks", async () => {
+    // Triage drops the ungranted source, so the creator's group list is empty.
+    const withoutAccess = creatorReader({ issueStatus: "absent" });
+    expect(await systemRow(withoutAccess)).toEqual([
+      { status: "healthy", detail: null },
+      { status: "healthy", detail: null },
+    ]);
   });
 });

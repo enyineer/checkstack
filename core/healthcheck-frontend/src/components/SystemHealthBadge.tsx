@@ -16,13 +16,20 @@ type Props = SlotContext<typeof SystemStateBadgesSlot>;
  * Uses the backend's getSystemHealthStatus endpoint which evaluates
  * health status based on configured state thresholds.
  *
+ * On the Systems list the row's resolved status (`resolvedStatus`, the one
+ * system status) decides the badge, so it never contradicts the Status column.
+ * Elsewhere the badge reports the checks only.
+ *
  * When rendered within SystemBadgeDataProvider, uses bulk-fetched data.
  * Otherwise, falls back to individual fetch.
  *
  * Realtime updates arrive via the SignalAutoInvalidator (auto-invalidates
  * `[["healthcheck"]]` queries when SYSTEM_STATUS_CHANGED fires).
  */
-export const SystemHealthBadge: React.FC<Props> = ({ system }) => {
+export const SystemHealthBadge: React.FC<Props> = ({
+  system,
+  resolvedStatus,
+}) => {
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const badgeData = useSystemBadgeDataOptional();
 
@@ -45,6 +52,7 @@ export const SystemHealthBadge: React.FC<Props> = ({ system }) => {
   const badge = resolveHealthBadge({
     status: health?.status,
     overrideReason: health?.override?.reason,
+    resolvedStatus,
   });
   if (!badge) return <></>;
 

@@ -8,7 +8,10 @@ import {
   type DashboardWallPayload,
   type Panel,
 } from "@checkstack/dashboards-common";
-import type { TriageWallCreator } from "@checkstack/triage-backend";
+import type {
+  TriageCreatorIssueReader,
+  TriageWallCreator,
+} from "@checkstack/triage-backend";
 import {
   createDashboardWallView,
   type DashboardWallViewDeps,
@@ -143,12 +146,21 @@ function harness(initial: Partial<Harness["state"]> = {}): Harness {
 
 const scope = { kind: "dashboard" as const, dashboardId: "dash" };
 
+const noIssues: TriageCreatorIssueReader = async () => [];
+
 async function readPayload(
   h: Harness,
   who: TriageWallCreator = creator,
+  readIssues: TriageCreatorIssueReader = noIssues,
 ): Promise<DashboardWallPayload> {
   const view = createDashboardWallView(h.deps);
-  const result = await view.read({ scope, creator: who, linkName: "TV", now: NOW });
+  const result = await view.read({
+    scope,
+    creator: who,
+    linkName: "TV",
+    now: NOW,
+    readIssues,
+  });
   if (result.state !== "ok") throw new Error(`expected ok, got ${result.state}`);
   return result.payload as unknown as DashboardWallPayload;
 }
@@ -216,6 +228,7 @@ describe("read as the creator", () => {
       creator,
       linkName: "TV",
       now: NOW,
+      readIssues: noIssues,
     });
     expect(result).toEqual({ state: "unavailable", revoke: true });
   });
@@ -227,6 +240,7 @@ describe("read as the creator", () => {
       creator,
       linkName: "TV",
       now: NOW,
+      readIssues: noIssues,
     });
     expect(result).toEqual({ state: "unavailable", revoke: true });
     expect(h.reads).toHaveLength(0);
@@ -239,8 +253,27 @@ describe("read as the creator", () => {
       creator,
       linkName: "TV",
       now: NOW,
+      readIssues: noIssues,
     });
     expect(result).toEqual({ state: "unavailable", revoke: false });
+  });
+
+  it("hands the reader the issue reader bound to the creator, not a service read", async () => {
+    const asked: string[][] = [];
+    const creatorReader: TriageCreatorIssueReader = async ({ systemIds }) => {
+      asked.push([...systemIds]);
+      return [];
+    };
+    const h = harness();
+    let received: unknown;
+    h.state.reader = async (args) => {
+      received = args.readIssues;
+      await args.readIssues({ systemIds: ["sys-1"] });
+      return { status: "ok", frames: [] };
+    };
+    await readPayload(h, creator, creatorReader);
+    expect(received).toBe(creatorReader);
+    expect(asked).toEqual([["sys-1"]]);
   });
 
   it("marks a query on a system the creator can no longer read as restricted, without reading it", async () => {
