@@ -1,4 +1,3 @@
-import { ZodSchema } from "zod";
 import { ClientDefinition, InferClient } from "@checkstack/common";
 
 /**

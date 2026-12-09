@@ -1,7 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createAuthRouter } from "./router";
 import { createNoopAuthCache, type AuthCache } from "./auth-cache";
-import { createMockRpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { call } from "@orpc/server";
 import { z } from "zod";
 import * as schema from "./schema";

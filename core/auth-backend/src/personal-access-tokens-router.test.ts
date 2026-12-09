@@ -8,11 +8,8 @@
  */
 import { beforeEach, describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
-import {
-  createMockRpcContext,
-  type AuthUser,
-  type SafeDatabase,
-} from "@checkstack/backend-api";
+import { type AuthUser, type SafeDatabase } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import {
   authAccess,
   pluginMetadata,

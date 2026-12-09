@@ -7,7 +7,8 @@ import {
   createMockLogger,
   type TestDb,
 } from "@checkstack/test-utils-backend";
-import { createMockRpcContext, type RpcContext } from "@checkstack/backend-api";
+import { type RpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { DEFAULT_LOG_STREAM_CONFIG } from "@checkstack/logstream-common";
 import type { EventCursor } from "@checkstack/logstream-common";
 import * as schema from "../schema";

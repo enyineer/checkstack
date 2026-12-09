@@ -19,11 +19,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import { call } from "@orpc/server";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import {
-  createMockRpcContext,
-  type RpcClient,
-  type SafeDatabase,
-} from "@checkstack/backend-api";
+import { type RpcClient, type SafeDatabase } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { createMockSignalService } from "@checkstack/test-utils-backend";
 import type {
   Automation,

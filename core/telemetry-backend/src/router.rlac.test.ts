@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext, type RpcContext } from "@checkstack/backend-api";
+import { type RpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import type { TelemetrySource } from "@checkstack/telemetry-common";
 import { createTelemetryRouter } from "./router";
 import type { TelemetryService } from "./service";

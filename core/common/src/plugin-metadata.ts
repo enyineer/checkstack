@@ -25,15 +25,6 @@ export const pluginIdSchema = z
   );
 
 /**
- * Validate a pluginId against {@link pluginIdSchema}, throwing on a bad id.
- * Use at trust boundaries where a pluginId first enters (plugin registration /
- * install) so a malformed id can never flow into a SQL identifier.
- */
-export function assertValidPluginId(pluginId: string): string {
-  return pluginIdSchema.parse(pluginId);
-}
-
-/**
  * Plugin metadata interface for backend plugins.
  *
  * Each backend plugin should export a `pluginMetadata` object from `plugin-metadata.ts`

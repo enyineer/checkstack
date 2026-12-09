@@ -395,15 +395,6 @@ export function buildAggregatedResultSchema<T extends AggregatedResultShape>(
   };
 }
 
-/**
- * Get field definitions from a schema.
- */
-export function getAggregatedFields(
-  schema: ZodTypeAny,
-): AggregatedResultShape | undefined {
-  return fieldRegistry.get(schema);
-}
-
 // =============================================================================
 // VERSIONED AGGREGATED
 // =============================================================================

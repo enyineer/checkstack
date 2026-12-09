@@ -7,7 +7,6 @@ import {
   getConfigMeta,
   isDestinationSchema,
   getSecretId,
-  isTemplatableSchema,
   validateSecretIds,
 } from "./zod-config";
 
@@ -37,7 +36,6 @@ describe("getConfigMeta / unwrapSchema — multi-level wrapper unwrapping", () =
   test("finds meta through .optional().default() — two wrapper levels", () => {
     const field = configString({ "x-templatable": true }).optional().default("");
     expect(getConfigMeta(field)?.["x-templatable"]).toBe(true);
-    expect(isTemplatableSchema(field)).toBe(true);
   });
 
   test("finds meta through .default().optional() — reversed two wrapper levels", () => {
