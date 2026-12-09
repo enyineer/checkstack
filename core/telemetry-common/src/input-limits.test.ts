@@ -1,9 +1,8 @@
 import { describe, expect, it } from "bun:test";
+import { MAX_RESOURCE_ID_CHARS, ResourceIdSchema } from "@checkstack/common";
 import {
   CreateTelemetrySourceSchema,
-  MAX_RESOURCE_ID_CHARS,
   MAX_SOURCE_INTERVAL_SECONDS,
-  ResourceIdSchema,
   SetSystemLinksSchema,
   StreamScopeInputSchema,
   TestExistingSourceSchema,

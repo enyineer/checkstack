@@ -1,4 +1,8 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import {
+  createClientDefinition,
+  proc,
+  ResourceIdSchema,
+} from "@checkstack/common";
 import { z } from "zod";
 import { projectCreatedSourceForModel } from "./ai-projections";
 import { telemetryAccess } from "./access";
@@ -14,9 +18,7 @@ import {
   TestExistingSourceSchema,
   TestSourceConfigResultSchema,
   BindableStreamSchema,
-  OwningTeamIdSchema,
-  ResourceIdSchema,
-  SourceIdSchema,
+  OwningTeamIdSchema,  SourceIdSchema,
   SourceTypeIdSchema,
 } from "./schemas";
 import { TelemetrySignalSchema } from "./signal-model";

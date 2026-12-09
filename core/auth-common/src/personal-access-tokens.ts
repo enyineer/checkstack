@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /**
  * Personal access tokens (PATs): a bearer credential that acts as the user
@@ -59,7 +60,7 @@ export const createPersonalAccessTokenOutputSchema = z.object({
 });
 
 export const revokePersonalAccessTokenInputSchema = z.object({
-  id: z.string().min(1),
+  id: ResourceIdSchema,
 });
 
 export const revokePersonalAccessTokenOutputSchema = z.object({

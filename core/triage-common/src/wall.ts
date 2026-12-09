@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { statusKindSchema } from "@checkstack/common";
+import { ResourceIdSchema, statusKindSchema } from "@checkstack/common";
 import { TriageScopeSchema } from "./schemas";
 
 // ─── Wall screen (04 K2) ─────────────────────────────────────────────────────
@@ -117,7 +117,7 @@ export type WallLinkView = z.infer<typeof WallLinkViewSchema>;
 export const WallLinkScopeSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("dashboard"),
-    dashboardId: z.string().min(1).max(128),
+    dashboardId: ResourceIdSchema,
   }),
   z.object({
     kind: z.literal("systems"),
@@ -220,7 +220,7 @@ export const CreateWallLinkOutputSchema = z.object({
 });
 
 export const RevokeWallLinkInputSchema = z.object({
-  id: z.string().min(1).max(200),
+  id: ResourceIdSchema,
 });
 export const RevokeWallLinkOutputSchema = z.object({ revoked: z.boolean() });
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 // =============================================================================
 // Integration Provider Schemas
@@ -115,7 +116,7 @@ export type CreateConnectionInput = z.infer<typeof CreateConnectionInputSchema>;
 
 /** Input for updating a provider connection */
 export const UpdateConnectionInputSchema = z.object({
-  id: z.string().min(1).max(200).describe("Id of the connection to update."),
+  id: ResourceIdSchema.describe("Id of the connection to update."),
   updates: z.object({
     name: z.string().min(1).max(100).optional().describe("New display name."),
     config: z

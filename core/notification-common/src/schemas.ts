@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { PaginationInput as CanonicalPaginationInput } from "@checkstack/common";
+import {
+  PaginationInput as CanonicalPaginationInput,
+  ResourceIdSchema,
+} from "@checkstack/common";
 
 // Notification importance levels
 export const ImportanceSchema = z.enum(["info", "warning", "critical"]);
@@ -49,7 +52,7 @@ export const NotificationSubjectSchema = z.object({
     message: "Subject kind must be namespaced as '<pluginId>.<localKind>'",
   }),
   /** Stable identifier for the subject within its kind. */
-  id: z.string().describe("Stable id of the subject within its kind."),
+  id: ResourceIdSchema.describe("Stable id of the subject within its kind."),
   /** Human-readable display name. */
   name: z.string().describe("Display name of the subject."),
   /** Optional deep link to the subject. Recipients without UI access (text channels) just show the name. */

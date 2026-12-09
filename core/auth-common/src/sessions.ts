@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /**
  * The two ways a Checkstack account can be signed in:
@@ -44,7 +45,7 @@ export const accountSessionListSchema = z.object({
 
 export const revokeSessionInputSchema = z.object({
   kind: accountSessionKindSchema,
-  id: z.string().min(1),
+  id: ResourceIdSchema,
 });
 
 export const revokeSessionOutputSchema = z.object({

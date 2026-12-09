@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { MAX_RESOURCE_ID_CHARS } from "@checkstack/telemetry-common";
+import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
 import {
   CreateLogStreamSchema,
   ListPatternsSchema,

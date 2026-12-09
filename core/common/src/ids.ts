@@ -95,10 +95,3 @@ export function findUnboundedIdFields({
   collectUnbounded({ node: json, path: "", out });
   return out;
 }
-
-/**
- * Alias of {@link ResourceIdSchema}: the canonical bounded id for procedure
- * inputs. Chain `.describe(...)` to say where the caller finds the id.
- */
-export const idSchema = ResourceIdSchema;
-export type Id = z.infer<typeof idSchema>;

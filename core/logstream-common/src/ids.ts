@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ResourceIdSchema } from "@checkstack/telemetry-common";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /** Id of a log stream, as returned by `logstream.listStreams`. */
 export const LogStreamIdSchema = ResourceIdSchema.describe(

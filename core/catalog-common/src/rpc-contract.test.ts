@@ -407,7 +407,7 @@ describe("environment fields follow the attach rule", () => {
 });
 
 describe("W6 input bounds: every id, list and free-text field is bounded", () => {
-  const longId = "x".repeat(201);
+  const longId = "x".repeat(256);
 
   test("ids reject empty and over-long values", () => {
     const schema = inputSchemaFor("listSystemLinks");

@@ -2,7 +2,7 @@ import {
   createClientDefinition,
   proc,
   lucideIconSchema,
-  idSchema,
+  ResourceIdSchema,
 } from "@checkstack/common";
 import { z } from "zod";
 import { authAccess } from "./access";
@@ -30,14 +30,14 @@ import {
 
 // Zod schemas for return types
 const UserDtoSchema = z.object({
-  id: idSchema,
+  id: ResourceIdSchema,
   email: z.string(),
   name: z.string(),
   roles: z.array(z.string()),
 });
 
 const RoleDtoSchema = z.object({
-  id: idSchema,
+  id: ResourceIdSchema,
   name: z.string(),
   description: z.string().optional().nullable(),
   accessRules: z.array(z.string()),
@@ -46,7 +46,7 @@ const RoleDtoSchema = z.object({
 });
 
 const AccessRuleDtoSchema = z.object({
-  id: idSchema,
+  id: ResourceIdSchema,
   description: z.string().optional(),
   /**
    * Whether an anonymous caller can actually USE this rule (a `public` procedure
@@ -58,7 +58,7 @@ const AccessRuleDtoSchema = z.object({
 });
 
 const StrategyDtoSchema = z.object({
-  id: idSchema,
+  id: ResourceIdSchema,
   displayName: z.string(),
   description: z.string().optional(),
   icon: lucideIconSchema.optional(),
@@ -70,7 +70,7 @@ const StrategyDtoSchema = z.object({
 });
 
 const EnabledStrategyDtoSchema = z.object({
-  id: idSchema,
+  id: ResourceIdSchema,
   displayName: z.string(),
   description: z.string().optional(),
   icon: lucideIconSchema.optional(),
@@ -113,14 +113,14 @@ const FindUserByEmailOutputSchema = z.object({ id: z.string() }).optional();
 const UpsertExternalUserInputSchema = z.object({
   email: z.string().email(),
   name: z.string(),
-  providerId: idSchema,
-  accountId: idSchema,
+  providerId: ResourceIdSchema,
+  accountId: ResourceIdSchema,
   password: z.string(),
   autoUpdateUser: z.boolean().optional(),
   /** Role IDs to assign based on current directory group membership */
   syncRoles: z.array(z.string()).optional(),
   /** All role IDs that are managed by directory mappings (used to remove roles when user leaves groups) */
-  managedRoleIds: z.array(idSchema).optional(),
+  managedRoleIds: z.array(ResourceIdSchema).optional(),
   /**
    * Whether a login whose email matches an EXISTING user that has no account
    * for this provider may be linked to that user. Strategies expose this as a
@@ -132,12 +132,12 @@ const UpsertExternalUserInputSchema = z.object({
 });
 
 const UpsertExternalUserOutputSchema = z.object({
-  userId: idSchema,
+  userId: ResourceIdSchema,
   created: z.boolean(),
 });
 
 const CreateSessionInputSchema = z.object({
-  userId: idSchema,
+  userId: ResourceIdSchema,
   ipAddress: z.string().optional().nullable(),
   userAgent: z.string().optional().nullable(),
 });
@@ -149,7 +149,7 @@ const CreateCredentialUserInputSchema = z.object({
 });
 
 const CreateCredentialUserOutputSchema = z.object({
-  userId: idSchema,
+  userId: ResourceIdSchema,
 });
 
 // Auth RPC Contract with full metadata
@@ -241,7 +241,7 @@ export const authContract = {
     access: [],
   }).output(
     z.object({
-      id: idSchema,
+      id: ResourceIdSchema,
       name: z.string(),
       email: z.string(),
       hasCredentialAccount: z.boolean(),
@@ -464,7 +464,7 @@ export const authContract = {
     .output(
       z.array(
         z.object({
-          id: idSchema,
+          id: ResourceIdSchema,
           name: z.string(),
           email: z.string(),
         }),
@@ -497,7 +497,7 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        resourceIds: z.array(idSchema)
+        resourceIds: z.array(ResourceIdSchema)
           .max(500)
           .describe("Ids of the resources."),
       }),
@@ -519,7 +519,7 @@ export const authContract = {
   })
     .input(
       z.object({
-        resourceType: idSchema,
+        resourceType: ResourceIdSchema,
         query: z.string().max(200).describe("Name fragment to search for."),
         limit: z
           .number()
@@ -532,7 +532,7 @@ export const authContract = {
     )
     .output(
       z.object({
-        results: z.array(z.object({ id: idSchema, name: z.string() })),
+        results: z.array(z.object({ id: ResourceIdSchema, name: z.string() })),
       }),
     ),
 
@@ -549,7 +549,7 @@ export const authContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        id: idSchema.describe("Id of the user to delete, from auth.getUsers."),
+        id: ResourceIdSchema.describe("Id of the user to delete, from auth.getUsers."),
       }),
     )
     .output(z.void()),
@@ -579,7 +579,7 @@ export const authContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        userId: idSchema
+        userId: ResourceIdSchema
           .describe("Id of the user, from auth.getUsers."),
         roles: z
           .array(z.string().min(1).max(200))
@@ -603,7 +603,7 @@ export const authContract = {
     userType: "user",
     access: [authAccess.users.manage],
   })
-    .input(z.object({ userId: z.string().min(1) }))
+    .input(z.object({ userId: ResourceIdSchema }))
     .output(accountSessionListSchema),
 
   /** Admin: revoke one browser session or OAuth client of any user. */
@@ -616,7 +616,7 @@ export const authContract = {
     userType: "user",
     access: [authAccess.users.manage],
   })
-    .input(revokeSessionInputSchema.extend({ userId: z.string().min(1) }))
+    .input(revokeSessionInputSchema.extend({ userId: ResourceIdSchema }))
     .output(revokeSessionOutputSchema),
 
   /** Admin: sign a user out everywhere (all browser sessions, optionally all OAuth clients). */
@@ -629,7 +629,7 @@ export const authContract = {
     userType: "user",
     access: [authAccess.users.manage],
   })
-    .input(revokeAllSessionsOptionsSchema.extend({ userId: z.string().min(1) }))
+    .input(revokeAllSessionsOptionsSchema.extend({ userId: ResourceIdSchema }))
     .output(revokeAllSessionsOutputSchema),
 
   // ==========================================================================
@@ -693,7 +693,7 @@ export const authContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: idSchema.describe("Id of the role, from auth.getRoles."),
+        id: ResourceIdSchema.describe("Id of the role, from auth.getRoles."),
         name: z.string().min(1).max(100).optional().describe("New role name."),
         description: z.string().max(500).optional().describe("New description."),
         accessRules: z
@@ -717,7 +717,7 @@ export const authContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        id: idSchema.describe("Id of the role to delete, from auth.getRoles."),
+        id: ResourceIdSchema.describe("Id of the role to delete, from auth.getRoles."),
       }),
     )
     .output(z.void()),
@@ -750,7 +750,7 @@ export const authContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: idSchema.describe("Strategy id, from auth.getStrategies."),
+        id: ResourceIdSchema.describe("Strategy id, from auth.getStrategies."),
         enabled: z.boolean().describe("Whether users can sign in with the strategy."),
         config: z
           .record(z.string(), z.unknown())
@@ -853,7 +853,7 @@ export const authContract = {
     access: [authAccess.strategies],
   })
     .route({ method: "DELETE" })
-    .input(z.object({ clientId: z.string().min(1) }))
+    .input(z.object({ clientId: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),
 
   /**
@@ -923,7 +923,7 @@ export const authContract = {
   })
     .input(CreateSessionInputSchema)
     .output(
-      z.object({ sessionId: idSchema, setCookies: z.array(z.string()) }),
+      z.object({ sessionId: ResourceIdSchema, setCookies: z.array(z.string()) }),
     ),
 
   getUserById: proc({
@@ -942,11 +942,11 @@ export const authContract = {
       "notification",
     ],
   })
-    .input(z.object({ userId: idSchema.describe("User id, from auth.searchUsers.") }))
+    .input(z.object({ userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
     .output(
       z
         .object({
-          id: idSchema,
+          id: ResourceIdSchema,
           email: z.string(),
           name: z.string().nullable(),
         })
@@ -960,8 +960,8 @@ export const authContract = {
   })
     .input(
       z.object({
-        userIds: z.array(idSchema),
-        accessRule: idSchema,
+        userIds: z.array(ResourceIdSchema),
+        accessRule: ResourceIdSchema,
       }),
     )
     .output(z.array(z.string())),
@@ -982,11 +982,11 @@ export const authContract = {
   }).output(
     z.array(
       z.object({
-        id: idSchema,
+        id: ResourceIdSchema,
         name: z.string(),
         description: z.string().optional().nullable(),
         roles: z.array(z.string()),
-        createdById: idSchema,
+        createdById: ResourceIdSchema,
         createdAt: z.coerce.date(),
         lastUsedAt: z.coerce.date().optional().nullable(),
       }),
@@ -1013,11 +1013,11 @@ export const authContract = {
     .output(
       z.object({
         application: z.object({
-          id: idSchema,
+          id: ResourceIdSchema,
           name: z.string(),
           description: z.string().optional().nullable(),
           roles: z.array(z.string()),
-          createdById: idSchema,
+          createdById: ResourceIdSchema,
           createdAt: z.coerce.date(),
         }),
         secret: z.string(),
@@ -1037,7 +1037,7 @@ export const authContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: idSchema.describe("Application id, from auth.getApplications."),
+        id: ResourceIdSchema.describe("Application id, from auth.getApplications."),
         name: z.string().min(1).max(100).optional().describe("New name."),
         description: z.string().max(500).optional().nullable().describe("New description; null clears it."),
         roles: z
@@ -1062,7 +1062,7 @@ export const authContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        id: idSchema.describe("Id of the application to delete, from auth.getApplications."),
+        id: ResourceIdSchema.describe("Id of the application to delete, from auth.getApplications."),
       }),
     )
     .output(z.void()),
@@ -1078,7 +1078,7 @@ export const authContract = {
   })
     .input(
       z.object({
-        id: idSchema.describe("Id of the application whose secret is regenerated."),
+        id: ResourceIdSchema.describe("Id of the application whose secret is regenerated."),
       }),
     )
     .output(z.object({ secret: z.string() })),
@@ -1094,15 +1094,15 @@ export const authContract = {
     userType: "service",
     access: [],
   })
-    .input(z.object({ userId: idSchema.describe("User id, from auth.searchUsers.") }))
+    .input(z.object({ userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
     .output(
       z
         .object({
-          id: idSchema,
+          id: ResourceIdSchema,
           name: z.string(),
           roles: z.array(z.string()),
           accessRules: z.array(z.string()),
-          teamIds: z.array(idSchema),
+          teamIds: z.array(ResourceIdSchema),
         })
         .nullable(),
     ),
@@ -1119,15 +1119,15 @@ export const authContract = {
     userType: "service",
     access: [],
   })
-    .input(z.object({ applicationId: idSchema }))
+    .input(z.object({ applicationId: ResourceIdSchema }))
     .output(
       z
         .object({
-          id: idSchema,
+          id: ResourceIdSchema,
           name: z.string(),
           roles: z.array(z.string()),
           accessRules: z.array(z.string()),
-          teamIds: z.array(idSchema),
+          teamIds: z.array(ResourceIdSchema),
         })
         .nullable(),
     ),
@@ -1164,7 +1164,7 @@ export const authContract = {
     .output(
       z.array(
         z.object({
-          id: idSchema,
+          id: ResourceIdSchema,
           name: z.string(),
           description: z.string().nullable().optional(),
           // The app's resolved effective access rules, present only when
@@ -1199,7 +1199,7 @@ export const authContract = {
   }).output(
     z.array(
       z.object({
-        id: idSchema,
+        id: ResourceIdSchema,
         name: z.string(),
         description: z.string().optional().nullable(),
         memberCount: z.number(),
@@ -1224,18 +1224,18 @@ export const authContract = {
         "existence leak).",
     },
   })
-    .input(z.object({ teamId: idSchema.describe("Team id, from auth.getTeams.") }))
+    .input(z.object({ teamId: ResourceIdSchema.describe("Team id, from auth.getTeams.") }))
     .output(
       z
         .object({
-          id: idSchema,
+          id: ResourceIdSchema,
           name: z.string(),
           description: z.string().optional().nullable(),
           members: z.array(
-            z.object({ id: idSchema, name: z.string(), email: z.string() }),
+            z.object({ id: ResourceIdSchema, name: z.string(), email: z.string() }),
           ),
           managers: z.array(
-            z.object({ id: idSchema, name: z.string(), email: z.string() }),
+            z.object({ id: ResourceIdSchema, name: z.string(), email: z.string() }),
           ),
         })
         .optional(),
@@ -1277,7 +1277,7 @@ export const authContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: idSchema.describe("Team id, from auth.getTeams."),
+        id: ResourceIdSchema.describe("Team id, from auth.getTeams."),
         name: z.string().min(1).max(100).optional().describe("New team name."),
         description: z.string().max(500).optional().nullable().describe("New description; null clears it."),
       }),
@@ -1297,7 +1297,7 @@ export const authContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        id: idSchema.describe("Id of the team to delete, from auth.getTeams."),
+        id: ResourceIdSchema.describe("Id of the team to delete, from auth.getTeams."),
       }),
     )
     .output(z.void()),
@@ -1324,8 +1324,8 @@ export const authContract = {
         "in `teamId`. Enforced by `assertTeamManagementAccess`.",
     },
   })
-    .input(z.object({ teamId: idSchema
-          .describe("Team id, from auth.getTeams."), userId: idSchema.describe("User id, from auth.searchUsers.") }))
+    .input(z.object({ teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."), userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
     .output(z.void()),
 
   removeUserFromTeam: proc({
@@ -1344,8 +1344,8 @@ export const authContract = {
     },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ teamId: idSchema
-          .describe("Team id, from auth.getTeams."), userId: idSchema.describe("User id, from auth.searchUsers.") }))
+    .input(z.object({ teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."), userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
     .output(z.void()),
 
   addTeamManager: proc({
@@ -1363,8 +1363,8 @@ export const authContract = {
         "in `teamId`. Enforced by `assertTeamManagementAccess`.",
     },
   })
-    .input(z.object({ teamId: idSchema
-          .describe("Team id, from auth.getTeams."), userId: idSchema.describe("User id, from auth.searchUsers.") }))
+    .input(z.object({ teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."), userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
     .output(z.void()),
 
   removeTeamManager: proc({
@@ -1383,8 +1383,8 @@ export const authContract = {
     },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ teamId: idSchema
-          .describe("Team id, from auth.getTeams."), userId: idSchema.describe("User id, from auth.searchUsers.") }))
+    .input(z.object({ teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."), userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
     .output(z.void()),
 
   // --- Generic relation-tuple API (Target B) ---------------------------------
@@ -1417,12 +1417,12 @@ export const authContract = {
           .string()
           .min(1)
           .max(200)
-          .describe("Resource type, from auth.getResourceKinds."), objectId: idSchema }))
+          .describe("Resource type, from auth.getResourceKinds."), objectId: ResourceIdSchema }))
     .output(
       z.object({
         teams: z.array(
           z.object({
-            teamId: idSchema
+            teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
             teamName: z.string(),
             relation: z.enum(["viewer", "editor", "owner"]),
@@ -1459,7 +1459,7 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        objectIds: z.array(idSchema)
+        objectIds: z.array(ResourceIdSchema)
           .max(500)
           .describe("Ids of the resources."),
       }),
@@ -1468,11 +1468,11 @@ export const authContract = {
       z.object({
         objects: z.array(
           z.object({
-            objectId: idSchema
+            objectId: ResourceIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
             teams: z.array(
               z.object({
-                teamId: idSchema
+                teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
                 teamName: z.string(),
                 relation: z.enum(["viewer", "editor", "owner"]),
@@ -1516,9 +1516,9 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        objectId: idSchema
+        objectId: ResourceIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
-        teamId: idSchema
+        teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
         relation: z
           .enum(["viewer", "editor"])
@@ -1554,9 +1554,9 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        objectId: idSchema
+        objectId: ResourceIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
-        teamId: idSchema
+        teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
       }),
     )
@@ -1588,7 +1588,7 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        objectId: idSchema
+        objectId: ResourceIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
         isPublic: z
           .boolean()
@@ -1615,7 +1615,7 @@ export const authContract = {
           .string()
           .min(1)
           .max(200)
-          .describe("Resource type, from auth.getResourceKinds."), objectId: idSchema }))
+          .describe("Resource type, from auth.getResourceKinds."), objectId: ResourceIdSchema }))
     .output(z.object({ allowed: z.boolean() })),
 
   // The teams the CALLER belongs to. No access rule: a caller may always read
@@ -1630,7 +1630,7 @@ export const authContract = {
     access: [],
   }).output(
     z.object({
-      teams: z.array(z.object({ id: idSchema, name: z.string() })),
+      teams: z.array(z.object({ id: ResourceIdSchema, name: z.string() })),
     }),
   ),
 
@@ -1652,7 +1652,7 @@ export const authContract = {
         "the team in `teamId`; otherwise forbidden.",
     },
   })
-    .input(z.object({ teamId: idSchema.describe("Team id, from auth.getTeams.") }))
+    .input(z.object({ teamId: ResourceIdSchema.describe("Team id, from auth.getTeams.") }))
     .output(
       z.object({
         grants: z.array(
@@ -1662,7 +1662,7 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-            objectId: idSchema
+            objectId: ResourceIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
             relation: z.enum(["viewer", "editor", "owner"]),
           }),
@@ -1685,9 +1685,9 @@ export const authContract = {
     z.object({
       kinds: z.array(
         z.object({
-          resourceType: idSchema,
+          resourceType: ResourceIdSchema,
           label: z.string(),
-          pluginId: idSchema,
+          pluginId: ResourceIdSchema,
           createCapable: z.boolean(),
         }),
       ),
@@ -1715,12 +1715,12 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        resourceIds: z.array(idSchema)
+        resourceIds: z.array(ResourceIdSchema)
           .max(500)
           .describe("Ids of the resources."),
       }),
     )
-    .output(z.object({ teamIds: z.array(idSchema) })),
+    .output(z.object({ teamIds: z.array(ResourceIdSchema) })),
 
   // --- Create-capability grants: which teams may CREATE a resource type ---
   // Distinct from membership: an admin grants a team the authority to create
@@ -1747,7 +1747,7 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        teamId: idSchema
+        teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
         allowed: z.boolean().describe("true grants the create capability, false revokes it."),
       }),
@@ -1771,7 +1771,7 @@ export const authContract = {
         "the team in `teamId`; otherwise forbidden.",
     },
   })
-    .input(z.object({ teamId: idSchema.describe("Team id, from auth.getTeams.") }))
+    .input(z.object({ teamId: ResourceIdSchema.describe("Team id, from auth.getTeams.") }))
     .output(z.object({ resourceTypes: z.array(z.string()) })),
 
   // Can the CURRENT caller create an object of `objectType` via a TEAM grant?
@@ -1865,13 +1865,13 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        resourceIds: z.array(idSchema)
+        resourceIds: z.array(ResourceIdSchema)
           .max(500)
           .describe("Ids of the resources."),
         action: z.enum(["read", "manage"]).describe("Access level to check."),
       }),
     )
-    .output(z.object({ accessibleIds: z.array(idSchema) })),
+    .output(z.object({ accessibleIds: z.array(ResourceIdSchema) })),
 
   // ==========================================================================
   // S2S ENDPOINTS FOR TEAM ACCESS (userType: "service")
@@ -1884,14 +1884,14 @@ export const authContract = {
   })
     .input(
       z.object({
-        userId: idSchema,
+        userId: ResourceIdSchema,
         userType: z.enum(["user", "application"]),
         objectType: z
           .string()
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        objectId: idSchema
+        objectId: ResourceIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
         action: z.enum(["read", "manage"]),
         hasGlobalAccess: z.boolean(),
@@ -1906,14 +1906,14 @@ export const authContract = {
   })
     .input(
       z.object({
-        userId: idSchema,
+        userId: ResourceIdSchema,
         userType: z.enum(["user", "application"]),
         objectType: z
           .string()
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        objectIds: z.array(idSchema)
+        objectIds: z.array(ResourceIdSchema)
           .max(500)
           .describe("Ids of the resources."),
         action: z.enum(["read", "manage"]),
@@ -1939,11 +1939,11 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        teamIds: z.array(idSchema).max(500),
+        teamIds: z.array(ResourceIdSchema).max(500),
         relations: z.array(z.enum(["viewer", "editor", "owner"])).min(1),
       }),
     )
-    .output(z.object({ objectIds: z.array(idSchema) })),
+    .output(z.object({ objectIds: z.array(ResourceIdSchema) })),
 
   // The OWNING team (relation `owner`) of each of `objectIds`, with the team's
   // display name. Objects without an owner are omitted. Backs owner labels on
@@ -1960,16 +1960,16 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        objectIds: z.array(idSchema).max(2000),
+        objectIds: z.array(ResourceIdSchema).max(2000),
       }),
     )
     .output(
       z.object({
         owners: z.array(
           z.object({
-            objectId: idSchema
+            objectId: ResourceIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
-            teamId: idSchema
+            teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
             teamName: z.string(),
           }),
@@ -1987,7 +1987,7 @@ export const authContract = {
     userType: "service",
     access: [],
   })
-    .input(z.object({ objectType: idSchema }))
+    .input(z.object({ objectType: ResourceIdSchema }))
     .output(z.array(z.string())),
 
   // Delete every tuple for an object (called when a resource is deleted, to
@@ -2002,7 +2002,7 @@ export const authContract = {
           .string()
           .min(1)
           .max(200)
-          .describe("Resource type, from auth.getResourceKinds."), objectId: idSchema }))
+          .describe("Resource type, from auth.getResourceKinds."), objectId: ResourceIdSchema }))
     .output(z.void()),
 
   // Does the caller hold ANY team grant of the given level on a concrete object
@@ -2015,7 +2015,7 @@ export const authContract = {
   })
     .input(
       z.object({
-        userId: idSchema,
+        userId: ResourceIdSchema,
         userType: z.enum(["user", "application"]),
         objectType: z
           .string()
@@ -2049,14 +2049,14 @@ export const authContract = {
   })
     .input(
       z.object({
-        userId: idSchema,
+        userId: ResourceIdSchema,
         userType: z.enum(["user", "application"]),
         objectType: z
           .string()
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        requestedTeamId: idSchema.optional(),
+        requestedTeamId: ResourceIdSchema.optional(),
         hasGlobalManage: z.boolean(),
         // When the caller was already authorized to create by another gate
         // (e.g. manage on a parent object), skip the per-type creator
@@ -2066,7 +2066,7 @@ export const authContract = {
     )
     .output(
       z.object({
-        ownerTeamId: idSchema.nullable(),
+        ownerTeamId: ResourceIdSchema.nullable(),
         // Whether the new object should default to private. True when a team
         // member (without global manage) creates for their team; false for
         // admin/global creates (which stay globally readable).
@@ -2085,7 +2085,7 @@ export const authContract = {
   })
     .input(
       z.object({
-        userId: idSchema,
+        userId: ResourceIdSchema,
         userType: z.enum(["user", "application"]),
         objectType: z
           .string()
@@ -2111,9 +2111,9 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        objectId: idSchema
+        objectId: ResourceIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
-        teamId: idSchema
+        teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
         isPrivate: z.boolean().optional(),
       }),
@@ -2175,7 +2175,7 @@ export const authContract = {
   })
     .input(
       z.object({
-        id: idSchema,
+        id: ResourceIdSchema,
         expiresAt: z.coerce.date(),
       }),
     )

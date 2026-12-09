@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ResourceIdSchema } from "@checkstack/telemetry-common";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /** Max characters of a W3C trace id (32 hex) plus slack for foreign formats. */
 export const MAX_TRACE_ID_CHARS = 128;

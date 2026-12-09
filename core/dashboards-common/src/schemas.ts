@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RefreshIntervalSchema, TimeRangeSchema } from "@checkstack/common";
+import { RefreshIntervalSchema, ResourceIdSchema, TimeRangeSchema } from "@checkstack/common";
 
 // =============================================================================
 // LIMITS
@@ -36,7 +36,7 @@ export type GridPos = z.infer<typeof GridPosSchema>;
 export const PanelQuerySchema = z.object({
   /** Stable id within the panel (A, B, C, ... by convention). */
   refId: z.string().trim().min(1).max(16),
-  dataSourceId: z.string().trim().min(1).max(128),
+  dataSourceId: ResourceIdSchema,
   query: z.record(z.string(), z.unknown()).default({}),
   /** Optional legend/series name override for this query's series. */
   legend: z.string().trim().max(200).optional(),
@@ -47,7 +47,7 @@ export const PanelQuerySchema = z.object({
    * (it defaults to the dashboard's system); required in practice on a global
    * dashboard, which has no system of its own.
    */
-  systemId: z.string().trim().min(1).max(128).optional(),
+  systemId: ResourceIdSchema.optional(),
 });
 export type PanelQuery = z.infer<typeof PanelQuerySchema>;
 
@@ -104,7 +104,7 @@ export const PanelListSchema = z
 export const DashboardVisibilitySchema = z.enum(["team", "authenticated", "roles", "public"]);
 export type DashboardVisibility = z.infer<typeof DashboardVisibilitySchema>;
 
-const VisibleRoleIdsSchema = z.array(z.string().trim().min(1).max(128)).max(50);
+const VisibleRoleIdsSchema = z.array(ResourceIdSchema).max(50);
 
 export const DashboardSummarySchema = z.object({
   id: z.string(),
@@ -175,7 +175,7 @@ export const CreateDashboardInputSchema = z.object({
 export type CreateDashboardInput = z.infer<typeof CreateDashboardInputSchema>;
 
 export const UpdateDashboardInputSchema = z.object({
-  id: z.string().min(1).max(200).describe("Id of the dashboard to change."),
+  id: ResourceIdSchema.describe("Id of the dashboard to change."),
   title: TitleSchema.optional().describe("New dashboard title"),
   description: DescriptionSchema.nullable()
     .optional()

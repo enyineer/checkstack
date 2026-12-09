@@ -1,6 +1,6 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
-const IdSchema = z.string().min(1).max(200);
 const LabelSchema = z.string().max(500);
 
 // =============================================================================
@@ -118,13 +118,13 @@ export type DependencyWarning = z.infer<typeof DependencyWarningSchema>;
  * check-only cell omits `environmentId`, and a cell can pin both.
  */
 export const CreateHealthCheckRuleInputSchema = z.object({
-  healthCheckId: IdSchema.nullable()
+  healthCheckId: ResourceIdSchema.nullable()
     .optional()
     .default(null)
     .describe(
       "Health check (configuration) id of the target to watch, or null for any check.",
     ),
-  environmentId: IdSchema.nullable()
+  environmentId: ResourceIdSchema.nullable()
     .optional()
     .default(null)
     .describe(
@@ -140,10 +140,10 @@ export const CreateHealthCheckRuleInputSchema = z.object({
  */
 export const CreateDependencyInputSchema = z
   .object({
-    sourceSystemId: IdSchema.describe(
+    sourceSystemId: ResourceIdSchema.describe(
       "Id of the system that depends on the target (the downstream system).",
     ),
-    targetSystemId: IdSchema.describe(
+    targetSystemId: ResourceIdSchema.describe(
       "Id of the system that is depended on (the upstream system).",
     ),
     impactType: ImpactTypeSchema.describe(
@@ -176,8 +176,8 @@ export type CreateDependencyInput = z.infer<typeof CreateDependencyInputSchema>;
  * Input for updating an existing dependency.
  */
 export const UpdateDependencyInputSchema = z.object({
-  id: IdSchema.describe("Id of the dependency to change."),
-  systemId: IdSchema.describe(
+  id: ResourceIdSchema.describe("Id of the dependency to change."),
+  systemId: ResourceIdSchema.describe(
     "Id of the dependency's source system (the one that depends on the target).",
   ),
   impactType: ImpactTypeSchema.optional().describe("New impact type."),
@@ -201,7 +201,7 @@ export type UpdateDependencyInput = z.infer<typeof UpdateDependencyInputSchema>;
  * Persisted node position for the dependency map canvas.
  */
 export const NodePositionSchema = z.object({
-  systemId: IdSchema,
+  systemId: ResourceIdSchema,
   x: z.number().finite(),
   y: z.number().finite(),
 });

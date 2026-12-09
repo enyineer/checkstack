@@ -5,7 +5,7 @@ import {
   createClientDefinition,
   PaginatedResult,
   proc,
-  idSchema,
+  ResourceIdSchema,
 } from "@checkstack/common";
 import {
   NotificationSchema,
@@ -51,18 +51,18 @@ const SubscriptionDisplaySchema = z.object({
 });
 
 const SubscriptionSpecRecordSchema = z.object({
-  specId: idSchema,
+  specId: ResourceIdSchema,
   ownerPlugin: z.string(),
-  localId: idSchema,
-  targetTypeId: idSchema,
+  localId: ResourceIdSchema,
+  targetTypeId: ResourceIdSchema,
   display: SubscriptionDisplaySchema,
 });
 
 const NotificationTargetRecordSchema = z.object({
-  targetTypeId: idSchema,
+  targetTypeId: ResourceIdSchema,
   ownerPlugin: z.string(),
   resourceKind: z.string(),
-  parentTargetTypeId: idSchema.optional(),
+  parentTargetTypeId: ResourceIdSchema.optional(),
   legacyGroupIdTemplate: z
     .string()
     .optional()
@@ -203,7 +203,7 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        groupId: idSchema
+        groupId: ResourceIdSchema
           .describe("Id of the notification group, from notification.getGroups."),
       }),
     )
@@ -222,7 +222,7 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        groupId: idSchema
+        groupId: ResourceIdSchema
           .describe("Id of the notification group, from notification.getGroups."),
       }),
     )
@@ -249,7 +249,7 @@ export const notificationContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        groupIds: z.array(idSchema)
+        groupIds: z.array(ResourceIdSchema)
           .max(500)
           .describe("Group ids to check."),
       }),
@@ -371,7 +371,7 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        targetTypeId: idSchema,
+        targetTypeId: ResourceIdSchema,
         resource: NotificationResourceSchema,
       }),
     )
@@ -388,7 +388,7 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        targetTypeId: idSchema,
+        targetTypeId: ResourceIdSchema,
         resources: z.array(NotificationResourceSchema),
       }),
     )
@@ -406,8 +406,8 @@ export const notificationContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        targetTypeId: idSchema,
-        resourceKey: idSchema,
+        targetTypeId: ResourceIdSchema,
+        resourceKey: ResourceIdSchema,
       }),
     )
     .output(z.object({ removedGroups: z.number() })),
@@ -427,12 +427,12 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        childTargetTypeId: idSchema,
-        childResourceKey: idSchema,
+        childTargetTypeId: ResourceIdSchema,
+        childResourceKey: ResourceIdSchema,
         parents: z.array(
           z.object({
-            parentTargetTypeId: idSchema,
-            parentResourceKey: idSchema,
+            parentTargetTypeId: ResourceIdSchema,
+            parentResourceKey: ResourceIdSchema,
           }),
         ),
       }),
@@ -462,7 +462,7 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        targetTypeId: idSchema
+        targetTypeId: ResourceIdSchema
           .describe("Target type id, from notification.listNotificationTargets."),
       }),
     )
@@ -524,7 +524,7 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        targetTypeId: idSchema.describe("Target type id."),
+        targetTypeId: ResourceIdSchema.describe("Target type id."),
         resourceKey: z.string().min(1).max(200).describe("Key of the resource."),
       }),
     )
@@ -555,14 +555,14 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        specId: idSchema
+        specId: ResourceIdSchema
           .describe("Subscription spec id, from notification.listSubscriptionSpecs."),
         resourceKeys: z
           .array(z.string().min(1).max(200))
           .min(1)
           .max(100)
           .describe("Keys of the resources the notification is about."),
-        excludeUserIds: z.array(idSchema)
+        excludeUserIds: z.array(ResourceIdSchema)
           .max(1000)
           .optional()
           .describe("Users who must not receive the notification."),
@@ -578,7 +578,7 @@ export const notificationContract = {
         action: NotificationActionInput,
         collapseKey: NotificationCollapseKeyInput,
         subjects: NotificationSubjectsInput,
-        originEnvironmentId: idSchema
+        originEnvironmentId: ResourceIdSchema
           .optional()
           .describe(
             "Catalog environment id this notification originated in, when the " +
@@ -631,7 +631,7 @@ export const notificationContract = {
           .describe("Number of email strategies that delivered successfully"),
         results: z.array(
           z.object({
-            strategyId: idSchema,
+            strategyId: ResourceIdSchema,
             success: z.boolean(),
             error: z.string().optional(),
           }),
@@ -655,7 +655,7 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        userId: idSchema.describe("User to notify"),
+        userId: ResourceIdSchema.describe("User to notify"),
         notification: z.object({
           title: z.string().min(1).max(300).describe("Notification title."),
           body: z
@@ -677,7 +677,7 @@ export const notificationContract = {
           .describe("Number of strategies that delivered successfully"),
         results: z.array(
           z.object({
-            strategyId: idSchema,
+            strategyId: ResourceIdSchema,
             success: z.boolean(),
             error: z.string().optional(),
           })
@@ -702,11 +702,11 @@ export const notificationContract = {
   }).output(
     z.array(
       z.object({
-        qualifiedId: idSchema,
+        qualifiedId: ResourceIdSchema,
         displayName: z.string(),
         description: z.string().optional(),
         icon: z.string().optional(),
-        ownerPluginId: idSchema,
+        ownerPluginId: ResourceIdSchema,
         contactResolution: z.object({
           type: z.enum([
             "auth-email",
@@ -745,7 +745,7 @@ export const notificationContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        strategyId: idSchema
+        strategyId: ResourceIdSchema
           .describe("Qualified strategy id, from notification.getDeliveryStrategies."),
         enabled: z.boolean().describe("Whether the strategy is active."),
         config: z
@@ -777,7 +777,7 @@ export const notificationContract = {
   }).output(
     z.array(
       z.object({
-        strategyId: idSchema,
+        strategyId: ResourceIdSchema,
         displayName: z.string(),
         description: z.string().optional(),
         icon: z.string().optional(),
@@ -812,7 +812,7 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        strategyId: idSchema
+        strategyId: ResourceIdSchema
           .describe("Delivery strategy id, from notification.getUserDeliveryChannels."),
         enabled: z.boolean().describe("Whether the channel is active for the user."),
         userConfig: z
@@ -835,7 +835,7 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        strategyId: idSchema.describe("Delivery strategy id."),
+        strategyId: ResourceIdSchema.describe("Delivery strategy id."),
         returnUrl: z.string().max(2000).optional().describe("Where to return after linking."),
       })
     )
@@ -854,7 +854,7 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        strategyId: idSchema.describe("Delivery strategy id."),
+        strategyId: ResourceIdSchema.describe("Delivery strategy id."),
       }),
     )
     .output(z.void()),
@@ -872,7 +872,7 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        strategyId: idSchema.describe("Delivery strategy id."),
+        strategyId: ResourceIdSchema.describe("Delivery strategy id."),
       }),
     )
     .output(

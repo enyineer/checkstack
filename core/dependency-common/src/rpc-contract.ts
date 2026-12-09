@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { dependencyAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -10,7 +10,6 @@ import {
   NodePositionSchema,
 } from "./schemas";
 
-const SystemIdSchema = z.string().min(1).max(200);
 
 export const dependencyContract = {
   // ==========================================================================
@@ -35,7 +34,7 @@ export const dependencyContract = {
   })
     .input(
       z.object({
-        systemId: SystemIdSchema.describe("Id of the system."),
+        systemId: ResourceIdSchema.describe("Id of the system."),
         direction: z
           .enum(["upstream", "downstream", "both"])
           .optional()
@@ -87,7 +86,7 @@ export const dependencyContract = {
     .input(
       z.object({
         systemIds: z
-          .array(SystemIdSchema)
+          .array(ResourceIdSchema)
           .max(500)
           .describe("Ids of the systems to evaluate."),
       }),
@@ -110,7 +109,7 @@ export const dependencyContract = {
     access: [dependencyAccess.dependency.read],
     instanceAccess: { idParam: "systemId" },
   })
-    .input(z.object({ systemId: SystemIdSchema.describe("Id of the system.") }))
+    .input(z.object({ systemId: ResourceIdSchema.describe("Id of the system.") }))
     .output(DependencyWarningSchema.nullable()),
 
   // ==========================================================================
@@ -200,8 +199,8 @@ export const dependencyContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        id: SystemIdSchema.describe("Id of the dependency to delete."),
-        systemId: SystemIdSchema.describe(
+        id: ResourceIdSchema.describe("Id of the dependency to delete."),
+        systemId: ResourceIdSchema.describe(
           "Id of the dependency's source system (the one that depends on the target).",
         ),
       }),

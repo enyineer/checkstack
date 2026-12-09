@@ -3,7 +3,7 @@ import {
   createClientDefinition,
   proc,
   pluginSourceSchema,
-  idSchema,
+  ResourceIdSchema,
 } from "@checkstack/common";
 import { pluginManagerAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
@@ -93,7 +93,7 @@ export const pluginManagerContract = {
     .output(
       z.object({
         success: z.boolean(),
-        bundleId: idSchema.nullable(),
+        bundleId: ResourceIdSchema.nullable(),
         installedPackages: z.array(z.string()),
       }),
     ),

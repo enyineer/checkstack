@@ -23,7 +23,7 @@
  */
 
 import { z } from "zod";
-import { ResourceIdSchema } from "./schemas";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /** Max systems one stream may link (defensive cap; UI is a picker). */
 export const MAX_SYSTEM_LINKS_PER_STREAM = 200;

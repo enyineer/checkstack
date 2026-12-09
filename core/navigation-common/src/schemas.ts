@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /** How many recently visited items are kept per user (oldest pruned first). */
 export const RECENT_LIMIT = 20;
@@ -18,13 +19,13 @@ const ResourceNavTargetSchema = z.object({
   kind: z.literal("resource"),
   /** Qualified resource type, e.g. `catalog.system`. */
   resourceType: z.string().min(1).max(200),
-  resourceId: z.string().min(1).max(200),
+  resourceId: ResourceIdSchema,
 });
 
 const PageNavTargetSchema = z.object({
   kind: z.literal("page"),
   /** The route id of the page, e.g. `catalog.config`. */
-  routeId: z.string().min(1).max(200),
+  routeId: ResourceIdSchema,
   /** Route path params, e.g. `{ systemId: "..." }`. */
   params: z.record(z.string(), z.string()).optional(),
   /** The page's query string (with or without the leading `?`). */

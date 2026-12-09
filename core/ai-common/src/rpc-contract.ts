@@ -1,6 +1,8 @@
 import { z } from "zod";
-import { createClientDefinition, proc,
-  idSchema,
+import {
+  createClientDefinition,
+  proc,
+  ResourceIdSchema,
 } from "@checkstack/common";
 import { aiAccess } from "./access";
 import { AiPermissionModeSchema } from "./permission";
@@ -34,7 +36,7 @@ export const AiProposalSchema = z.object({
   token: z.string(),
   summary: z.string(),
   payload: z.unknown(),
-  toolCallId: idSchema,
+  toolCallId: ResourceIdSchema,
   expiresAt: z.coerce.date(),
 });
 export type AiProposal = z.infer<typeof AiProposalSchema>;
@@ -45,7 +47,7 @@ export type AiProposal = z.infer<typeof AiProposalSchema>;
  */
 export const AiChatIntegrationSchema = z.object({
   /** Qualified connection id. */
-  connectionId: idSchema,
+  connectionId: ResourceIdSchema,
   name: z.string(),
   /** The connection's default model id (the picker defaults to this). */
   defaultModel: z.string(),
@@ -56,9 +58,9 @@ export type AiChatIntegration = z.infer<typeof AiChatIntegrationSchema>;
 
 /** A chat conversation summary (Phase 4). Never carries a secret. */
 export const AiConversationSchema = z.object({
-  id: idSchema,
+  id: ResourceIdSchema,
   title: z.string().nullable(),
-  integrationId: idSchema.nullable(),
+  integrationId: ResourceIdSchema.nullable(),
   model: z.string().nullable(),
   /**
    * Per-conversation permission mode (Phase 4). Governs the `mutate` tool branch
@@ -77,9 +79,9 @@ export type AiConversation = z.infer<typeof AiConversationSchema>;
  * `system` scope only.
  */
 export const AiMemorySchema = z.object({
-  id: idSchema,
+  id: ResourceIdSchema,
   scope: z.enum(["user", "system"]),
-  systemId: idSchema.nullable(),
+  systemId: ResourceIdSchema.nullable(),
   recallHint: z.string(),
   content: z.string(),
   tags: z.array(z.string()),
@@ -91,8 +93,8 @@ export type AiMemory = z.infer<typeof AiMemorySchema>;
 
 /** A persisted chat message (Phase 4). */
 export const AiMessageSchema = z.object({
-  id: idSchema,
-  conversationId: idSchema,
+  id: ResourceIdSchema,
+  conversationId: ResourceIdSchema,
   role: z.enum(["system", "user", "assistant", "tool"]),
   content: z.record(z.string(), z.unknown()),
   toolCalls: z.array(z.record(z.string(), z.unknown())).nullable(),
@@ -158,7 +160,7 @@ export const aiContract = {
           .describe("Proposal token returned by proposeTool."),
       }),
     )
-    .output(z.object({ toolCallId: idSchema, result: z.unknown() })),
+    .output(z.object({ toolCallId: ResourceIdSchema, result: z.unknown() })),
 
   // ─── Phase 4: chat conversation management ──────────────────────────────
   // The streaming turn itself is a raw HTTP handler at /api/ai/chat (SSE);
@@ -216,7 +218,7 @@ export const aiContract = {
     .input(
       z.object({
         title: z.string().max(200).optional(),
-        integrationId: idSchema.optional(),
+        integrationId: ResourceIdSchema.optional(),
         model: z.string().min(1).max(200).optional(),
         permissionMode: AiPermissionModeSchema.optional(),
       }),
@@ -232,7 +234,7 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.chatUse],
   })
-    .input(z.object({ id: z.string().min(1).max(200) }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(
       z.object({
         conversation: AiConversationSchema,
@@ -251,7 +253,7 @@ export const aiContract = {
   })
     .input(
       z.object({
-        id: idSchema,
+        id: ResourceIdSchema,
         title: z.string().max(200).optional(),
         model: z.string().min(1).max(200).optional(),
         permissionMode: AiPermissionModeSchema.optional(),
@@ -274,7 +276,7 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.chatUse],
   })
-    .input(z.object({ id: z.string().min(1).max(200) }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ archived: z.boolean() })),
 
   deleteConversation: proc({
@@ -286,7 +288,7 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.chatUse],
   })
-    .input(z.object({ id: z.string().min(1).max(200) }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),
 
   /**
@@ -308,7 +310,7 @@ export const aiContract = {
     .input(
       z
         .object({
-          systemId: idSchema
+          systemId: ResourceIdSchema
             .optional()
             .describe("Only memories about this system."),
         })
@@ -326,7 +328,7 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.memoryManage],
   })
-    .input(z.object({ id: z.string().min(1).max(200) }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),
 
   /**
@@ -346,7 +348,7 @@ export const aiContract = {
   })
     .input(
       z.object({
-        id: idSchema.describe("Id of the memory."),
+        id: ResourceIdSchema.describe("Id of the memory."),
         alwaysInject: z
           .boolean()
           .describe("true injects the memory into every prompt."),
@@ -413,7 +415,7 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.skillManage],
   })
-    .input(z.object({ id: z.string().min(1).max(200) }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),
 };
 

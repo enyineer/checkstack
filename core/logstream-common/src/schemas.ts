@@ -1,9 +1,12 @@
 import { z } from "zod";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  MAX_RESOURCE_ID_CHARS,
+  ResourceIdSchema,
+} from "@checkstack/common";
 import { SEVERITY_BANDS } from "./severity";
 import { assessRegexSafety } from "./regex-safety";
 import { PatternMuteSchema } from "./pattern-mute";
-import { MAX_RESOURCE_ID_CHARS } from "@checkstack/telemetry-common";
 import { LogStreamIdSchema, LogPatternIdSchema } from "./ids";
 
 /**
@@ -234,7 +237,7 @@ export const LogStreamSchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
   /** Catalog environment the stream belongs to; `null` = every environment. */
-  environmentId: z.string().nullable(),
+  environmentId: ResourceIdSchema.nullable(),
   config: LogStreamConfigSchema,
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -244,9 +247,7 @@ export type LogStream = z.infer<typeof LogStreamSchema>;
 export const CreateLogStreamSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().max(2000).optional(),
-  environmentId: z
-    .string()
-    .min(1)
+  environmentId: ResourceIdSchema
     .optional()
     .describe(
       "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. Omit for a stream shown in all environments.",
@@ -258,9 +259,7 @@ export type CreateLogStream = z.infer<typeof CreateLogStreamSchema>;
 export const UpdateLogStreamSchema = z.object({
   name: z.string().min(1).max(255).optional(),
   description: z.string().max(2000).nullable().optional(),
-  environmentId: z
-    .string()
-    .min(1)
+  environmentId: ResourceIdSchema
     .nullable()
     .optional()
     .describe(

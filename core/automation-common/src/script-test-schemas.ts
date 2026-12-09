@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /**
  * Wire schemas for the in-UI script test endpoint (`testScript`).
@@ -95,7 +96,7 @@ export type ScriptTestResultDto = z.infer<typeof ScriptTestResultSchema>;
  * run scope.
  */
 export const ReplayScopeInputSchema = z.object({
-  runId: z.string().min(1).max(200).describe("Id of the run to replay."),
+  runId: ResourceIdSchema.describe("Id of the run to replay."),
   // Owning automation id — used to authorize the read (parentScope) and to scope
   // the run fetch so a run id cannot be paired with a foreign automation.
   automationId: z

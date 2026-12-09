@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /**
  * Announcement severity determines the visual styling of the announcement.
@@ -80,7 +81,7 @@ export type CreateAnnouncementInput = z.infer<
  * Input schema for updating an announcement.
  */
 export const UpdateAnnouncementInputSchema = z.object({
-  id: z.string().min(1).max(200).describe("ID of the announcement to update."),
+  id: ResourceIdSchema.describe("ID of the announcement to update."),
   title: z.string().min(1).max(200).optional().describe("New headline."),
   message: z.string().min(1).max(5000).optional().describe("New body (Markdown)."),
   severity: AnnouncementSeverityEnum.optional().describe("New severity."),

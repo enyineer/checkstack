@@ -3,7 +3,7 @@ import {
   MAX_EXEMPLARS_PER_POINT,
   MetricExemplarSchema,
 } from "@checkstack/telemetry-common";
-import { MAX_RESOURCE_ID_CHARS } from "@checkstack/telemetry-common";
+import { MAX_RESOURCE_ID_CHARS, ResourceIdSchema } from "@checkstack/common";
 import { MetricStreamIdSchema } from "./ids";
 
 // =============================================================================
@@ -107,7 +107,7 @@ export const MetricStreamSchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
   /** Catalog environment the stream belongs to; `null` = every environment. */
-  environmentId: z.string().nullable(),
+  environmentId: ResourceIdSchema.nullable(),
   config: MetricStreamConfigSchema,
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -117,9 +117,7 @@ export type MetricStream = z.infer<typeof MetricStreamSchema>;
 export const CreateMetricStreamSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().max(2000).optional(),
-  environmentId: z
-    .string()
-    .min(1)
+  environmentId: ResourceIdSchema
     .optional()
     .describe(
       "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. Omit for a stream shown in all environments.",
@@ -131,9 +129,7 @@ export type CreateMetricStream = z.infer<typeof CreateMetricStreamSchema>;
 export const UpdateMetricStreamSchema = z.object({
   name: z.string().min(1).max(255).optional(),
   description: z.string().max(2000).nullable().optional(),
-  environmentId: z
-    .string()
-    .min(1)
+  environmentId: ResourceIdSchema
     .nullable()
     .optional()
     .describe(
