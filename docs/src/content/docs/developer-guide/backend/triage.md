@@ -119,6 +119,10 @@ The catalog contributes the `teams` scope (systems the principal's teams own or 
 | maintenance | `maintenance_soon` (starts within 24 h) | `maintenance.manage` holders or team managers of the window |
 | incident | `incident_needs_update` (no update for 1 h) | `incident.manage` holders or team managers of the incident |
 | automation | `automation_failed` (failed run in 24 h) | `automation.manage` holders or team managers of the automation |
+| catalog | `on_call` (the user is a user contact of the system labelled "On-Call") | users who can read the system (global rule or team grant) |
+| triage | `follow_up` (systems the user acknowledged or snoozed) | the user themselves; built in, not an extension-point source |
+
+`getMyTasks({ scope })` resolves the Home scope like `getIssues` and hands the scope's system ids to every source (`null` = all). The follow-ups come from the durable acknowledgement and snooze tables, so every pod answers the same. The frontend orders the strip follow-ups, maintenance, on-call, then the rest (`orderTasks`).
 
 ## Acknowledge and snooze
 

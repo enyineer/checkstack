@@ -71,6 +71,13 @@
       "when": 1796684576354,
       "tag": "0009_eager_dorian_gray",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796784220970,
+      "tag": "0010_chemical_senator_kelly",
+      "breakpoints": true
     }
   ]
 }

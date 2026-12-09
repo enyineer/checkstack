@@ -14,6 +14,7 @@ import {
   primaryAction,
   summaryText,
   systemNameMap,
+  orderTasks,
   taskKindText,
 } from "./group.logic";
 
@@ -270,5 +271,29 @@ describe("isQualifiedRuleGranted", () => {
     expect(
       isQualifiedRuleGranted({ granted: [], ruleId: "healthcheck.status" }),
     ).toBe(false);
+  });
+});
+
+describe("orderTasks and the strip labels", () => {
+  it("puts follow-ups first, then maintenance, then on-call, then the rest, keeping order within a kind", () => {
+    const tasks = [
+      { kind: "automation_failed", id: "a" },
+      { kind: "on_call", id: "o" },
+      { kind: "maintenance_soon", id: "m1" },
+      { kind: "follow_up", id: "f" },
+      { kind: "maintenance_soon", id: "m2" },
+    ];
+    expect(orderTasks({ tasks }).map((t) => t.id)).toEqual([
+      "f",
+      "m1",
+      "m2",
+      "o",
+      "a",
+    ]);
+  });
+
+  it("labels follow-ups and on-call like the strip", () => {
+    expect(taskKindText({ task: { kind: "follow_up" }, now })).toBe("Your follow-up");
+    expect(taskKindText({ task: { kind: "on_call" }, now })).toBe("Your on-call");
   });
 });

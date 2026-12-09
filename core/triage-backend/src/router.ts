@@ -140,8 +140,11 @@ export function createTriageRouter({
       }),
     ),
 
-    getMyTasks: os.getMyTasks.handler(({ context }) =>
-      service.getMyTasks({ principal: principalOf(context) }),
+    getMyTasks: os.getMyTasks.handler(({ input, context }) =>
+      service.getMyTasks({
+        principal: principalOf(context),
+        scope: input?.scope,
+      }),
     ),
 
     getWall: os.getWall.handler(({ input, context }) =>

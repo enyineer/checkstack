@@ -1,3 +1,4 @@
+import { FOLLOW_UP_SOURCE_ID, deriveFollowUpTasks } from "./follow-ups";
 import type { AuthUser } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -84,7 +85,10 @@ export interface TriageService {
     until: Date;
   }): Promise<{ snoozedUntil: string }>;
   unsnooze(args: { userId: string; systemId: string }): Promise<void>;
-  getMyTasks(args: { principal: AuthUser }): Promise<GetMyTasksOutput>;
+  getMyTasks(args: {
+    principal: AuthUser;
+    scope?: TriageScope;
+  }): Promise<GetMyTasksOutput>;
   /** A source reported a change: evict its cache entry and signal clients. */
   notifyChanged(args: { sourceId: string; systemIds?: string[] }): Promise<void>;
   /** Delete a user's personal state (user deleted). */
@@ -756,8 +760,8 @@ export function createTriageService({
       await store.deleteSnooze({ userId, systemId });
     },
 
-    async getMyTasks({ principal }) {
-      const { systemIds } = await resolveScope({ principal });
+    async getMyTasks({ principal, scope }) {
+      const { systemIds } = await resolveScope({ principal, requested: scope });
       const scopedIds = systemIds ? [...systemIds] : null;
       const settled = await Promise.allSettled(
         registry.tasks.map((source) =>
@@ -794,6 +798,39 @@ export function createTriageService({
           if (draft.href !== undefined) task.href = draft.href;
           if (draft.systemId !== undefined) task.systemId = draft.systemId;
           tasks.push(task);
+        }
+      }
+      // The user's own follow-ups (systems they acknowledged or snoozed).
+      if (principal.type === "user") {
+        try {
+          const [acks, snoozes] = await Promise.all([
+            store.listAcks(),
+            store.listSnoozes({ userId: principal.id }),
+          ]);
+          const candidateIds = new Set<string>();
+          for (const [systemId, ack] of acks) {
+            if (ack.byUserId === principal.id) candidateIds.add(systemId);
+          }
+          for (const systemId of snoozes.keys()) candidateIds.add(systemId);
+          const described = await describe(
+            [...candidateIds].filter((id) => !systemIds || systemIds.has(id)),
+          );
+          tasks.push(
+            ...deriveFollowUpTasks({
+              userId: principal.id,
+              acks,
+              snoozes,
+              systemIds,
+              describe: (id) => described.get(id),
+              now: now(),
+            }),
+          );
+          checkedSources.push(FOLLOW_UP_SOURCE_ID);
+        } catch (error) {
+          failedSources.push(FOLLOW_UP_SOURCE_ID);
+          logger.warn(
+            `[triage] follow-ups failed: ${extractErrorMessage(error)}`,
+          );
         }
       }
       // Soonest due first; undated after.

@@ -1,6 +1,6 @@
 ---
 title: Home
-description: Home lists what needs attention right now, grouped by system and worst first, with Acknowledge, Snooze, your tasks and a dashboard view.
+description: Home lists what needs attention right now, grouped by system and worst first, with Acknowledge, Snooze, a strip of your follow-ups, maintenance and on-call, and a dashboard view.
 ---
 
 Home (`/`) answers one question: what needs attention right now? It collects every current problem you can see - failing health checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, log, metric and trace spikes and failed automation runs - and groups them by system, worst first. Systems that are fine fold into a single line at the bottom.
@@ -40,7 +40,14 @@ Expired snoozes and acknowledgements are cleaned up in the background every 15 m
 
 ## Your tasks
 
-Above the cards, Home shows a short list of things waiting for you: a maintenance on your systems that starts within a day, an open incident nobody has updated for an hour, or an automation run that failed. The list is hidden when there is nothing to do.
+Above the cards, Home shows a strip of things waiting for you, in the same scope as the list below (Starred, My teams or All):
+
+- **Your follow-up**: a system you acknowledged, or one you snoozed that has not come back yet. It links to the system. It goes away when the system recovers, you remove the acknowledgement or the snooze ends.
+- **Maintenance in 2 h**: a maintenance on your systems that starts within a day, soonest first. You see it when you can manage the maintenance.
+- **Your on-call**: a system where you are a contact labelled "On-Call" (add contacts on a system's page). Home shows one entry per system, so label a contact "On-Call" to see it here.
+- Also an open incident nobody has updated for an hour, and an automation run that failed.
+
+The strip is hidden when there is nothing to do. Each system card also names its owning team in the header ("Down for 34 min · Payments"), taken from the team that owns the system.
 
 ## The badge and the tab icon
 
@@ -98,7 +105,7 @@ What a wall link can and cannot do:
 
 ## For agents
 
-The same list is available to the AI assistant and MCP clients as the `system.issues` tool, and acknowledge and snooze as tools of their own, with the same permissions. Agents can list and revoke wall links (`triage.listWallLinks`, `triage.revokeWallLink`) but never create one, because a link is an anonymous credential.
+The same list is available to the AI assistant and MCP clients as the `system.issues` tool, and acknowledge and snooze as tools of their own, with the same permissions. The task strip is the `triage.getMyTasks` tool (pass `scope` to match Home). Agents can list and revoke wall links (`triage.listWallLinks`, `triage.revokeWallLink`) but never create one, because a link is an anonymous credential.
 
 ```json
 { "tool": "system.issues", "input": { "scope": "teams" } }

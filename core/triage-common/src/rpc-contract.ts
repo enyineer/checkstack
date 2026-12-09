@@ -10,6 +10,7 @@ import {
   GetIssueCountOutputSchema,
   GetIssuesInputSchema,
   GetIssuesOutputSchema,
+  GetMyTasksInputSchema,
   GetMyTasksOutputSchema,
   OkOutputSchema,
   SnoozeSystemInputSchema,
@@ -217,10 +218,10 @@ export const triageContract = {
     ai: {
       effect: "read",
       description:
-        "List the current user's tasks: maintenance starting within a day on their systems, open incidents waiting for an update, and recently failed automation runs.",
+        "List the current user's Home task strip: follow-ups (systems they acknowledged or snoozed), maintenance starting within a day on their systems, the systems they are the on-call contact for, open incidents waiting for an update, and recently failed automation runs. Pass scope (starred, teams for My teams, or all) to read it in the same scope as their Home; default as for {{tool:system.issues}}. Each task has a kind, title, link and optional due time.",
     },
   })
-    .input(z.object({}).optional())
+    .input(GetMyTasksInputSchema)
     .output(GetMyTasksOutputSchema),
 
   // ─── Wall screen (04 K2) ──────────────────────────────────────────────────

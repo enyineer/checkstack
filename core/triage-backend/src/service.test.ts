@@ -363,9 +363,68 @@ describe("getMyTasks", () => {
     );
     const out = await service.getMyTasks({ principal: admin });
     expect(out.tasks.map((t) => t.id)).toEqual(["maintenance:m1", "maintenance:m2"]);
-    expect(out.checkedSources).toEqual(["maintenance"]);
+    expect(out.checkedSources).toEqual(["maintenance", "triage"]);
     expect(out.inaccessibleSources).toEqual(["automation"]);
     expect(out.failedSources).toEqual(["incident"]);
+  });
+});
+
+describe("getMyTasks follow-ups", () => {
+  it("lists the systems the caller acknowledged or snoozed, in scope, and nobody else's", async () => {
+    const { service, store } = setup();
+    await store.upsertAck({
+      systemId: "s1",
+      userId: "admin",
+      userName: "Admin",
+      fingerprint: "f",
+      note: null,
+      at: NOW,
+    });
+    await store.upsertAck({
+      systemId: "s2",
+      userId: "someone-else",
+      userName: "Else",
+      fingerprint: "f",
+      note: null,
+      at: NOW,
+    });
+    await store.upsertSnooze({
+      userId: "admin",
+      systemId: "s3",
+      until: new Date("2026-12-07T14:00:00Z"),
+      fingerprint: "f",
+    });
+    const out = await service.getMyTasks({ principal: admin });
+    expect(out.tasks.map((t) => [t.id, t.kind, t.title])).toEqual([
+      ["triage:follow-up:s3", "follow_up", "Follow up on name-s3"],
+      ["triage:follow-up:s1", "follow_up", "Follow up on name-s1"],
+    ]);
+    expect(out.tasks[0].dueAt).toBe("2026-12-07T14:00:00.000Z");
+    expect(out.checkedSources).toContain("triage");
+  });
+
+  it("respects the requested scope and skips non-user principals", async () => {
+    const { service, store, registry } = setup();
+    registry.addScope(
+      { scope: "starred", resolveSystemIds: async () => ["s1"] },
+      meta,
+    );
+    for (const systemId of ["s1", "s2"]) {
+      await store.upsertAck({
+        systemId,
+        userId: "admin",
+        userName: "Admin",
+        fingerprint: "f",
+        note: null,
+        at: NOW,
+      });
+    }
+    const starred = await service.getMyTasks({ principal: admin, scope: "starred" });
+    expect(starred.tasks.map((t) => t.systemId)).toEqual(["s1"]);
+    const service2 = await service.getMyTasks({
+      principal: { type: "service", pluginId: "x" } as AuthUser,
+    });
+    expect(service2.tasks).toEqual([]);
   });
 });
 

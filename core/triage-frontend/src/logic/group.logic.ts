@@ -225,10 +225,32 @@ export function systemNameMap({
 }
 
 const TASK_KIND_LABEL: Readonly<Record<string, string>> = {
+  follow_up: "Your follow-up",
+  on_call: "Your on-call",
   maintenance_soon: "Maintenance soon",
   incident_needs_update: "Incident needs an update",
   automation_failed: "Automation failed",
 };
+
+/** Strip order: follow-ups, then upcoming maintenance, then on-call, then the rest. */
+const TASK_KIND_ORDER: Readonly<Record<string, number>> = {
+  follow_up: 0,
+  maintenance_soon: 1,
+  on_call: 2,
+};
+
+/**
+ * The strip's order (stable within a kind, so the backend's soonest-first
+ * order is kept): follow-ups, upcoming maintenance, on-call, then the rest.
+ */
+export function orderTasks<T extends Pick<TriageTask, "kind">>({
+  tasks,
+}: {
+  tasks: readonly T[];
+}): T[] {
+  const rank = (task: T) => TASK_KIND_ORDER[task.kind] ?? 3;
+  return tasks.toSorted((a, b) => rank(a) - rank(b));
+}
 
 /** "Maintenance in 2 h" / "Incident needs an update" / a humanized kind. */
 export function taskKindText({
