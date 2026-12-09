@@ -552,6 +552,45 @@ export const authContract = {
       }),
     ),
 
+  // Like searchResources, but for a caller who is not a platform admin: only the
+  // resources the caller may SHARE with other teams (an Owner team role, or the
+  // type's global manage rule). Backs the "add a system to this team" picker for
+  // a team Owner. An admin (`auth.teams.manage`) gets every match.
+  searchShareableResources: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Search resources of a type by name, limited to the ones the caller may share with other teams (an Owner of the resource, or an administrator). Use it to find the id for {{tool:auth.writeRelation}}. Get valid resource types from {{tool:auth.getResourceKinds}}.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "an `auth.teams.manage` holder sees every match; everyone else only the " +
+        "matches they may share (Owner team role on the resource, or the " +
+        "resource type's global manage rule on a non-private resource).",
+    },
+  })
+    .input(
+      z.object({
+        resourceType: ResourceIdSchema,
+        query: z.string().max(200).describe("Name fragment to search for."),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe("Maximum results to return."),
+      }),
+    )
+    .output(
+      z.object({
+        results: z.array(z.object({ id: ResourceIdSchema, name: z.string() })),
+      }),
+    ),
+
   deleteUser: proc({
     ai: {
       effect: "destructive",
@@ -1795,6 +1834,45 @@ export const authContract = {
             objectId: ResourceIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
             relation: TeamRoleSchema,
+          }),
+        ),
+      }),
+    ),
+
+  // What a team "also covers": counts of the things attached to the systems the
+  // team has a role on (incidents, checks, SLOs, ...), per resource type. Same
+  // visibility rule as listSubjectRelations. Drives the Teams page.
+  getTeamCoverage: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Count the things a team also covers through its systems: for each resource type that follows a system (incidents, maintenances, health checks, SLOs, streams, dashboards, status pages, dependencies) how many are attached to the systems the team holds a role on. Find the team with {{tool:auth.getTeams}}; list the systems themselves with {{tool:auth.listSubjectRelations}}.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
+    accessNote: {
+      summary:
+        "a global `auth.teams.read` holder (or service), or a member/manager of " +
+        "the team in `teamId`; otherwise forbidden.",
+    },
+  })
+    .input(z.object({ teamId: ResourceIdSchema.describe("Team id, from auth.getTeams.") }))
+    .output(
+      z.object({
+        parentTypes: z
+          .array(z.string().min(1).max(200))
+          .describe(
+            "Resource types the others follow (the platform's systems), from auth.getResourceKinds.",
+          ),
+        covers: z.array(
+          z.object({
+            resourceType: z
+              .string()
+              .min(1)
+              .max(200)
+              .describe("Resource type that follows a system, from auth.getResourceKinds."),
+            count: z.number().int().min(1),
           }),
         ),
       }),

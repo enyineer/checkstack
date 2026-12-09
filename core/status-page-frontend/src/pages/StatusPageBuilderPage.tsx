@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router";
 import {
   PageLayout,
@@ -62,9 +62,17 @@ import {
   type CustomDomainInfo,
   type StatusPageScopeGroup,
   type StatusPageScopeSystem,
+  statusPageResourceTypes,
 } from "@checkstack/status-page-common";
+import {
+  MissingAccessNotice,
+  ResourceManagedBy,
+  type InheritedFrom,
+} from "@checkstack/auth-frontend";
 import { BlockRenderer, useStatusWidgetRenderers } from "../renderers";
 import { useStatusPageScopeOptions } from "../scope/useStatusPageScopeOptions";
+import { useManageableScopeSystems } from "../scope/useManageableScopeSystems";
+import { selectedSystemIds } from "../scope/selected-systems.logic";
 
 /** Minimal default config per widget type (matches the config schemas). */
 function defaultConfig(type: string): unknown {
@@ -391,12 +399,15 @@ const EventFeedScopePicker: React.FC<{
               </div>
               {open && (
                 <div className="border-l border-border/60 pl-2">
-                  {group.systemIds.length === 0 ? (
+                  {group.systemIds.filter((id) => systemName.has(id)).length ===
+                  0 ? (
                     <p className="pl-6 py-1 text-xs text-muted-foreground">
                       No systems in this group.
                     </p>
                   ) : (
-                    group.systemIds.map((id) => (
+                    group.systemIds
+                      .filter((id) => systemName.has(id))
+                      .map((id) => (
                       <Row
                         key={id}
                         id={id}
@@ -1148,6 +1159,11 @@ export const StatusPageBuilderPage: React.FC = () => {
   const { allowed: canPublish } = accessApi.useProcedureAccess(
     StatusPageApi.contract.publishStatusPage,
   );
+  // May the caller edit THIS page? (Global rule, or a team role on the page.)
+  const { allowed: canEditPage, loading: editAccessLoading } =
+    accessApi.useProcedureAccess(StatusPageApi.contract.updateStatusPage, {
+      id,
+    });
 
   const {
     data: page,
@@ -1159,8 +1175,30 @@ export const StatusPageBuilderPage: React.FC = () => {
   const { data: widgetTypesData } = client.listWidgetTypes.useQuery({});
   // Systems / groups / environments come from whichever plugin contributes
   // them (the catalog) through StatusPageScopeSourceSlot.
-  const { systems, groups, environments } = useStatusPageScopeOptions();
+  const {
+    systems: allSystems,
+    groups,
+    environments,
+    systemAccess,
+  } = useStatusPageScopeOptions();
   const widgetTypes = widgetTypesData?.widgetTypes ?? [];
+  // The page follows the systems its (saved) widgets show: configuration
+  // access, so editing it needs a role on every one of them.
+  const savedSystemIds = useMemo(
+    () => selectedSystemIds({ blocks: page?.draftLayout ?? [] }),
+    [page?.draftLayout],
+  );
+  const savedInheritance = useMemo<InheritedFrom | undefined>(
+    () =>
+      systemAccess && savedSystemIds.length > 0
+        ? {
+            parentType: systemAccess.objectType,
+            parentIds: savedSystemIds,
+            kind: "configuration",
+          }
+        : undefined,
+    [systemAccess, savedSystemIds],
+  );
   // Plugin-supplied "manage the content" links per widget type (e.g.
   // announcements link to their Settings page).
   const rendererExtensions = useSlotExtensions(StatusWidgetRendererSlot);
@@ -1183,6 +1221,14 @@ export const StatusPageBuilderPage: React.FC = () => {
   const [brandColor, setBrandColor] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [blocks, setBlocks] = useState<StatusPageBlock[]>([]);
+  // Pickers offer only systems the caller may manage (the backend rejects the
+  // rest), plus whatever the page already references so it stays removable.
+  const keepSystemIds = useMemo(() => selectedSystemIds({ blocks }), [blocks]);
+  const { systems } = useManageableScopeSystems({
+    systems: allSystems,
+    systemAccess,
+    keepIds: keepSystemIds,
+  });
   const [addType, setAddType] = useState("");
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   // Empty = publish all environments (backward-compatible default).
@@ -1380,6 +1426,24 @@ export const StatusPageBuilderPage: React.FC = () => {
           </div>
         }
       >
+        {/* Who looks after this page, and (for a read-only viewer) why they
+            cannot edit it. A page follows the systems its widgets show. */}
+        <div className="mb-4 space-y-3">
+          {!editAccessLoading && !canEditPage && (
+            <MissingAccessNotice
+              subject="this status page"
+              action="edit"
+              resourceType={statusPageResourceTypes.page}
+              resourceId={id}
+              inheritedFrom={savedInheritance}
+            />
+          )}
+          <ResourceManagedBy
+            resourceType={statusPageResourceTypes.page}
+            resourceId={id}
+            inheritedFrom={savedInheritance}
+          />
+        </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
           {/* Builder */}
           <div className="space-y-4">

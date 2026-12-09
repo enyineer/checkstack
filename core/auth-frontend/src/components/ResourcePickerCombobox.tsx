@@ -21,6 +21,12 @@ export interface ResourcePickerComboboxProps {
   excludeIds: string[];
   disabled?: boolean;
   placeholder?: string;
+  /**
+   * Only offer resources the caller may SHARE with other teams (an Owner of the
+   * resource, or an administrator). Without it the picker searches every
+   * resource, which only an administrator is allowed to do.
+   */
+  shareableOnly?: boolean;
 }
 
 /**
@@ -35,6 +41,7 @@ export const ResourcePickerCombobox: React.FC<ResourcePickerComboboxProps> = ({
   excludeIds,
   disabled,
   placeholder = "Search resources by name",
+  shareableOnly = false,
 }) => {
   const authClient = usePluginClient(AuthApi);
   const [query, setQuery] = React.useState("");
@@ -44,10 +51,16 @@ export const ResourcePickerCombobox: React.FC<ResourcePickerComboboxProps> = ({
   const debouncedQuery = useDebouncedValue(query, 300);
   const canSearch = query.trim().length >= 2;
 
-  const searchQuery = authClient.searchResources.useQuery(
+  const searchEnabled = !!resourceType && debouncedQuery.trim().length >= 2;
+  const adminSearch = authClient.searchResources.useQuery(
     { resourceType, query: debouncedQuery },
-    { enabled: !!resourceType && debouncedQuery.trim().length >= 2 },
+    { enabled: searchEnabled && !shareableOnly },
   );
+  const shareableSearch = authClient.searchShareableResources.useQuery(
+    { resourceType, query: debouncedQuery },
+    { enabled: searchEnabled && shareableOnly },
+  );
+  const searchQuery = shareableOnly ? shareableSearch : adminSearch;
 
   const excluded = new Set(excludeIds);
   const results = (searchQuery.data?.results ?? []).filter(

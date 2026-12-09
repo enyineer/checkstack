@@ -144,16 +144,46 @@ export const accessSettingsPage = defineSettingsPage({
     {
       id: "roles",
       label: "Roles",
-      description: "Roles and the access rules each grants.",
-      keywords: ["access rules", "permissions", "rbac", "anonymous role"],
+      description:
+        "Built-in presets (Viewer, Responder, Editor, Admin) and custom roles built from capabilities.",
+      keywords: [
+        "capabilities",
+        "permissions",
+        "rbac",
+        "presets",
+        "access rules",
+      ],
       gate: { procedure: authContract.getRoles },
       order: 2,
       aiTools: [
         "auth.getRoles",
-        "auth.getAccessRules",
-        "auth.createRole",
-        "auth.updateRole",
+        "auth.getCapabilities",
+        "auth.previewRoleChange",
+        "auth.createCustomRole",
+        "auth.updateCustomRole",
         "auth.deleteRole",
+      ],
+    },
+    {
+      id: "guests",
+      label: "Guest access",
+      description:
+        "What people can see without signing in: pick a goal such as the status overview and review the change before it applies.",
+      keywords: [
+        "anonymous",
+        "public",
+        "guest",
+        "status overview",
+        "not signed in",
+        "preview as guest",
+      ],
+      gate: { procedure: authContract.getCapabilities },
+      order: 3,
+      aiTools: [
+        "auth.getCapabilities",
+        "auth.getRoles",
+        "auth.previewRoleChange",
+        "auth.updateCustomRole",
       ],
     },
     {
@@ -163,13 +193,29 @@ export const accessSettingsPage = defineSettingsPage({
         "Service accounts with API keys for machine-to-machine access and automations.",
       keywords: ["service account", "api key", "machine", "run as"],
       gate: { procedure: authContract.getApplications },
-      order: 3,
+      order: 4,
       aiTools: [
         "auth.getApplications",
         "auth.createApplication",
         "auth.updateApplication",
         "auth.deleteApplication",
       ],
+    },
+    {
+      id: "checker",
+      label: "Access checker",
+      description:
+        "Why can or can't a user, application, team, role or guest do something? Shows what allows or blocks it and the cheapest fix.",
+      keywords: [
+        "explain",
+        "why can't",
+        "permission check",
+        "debug access",
+        "who can",
+      ],
+      gate: { accessRule: authAccess.roles.read },
+      order: 5,
+      aiTools: ["auth.explainAccess"],
     },
   ],
 });

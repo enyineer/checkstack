@@ -406,6 +406,52 @@ export class RelationTupleStore {
   }
 
   /**
+   * What a team "also covers": for every inheritance edge, how many child
+   * objects (incidents, checks, SLOs, ...) are attached to the systems the team
+   * holds ANY role on (read semantics: any linked system). Backs the Teams
+   * page, together with the parent types (the platform's "systems") so the UI
+   * never hard-codes them. Reads the team's parent ids once per parent type,
+   * then ONE `childrenOf` per registered edge; edges with no children are
+   * omitted.
+   */
+  async listInheritedCoverage({
+    teamId,
+  }: {
+    teamId: string;
+  }): Promise<{
+    parentTypes: string[];
+    covers: Array<{ resourceType: string; count: number }>;
+  }> {
+    const edges = this.inheritance?.list() ?? [];
+    if (edges.length === 0) return { parentTypes: [], covers: [] };
+    const parentIdsByType = new Map<string, string[]>();
+    for (const parentType of new Set(edges.map((e) => e.parentType))) {
+      parentIdsByType.set(
+        parentType,
+        await this.listObjectsForTeams({
+          objectType: parentType,
+          teamIds: [teamId],
+          relations: [...TEAM_ROLES],
+        }),
+      );
+    }
+    const coverage: Array<{ resourceType: string; count: number }> = [];
+    for (const edge of edges) {
+      const parentIds = parentIdsByType.get(edge.parentType) ?? [];
+      if (parentIds.length === 0) continue;
+      const children = await edge.childrenOf({ parentIds });
+      const count = new Set([...children.values()].flat()).size;
+      if (count > 0) coverage.push({ resourceType: edge.childType, count });
+    }
+    return {
+      parentTypes: [...parentIdsByType.keys()].toSorted(),
+      covers: coverage.toSorted((a, b) =>
+        a.resourceType.localeCompare(b.resourceType),
+      ),
+    };
+  }
+
+  /**
    * The owning team (relation `owner`) of each object, with its name. Objects
    * without an owner are omitted. One query joined to `team`.
    */

@@ -1,5 +1,6 @@
 import React from "react";
 import { ResourceManagedBy } from "@checkstack/auth-frontend";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   incidentResourceTypes,
   type IncidentWithSystems,
@@ -19,6 +20,12 @@ export const IncidentAccessMeta: React.FC<{ incident: IncidentWithSystems }> = (
     <ResourceManagedBy
       resourceType={incidentResourceTypes.incident}
       resourceId={incident.id}
+      inheritedFrom={{
+        parentType: catalogResourceTypes.system,
+        parentIds: incident.systemIds,
+        // Incidents are operational records: any one of their systems is enough.
+        kind: "operational",
+      }}
     />
   );
 };

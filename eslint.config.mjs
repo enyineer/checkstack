@@ -162,6 +162,10 @@ export default tseslint.config(
             // naming shape but are not entity-change events.
             "auth.user.deleted",
             "healthcheck.assignment.changed",
+            // Audit signal for personal access tokens (ids and display prefix
+            // only). Tokens are credentials, deliberately not a reactive
+            // entity that automations could read or trigger on.
+            "auth.personal-access-token.changed",
             // logstream user-pattern cross-pod cache-sync broadcast (a sibling
             // of logstream.tokens.invalidated): keeps each pod's in-memory Drain
             // tree in step after a user pattern is created/deleted. NOT a

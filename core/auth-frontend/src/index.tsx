@@ -128,12 +128,47 @@ class BetterAuthApi implements AuthApi {
 export { TeamAccessEditor } from "./components/TeamAccessEditor";
 export type { TeamAccessEditorProps } from "./components/TeamAccessEditor";
 
+export type { InheritedFrom } from "./lib/inherited-access.logic";
+
+// The one team role picker (Viewer, Responder, Editor, Owner with one-line
+// explanations) and the pure role helpers, so every surface that grants a team
+// a role words and restricts it the same way.
+export { TeamRolePicker } from "./components/TeamRolePicker";
+export type { TeamRolePickerProps } from "./components/TeamRolePicker";
+export {
+  TEAM_ROLE_OPTIONS,
+  offerableTeamRoles,
+  roleCan,
+  teamRoleLabel,
+  teamRoleSummary,
+} from "./lib/team-roles.logic";
+
+// Honest missing-access state: "You can view this system but not edit it (needs
+// the Editor role): ask an Owner of team Payments." Pass `explainLink` to place
+// the access checker's "Why?" link.
+export { MissingAccessNotice } from "./components/MissingAccessNotice";
+export type { MissingAccessNoticeProps } from "./components/MissingAccessNotice";
+export { describeMissingAccess } from "./lib/missing-access.logic";
+export type { MissingAccessAction } from "./lib/missing-access.logic";
+
 // Re-export TeamOwnershipPicker for create forms (choose the owning team).
 export { TeamOwnershipPicker } from "./components/TeamOwnershipPicker";
 export type { TeamOwnershipPickerProps } from "./components/TeamOwnershipPicker";
 
 // Maps a failed-create error to an inline message for the ownership picker.
 export { teamCreateErrorMessage } from "./lib/teamCreateError";
+
+// "Why can't I?" link for missing-access states: opens a dialog that runs
+// `auth.explainAccess` for the signed-in caller (or a named principal) and shows
+// what allows or blocks the access and the cheapest fix.
+export {
+  ExplainAccessLink,
+  ExplainAccessDialog,
+} from "./components/ExplainAccessLink";
+export type {
+  ExplainAccessLinkProps,
+  ExplainAccessDialogProps,
+} from "./components/ExplainAccessLink";
 
 // Read-only "who can change this" indicator for resource detail pages.
 export { ResourceManagedBy } from "./components/ResourceManagedBy";

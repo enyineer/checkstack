@@ -275,9 +275,14 @@ the backend will accept. Match the filter to the backend's actual authorization:
   maintenance require manage on every system; SLO create parent-gates the target
   system), filter the picker with `useResourceAccess(...).canAccess(id)` on the
   `manage` rule (or show all when the user holds the global rule).
-- If the mutation is a READ relationship (a status page merely DISPLAYS a
-  system's status), do NOT manage-filter - that would wrongly hide readable
-  resources.
+- A status page follows the systems its widgets show, and saving it needs the
+  Editor role on EVERY one of them, so its builder manage-filters the system
+  pickers with `useManageableResources` (`allowAllOverride` when the caller holds
+  `statuspage.page.manage`, `keepIds` for the systems the page already shows). The
+  platform builder never imports the catalog: the catalog contributes the rule and
+  type as `systemAccess` through `StatusPageScopeSourceSlot`.
+- If the mutation is a pure READ relationship, do NOT manage-filter - that
+  would wrongly hide readable resources.
 
 ```tsx
 const { allowed: allowGlobal } = accessApi.useAccess(incidentAccess.incident.manage);
@@ -329,3 +334,41 @@ Two nets back up the derived model:
 
 For the backend contract these hooks mirror, see
 [Teams and access control](/checkstack/developer-guide/backend/teams/).
+
+## Explain missing access and show inherited access
+
+Never silently hide a surface the caller is allowed to see. Two components from
+`@checkstack/auth-frontend` replace the silence on detail pages and sections
+(mount them once per page, never per table row):
+
+- `MissingAccessNotice` renders one honest sentence ("You can view this incident
+  but not edit it (needs the Editor role): ask an Owner of team Payments.") plus a
+  "Why can't I?" link. Render it only when the verdict says the caller lacks access.
+- `ResourceManagedBy` shows who looks after an object. Pass `inheritedFrom` for
+  anything that follows its systems and it adds "via System X (Team Y, Responder)".
+
+```tsx
+const inheritedFrom = {
+  parentType: catalogResourceTypes.system,
+  parentIds: incident.systemIds, // stable reference: derive with useMemo if built per render
+  kind: "operational", // incidents and maintenances: any system; configuration: every system
+} as const;
+
+{!canRespond && (
+  <MissingAccessNotice
+    subject="this incident"
+    action="operate"
+    resourceType={incidentResourceTypes.incident}
+    resourceId={incident.id}
+    inheritedFrom={inheritedFrom}
+  />
+)}
+<ResourceManagedBy
+  resourceType={incidentResourceTypes.incident}
+  resourceId={incident.id}
+  inheritedFrom={inheritedFrom}
+/>
+```
+
+The platform never imports the domain: the domain frontend passes the parent type
+and ids, and the platform resolves names and team roles itself.

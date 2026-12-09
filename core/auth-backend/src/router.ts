@@ -2901,6 +2901,57 @@ export const createAuthRouter = (
     }
   });
 
+  // Search for the "add a resource to this team" picker, limited to what the
+  // caller may SHARE. An admin sees every match; anyone else is filtered through
+  // the same share check as `canEditObjectAccess` (Owner team role, directly or
+  // through a system, or the type's global manage rule on a non-private object).
+  const searchShareableResources = os.searchShareableResources.handler(
+    async ({ input, context }) => {
+      const resolver = resourceResolverRegistry?.get(input.resourceType);
+      if (!resolver) return { results: [] };
+      const user = context.user;
+      const isAdmin =
+        user?.type === "service" ||
+        isAccessRuleSatisfied(user?.accessRules ?? [], authAccess.teams.manage);
+      try {
+        if (isAdmin) {
+          return {
+            results: await resolver.search(input.query, input.limit ?? 20),
+          };
+        }
+        if (!user || (user.type !== "user" && user.type !== "application")) {
+          return { results: [] };
+        }
+        // Over-fetch, then keep the shareable ones: the filter can drop most.
+        const candidates = await resolver.search(input.query, 50);
+        if (candidates.length === 0) return { results: [] };
+        const userTeamIds = await resolveUserTeamIds(user.id, user.type);
+        const shareable = new Set(
+          await tupleStore.listAccessibleObjectIds({
+            objectType: input.resourceType,
+            candidateIds: candidates.map((c) => c.id),
+            userTeamIds,
+            action: "share",
+            hasGlobalAccess: isRuleGranted({
+              granted: user.accessRules ?? [],
+              rule: `${input.resourceType}.manage`,
+            }),
+          }),
+        );
+        return {
+          results: candidates
+            .filter((c) => shareable.has(c.id))
+            .slice(0, input.limit ?? 20),
+        };
+      } catch (error) {
+        logger.error(
+          `searchShareableResources failed for ${input.resourceType}: ${String(error)}`,
+        );
+        return { results: [] };
+      }
+    },
+  );
+
   const listSubjectRelations = os.listSubjectRelations.handler(
     async ({ input, context }) => {
       await assertTeamVisible(context.user, input.teamId);
@@ -2914,6 +2965,13 @@ export const createAuthRouter = (
           relation: asRelation(r.relation),
         })),
       };
+    },
+  );
+
+  const getTeamCoverage = os.getTeamCoverage.handler(
+    async ({ input, context }) => {
+      await assertTeamVisible(context.user, input.teamId);
+      return tupleStore.listInheritedCoverage({ teamId: input.teamId });
     },
   );
 
@@ -3658,7 +3716,9 @@ export const createAuthRouter = (
     getResourceKinds,
     resolveResourceNames,
     searchResources,
+    searchShareableResources,
     listSubjectRelations,
+    getTeamCoverage,
     getMyTeams,
     getMyManagingTeams,
     setCreateGrant,

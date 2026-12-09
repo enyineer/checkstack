@@ -8,9 +8,14 @@ import {
   usePluginClient,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
+import {
+  MissingAccessNotice,
+  ResourceManagedBy,
+} from "@checkstack/auth-frontend";
 import {
   DashboardsApi,
+  dashboardsResourceTypes,
   dashboardsRoutes,
   type Dashboard,
 } from "@checkstack/dashboards-common";
@@ -57,7 +62,38 @@ export const StoredDashboardView: React.FC<
       visibleRoleIds: draft.visibleRoleIds,
     });
   };
+  // A system dashboard follows its system's teams (configuration: a role on the
+  // system); a global dashboard is governed by its own grants only.
+  const inheritedFrom = dashboard.systemId
+    ? {
+        parentType: catalogResourceTypes.system,
+        parentIds: [dashboard.systemId],
+        kind: "configuration" as const,
+      }
+    : undefined;
+  const showAccess = variant === "page";
   return (
+    <>
+    {showAccess && !updateMutation.accessLoading && !updateMutation.allowed && (
+      <div className="mb-3">
+        <MissingAccessNotice
+          subject="this dashboard"
+          action="edit"
+          resourceType={dashboardsResourceTypes.dashboard}
+          resourceId={dashboard.id}
+          inheritedFrom={inheritedFrom}
+        />
+      </div>
+    )}
+    {showAccess && (
+      <div className="mb-3">
+        <ResourceManagedBy
+          resourceType={dashboardsResourceTypes.dashboard}
+          resourceId={dashboard.id}
+          inheritedFrom={inheritedFrom}
+        />
+      </div>
+    )}
     <DashboardView
       dashboard={dashboard}
       systemName={systemName}
@@ -75,6 +111,7 @@ export const StoredDashboardView: React.FC<
         </>
       }
     />
+    </>
   );
 };
 

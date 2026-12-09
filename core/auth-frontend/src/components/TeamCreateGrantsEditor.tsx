@@ -20,10 +20,10 @@ export interface TeamCreateGrantsEditorProps {
  * while reading the resulting objects is unchanged (whoever could already read
  * that resource type still can).
  *
- * Note: incidents and maintenances are NOT listed here — they are gated by
- * MANAGE access on a system (anyone who can manage a system may open incidents
- * and maintenances for it), so they are granted via the system's Team access
- * editor rather than a per-type toggle.
+ * Note: incidents and maintenances are NOT listed here: they follow the team's
+ * role on a system (a Responder or higher may open incidents and maintenances
+ * for it), so they are granted by giving the team a role on the system, in the
+ * "Systems this team looks after" section, not by a per-type toggle.
  */
 export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
   teamId,
@@ -100,7 +100,8 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
         Members of this team may create the selected resource types. New objects
         are managed by the team; the grant controls who can change them, not who
         can read them, so whoever can already read that resource type still can.
-        Incidents and maintenances are granted via Manage on a system, not here.
+        Incidents and maintenances follow the team&apos;s role on a system, not
+        this list.
       </p>
       {!canManage && (
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground italic">

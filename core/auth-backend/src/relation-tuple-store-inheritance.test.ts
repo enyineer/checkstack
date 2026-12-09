@@ -306,4 +306,28 @@ describe("RelationTupleStore with an inheritance edge", () => {
       await store.manageableTypesForTeams({ userTeamIds: ["t1"], action: "manage" }),
     ).toEqual(["catalog.system"]);
   });
+  it("listInheritedCoverage: counts distinct children across the team's systems, one childrenOf per edge", async () => {
+    const { inheritance, calls } = registry({
+      links: { "inc-1": ["S1"], "inc-2": ["S2"], "inc-3": ["S1", "S2"] },
+    });
+    const { db, queries } = scriptedDb([[{ objectId: "S1" }, { objectId: "S2" }]]);
+    const store = new RelationTupleStore(db, inheritance);
+    expect(await store.listInheritedCoverage({ teamId: "t1" })).toEqual({
+      parentTypes: ["catalog.system"],
+      covers: [{ resourceType: "incident.incident", count: 3 }],
+    });
+    expect(queries()).toBe(1);
+    expect(calls.childrenOf).toBe(1);
+  });
+
+  it("listInheritedCoverage: a team with no system role covers nothing and skips childrenOf", async () => {
+    const { inheritance, calls } = registry({ links: { "inc-1": ["S1"] } });
+    const { db } = scriptedDb([[]]);
+    const store = new RelationTupleStore(db, inheritance);
+    expect(await store.listInheritedCoverage({ teamId: "t1" })).toEqual({
+      parentTypes: ["catalog.system"],
+      covers: [],
+    });
+    expect(calls.childrenOf).toBe(0);
+  });
 });

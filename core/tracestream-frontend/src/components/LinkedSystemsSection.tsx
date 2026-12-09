@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { useToast, toastError } from "@checkstack/ui";
 import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
-import { TracestreamApi, tracestreamAccess } from "@checkstack/tracestream-common";
+import { TracestreamApi, tracestreamAccess, tracestreamResourceTypes } from "@checkstack/tracestream-common";
 
 export interface LinkedSystemsSectionProps {
   streamId: string;
@@ -54,6 +54,7 @@ export function LinkedSystemsSection({ streamId }: LinkedSystemsSectionProps) {
 
   return (
     <StreamSystemLinksSettingsCard
+      accessResourceType={tracestreamResourceTypes.stream}
       streamKey={streamId}
       savedSystemIds={linksData?.systemIds}
       onSave={(systemIds) => saveMutation.mutate({ streamId, systemIds })}

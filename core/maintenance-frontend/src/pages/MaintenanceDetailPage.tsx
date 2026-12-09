@@ -24,6 +24,7 @@ import {
   MaintenanceVisibilityEnum,
 } from "@checkstack/maintenance-common";
 import {
+  catalogResourceTypes,
   catalogRoutes,
   SystemTabIds,
   CatalogApi,
@@ -49,7 +50,7 @@ import {
   LinksEditor,
   resolveSystemLabel,
 } from "@checkstack/ui";
-import { TeamAccessEditor } from "@checkstack/auth-frontend";
+import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
 import { MAINTENANCE_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 import {
   Calendar,
@@ -243,6 +244,21 @@ const MaintenanceDetailPageContent: React.FC = () => {
       }
     >
       <div className="space-y-6">
+        {/* A viewer who cannot respond or edit gets the reason and who to ask,
+            not a page with controls silently missing. */}
+        {(!canManage || !canAdminister) && (
+          <MissingAccessNotice
+            subject="this maintenance"
+            action={canManage ? "edit" : "operate"}
+            resourceType={maintenanceResourceTypes.maintenance}
+            resourceId={maintenance.id}
+            inheritedFrom={{
+              parentType: catalogResourceTypes.system,
+              parentIds: maintenance.systemIds,
+              kind: "operational",
+            }}
+          />
+        )}
         {/* Maintenance Info Card */}
         <Card className="relative overflow-hidden border-border/70 bg-card">
           <CardHeader className="border-b border-border">

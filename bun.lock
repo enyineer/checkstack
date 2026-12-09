@@ -380,6 +380,7 @@
         "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@playwright/test": "^1.60.0",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },

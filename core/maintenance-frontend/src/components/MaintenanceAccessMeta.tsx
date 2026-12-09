@@ -1,5 +1,6 @@
 import React from "react";
 import { ResourceManagedBy } from "@checkstack/auth-frontend";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   maintenanceResourceTypes,
   type MaintenanceWithSystems,
@@ -19,6 +20,12 @@ export const MaintenanceAccessMeta: React.FC<{
     <ResourceManagedBy
       resourceType={maintenanceResourceTypes.maintenance}
       resourceId={maintenance.id}
+      inheritedFrom={{
+        parentType: catalogResourceTypes.system,
+        parentIds: maintenance.systemIds,
+        // Maintenances are operational records: any one system is enough.
+        kind: "operational",
+      }}
     />
   );
 };

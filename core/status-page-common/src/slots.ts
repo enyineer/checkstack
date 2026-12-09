@@ -1,5 +1,9 @@
 import type React from "react";
-import type { PluginMetadata } from "@checkstack/common";
+import type {
+  AccessRule,
+  PluginMetadata,
+  ResourceType,
+} from "@checkstack/common";
 import {
   createSlot,
   createSlotExtension,
@@ -119,6 +123,16 @@ export interface StatusPageScopeEnvironment {
 }
 
 /**
+ * The access rule and resource type that decide which of the offered systems a
+ * caller may put on a page. Supplied by the owner of the systems so the
+ * builder can filter its pickers without importing that domain.
+ */
+export interface StatusPageScopeSystemAccess {
+  accessRule: AccessRule;
+  objectType: ResourceType;
+}
+
+/**
  * Everything the status-page builder offers in its scope pickers (which systems
  * / groups a block covers, which environments a page publishes).
  */
@@ -126,6 +140,12 @@ export interface StatusPageScopeOptions {
   systems: StatusPageScopeSystem[];
   groups: StatusPageScopeGroup[];
   environments: StatusPageScopeEnvironment[];
+  /**
+   * How to tell which systems the caller may offer on a page (they must be able
+   * to manage the system). Omitted when the contributor does not scope systems;
+   * the builder then offers every system.
+   */
+  systemAccess?: StatusPageScopeSystemAccess;
 }
 
 /** Slot metadata: a loader for (part of) the builder's scope options. */

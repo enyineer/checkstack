@@ -43,9 +43,9 @@ export interface TeamOwnershipPickerProps {
 }
 
 /**
- * Create-form picker for the team that will OWN (manage) a newly-created
- * resource. The owning team is auto-granted manage; the resource stays globally
- * readable. Lists the caller's own teams (via `auth.getMyTeams`), optionally
+ * Create-form picker for the team that will OWN a newly-created resource. The
+ * owning team gets the Owner role (change it and share it with other teams); the
+ * resource stays globally readable. Lists the caller's own teams (via `auth.getMyTeams`), optionally
  * restricted to those that manage the selected parent(s), plus a
  * "No team (global)" option when the caller may create globally.
  */
@@ -182,7 +182,8 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
         </SelectContent>
       </Select>
       <p className="text-xs text-muted-foreground">
-        The owning team can change this; everyone who can read it still can.
+        The owning team becomes its Owner: it can change it and share it with
+        other teams. Everyone who can read it still can.
       </p>
       {error && (
         <p className="flex items-center gap-1.5 text-xs text-destructive">

@@ -11,7 +11,6 @@ import {
   Button,
   RowActions,
   RowAction,
-  Badge,
   ConfirmationModal,
   useToast,
   toastError,
@@ -26,12 +25,10 @@ import {
   Textarea,
   LoadingSpinner,
 } from "@checkstack/ui";
-import { Plus, Edit, Trash2, Users2, Crown, UserMinus } from "lucide-react";
+import { Plus, Edit, Trash2, Users2, Crown } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
-import { TeamCreateGrantsEditor } from "./TeamCreateGrantsEditor";
-import { TeamResourceGrantsEditor } from "./TeamResourceGrantsEditor";
-import { UserPickerCombobox } from "./UserPickerCombobox";
+import { TeamDetailView } from "./TeamDetailView";
 
 interface Team {
   id: string;
@@ -39,14 +36,6 @@ interface Team {
   description?: string | null;
   memberCount: number;
   isManager: boolean;
-}
-
-interface TeamDetail {
-  id: string;
-  name: string;
-  description?: string | null;
-  members: Array<{ id: string; name: string; email: string }>;
-  managers: Array<{ id: string; name: string; email: string }>;
 }
 
 export interface TeamsTabProps {
@@ -67,8 +56,9 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingTeam, setEditingTeam] = useState<Team | undefined>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [membersDialogOpen, setMembersDialogOpen] = useState(false);
-  const [selectedTeamId, setSelectedTeamId] = useState<string>();
+  // The open team lives in the URL (`?team=<id>`), so a team page can be linked
+  // to (the "Who can change this" editor does) and the back button works.
+  const selectedTeamId = searchParams.get("team") ?? undefined;
 
   // Team form state
   const [formName, setFormName] = useState("");
@@ -80,16 +70,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     isLoading: loading,
     refetch: refetchTeams,
   } = authClient.getTeams.useQuery({}, { enabled: canReadTeams });
-
-  // Query: Team detail (for members dialog)
-  const {
-    data: selectedTeamDetail,
-    isLoading: membersLoading,
-    refetch: refetchTeamDetail,
-  } = authClient.getTeam.useQuery(
-    { teamId: selectedTeamId ?? "" },
-    { enabled: !!selectedTeamId && membersDialogOpen },
-  );
 
   // Mutations
   const createTeamMutation = authClient.createTeam.useMutation({
@@ -128,48 +108,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     },
   });
 
-  const addMemberMutation = authClient.addUserToTeam.useMutation({
-    onSuccess: () => {
-      toast.success("Member added successfully");
-      void refetchTeamDetail();
-      void refetchTeams();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to add member", error);
-    },
-  });
-
-  const removeMemberMutation = authClient.removeUserFromTeam.useMutation({
-    onSuccess: () => {
-      toast.success("Member removed");
-      void refetchTeamDetail();
-      void refetchTeams();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to remove member", error);
-    },
-  });
-
-  const addManagerMutation = authClient.addTeamManager.useMutation({
-    onSuccess: () => {
-      toast.success("Member promoted to manager");
-      void refetchTeamDetail();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to promote to manager", error);
-    },
-  });
-
-  const removeManagerMutation = authClient.removeTeamManager.useMutation({
-    onSuccess: () => {
-      toast.success("Manager role removed");
-      void refetchTeamDetail();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to remove manager role", error);
-    },
-  });
-
   // Reset form when dialog closes
   useEffect(() => {
     if (!editDialogOpen) {
@@ -178,13 +116,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
       setFormDescription("");
     }
   }, [editDialogOpen]);
-
-  // Reset selected team when members dialog closes
-  useEffect(() => {
-    if (!membersDialogOpen) {
-      setSelectedTeamId(undefined);
-    }
-  }, [membersDialogOpen]);
 
   const handleCreateTeam = () => {
     setEditingTeam(undefined);
@@ -225,72 +156,29 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     deleteTeamMutation.mutate({ id: teamToDelete });
   };
 
-  const openMembersDialog = (teamId: string) => {
-    setSelectedTeamId(teamId);
-    setMembersDialogOpen(true);
+  const openTeam = (teamId: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("team", teamId);
+    setSearchParams(next);
   };
 
-  // Deep link: `/teams?team=<id>` opens that team's members dialog directly, so
-  // the team name in a resource's "Who can change this" editor can take you
-  // straight to the team instead of dropping you on an unfiltered list. The
-  // param is cleared once consumed so closing the dialog doesn't reopen it, and
-  // it only fires for a team actually present in the (access-scoped) list.
-  useEffect(() => {
-    const requested = searchParams.get("team");
-    if (!requested) return;
-    if (!teams.some((t) => t.id === requested)) return;
-    setSelectedTeamId(requested);
-    setMembersDialogOpen(true);
+  const closeTeam = () => {
     const next = new URLSearchParams(searchParams);
     next.delete("team");
-    setSearchParams(next, { replace: true });
-  }, [searchParams, teams, setSearchParams]);
-
-  const handleAddMember = (userId: string) => {
-    if (!selectedTeamId) return;
-    addMemberMutation.mutate({
-      teamId: selectedTeamId,
-      userId,
-    });
+    setSearchParams(next);
   };
 
-  const handleRemoveMember = (userId: string) => {
-    if (!selectedTeamId) return;
-    removeMemberMutation.mutate({
-      teamId: selectedTeamId,
-      userId,
-    });
-  };
-
-  const handleToggleManager = (userId: string, isCurrentlyManager: boolean) => {
-    if (!selectedTeamId) return;
-
-    if (isCurrentlyManager) {
-      removeManagerMutation.mutate({
-        teamId: selectedTeamId,
-        userId,
-      });
-    } else {
-      addManagerMutation.mutate({
-        teamId: selectedTeamId,
-        userId,
-      });
-    }
-  };
-
-  // Get users not already in the team
-  const teamDetailData = selectedTeamDetail as TeamDetail | undefined;
-  // A global manager OR a manager of THIS team may manage its members/managers
-  // (matches the backend: membership/manager mutations require teams.read +
-  // assertTeamManagementAccess). Create/delete team stay global-only.
   const teamList = teams as Team[];
-  const canManageThisTeam =
-    canManageTeams ||
-    (teamList.find((t) => t.id === selectedTeamId)?.isManager ?? false);
+  const selectedTeam = teamList.find((t) => t.id === selectedTeamId);
+  const { data: myTeamsData } = authClient.getMyTeams.useQuery(undefined, {
+    enabled: !!selectedTeamId,
+  });
+  const callerInSelectedTeam = (myTeamsData?.teams ?? []).some(
+    (t) => t.id === selectedTeamId,
+  );
 
   const formSaving =
     createTeamMutation.isPending || updateTeamMutation.isPending;
-  const addingMember = addMemberMutation.isPending;
 
   const columns: DataTableColumn<Team>[] = [
     {
@@ -300,9 +188,13 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
       searchValue: (team) => `${team.name} ${team.description ?? ""}`,
       cell: (team) => (
         <div className="flex flex-col gap-1">
-          <span className="text-sm font-semibold text-foreground">
+          <button
+            type="button"
+            onClick={() => openTeam(team.id)}
+            className="w-fit text-left text-sm font-semibold text-foreground hover:underline"
+          >
             {team.name}
-          </span>
+          </button>
           {team.description && (
             <span className="text-xs text-muted-foreground">
               {team.description}
@@ -338,7 +230,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
         <TeamActions
           team={team}
           canManageTeams={canManageTeams}
-          onManage={openMembersDialog}
+          onManage={openTeam}
           onEdit={handleEditTeam}
           onDelete={setTeamToDelete}
         />
@@ -348,6 +240,15 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
 
   return (
     <>
+      {selectedTeamId && canReadTeams ? (
+        <TeamDetailView
+          teamId={selectedTeamId}
+          canManageTeams={canManageTeams}
+          isManagerOfTeam={selectedTeam?.isManager ?? false}
+          callerInTeam={callerInSelectedTeam}
+          onBack={closeTeam}
+        />
+      ) : (
       <Card>
         <CardHeader>
           <CardHeaderRow>
@@ -412,7 +313,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
                         <TeamActions
                           team={team}
                           canManageTeams={canManageTeams}
-                          onManage={openMembersDialog}
+                          onManage={openTeam}
                           onEdit={handleEditTeam}
                           onDelete={setTeamToDelete}
                         />
@@ -429,6 +330,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
           )}
         </CardContent>
       </Card>
+      )}
 
       {/* Create/Edit team dialog */}
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
@@ -475,133 +377,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
             <Button onClick={handleSaveTeam} disabled={formSaving}>
               {formSaving ? "Saving..." : editingTeam ? "Update" : "Create"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Members Management Dialog */}
-      <Dialog open={membersDialogOpen} onOpenChange={setMembersDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Manage {teamDetailData?.name ?? "team"}</DialogTitle>
-            <DialogDescription>
-              Members &amp; managers, and what this team is allowed to create.
-            </DialogDescription>
-          </DialogHeader>
-
-          {membersLoading ? (
-            <div className="flex justify-center py-8">
-              <LoadingSpinner />
-            </div>
-          ) : teamDetailData ? (
-            <div className="space-y-4">
-              <p className="text-sm font-medium">Members</p>
-              {/* Add Member: search the directory and click a result to add.
-                  The field searches the whole user directory to ADD someone —
-                  it is not a filter over the member list below — and a user
-                  only exists in that directory once they have signed in at
-                  least once (SSO/LDAP accounts materialise on first login), so
-                  both facts are spelled out beneath it. */}
-              {canManageThisTeam && (
-                <div className="space-y-1">
-                  <div className="flex gap-2">
-                    <UserPickerCombobox
-                      onSelect={(user) => handleAddMember(user.id)}
-                      excludeUserIds={teamDetailData.members.map((m) => m.id)}
-                      disabled={addingMember}
-                    />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Adds a new member to this team. Only users who have signed in
-                    at least once can be found; current members are hidden.
-                  </p>
-                </div>
-              )}
-
-              {/* Member List */}
-              <div className="border rounded-lg divide-y max-h-64 overflow-y-auto">
-                {teamDetailData.members.length === 0 ? (
-                  <p className="text-muted-foreground text-center py-4">
-                    No members yet
-                  </p>
-                ) : (
-                  teamDetailData.members.map((member) => {
-                    const isManager = teamDetailData.managers.some(
-                      (m) => m.id === member.id,
-                    );
-                    return (
-                      <div
-                        key={member.id}
-                        className="flex items-center justify-between p-3"
-                      >
-                        <div>
-                          <div className="font-medium">{member.name}</div>
-                          <div className="text-sm text-muted-foreground">
-                            {member.email}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {isManager && (
-                            <Badge variant="secondary">
-                              <Crown className="h-3 w-3 mr-1" />
-                              Manager
-                            </Badge>
-                          )}
-                          {canManageThisTeam && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() =>
-                                  handleToggleManager(member.id, isManager)
-                                }
-                                title={
-                                  isManager
-                                    ? "Remove manager role"
-                                    : "Promote to manager"
-                                }
-                              >
-                                <Crown
-                                  className={`h-4 w-4 ${
-                                    isManager ? "text-warning" : ""
-                                  }`}
-                                />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleRemoveMember(member.id)}
-                                title="Remove from team"
-                              >
-                                <UserMinus className="h-4 w-4" />
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              {selectedTeamId && (
-                <TeamCreateGrantsEditor
-                  teamId={selectedTeamId}
-                  canManage={canManageTeams}
-                />
-              )}
-
-              {selectedTeamId && (
-                <TeamResourceGrantsEditor
-                  teamId={selectedTeamId}
-                  canManage={canManageTeams}
-                />
-              )}
-            </div>
-          ) : undefined}
-
-          <DialogFooter>
-            <Button onClick={() => setMembersDialogOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -653,8 +428,8 @@ const TeamActions: React.FC<TeamActionsProps> = ({
   <RowActions>
     <RowAction
       icon={Users2}
-      label={`Manage ${team.name} (members & creation rights)`}
-      title="Manage team (members & creation rights)"
+      label={`Open ${team.name} (systems, members and access)`}
+      title="Open team: systems, members and access"
       onClick={() => onManage(team.id)}
     />
     <RowAction

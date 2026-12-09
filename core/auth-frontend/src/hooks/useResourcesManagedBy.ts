@@ -5,6 +5,7 @@ import {
   accessApiRef,
 } from "@checkstack/frontend-api";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
+import { roleCan } from "../lib/team-roles.logic";
 import {
   deriveTeamAccessSummary,
   type TeamAccessSummary,
@@ -71,11 +72,11 @@ export function useResourcesManagedBy({
     const map = new Map<string, ResourceOwnership>();
     if (!data) return map;
     for (const obj of data.objects) {
-      // Any relation grants read; editor/owner also manage (matches
+      // Any relation grants read; Editor and Owner also manage (matches
       // ResourceManagedBy / TeamAccessEditor).
       const accessList = obj.teams.map((t) => ({
         teamName: t.teamName,
-        canManage: t.relation === "editor" || t.relation === "owner",
+        canManage: roleCan({ role: t.relation, action: "manage" }),
       }));
       const summary = deriveTeamAccessSummary({
         accessList,

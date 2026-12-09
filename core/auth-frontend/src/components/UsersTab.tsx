@@ -17,26 +17,31 @@ import {
   useToast,
   toastError,
 } from "@checkstack/ui";
-import { MonitorSmartphone, Plus, Trash2 } from "lucide-react";
+import { MonitorSmartphone, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { AuthApi } from "@checkstack/auth-common";
-import type { AuthUser, Role, AuthStrategy } from "../api";
+import { AuthApi, type RoleDto } from "@checkstack/auth-common";
+import type { AuthUser, AuthStrategy } from "../api";
 import { CreateUserDialog } from "./CreateUserDialog";
 import { UserSessionsDialog } from "./sessions/UserSessionsDialog";
 import { deriveInitial } from "./identity.logic";
+import { UserAccessSheet } from "./access/UserAccessSheet";
+import {
+  newUserNeedsRoleUpdate,
+} from "./access/new-user-roles.logic";
+import { sortRolesForAssignment } from "./access/role-order.logic";
 
 type UserRow = AuthUser & { roles: string[] };
 
 export interface UsersTabProps {
   users: UserRow[];
-  roles: Role[];
+  roles: RoleDto[];
   strategies: AuthStrategy[];
   currentUserId?: string;
   canReadUsers: boolean;
-  canCreateUsers: boolean;
-  canManageUsers: boolean;
-  canManageRoles: boolean;
-  onDataChange: () => Promise<void>;
+  /** `auth.roles.read`: the "what can this person do?" view lists capabilities. */
+  canReadRoles: boolean;
+  /** `auth.teams.read`: the same view lists the person's teams. */
+  canReadTeams: boolean;
 }
 
 export const UsersTab: React.FC<UsersTabProps> = ({
@@ -45,16 +50,15 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   strategies,
   currentUserId,
   canReadUsers,
-  canCreateUsers,
-  canManageUsers,
-  canManageRoles,
-  onDataChange,
+  canReadRoles,
+  canReadTeams,
 }) => {
   const authClient = usePluginClient(AuthApi);
   const toast = useToast();
 
   const [userToDelete, setUserToDelete] = useState<string>();
   const [sessionsUser, setSessionsUser] = useState<UserRow>();
+  const [accessUser, setAccessUser] = useState<UserRow>();
   const [createUserDialogOpen, setCreateUserDialogOpen] = useState(false);
 
   const hasCredentialStrategy = strategies.some(
@@ -62,32 +66,34 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   );
 
   // Mutations
-  const deleteUserMutation = authClient.deleteUser.useMutation({
+  const deleteUserMutation = authClient.deleteUser.useGatedMutation({
     onSuccess: () => {
       toast.success("User deleted successfully");
       setUserToDelete(undefined);
-      void onDataChange();
     },
     onError: (error) => {
       toastError(toast, "Failed to delete user", error);
     },
   });
 
-  const updateRolesMutation = authClient.updateUserRoles.useMutation({
-    onSuccess: () => {
-      void onDataChange();
-    },
+  const updateRolesMutation = authClient.updateUserRoles.useGatedMutation({
+    onSuccess: () => {},
     onError: (error) => {
       toastError(toast, "Failed to update roles", error);
     },
   });
 
-  const createUserMutation = authClient.createCredentialUser.useMutation({
+  const createUserMutation = authClient.createCredentialUser.useGatedMutation({
     onError: (error) => {
       toastError(toast, "Failed to create user", error);
       throw error;
     },
   });
+
+  // Each control reads the verdict of the very call it makes.
+  const canCreateUsers = createUserMutation.allowed;
+  const canManageUsers = deleteUserMutation.allowed;
+  const canManageRoles = updateRolesMutation.allowed;
 
   const handleDeleteUser = () => {
     if (!userToDelete) return;
@@ -120,10 +126,14 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     const { roleIds, ...credentials } = data;
     const { userId } = await createUserMutation.mutateAsync(credentials);
 
-    if (roleIds.length > 0) {
+    if (newUserNeedsRoleUpdate({ selectedRoleIds: roleIds })) {
       try {
         await updateRolesMutation.mutateAsync({ userId, roles: roleIds });
-        toast.success("User created with roles assigned");
+        toast.success(
+          roleIds.length > 0
+            ? "User created with roles assigned"
+            : "User created without roles",
+        );
       } catch {
         // updateRolesMutation.onError already surfaced a toast; the user
         // record itself still exists, so flag the partial success.
@@ -132,10 +142,9 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         );
       }
     } else {
-      toast.success("User created successfully");
+      toast.success("User created with the Viewer role");
     }
 
-    await onDataChange();
   };
 
   const columns: DataTableColumn<UserRow>[] = [
@@ -182,6 +191,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         <UserRowActions
           user={user}
           canManageUsers={canManageUsers}
+          onAccess={setAccessUser}
           onSessions={setSessionsUser}
           onDelete={setUserToDelete}
         />
@@ -253,6 +263,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                       <UserRowActions
                         user={user}
                         canManageUsers={canManageUsers}
+                        onAccess={setAccessUser}
                         onSessions={setSessionsUser}
                         onDelete={setUserToDelete}
                       />
@@ -289,6 +300,14 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         message="Are you sure you want to delete this user? This action cannot be undone."
       />
 
+      <UserAccessSheet
+        user={accessUser}
+        roles={roles}
+        canReadRoles={canReadRoles}
+        canReadTeams={canReadTeams}
+        onClose={() => setAccessUser(undefined)}
+      />
+
       <UserSessionsDialog
         user={sessionsUser}
         onClose={() => setSessionsUser(undefined)}
@@ -313,19 +332,28 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 const UserRowActions: React.FC<{
   user: UserRow;
   canManageUsers: boolean;
+  onAccess: (user: UserRow) => void;
   onSessions: (user: UserRow) => void;
   onDelete: (userId: string) => void;
-}> = ({ user, canManageUsers, onSessions, onDelete }) => {
-  if (!canManageUsers) return null;
+}> = ({ user, canManageUsers, onAccess, onSessions, onDelete }) => {
   const name = user.name || user.email;
+  // Anyone who can list users may see what a person can do; sessions and
+  // deletion are account actions that need `auth.users.manage`.
   return (
     <RowActions>
       <RowAction
-        icon={MonitorSmartphone}
-        label={`Sessions of ${name}`}
-        onClick={() => onSessions(user)}
+        icon={ShieldCheck}
+        label={`What can ${name} do?`}
+        onClick={() => onAccess(user)}
       />
-      {user.email !== "admin@checkstack.com" && (
+      {canManageUsers && (
+        <RowAction
+          icon={MonitorSmartphone}
+          label={`Sessions of ${name}`}
+          onClick={() => onSessions(user)}
+        />
+      )}
+      {canManageUsers && user.email !== "admin@checkstack.com" && (
         <RowAction
           icon={Trash2}
           label={`Delete ${name}`}
@@ -339,7 +367,7 @@ const UserRowActions: React.FC<{
 
 interface RoleCheckboxesProps {
   user: UserRow;
-  roles: Role[];
+  roles: RoleDto[];
   canManageRoles: boolean;
   isSelf: boolean;
   onToggleRole: (
@@ -361,9 +389,14 @@ const RoleCheckboxes: React.FC<RoleCheckboxesProps> = ({
   onToggleRole,
 }) => (
   <div className="flex flex-wrap flex-col gap-2">
-    {roles
-      .filter((role) => role.isAssignable !== false)
-      .map((role) => (
+    {user.roles.length === 0 && (
+      <p className="text-xs text-muted-foreground">
+        No roles: guest access plus team roles only.
+      </p>
+    )}
+    {sortRolesForAssignment({
+      roles: roles.filter((role) => role.isAssignable !== false),
+    }).map((role) => (
         <div key={role.id} className="flex items-center space-x-2">
           <Checkbox
             id={`role-${user.id}-${role.id}`}

@@ -15,7 +15,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Checkbox,
   Toggle,
   ConfirmationModal,
 } from "@checkstack/ui";
@@ -32,14 +31,22 @@ import { Link } from "react-router";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import { AuthApi, authAccess, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
+import type { TeamRole } from "@checkstack/common";
 import { deriveTeamAccessSummary } from "../lib/deriveTeamAccessSummary";
 import { isSelfRevokingChange } from "../lib/selfLockout";
+import { roleCan, teamRoleLabel } from "../lib/team-roles.logic";
+import { attachedThingsRuleText } from "../lib/inherited-access.logic";
+import { describeMissingAccess } from "../lib/missing-access.logic";
+import { ExplainAccessLink } from "./ExplainAccessLink";
+import { TeamRolePicker } from "./TeamRolePicker";
 
 interface TeamAccess {
   teamId: string;
   teamName: string;
+  role: string;
   canRead: boolean;
   canManage: boolean;
+  canShare: boolean;
 }
 
 interface Team {
@@ -59,17 +66,37 @@ export interface TeamAccessEditorProps {
   expanded?: boolean;
   /** Compact mode for inline display */
   compact?: boolean;
+  /**
+   * Render only the content, with no frame, title or collapse button, for a
+   * host that already provides its own section heading (a system's Access
+   * section). Implies expanded.
+   */
+  embedded?: boolean;
   /** Called when access is modified */
   onChange?: () => void;
+  /**
+   * Set on a system: say that everything attached to it follows the teams
+   * listed here, and how the any/all rule works for things on several systems.
+   */
+  attachedThingsFollow?: boolean;
+  /** What the resource is called in sentences ("this system"). */
+  subject?: string;
+  /**
+   * Slot for the access checker's "Why?" link, shown beside the read-only
+   * explanation. Rendered by the access checker UI; unused here otherwise.
+   */
+  explainLink?: React.ReactNode;
 }
 
 /**
  * Reusable component for managing team-based access to resources.
  *
- * Model: a team grant controls who can CHANGE a resource — read stays global
- * unless "Private to teams" (teamOnly) is on. So adding a team here (which
- * defaults to Manage) lets that team change the resource while everyone who can
- * already read it still can.
+ * Model: a team holds one of four roles on the resource (Viewer, Responder,
+ * Editor, Owner) and read stays global unless "Private" is on. Adding a team
+ * defaults to Editor, so the team can change the resource while everyone who can
+ * already read it still can. Owner is the right to share with other teams, so
+ * the whole editor is only editable by someone who may share (an Owner or an
+ * administrator); everyone else sees the grants read-only plus who to ask.
  *
  * Used in System editor, Health Check editor, Incident/Maintenance forms.
  */
@@ -78,14 +105,19 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
   resourceId,
   expanded: initialExpanded = false,
   compact = false,
+  embedded = false,
   onChange,
+  attachedThingsFollow = false,
+  subject = "this resource",
+  explainLink,
 }) => {
   const authClient = usePluginClient(AuthApi);
   const accessApi = useApi(accessApiRef);
   const toast = useToast();
 
-  const [expanded, setExpanded] = useState(initialExpanded);
+  const [expanded, setExpanded] = useState(initialExpanded || embedded);
   const [selectedTeamId, setSelectedTeamId] = useState("");
+  const [selectedRole, setSelectedRole] = useState<TeamRole>("editor");
 
   // Query: relation tuples + public marker for this object. One generic
   // endpoint replaces the old per-concept access + settings queries.
@@ -106,7 +138,8 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
     isError: teamsError,
   } = authClient.getTeams.useQuery({}, { enabled: expanded && !!resourceId });
 
-  // Whether THIS caller may EDIT the object's team access. Runs the same
+  // Whether THIS caller may EDIT the object's team access (that is, SHARE it).
+  // Runs the same
   // delegation authz as the write procedures (global teams-admin, the object's
   // own manage rule, or membership of a team that manages this object), so the
   // write controls appear exactly when a write would be accepted - a read-only
@@ -136,30 +169,40 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
   const [pendingSelfRevoke, setPendingSelfRevoke] = useState<{
     teamName: string;
     apply: () => void;
+    lost: "change" | "share";
   }>();
 
   const loading = relationsLoading || teamsLoading;
   // An access-control surface MUST distinguish "failed to load" from "no
   // restrictions" — otherwise a fetch error makes a restricted resource look open.
   const hasError = relationsError || teamsError;
-  // Map relation tuples to the read/manage shape the editor renders: any
-  // relation grants read; editor/owner also grant manage. Privacy is the
+  // Map relation tuples to the shape the editor renders: any relation grants
+  // read; Editor and Owner also manage; Owner also shares. Privacy is the
   // inverse of the public marker.
   const accessList: TeamAccess[] = (relations?.teams ?? []).map((t) => ({
     teamId: t.teamId,
     teamName: t.teamName,
+    role: t.relation,
     canRead: true,
-    canManage: t.relation === "editor" || t.relation === "owner",
+    canManage: roleCan({ role: t.relation, action: "manage" }),
+    canShare: roleCan({ role: t.relation, action: "share" }),
   }));
   const teamOnly = relations ? !relations.isPublic : false;
 
   /** See `isSelfRevokingChange` - pure, unit-tested in `selfLockout.test.ts`. */
-  const isSelfLockout = (teamId: string): boolean =>
+  const isSelfLockout = ({
+    teamId,
+    level = "manage",
+  }: {
+    teamId: string;
+    level?: "manage" | "share";
+  }): boolean =>
     isSelfRevokingChange({
       teamId,
       grants: accessList,
       myTeamIds,
       isGlobalTeamsAdmin,
+      level,
     });
 
   // Mutations
@@ -198,34 +241,43 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
 
   const handleAddTeam = () => {
     if (!selectedTeamId) return;
-    // Default a newly-added team to MANAGE: the reason to scope a resource to a
-    // team is to let that team change it (read is already global). Read-only is
-    // a deliberate downgrade via the checkbox below. manage -> "editor".
+    // A newly-added team defaults to Editor: the reason to scope a resource to
+    // a team is to let that team change it (read is already global). The picker
+    // next to it chooses any other role up front.
     setAccessMutation.mutate({
       objectType: resourceType,
       objectId: resourceId,
       teamId: selectedTeamId,
-      relation: "editor",
+      relation: selectedRole,
     });
   };
 
-  const handleUpdateAccess = (teamId: string, canManage: boolean) => {
-    // A team always retains read; the only meaningful distinction is the manage
-    // bit, which maps to editor (manage) vs viewer (read-only).
+  const handleUpdateRole = (teamId: string, role: TeamRole) => {
     const apply = () =>
       setAccessMutation.mutate({
         objectType: resourceType,
         objectId: resourceId,
         teamId,
-        relation: canManage ? "editor" : "viewer",
+        relation: role,
       });
 
-    // Downgrading YOUR OWN team to read-only can strand you: you would no longer
-    // be able to change this resource, nor restore the grant. Confirm first.
-    if (!canManage && isSelfLockout(teamId)) {
+    // Lowering YOUR OWN team can strand you: below Editor you could no longer
+    // change this resource, below Owner nobody of yours could restore sharing.
+    // Neither can be undone by you afterwards, so confirm first.
+    const losesManage =
+      !roleCan({ role, action: "manage" }) &&
+      isSelfLockout({ teamId, level: "manage" });
+    const losesShare =
+      !roleCan({ role, action: "share" }) &&
+      isSelfLockout({ teamId, level: "share" });
+    if (losesManage || losesShare) {
       const teamName =
         accessList.find((a) => a.teamId === teamId)?.teamName ?? "your team";
-      setPendingSelfRevoke({ teamName, apply });
+      setPendingSelfRevoke({
+        teamName,
+        apply,
+        lost: losesManage ? "change" : "share",
+      });
       return;
     }
     apply();
@@ -260,11 +312,17 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
       }
     };
 
-    // Removing YOUR OWN team's only Manage grant is a one-way door - confirm.
-    if (isSelfLockout(teamId)) {
+    // Removing YOUR OWN team's only Editor or Owner grant is a one-way door.
+    const losesManage = isSelfLockout({ teamId, level: "manage" });
+    const losesShare = isSelfLockout({ teamId, level: "share" });
+    if (losesManage || losesShare) {
       const teamName =
         accessList.find((a) => a.teamId === teamId)?.teamName ?? "your team";
-      setPendingSelfRevoke({ teamName, apply });
+      setPendingSelfRevoke({
+        teamName,
+        apply,
+        lost: losesManage ? "change" : "share",
+      });
       return;
     }
     apply();
@@ -296,7 +354,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
         return `Readable by anyone with read access. Managed by ${summary.managingTeams.join(", ")}.`;
       }
       case "readonly-grants": {
-        return "Readable by anyone with read access. The added team(s) are read-only, so no team can change this yet.";
+        return "Readable by anyone with read access. The added team(s) can view it or act on it, but none can change it yet.";
       }
     }
   })();
@@ -354,7 +412,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
           {noTeamsYet
             ? "(add a team first to hide this from everyone else)"
             : noManagerYet
-              ? "(give a team Manage before making this private)"
+              ? "(give a team the Editor role before making this private)"
               : "(hide from everyone else - only the team(s) above can see it)"}
         </span>
       </div>
@@ -367,12 +425,16 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
     </div>
   );
 
-  // Shared add-team row.
+  // Shared add-team row: pick a team and the role it gets. Owner is offered
+  // because anyone who sees this row may share (that is what `canEdit` means).
   const addRow = canEdit && (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       <Select value={selectedTeamId} onValueChange={setSelectedTeamId}>
-        <SelectTrigger className="flex-1" aria-label="Add a team that can change this">
-          <SelectValue placeholder="Add a team that can change this" />
+        <SelectTrigger
+          className="min-w-[12rem] flex-1"
+          aria-label="Add a team that can change this"
+        >
+          <SelectValue placeholder="Add a team" />
         </SelectTrigger>
         <SelectContent>
           {availableTeams.length === 0 ? (
@@ -388,32 +450,37 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
           )}
         </SelectContent>
       </Select>
+      <TeamRolePicker
+        value={selectedRole}
+        onChange={setSelectedRole}
+        canShare
+        ariaLabel="Role for the team you add"
+      />
       <Button
         type="button"
         onClick={handleAddTeam}
         disabled={!selectedTeamId || adding}
         size="sm"
+        aria-label="Add team"
       >
         <Plus className="h-4 w-4" />
       </Button>
     </div>
   );
 
-  // Shared, keyboard-accessible access row. ONE control — the Manage checkbox —
-  // because every scoped team can read; the only real decision is whether they
-  // can also change it. (Same single-control vocabulary as the Teams-page grant
-  // editor, so the two surfaces match.) Unchecked = read-only.
+  // Shared, keyboard-accessible access row: the team (a link to its page) and
+  // its ONE role. Everything a team holds is a role (Viewer, Responder, Editor,
+  // Owner), so a single picker replaces the old can-edit checkbox. Read-only
+  // viewers see the role as text.
   const accessRow = (access: TeamAccess) => (
     <div
       key={access.teamId}
-      className="flex items-center justify-between gap-2 p-2 bg-surface-inset rounded-md"
+      className="flex flex-wrap items-center justify-between gap-2 p-2 bg-surface-inset rounded-md"
     >
       <div className="flex items-center gap-2 min-w-0">
         <Users2 className="h-4 w-4 text-muted-foreground shrink-0" />
         {/* The team NAME navigates to the team itself (members/managers). This
-            is the "take me to the team" affordance - keeping it separate from
-            the checkbox, which only sets this resource's grant level. Before,
-            the checkbox's gear icon made people expect it to open the team. */}
+            is the "take me to the team" affordance. */}
         <Link
           to={`${resolveRoute(authRoutes.routes.teams)}?team=${access.teamId}`}
           className="font-medium text-sm truncate hover:underline inline-flex items-center gap-1"
@@ -422,36 +489,28 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
           <span className="truncate">{access.teamName}</span>
           <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" />
         </Link>
-        {!access.canManage && (
-          <span className="text-xs text-muted-foreground shrink-0">
-            (read-only)
-          </span>
-        )}
       </div>
       <div className="flex items-center gap-2 shrink-0">
-        {/* Labelled by its EFFECT on this resource ("Can edit"), not "Manage" -
-            the old wording plus a gear icon read as "manage the team". */}
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Checkbox
-            checked={access.canManage}
-            onCheckedChange={(checked) =>
-              handleUpdateAccess(access.teamId, !!checked)
-            }
-            disabled={!canEdit}
-            aria-label={`${access.teamName} can edit this resource`}
-          />
-          Can edit
-        </label>
-        {canEdit && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => handleRemoveAccess(access.teamId)}
-            aria-label={`Remove ${access.teamName} access`}
-          >
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
+        {canEdit ? (
+          <>
+            <TeamRolePicker
+              value={access.role}
+              onChange={(role) => handleUpdateRole(access.teamId, role)}
+              canShare
+              ariaLabel={`Role of ${access.teamName}`}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => handleRemoveAccess(access.teamId)}
+              aria-label={`Remove ${access.teamName} access`}
+            >
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          </>
+        ) : (
+          <Badge variant="secondary">{teamRoleLabel({ role: access.role })}</Badge>
         )}
       </div>
     </div>
@@ -471,12 +530,44 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
       <div className="space-y-2">
         {typedAccessList.map((a) => accessRow(a))}
       </div>
+      {!canEdit && (
+        <p
+          className="text-xs text-muted-foreground"
+          data-testid="team-access-readonly-note"
+        >
+          {describeMissingAccess({
+            subject,
+            action: "share",
+            teams: typedAccessList.map((a) => ({
+              teamName: a.teamName,
+              role: a.role,
+            })),
+          })}{" "}
+          {explainLink ?? (
+            <ExplainAccessLink
+              subject={subject}
+              target={{
+                objectType: resourceType,
+                objectId: resourceId,
+                action: "share",
+              }}
+            />
+          )}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
-        Every team added here can <strong>view</strong> this resource, even
-        members who don&apos;t have the global read permission. Tick{" "}
-        <strong>Can edit</strong> to also let them change it. Anyone who can
-        already read it still can. Select a team name to manage its members.
+        Every team added here can <strong>view</strong> {subject}, even members
+        who don&apos;t have the global read permission. The role decides the
+        rest: a <strong>Responder</strong> can act on it, an{" "}
+        <strong>Editor</strong> can change it, an <strong>Owner</strong> can
+        also share it with other teams. Anyone who can already read it still
+        can. Select a team name to manage its members.
       </p>
+      {attachedThingsFollow && (
+        <p className="text-xs text-muted-foreground">
+          {attachedThingsRuleText()}
+        </p>
+      )}
 
       {/* Self-lockout guard: revoking your OWN team's only edit grant cannot be
           undone by you afterwards, so it is confirmed rather than instant. */}
@@ -488,12 +579,21 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
           setPendingSelfRevoke(undefined);
         }}
         title="Remove your own team's access?"
-        message={`${pendingSelfRevoke?.teamName ?? "Your team"} is the only team of yours that can edit this resource. If you continue you will no longer be able to change it — or to restore this permission yourself. An administrator would have to grant it back.`}
+        message={
+          pendingSelfRevoke?.lost === "share"
+            ? `${pendingSelfRevoke.teamName} is the only team of yours that is an Owner of ${subject}. If you continue you will no longer be able to share it with other teams or restore this role yourself. An administrator would have to grant it back.`
+            : `${pendingSelfRevoke?.teamName ?? "Your team"} is the only team of yours that can edit ${subject}. If you continue you will no longer be able to change it or restore this role yourself. An administrator would have to grant it back.`
+        }
         confirmText="Remove access"
         variant="warning"
       />
     </>
   );
+
+  // Embedded: the host supplies the heading, so only the content renders.
+  if (embedded) {
+    return <div className="space-y-4">{body}</div>;
+  }
 
   // Compact inline mode
   if (compact) {

@@ -23,6 +23,7 @@ export function mergeScopeOptions({
     systems: parts.flatMap((part) => part.systems ?? []),
     groups: parts.flatMap((part) => part.groups ?? []),
     environments: parts.flatMap((part) => part.environments ?? []),
+    systemAccess: parts.find((part) => part.systemAccess)?.systemAccess,
   };
 }
 

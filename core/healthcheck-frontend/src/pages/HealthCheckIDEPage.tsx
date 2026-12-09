@@ -54,7 +54,10 @@ import {
   buildHealthCheckTemplateProperties,
 } from "../components/editor/collector-preview-context.logic";
 import { SaveBlockersSummary } from "../components/editor/SaveBlockersSummary";
-import { teamCreateErrorMessage } from "@checkstack/auth-frontend";
+import {
+  MissingAccessNotice,
+  teamCreateErrorMessage,
+} from "@checkstack/auth-frontend";
 import { resolvePersistedConfigId } from "./configEditing.logic";
 import { useAssignmentEditor } from "../hooks/useAssignmentEditor";
 import { AssignmentTreeSection } from "../components/assignments/AssignmentTreeSection";
@@ -767,6 +770,29 @@ const HealthCheckIDEPageContent = () => {
           </Alert>
         </div>
       )}
+      {/* Read-only state: a reader who may not change THIS check is told why
+          and who to ask, instead of finding Save quietly disabled. A check
+          follows the systems it is assigned to, and changing it needs a role
+          on every one of them (a configuration child). */}
+      {isEditMode &&
+        persistedConfigId &&
+        !configAccessLoading &&
+        configPlaneReader &&
+        !canManageConfigInstance && (
+          <div className="mb-4">
+            <MissingAccessNotice
+              subject="this health check"
+              action="edit"
+              resourceType={healthCheckResourceTypes.configuration}
+              resourceId={persistedConfigId}
+              inheritedFrom={{
+                parentType: catalogResourceTypes.system,
+                parentIds: assignmentEditor.assignments.map((a) => a.systemId),
+                kind: "configuration",
+              }}
+            />
+          </div>
+        )}
       {/* Dormant-check banner: a check does not run until it is assigned. */}
       {isEditMode &&
         assignmentEditor.assignmentsSettled &&

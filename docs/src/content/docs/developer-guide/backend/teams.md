@@ -244,6 +244,28 @@ Lists all teams with member count and manager status for the current user.
 }[]
 ```
 
+#### `getTeamCoverage`
+What a team inherits through the systems it looks after, for the team page's "Also covers" line. Visible to anyone who may see the team.
+
+```typescript
+// Input: { teamId }
+// Returns
+{
+  parentTypes: string[];                          // parent types registered by inheritance edges, e.g. ["catalog.system"]
+  covers: { resourceType: string; count: number }[]; // distinct children per type, zero counts omitted
+}
+```
+
+The parent type comes from the inheritance registry, so the UI never hard-codes "system".
+
+#### `searchShareableResources`
+Type-ahead over resources of one type that the caller may SHARE (admin, the type's global manage rule, or Owner of the instance). Used by the team page's "add a system" picker, because `searchResources` is admin only.
+
+```typescript
+// Input: { resourceType, query, limit? }
+// Returns: { results: { id: string; name: string }[] }
+```
+
 #### `getTeam`
 Gets detailed information about a specific team including members.
 

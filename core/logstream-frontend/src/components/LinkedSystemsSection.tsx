@@ -1,7 +1,7 @@
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { useToast, toastError } from "@checkstack/ui";
 import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
-import { logstreamAccess, LogstreamApi, type LogStream } from "@checkstack/logstream-common";
+import { logstreamAccess, logstreamResourceTypes, LogstreamApi, type LogStream } from "@checkstack/logstream-common";
 
 export interface LinkedSystemsSectionProps {
   stream: LogStream;
@@ -46,6 +46,7 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
 
   return (
     <StreamSystemLinksSettingsCard
+      accessResourceType={logstreamResourceTypes.stream}
       streamKey={stream.id}
       savedSystemIds={links?.systemIds}
       onSave={(systemIds) => saveMutation.mutate({ streamId: stream.id, systemIds })}

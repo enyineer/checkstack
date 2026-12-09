@@ -1,8 +1,18 @@
 import React, { useMemo } from "react";
 import { useParams } from "react-router";
-import { usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
+import {
+  useApi,
+  usePluginClient,
+  wrapInSuspense,
+  accessApiRef,
+} from "@checkstack/frontend-api";
+import {
+  MissingAccessNotice,
+  ResourceManagedBy,
+} from "@checkstack/auth-frontend";
+import { sloAccess, sloResourceTypes } from "@checkstack/slo-common";
 import { SloApi } from "../api";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import { ErrorBudgetBar } from "../components/ErrorBudgetBar";
 import { BurnRateIndicator } from "../components/BurnRateIndicator";
 import { StreakCounter } from "../components/StreakCounter";
@@ -42,6 +52,7 @@ const SloDetailPageContent: React.FC = () => {
   const { sloId } = useParams<{ sloId: string }>();
   const sloClient = usePluginClient(SloApi);
   const catalogClient = usePluginClient(CatalogApi);
+  const accessApi = useApi(accessApiRef);
 
   const objectiveQuery = sloClient.getObjective.useQuery(
     { id: sloId ?? "" },
@@ -83,6 +94,15 @@ const SloDetailPageContent: React.FC = () => {
   );
 
   const events = eventsData?.events;
+
+  // May the caller edit THIS SLO (global rule, or a role on its system)? Asked
+  // for the one id so the page can say why Edit is missing.
+  const { canAccess: canManageSlo, loading: manageLoading } =
+    accessApi.useResourceAccess({
+      accessRule: sloAccess.slo.manage,
+      objectType: sloResourceTypes.slo,
+      resourceIds: data?.objective ? [data.objective.id] : [],
+    });
 
   if (isLoading) {
     return (
@@ -134,6 +154,32 @@ const SloDetailPageContent: React.FC = () => {
       title={`${objective.target}% / ${objective.windowDays}d SLO`}
       subtitle={`System: ${systemName}`}
     >
+      {!manageLoading && !canManageSlo(objective.id) && (
+        <div className="mb-4">
+          <MissingAccessNotice
+            subject="this SLO"
+            action="edit"
+            resourceType={sloResourceTypes.slo}
+            resourceId={objective.id}
+            inheritedFrom={{
+              parentType: catalogResourceTypes.system,
+              parentIds: [objective.systemId],
+              kind: "configuration",
+            }}
+          />
+        </div>
+      )}
+      <div className="mb-4">
+        <ResourceManagedBy
+          resourceType={sloResourceTypes.slo}
+          resourceId={objective.id}
+          inheritedFrom={{
+            parentType: catalogResourceTypes.system,
+            parentIds: [objective.systemId],
+            kind: "configuration",
+          }}
+        />
+      </div>
       {/* Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>

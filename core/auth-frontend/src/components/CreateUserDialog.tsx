@@ -10,20 +10,24 @@ import {
   Input,
   Label,
   Checkbox,
+  useSeedFormOnOpen,
 } from "@checkstack/ui";
 import { passwordSchema } from "@checkstack/auth-common";
-import type { Role } from "../api";
+import type { RoleDto } from "@checkstack/auth-common";
+import { sortRolesForAssignment } from "./access/role-order.logic";
+import { initialNewUserRoleIds } from "./access/new-user-roles.logic";
 
 interface CreateUserDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**
-   * Assignable roles, surfaced as an optional multi-select inside the
-   * dialog so admins can pick role(s) atomically with user creation.
+   * Assignable roles, surfaced as a multi-select inside the dialog so admins
+   * can pick role(s) atomically with user creation. Viewer is preselected:
+   * it is the role every new user gets.
    * Roles where `isAssignable === false` (e.g. anonymous) are filtered
    * out by the caller before being passed in.
    */
-  assignableRoles: Role[];
+  assignableRoles: RoleDto[];
   onSubmit: (data: {
     name: string;
     email: string;
@@ -41,20 +45,22 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
+  const defaultRoleIds = initialNewUserRoleIds({
+    assignableRoleIds: assignableRoles.map((role) => role.id),
+  });
+  const [selectedRoleIds, setSelectedRoleIds] =
+    useState<string[]>(defaultRoleIds);
   const [loading, setLoading] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
-  // Reset form when dialog opens/closes
-  useEffect(() => {
-    if (!open) {
-      setName("");
-      setEmail("");
-      setPassword("");
-      setSelectedRoleIds([]);
-      setValidationErrors([]);
-    }
-  }, [open]);
+  // Every open starts from a clean form with the default role (Viewer).
+  useSeedFormOnOpen(open, () => {
+    setName("");
+    setEmail("");
+    setPassword("");
+    setSelectedRoleIds(defaultRoleIds);
+    setValidationErrors([]);
+  });
 
   // Validate password on change
   useEffect(() => {
@@ -160,7 +166,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
               <div className="grid gap-2">
                 <Label>Roles</Label>
                 <div className="flex flex-col gap-2 max-h-40 overflow-y-auto">
-                  {assignableRoles.map((role) => (
+                  {sortRolesForAssignment({ roles: assignableRoles }).map((role) => (
                     <div
                       key={role.id}
                       className="flex items-center space-x-2"
@@ -180,8 +186,10 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Optional. Roles are assigned immediately after the user is
-                  created.
+                  New users get Viewer: they can see everything but change
+                  nothing. Choose more or other roles to give them more. With
+                  no role ticked they only see what guests see, plus what their
+                  teams give them.
                 </p>
               </div>
             )}

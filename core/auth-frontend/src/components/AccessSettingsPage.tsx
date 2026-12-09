@@ -15,13 +15,14 @@ import {
 import {
   authApiRef,
   AuthUser,
-  Role,
   AuthStrategy,
   AccessRuleEntry,
 } from "../api";
 import { useAccessRules } from "../hooks/useAccessRules";
 import { UsersTab } from "./UsersTab";
 import { RolesTab } from "./RolesTab";
+import { GuestAccessTab } from "./GuestAccessTab";
+import { AccessCheckerPanel } from "./access/AccessCheckerPanel";
 import { ApplicationsTab } from "./ApplicationsTab";
 import { TeamsTab } from "./TeamsTab";
 
@@ -52,32 +53,33 @@ export const AccessSettingsPage: React.FC = () => {
   }, [searchParams, pathname, navigate]);
 
   const canReadUsers = accessApi.useAccess(authAccess.users.read);
-  const canManageUsers = accessApi.useAccess(authAccess.users.manage);
   const canReadRoles = accessApi.useAccess(authAccess.roles.read);
-  // One rule each: `users.manage` creates users and assigns their roles
-  // (`updateUserRoles` is gated on it), `roles.manage` creates, edits and
-  // deletes roles.
-  const canManageRoles = accessApi.useAccess(authAccess.roles.manage);
   const canManageStrategies = accessApi.useAccess(authAccess.strategies);
   const canManageApplications = accessApi.useAccess(authAccess.applications);
   const canReadTeams = accessApi.useAccess(authAccess.teams.read);
   const canManageTeams = accessApi.useAccess(authAccess.teams.manage);
 
-  const needsUsers = active === "users";
+  // The Roles tab also needs the signed-in admin's own roles (the "Your role" tag
+  // and the own-role edit lock), which come from the user list.
+  const needsUsers = active === "users" || active === "roles";
   const needsRoles =
-    active === "users" || active === "roles" || active === "applications";
+    active === "users" ||
+    active === "roles" ||
+    active === "guests" ||
+    active === "checker" ||
+    active === "applications";
 
-  const { data: users = [], refetch: refetchUsers } =
+  const { data: users = [] } =
     authClient.getUsers.useQuery(
       {},
       { enabled: canReadUsers.allowed && needsUsers },
     );
-  const { data: roles = [], refetch: refetchRoles } =
+  const { data: roles = [] } =
     authClient.getRoles.useQuery(
       {},
       { enabled: canReadRoles.allowed && needsRoles },
     );
-  const { data: accessRuleEntries = [], refetch: refetchRules } =
+  const { data: accessRuleEntries = [] } =
     authClient.getAccessRules.useQuery(
       {},
       { enabled: canReadRoles.allowed && active === "roles" },
@@ -87,10 +89,6 @@ export const AccessSettingsPage: React.FC = () => {
     {},
     { enabled: canManageStrategies.allowed && needsUsers },
   );
-
-  const handleDataChange = async () => {
-    await Promise.all([refetchUsers(), refetchRoles(), refetchRules()]);
-  };
 
   const typedUsers = users as (AuthUser & { roles: string[] })[];
   const currentUserRoleIds =
@@ -108,31 +106,31 @@ export const AccessSettingsPage: React.FC = () => {
       {active === "users" && (
         <UsersTab
           users={typedUsers}
-          roles={roles as Role[]}
+          roles={roles}
           strategies={strategies as AuthStrategy[]}
           currentUserId={session.data?.user?.id}
           canReadUsers={canReadUsers.allowed}
-          canCreateUsers={canManageUsers.allowed}
-          canManageUsers={canManageUsers.allowed}
-          canManageRoles={canManageUsers.allowed}
-          onDataChange={handleDataChange}
+          canReadRoles={canReadRoles.allowed}
+          canReadTeams={canReadTeams.allowed}
         />
       )}
       {active === "roles" && (
         <RolesTab
-          roles={roles as Role[]}
+          roles={roles}
           accessRulesList={accessRuleEntries as AccessRuleEntry[]}
           userRoleIds={currentUserRoleIds}
           canReadRoles={canReadRoles.allowed}
-          canCreateRoles={canManageRoles.allowed}
-          canUpdateRoles={canManageRoles.allowed}
-          canDeleteRoles={canManageRoles.allowed}
-          onDataChange={handleDataChange}
         />
+      )}
+      {active === "guests" && (
+        <GuestAccessTab roles={roles} canReadRoles={canReadRoles.allowed} />
+      )}
+      {active === "checker" && (
+        <AccessCheckerPanel roles={roles} canReadRoles={canReadRoles.allowed} />
       )}
       {active === "applications" && (
         <ApplicationsTab
-          roles={roles as Role[]}
+          roles={roles}
           canManageApplications={canManageApplications.allowed}
         />
       )}

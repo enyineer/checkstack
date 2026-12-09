@@ -1,7 +1,7 @@
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { useToast, toastError } from "@checkstack/ui";
 import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
-import { metricstreamAccess, MetricstreamApi, type MetricStream } from "@checkstack/metricstream-common";
+import { metricstreamAccess, metricstreamResourceTypes, MetricstreamApi, type MetricStream } from "@checkstack/metricstream-common";
 import { useServiceNameSuggestions } from "../hooks/useServiceNameSuggestions";
 
 export interface LinkedSystemsSectionProps {
@@ -42,6 +42,7 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
 
   return (
     <StreamSystemLinksSettingsCard
+      accessResourceType={metricstreamResourceTypes.stream}
       streamKey={stream.id}
       savedSystemIds={links?.systemIds}
       onSave={(systemIds) => saveMutation.mutate({ streamId: stream.id, systemIds })}

@@ -1,425 +1,385 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
+import { ChevronDown, ChevronRight, X } from "lucide-react";
 import {
+  Alert,
+  AlertContent,
+  AlertDescription,
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  Button,
   Input,
   Label,
-  Checkbox,
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-  Badge,
-  Alert,
-  AlertDescription,
+  Select,
+  SegmentedControl,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
-import { Check } from "lucide-react";
-import type { Role, AccessRuleEntry } from "../api";
-import { useAccessRules } from "../hooks/useAccessRules";
-import { buildClonedName } from "@checkstack/common";
+import { holdsCapability, type CapabilityCatalog, type RoleDto } from "@checkstack/auth-common";
+import type { AccessRuleEntry } from "../api";
+import { catalogToRegistry } from "../lib/capability-registry";
+import { CapabilityMatrix } from "./access/CapabilityMatrix";
+import { RoleChangeDiffDialog } from "./access/RoleChangeDiffDialog";
+import { useRoleReviewFlow } from "./access/useRoleReviewFlow";
 import {
-  getCategorySelectionState,
-  groupAccessRulesByCategory,
-  setCategorySelection,
-} from "./role-rules.logic";
+  buildCapabilityMatrix,
+  effectiveOf,
+  setSectionSelection,
+  toggleCapability,
+} from "./access/capability-matrix.logic";
+import {
+  applyBasePreset,
+  basePresetIds,
+  seedRoleEditorState,
+  toCapabilityDraft,
+  validateRoleName,
+  type RoleEditorMode,
+  type RoleEditorState,
+} from "./access/role-draft.logic";
 
-/**
- * What the dialog is doing with `role`.
- *
- * `clone` seeds every field from `role` but SAVES AS A CREATE, so the mode has
- * to be explicit - inferring "editing" from `role` being present (as this
- * dialog used to) cannot express "seeded from a role, but new".
- */
-export type RoleDialogMode = "create" | "edit" | "clone";
+export type RoleDialogMode = RoleEditorMode;
 
-interface RoleDialogProps {
+export interface RoleDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The role being edited, or the role a clone is seeded from. */
-  role?: Role;
-  mode?: RoleDialogMode;
+  /** The role being edited, or the role a duplicate is seeded from. */
+  role?: RoleDto;
+  mode: RoleDialogMode;
+  catalog: CapabilityCatalog;
+  /** Every access rule, for the Advanced section. */
   accessRulesList: AccessRuleEntry[];
-  /** Whether current user has this role (prevents access elevation) */
-  isUserRole?: boolean;
-  onSave: (params: {
-    id?: string;
-    name: string;
-    description?: string;
-    accessRules: string[];
-  }) => Promise<void>;
+  /** The signed-in admin's effective rules; `undefined` while they load. */
+  heldRules: readonly string[] | undefined;
+  /** The admin holds this role themselves: a non-wildcard admin may not change it. */
+  isUserRole: boolean;
 }
 
+const PRESET_OPTIONS = [
+  { value: "none", label: "Nothing" },
+  { value: "viewer", label: "Viewer" },
+  { value: "responder", label: "Responder" },
+  { value: "editor", label: "Editor" },
+] as const;
+
+/**
+ * The custom role editor: a name, a base preset to start from, and the
+ * capability matrix. Saving never writes directly: it opens the diff review
+ * (`previewRoleChange`) first.
+ */
 export const RoleDialog: React.FC<RoleDialogProps> = ({
   open,
   onOpenChange,
   role,
-  mode = role ? "edit" : "create",
+  mode,
+  catalog,
   accessRulesList,
-  isUserRole = false,
-  onSave,
+  heldRules,
+  isUserRole,
 }) => {
-  const isCloning = mode === "clone";
-  const seededName = role
-    ? isCloning
-      ? buildClonedName({ name: role.name })
-      : role.name
-    : "";
-
-  const [name, setName] = useState(seededName);
-  const [description, setDescription] = useState(role?.description || "");
-  const [selectedAccessRules, setSelectedAccessRules] = useState<Set<string>>(
-    new Set(role?.accessRules || []),
+  const [state, setState] = useState<RoleEditorState>(() =>
+    seedRoleEditorState({ role, catalog, mode }),
   );
-  const [saving, setSaving] = useState(false);
+  const [initialEffective, setInitialEffective] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const [search, setSearch] = useState("");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [showNameError, setShowNameError] = useState(false);
 
-  // Seed form state once per dialog open (not on every `role` reference
-  // change) so a background refetch of the role list can't wipe in-progress edits.
+  const flow = useRoleReviewFlow({ catalog });
+
+  // Seed once per open so a background refetch cannot wipe edits in progress.
   useSeedFormOnOpen(open, () => {
-    setName(seededName);
-    setDescription(role?.description || "");
-    setSelectedAccessRules(new Set(role?.accessRules || []));
+    const seeded = seedRoleEditorState({ role, catalog, mode });
+    setState(seeded);
+    // Editing keeps what the role already holds (never blocked by the
+    // escalation guard); a new or duplicated role starts from nothing held.
+    setInitialEffective(
+      mode === "edit" && role
+        ? new Set(role.capabilities.effective)
+        : new Set(),
+    );
+    setSearch("");
+    setAdvancedOpen(false);
+    setShowNameError(false);
   });
 
-  const isEditing = mode === "edit";
-  // A clone always starts from a blank slate identity-wise: the admin and
-  // anonymous roles are special because of their ID, and a copy of one is just
-  // an ordinary role, so none of their restrictions carry over.
-  const isAdminRole = !isCloning && role?.id === "admin";
-  // A platform admin (wildcard `*`) already holds every access rule, so editing
-  // a role they belong to cannot elevate them - exempt them from the own-role
-  // lock so they can configure roles they were automatically added to (the
-  // backend applies the same exemption).
-  const { accessRules: viewerAccessRules } = useAccessRules();
-  const isWildcardAdmin = viewerAccessRules.includes("*");
-  // Disable access rules for the admin role (wildcard, not rule-editable) or the
-  // viewer's own role (prevent elevation) - unless the viewer is a wildcard admin.
-  const accessRulesDisabled = isAdminRole || (isUserRole && !isWildcardAdmin);
-  // The anonymous role may only hold rules that a PUBLIC endpoint actually uses;
-  // granting an authenticated-only rule to it is inert (the server rejects
-  // unauthenticated callers before checking rules). Mirrors the backend guardrail.
-  const isAnonymousRole = !isCloning && role?.id === "anonymous";
-  const isBlockedForAnonymous = (perm: AccessRuleEntry): boolean =>
-    isAnonymousRole &&
-    perm.anonymousUsable === false &&
-    !selectedAccessRules.has(perm.id);
+  const isWildcardAdmin = heldRules?.includes("*") ?? false;
+  const lockedByOwnRole = mode === "edit" && isUserRole && !isWildcardAdmin;
 
-  // Categories (one per plugin), alphabetised at both levels so a reader can
-  // jump to "Satellite" or "Dependency" instead of scanning registration order.
-  const categories = groupAccessRulesByCategory({ rules: accessRulesList });
-
-  const handleToggleAccessRule = (accessRuleId: string) => {
-    const newSelected = new Set(selectedAccessRules);
-    if (newSelected.has(accessRuleId)) {
-      newSelected.delete(accessRuleId);
-    } else {
-      // Defense in depth: never add a rule the anonymous role can't use (the
-      // checkbox is also disabled, and the backend rejects it).
-      const perm = accessRulesList.find((p) => p.id === accessRuleId);
-      if (perm && isBlockedForAnonymous(perm)) return;
-      newSelected.add(accessRuleId);
-    }
-    setSelectedAccessRules(newSelected);
-  };
-
-  /**
-   * Bulk-select or clear one category. Routed through the same
-   * `isBlockedForAnonymous` guard the single checkbox uses, so the bulk action
-   * can never be a way around a restriction the per-rule toggle enforces.
-   */
-  const handleSetCategorySelection = (props: {
-    rules: AccessRuleEntry[];
-    select: boolean;
-  }) => {
-    const { rules, select } = props;
-    setSelectedAccessRules(
-      setCategorySelection({
-        selected: selectedAccessRules,
-        selectableIds: rules
-          .filter((perm) => !isBlockedForAnonymous(perm))
-          .map((perm) => perm.id),
-        categoryIds: rules.map((perm) => perm.id),
-        select,
+  const sections = useMemo(
+    () =>
+      buildCapabilityMatrix({
+        catalog,
+        selected: state.selected,
+        initialEffective,
+        held: heldRules,
+        readOnly: lockedByOwnRole,
+        search,
       }),
+    [catalog, state.selected, initialEffective, heldRules, lockedByOwnRole, search],
+  );
+  const registry = useMemo(() => catalogToRegistry({ catalog }), [catalog]);
+  const presetBlockedReason = (presetId: string): string | undefined => {
+    if (heldRules === undefined || presetId === "none") return undefined;
+    if (state.basePreset === presetId) return undefined;
+    const missing = basePresetIds({
+      catalog,
+      basePreset: presetId as RoleEditorState["basePreset"],
+    }).some(
+      (capabilityId) =>
+        !initialEffective.has(capabilityId) &&
+        !holdsCapability({ held: heldRules, capabilityId, registry }),
     );
+    return missing
+      ? "You do not hold everything this preset includes, so you cannot hand it out."
+      : undefined;
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-    setSaving(true);
-    onSave({
-      // Only a genuine edit carries an id. A clone is seeded from `role` but
-      // must save as a CREATE, so its id is deliberately dropped here.
-      ...(isEditing && role ? { id: role.id } : {}),
-      name,
-      description: description || undefined,
-      accessRules: [...selectedAccessRules],
+  const nameError = validateRoleName({ name: state.name });
+  const effectiveIds = useMemo(
+    () => effectiveOf({ selected: state.selected, catalog }),
+    [state.selected, catalog],
+  );
+  const adminLevelCount = catalog.groups
+    .flatMap((group) => group.capabilities)
+    .filter((c) => c.level === "admin" && effectiveIds.has(c.id)).length;
+
+  const handleReview = () => {
+    if (nameError) {
+      setShowNameError(true);
+      return;
+    }
+    void flow.review({
+      roleId: mode === "edit" ? role?.id : undefined,
+      name: state.name.trim(),
+      description: state.description.trim(),
+      draft: toCapabilityDraft({ state, catalog }),
+      title:
+        mode === "edit"
+          ? `Save changes to "${state.name.trim()}"?`
+          : `Create "${state.name.trim()}"?`,
+      confirmLabel: mode === "edit" ? "Save changes" : "Create role",
+      onSaved: () => onOpenChange(false),
     });
-    // Dialog closing and saving state are managed by the parent via onDataChange callback
-    onOpenChange(false);
-    setSaving(false);
   };
 
-  let buttonText = "Create";
-  if (saving) {
-    buttonText = "Saving...";
-  } else if (isEditing) {
-    buttonText = "Update";
-  }
+  const title =
+    mode === "edit" ? "Edit role" : mode === "clone" ? "Duplicate as custom role" : "Create role";
+
+  const availableRules = accessRulesList
+    .filter((rule) => !state.extraRules.includes(rule.id))
+    .toSorted((a, b) => a.id.localeCompare(b.id));
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-        <form onSubmit={handleSave}>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent size="xl">
           <DialogHeader>
-            <DialogTitle>
-              {isEditing
-                ? "Edit role"
-                : isCloning
-                  ? "Clone role"
-                  : "Create role"}
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              {isEditing
-                ? "Modify the settings and access rules for this role"
-                : isCloning
-                  ? "Create a new role starting from an existing role's access rules"
-                  : "Create a new role with specific access rules"}
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>
+              Start from a preset, then tick what this role may do. Anything a
+              capability needs is included for you.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="role-name" required>
-                Name
-              </Label>
+          {lockedByOwnRole && (
+            <Alert variant="info">
+              <AlertContent>
+                <AlertDescription>
+                  You hold this role yourself, so you cannot change it. This
+                  prevents you from raising your own access.
+                </AlertDescription>
+              </AlertContent>
+            </Alert>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="role-name">Name</Label>
               <Input
                 id="role-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Developer"
-                required
-                autoFocus
+                value={state.name}
+                disabled={lockedByOwnRole}
+                aria-invalid={showNameError && nameError !== undefined}
+                onChange={(e) =>
+                  setState((s) => ({ ...s, name: e.target.value }))
+                }
+                placeholder="On-call responder"
               />
+              {showNameError && nameError && (
+                <p className="text-xs text-status-down-text">{nameError}</p>
+              )}
             </div>
-
-            <div>
-              <Label htmlFor="role-description">Description (Optional)</Label>
+            <div className="grid gap-2">
+              <Label htmlFor="role-description">Description</Label>
               <Input
                 id="role-description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Developers with read/write access"
+                value={state.description}
+                disabled={lockedByOwnRole}
+                onChange={(e) =>
+                  setState((s) => ({ ...s, description: e.target.value }))
+                }
+                placeholder="What is this role for?"
               />
             </div>
+          </div>
 
-            <div>
-              <Label className="text-base">Access rules</Label>
-              <p className="text-sm text-muted-foreground mt-1 mb-3">
-                Select access rules to grant to this role. Access rules are
-                organized by plugin.
-              </p>
-              {isCloning && role && (
-                <Alert variant="info" className="mb-3">
-                  <AlertDescription>
-                    Starting from <strong>{role.name}</strong>. This creates a
-                    new role - the original is left untouched, and the two are
-                    not linked afterwards.
-                  </AlertDescription>
-                </Alert>
-              )}
-              {isAdminRole && (
-                <Alert variant="info" className="mb-3">
-                  <AlertDescription>
-                    The administrator role has wildcard access to all access
-                    rules. These cannot be modified.
-                  </AlertDescription>
-                </Alert>
-              )}
-              {!isAdminRole && isUserRole && !isWildcardAdmin && (
-                <Alert variant="info" className="mb-3">
-                  <AlertDescription>
-                    You cannot modify access rules for a role you currently
-                    have. This prevents accidental self-lockout from the system.
-                  </AlertDescription>
-                </Alert>
-              )}
-              {isAnonymousRole && (
-                <Alert variant="info" className="mb-3">
-                  <AlertDescription>
-                    The anonymous role applies to signed-out visitors. Rules
-                    that no public page or endpoint uses are disabled here -
-                    granting them would have no effect, since anonymous visitors
-                    are rejected before those rules are checked.
-                  </AlertDescription>
-                </Alert>
-              )}
-              <div className="border rounded-lg">
-                <Accordion
-                  type="multiple"
-                  defaultValue={categories.map((category) => category.pluginId)}
-                  className="w-full"
-                >
-                  {categories.map(
-                    ({ pluginId, label, rules: perms }) => (
-                      <AccordionItem key={pluginId} value={pluginId}>
-                        <AccordionTrigger className="px-4 hover:no-underline">
-                          <div className="flex items-center justify-between flex-1 pr-2">
-                            <span className="font-semibold capitalize">
-                              {label}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              {
-                                perms.filter((p) =>
-                                  selectedAccessRules.has(p.id),
-                                ).length
-                              }{" "}
-                              / {perms.length} selected
-                            </span>
-                          </div>
-                        </AccordionTrigger>
-                        <AccordionContent className="px-4">
-                          {/* Bulk actions live INSIDE the content, not in the
-                              header: AccordionTrigger renders a <button>, and a
-                              nested button is invalid markup that also swallows
-                              the trigger's keyboard behaviour. All categories
-                              start expanded, so this is no less reachable. */}
-                          {!accessRulesDisabled && (
-                            <CategoryBulkActions
-                              label={label}
-                              state={getCategorySelectionState({
-                                selected: selectedAccessRules,
-                                selectableIds: perms
-                                  .filter((p) => !isBlockedForAnonymous(p))
-                                  .map((p) => p.id),
-                              })}
-                              onSelectAll={() =>
-                                handleSetCategorySelection({
-                                  rules: perms,
-                                  select: true,
-                                })
-                              }
-                              onClear={() =>
-                                handleSetCategorySelection({
-                                  rules: perms,
-                                  select: false,
-                                })
-                              }
-                            />
-                          )}
-                          <div
-                            className={`space-y-${
-                              accessRulesDisabled ? "2" : "3"
-                            } pt-2`}
-                          >
-                            {perms.map((perm) => {
-                              const isAssigned =
-                                isAdminRole || selectedAccessRules.has(perm.id);
+          <div className="grid gap-2">
+            <Label>Start from</Label>
+            <SegmentedControl
+              ariaLabel="Base preset"
+              value={state.basePreset}
+              options={PRESET_OPTIONS.map((option) => ({
+                ...option,
+                disabled:
+                  lockedByOwnRole ||
+                  presetBlockedReason(option.value) !== undefined,
+                title: presetBlockedReason(option.value),
+              }))}
+              onValueChange={(basePreset) =>
+                setState((s) => applyBasePreset({ state: s, basePreset, catalog }))
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              A preset gives the role a starting set of capabilities. Changing
+              it keeps anything you added on top.
+            </p>
+          </div>
 
-                              // Use view-style design when access rules are disabled
-                              if (accessRulesDisabled) {
-                                return (
-                                  <div
-                                    key={perm.id}
-                                    className={`flex items-start space-x-3 p-3 rounded-md transition-colors ${
-                                      isAssigned
-                                        ? "bg-success/10 border border-success/20"
-                                        : "bg-surface-inset"
-                                    }`}
-                                  >
-                                    <div className="mt-0.5">
-                                      {isAssigned ? (
-                                        <Check
-                                          className="h-4 w-4 text-success"
-                                          strokeWidth={3}
-                                        />
-                                      ) : (
-                                        <div className="h-4 w-4" />
-                                      )}
-                                    </div>
-                                    <div className="flex-1 space-y-1">
-                                      <div className="flex items-center gap-2">
-                                        <div className="font-medium text-sm">
-                                          {perm.id}
-                                        </div>
-                                        {isAssigned && (
-                                          <Badge
-                                            variant="secondary"
-                                            className="text-xs"
-                                          >
-                                            Assigned
-                                          </Badge>
-                                        )}
-                                      </div>
-                                      {perm.description && (
-                                        <div className="text-xs text-muted-foreground">
-                                          {perm.description}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              }
-
-                              // Use editable checkbox design when access rules are editable
-                              const blockedForAnonymous =
-                                isBlockedForAnonymous(perm);
-                              return (
-                                <div
-                                  key={perm.id}
-                                  className={`flex items-start space-x-3 p-2 rounded-md transition-colors ${
-                                    blockedForAnonymous
-                                      ? "opacity-50"
-                                      : "hover:bg-surface-inset"
-                                  }`}
-                                >
-                                  <Checkbox
-                                    id={`perm-${perm.id}`}
-                                    checked={selectedAccessRules.has(perm.id)}
-                                    disabled={blockedForAnonymous}
-                                    onCheckedChange={() =>
-                                      handleToggleAccessRule(perm.id)
-                                    }
-                                    className="mt-0.5"
-                                  />
-                                  <label
-                                    htmlFor={`perm-${perm.id}`}
-                                    className={`text-sm flex-1 space-y-1 ${
-                                      blockedForAnonymous
-                                        ? "cursor-not-allowed"
-                                        : "cursor-pointer"
-                                    }`}
-                                  >
-                                    <div className="font-medium">{perm.id}</div>
-                                    {perm.description && (
-                                      <div className="text-xs text-muted-foreground">
-                                        {perm.description}
-                                      </div>
-                                    )}
-                                    {blockedForAnonymous && (
-                                      <div className="text-xs text-muted-foreground italic">
-                                        Not available to anonymous visitors (no
-                                        public endpoint uses this rule).
-                                      </div>
-                                    )}
-                                  </label>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </AccordionContent>
-                      </AccordionItem>
-                    ),
-                  )}
-                </Accordion>
+          <div className="grid gap-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <Label htmlFor="role-capability-search">Capabilities</Label>
+                <p className="text-xs text-muted-foreground">
+                  {effectiveIds.size} held
+                  {adminLevelCount > 0
+                    ? `, ${adminLevelCount} of them admin-level`
+                    : ""}
+                </p>
               </div>
+              <Input
+                id="role-capability-search"
+                className="w-full sm:w-64"
+                placeholder="Search by task, e.g. acknowledge"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </div>
+            <CapabilityMatrix
+              idPrefix="role-cap"
+              sections={sections}
+              onToggle={({ row, on }) =>
+                setState((s) => ({
+                  ...s,
+                  selected: toggleCapability({ selected: s.selected, row, on }),
+                }))
+              }
+              onToggleSection={({ section, on }) =>
+                setState((s) => ({
+                  ...s,
+                  selected: setSectionSelection({
+                    selected: s.selected,
+                    section,
+                    on,
+                  }),
+                }))
+              }
+            />
+          </div>
+
+          <div className="rounded-[var(--d-card-r)] border border-border bg-card">
+            <button
+              type="button"
+              className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-foreground"
+              aria-expanded={advancedOpen}
+              onClick={() => setAdvancedOpen((v) => !v)}
+            >
+              {advancedOpen ? (
+                <ChevronDown className="h-4 w-4" aria-hidden />
+              ) : (
+                <ChevronRight className="h-4 w-4" aria-hidden />
+              )}
+              Advanced: extra access rules
+              {state.extraRules.length > 0 && (
+                <span className="text-xs font-normal text-muted-foreground">
+                  ({state.extraRules.length})
+                </span>
+              )}
+            </button>
+            {advancedOpen && (
+              <div className="grid gap-3 border-t border-border px-4 py-3">
+                <p className="text-xs text-muted-foreground">
+                  Raw access rules are kept next to the capabilities for access
+                  that no capability covers. They do not pull in what they
+                  depend on, so prefer a capability when one exists.
+                </p>
+                {state.extraRules.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    No extra rules.
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-1">
+                    {state.extraRules.map((ruleId) => (
+                      <li
+                        key={ruleId}
+                        className="flex items-center justify-between gap-2 font-mono text-xs"
+                      >
+                        {ruleId}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={lockedByOwnRole}
+                          aria-label={`Remove rule ${ruleId}`}
+                          onClick={() =>
+                            setState((s) => ({
+                              ...s,
+                              extraRules: s.extraRules.filter(
+                                (id) => id !== ruleId,
+                              ),
+                            }))
+                          }
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="grid gap-1">
+                  <Label htmlFor="role-extra-rule">Add a rule</Label>
+                  <Select
+                    value=""
+                    disabled={lockedByOwnRole}
+                    onValueChange={(ruleId) =>
+                      setState((s) => ({
+                        ...s,
+                        extraRules: [...s.extraRules, ruleId],
+                      }))
+                    }
+                  >
+                    <SelectTrigger id="role-extra-rule">
+                      <SelectValue placeholder="Choose a rule..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableRules.map((rule) => (
+                        <SelectItem key={rule.id} value={rule.id}>
+                          {rule.id}
+                          {rule.description ? ` - ${rule.description}` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
           </div>
 
           <DialogFooter>
@@ -430,60 +390,17 @@ export const RoleDialog: React.FC<RoleDialogProps> = ({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving || !name.trim()}>
-              {buttonText}
+            <Button
+              type="button"
+              onClick={handleReview}
+              disabled={lockedByOwnRole || !flow.allowed}
+            >
+              Review changes
             </Button>
           </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+      <RoleChangeDiffDialog {...flow.dialogProps} />
+    </>
   );
 };
-
-interface CategoryBulkActionsProps {
-  /** Category name, used to keep the accessible labels distinguishable. */
-  label: string;
-  state: ReturnType<typeof getCategorySelectionState>;
-  onSelectAll: () => void;
-  onClear: () => void;
-}
-
-/**
- * "Select all" / "Clear" for one access-rule category.
- *
- * Both actions are always offered rather than toggling one button between two
- * meanings: from a partial selection the author usually knows which way they
- * want to go, and a single toggle would make them guess. Each is disabled when
- * it would be a no-op, so the current state is readable from the controls.
- */
-const CategoryBulkActions: React.FC<CategoryBulkActionsProps> = ({
-  label,
-  state,
-  onSelectAll,
-  onClear,
-}) => (
-  <div className="flex items-center gap-1 border-b border-border/60 pb-2">
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      className="h-7 text-xs"
-      onClick={onSelectAll}
-      disabled={state === "all"}
-      aria-label={`Select all ${label} access rules`}
-    >
-      Select all
-    </Button>
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      className="h-7 text-xs"
-      onClick={onClear}
-      disabled={state === "none"}
-      aria-label={`Clear all ${label} access rules`}
-    >
-      Clear
-    </Button>
-  </div>
-);

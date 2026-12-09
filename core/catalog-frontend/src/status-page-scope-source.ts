@@ -2,7 +2,11 @@ import type {
   StatusPageScopeOptions,
   StatusPageScopeSourceMetadata,
 } from "@checkstack/status-page-common";
-import { CatalogApi } from "@checkstack/catalog-common";
+import {
+  CatalogApi,
+  catalogAccess,
+  catalogResourceTypes,
+} from "@checkstack/catalog-common";
 
 /**
  * Supplies the status-page builder's scope pickers (systems, groups with their
@@ -19,6 +23,11 @@ export const loadCatalogStatusPageScope: StatusPageScopeSourceMetadata["loadScop
       catalog.listEnvironments({}),
     ]);
     return {
+      // A caller may put a system on a page only when they can manage it.
+      systemAccess: {
+        accessRule: catalogAccess.system.manage,
+        objectType: catalogResourceTypes.system,
+      },
       systems: systems.map((system) => ({ id: system.id, name: system.name })),
       groups: groups.map((group) => ({
         id: group.id,

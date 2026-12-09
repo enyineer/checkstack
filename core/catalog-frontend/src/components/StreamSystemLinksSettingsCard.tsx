@@ -10,6 +10,11 @@ import {
   useInitOnceForKey,
 } from "@checkstack/ui";
 import {
+  MissingAccessNotice,
+  ResourceManagedBy,
+} from "@checkstack/auth-frontend";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
+import {
   StreamSystemLinksEditor,
   type StreamSystemSuggestions,
 } from "./StreamSystemLinksEditor";
@@ -45,6 +50,13 @@ export interface StreamSystemLinksSettingsCardProps {
    * readable system); otherwise the picker offers only manageable systems.
    */
   allowAnyReadable?: boolean;
+  /**
+   * The stream's qualified resource type (e.g. `logstream.stream`). When set,
+   * the card also shows who looks after the stream through its linked systems
+   * ("via System X (Team Y, Responder)") and, for a viewer who cannot manage it,
+   * why and who to ask.
+   */
+  accessResourceType?: string;
   /** Card title. Defaults to "Linked systems". */
   title?: string;
   /** Card description copy (plugin-specific wording for what the links mean). */
@@ -70,6 +82,7 @@ export function StreamSystemLinksSettingsCard({
   canManage,
   suggestions,
   allowAnyReadable,
+  accessResourceType,
   title = "Linked systems",
   description,
 }: StreamSystemLinksSettingsCardProps) {
@@ -93,6 +106,32 @@ export function StreamSystemLinksSettingsCard({
           suggestions={suggestions}
           allowAnyReadable={allowAnyReadable}
         />
+        {accessResourceType && (
+          <div className="mt-4 space-y-3 border-t border-border pt-4">
+            {!canManage && (
+              <MissingAccessNotice
+                subject="this stream"
+                action="edit"
+                resourceType={accessResourceType}
+                resourceId={streamKey}
+                inheritedFrom={{
+                  parentType: catalogResourceTypes.system,
+                  parentIds: savedSystemIds ?? [],
+                  kind: "configuration",
+                }}
+              />
+            )}
+            <ResourceManagedBy
+              resourceType={accessResourceType}
+              resourceId={streamKey}
+              inheritedFrom={{
+                parentType: catalogResourceTypes.system,
+                parentIds: savedSystemIds ?? [],
+                kind: "configuration",
+              }}
+            />
+          </div>
+        )}
       </CardContent>
       {canManage && (
         <CardFooter className="justify-end">

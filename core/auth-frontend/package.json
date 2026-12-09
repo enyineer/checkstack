@@ -37,6 +37,7 @@
     "typescript": "^5.0.0",
     "@types/react": "^19.0.0",
     "@playwright/test": "^1.60.0",
+    "@testing-library/react": "^16.3.2",
     "@checkstack/test-utils-frontend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/scripts": "workspace:*"

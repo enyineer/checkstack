@@ -2470,6 +2470,79 @@ describe("Teams and Resource Access Control", () => {
     });
   });
 
+  describe("searchShareableResources", () => {
+    const matches = [
+      { id: "sys-1", name: "Checkout" },
+      { id: "sys-2", name: "Checkout API" },
+    ];
+    const registryWithResolver = {
+      get: () => ({ search: async () => matches }) as never,
+    };
+    const makeRouter = () =>
+      createAuthRouter(
+        createMockDb(),
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined,
+        undefined,
+        registryWithResolver,
+      );
+
+    it("gives an administrator every match", async () => {
+      const result = await call(
+        makeRouter().searchShareableResources,
+        { resourceType: "catalog.system", query: "check" },
+        { context: createMockRpcContext({ user: mockAdminUser }) },
+      );
+      expect(result.results).toEqual(matches);
+    });
+
+    it("gives a team member with no Owner role nothing to share", async () => {
+      const result = await call(
+        makeRouter().searchShareableResources,
+        { resourceType: "catalog.system", query: "check" },
+        { context: createMockRpcContext({ user: mockRegularUser }) },
+      );
+      expect(result.results).toEqual([]);
+    });
+
+    it("gives a holder of the type's global manage rule the non-private matches", async () => {
+      const manager = {
+        ...mockRegularUser,
+        accessRules: ["catalog.system.manage"],
+      };
+      const result = await call(
+        makeRouter().searchShareableResources,
+        { resourceType: "catalog.system", query: "check", limit: 1 },
+        { context: createMockRpcContext({ user: manager }) },
+      );
+      expect(result.results).toEqual([matches[0]]);
+    });
+  });
+
+  describe("getTeamCoverage", () => {
+    it("returns no coverage when no type inherits through a system", async () => {
+      const mockDb = createMockDb();
+      const router = createAuthRouter(
+        mockDb,
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined
+      );
+      const context = createMockRpcContext({ user: mockAdminUser });
+      const result = await call(
+        router.getTeamCoverage,
+        { teamId: "team-1" },
+        { context }
+      );
+      expect(result).toEqual({ parentTypes: [], covers: [] });
+    });
+  });
+
   describe("listSubjectRelations", () => {
     it("returns the concrete-object grants a team holds", async () => {
       const mockDb = createMockDb();

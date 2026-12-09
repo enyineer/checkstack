@@ -21,6 +21,7 @@ import {
 } from "@checkstack/incident-common";
 import {
   CatalogApi,
+  catalogResourceTypes,
   catalogRoutes,
   SystemTabIds,
   readFromSystemParam,
@@ -41,7 +42,7 @@ import {
   LinksEditor,
   resolveSystemLabel,
 } from "@checkstack/ui";
-import { TeamAccessEditor } from "@checkstack/auth-frontend";
+import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
 import { INCIDENT_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 import {
   Calendar,
@@ -240,6 +241,21 @@ const IncidentDetailPageContent: React.FC = () => {
       }
     >
       <div className="space-y-6">
+        {/* A viewer who cannot respond or edit gets the reason and who to ask,
+            not a page with controls silently missing. */}
+        {(!canManage || !canAdminister) && (
+          <MissingAccessNotice
+            subject="this incident"
+            action={canManage ? "edit" : "operate"}
+            resourceType={incidentResourceTypes.incident}
+            resourceId={incident.id}
+            inheritedFrom={{
+              parentType: catalogResourceTypes.system,
+              parentIds: incident.systemIds,
+              kind: "operational",
+            }}
+          />
+        )}
         {/* Incident summary panel: severity-led hero with a duration figure,
             status carried by the severity glyph and word, and a quiet
             metadata zone beneath. Static depth - this is a detail page. */}

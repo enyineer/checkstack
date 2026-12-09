@@ -9,7 +9,6 @@ import {
 import { resolveRoute, type AccessRule } from "@checkstack/common";
 import {
   CatalogApi,
-  catalogResourceTypes,
   catalogRoutes,
   catalogSystemTarget,
   safeLinkHref,
@@ -19,7 +18,6 @@ import {
 } from "@checkstack/catalog-common";
 import { NotificationSubscriptionsManager } from "@checkstack/notification-frontend";
 import { GitOpsLockBanner } from "@checkstack/gitops-frontend";
-import { TeamAccessEditor } from "@checkstack/auth-frontend";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
   Button,
@@ -33,7 +31,7 @@ import { normalizeMetadata } from "../../utils/normalizeMetadata.logic";
 import { ContactsEditor } from "../ContactsEditor";
 import { SystemLinksEditor } from "../SystemLinksEditor";
 import { SystemEditor } from "../SystemEditor";
-import { SystemAccessMeta } from "../SystemAccessMeta";
+import { SystemAccessSection } from "./SystemAccessSection";
 import { railContacts } from "./systemRail.logic";
 import { useHubReadAccess } from "./hubReadGate";
 
@@ -254,17 +252,17 @@ export const SystemSettingsTab: React.FC<{
         )}
       </SettingsSection>
 
-      <SettingsSection title="Ownership and access">
-        <SystemAccessMeta system={system} />
-        {canManageSystem && (
-          <TeamAccessEditor
-            resourceType={catalogResourceTypes.system}
-            resourceId={system.id}
-            compact
-            expanded
+      {session && (
+        <SettingsSection
+          title="Access"
+          description="Which teams look after this system, and what they can do."
+        >
+          <SystemAccessSection
+            system={system}
+            canManageSystem={canManageSystem}
           />
-        )}
-      </SettingsSection>
+        </SettingsSection>
+      )}
 
       {session && (
         <SettingsSection
