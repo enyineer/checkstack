@@ -7,15 +7,17 @@ import {
 
 /**
  * Wall-screen form of the `announcement.dashboard.cards` widget (see
- * `dashboardWidgetSnapshotExtensionPoint`): the announcements shown on the
- * dashboard (display mode `dashboard` or `both`) as a table of title, severity
- * and message, in the operator's order.
+ * `dashboardWidgetSnapshotExtensionPoint`): the announcements the link's
+ * CREATOR sees on their dashboard (display mode `dashboard` or `both`), as a
+ * table of title, severity and message, in the operator's order. That is
+ * exactly what the in-app card shows: title, severity and message, nothing more.
  *
- * Access: announcements are public to everyone they are visible to, so no
- * resource gate applies. The read is made by the trusted service client, which
- * has no signed-in user, so only announcements with visibility `all` (shown to
- * unauthenticated visitors) are served: an anonymous screen never shows an
- * announcement meant for signed-in users only.
+ * Access: a link's creator is always signed in, so they see announcements of
+ * visibility `all` AND `authenticated`. The trusted service client has no
+ * signed-in user (its `getActiveAnnouncements` is the anonymous view), so the
+ * reader lists every announcement and applies the active flag, the schedule
+ * window and the display mode itself. Dismissals are personal and do not apply
+ * to a shared screen.
  */
 export const ANNOUNCEMENTS_WIDGET_ID = "announcement.dashboard.cards";
 
@@ -25,19 +27,24 @@ const COLUMNS: TableFrame["columns"] = [
   { key: "message", label: "Message", type: "string" },
 ];
 
-/** PURE: the announcements a wall may show, as a table frame. */
+/** PURE: the announcements the creator sees on their dashboard, as a table frame. */
 export function buildAnnouncementsFrame({
   announcements,
+  now,
 }: {
   announcements: readonly Announcement[];
+  now: Date;
 }): TableFrame {
+  const t = now.getTime();
   return {
     kind: "table",
     columns: COLUMNS,
     rows: announcements
       .filter(
         (a) =>
-          a.visibility === "all" &&
+          a.active &&
+          (a.startsAt === undefined || new Date(a.startsAt).getTime() <= t) &&
+          (a.expiresAt === undefined || new Date(a.expiresAt).getTime() >= t) &&
           (a.displayMode === "dashboard" || a.displayMode === "both"),
       )
       .map((a) => ({
@@ -53,12 +60,12 @@ export const announcementsWidgetReader: DashboardWidgetSnapshotReader = {
   async read({ rpcClient }) {
     const { announcements } = await rpcClient
       .forPlugin(AnnouncementApi)
-      .getActiveAnnouncements({ includeDismissed: true });
+      .listAllAnnouncements();
     return {
       status: "ok",
       visualization: "dashboards.table",
       title: "Announcements",
-      frames: [buildAnnouncementsFrame({ announcements })],
+      frames: [buildAnnouncementsFrame({ announcements, now: new Date() })],
     };
   },
 };

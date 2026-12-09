@@ -1,7 +1,7 @@
-import type { RpcClient } from "@checkstack/backend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import type { TableFrame } from "@checkstack/dashboards-common";
-import { TriageApi, type TriageGroup } from "@checkstack/triage-common";
+import type { TriageCreatorIssueReader } from "@checkstack/triage-backend";
+import type { TriageGroup } from "@checkstack/triage-common";
 import type { DashboardWidgetSnapshotReader } from "./snapshots";
 
 /**
@@ -67,42 +67,37 @@ export function buildSystemHealthFrame({
         // A system with only neutral issues carries no status: show it as
         // "no data" rather than a false "up".
         status: group.status ?? "nodata",
-        // Counts only: an issue's title can name a source the creator may not
-        // read (the triage read here is trusted), so no issue text is served.
+        // Kind and count only: the issues are read as the creator (so a source
+        // they cannot read never shapes this), and no title or detail text is
+        // served to an anonymous screen.
         issues: group.issues.length,
       })),
     },
   };
 }
 
+/** Issue groups of `systemIds`, read AS the creator in chunks (triage caps the ids per call). */
 async function readIssueGroups({
-  rpcClient,
+  readIssues,
   systemIds,
 }: {
-  rpcClient: RpcClient;
+  readIssues: TriageCreatorIssueReader;
   systemIds: readonly string[];
 }): Promise<TriageGroup[]> {
-  const client = rpcClient.forPlugin(TriageApi);
   const chunks: string[][] = [];
   for (let i = 0; i < systemIds.length; i += TRIAGE_SYSTEM_ID_CHUNK) {
     chunks.push(systemIds.slice(i, i + TRIAGE_SYSTEM_ID_CHUNK));
   }
   const answers = await Promise.all(
-    chunks.map((chunk) =>
-      client.getIssues({
-        systemIds: chunk,
-        includeAcknowledged: true,
-        includeSnoozed: true,
-      }),
-    ),
+    chunks.map((chunk) => readIssues({ systemIds: chunk })),
   );
-  return answers.flatMap((answer) => answer.groups);
+  return answers.flat();
 }
 
 /** `dashboard.system-health`: the systems the creator can read that need attention. */
 export const systemHealthWidgetReader: DashboardWidgetSnapshotReader = {
   widgetId: SYSTEM_HEALTH_WIDGET_ID,
-  async read({ readableSystemIds, rpcClient }) {
+  async read({ readableSystemIds, readIssues, rpcClient }) {
     const catalog = rpcClient.forPlugin(CatalogApi);
     const { systems } = await catalog.getEntities({});
     const readable = await readableSystemIds(systems.map((s) => s.id));
@@ -110,8 +105,8 @@ export const systemHealthWidgetReader: DashboardWidgetSnapshotReader = {
     const answered =
       readable.length === 0
         ? []
-        : await readIssueGroups({ rpcClient, systemIds: readable });
-    // A trusted read may answer systems the creator cannot read: drop them.
+        : await readIssueGroups({ readIssues, systemIds: readable });
+    // Defence in depth: keep only systems the creator may read.
     const groups = answered.filter((group) => readableSet.has(group.systemId));
     const { title, frame } = buildSystemHealthFrame({
       groups,

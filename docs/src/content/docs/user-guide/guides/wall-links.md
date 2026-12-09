@@ -58,9 +58,9 @@ The creator must be able to read the stream. If they lose access, the panel chan
 
 Home-style widgets that show data have a wall form:
 
-- **System health** lists the systems that need attention (status and issue count) among the systems you can read.
+- **System health** lists the systems that need attention (status and issue count) among the systems you can read, counting only the issue sources you can read.
 - **Upcoming maintenance** lists the next scheduled windows you can read, with the systems you can read.
-- **Announcements** lists the active dashboard announcements that are visible to everyone.
+- **Announcements** lists the active dashboard announcements you would see yourself (title, severity and message).
 
 ### Not available on wall screens
 

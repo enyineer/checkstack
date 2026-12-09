@@ -49,6 +49,7 @@ function args({
     readableSystemIds: async (ids) =>
       ids.filter((id) => readableSystems.includes(id)),
     gate: async ({ ids }) => ids.filter((id) => readableMaintenances.includes(id)),
+    readIssues: async () => [],
     rpcClient: {
       forPlugin: () => clients,
     } as unknown as DashboardWidgetSnapshotReadArgs["rpcClient"],

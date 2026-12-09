@@ -237,7 +237,9 @@ export function createDashboardWallView(
     principal,
     fingerprint,
     window,
+    readIssues,
   }: {
+    readIssues: TriageCreatorIssueReader;
     panel: Panel;
     creator: TriageWallCreator;
     principal: AuthUser;
@@ -275,6 +277,7 @@ export function createDashboardWallView(
               ],
               gate: ({ accessRule, resourceType, ids }) =>
                 deps.gate({ principal, accessRule, resourceType, ids }),
+              readIssues,
               rpcClient: deps.rpcClient,
             }),
             ms: WALL_READER_TIMEOUT_MS,
@@ -375,6 +378,7 @@ export function createDashboardWallView(
                 principal,
                 fingerprint,
                 window,
+                readIssues,
               }),
               queries: [],
             };

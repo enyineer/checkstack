@@ -156,6 +156,8 @@ export interface DashboardWidgetSnapshotReadArgs {
   readableSystemIds(ids: readonly string[]): Promise<string[]>;
   /** Same as {@link DashboardSnapshotReadArgs.gate}. */
   gate: DashboardSnapshotReadArgs<Record<string, unknown>>["gate"];
+  /** Same as {@link DashboardSnapshotReadArgs.readIssues}: triage issues AS the creator. */
+  readIssues: TriageCreatorIssueReader;
   /** Trusted service client of the platform: reads are NOT filtered by it. */
   rpcClient: RpcClient;
 }
