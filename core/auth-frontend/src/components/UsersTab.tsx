@@ -91,7 +91,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 
   const handleDeleteUser = () => {
     if (!userToDelete) return;
-    deleteUserMutation.mutate(userToDelete);
+    deleteUserMutation.mutate({ id: userToDelete });
   };
 
   const handleToggleRole = (

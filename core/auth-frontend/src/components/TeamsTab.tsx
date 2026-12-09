@@ -222,7 +222,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
 
   const handleDeleteTeam = () => {
     if (!teamToDelete) return;
-    deleteTeamMutation.mutate(teamToDelete);
+    deleteTeamMutation.mutate({ id: teamToDelete });
   };
 
   const openMembersDialog = (teamId: string) => {

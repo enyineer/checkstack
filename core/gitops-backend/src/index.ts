@@ -27,10 +27,11 @@ import { bindSyncEventListener } from "./sync/provenance-events";
 import { gitopsHooks } from "./hooks";
 import {
   secretResolverRef,
-  secretAdminRef,
   secretReferenceExtensionPoint,
+  secretsChangedHook,
 } from "@checkstack/secrets-backend";
 import { createGitOpsSecretReferenceContributor } from "./secret-usage-contributor";
+import { invalidateProvenanceForSecret } from "./secret-invalidation";
 import * as schema from "./schema";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -99,7 +100,6 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         queueManager: coreServices.queueManager,
         secretResolver: secretResolverRef,
-        secretAdmin: secretAdminRef,
       },
       init: async ({
         logger,
@@ -107,7 +107,6 @@ export default createBackendPlugin({
         rpc,
         queueManager,
         secretResolver,
-        secretAdmin,
       }) => {
         logger.debug("🔄 Initializing GitOps Backend...");
 
@@ -126,7 +125,6 @@ export default createBackendPlugin({
           database: db,
           queueManager,
           kindRegistry,
-          secretAdmin,
           secretResolver,
         });
         rpc.registerRouter(router, gitopsContract);
@@ -167,7 +165,21 @@ export default createBackendPlugin({
         queueManager,
         secretResolver,
         emitHook,
+        onHook,
       }) => {
+        // A rotated or deleted secret changes what entities referencing it
+        // resolve to: clear their content hash so the next sync re-reconciles.
+        onHook(
+          secretsChangedHook,
+          async ({ name }) => {
+            await invalidateProvenanceForSecret({
+              db: database as SafeDatabase<typeof schema>,
+              secretName: name,
+            });
+          },
+          { mode: "work-queue", workerGroup: "gitops-secret-resync" },
+        );
+
         // Tell subscribers (the system hub) when a sync-history event lands.
         bindSyncEventListener((event) => {
           void emitHook(gitopsHooks.syncEventRecorded, event).catch((error) => {

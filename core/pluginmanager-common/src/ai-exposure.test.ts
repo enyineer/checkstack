@@ -15,7 +15,7 @@ const EXPECTED_EFFECTS: Record<string, "read" | "mutate" | "destructive"> = {
   "previewInstall": "read",
   "install": "mutate",
   "uninstall": "destructive",
-  "events": "read"
+  "listEvents": "read"
 };
 const EXPECTED_EXCLUDED: string[] = [];
 

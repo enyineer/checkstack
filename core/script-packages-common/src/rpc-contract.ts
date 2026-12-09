@@ -66,7 +66,10 @@ export const scriptPackagesContract = {
     access: [scriptPackagesAccess.manage],
   })
     .input(
-      z.object({ name: PackageNameSchema, version: PackageVersionSchema }),
+      z.object({
+        name: PackageNameSchema.describe("npm package name."),
+        version: PackageVersionSchema.describe("Exact version to pin, e.g. 4.17.21."),
+      }),
     )
     .output(PackageSpecSchema),
 
@@ -94,7 +97,12 @@ export const scriptPackagesContract = {
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
-    .input(z.object({ name: PackageNameSchema, enabled: z.boolean() }))
+    .input(
+      z.object({
+        name: PackageNameSchema.describe("npm package name."),
+        enabled: z.boolean().describe("true enables the package, false disables it."),
+      }),
+    )
     .output(PackageSpecSchema),
 
   // ─── Registry autocomplete (manage) ────────────────────────────────────
@@ -245,7 +253,15 @@ export const scriptPackagesContract = {
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
-    .input(z.object({ backend: z.string().min(1) }))
+    .input(
+      z.object({
+        backend: z
+          .string()
+          .min(1)
+          .max(100)
+          .describe("Storage backend id, from script-packages.listStorageBackends."),
+      }),
+    )
     .output(StorageConfigSchema),
 
   migrateStorage: proc({
@@ -258,7 +274,15 @@ export const scriptPackagesContract = {
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
-    .input(z.object({ target: z.string().min(1) }))
+    .input(
+      z.object({
+        target: z
+          .string()
+          .min(1)
+          .max(100)
+          .describe("Storage backend id to migrate to, from script-packages.listStorageBackends."),
+      }),
+    )
     .output(z.object({ started: z.boolean(), reason: z.string().optional() })),
 
   getStorageMigrationState: proc({
@@ -371,10 +395,10 @@ export const scriptPackagesContract = {
   })
     .input(
       z.object({
-        satelliteId: z.string(),
-        lockfileHash: z.string().nullable(),
+        satelliteId: z.string().min(1).max(200),
+        lockfileHash: z.string().max(200).nullable(),
         status: z.enum(["pending", "syncing", "ready", "error"]),
-        errorMessage: z.string().optional(),
+        errorMessage: z.string().max(5000).optional(),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -453,7 +477,15 @@ export const scriptPackagesContract = {
     userType: "authenticated",
     access: [scriptPackagesAccess.read],
   })
-    .input(z.object({ lockfileHash: z.string() }))
+    .input(
+      z.object({
+        lockfileHash: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Lockfile hash from script-packages.getInstallState."),
+      }),
+    )
     .output(z.object({ entries: z.array(ManifestEntrySchema) })),
 
   /**
@@ -470,7 +502,7 @@ export const scriptPackagesContract = {
     userType: "authenticated",
     access: [scriptPackagesAccess.read],
   })
-    .input(z.object({ integrity: z.string() }))
+    .input(z.object({ integrity: z.string().min(1).max(500) }))
     .output(
       z.object({
         integrity: z.string(),

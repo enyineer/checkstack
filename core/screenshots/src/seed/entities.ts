@@ -494,11 +494,11 @@ async function seedGitOps({
 }: {
   client: CheckstackClient;
 }): Promise<void> {
-  // Seed a GitOps secret so the Secrets tab renders populated. We deliberately
+  // Seed a secret so the Secrets page renders populated. We deliberately
   // do NOT create a Git provider: a provider needs a real reachable repo to show
   // a clean state, and a demo repo yields a sync-error card. The provider/sync
   // surfaces are omitted from the capture set; the kind registry covers GitOps.
-  await client.gitops
+  await client.secrets
     .createSecret({
       name: "PROD_DB_PASSWORD",
       value: "demo-value-not-a-real-secret",

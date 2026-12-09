@@ -56,7 +56,6 @@ export interface EnabledAuthStrategy {
   id: string;
   displayName: string;
   description?: string;
-  type: "credential" | "social" | "ldap" | "saml";
   icon?: LucideIconName;
   requiresManualRegistration: boolean;
   clientFlow?: AuthClientFlow;

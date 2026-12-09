@@ -216,15 +216,17 @@ describe("AiConversationStore", () => {
   });
 
   test("listConversations is owner-scoped and ordered newest-first", async () => {
-    const orderBy = mock(() => Promise.resolve([convRow()]));
+    const limit = mock((_n: number) => Promise.resolve([convRow()]));
+    const orderBy = mock(() => ({ limit }));
     const where = mock(() => ({ orderBy }));
     const from = mock(() => ({ where }));
     const db = { select: mock(() => ({ from })) };
     const store = createAiConversationStore({ db: db as never });
 
-    await store.listConversations({ userId: "u1" });
+    await store.listConversations({ userId: "u1", limit: 25 });
     expect(where).toHaveBeenCalledTimes(1);
     expect(orderBy).toHaveBeenCalledTimes(1);
+    expect(limit).toHaveBeenCalledWith(25);
   });
 
   test("archiveConversation soft-deletes via UPDATE (never DELETE), owner-scoped", async () => {

@@ -26,10 +26,10 @@ export type AiSkillTarget = z.infer<typeof AiSkillTargetSchema>;
  * automation-backend.
  */
 export const AiSkillOutputFieldSchema = z.object({
-  key: z.string().min(1),
+  key: z.string().min(1).max(100),
   type: z.enum(["string", "number", "boolean", "enum"]),
-  description: z.string().min(1),
-  options: z.array(z.string()).optional(),
+  description: z.string().min(1).max(500),
+  options: z.array(z.string().max(200)).max(50).optional(),
 });
 export type AiSkillOutputField = z.infer<typeof AiSkillOutputFieldSchema>;
 
@@ -40,17 +40,41 @@ export type AiSkillSource = z.infer<typeof AiSkillSourceSchema>;
 export const AiSkillSchema = z.object({
   /** Stable id. Builtins are qualified `${pluginId}.${localId}`; user skills are a uuid. */
   id: z.string(),
-  name: z.string().min(1).max(120),
-  description: z.string().min(1).max(500),
+  name: z.string().min(1).max(120).describe("Short skill name."),
+  description: z
+    .string()
+    .min(1)
+    .max(500)
+    .describe("What the skill does, shown in the skill picker."),
   /** Surfaces this skill applies to. At least one. */
-  targets: z.array(AiSkillTargetSchema).min(1),
+  targets: z
+    .array(AiSkillTargetSchema)
+    .min(1)
+    .max(2)
+    .describe("Surfaces the skill applies to: chat and/or ai_analyze."),
   /** Instruction fragment folded into the system prompt when the skill is active. */
-  systemPrompt: z.string().max(8000).optional(),
+  systemPrompt: z
+    .string()
+    .max(8000)
+    .optional()
+    .describe("Instructions folded into the system prompt when the skill is active."),
   /** Starter prompt seeded into the composer / analyze prompt. */
-  promptTemplate: z.string().max(8000).optional(),
+  promptTemplate: z
+    .string()
+    .max(8000)
+    .optional()
+    .describe("Starter prompt placed in the composer."),
   /** Suggested `ai_analyze` output fields (used only when targeting ai_analyze). */
-  suggestedOutputFields: z.array(AiSkillOutputFieldSchema).max(20).optional(),
-  tags: z.array(z.string()).optional(),
+  suggestedOutputFields: z
+    .array(AiSkillOutputFieldSchema)
+    .max(20)
+    .optional()
+    .describe("Suggested ai_analyze output fields."),
+  tags: z
+    .array(z.string().min(1).max(50))
+    .max(20)
+    .optional()
+    .describe("Free-form tags used to find the skill."),
   source: AiSkillSourceSchema,
   /** Creator principal id for `user` skills (attribution + edit/delete authority). */
   ownerId: z.string().nullable().optional(),
@@ -88,6 +112,6 @@ export type CreateSkillInput = z.infer<typeof CreateSkillInputSchema>;
 
 /** RPC input to update an existing user skill. Only the author may apply it. */
 export const UpdateSkillInputSchema = CreateSkillInputSchema.partial().extend({
-  id: z.string(),
+  id: z.string().min(1).max(200).describe("Id of the skill to update."),
 });
 export type UpdateSkillInput = z.infer<typeof UpdateSkillInputSchema>;

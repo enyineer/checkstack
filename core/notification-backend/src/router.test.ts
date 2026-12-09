@@ -15,7 +15,6 @@ import * as schema from "./schema";
  *
  * Covers critical paths that were previously only smoke-tested:
  *  - `getNotifications` paginated read + `unreadOnly` filter shape.
- *  - `createGroup` happy path + duplicate-name upsert behaviour.
  *  - `notifyForSubscription` dispatch fan-out:
  *      - zero subscribers -> notifiedCount=0, no insert into
  *        `notifications`, no external-delivery side-effects.
@@ -308,123 +307,6 @@ describe("notification router · getNotifications", () => {
       expect(item.collapseKey).toBeUndefined();
       expect(item.subjects).toBeUndefined();
     }
-  });
-});
-
-// ---------------------------------------------------------------------------
-// createGroup
-// ---------------------------------------------------------------------------
-
-interface CapturedUpsert {
-  values: Record<string, unknown>;
-  onConflictSet: Record<string, unknown> | undefined;
-}
-
-/**
- * Builder for the `.insert(...).values(...).onConflictDoUpdate(...)`
- * chain used by `createGroup`. The `onConflictDoUpdate` branch lets us
- * verify the upsert (i.e. "duplicate" calls update the existing row
- * instead of throwing).
- */
-function createUpsertCapturingDb(): {
-  db: unknown;
-  upserts: CapturedUpsert[];
-} {
-  const upserts: CapturedUpsert[] = [];
-  const insert = mock(() => ({
-    values: mock((values: Record<string, unknown>) => ({
-      onConflictDoUpdate: mock(
-        async (opts: { set: Record<string, unknown> }) => {
-          upserts.push({ values, onConflictSet: opts.set });
-          return undefined;
-        },
-      ),
-    })),
-  }));
-  return { db: { insert }, upserts };
-}
-
-describe("notification router · createGroup", () => {
-  // createGroup is `userType: "service"` - we need a service caller.
-  const serviceCaller = {
-    type: "service" as const,
-    id: "service-caller",
-    pluginId: "my-plugin",
-    accessRules: ["*"],
-  };
-
-  it("namespaces the groupId with the ownerPlugin on the happy path", async () => {
-    const { db, upserts } = createUpsertCapturingDb();
-    const router = buildRouterForReads({ db });
-
-    const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
-      user: serviceCaller,
-    });
-
-    const result = await call(
-      router.createGroup,
-      {
-        groupId: "incidents",
-        name: "Incidents",
-        description: "Incident notifications",
-        ownerPlugin: "my-plugin",
-      },
-      { context },
-    );
-
-    expect(result.id).toBe("my-plugin.incidents");
-    expect(upserts).toHaveLength(1);
-    expect(upserts[0].values).toMatchObject({
-      id: "my-plugin.incidents",
-      name: "Incidents",
-      description: "Incident notifications",
-      ownerPlugin: "my-plugin",
-    });
-  });
-
-  it("upserts (does not throw) on duplicate group ids — the onConflictDoUpdate branch fires", async () => {
-    const { db, upserts } = createUpsertCapturingDb();
-    const router = buildRouterForReads({ db });
-
-    const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
-      user: serviceCaller,
-    });
-
-    // First create.
-    await call(
-      router.createGroup,
-      {
-        groupId: "incidents",
-        name: "Incidents v1",
-        description: "Original description",
-        ownerPlugin: "my-plugin",
-      },
-      { context },
-    );
-
-    // Second create with the same id + new name/description. Must not
-    // throw — the handler always uses `.onConflictDoUpdate` so callers
-    // can re-register their groups idempotently on every boot.
-    await call(
-      router.createGroup,
-      {
-        groupId: "incidents",
-        name: "Incidents v2",
-        description: "Updated description",
-        ownerPlugin: "my-plugin",
-      },
-      { context },
-    );
-
-    expect(upserts).toHaveLength(2);
-    // The conflict path receives the new name/description as the set
-    // payload, which is what makes this an upsert vs an error.
-    expect(upserts[1].onConflictSet).toMatchObject({
-      name: "Incidents v2",
-      description: "Updated description",
-    });
   });
 });
 

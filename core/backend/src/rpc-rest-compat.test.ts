@@ -99,7 +99,7 @@ describe("oRPC router registration + mounting wiring", () => {
     // the proof we want: the route is mounted and the request reached the
     // handler. (A regression that fails to mount the route would surface as
     // a Hono 404 here instead.)
-    const reached = await app.request("/api/auth/accessRules", {
+    const reached = await app.request("/api/auth/getMyAccessRules", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "{}",

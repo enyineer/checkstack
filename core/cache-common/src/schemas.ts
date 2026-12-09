@@ -27,10 +27,14 @@ export type CacheConfigurationDto = z.infer<typeof CacheConfigurationDtoSchema>;
  * Schema for updating cache configuration
  */
 export const UpdateCacheConfigurationSchema = z.object({
-  pluginId: z.string().describe("ID of the cache plugin to use"),
+  pluginId: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe("ID of the cache plugin to use, from cache.getPlugins."),
   config: z
     .record(z.string(), z.unknown())
-    .describe("Plugin-specific configuration"),
+    .describe("Plugin-specific configuration, shaped by the plugin's config schema."),
 });
 
 export type UpdateCacheConfiguration = z.infer<
@@ -72,9 +76,24 @@ export const CacheEntrySummaryDtoSchema = z.object({
 export type CacheEntrySummaryDto = z.infer<typeof CacheEntrySummaryDtoSchema>;
 
 export const ListCacheEntriesInputSchema = z.object({
-  offset: z.number().int().nonnegative().default(0),
-  limit: z.number().int().min(1).max(200),
-  sortBy: z.enum(["biggest", "newest"]),
+  offset: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(1_000_000)
+    .default(0)
+    .describe("Number of entries to skip."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(200)
+    .default(50)
+    .describe("Maximum number of entries to return."),
+  sortBy: z
+    .enum(["biggest", "newest"])
+    .default("biggest")
+    .describe("Order entries by byte size or by creation time."),
 });
 
 export type ListCacheEntriesInput = z.infer<

@@ -157,12 +157,12 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
 
   const handleDeleteApplication = () => {
     if (!applicationToDelete) return;
-    deleteApplicationMutation.mutate(applicationToDelete);
+    deleteApplicationMutation.mutate({ id: applicationToDelete });
   };
 
   const handleRegenerateSecret = () => {
     if (!applicationToRegenerateSecret) return;
-    regenerateSecretMutation.mutate(applicationToRegenerateSecret.id);
+    regenerateSecretMutation.mutate({ id: applicationToRegenerateSecret.id });
   };
 
   const appList = applications as Application[];

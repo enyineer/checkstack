@@ -198,7 +198,7 @@ export const AnnouncementBanner: React.FC = () => {
       });
 
       // Also dismiss server-side (fire-and-forget, silently fails for anonymous)
-      dismissOnServer({ announcementId: id });
+      dismissOnServer({ id });
     },
     [dismissOnServer],
   );

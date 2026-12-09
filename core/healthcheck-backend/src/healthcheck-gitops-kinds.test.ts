@@ -986,7 +986,7 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
 
 describe("Healthcheck GitOps: Secret template resolution", () => {
   it("collectSecretNames extracts secrets from healthcheck config", async () => {
-    const { collectSecretNames } = await import("@checkstack/gitops-common");
+    const { collectSecretNames } = await import("@checkstack/secrets-common");
 
     const spec = {
       strategy: "postgres",
@@ -1005,7 +1005,7 @@ describe("Healthcheck GitOps: Secret template resolution", () => {
   });
 
   it("collectSecretNames extracts multiple secrets from config", async () => {
-    const { collectSecretNames } = await import("@checkstack/gitops-common");
+    const { collectSecretNames } = await import("@checkstack/secrets-common");
 
     const spec = {
       strategy: "postgres",
@@ -1024,7 +1024,7 @@ describe("Healthcheck GitOps: Secret template resolution", () => {
   });
 
   it("collectSecretNames handles inline interpolation in config values", async () => {
-    const { collectSecretNames } = await import("@checkstack/gitops-common");
+    const { collectSecretNames } = await import("@checkstack/secrets-common");
 
     const spec = {
       strategy: "postgres",
@@ -1041,7 +1041,7 @@ describe("Healthcheck GitOps: Secret template resolution", () => {
   });
 
   it("SECRET_TEMPLATE_REGEX correctly identifies templates in healthcheck config values", async () => {
-    const { SECRET_TEMPLATE_REGEX } = await import("@checkstack/gitops-common");
+    const { SECRET_TEMPLATE_REGEX } = await import("@checkstack/secrets-common");
 
     const configValues = [
       { input: "${{ secrets.DB_PASS }}", expectedSecrets: ["DB_PASS"] },

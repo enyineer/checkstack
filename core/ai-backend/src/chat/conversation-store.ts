@@ -34,7 +34,10 @@ export interface AiConversationStore {
   }): Promise<AiConversationRow>;
 
   /** List a user's conversations, most-recently-updated first. */
-  listConversations(args: { userId: string }): Promise<AiConversationRow[]>;
+  listConversations(args: {
+    userId: string;
+    limit: number;
+  }): Promise<AiConversationRow[]>;
 
   /** Fetch one conversation IF it belongs to the user, else undefined. */
   getConversation(args: {
@@ -139,7 +142,7 @@ export function createAiConversationStore({
       return row;
     },
 
-    async listConversations({ userId }) {
+    async listConversations({ userId, limit }) {
       // Archived (soft-deleted) conversations are retained in the table but
       // excluded from the sidebar list.
       return db
@@ -151,7 +154,8 @@ export function createAiConversationStore({
             isNull(schema.aiConversations.archivedAt),
           ),
         )
-        .orderBy(desc(schema.aiConversations.updatedAt));
+        .orderBy(desc(schema.aiConversations.updatedAt))
+        .limit(limit);
     },
 
     async getConversation({ id, userId }) {

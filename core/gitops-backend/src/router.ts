@@ -4,16 +4,13 @@ import { autoAuthMiddleware, correlationMiddleware, encrypt, type RpcContext } f
 import { gitopsContract, deriveSourceUrl } from "@checkstack/gitops-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
-import type {
-  SecretAdminService,
-  SecretResolverService,
-} from "@checkstack/secrets-backend";
+import type { SecretResolverService } from "@checkstack/secrets-backend";
 import type { InternalEntityKindRegistry } from "./kind-registry";
 import { triggerSyncForProvider, scheduleSyncForProvider, cancelSyncForProvider } from "./sync/sync-worker";
 import * as schema from "./schema";
 import { recordDeletion } from "./sync/reconciler";
 import { listProvenanceEvents } from "./sync/provenance-events";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -31,8 +28,6 @@ export interface GitOpsRouterDeps {
   database: SafeDatabase<typeof schema>;
   queueManager: QueueManager;
   kindRegistry: InternalEntityKindRegistry;
-  /** Central Secrets platform admin service (single source of truth). */
-  secretAdmin: SecretAdminService;
   /** Central Secrets platform resolver (service-only). */
   secretResolver: SecretResolverService;
 }
@@ -41,7 +36,6 @@ export const createGitOpsRouter = ({
   database: db,
   queueManager,
   kindRegistry,
-  secretAdmin,
   secretResolver,
 }: GitOpsRouterDeps) => {
   // ─── Provenance ──────────────────────────────────────────────────────
@@ -334,71 +328,6 @@ export const createGitOpsRouter = ({
     return { success: true };
   });
 
-  // ─── Secret Management ───────────────────────────────────────────────
-
-  // Secret management is delegated to the central Secrets platform via
-  // secretAdminRef so there is a single source of truth. The gitops table
-  // is no longer the home of secrets (rows were migrated to the platform's
-  // local backend); these handlers proxy to keep the existing gitops UI
-  // working until it is retired.
-  const listSecrets = os.listSecrets.handler(async () => {
-    const metadata = await secretAdmin.list();
-    return metadata.map((m) => ({
-      id: m.id,
-      name: m.name,
-      description: m.description,
-      createdAt: m.createdAt,
-      updatedAt: m.updatedAt,
-    }));
-  });
-
-  const createSecret = os.createSecret.handler(async ({ input }) => {
-    const existing = await secretAdmin.list();
-    if (existing.some((m) => m.name === input.name)) {
-      throw new ORPCError("CONFLICT", {
-        message: `Secret with name "${input.name}" already exists`,
-      });
-    }
-    await secretAdmin.setSecret({
-      name: input.name,
-      value: input.value,
-      description: input.description,
-    });
-    const after = await secretAdmin.list();
-    const meta = after.find((m) => m.name === input.name);
-    return { id: meta?.id ?? input.name, name: input.name };
-  });
-
-  const rotateSecret = os.rotateSecret.handler(async ({ input }) => {
-    const existing = await secretAdmin.list();
-    const meta = existing.find((m) => m.id === input.id);
-    if (!meta) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Secret not found: ${input.id}`,
-      });
-    }
-
-    await secretAdmin.setSecret({ name: meta.name, value: input.value });
-
-    // Invalidate provenance for all entities referencing this secret
-    // so the next sync cycle re-reconciles them with the updated value.
-    await db
-      .update(schema.provenance)
-      .set({ lastSyncHash: "" })
-      .where(sql`${meta.name} = ANY(${schema.provenance.secretRefs})`);
-
-    return { success: true };
-  });
-
-  const deleteSecret = os.deleteSecret.handler(async ({ input }) => {
-    const existing = await secretAdmin.list();
-    const meta = existing.find((m) => m.id === input.id);
-    if (meta) {
-      await secretAdmin.deleteSecret({ name: meta.name });
-    }
-    return { success: true };
-  });
-
   const resolveSecret = os.resolveSecret.handler(async ({ input }) => {
     try {
       const value = await secretResolver.resolveSecret({ name: input.name });
@@ -408,33 +337,6 @@ export const createGitOpsRouter = ({
         message: `Secret not found: ${input.name}`,
       });
     }
-  });
-
-  // Deliberately NOT delegated to the secrets usage aggregator
-  // (`secrets.getSecretUsage`). The dependency direction would allow it
-  // (gitops-backend already depends on secrets-backend), but the aggregator's
-  // GitOps candidates fold repository and file path into one `fieldPath`
-  // string and filter by the caller's provider read access, while this legacy
-  // endpoint returns the structured rows to anyone holding `gitops.secret.read`
-  // (its original contract). Re-parsing the folded path would be lossy and the
-  // visibility would shift, for an endpoint that is deprecated and removed in
-  // the next minor. The query is one filtered read of the shared `provenance`
-  // table (one row per repository-managed entity), so there is nothing to
-  // optimise either.
-  const getSecretUsage = os.getSecretUsage.handler(async ({ input }) => {
-    const rows = await db
-      .select({
-        kind: schema.provenance.kind,
-        entityName: schema.provenance.entityName,
-        repository: schema.provenance.repository,
-        filePath: schema.provenance.filePath,
-      })
-      .from(schema.provenance)
-      .where(
-        sql`${input.secretName} = ANY(${schema.provenance.secretRefs})`,
-      );
-
-    return rows;
   });
 
   // ─── Kind Registry ────────────────────────────────────────────────────
@@ -456,12 +358,7 @@ export const createGitOpsRouter = ({
     confirmOrphanDeletion,
     listProvenanceEvents: listProvenanceEventsHandler,
     dismissOrphan,
-    listSecrets,
-    createSecret,
-    rotateSecret,
-    deleteSecret,
     resolveSecret,
-    getSecretUsage,
     listKinds,
   });
 };

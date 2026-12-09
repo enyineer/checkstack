@@ -1164,6 +1164,7 @@
         "@checkstack/gitops-common": "workspace:*",
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/secrets-backend": "workspace:*",
+        "@checkstack/secrets-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "minimatch": "^11.0.8",
@@ -1186,7 +1187,6 @@
       "version": "0.8.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
-        "@checkstack/secrets-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
@@ -1485,7 +1485,6 @@
       "version": "0.10.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
-        "@checkstack/signal-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },

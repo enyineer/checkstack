@@ -27,30 +27,11 @@ export const gitopsAccess = {
   ),
 
   /**
-   * Secret management for ${{ secrets.NAME }} template values. NOT a default:
-   * the secrets list lives on the GitOps page, which regular users don't see.
-   */
-  secret: accessPair(
-    "secret",
-    {
-      read: {
-        description: "View secret names (not values)",
-      },
-      manage: {
-        description: "Create, rotate, and delete secrets",
-      },
-    },
-    {
-      pluginId: pluginMetadata.pluginId,
-    },
-  ),
-
-  /**
    * Read-only provenance lookups (is this entity GitOps-managed, and from
    * where?). A DEFAULT rule, deliberately separate from `provider.read`: the
    * provenance-lock indicators in the catalog/dependency/health-check editors
    * need `getProvenance`/`listProvenance` for every editing user, while the
-   * GitOps PAGE (providers, sync status, secrets) stays admin-granted.
+   * GitOps PAGE (providers, sync status) stays admin-granted.
    */
   provenance: {
     read: access(
@@ -79,8 +60,6 @@ export const gitopsAccess = {
 export const gitopsAccessRules = [
   gitopsAccess.provider.read,
   gitopsAccess.provider.manage,
-  gitopsAccess.secret.read,
-  gitopsAccess.secret.manage,
   gitopsAccess.provenance.read,
   gitopsAccess.kinds.read,
 ];

@@ -1,7 +1,7 @@
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import type { EntityEnvelope } from "@checkstack/gitops-common";
-import { collectSecretNames } from "@checkstack/gitops-common";
+import { collectSecretNames } from "@checkstack/secrets-common";
 import { z } from "zod";
 import type { InternalEntityKindRegistry } from "../kind-registry";
 import type { SecretStore } from "../secret-resolver";

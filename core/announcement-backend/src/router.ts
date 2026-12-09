@@ -146,7 +146,7 @@ export function createAnnouncementRouter(
           const existing = await tx
             .select({ id: schema.announcements.id })
             .from(schema.announcements)
-            .where(eq(schema.announcements.id, input.announcementId))
+            .where(eq(schema.announcements.id, input.id))
             .limit(1);
 
           if (existing.length === 0) {
@@ -159,7 +159,7 @@ export function createAnnouncementRouter(
           await tx
             .insert(schema.announcementDismissals)
             .values({
-              announcementId: input.announcementId,
+              announcementId: input.id,
               userId,
               dismissedAt: new Date(),
             })

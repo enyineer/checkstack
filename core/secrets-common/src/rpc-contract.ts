@@ -28,6 +28,9 @@ import {
  * `typeScoped` (the default global read rule OR any team grant), and the
  * backend configuration stays deliberately global (`global: true`).
  */
+/** Upper bound of one secret value (certificates and key files fit). */
+const SECRET_VALUE_MAX_LENGTH = 65_536;
+
 export const secretsContract = {
   /** List secrets as metadata only (names, descriptions, rotation state). */
   listSecrets: proc({
@@ -104,11 +107,22 @@ export const secretsContract = {
   })
     .input(
       z.object({
-        name: secretNameSchema,
-        value: z.string().min(1),
-        description: z.string().optional(),
-        rotateEveryDays: rotateEveryDaysSchema.optional(),
-        teamId: z.string().optional(),
+        name: secretNameSchema.describe("Secret name used in ${{ secrets.NAME }} references."),
+        value: z
+          .string()
+          .min(1)
+          .max(SECRET_VALUE_MAX_LENGTH)
+          .describe("The secret value. Stored encrypted, never returned."),
+        description: z.string().max(500).optional().describe("What the secret is for."),
+        rotateEveryDays: rotateEveryDaysSchema
+          .optional()
+          .describe("Rotation policy in days; null or omitted for none."),
+        teamId: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe("Id of the team that owns the secret."),
       }),
     )
     .output(z.object({ id: z.string(), name: z.string() })),
@@ -134,9 +148,13 @@ export const secretsContract = {
   })
     .input(
       z.object({
-        name: secretNameSchema,
-        value: z.string().min(1),
-        description: z.string().optional(),
+        name: secretNameSchema.describe("Name of the secret to create or rotate."),
+        value: z
+          .string()
+          .min(1)
+          .max(SECRET_VALUE_MAX_LENGTH)
+          .describe("The new secret value. Stored encrypted, never returned."),
+        description: z.string().max(500).optional().describe("What the secret is for."),
       }),
     )
     .output(z.object({ id: z.string(), name: z.string() })),
@@ -158,8 +176,10 @@ export const secretsContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        name: secretNameSchema,
-        rotateEveryDays: rotateEveryDaysSchema,
+        name: secretNameSchema.describe("Name of the secret."),
+        rotateEveryDays: rotateEveryDaysSchema.describe(
+          "Rotation policy in days; null clears the policy.",
+        ),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -180,7 +200,7 @@ export const secretsContract = {
     access: [secretsAccess.secret.manage],
     instanceAccess: { idParam: "name" },
   })
-    .input(z.object({ name: secretNameSchema }))
+    .input(z.object({ name: secretNameSchema.describe("Name of the secret.") }))
     .output(z.object({ rotatedAt: z.date() })),
 
   /**
@@ -200,7 +220,15 @@ export const secretsContract = {
     instanceAccess: { idParam: "name" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ name: secretNameSchema, force: z.boolean().optional() }))
+    .input(
+      z.object({
+        name: secretNameSchema.describe("Name of the secret to delete."),
+        force: z
+          .boolean()
+          .optional()
+          .describe("Delete even while references exist; they stop resolving."),
+      }),
+    )
     .output(z.object({ success: z.boolean() })),
 
   /**
@@ -254,7 +282,16 @@ export const secretsContract = {
     access: [secretsAccess.secret.manage],
     instanceAccess: { global: true },
   })
-    .input(z.object({ backend: z.string().optional() }))
+    .input(
+      z.object({
+        backend: z
+          .string()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe("Backend id to test. Defaults to the active backend."),
+      }),
+    )
     .output(testBackendResultSchema),
 };
 

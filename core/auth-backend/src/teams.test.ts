@@ -606,7 +606,7 @@ describe("Teams and Resource Access Control", () => {
       const context = createMockRpcContext({
         user: { ...mockScopedUser, teamIds: ["team-1"] },
       });
-      const result = await call(makeRouter(mockDb).accessRules, undefined, {
+      const result = await call(makeRouter(mockDb).getMyAccessRules, undefined, {
         context,
       });
       expect(result.isInAnyTeam).toBe(true);
@@ -619,7 +619,7 @@ describe("Teams and Resource Access Control", () => {
         from: mock(() => createChain([{ teamId: "team-1" }])),
       }));
       const context = createMockRpcContext({ user: mockScopedUser });
-      const result = await call(makeRouter(mockDb).accessRules, undefined, {
+      const result = await call(makeRouter(mockDb).getMyAccessRules, undefined, {
         context,
       });
       expect(result.isInAnyTeam).toBe(true);
@@ -628,7 +628,7 @@ describe("Teams and Resource Access Control", () => {
     it("accessRules: reports isInAnyTeam=false for a user in no team", async () => {
       const mockDb = createMockDb(); // teamManager lookup returns [] by default.
       const context = createMockRpcContext({ user: mockScopedUser });
-      const result = await call(makeRouter(mockDb).accessRules, undefined, {
+      const result = await call(makeRouter(mockDb).getMyAccessRules, undefined, {
         context,
       });
       expect(result.isInAnyTeam).toBe(false);
@@ -916,7 +916,7 @@ describe("Teams and Resource Access Control", () => {
       );
 
       const context = createMockRpcContext({ user: mockAdminUser });
-      await call(router.deleteTeam, "team-1", { context });
+      await call(router.deleteTeam, { id: "team-1" }, { context });
 
       expect(mockDb.transaction).toHaveBeenCalled();
       expect(deletedTables).toHaveLength(5);

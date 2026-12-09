@@ -16,8 +16,8 @@ export type SubjectStatus = z.infer<typeof SubjectStatusSchema>;
 
 // Notification action for CTA buttons
 export const NotificationActionSchema = z.object({
-  label: z.string(),
-  url: z.string(),
+  label: z.string().describe("Text of the action button."),
+  url: z.string().describe("Link the action button opens."),
 });
 export type NotificationAction = z.infer<typeof NotificationActionSchema>;
 
@@ -49,11 +49,11 @@ export const NotificationSubjectSchema = z.object({
     message: "Subject kind must be namespaced as '<pluginId>.<localKind>'",
   }),
   /** Stable identifier for the subject within its kind. */
-  id: z.string(),
+  id: z.string().describe("Stable id of the subject within its kind."),
   /** Human-readable display name. */
-  name: z.string(),
+  name: z.string().describe("Display name of the subject."),
   /** Optional deep link to the subject. Recipients without UI access (text channels) just show the name. */
-  url: z.string().optional(),
+  url: z.string().optional().describe("Deep link to the subject."),
   /**
    * Optional health/status hint, used to color the chip and add an icon.
    * Strategies that cannot render color simply ignore it.
@@ -156,132 +156,26 @@ export type SubscriptionInheritance = z.infer<
 
 // Retention settings
 export const RetentionSettingsSchema = z.object({
-  retentionDays: z.number().min(1).max(365),
-  enabled: z.boolean(),
+  retentionDays: z
+    .number()
+    .int()
+    .min(1)
+    .max(365)
+    .describe("Delete notifications older than this many days."),
+  enabled: z.boolean().describe("Whether old notifications are cleaned up."),
 });
 export type RetentionSettings = z.infer<typeof RetentionSettingsSchema>;
 
 // --- Input Schemas ---
-
-export const CreateNotificationInputSchema = z.object({
-  userId: z.string(),
-  title: z.string(),
-  /** Notification body (supports markdown) */
-  body: z.string(),
-  /** Primary action button */
-  action: NotificationActionSchema.optional(),
-  importance: ImportanceSchema.default("info"),
-});
-export type CreateNotificationInput = z.infer<
-  typeof CreateNotificationInputSchema
->;
-
-export const NotificationGroupInputSchema = z.object({
-  groupId: z.string(),
-  name: z.string(),
-  description: z.string(),
-});
-export type NotificationGroupInput = z.infer<
-  typeof NotificationGroupInputSchema
->;
 
 // Notification list input — extends the canonical `PaginationInput` from
 // `@checkstack/common` with the notification-specific `unreadOnly` filter.
 // Compose with `.extend({...})` to add further domain filters; do NOT
 // redefine the base `limit` / `offset` fields.
 export const ListNotificationsInputSchema = CanonicalPaginationInput.extend({
-  unreadOnly: z.boolean().default(false),
+  unreadOnly: z.boolean().default(false).describe("Only unread notifications."),
 });
 export type ListNotificationsInput = z.infer<typeof ListNotificationsInputSchema>;
-
-// --- Notification Strategy Schemas ---
-
-// Contact resolution type
-export const ContactResolutionSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("auth-email") }),
-  z.object({ type: z.literal("auth-provider"), provider: z.string() }),
-  z.object({ type: z.literal("user-config"), field: z.string() }),
-  z.object({ type: z.literal("oauth-link") }),
-]);
-export type ContactResolution = z.infer<typeof ContactResolutionSchema>;
-
-// Strategy info for API responses
-export const NotificationStrategyInfoSchema = z.object({
-  /** Qualified ID: {pluginId}.{strategyId} */
-  qualifiedId: z.string(),
-  /** Display name */
-  displayName: z.string(),
-  /** Description */
-  description: z.string().optional(),
-  /** Lucide icon name */
-  icon: z.string().optional(),
-  /** Owner plugin ID */
-  ownerPluginId: z.string(),
-  /** How contact info is resolved */
-  contactResolution: ContactResolutionSchema,
-  /** Whether strategy requires user config */
-  requiresUserConfig: z.boolean(),
-  /** Whether strategy requires OAuth linking */
-  requiresOAuthLink: z.boolean(),
-  /** JSON Schema for admin config (for DynamicForm) */
-  configSchema: z.record(z.string(), z.unknown()),
-  /** JSON Schema for user config (if applicable) */
-  userConfigSchema: z.record(z.string(), z.unknown()).optional(),
-});
-export type NotificationStrategyInfo = z.infer<
-  typeof NotificationStrategyInfoSchema
->;
-
-// User's preference for a specific strategy
-export const UserNotificationPreferenceSchema = z.object({
-  strategyId: z.string(),
-  enabled: z.boolean(),
-  /** Whether this channel is ready (has contact info / is linked) */
-  isConfigured: z.boolean(),
-  /** When external account was linked (for OAuth strategies) */
-  linkedAt: z.coerce.date().optional(),
-});
-export type UserNotificationPreference = z.infer<
-  typeof UserNotificationPreferenceSchema
->;
-
-// External notification payload
-export const ExternalNotificationPayloadSchema = z.object({
-  title: z.string(),
-  /** Markdown-formatted body content */
-  body: z.string().optional(),
-  importance: ImportanceSchema.default("info"),
-  /** Optional call-to-action */
-  action: z
-    .object({
-      label: z.string(),
-      url: z.string(),
-    })
-    .optional(),
-  /** Source type for filtering (e.g., "healthcheck.alert", "password-reset") */
-  type: z.string(),
-});
-export type ExternalNotificationPayload = z.infer<
-  typeof ExternalNotificationPayloadSchema
->;
-
-// External delivery result
-export const ExternalDeliveryResultSchema = z.object({
-  sent: z.number(),
-  failed: z.number(),
-  skipped: z.number(),
-});
-export type ExternalDeliveryResult = z.infer<
-  typeof ExternalDeliveryResultSchema
->;
-
-// Transactional message result
-export const TransactionalResultSchema = z.object({
-  success: z.boolean(),
-  externalId: z.string().optional(),
-  error: z.string().optional(),
-});
-export type TransactionalResult = z.infer<typeof TransactionalResultSchema>;
 
 // --- Delivery attempt schemas ---
 
@@ -319,7 +213,11 @@ export type DeliveryAttempt = z.infer<typeof DeliveryAttemptSchema>;
  * for admin "recent failures" dashboards.
  */
 export const ListDeliveryAttemptsInputSchema = CanonicalPaginationInput.extend({
-  notificationId: z.string().uuid().optional(),
+  notificationId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe("Only attempts for this notification."),
 });
 export type ListDeliveryAttemptsInput = z.infer<
   typeof ListDeliveryAttemptsInputSchema

@@ -17,14 +17,9 @@ import {
 } from "./schemas";
 
 /**
- * Integration RPC contract — scoped to connection management.
- *
- * The legacy subscription + delivery-log + event-listing endpoints
- * moved to the Automation Platform; existing subscriptions are
- * auto-migrated on boot (see `@checkstack/automation-backend`'s
- * migration module). All remaining endpoints relate to the connection
- * store, which the Automation editor uses to pick a connection for
- * provider-bound actions.
+ * Integration RPC contract, scoped to connection management. The
+ * connection store is what the Automation editor uses to pick a connection
+ * for provider-bound actions.
  */
 export const integrationContract = {
   // ==========================================================================
@@ -56,8 +51,14 @@ export const integrationContract = {
   })
     .input(
       z.object({
-        providerId: z.string(),
-        config: z.record(z.string(), z.unknown()),
+        providerId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Qualified provider id from the provider list."),
+        config: z
+          .record(z.string(), z.unknown())
+          .describe("Connection config to try, without saving it."),
       })
     )
     .output(TestConnectionResultSchema),
@@ -77,7 +78,15 @@ export const integrationContract = {
     userType: "authenticated",
     access: [integrationAccess.manage],
   })
-    .input(z.object({ providerId: z.string() }))
+    .input(
+      z.object({
+        providerId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Qualified provider id from the provider list."),
+      }),
+    )
     .output(z.array(ProviderConnectionRedactedSchema)),
 
   /**
@@ -98,7 +107,15 @@ export const integrationContract = {
     userType: "authenticated",
     access: [integrationAccess.read],
   })
-    .input(z.object({ providerId: z.string() }))
+    .input(
+      z.object({
+        providerId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Qualified provider id from the provider list."),
+      }),
+    )
     .output(z.array(ConnectionSummarySchema)),
 
   /** Get a single connection (redacted) */
@@ -112,7 +129,11 @@ export const integrationContract = {
     userType: "authenticated",
     access: [integrationAccess.manage],
   })
-    .input(z.object({ connectionId: z.string() }))
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the connection."),
+      }),
+    )
     .output(ProviderConnectionRedactedSchema),
 
   /** Create a new provider connection */
@@ -156,7 +177,11 @@ export const integrationContract = {
     access: [integrationAccess.manage],
   })
     .route({ method: "DELETE" })
-    .input(z.object({ connectionId: z.string() }))
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the connection."),
+      }),
+    )
     .output(z.object({ success: z.boolean() })),
 
   /** Test a saved connection */
@@ -170,7 +195,11 @@ export const integrationContract = {
     userType: "authenticated",
     access: [integrationAccess.manage],
   })
-    .input(z.object({ connectionId: z.string() }))
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the connection."),
+      }),
+    )
     .output(TestConnectionResultSchema),
 
   /** Get dynamic options for cascading dropdowns (admin connection editor). */

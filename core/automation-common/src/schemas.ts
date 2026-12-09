@@ -932,17 +932,31 @@ export type AutomationArtifact = z.infer<typeof AutomationArtifactSchema>;
 // ─── API inputs ──────────────────────────────────────────────────────────
 
 export const CreateAutomationInputSchema = z.object({
-  name: z.string().min(1).max(200),
-  description: z.string().optional(),
-  group: AutomationGroupSchema.optional(),
-  status: AutomationStatusSchema.default("enabled"),
-  definition: AutomationDefinitionSchema,
+  name: z.string().min(1).max(200).describe("Name of the automation."),
+  description: z
+    .string()
+    .max(5000)
+    .optional()
+    .describe("What the automation does and why."),
+  group: AutomationGroupSchema.optional().describe(
+    "Group name used to organize automations. Omit for Ungrouped.",
+  ),
+  status: AutomationStatusSchema.default("enabled").describe(
+    "Whether the automation fires on its triggers.",
+  ),
+  definition: AutomationDefinitionSchema.describe(
+    "Triggers, conditions and actions of the automation.",
+  ),
   /**
    * Required: the application (service account) the automation runs as. The
    * caller must be authorized to bind it (its access rules must be a subset of
    * the caller's). See `isApplicationBindable`.
    */
-  runAs: z.string().min(1, "A service account is required"),
+  runAs: z
+    .string()
+    .min(1, "A service account is required")
+    .max(200)
+    .describe("Id of the application (service account) the automation runs as."),
   /**
    * Optional owning-team id. When present, `autoAuthMiddleware` resolves the
    * team and writes the owning-team grant for the created automation (via
@@ -950,34 +964,50 @@ export const CreateAutomationInputSchema = z.object({
    * automation row — it is consumed exclusively by the middleware. The handler
    * destructures it out before passing the remainder to the store.
    */
-  teamId: z.string().optional(),
+  teamId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Id of the team that owns the automation."),
 });
 
 export type CreateAutomationInput = z.infer<typeof CreateAutomationInputSchema>;
 
 export const UpdateAutomationInputSchema = z.object({
-  id: z.string(),
-  name: z.string().min(1).max(200).optional(),
-  description: z.string().optional(),
+  id: z.string().min(1).max(200).describe("Id of the automation to update."),
+  name: z.string().min(1).max(200).optional().describe("New name."),
+  description: z.string().max(5000).optional().describe("New description."),
   /**
    * `null` clears the group (back to Ungrouped); `undefined` leaves it
    * unchanged; a string sets it. Modelled with `.nullish()` so the set-builder
    * can distinguish "clear" from "no change".
    */
-  group: AutomationGroupSchema.nullish(),
-  status: AutomationStatusSchema.optional(),
-  definition: AutomationDefinitionSchema.optional(),
+  group: AutomationGroupSchema.nullish().describe(
+    "New group name; null moves the automation to Ungrouped.",
+  ),
+  status: AutomationStatusSchema.optional().describe("Enable or disable it."),
+  definition: AutomationDefinitionSchema.optional().describe(
+    "Replacement definition (the complete definition, not a patch).",
+  ),
   /**
    * Change the bound service account. `undefined` leaves it unchanged. When
    * provided, the caller must be authorized to bind it (subset check).
    */
-  runAs: z.string().min(1).optional(),
+  runAs: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Id of the application (service account) to run as from now on."),
 });
 
 export type UpdateAutomationInput = z.infer<typeof UpdateAutomationInputSchema>;
 
 export const ValidateDefinitionInputSchema = z.object({
-  definition: z.unknown(),
+  definition: z
+    .unknown()
+    .describe("The drafted automation definition to validate."),
 });
 
 export const ValidateDefinitionResultSchema = z.object({
@@ -993,14 +1023,31 @@ export const ValidateDefinitionResultSchema = z.object({
 export type ValidateDefinitionResult = z.infer<typeof ValidateDefinitionResultSchema>;
 
 export const ListRunsInputSchema = z.object({
-  automationId: z.string().optional(),
-  status: RunStatusSchema.optional(),
-  limit: z.number().int().min(1).max(200).default(50),
-  offset: z.number().int().min(0).default(0),
+  automationId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Only runs of this automation."),
+  status: RunStatusSchema.optional().describe("Only runs with this status."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(200)
+    .default(50)
+    .describe("Maximum number of runs to return."),
+  offset: z
+    .number()
+    .int()
+    .min(0)
+    .max(1_000_000)
+    .default(0)
+    .describe("Number of runs to skip."),
 });
 
 export const ListRunsForSystemInputSchema = z.object({
-  systemId: z.string(),
+  systemId: z.string().min(1).max(200).describe("Id of the system."),
   /** Maximum number of runs across all automations. */
   limit: z.number().int().min(1).max(200).default(50),
   /** Only runs started strictly before this (paging backwards). */
@@ -1033,9 +1080,21 @@ export const SystemAutomationRunsSchema = z.object({
 export type SystemAutomationRuns = z.infer<typeof SystemAutomationRunsSchema>;
 
 export const ManualRunInputSchema = z.object({
-  automationId: z.string(),
-  triggerId: z.string().optional(),
-  payload: z.record(z.string(), z.unknown()).default({}),
+  automationId: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe("Id of the automation to run."),
+  triggerId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Id of the trigger whose payload shape the run simulates."),
+  payload: z
+    .record(z.string(), z.unknown())
+    .default({})
+    .describe("Trigger payload handed to the run."),
 });
 
 // ─── Plugin-contributed trigger / action / artifact info (registry API) ──

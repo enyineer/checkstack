@@ -21,13 +21,14 @@ import {
 // Shared input fragments for the notify* procedures.
 const NotificationActionInput = z
   .object({
-    label: z.string(),
-    url: z.string(),
+    label: z.string().min(1).max(100).describe("Text of the action button."),
+    url: z.string().min(1).max(2000).describe("Link the action button opens."),
   })
   .optional();
 const NotificationCollapseKeyInput = z
   .string()
   .min(1)
+  .max(200)
   .optional()
   .describe(
     "Optional collapse key. Notifications with the same (userId, collapseKey) collapse into one card on the frontend. Convention: '<pluginId>.<entityKind>.<entityId>'.",
@@ -35,6 +36,7 @@ const NotificationCollapseKeyInput = z
 const NotificationSubjectsInput = z
   .array(NotificationSubjectSchema)
   .min(1)
+  .max(50)
   .describe(
     "Affected entities. Required so every dispatched notification can be cross-referenced with its subscription spec / resource. Renders as chips in-app and as native rich elements per strategy.",
   );
@@ -103,7 +105,7 @@ export const notificationContract = {
     operationType: "query",
     userType: "user",
     access: [],
-  }).output(z.object({ count: z.number() })),
+  }).output(z.object({ count: z.number().int().nonnegative() })),
 
   // Mark notification(s) as read
   markAsRead: proc({
@@ -118,7 +120,11 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        notificationId: z.string().uuid().optional(), // If not provided, mark all as read
+        notificationId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("Notification to mark as read. Omit to mark all as read."),
       })
     )
     .output(z.void()),
@@ -135,7 +141,11 @@ export const notificationContract = {
     access: [],
   })
     .route({ method: "DELETE" })
-    .input(z.object({ notificationId: z.string().uuid() }))
+    .input(
+      z.object({
+        notificationId: z.string().uuid().describe("Id of the notification to delete."),
+      }),
+    )
     .output(z.void()),
 
   // ==========================================================================
@@ -190,7 +200,15 @@ export const notificationContract = {
         "a subscriber who loses access stops receiving notifications.",
     },
   })
-    .input(z.object({ groupId: z.string() }))
+    .input(
+      z.object({
+        groupId: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("Id of the notification group, from notification.getGroups."),
+      }),
+    )
     .output(z.void()),
 
   // Unsubscribe from a notification group
@@ -204,7 +222,15 @@ export const notificationContract = {
     userType: "user",
     access: [],
   })
-    .input(z.object({ groupId: z.string() }))
+    .input(
+      z.object({
+        groupId: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("Id of the notification group, from notification.getGroups."),
+      }),
+    )
     .output(z.void()),
 
   /**
@@ -226,7 +252,14 @@ export const notificationContract = {
     access: [],
   })
     .route({ method: "POST" })
-    .input(z.object({ groupIds: z.array(z.string()) }))
+    .input(
+      z.object({
+        groupIds: z
+          .array(z.string().min(1).max(300))
+          .max(500)
+          .describe("Group ids to check."),
+      }),
+    )
     .output(z.record(z.string(), z.boolean())),
 
   // ==========================================================================
@@ -301,81 +334,8 @@ export const notificationContract = {
     .output(PaginatedResult(DeliveryAttemptSchema)),
 
   // ==========================================================================
-  // BACKEND-TO-BACKEND GROUP MANAGEMENT (userType: "service")
+  // BACKEND-TO-BACKEND TARGETS, RESOURCES AND SUBSCRIPTION SPECS (userType: "service")
   // ==========================================================================
-
-  // Create a notification group (for plugins to register their groups)
-  createGroup: proc({
-    operationType: "mutation",
-    userType: "service",
-    access: [],
-  })
-    .input(
-      z.object({
-        groupId: z
-          .string()
-          .describe(
-            "Unique group identifier, will be namespaced with ownerPlugin"
-          ),
-        name: z.string().describe("Display name for the group"),
-        description: z
-          .string()
-          .describe("Description of what notifications this group provides"),
-        ownerPlugin: z.string().describe("Plugin ID that owns this group"),
-      })
-    )
-    .output(z.object({ id: z.string() })),
-
-  // Delete a notification group
-  deleteGroup: proc({
-    operationType: "mutation",
-    userType: "service",
-    access: [],
-  })
-    .route({ method: "DELETE" })
-    .input(
-      z.object({
-        groupId: z.string().describe("Full namespaced group ID to delete"),
-        ownerPlugin: z
-          .string()
-          .describe("Plugin ID that owns this group (for validation)"),
-      })
-    )
-    .output(z.object({ success: z.boolean() })),
-
-  // Get subscribers for a specific notification group
-  getGroupSubscribers: proc({
-    operationType: "query",
-    userType: "service",
-    access: [],
-  })
-    .input(
-      z.object({
-        groupId: z
-          .string()
-          .describe("Full namespaced group ID (e.g., 'catalog.system.123')"),
-      })
-    )
-    .output(z.object({ userIds: z.array(z.string()) })),
-
-  /**
-   * Subscribe a batch of users to a group in one call. Used by plugins
-   * during bootstrap/migration when establishing default subscribers for
-   * a newly-introduced group (e.g. mirroring existing catalog system
-   * subscribers onto a derived anomaly group). Idempotent.
-   */
-  bulkSubscribe: proc({
-    operationType: "mutation",
-    userType: "service",
-    access: [],
-  })
-    .input(
-      z.object({
-        groupId: z.string().describe("Full namespaced group ID"),
-        userIds: z.array(z.string()),
-      })
-    )
-    .output(z.object({ subscribedCount: z.number() })),
 
   /**
    * Register (or update) a notification target type. Target owners call
@@ -506,7 +466,15 @@ export const notificationContract = {
         "ungoverned targets are unfiltered.",
     },
   })
-    .input(z.object({ targetTypeId: z.string() }))
+    .input(
+      z.object({
+        targetTypeId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Target type id, from notification.listNotificationTargets."),
+      }),
+    )
     .output(z.array(NotificationResourceSchema)),
 
   /**
@@ -563,7 +531,12 @@ export const notificationContract = {
     userType: "authenticated",
     access: [],
   })
-    .input(z.object({ targetTypeId: z.string(), resourceKey: z.string() }))
+    .input(
+      z.object({
+        targetTypeId: z.string().min(1).max(200).describe("Target type id."),
+        resourceKey: z.string().min(1).max(200).describe("Key of the resource."),
+      }),
+    )
     .output(SubscriptionInheritanceSchema),
 
   /**
@@ -591,17 +564,37 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        specId: z.string(),
-        resourceKeys: z.array(z.string()).min(1),
-        excludeUserIds: z.array(z.string()).optional(),
-        title: z.string(),
-        body: z.string().describe("Notification body (supports markdown)"),
-        importance: z.enum(["info", "warning", "critical"]).optional(),
+        specId: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("Subscription spec id, from notification.listSubscriptionSpecs."),
+        resourceKeys: z
+          .array(z.string().min(1).max(200))
+          .min(1)
+          .max(100)
+          .describe("Keys of the resources the notification is about."),
+        excludeUserIds: z
+          .array(z.string().min(1).max(200))
+          .max(1000)
+          .optional()
+          .describe("Users who must not receive the notification."),
+        title: z.string().min(1).max(300).describe("Notification title."),
+        body: z
+          .string()
+          .max(20_000)
+          .describe("Notification body (supports markdown)"),
+        importance: z
+          .enum(["info", "warning", "critical"])
+          .optional()
+          .describe("Severity of the message; defaults to 'info'."),
         action: NotificationActionInput,
         collapseKey: NotificationCollapseKeyInput,
         subjects: NotificationSubjectsInput,
         originEnvironmentId: z
           .string()
+          .min(1)
+          .max(200)
           .optional()
           .describe(
             "Catalog environment id this notification originated in, when the " +
@@ -639,7 +632,7 @@ export const notificationContract = {
       z.object({
         to: z.string().email().describe("Raw recipient email address"),
         subject: z.string().min(1).max(300),
-        body: z.string().describe("Email body (supports markdown)"),
+        body: z.string().max(100_000).describe("Email body (supports markdown)"),
         unsubscribeUrl: z
           .string()
           .url()
@@ -678,20 +671,18 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        userId: z.string().describe("User to notify"),
+        userId: z.string().min(1).max(200).describe("User to notify"),
         notification: z.object({
-          title: z.string(),
-          body: z.string().describe("Notification body (supports markdown)"),
+          title: z.string().min(1).max(300).describe("Notification title."),
+          body: z
+            .string()
+            .max(20_000)
+            .describe("Notification body (supports markdown)"),
           importance: z
             .enum(["info", "warning", "critical"])
             .optional()
             .describe("Severity of the message; defaults to 'info'"),
-          action: z
-            .object({
-              label: z.string(),
-              url: z.string(),
-            })
-            .optional(),
+          action: NotificationActionInput,
         }),
       })
     )
@@ -770,10 +761,20 @@ export const notificationContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        strategyId: z.string().describe("Qualified strategy ID"),
-        enabled: z.boolean(),
-        config: z.record(z.string(), z.unknown()).optional(),
-        layoutConfig: z.record(z.string(), z.unknown()).optional(),
+        strategyId: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("Qualified strategy id, from notification.getDeliveryStrategies."),
+        enabled: z.boolean().describe("Whether the strategy is active."),
+        config: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe("Strategy configuration, shaped by its config schema."),
+        layoutConfig: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe("Message layout configuration."),
       })
     )
     .output(z.void()),
@@ -830,9 +831,16 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        strategyId: z.string(),
-        enabled: z.boolean(),
-        userConfig: z.record(z.string(), z.unknown()).optional(),
+        strategyId: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("Delivery strategy id, from notification.getUserDeliveryChannels."),
+        enabled: z.boolean().describe("Whether the channel is active for the user."),
+        userConfig: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe("Per-user channel settings."),
       })
     )
     .output(z.void()),
@@ -849,8 +857,8 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        strategyId: z.string(),
-        returnUrl: z.string().optional(),
+        strategyId: z.string().min(1).max(300).describe("Delivery strategy id."),
+        returnUrl: z.string().max(2000).optional().describe("Where to return after linking."),
       })
     )
     .output(z.object({ authUrl: z.string() })),
@@ -866,7 +874,11 @@ export const notificationContract = {
     userType: "user",
     access: [],
   })
-    .input(z.object({ strategyId: z.string() }))
+    .input(
+      z.object({
+        strategyId: z.string().min(1).max(300).describe("Delivery strategy id."),
+      }),
+    )
     .output(z.void()),
 
   // Send a test notification to the current user via a specific strategy
@@ -880,7 +892,11 @@ export const notificationContract = {
     userType: "user",
     access: [],
   })
-    .input(z.object({ strategyId: z.string() }))
+    .input(
+      z.object({
+        strategyId: z.string().min(1).max(300).describe("Delivery strategy id."),
+      }),
+    )
     .output(
       z.object({
         success: z.boolean(),

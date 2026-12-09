@@ -63,14 +63,6 @@ export function createIntegrationRouter(deps: RouterDeps) {
         description: p.description,
         icon: p.icon,
         ownerPluginId: p.ownerPluginId,
-        // Legacy `supportedEvents` is no longer modelled on providers
-        // (the trigger registry owns event metadata now). Return empty
-        // so the wire schema stays stable.
-        supportedEvents: [],
-        // Legacy `configSchema` was the per-subscription config; that
-        // lives on action definitions now. Returning an empty object
-        // preserves the wire shape until the schema is bumped.
-        configSchema: {},
         hasConnectionSchema: !!p.connectionSchema,
         connectionSchema: p.connectionSchema
           ? providerRegistry.getProviderConnectionSchema(p.qualifiedId)
@@ -154,7 +146,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
     ),
 
     getConnection: os.getConnection.handler(async ({ input }) => {
-      const { connectionId } = input;
+      const { id: connectionId } = input;
       const connection = await connectionStore.getConnection(connectionId);
 
       if (!connection) {
@@ -224,7 +216,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
     }),
 
     updateConnection: os.updateConnection.handler(async ({ input }) => {
-      const { connectionId, updates } = input;
+      const { id: connectionId, updates } = input;
 
       try {
         const connection = await connectionStore.updateConnection({
@@ -251,7 +243,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
     }),
 
     deleteConnection: os.deleteConnection.handler(async ({ input }) => {
-      const { connectionId } = input;
+      const { id: connectionId } = input;
       const deleted = await connectionStore.deleteConnection(connectionId);
 
       if (!deleted) {
@@ -264,7 +256,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
     }),
 
     testConnection: os.testConnection.handler(async ({ input }) => {
-      const { connectionId } = input;
+      const { id: connectionId } = input;
 
       const connection = await connectionStore.getConnectionWithCredentials(
         connectionId,

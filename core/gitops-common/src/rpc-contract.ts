@@ -7,7 +7,6 @@ import {
   provenanceStatusSchema,
   deletionPolicySchema,
 } from "./provenance-types";
-import { secretNameSchema } from "./secret-field";
 import { z } from "zod";
 
 export const gitopsContract = {
@@ -228,90 +227,6 @@ export const gitopsContract = {
     .output(z.object({ success: z.boolean() })),
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // SECRET MANAGEMENT (DEPRECATED)
-  //
-  // These are proxies onto the central Secrets platform (one store). They are
-  // deprecated and will be removed in the next minor release: use the
-  // `secrets.*` procedures (`listSecrets`, `createSecret`, `setSecret`,
-  // `deleteSecret`, `getSecretUsage`), which add team ownership, rotation
-  // policy and delete-while-in-use protection. Role grants of
-  // `gitops.secret.*` were copied to `secrets.secret.*` by an auth migration.
-  // Excluded from AI so agents use the one secrets surface.
-  // ═══════════════════════════════════════════════════════════════════════════
-
-  /** List secret names (never values). */
-  listSecrets: proc({
-    ai: {
-      exclude:
-        "Deprecated GitOps proxy of the Secrets platform; agents use secrets.listSecrets instead.",
-    },
-    operationType: "query",
-    userType: "authenticated",
-    access: [gitopsAccess.secret.read],
-  }).output(
-    z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        description: z.string().nullable(),
-        createdAt: z.date(),
-        updatedAt: z.date(),
-      }),
-    ),
-  ),
-
-  /** Create a new secret. */
-  createSecret: proc({
-    ai: {
-      exclude:
-        "Deprecated GitOps proxy of the Secrets platform; agents use secrets.createSecret instead.",
-    },
-    operationType: "mutation",
-    userType: "authenticated",
-    access: [gitopsAccess.secret.manage],
-  })
-    .input(
-      z.object({
-        name: secretNameSchema,
-        value: z.string().min(1),
-        description: z.string().optional(),
-      }),
-    )
-    .output(z.object({ id: z.string(), name: z.string() })),
-
-  /** Rotate (update) a secret's value. */
-  rotateSecret: proc({
-    ai: {
-      exclude:
-        "Deprecated GitOps proxy of the Secrets platform; agents use secrets.setSecret instead.",
-    },
-    operationType: "mutation",
-    userType: "authenticated",
-    access: [gitopsAccess.secret.manage],
-  })
-    .input(
-      z.object({
-        id: z.string(),
-        value: z.string().min(1),
-      }),
-    )
-    .output(z.object({ success: z.boolean() })),
-
-  /** Delete a secret. */
-  deleteSecret: proc({
-    ai: {
-      exclude:
-        "Deprecated GitOps proxy of the Secrets platform; agents use secrets.deleteSecret instead.",
-    },
-    operationType: "mutation",
-    userType: "authenticated",
-    access: [gitopsAccess.secret.manage],
-  })
-    .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
-    .output(z.object({ success: z.boolean() })),
-
-  // ═══════════════════════════════════════════════════════════════════════════
   // SERVICE INTERFACE (backend-to-backend)
   // ═══════════════════════════════════════════════════════════════════════════
 
@@ -323,28 +238,6 @@ export const gitopsContract = {
   })
     .input(z.object({ name: z.string() }))
     .output(z.object({ value: z.string() })),
-
-  /** Look up which entities reference a given secret. */
-  getSecretUsage: proc({
-    ai: {
-      exclude:
-        "Deprecated GitOps proxy of the Secrets platform; agents use secrets.getSecretUsage instead.",
-    },
-    operationType: "query",
-    userType: "authenticated",
-    access: [gitopsAccess.secret.read],
-  })
-    .input(z.object({ secretName: z.string() }))
-    .output(
-      z.array(
-        z.object({
-          kind: z.string(),
-          entityName: z.string(),
-          repository: z.string(),
-          filePath: z.string(),
-        }),
-      ),
-    ),
 
   // ═══════════════════════════════════════════════════════════════════════════
   // KIND REGISTRY (browsing)
