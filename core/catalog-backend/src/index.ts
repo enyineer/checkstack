@@ -3,7 +3,7 @@ import {
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import { coreServices } from "@checkstack/backend-api";
-import { and, asc, inArray, ilike, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ilike, sql } from "drizzle-orm";
 import {
   aiGuidanceExtensionPoint,
   aiToolExtensionPoint,
@@ -55,7 +55,12 @@ import {
   targetToRegistration,
 } from "@checkstack/notification-common";
 import { AuthApi } from "@checkstack/auth-common";
-import { triageScopeExtensionPoint } from "@checkstack/triage-backend";
+import {
+  createSystemAccessResolver,
+  triageScopeExtensionPoint,
+  triageTasksExtensionPoint,
+} from "@checkstack/triage-backend";
+import { createOnCallTaskSource } from "./triage-on-call";
 import {
   createTeamsTriageScope,
   createTriageSystemDirectory,
@@ -628,6 +633,29 @@ export default createBackendPlugin({
                   .from(schema.systems);
                 return rows.map((r) => r.id);
               },
+            },
+          }),
+          pluginMetadata,
+        );
+
+        // "My tasks" on Home: the systems whose on-call contact is the user.
+        env.getExtensionPoint(triageTasksExtensionPoint).contribute(
+          createOnCallTaskSource({
+            resolver: createSystemAccessResolver(rpcClient),
+            reader: {
+              listUserContacts: ({ userId }) =>
+                typedDb
+                  .select({
+                    systemId: schema.systemContacts.systemId,
+                    systemName: schema.systems.name,
+                    label: schema.systemContacts.label,
+                  })
+                  .from(schema.systemContacts)
+                  .innerJoin(
+                    schema.systems,
+                    eq(schema.systems.id, schema.systemContacts.systemId),
+                  )
+                  .where(eq(schema.systemContacts.userId, userId)),
             },
           }),
           pluginMetadata,

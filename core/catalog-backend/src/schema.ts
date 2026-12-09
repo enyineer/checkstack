@@ -63,6 +63,8 @@ export const systemContacts = pgTable(
       t.systemId,
       t.email,
     ),
+    // Home's "on call" task reads one user's contacts across systems.
+    userIdx: index("system_contacts_user_idx").on(t.userId),
   }),
 );
 

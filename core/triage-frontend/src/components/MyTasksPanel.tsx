@@ -1,8 +1,12 @@
 import React from "react";
 import { Link } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { TriageApi, type TriageTask } from "@checkstack/triage-common";
-import { taskKindText } from "../logic/group.logic";
+import {
+  TriageApi,
+  type TriageScope,
+  type TriageTask,
+} from "@checkstack/triage-common";
+import { orderTasks, taskKindText } from "../logic/group.logic";
 
 /** At most this many tasks show; the rest are counted. */
 const MAX_TASKS = 6;
@@ -23,14 +27,22 @@ const TASK_CELL_CLASSES =
   "flex min-w-0 flex-col bg-card px-3.5 py-2.5 text-foreground";
 
 /**
- * "Your tasks" (PLAN.md M10, lean): maintenance starting soon, incidents
- * waiting for an update and failed automation runs. Renders nothing when
- * there is nothing to do, so it never competes with the issues.
+ * The top strip of Home ("Your tasks", PLAN.md M10): your follow-ups (systems
+ * you acknowledged or snoozed), upcoming maintenance, your on-call systems,
+ * incidents waiting for an update and failed automation runs, in the Home
+ * scope. Renders nothing when there is nothing to do, so it never competes
+ * with the issues.
  */
-export const MyTasksPanel: React.FC<{ now: Date }> = ({ now }) => {
+export const MyTasksPanel: React.FC<{ now: Date; scope?: TriageScope }> = ({
+  now,
+  scope,
+}) => {
   const client = usePluginClient(TriageApi);
-  const { data } = client.getMyTasks.useQuery({}, { staleTime: 60_000 });
-  const tasks = data?.tasks ?? [];
+  const { data } = client.getMyTasks.useQuery(
+    { scope },
+    { staleTime: 60_000, placeholderData: (previous) => previous },
+  );
+  const tasks = orderTasks({ tasks: data?.tasks ?? [] });
   if (tasks.length === 0) return null;
   const shown = tasks.slice(0, MAX_TASKS);
   const hidden = tasks.length - shown.length;
