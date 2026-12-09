@@ -139,7 +139,6 @@
 "@checkstack/script-packages-store-postgres": major
 "@checkstack/script-packages-store-s3": major
 "@checkstack/scripts": major
-"@checkstack/sdk": major
 "@checkstack/secrets-backend": major
 "@checkstack/secrets-backend-local": major
 "@checkstack/secrets-backend-vault": major
