@@ -170,7 +170,7 @@ const inlineScriptResultSchema = healthResultSchema({
   }).optional(),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -182,7 +182,7 @@ const inlineScriptResultSchema = healthResultSchema({
   }),
   timedOut: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "Timed Out",
+    "x-chart-label": "Timed out",
     "x-chart-true-label": "timed out",
     "x-chart-false-label": "completed in time",
     // Always implies `success: false`; alerting here as well double-fires
@@ -199,7 +199,7 @@ export type InlineScriptResult = z.infer<typeof inlineScriptResultSchema>;
 const inlineScriptAggregatedFields = {
   avgExecutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -211,7 +211,7 @@ const inlineScriptAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -302,7 +302,7 @@ export class InlineScriptCollector implements CollectorStrategy<
   InlineScriptAggregatedResult
 > {
   id = "inline-script";
-  displayName = "Inline Script";
+  displayName = "Inline script";
   description = "Execute TypeScript/JavaScript code for health checking";
 
   supportedPlugins = [pluginMetadata];

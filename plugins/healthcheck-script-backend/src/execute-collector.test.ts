@@ -459,7 +459,7 @@ describe("ExecuteCollector", () => {
       const collector = new ExecuteCollector();
 
       expect(collector.id).toBe("execute");
-      expect(collector.displayName).toBe("Shell Script");
+      expect(collector.displayName).toBe("Shell script");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

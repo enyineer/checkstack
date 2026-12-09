@@ -200,7 +200,7 @@ describe("QueryCollector", () => {
       const collector = new QueryCollector();
 
       expect(collector.id).toBe("query");
-      expect(collector.displayName).toBe("SQL Query");
+      expect(collector.displayName).toBe("SQL query");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

@@ -57,7 +57,7 @@ const renderedRequiredSchema = z.string().trim().min(1);
 const jobStatusResultSchema = z.object({
   jobName: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Job Name",
+    "x-chart-label": "Job name",
     "x-anomaly-enabled": false,
   }),
   buildable: healthResultBoolean({
@@ -76,13 +76,13 @@ const jobStatusResultSchema = z.object({
   }).optional(),
   lastBuildResult: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Last Build Result",
+    "x-chart-label": "Last build result",
     "x-anomaly-enabled": false,
     "x-chart-priority": 10,
   }).optional(),
   lastBuildDurationMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Build Duration",
+    "x-chart-label": "Build duration",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -94,12 +94,12 @@ const jobStatusResultSchema = z.object({
   }).optional(),
   lastBuildTimestamp: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Last Build Time",
+    "x-chart-label": "Last build time",
     "x-anomaly-enabled": false,
   }).optional(),
   timeSinceLastBuildMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Time Since Last Build",
+    "x-chart-label": "Time since last build",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": false,
   }).optional(),
@@ -109,14 +109,14 @@ const jobStatusResultSchema = z.object({
   // the dedicated queue-info collector.
   inQueue: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "In Queue",
+    "x-chart-label": "In queue",
     "x-chart-true-label": "queued",
     "x-chart-false-label": "not queued",
     "x-anomaly-enabled": false,
   }),
   color: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Status Color",
+    "x-chart-label": "Status color",
     "x-anomaly-enabled": false,
   }),
 });
@@ -127,7 +127,7 @@ export type JobStatusResult = z.infer<typeof jobStatusResultSchema>;
 const jobStatusAggregatedFields = {
   avgBuildDurationMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Build Duration",
+    "x-chart-label": "Avg build duration",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -139,7 +139,7 @@ const jobStatusAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -150,7 +150,7 @@ const jobStatusAggregatedFields = {
   }),
   buildableRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Enabled Rate",
+    "x-chart-label": "Enabled rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -181,7 +181,7 @@ export class JobStatusCollector implements CollectorStrategy<
   JobStatusAggregatedResult
 > {
   id = "job-status";
-  displayName = "Job Status";
+  displayName = "Job status";
   description = "Monitor Jenkins job status and last build information";
 
   supportedPlugins = [pluginMetadata];

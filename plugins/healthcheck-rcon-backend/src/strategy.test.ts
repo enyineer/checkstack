@@ -193,7 +193,7 @@ describe("RconHealthCheckStrategy", () => {
       const strategy = new RconHealthCheckStrategy();
 
       expect(strategy.id).toBe("rcon");
-      expect(strategy.displayName).toBe("RCON Health Check");
+      expect(strategy.displayName).toBe("RCON health check");
     });
   });
 });

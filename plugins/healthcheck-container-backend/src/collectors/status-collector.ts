@@ -65,12 +65,12 @@ const statusResultSchema = healthResultSchema({
   }).optional(),
   exitCode: healthResultNumber({
     "x-chart-type": "status",
-    "x-chart-label": "Exit Code",
+    "x-chart-label": "Exit code",
     "x-anomaly-enabled": false,
   }).optional(),
   restartCount: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Restart Count",
+    "x-chart-label": "Restart count",
     // Cumulative and monotonic; charting a trend is useful, anomaly detection
     // on a monotonic counter is not meaningful.
     "x-anomaly-enabled": false,
@@ -78,7 +78,7 @@ const statusResultSchema = healthResultSchema({
   }).optional(),
   oomKilled: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "OOM Killed",
+    "x-chart-label": "OOM killed",
     "x-chart-true-label": "oom-killed",
     "x-chart-false-label": "ok",
     "x-anomaly-enabled": false,
@@ -90,7 +90,7 @@ export type ContainerStatusResult = z.infer<typeof statusResultSchema>;
 const statusAggregatedFields = {
   runningRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Running Rate",
+    "x-chart-label": "Running rate",
     "x-chart-unit": "%",
     // Legitimately dips during deploys/restarts; keep chartable, let assertions
     // own health so a rolling restart does not fire an anomaly alert.
@@ -98,7 +98,7 @@ const statusAggregatedFields = {
   }),
   avgRestartCount: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Restart Count",
+    "x-chart-label": "Avg restart count",
     "x-anomaly-enabled": false,
     "x-chart-good-direction": "down",
   }),
@@ -122,7 +122,7 @@ export class ContainerStatusCollector
     >
 {
   id = "container-status";
-  displayName = "Container Status";
+  displayName = "Container status";
   description =
     "State, health, exit code and restart count of the container (all assertable)";
 

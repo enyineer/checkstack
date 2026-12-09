@@ -64,13 +64,13 @@ const renderedRequiredSchema = z.string().trim().min(1);
 const lookupResultSchema = healthResultSchema({
   values: healthResultArray({
     "x-chart-type": "text",
-    "x-chart-label": "Resolved Values",
+    "x-chart-label": "Resolved values",
     "x-chart-priority": 50,
     "x-anomaly-enabled": false,
   }),
   recordCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Record Count",
+    "x-chart-label": "Record count",
     "x-chart-priority": 90,
     // Off by default: the number of records a name returns legitimately
     // varies run to run (round-robin A sets, CDN rotation, MX/NS changes),
@@ -81,7 +81,7 @@ const lookupResultSchema = healthResultSchema({
   }),
   resolutionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Resolution Time",
+    "x-chart-label": "Resolution time",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     // Latency is a stable, baseline-able signal. Err wider and debounce so a
@@ -102,7 +102,7 @@ export type LookupResult = z.infer<typeof lookupResultSchema>;
 const lookupAggregatedFields = {
   avgResolutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Resolution Time",
+    "x-chart-label": "Avg resolution time",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     // Bucket-averaged latency. Wider band plus debounce keeps a single slow
@@ -116,7 +116,7 @@ const lookupAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-chart-priority": 20,
     // Availability percent: the primary real-problem signal. Debounce one
@@ -149,7 +149,7 @@ export class LookupCollector implements CollectorStrategy<
   LookupAggregatedResult
 > {
   id = "lookup";
-  displayName = "DNS Lookup";
+  displayName = "DNS lookup";
   description = "Resolve DNS records and check the results";
 
   supportedPlugins = [pluginMetadata];

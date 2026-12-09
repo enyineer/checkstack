@@ -7,7 +7,7 @@
  * Parses a raw anomaly field path like
  *   `collectors.healthcheck-http.request.responseTimeMs`
  * into structured display info:
- *   { label: "Response Time", source: "HTTP Request", strategy: "healthcheck-http" }
+ *   { label: "Response time", source: "HTTP request", strategy: "healthcheck-http" }
  */
 export function parseFieldPath(fieldPath: string): {
   label: string;
@@ -50,21 +50,17 @@ function humanizeFieldName(name: string): string {
   // snake_case → spaces
   const words = spaced.replaceAll("_", " ");
 
-  // Capitalize
-  return words
-    .split(" ")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
+  // Sentence case: only the first letter is capitalised.
+  const lower = words.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
 function humanizeCollectorSource(strategyId: string, collectorId: string): string {
   const cleanStrategy = strategyId.replace(/^healthcheck-/, "").toUpperCase();
 
   if (collectorId) {
-    const cleanCollector = collectorId
-      .split("-")
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(" ");
+    const spaced = collectorId.split("-").join(" ");
+    const cleanCollector = spaced.charAt(0).toUpperCase() + spaced.slice(1);
     return `${cleanStrategy} · ${cleanCollector}`;
   }
 

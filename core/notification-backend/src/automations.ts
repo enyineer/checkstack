@@ -49,7 +49,7 @@ export const notificationDeliveredTrigger: TriggerDefinition<
   z.infer<typeof deliveredPayloadSchema>
 > = {
   id: "delivered",
-  displayName: "Notification Delivered",
+  displayName: "Notification delivered",
   description: "Fires when an external delivery attempt succeeded",
   category: "Notifications",
   icon: "BellRing",
@@ -62,7 +62,7 @@ export const notificationFailedTrigger: TriggerDefinition<
   z.infer<typeof failedPayloadSchema>
 > = {
   id: "failed",
-  displayName: "Notification Failed",
+  displayName: "Notification failed",
   description: "Fires when an external delivery attempt failed",
   category: "Notifications",
   icon: "BellOff",
@@ -128,7 +128,7 @@ export type NotificationSendArtifact = z.infer<
 
 export const notificationSendArtifactType = {
   id: "send_result",
-  displayName: "Notification Send Result",
+  displayName: "Notification send result",
   description:
     "Per-strategy outcome from a `notification.send` automation action",
   schema: notificationSendArtifactSchema,
@@ -147,7 +147,7 @@ export const notificationSendAction: ActionDefinition<
   NotificationSendArtifact
 > = {
   id: "send",
-  displayName: "Send Notification",
+  displayName: "Send notification",
   description:
     "Send a transactional notification to a specific user via all enabled strategies",
   category: "Notifications",

@@ -29,7 +29,7 @@ export const anomalySystemSubscription = defineSubscription({
   localId: "system",
   target: catalogSystemTarget,
   display: {
-    title: "Anomaly Detection",
+    title: "Anomaly detection",
     description:
       "Spike and drift alerts for this system's metrics. Fields can be muted individually once subscribed.",
     iconName: "Activity",
@@ -43,7 +43,7 @@ export const anomalyGroupSubscription = defineSubscription({
   localId: "group",
   target: catalogGroupTarget,
   display: {
-    title: "Anomaly Detection",
+    title: "Anomaly detection",
     description: "Spike and drift alerts for every system in this group.",
     iconName: "Activity",
   },

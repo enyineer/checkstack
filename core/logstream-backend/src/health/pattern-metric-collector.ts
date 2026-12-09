@@ -190,7 +190,7 @@ export class PatternMetricCollector
     >
 {
   id = PATTERN_METRIC_COLLECTOR_ID;
-  displayName = "Pattern Metric";
+  displayName = "Pattern metric";
   description =
     "Aggregate one log pattern's numeric `<*>` value over a window (assertable)";
 

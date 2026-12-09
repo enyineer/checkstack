@@ -106,7 +106,7 @@ export class MinecraftServerCollector implements CollectorStrategy<
   MinecraftServerAggregatedResult
 > {
   id = "minecraft-server";
-  displayName = "Minecraft Server";
+  displayName = "Minecraft server";
   description =
     "Get server info from Minecraft server, optionally including TPS for Paper/Spigot";
 

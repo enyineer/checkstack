@@ -188,7 +188,7 @@ export type ExecuteConfig = z.infer<typeof executeConfigSchemaV2>;
 const executeResultSchema = healthResultSchema({
   exitCode: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Exit Code",
+    "x-chart-label": "Exit code",
     // Exit codes are arbitrary integers (0, 1, 2, 127, -1, ...) with no
     // stable distribution; the pass/fail signal they carry is already
     // covered by `success`. Charting it stays useful; alerting on it just
@@ -199,17 +199,17 @@ const executeResultSchema = healthResultSchema({
   }),
   stdout: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Standard Output",
+    "x-chart-label": "Standard output",
     "x-anomaly-enabled": false,
   }),
   stderr: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Standard Error",
+    "x-chart-label": "Standard error",
     "x-anomaly-enabled": false,
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -233,7 +233,7 @@ const executeResultSchema = healthResultSchema({
   }),
   timedOut: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "Timed Out",
+    "x-chart-label": "Timed out",
     "x-chart-true-label": "timed out",
     "x-chart-false-label": "completed in time",
     // A timeout always implies `success: false`, so alerting here on top of
@@ -251,7 +251,7 @@ export type ExecuteResult = z.infer<typeof executeResultSchema>;
 const executeAggregatedFields = {
   avgExecutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -263,7 +263,7 @@ const executeAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -310,7 +310,7 @@ export class ExecuteCollector implements CollectorStrategy<
   ExecuteAggregatedResult
 > {
   id = "execute";
-  displayName = "Shell Script";
+  displayName = "Shell script";
   description =
     "Run a shell script and expose its exit code as an assertable metric";
 

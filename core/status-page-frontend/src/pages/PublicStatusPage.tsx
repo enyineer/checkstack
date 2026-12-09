@@ -11,6 +11,8 @@ import {
   formatRelativeTime,
   useDocumentStatusIcon,
   usePerformance,
+  StatusGlyph,
+  statusKindStyles,
 } from "@checkstack/ui";
 import { FileQuestion, Inbox, Mail, CheckCircle2 } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -28,7 +30,6 @@ import {
 import {
   BlockRenderer,
   useStatusWidgetRenderers,
-  STATUS,
   StatusDetailLinkContext,
   StatusMentionContext,
   type BuildDetailHref,
@@ -64,32 +65,18 @@ function PublicStatusFavicon({ status }: { status: OverallStatus }) {
 const OverallStatusBanner: React.FC<{ summary: OverallStatusSummary }> = ({
   summary,
 }) => {
-  const meta = STATUS[summary.status];
+  const kind = publicStatusToKind({ status: summary.status });
   return (
     <div
       role="status"
-      className="relative mb-8 overflow-hidden rounded-lg border border-border/70 bg-card"
+      className="mb-8 flex items-center gap-4 rounded-lg border border-border bg-surface px-5 py-4 sm:px-6 sm:py-5"
     >
-      {/* Status hue as a left accent stripe + a faint full-bleed wash so the
-          hue still dominates the page's one hero moment. */}
+      <StatusGlyph status={kind} size={16} />
       <span
-        aria-hidden
-        className={`absolute inset-y-0 left-0 w-1.5 ${meta.solid}`}
-      />
-      <span
-        aria-hidden
-        className={`pointer-events-none absolute inset-0 ${meta.solid} opacity-[0.06]`}
-      />
-      <div className="relative flex items-center gap-4 px-5 py-4 pl-6 sm:px-6 sm:py-5 sm:pl-7">
-        <span
-          className={`flex size-11 shrink-0 items-center justify-center rounded-sm ${meta.soft}`}
-        >
-          <meta.Icon className="size-6" />
-        </span>
-        <span className="min-w-0 text-xl font-semibold leading-tight sm:text-2xl">
-          {summary.label}
-        </span>
-      </div>
+        className={`min-w-0 text-xl font-semibold leading-tight sm:text-2xl ${statusKindStyles[kind].text}`}
+      >
+        {summary.label}
+      </span>
     </div>
   );
 };

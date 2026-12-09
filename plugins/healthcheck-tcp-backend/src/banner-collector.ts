@@ -46,7 +46,7 @@ const bannerResultSchema = healthResultSchema({
   }).optional(),
   hasBanner: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "Has Banner",
+    "x-chart-label": "Has banner",
     "x-chart-true-label": "present",
     "x-chart-false-label": "absent",
     // Whether a server emits a banner is protocol/configuration dependent and
@@ -58,7 +58,7 @@ const bannerResultSchema = healthResultSchema({
   }),
   readTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Read Time",
+    "x-chart-label": "Read time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -76,7 +76,7 @@ export type BannerResult = z.infer<typeof bannerResultSchema>;
 const bannerAggregatedFields = {
   avgReadTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Read Time",
+    "x-chart-label": "Avg read time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -90,7 +90,7 @@ const bannerAggregatedFields = {
   }),
   bannerRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Banner Rate",
+    "x-chart-label": "Banner rate",
     "x-chart-unit": "%",
     // Banner presence is protocol/configuration dependent and varies legitimately
     // run-to-run; its rate is not a real health signal and would alert on benign
@@ -119,7 +119,7 @@ export class BannerCollector implements CollectorStrategy<
   BannerAggregatedResult
 > {
   id = "banner";
-  displayName = "TCP Banner";
+  displayName = "TCP banner";
   description = "Read the initial banner/greeting from the server";
 
   supportedPlugins = [pluginMetadata];

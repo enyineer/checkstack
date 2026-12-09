@@ -86,7 +86,7 @@ export const maintenanceCreatedTrigger: TriggerDefinition<
   z.infer<typeof maintenanceCreatedPayloadSchema>
 > = {
   id: "created",
-  displayName: "Maintenance Created",
+  displayName: "Maintenance created",
   description: "Fires when a new maintenance window is scheduled",
   category: "Maintenance",
   icon: "Wrench",
@@ -101,7 +101,7 @@ export const maintenanceUpdatedTrigger: TriggerDefinition<
   z.infer<typeof maintenanceUpdatedPayloadSchema>
 > = {
   id: "updated",
-  displayName: "Maintenance Updated",
+  displayName: "Maintenance updated",
   description:
     "Fires when a maintenance window's status, schedule, or affected systems change",
   category: "Maintenance",
@@ -247,7 +247,7 @@ export type MaintenanceArtifact = z.infer<typeof maintenanceArtifactSchema>;
 
 export const maintenanceArtifactType = {
   id: "window",
-  displayName: "Maintenance Window",
+  displayName: "Maintenance window",
   description: "Maintenance row touched (created/updated/closed) by an automation",
   schema: maintenanceArtifactSchema,
 } as const;
@@ -313,7 +313,7 @@ export function createMaintenanceActions(
     MaintenanceArtifact
   > = {
     id: "create",
-    displayName: "Schedule Maintenance",
+    displayName: "Schedule maintenance",
     description: "Schedule a new maintenance window",
     category: "Maintenance",
     icon: "Wrench",
@@ -365,7 +365,7 @@ export function createMaintenanceActions(
     MaintenanceArtifact
   > = {
     id: "update",
-    displayName: "Update Maintenance",
+    displayName: "Update maintenance",
     description: "Update an existing maintenance window's metadata or schedule",
     category: "Maintenance",
     icon: "Wrench",
@@ -424,7 +424,7 @@ export function createMaintenanceActions(
     MaintenanceArtifact
   > = {
     id: "add_update",
-    displayName: "Add Maintenance Update",
+    displayName: "Add maintenance update",
     description: "Append a status-update note to a maintenance window",
     category: "Maintenance",
     icon: "MessageSquarePlus",
@@ -485,7 +485,7 @@ export function createMaintenanceActions(
     MaintenanceArtifact
   > = {
     id: "set_system",
-    displayName: "Set System Maintenance",
+    displayName: "Set system maintenance",
     description:
       "Schedule a maintenance window covering a single system, starting now and lasting `durationMinutes` minutes.",
     category: "Maintenance",
@@ -546,7 +546,7 @@ export function createMaintenanceActions(
     ClearSystemArtifact
   > = {
     id: "clear_system",
-    displayName: "Clear System Maintenance",
+    displayName: "Clear system maintenance",
     description:
       "Close every active or scheduled maintenance window that covers this system.",
     category: "Maintenance",

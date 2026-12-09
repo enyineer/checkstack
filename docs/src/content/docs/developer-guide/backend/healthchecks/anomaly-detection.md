@@ -1,5 +1,5 @@
 ---
-title: "Anomaly Detection"
+title: "Anomaly detection"
 description: "Checkstack ships an adaptive, baseline-learning anomaly detector that operates on every health check result. Plugin authors do not run any detection code themselves - they only declare intent on th…"
 ---
 
@@ -83,14 +83,14 @@ import {
 const result = healthResultSchema({
   responseTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Response Time",
+    "x-chart-label": "Response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
   }),
   successRate: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
   }),
@@ -196,7 +196,7 @@ un-baselineable classes:
 ```typescript
 responseTimeMs: healthResultNumber({
   "x-chart-type": "line",
-  "x-chart-label": "Response Time",
+  "x-chart-label": "Response time",
   "x-chart-unit": "ms",
   "x-anomaly-enabled": true,
   "x-anomaly-direction": "lower-is-better",
@@ -211,12 +211,12 @@ Drift on the same field detects creep - e.g., baseline mean walking from 200ms �
 
 The floor pair `min-absolute-delta: 50` + `min-relative-delta: 0.5` suppresses false positives on low-baseline checks. Example: a 6ms baseline with 1ms σ has a statistical trigger at ~9ms - without floors a routine 20ms blip would fire even though Δ=14ms is not actionable. With the floors, the spike must clear both 50ms absolute *and* 50% relative before alerting; a 6ms → 200ms spike (Δ=194ms, +3233%) still fires.
 
-### Success Rate (higher-is-better)
+### Success rate (higher-is-better)
 
 ```typescript
 successRate: healthResultNumber({
   "x-chart-type": "line",
-  "x-chart-label": "Success Rate",
+  "x-chart-label": "Success rate",
   "x-anomaly-enabled": true,
   "x-anomaly-direction": "higher-is-better",
 }),
@@ -224,7 +224,7 @@ successRate: healthResultNumber({
 
 Drops below `µ − 3σ` are anomalous; increases (recovery) are not.
 
-### Player Count (deviation)
+### Player count (deviation)
 
 ```typescript
 playerCount: healthResultNumber({

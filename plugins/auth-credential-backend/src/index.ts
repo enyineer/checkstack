@@ -11,7 +11,7 @@ const credentialConfigV1 = z.object({});
 
 const credentialStrategy: AuthStrategy<z.infer<typeof credentialConfigV1>> = {
   id: "credential",
-  displayName: "Email & Password",
+  displayName: "Email & password",
   description: "Traditional email and password authentication",
   icon: "KeyRound",
   configVersion: 1,

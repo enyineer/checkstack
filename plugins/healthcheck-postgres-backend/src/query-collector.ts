@@ -54,7 +54,7 @@ const renderedQuerySchema = z.string().trim().min(1);
 const queryResultSchema = healthResultSchema({
   rowCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Row Count",
+    "x-chart-label": "Row count",
     // Row counts of arbitrary user-supplied SQL have no stable, universal
     // baseline (a JOIN, a COUNT(*), a paginated SELECT all behave wildly
     // differently) and no inherent good/bad direction. Baselining this would
@@ -65,7 +65,7 @@ const queryResultSchema = healthResultSchema({
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -92,7 +92,7 @@ export type QueryResult = z.infer<typeof queryResultSchema>;
 const queryAggregatedFields = {
   avgExecutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -106,7 +106,7 @@ const queryAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -137,7 +137,7 @@ export class QueryCollector implements CollectorStrategy<
   QueryAggregatedResult
 > {
   id = "query";
-  displayName = "SQL Query";
+  displayName = "SQL query";
   description = "Execute a SQL query and check the result";
 
   supportedPlugins = [pluginMetadata];

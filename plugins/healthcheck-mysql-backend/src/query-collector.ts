@@ -54,7 +54,7 @@ const renderedQuerySchema = z.string().trim().min(1);
 const queryResultSchema = healthResultSchema({
   rowCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Row Count",
+    "x-chart-label": "Row count",
     // Row count of an arbitrary user-supplied query legitimately varies a lot
     // run to run with no stable baseline and no good/bad direction. Baselining
     // it produces alert fatigue, so it is off by default and remains chartable.
@@ -63,7 +63,7 @@ const queryResultSchema = healthResultSchema({
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -91,7 +91,7 @@ export type QueryResult = z.infer<typeof queryResultSchema>;
 const queryAggregatedFields = {
   avgExecutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -103,7 +103,7 @@ const queryAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -133,7 +133,7 @@ export class QueryCollector implements CollectorStrategy<
   QueryAggregatedResult
 > {
   id = "query";
-  displayName = "SQL Query";
+  displayName = "SQL query";
   description = "Execute a SQL query and check the result";
 
   supportedPlugins = [pluginMetadata];

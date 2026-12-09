@@ -50,13 +50,13 @@ test.describe("health checks", () => {
       page.getByRole("heading", { name: "HTTP/HTTPS Health Check" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "DNS Health Check" }),
+      page.getByRole("heading", { name: "DNS health check" }),
     ).toBeVisible();
 
     // Search filters the grid: typing "DNS" hides the HTTP card.
     await page.getByPlaceholder("Search strategies...").fill("DNS");
     await expect(
-      page.getByRole("heading", { name: "DNS Health Check" }),
+      page.getByRole("heading", { name: "DNS health check" }),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "HTTP/HTTPS Health Check" }),

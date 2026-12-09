@@ -54,7 +54,7 @@ const commandResultSchema = healthResultSchema({
   }).optional(),
   responseTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Response Time",
+    "x-chart-label": "Response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -82,7 +82,7 @@ export type CommandResult = z.infer<typeof commandResultSchema>;
 const commandAggregatedFields = {
   avgResponseTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Response Time",
+    "x-chart-label": "Avg response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -97,7 +97,7 @@ const commandAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -129,7 +129,7 @@ export class CommandCollector implements CollectorStrategy<
   CommandAggregatedResult
 > {
   id = "command";
-  displayName = "Redis Command";
+  displayName = "Redis command";
   description = "Execute a Redis command and check the result";
 
   supportedPlugins = [pluginMetadata];

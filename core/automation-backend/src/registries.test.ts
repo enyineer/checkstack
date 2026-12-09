@@ -55,7 +55,7 @@ describe("TriggerRegistry", () => {
   it("registers a hook-backed trigger with fully qualified id", () => {
     const def: TriggerDefinition<z.infer<typeof incidentPayload>> = {
       id: "incident.created",
-      displayName: "Incident Created",
+      displayName: "Incident created",
       category: "Incidents",
       payloadSchema: incidentPayload,
       hook: incidentHook,
@@ -255,7 +255,7 @@ describe("ActionRegistry", () => {
     registry.register(
       {
         id: "incident.create",
-        displayName: "Create Incident",
+        displayName: "Create incident",
         category: "Incident",
         config: new Versioned({ version: 1, schema: z.object({}) }),
         execute: async () => ({ success: true }),
@@ -318,7 +318,7 @@ describe("ArtifactTypeRegistry", () => {
 
   const jiraIssue: ArtifactTypeDefinition<z.infer<typeof jiraIssueData>> = {
     id: "issue",
-    displayName: "Jira Issue",
+    displayName: "Jira issue",
     schema: jiraIssueData,
   };
 
@@ -349,7 +349,7 @@ describe("ArtifactTypeRegistry", () => {
     registry.register(
       {
         id: "message",
-        displayName: "Teams Message",
+        displayName: "Teams message",
         schema: z.object({ messageId: z.string() }),
       },
       { pluginId: "teams" },

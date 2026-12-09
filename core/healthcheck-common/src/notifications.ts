@@ -37,7 +37,7 @@ export const healthcheckSystemSubscription = defineSubscription({
   localId: "system",
   target: catalogSystemTarget,
   display: {
-    title: "Health Status",
+    title: "Health status",
     description:
       "Healthy / degraded / unhealthy transitions detected by health checks for this system.",
     iconName: "Heart",
@@ -48,7 +48,7 @@ export const healthcheckGroupSubscription = defineSubscription({
   localId: "group",
   target: catalogGroupTarget,
   display: {
-    title: "Health Status",
+    title: "Health status",
     description: "Health-status transitions for any system in this group.",
     iconName: "Heart",
   },

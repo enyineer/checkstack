@@ -76,7 +76,7 @@ export type ContainerConfig = z.infer<typeof containerConfigSchema>;
 const containerResultSchema = healthResultSchema({
   connected: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "Runtime Reachable",
+    "x-chart-label": "Runtime reachable",
     "x-chart-true-label": "reachable",
     "x-chart-false-label": "unreachable",
     "x-anomaly-enabled": true,
@@ -85,7 +85,7 @@ const containerResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -107,7 +107,7 @@ type ContainerResult = z.infer<typeof containerResultSchema>;
 const containerAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -119,7 +119,7 @@ const containerAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Reachable Rate",
+    "x-chart-label": "Reachable rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",

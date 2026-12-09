@@ -31,12 +31,12 @@ export type ServerInfoConfig = z.infer<typeof serverInfoConfigSchema>;
 const serverInfoResultSchema = z.object({
   jenkinsVersion: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Jenkins Version",
+    "x-chart-label": "Jenkins version",
     "x-anomaly-enabled": false,
   }),
   mode: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Server Mode",
+    "x-chart-label": "Server mode",
     "x-anomaly-enabled": false,
   }),
   // Echo of provisioned capacity: near-constant, so a baseline is
@@ -49,7 +49,7 @@ const serverInfoResultSchema = z.object({
   }),
   usableWorkers: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Usable Workers",
+    "x-chart-label": "Usable workers",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
@@ -58,7 +58,7 @@ const serverInfoResultSchema = z.object({
   // false-positive risk, so off by default.
   totalJobs: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Total Jobs",
+    "x-chart-label": "Total jobs",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
@@ -78,7 +78,7 @@ const serverInfoAggregatedFields = {
   // Echo of provisioned capacity; near-constant, no meaningful baseline.
   avgExecutors: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Executors",
+    "x-chart-label": "Avg executors",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
@@ -86,7 +86,7 @@ const serverInfoAggregatedFields = {
   // stable baseline and no good/bad direction.
   avgTotalJobs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Jobs",
+    "x-chart-label": "Avg jobs",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
@@ -112,7 +112,7 @@ export class ServerInfoCollector implements CollectorStrategy<
   ServerInfoAggregatedResult
 > {
   id = "server-info";
-  displayName = "Server Info";
+  displayName = "Server info";
   description = "Collects Jenkins server information and health metrics";
 
   supportedPlugins = [pluginMetadata];

@@ -96,7 +96,7 @@ export const anomalySystemSubscription = defineSubscription({
   localId: "system",
   target: catalogSystemTarget,
   display: {
-    title: "Anomaly Detection",
+    title: "Anomaly detection",
     description: "Spike and drift alerts for this system's metrics.",
     iconName: "Activity",
   },

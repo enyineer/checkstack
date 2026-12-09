@@ -11,8 +11,8 @@ export const queueAccess = {
   settings: accessPair(
     "queue",
     {
-      read: { description: "Read Queue Settings" },
-      manage: { description: "Update Queue Settings" },
+      read: { description: "Read queue settings" },
+      manage: { description: "Update queue settings" },
     },
     {
       pluginId: pluginMetadata.pluginId,

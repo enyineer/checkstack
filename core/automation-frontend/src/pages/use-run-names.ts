@@ -4,7 +4,7 @@ import { AutomationApi } from "@checkstack/automation-common";
 
 /**
  * Display names for trigger event ids and action ids, for the runs pages
- * ("Jira Issue Lifecycle" instead of `integration-jira.issue_lifecycle`).
+ * ("Jira issue lifecycle" instead of `integration-jira.issue_lifecycle`).
  * Falls back to the raw id while loading or for an uninstalled plugin.
  */
 export function useRunNames(): {

@@ -115,7 +115,7 @@ export function createWebhookSendAction({
 } = {}): ActionDefinition<WebhookSendConfig, WebhookDeliveryArtifact> {
   return {
     id: "send",
-    displayName: "Send Webhook",
+    displayName: "Send webhook",
     description: "Deliver a payload to an HTTP endpoint",
     category: "Webhook",
     icon: "Webhook",
@@ -246,7 +246,7 @@ export const webhookSendAction: ActionDefinition<
 
 export const webhookDeliveryArtifactType = {
   id: "delivery",
-  displayName: "Webhook Delivery",
+  displayName: "Webhook delivery",
   description: "Result of an HTTP delivery attempt",
   schema: z.object({
     url: z.string(),

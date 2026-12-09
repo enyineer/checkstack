@@ -11,6 +11,7 @@ import {
   MarkdownBlock,
   formatPercent,
   StatusPill,
+  StatusGlyph,
   statusKindStyles,
   pillToneKind,
   type MentionResolver,
@@ -33,6 +34,7 @@ import {
   type StatusWidgetRendererProps,
   type PublicStatus,
   type ResolvedBlock,
+  publicStatusToKind,
 } from "@checkstack/status-page-common";
 import {
   mergeWidgetRenderers,
@@ -136,13 +138,13 @@ export const STATUS: Record<PublicStatus, StatusMeta> = {
  * from that enum's own visual tokens, not from the internal tone table.
  */
 const PublicStatusPill: React.FC<{ status: PublicStatus }> = ({ status }) => {
-  const meta = STATUS[status];
+  const kind = publicStatusToKind({ status });
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium ${meta.soft}`}
+      className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusKindStyles[kind].text}`}
     >
-      <span className={`size-1.5 rounded-sm ${meta.solid}`} />
-      {meta.label}
+      <StatusGlyph status={kind} size={10} />
+      {STATUS[status].label}
     </span>
   );
 };
@@ -220,21 +222,17 @@ const Section: React.FC<{
   </section>
 );
 
-/** The hero status banner — the most prominent block on the page. */
+/** The hero status banner: glyph plus word on a plain bordered surface. */
 const BannerRenderer: React.FC<RendererProps> = ({ data }) => {
   const parsed = BannerDtoSchema.safeParse(data);
   if (!parsed.success) return null;
-  const meta = STATUS[parsed.data.status];
+  const kind = publicStatusToKind({ status: parsed.data.status });
   return (
-    <div
-      className={`flex items-center gap-4 rounded-lg px-6 py-5 ring-1 ${meta.hero}`}
-    >
+    <div className="flex items-center gap-4 rounded-lg border border-border bg-surface px-6 py-5">
+      <StatusGlyph status={kind} size={16} />
       <span
-        className={`flex size-11 shrink-0 items-center justify-center rounded-sm ${meta.soft}`}
+        className={`text-lg font-semibold sm:text-xl ${statusKindStyles[kind].text}`}
       >
-        <meta.Icon className="size-6" />
-      </span>
-      <span className="text-lg font-semibold sm:text-xl">
         {parsed.data.title}
       </span>
     </div>
@@ -246,15 +244,10 @@ const StatusRow: React.FC<{
   status: PublicStatus;
   uptimePct?: number;
 }> = ({ label, status, uptimePct }) => {
-  const meta = STATUS[status];
   return (
     <div className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-3 transition-colors hover:bg-surface-inset">
       <div className="flex min-w-0 items-center gap-2.5">
-        {/* Status by position + hue before the pill reads its label. */}
-        <span
-          aria-hidden
-          className={`size-2 shrink-0 rounded-sm ${meta.solid}`}
-        />
+        <StatusGlyph status={publicStatusToKind({ status })} size={10} />
         <span className="min-w-0 truncate text-sm font-medium text-foreground">
           {label}
         </span>

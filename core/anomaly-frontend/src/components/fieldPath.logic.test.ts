@@ -6,7 +6,7 @@ describe("parseFieldPath", () => {
     expect(
       parseFieldPath("collectors.healthcheck-http.request.responseTimeMs"),
     ).toEqual({
-      label: "Response Time",
+      label: "Response time",
       source: "HTTP · Request",
       strategy: "healthcheck-http",
     });

@@ -41,7 +41,7 @@ export type CpuConfig = z.infer<typeof cpuConfigSchema>;
 const cpuResultSchema = z.object({
   usagePercent: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "CPU Usage",
+    "x-chart-label": "CPU usage",
     "x-chart-unit": "%",
     // Percent saturation signal: the canonical CPU pressure metric. Kept
     // enabled but widened toward fewer false positives. CPU usage is very
@@ -90,7 +90,7 @@ const cpuResultSchema = z.object({
   }).optional(),
   coreCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "CPU Cores",
+    "x-chart-label": "CPU cores",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }).optional(),
@@ -102,7 +102,7 @@ export type CpuResult = z.infer<typeof cpuResultSchema>;
 const cpuAggregatedFields = {
   avgUsagePercent: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg CPU Usage",
+    "x-chart-label": "Avg CPU usage",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -110,7 +110,7 @@ const cpuAggregatedFields = {
   }),
   maxUsagePercent: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max CPU Usage",
+    "x-chart-label": "Max CPU usage",
     "x-chart-unit": "%",
     // Off by default: a max rollup captures the single spikiest sample per
     // window, so it alerts on transient bursts. The avg rollup is the stable
@@ -121,7 +121,7 @@ const cpuAggregatedFields = {
   }),
   avgLoadAvg1m: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Load (1m)",
+    "x-chart-label": "Avg load (1m)",
     // Off by default: mirrors the noisy 1m load window (disabled above) and
     // adds no stable signal over the 15m trend.
     "x-anomaly-enabled": false,
@@ -146,7 +146,7 @@ export class CpuCollector implements CollectorStrategy<
   CpuAggregatedResult
 > {
   id = "cpu";
-  displayName = "CPU Metrics";
+  displayName = "CPU metrics";
   description = "Collects CPU usage, load averages, and core count via SSH";
 
   supportedPlugins = [sshPluginMetadata];

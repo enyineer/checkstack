@@ -66,7 +66,7 @@ const sampleHook = createHook<{ incidentId: string }>("incident.created");
 
 const sampleTrigger: TriggerDefinition<{ incidentId: string }> = {
   id: "incident.created",
-  displayName: "Incident Created",
+  displayName: "Incident created",
   category: "Incidents",
   payloadSchema: samplePayloadSchema,
   hook: sampleHook,

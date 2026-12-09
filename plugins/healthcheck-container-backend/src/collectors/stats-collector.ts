@@ -49,7 +49,7 @@ const statsResultSchema = healthResultSchema({
   }).optional(),
   memoryUsageBytes: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Memory Usage",
+    "x-chart-label": "Memory usage",
     "x-chart-unit": "bytes",
     // Redundant with memoryPercent for alerting; chartable, anomaly off.
     "x-anomaly-enabled": false,
@@ -57,7 +57,7 @@ const statsResultSchema = healthResultSchema({
   }).optional(),
   memoryLimitBytes: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Memory Limit",
+    "x-chart-label": "Memory limit",
     "x-chart-unit": "bytes",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
@@ -78,7 +78,7 @@ const statsAggregatedFields = {
   }),
   avgMemoryPercent: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Memory",
+    "x-chart-label": "Avg memory",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -105,7 +105,7 @@ export class ContainerStatsCollector
     >
 {
   id = "container-stats";
-  displayName = "Container Stats";
+  displayName = "Container stats";
   description = "CPU and memory usage of the container";
 
   supportedPlugins = [pluginMetadata];

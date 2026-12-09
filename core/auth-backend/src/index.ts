@@ -1072,7 +1072,7 @@ export default createBackendPlugin({
             },
             {
               id: "mcpServer",
-              title: "MCP Server Settings",
+              title: "MCP server settings",
               subtitle: "Enable the MCP server and client registration",
               iconName: "Bot",
               route: resolveRoute(authRoutes.routes.signInSection, { section: "mcp" }),

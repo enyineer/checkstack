@@ -84,7 +84,7 @@ describe("Microsoft Teams Notification Strategy", () => {
 
     it("builds card with action button", () => {
       const card = buildAdaptiveCard({
-        title: "Incident Created",
+        title: "Incident created",
         body: "A new incident requires your attention.",
         importance: "critical",
         action: {

@@ -100,7 +100,7 @@ type LogStreamResult = z.infer<typeof logStreamResultSchema>;
 const logStreamAggregatedFields = {
   errorCount: aggregatedCounter({
     "x-chart-type": "counter",
-    "x-chart-label": "Config Errors",
+    "x-chart-label": "Config errors",
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": false,
   }),

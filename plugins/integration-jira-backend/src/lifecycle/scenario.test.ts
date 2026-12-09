@@ -60,7 +60,7 @@ function createIncidentPlugin() {
     { incidentId: string; status: string; severity: string; systemIds: string[] }
   > = {
     id: "create",
-    displayName: "Create Incident",
+    displayName: "Create incident",
     produces: "incident",
     config: new Versioned({
       version: 1,
@@ -94,7 +94,7 @@ function createIncidentPlugin() {
 
   const addUpdate: ActionDefinition<{ incidentId?: string; message: string }> = {
     id: "add_update",
-    displayName: "Add Incident Update",
+    displayName: "Add incident update",
     consumes: ["incident"],
     config: new Versioned({
       version: 1,
@@ -110,7 +110,7 @@ function createIncidentPlugin() {
 
   const resolve: ActionDefinition<{ incidentId?: string; message?: string }> = {
     id: "resolve",
-    displayName: "Resolve Incident",
+    displayName: "Resolve incident",
     consumes: ["incident"],
     config: new Versioned({
       version: 1,

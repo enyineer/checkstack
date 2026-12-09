@@ -9,7 +9,7 @@ This walkthrough tests an automation action; health-check collectors work the sa
 
 ## Run a script against a sample context
 
-1. Open an automation and add (or edit) a **Run Script (TypeScript)** or **Run Shell Script** action.
+1. Open an automation and add (or edit) a **Run script (TypeScript)** or **Run shell script** action.
 2. Write your script in the editor. Below it, the **Test script** panel shows an editable **Sample context** auto-seeded from the action's context shape.
 3. Edit the sample JSON if you want different inputs, then click **Run**.
 4. The result expands below: success or failure, return value, stdout / stderr, exit code (for shell), and how long it took.
@@ -29,7 +29,7 @@ clicking **Run** returns the object built from your sample `trigger.payload`.
 
 ## See type errors before you save
 
-Inline `Run Script (TypeScript)` actions are type-checked live against their
+Inline `Run script (TypeScript)` actions are type-checked live against their
 `context` types, and any error shows up as a red badge on the action's card in
 the visual editor (and in the definition issue list) - not just as a squiggle
 inside the open editor. This runs for every script action in the automation,
@@ -62,12 +62,12 @@ reading `undefined` at run time.
 
 ## Map secrets to environment variables
 
-A **Run Script** / **Run Shell Script** action can expose secrets to the script as environment variables through its **secret → env mapping**. Each row maps an environment-variable name to a secret. The secret field is a **searchable dropdown**: start typing to filter the secret names from your backend, then pick one with the mouse or arrow keys plus Enter. You can also free-type a name that does not exist yet (a secret you plan to create later) - it still saves. Checkstack stores each entry as a `${{ secrets.NAME }}` template behind the scenes, so you only ever deal with the bare name in the editor. You can also author the mapping by name in YAML (`secretEnv: { API_TOKEN: jira_token }`).
+A **Run Script** / **Run shell script** action can expose secrets to the script as environment variables through its **secret → env mapping**. Each row maps an environment-variable name to a secret. The secret field is a **searchable dropdown**: start typing to filter the secret names from your backend, then pick one with the mouse or arrow keys plus Enter. You can also free-type a name that does not exist yet (a secret you plan to create later) - it still saves. Checkstack stores each entry as a `${{ secrets.NAME }}` template behind the scenes, so you only ever deal with the bare name in the editor. You can also author the mapping by name in YAML (`secretEnv: { API_TOKEN: jira_token }`).
 
 > [!NOTE]
 > If a row references a secret name that your backend does not currently have, the row shows a non-blocking warning ("No secret named X - it may have been deleted or renamed"). This is a hint, not a block: the secret might be created later, or the list might be momentarily stale, so the action still saves.
 
-Once a mapping is declared, the environment-variable names autocomplete in the **Run Script (TypeScript)** editor under `process.env.` and are typed as `string`, so reading them is type-checked:
+Once a mapping is declared, the environment-variable names autocomplete in the **Run script (TypeScript)** editor under `process.env.` and are typed as `string`, so reading them is type-checked:
 
 ```ts
 export default async function () {

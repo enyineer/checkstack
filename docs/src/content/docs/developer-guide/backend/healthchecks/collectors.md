@@ -415,7 +415,7 @@ import {
 const cpuResultSchema = z.object({
   usagePercent: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "CPU Usage",
+    "x-chart-label": "CPU usage",
     "x-chart-unit": "%",
   }),
   loadAvg1m: healthResultNumber({
@@ -424,7 +424,7 @@ const cpuResultSchema = z.object({
   }).optional(),
   coreCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "CPU Cores",
+    "x-chart-label": "CPU cores",
   }).optional(),
 });
 ```
@@ -464,7 +464,7 @@ These keys are valid on both per-run (`healthResult*`) and aggregated
 const cpuAggregatedSchema = z.object({
   avgUsagePercent: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Avg CPU Usage",
+    "x-chart-label": "Avg CPU usage",
     "x-chart-unit": "%",
     "x-chart-priority": 10, // leads the collector's tile group
     "x-chart-good-direction": "down", // lower CPU is the improvement
@@ -480,12 +480,12 @@ For bucket-level summaries:
 const cpuAggregatedSchema = z.object({
   avgUsagePercent: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Avg CPU Usage",
+    "x-chart-label": "Avg CPU usage",
     "x-chart-unit": "%",
   }),
   maxUsagePercent: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Max CPU Usage",
+    "x-chart-label": "Max CPU usage",
     "x-chart-unit": "%",
   }),
 });
@@ -521,7 +521,7 @@ type CpuConfig = z.infer<typeof cpuConfigSchema>;
 const cpuResultSchema = z.object({
   usagePercent: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "CPU Usage",
+    "x-chart-label": "CPU usage",
     "x-chart-unit": "%",
   }),
   loadAvg1m: healthResultNumber({
@@ -536,7 +536,7 @@ type CpuResult = z.infer<typeof cpuResultSchema>;
 const cpuAggregatedDisplaySchema = z.object({
   avgUsagePercent: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Avg CPU Usage",
+    "x-chart-label": "Avg CPU usage",
     "x-chart-unit": "%",
   }),
 });
@@ -554,7 +554,7 @@ export class CpuCollector
   implements CollectorStrategy<SshTransportClient, CpuConfig, CpuResult, CpuAggregatedResult>
 {
   id = "cpu";
-  displayName = "CPU Metrics";
+  displayName = "CPU metrics";
   description = "Collects CPU usage via SSH";
 
   supportedPlugins = [sshPluginMetadata];

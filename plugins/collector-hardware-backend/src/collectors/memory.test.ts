@@ -122,7 +122,7 @@ Swap:          4096         512        3584`,
       const collector = new MemoryCollector();
 
       expect(collector.id).toBe("memory");
-      expect(collector.displayName).toBe("Memory Metrics");
+      expect(collector.displayName).toBe("Memory metrics");
       expect(collector.supportedPlugins).toHaveLength(1);
     });
   });

@@ -46,14 +46,14 @@ const diskResultSchema = z.object({
   }),
   totalGb: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Total Disk",
+    "x-chart-label": "Total disk",
     "x-chart-unit": "GB",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
   usedGb: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Used Disk",
+    "x-chart-label": "Used disk",
     "x-chart-unit": "GB",
     // Off by default: absolute twin of usedPercent. Saturation is tracked via
     // the percent form; the absolute GB value drifts with normal growth
@@ -64,7 +64,7 @@ const diskResultSchema = z.object({
   }),
   availableGb: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Available Disk",
+    "x-chart-label": "Available disk",
     "x-chart-unit": "GB",
     // Off by default: inverse of usedGb and therefore the same absolute twin
     // of usedPercent. Tracked via the percent form instead.
@@ -74,7 +74,7 @@ const diskResultSchema = z.object({
   }),
   usedPercent: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Disk Usage",
+    "x-chart-label": "Disk usage",
     "x-chart-unit": "%",
     // Percent saturation signal: the canonical disk-fill metric. Disk usage
     // is slow-moving and the best-behaved of the saturation signals, so a
@@ -88,7 +88,7 @@ const diskResultSchema = z.object({
   }),
   mountPoint: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Mount Point",
+    "x-chart-label": "Mount point",
     "x-anomaly-enabled": false,
   }),
 });
@@ -99,7 +99,7 @@ export type DiskResult = z.infer<typeof diskResultSchema>;
 const diskAggregatedFields = {
   avgUsedPercent: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Disk Usage",
+    "x-chart-label": "Avg disk usage",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -107,7 +107,7 @@ const diskAggregatedFields = {
   }),
   maxUsedPercent: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Disk Usage",
+    "x-chart-label": "Max disk usage",
     "x-chart-unit": "%",
     // Off by default: a max rollup alerts on the single peak sample per
     // window. The avg rollup is the stable signal; this stays chartable.
@@ -133,7 +133,7 @@ export class DiskCollector implements CollectorStrategy<
   DiskAggregatedResult
 > {
   id = "disk";
-  displayName = "Disk Metrics";
+  displayName = "Disk metrics";
   description = "Collects disk usage for a specific mount point via SSH";
 
   supportedPlugins = [sshPluginMetadata];

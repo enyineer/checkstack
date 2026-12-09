@@ -73,7 +73,7 @@ const scriptResultSchema = healthResultSchema({
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -85,7 +85,7 @@ const scriptResultSchema = healthResultSchema({
   }),
   exitCode: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Exit Code",
+    "x-chart-label": "Exit code",
     // Arbitrary integer with no stable distribution; the pass/fail signal
     // it carries is already covered by `success`. Keep chartable only.
     "x-anomaly-enabled": false,
@@ -104,7 +104,7 @@ const scriptResultSchema = healthResultSchema({
   }),
   timedOut: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "Timed Out",
+    "x-chart-label": "Timed out",
     "x-chart-true-label": "timed out",
     "x-chart-false-label": "completed in time",
     // Always implies `success: false`; alerting here as well double-fires
@@ -188,7 +188,7 @@ function classifyRunTransport(metadata: unknown): RunTransportOutcome {
 const scriptAggregatedFields = {
   avgExecutionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -200,7 +200,7 @@ const scriptAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -283,7 +283,7 @@ export class ScriptHealthCheckStrategy implements HealthCheckStrategy<
   typeof scriptAggregatedFields
 > {
   id = "script";
-  displayName = "Script Health Check";
+  displayName = "Script health check";
   description = "Execute local scripts or commands for health checking";
   category = StrategyCategory.INFRASTRUCTURE;
 

@@ -23,18 +23,18 @@ const HTTP_LIKE_SCHEMA = {
   properties: {
     statusCode: {
       type: "number",
-      "x-chart-label": "Status Code",
+      "x-chart-label": "Status code",
       "x-chart-priority": 20,
     },
     responseTimeMs: {
       type: "number",
-      "x-chart-label": "Response Time",
+      "x-chart-label": "Response time",
       "x-chart-unit": "ms",
       "x-chart-priority": 10,
     },
     success: {
       type: "boolean",
-      "x-chart-label": "HTTP Success",
+      "x-chart-label": "HTTP success",
       "x-chart-true-label": "successful",
       "x-chart-false-label": "failing",
     },
@@ -70,9 +70,9 @@ describe("extractAssertableFields", () => {
   });
 
   test("labels come from x-chart-label with humanized fallback", () => {
-    expect(fieldByPath(fields, "statusCode").label).toBe("Status Code");
+    expect(fieldByPath(fields, "statusCode").label).toBe("Status code");
     expect(fieldByPath(fields, "unannotatedCount").label).toBe(
-      "Unannotated Count",
+      "Unannotated count",
     );
   });
 

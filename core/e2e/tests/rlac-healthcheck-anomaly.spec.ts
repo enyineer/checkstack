@@ -202,7 +202,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
       memberPage.getByRole("heading", { name: "Add check item" }),
     ).toBeVisible({ timeout: NAV });
     await expect(
-      memberPage.getByRole("button", { name: /HTTP Request/ }),
+      memberPage.getByRole("button", { name: /HTTP request/ }),
     ).toBeVisible({ timeout: NAV });
 
     // POSITIVE "reach and manage these settings": open the "Anomaly defaults"

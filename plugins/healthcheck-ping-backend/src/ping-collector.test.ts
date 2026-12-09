@@ -208,7 +208,7 @@ describe("PingCollector", () => {
       const collector = new PingCollector();
 
       expect(collector.id).toBe("ping");
-      expect(collector.displayName).toBe("ICMP Ping");
+      expect(collector.displayName).toBe("ICMP ping");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

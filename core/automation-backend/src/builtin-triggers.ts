@@ -129,7 +129,7 @@ export function createTimeCronTrigger(
 ): TriggerDefinition<TimeTickPayload, TimeCronConfig> {
   return {
     id: "cron",
-    displayName: "Cron Schedule",
+    displayName: "Cron schedule",
     description:
       "Fires on a recurring cron pattern. Use for daily reports, periodic reconciliation, etc.",
     category: "Time",
@@ -290,7 +290,7 @@ export function createNumericStateTrigger(): TriggerDefinition<
 > {
   return {
     id: "numeric_state",
-    displayName: "Numeric Threshold",
+    displayName: "Numeric threshold",
     description:
       "Fires when a health-check numeric field (latency, p95, a collector metric) crosses an above/below threshold. Pair with `for:` for sustained thresholds.",
     category: "Health",

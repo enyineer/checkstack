@@ -105,7 +105,7 @@ const mysqlResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -129,7 +129,7 @@ type MysqlResult = z.infer<typeof mysqlResultSchema>;
 const mysqlAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -141,7 +141,7 @@ const mysqlAggregatedFields = {
   }),
   maxConnectionTime: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Connection Time",
+    "x-chart-label": "Max connection time",
     "x-chart-unit": "ms",
     // Max within a bucket is dominated by single transient spikes, so a learned
     // baseline over it is highly noisy. Avg connection time already covers the
@@ -151,7 +151,7 @@ const mysqlAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -270,7 +270,7 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
   typeof mysqlAggregatedFields
 > {
   id = "mysql";
-  displayName = "MySQL Health Check";
+  displayName = "MySQL health check";
   description = "MySQL database connectivity and query health check";
   category = StrategyCategory.DATABASE;
 

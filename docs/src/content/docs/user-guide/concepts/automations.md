@@ -73,7 +73,7 @@ Triggers can be refined so they fire only when you mean it:
 - A **dwell** ("for") fires only if the condition still holds after a duration, so a one-off blip is ignored.
 - A **rate gate** ("window") fires only after N occurrences in M minutes, per system.
 
-An automation can have several triggers. Give each a short **ID** (`degraded`, `recovered`) and branch on `trigger.id` to do different work for each, as in the first example. Some triggers also put the phase into the payload, so one trigger covers a whole lifecycle. **Jira Issue Lifecycle**, for example, sets `trigger.payload.lifecycle` to `opened`, `updated` or `closed`.
+An automation can have several triggers. Give each a short **ID** (`degraded`, `recovered`) and branch on `trigger.id` to do different work for each, as in the first example. Some triggers also put the phase into the payload, so one trigger covers a whole lifecycle. **Jira issue lifecycle**, for example, sets `trigger.payload.lifecycle` to `opened`, `updated` or `closed`.
 
 The exact triggers available depend on which plugins are installed; the editor's trigger picker shows the live list.
 
@@ -112,17 +112,17 @@ A step that creates something, such as an incident or a Jira ticket, **produces 
 - `<artifact name>` is the kind of artifact (`incident`, `issue`, `analysis`).
 - `<field>` is one of its fields (`incidentId`, `issueKey`, `issueUrl`).
 
-The editor shows this on the step's card. A producing step reads, for example, **Create Incident · create → artifacts.open_incident**, so you can see what to type elsewhere.
+The editor shows this on the step's card. A producing step reads, for example, **Create incident · create → artifacts.open_incident**, so you can see what to type elsewhere.
 
 Fields that hold a system, incident, maintenance, user, health check or dependency show a **picker** of the ones you can see. Each picker has a **Use a template** switch for values that come from the run, such as `{{ trigger.payload.systemId }}` or `{{ artifacts.open_incident.incident.incidentId }}`. A field whose stored value is a template, or an ID that no longer exists, opens in template mode, so you always see what is saved.
 
-Some actions also pick up the matching artifact on their own. **Resolve Incident** without an incident id resolves the incident an earlier step created. Writing the reference explicitly is clearer, and it works in any step, for example a notification or a Jira comment that mentions the incident.
+Some actions also pick up the matching artifact on their own. **Resolve incident** without an incident id resolves the incident an earlier step created. Writing the reference explicitly is clearer, and it works in any step, for example a notification or a Jira comment that mentions the incident.
 
 ## Context: what a run is about
 
 Most triggers are about one thing: a system, an incident, a Jira issue. That thing is the run's **context** (internally, its *context key*). Context matters in three places:
 
-- **Artifacts from earlier runs.** When a run starts, `artifacts.<step id>` already holds what that step produced *for the same context* in an earlier run of the same automation. That is how the "recovered" run in the first example finds the incident the "degraded" run created, and how the Jira template's "closed" run finds the incident for that ticket. Runs about other systems or issues never see it. In the editor these references are marked *From step "Create Incident" in an earlier run for the same issue*.
+- **Artifacts from earlier runs.** When a run starts, `artifacts.<step id>` already holds what that step produced *for the same context* in an earlier run of the same automation. That is how the "recovered" run in the first example finds the incident the "degraded" run created, and how the Jira template's "closed" run finds the incident for that ticket. Runs about other systems or issues never see it. In the editor these references are marked *From step "Create incident" in an earlier run for the same issue*.
 - **Concurrency.** With `concurrency_scope: context_key`, the mode applies per system or per issue instead of to the whole automation.
 - **Waiting.** A **Wait for trigger** step waits for the next event about the same context by default.
 
@@ -206,10 +206,10 @@ With `concurrency_scope: context_key` the mode applies per context (per system, 
 - **Run now** on a saved automation opens a dialog: choose which trigger to simulate and edit the event payload. It is pre-filled from that trigger's most recent run (a real example), or with the trigger's fields if it has never fired. You can also test by causing the real event, for example a test ticket in Jira.
 - The **Playground** tab of the Automations page evaluates a template or condition against sample JSON, so you can try `{{ }}` templates and filters without running anything.
 
-**Debug.** The **Automations** list shows each automation's **Last run** (status and when), so a failing one stands out. **Runs** on an automation lists its runs, each labelled with its trigger and what it was about (*Jira Issue Lifecycle · OPS-42 · closed*). The **Runs** tab of the Automations page (`/automations/runs`) lists every automation's runs in one place, filterable by outcome, so you can find all failed runs at once. It needs the global automation read permission; team members use each automation's own **Runs**. A run's page shows:
+**Debug.** The **Automations** list shows each automation's **Last run** (status and when), so a failing one stands out. **Runs** on an automation lists its runs, each labelled with its trigger and what it was about (*Jira issue lifecycle · OPS-42 · closed*). The **Runs** tab of the Automations page (`/automations/runs`) lists every automation's runs in one place, filterable by outcome, so you can find all failed runs at once. It needs the global automation read permission; team members use each automation's own **Runs**. A run's page shows:
 
 - the trigger payload it started with,
-- every step by name and position (*Resolve Incident · Step 1 › branch 3 › step 1*) with its status, attempts, and error message,
+- every step by name and position (*Resolve incident · Step 1 › branch 3 › step 1*) with its status, attempts, and error message,
 - the artifacts it produced.
 
 A template's placeholders (`REPLACE_...`) and other problems are listed next to **Save** as plain sentences, for example *Trigger 1: Project key: Replace the template placeholder REPLACE_PROJECT with a real value.*

@@ -114,7 +114,7 @@ export type RequestConfig = z.infer<typeof requestConfigSchema>;
 const requestResultSchema = healthResultSchema({
   statusCode: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Status Code",
+    "x-chart-label": "Status code",
     "x-chart-priority": 30,
     // Off by default: the raw status code is an identifier, not a quantity
     // with a meaningful baseline. Legitimate shifts (200 -> 301/302 redirects,
@@ -139,7 +139,7 @@ const requestResultSchema = healthResultSchema({
   }).optional(),
   responseTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Response Time",
+    "x-chart-label": "Response time",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     "x-anomaly-enabled": true,
@@ -152,14 +152,14 @@ const requestResultSchema = healthResultSchema({
   body: healthResultJSONPath({ "x-ephemeral": true }),
   bodyLength: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Body Length",
+    "x-chart-label": "Body length",
     "x-chart-unit": "bytes",
     "x-chart-priority": 90,
     "x-anomaly-enabled": false,
   }),
   success: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "HTTP Success",
+    "x-chart-label": "HTTP success",
     "x-chart-true-label": "successful",
     "x-chart-false-label": "failing",
     "x-chart-priority": 20,
@@ -175,7 +175,7 @@ export type RequestResult = z.infer<typeof requestResultSchema>;
 const requestAggregatedFields = {
   avgResponseTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Response Time",
+    "x-chart-label": "Avg response time",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     "x-anomaly-enabled": true,
@@ -190,7 +190,7 @@ const requestAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-chart-priority": 20,
     "x-anomaly-enabled": true,
@@ -223,7 +223,7 @@ export class RequestCollector implements CollectorStrategy<
   RequestAggregatedResult
 > {
   id = "request";
-  displayName = "HTTP Request";
+  displayName = "HTTP request";
   description = "Make an HTTP request and check the response";
 
   supportedPlugins = [pluginMetadata];

@@ -128,7 +128,7 @@ describe("MinecraftServerCollector", () => {
       const collector = new MinecraftServerCollector();
 
       expect(collector.id).toBe("minecraft-server");
-      expect(collector.displayName).toBe("Minecraft Server");
+      expect(collector.displayName).toBe("Minecraft server");
       expect(collector.allowMultiple).toBe(false);
     });
   });

@@ -11,8 +11,8 @@ export const cacheAccess = {
   settings: accessPair(
     "cache",
     {
-      read: { description: "Read Cache Settings" },
-      manage: { description: "Update Cache Settings" },
+      read: { description: "Read cache settings" },
+      manage: { description: "Update cache settings" },
     },
     {
       pluginId: pluginMetadata.pluginId,

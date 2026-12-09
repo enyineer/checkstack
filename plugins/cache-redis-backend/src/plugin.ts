@@ -29,7 +29,7 @@ export type RedisCacheConfigInput = z.infer<typeof configSchema>;
  */
 export class RedisCachePlugin implements CachePlugin<RedisCacheConfigInput> {
   id = "redis";
-  displayName = "Redis Cache";
+  displayName = "Redis cache";
   description =
     "Distributed Redis-backed cache for horizontally-scaled (multi-pod) deployments";
   configVersion = 1;

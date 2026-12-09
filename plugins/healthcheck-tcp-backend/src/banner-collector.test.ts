@@ -100,7 +100,7 @@ describe("BannerCollector", () => {
       const collector = new BannerCollector();
 
       expect(collector.id).toBe("banner");
-      expect(collector.displayName).toBe("TCP Banner");
+      expect(collector.displayName).toBe("TCP banner");
       expect(collector.allowMultiple).toBe(false);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

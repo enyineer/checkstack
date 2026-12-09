@@ -71,7 +71,7 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
     triggerRegistry.register(
       {
         id: "incident.created",
-        displayName: "Incident Created",
+        displayName: "Incident created",
         payloadSchema: z.object({ incidentId: z.string() }),
         hook: createHook<{ incidentId: string }>("incident.created"),
       },

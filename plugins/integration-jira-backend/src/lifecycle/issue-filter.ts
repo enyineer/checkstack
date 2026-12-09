@@ -71,7 +71,7 @@ const excludeDoneField = z
   .describe(
     "Treat issues in a Done status as NOT matching. Closing an issue then counts as it stopping to match.",
   )
-  .meta({ title: "Exclude Done issues" });
+  .meta({ title: "Exclude done issues" });
 
 /** Filter config of the created / updated / matched / unmatched triggers. */
 export const issueFilterConfigSchema = z.object({

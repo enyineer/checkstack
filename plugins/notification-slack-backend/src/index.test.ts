@@ -117,7 +117,7 @@ describe("Slack Notification Strategy", () => {
 
     it("builds payload with action button", () => {
       const payload = buildSlackPayload({
-        title: "Incident Created",
+        title: "Incident created",
         body: "A new incident requires attention.",
         importance: "critical",
         action: {

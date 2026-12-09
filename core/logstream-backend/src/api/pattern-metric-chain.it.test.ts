@@ -1,5 +1,5 @@
 /**
- * PATTERN-METRIC E2E CHAIN (integration): the full path a "Pattern Metric"
+ * PATTERN-METRIC E2E CHAIN (integration): the full path a "Pattern metric"
  * health check depends on, which no other test exercises end to end.
  *
  *   createPattern (a USER template with a numeric `<*>`)

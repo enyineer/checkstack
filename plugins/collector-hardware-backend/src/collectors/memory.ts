@@ -41,14 +41,14 @@ export type MemoryConfig = z.infer<typeof memoryConfigSchema>;
 const memoryResultSchema = z.object({
   totalMb: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Total Memory",
+    "x-chart-label": "Total memory",
     "x-chart-unit": "MB",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
   usedMb: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Used Memory",
+    "x-chart-label": "Used memory",
     "x-chart-unit": "MB",
     // Off by default: absolute twin of usedPercent. The percent form is the
     // saturation signal that maps to a real problem; the MB value drifts with
@@ -59,7 +59,7 @@ const memoryResultSchema = z.object({
   }),
   freeMb: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Free Memory",
+    "x-chart-label": "Free memory",
     "x-chart-unit": "MB",
     // Off by default: inverse of usedMb and therefore the same absolute twin
     // of usedPercent. Tracked via the percent form instead.
@@ -69,7 +69,7 @@ const memoryResultSchema = z.object({
   }),
   usedPercent: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Memory Usage",
+    "x-chart-label": "Memory usage",
     "x-chart-unit": "%",
     // Percent saturation signal: the canonical memory pressure metric. Kept
     // enabled and widened toward fewer false positives.
@@ -82,7 +82,7 @@ const memoryResultSchema = z.object({
   }),
   swapUsedMb: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Swap Used",
+    "x-chart-label": "Swap used",
     "x-chart-unit": "MB",
     // Off by default: swap-used is usually flat near zero, so a learned
     // baseline is degenerate and the tiniest jitter fires. Swap activity is a
@@ -94,7 +94,7 @@ const memoryResultSchema = z.object({
   }).optional(),
   swapTotalMb: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Swap Total",
+    "x-chart-label": "Swap total",
     "x-chart-unit": "MB",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
@@ -107,7 +107,7 @@ export type MemoryResult = z.infer<typeof memoryResultSchema>;
 const memoryAggregatedFields = {
   avgUsedPercent: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Memory Usage",
+    "x-chart-label": "Avg memory usage",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -115,7 +115,7 @@ const memoryAggregatedFields = {
   }),
   maxUsedPercent: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Memory Usage",
+    "x-chart-label": "Max memory usage",
     "x-chart-unit": "%",
     // Off by default: a max rollup alerts on the single peak sample per
     // window. The avg rollup is the stable signal; this stays chartable.
@@ -125,7 +125,7 @@ const memoryAggregatedFields = {
   }),
   avgUsedMb: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Memory Used",
+    "x-chart-label": "Avg memory used",
     "x-chart-unit": "MB",
     // Off by default: absolute twin of avgUsedPercent. Tracked via the
     // percent rollup instead.
@@ -151,7 +151,7 @@ export class MemoryCollector implements CollectorStrategy<
   MemoryAggregatedResult
 > {
   id = "memory";
-  displayName = "Memory Metrics";
+  displayName = "Memory metrics";
   description = "Collects RAM and swap usage via SSH";
 
   supportedPlugins = [sshPluginMetadata];

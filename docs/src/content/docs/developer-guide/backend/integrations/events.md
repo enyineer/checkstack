@@ -131,7 +131,7 @@ export default createBackendPlugin({
     integrationEvents.registerEvent(
       {
         hook: incidentHooks.incidentCreated,
-        displayName: "Incident Created",
+        displayName: "Incident created",
         description: "Fires when a new incident is created",
         category: "Incidents",
         payloadSchema: incidentCreatedPayload,
@@ -142,7 +142,7 @@ export default createBackendPlugin({
     integrationEvents.registerEvent(
       {
         hook: incidentHooks.incidentResolved,
-        displayName: "Incident Resolved",
+        displayName: "Incident resolved",
         description: "Fires when an incident is marked as resolved",
         category: "Incidents",
         payloadSchema: incidentResolvedPayload,
@@ -192,7 +192,7 @@ Sometimes you want to modify the payload before it's sent to external systems. U
 integrationEvents.registerEvent(
   {
     hook: incidentHooks.incidentCreated,
-    displayName: "Incident Created",
+    displayName: "Incident created",
     category: "Incidents",
     payloadSchema: incidentCreatedPayload,
     
@@ -309,7 +309,7 @@ export default createBackendPlugin({
 
     integrationEvents.registerEvent({
       hook: incidentHooks.incidentCreated,
-      displayName: "Incident Created",
+      displayName: "Incident created",
       description: "Fires when a new incident is created",
       category: "Incidents",
       payloadSchema: incidentCreatedPayload,
@@ -317,7 +317,7 @@ export default createBackendPlugin({
 
     integrationEvents.registerEvent({
       hook: incidentHooks.incidentUpdated,
-      displayName: "Incident Updated",
+      displayName: "Incident updated",
       description: "Fires when an incident is updated",
       category: "Incidents",
       payloadSchema: incidentUpdatedPayload,
@@ -325,7 +325,7 @@ export default createBackendPlugin({
 
     integrationEvents.registerEvent({
       hook: incidentHooks.incidentResolved,
-      displayName: "Incident Resolved",
+      displayName: "Incident resolved",
       description: "Fires when an incident is resolved",
       category: "Incidents",
       payloadSchema: incidentResolvedPayload,

@@ -96,7 +96,7 @@ const tcpResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -124,7 +124,7 @@ type TcpResult = z.infer<typeof tcpResultSchema>;
 const tcpAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -138,7 +138,7 @@ const tcpAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -266,7 +266,7 @@ export class TcpHealthCheckStrategy implements HealthCheckStrategy<
   typeof tcpAggregatedFields
 > {
   id = "tcp";
-  displayName = "TCP Health Check";
+  displayName = "TCP health check";
   description = "TCP port connectivity check with optional banner grab";
   category = StrategyCategory.NETWORKING;
 

@@ -53,7 +53,7 @@ const renderedCommandSchema = z.string().trim().min(1);
 const commandResultSchema = healthResultSchema({
   exitCode: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Exit Code",
+    "x-chart-label": "Exit code",
     // Disabled by default: the command is arbitrary and user-supplied, so the
     // exit code has no learnable baseline (many commands legitimately return
     // non-zero, and the meaningful "did it succeed" signal is already carried
@@ -65,17 +65,17 @@ const commandResultSchema = healthResultSchema({
   }),
   stdout: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Standard Output",
+    "x-chart-label": "Standard output",
     "x-anomaly-enabled": false,
   }),
   stderr: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Standard Error",
+    "x-chart-label": "Standard error",
     "x-anomaly-enabled": false,
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -93,7 +93,7 @@ export type CommandResult = z.infer<typeof commandResultSchema>;
 const commandAggregatedFields = {
   avgExecutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -107,7 +107,7 @@ const commandAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -145,7 +145,7 @@ export class CommandCollector implements CollectorStrategy<
    * Fully-qualified: healthcheck-ssh.command
    */
   id = "command";
-  displayName = "Shell Command";
+  displayName = "Shell command";
   description = "Execute a shell command and check the result";
 
   supportedPlugins = [sshPluginMetadata];

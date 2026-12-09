@@ -35,7 +35,7 @@ export type MinecraftPlayersConfig = z.infer<
 const minecraftPlayersResultSchema = z.object({
   onlinePlayers: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Online Players",
+    "x-chart-label": "Online players",
     // Player population swings widely run to run with no stable baseline and
     // no good or bad direction. Chart only, do not alert.
     "x-anomaly-enabled": false,
@@ -43,7 +43,7 @@ const minecraftPlayersResultSchema = z.object({
   }),
   maxPlayers: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Max Players",
+    "x-chart-label": "Max players",
     // Slot limit is a static config echo, not a health signal. Chart only.
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
@@ -65,7 +65,7 @@ export type MinecraftPlayersResult = z.infer<
 const minecraftPlayersAggregatedFields = {
   avgOnlinePlayers: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Online Players",
+    "x-chart-label": "Avg online players",
     // Volatile player population, see the per-run online players field. Chart
     // only, do not alert.
     "x-anomaly-enabled": false,
@@ -73,7 +73,7 @@ const minecraftPlayersAggregatedFields = {
   }),
   maxOnlinePlayers: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Online Players",
+    "x-chart-label": "Max online players",
     "x-anomaly-enabled": false,
     "x-chart-priority": 30,
   }),
@@ -102,7 +102,7 @@ export class MinecraftPlayersCollector implements CollectorStrategy<
   MinecraftPlayersAggregatedResult
 > {
   id = "minecraft-players";
-  displayName = "Minecraft Players";
+  displayName = "Minecraft players";
   description =
     "Get player count and list from Minecraft server via RCON list command";
 

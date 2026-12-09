@@ -95,7 +95,7 @@ const redisResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -118,7 +118,7 @@ type RedisResult = z.infer<typeof redisResultSchema>;
 const redisAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -133,7 +133,7 @@ const redisAggregatedFields = {
   }),
   maxConnectionTime: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Connection Time",
+    "x-chart-label": "Max connection time",
     "x-chart-unit": "ms",
     // Per-bucket max captures the single worst sample, which spikes
     // run-to-run with no stable baseline. Keep it chartable but do not alert
@@ -144,7 +144,7 @@ const redisAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -235,7 +235,7 @@ export class RedisHealthCheckStrategy implements HealthCheckStrategy<
   typeof redisAggregatedFields
 > {
   id = "redis";
-  displayName = "Redis Health Check";
+  displayName = "Redis health check";
   description = "Redis server connectivity and health monitoring";
   category = StrategyCategory.DATABASE;
 

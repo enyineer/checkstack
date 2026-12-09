@@ -13,7 +13,7 @@ Checkstack learns a baseline for each monitored metric from its recent history (
 - **Drift** is a slow trend that a single reading would not reveal, such as a memory leak or gradually rising latency. It is checked periodically by looking at the slope of recent samples.
 
 > [!NOTE]
-> Anomaly detection only runs on metrics a strategy has marked as eligible. You will see an Anomaly Detection card on a health check's configuration page when its result exposes metrics that support it.
+> Anomaly detection only runs on metrics a strategy has marked as eligible. You will see an Anomaly detection card on a health check's configuration page when its result exposes metrics that support it.
 
 ## It does not change health state
 

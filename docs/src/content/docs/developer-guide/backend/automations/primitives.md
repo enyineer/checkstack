@@ -65,7 +65,7 @@ Guard a reference with truthiness (`&& artifacts.<id>...`), not `!= null`: a mis
 The editor makes these references discoverable:
 
 - A producing step's card shows its reference (`create → artifacts.open_incident`), and a trigger's card shows its `id`.
-- The autocomplete and the **fx** picker list every producing step of the automation, not only the upstream ones. Each artifact row names its source, for example *From step "Create Incident" in an earlier run for the same issue*. The inline autocomplete shows that note for the highlighted row below the list.
+- The autocomplete and the **fx** picker list every producing step of the automation, not only the upstream ones. Each artifact row names its source, for example *From step "Create incident" in an earlier run for the same issue*. The inline autocomplete shows that note for the highlighted row below the list.
 
 Name producing steps after what they create (`open_incident`, `file_ticket`), so references read as plain language.
 

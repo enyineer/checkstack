@@ -404,7 +404,7 @@ import { systemHealthCollapseKey } from "@checkstack/healthcheck-common";
 await notificationApi.notifyUsers({
   userIds: ["user-1"],
   notification: {
-    title: "Health Check Failed",
+    title: "Health check failed",
     body: "**System:** api-server\n\nThe system is now in **degraded** state.",
     importance: "critical",
     action: { label: "View Dashboard", url: "https://..." },
@@ -892,7 +892,7 @@ await notificationApi.sendExternal({
   userIds: ["user-1", "user-2"],
   strategyId: "notification-smtp.smtp", // optional, defaults to all enabled
   notification: {
-    title: "Health Check Failed",
+    title: "Health check failed",
     description: "System 'api-server' is degraded",
     importance: "critical",
     type: "healthcheck.alert",

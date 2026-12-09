@@ -88,7 +88,7 @@ function makeConnectionDeps() {
   actionRegistry.register(
     {
       id: "create_issue",
-      displayName: "Create Jira Issue",
+      displayName: "Create Jira issue",
       config: new Versioned({
         version: 1,
         schema: z.object({ connectionId: z.string().min(1) }),

@@ -239,7 +239,7 @@ export class WindowMetricsCollector
     >
 {
   id = WINDOW_METRICS_COLLECTOR_ID;
-  displayName = "Window Metrics";
+  displayName = "Window metrics";
   description =
     "Windowed log severity + pattern metrics for a stream (assertable)";
 
