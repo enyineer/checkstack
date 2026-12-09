@@ -35,14 +35,20 @@
           },
           "excludedDependencyIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "type": "array"
           },
           "healthCheckConfigurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "systemId": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           },
@@ -52,6 +58,8 @@
             "type": "number"
           },
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "windowDays": {
@@ -156,6 +164,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -182,6 +192,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -242,8 +254,11 @@
         "properties": {
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 1000,
             "type": "array"
           }
         },
@@ -495,6 +510,8 @@
         "properties": {
           "endDate": {},
           "objectiveId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "startDate": {}
@@ -565,9 +582,13 @@
       "input": {
         "properties": {
           "limit": {
-            "type": "number"
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
           },
           "objectiveId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -644,7 +665,8 @@
                 "durationSeconds",
                 "attributionType",
                 "upstreamSystemId",
-                "upstreamSystemName"
+                "upstreamSystemName",
+                "source"
               ],
               "type": "object"
             },
@@ -661,6 +683,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -900,6 +924,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1135,7 +1161,9 @@
       "input": {
         "properties": {
           "limit": {
-            "type": "number"
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1501,11 +1529,16 @@
           },
           "excludedDependencyIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "type": "array"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "target": {

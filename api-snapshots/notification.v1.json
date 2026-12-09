@@ -1,115 +1,17 @@
 {
   "pluginId": "notification",
   "procedures": {
-    "bulkSubscribe": {
-      "input": {
-        "properties": {
-          "groupId": {
-            "type": "string"
-          },
-          "userIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "groupId",
-          "userIds"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "subscribedCount": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "subscribedCount"
-        ],
-        "type": "object"
-      }
-    },
-    "createGroup": {
-      "input": {
-        "properties": {
-          "groupId": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "ownerPlugin": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "groupId",
-          "name",
-          "description",
-          "ownerPlugin"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      }
-    },
-    "deleteGroup": {
-      "input": {
-        "properties": {
-          "groupId": {
-            "type": "string"
-          },
-          "ownerPlugin": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "groupId",
-          "ownerPlugin"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "success"
-        ],
-        "type": "object"
-      }
-    },
     "deleteNotification": {
       "input": {
         "properties": {
-          "notificationId": {
+          "id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
           }
         },
         "required": [
-          "notificationId"
+          "id"
         ],
         "type": "object"
       },
@@ -220,9 +122,12 @@
       "input": {
         "properties": {
           "returnUrl": {
+            "maxLength": 2000,
             "type": "string"
           },
           "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -318,9 +223,13 @@
               "type": "object"
             },
             "ownerPluginId": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "qualifiedId": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "requiresOAuthLink": {
@@ -350,35 +259,6 @@
           "type": "object"
         },
         "type": "array"
-      }
-    },
-    "getGroupSubscribers": {
-      "input": {
-        "properties": {
-          "groupId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "groupId"
-        ],
-        "type": "object"
-      },
-      "operationType": "query",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "userIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "userIds"
-        ],
-        "type": "object"
       }
     },
     "getGroups": {
@@ -416,8 +296,11 @@
         "properties": {
           "groupIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 500,
             "type": "array"
           }
         },
@@ -508,6 +391,8 @@
                     "additionalProperties": false,
                     "properties": {
                       "id": {
+                        "maxLength": 255,
+                        "minLength": 1,
                         "type": "string"
                       },
                       "kind": {
@@ -604,7 +489,7 @@
           "retentionDays": {
             "maximum": 365,
             "minimum": 1,
-            "type": "number"
+            "type": "integer"
           }
         },
         "required": [
@@ -654,7 +539,9 @@
         "additionalProperties": false,
         "properties": {
           "count": {
-            "type": "number"
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
@@ -702,6 +589,8 @@
             },
             "linkedAt": {},
             "strategyId": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "userConfig": {
@@ -738,6 +627,8 @@
       "input": {
         "properties": {
           "targetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -781,12 +672,16 @@
               "type": "string"
             },
             "parentTargetTypeId": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "resourceKind": {
               "type": "string"
             },
             "targetTypeId": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             }
           },
@@ -821,15 +716,21 @@
               "type": "object"
             },
             "localId": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "ownerPlugin": {
               "type": "string"
             },
             "specId": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "targetTypeId": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             }
           },
@@ -848,7 +749,7 @@
     "markAsRead": {
       "input": {
         "properties": {
-          "notificationId": {
+          "id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
@@ -865,9 +766,13 @@
           "action": {
             "properties": {
               "label": {
+                "maxLength": 100,
+                "minLength": 1,
                 "type": "string"
               },
               "url": {
+                "maxLength": 2000,
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -878,16 +783,21 @@
             "type": "object"
           },
           "body": {
+            "maxLength": 20000,
             "type": "string"
           },
           "collapseKey": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
           "excludeUserIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "importance": {
@@ -899,22 +809,31 @@
             "type": "string"
           },
           "originEnvironmentId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "resourceKeys": {
             "items": {
+              "maxLength": 200,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 100,
             "minItems": 1,
             "type": "array"
           },
           "specId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "subjects": {
             "items": {
               "properties": {
                 "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "kind": {
@@ -944,6 +863,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 50,
             "minItems": 1,
             "type": "array"
           }
@@ -981,12 +901,16 @@
             "type": "string"
           },
           "parentTargetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "resourceKind": {
             "type": "string"
           },
           "targetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1027,15 +951,21 @@
             "type": "object"
           },
           "localId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "ownerPlugin": {
             "type": "string"
           },
           "specId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "targetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1066,9 +996,13 @@
       "input": {
         "properties": {
           "resourceKey": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "targetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1096,9 +1030,13 @@
       "input": {
         "properties": {
           "resourceKey": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "targetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1153,6 +1091,7 @@
       "input": {
         "properties": {
           "body": {
+            "maxLength": 100000,
             "type": "string"
           },
           "importance": {
@@ -1201,6 +1140,8 @@
                   "type": "string"
                 },
                 "strategyId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "success": {
@@ -1227,6 +1168,8 @@
       "input": {
         "properties": {
           "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1260,9 +1203,13 @@
               "action": {
                 "properties": {
                   "label": {
+                    "maxLength": 100,
+                    "minLength": 1,
                     "type": "string"
                   },
                   "url": {
+                    "maxLength": 2000,
+                    "minLength": 1,
                     "type": "string"
                   }
                 },
@@ -1273,6 +1220,7 @@
                 "type": "object"
               },
               "body": {
+                "maxLength": 20000,
                 "type": "string"
               },
               "importance": {
@@ -1291,6 +1239,8 @@
             "type": "object"
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1315,6 +1265,8 @@
                   "type": "string"
                 },
                 "strategyId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "success": {
@@ -1341,18 +1293,26 @@
       "input": {
         "properties": {
           "childResourceKey": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "childTargetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "parents": {
             "items": {
               "properties": {
                 "parentResourceKey": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "parentTargetTypeId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 }
               },
@@ -1395,7 +1355,7 @@
           "retentionDays": {
             "maximum": 365,
             "minimum": 1,
-            "type": "number"
+            "type": "integer"
           }
         },
         "required": [
@@ -1414,6 +1374,8 @@
             "type": "boolean"
           },
           "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "userConfig": {
@@ -1437,6 +1399,8 @@
       "input": {
         "properties": {
           "groupId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1452,6 +1416,8 @@
       "input": {
         "properties": {
           "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1467,6 +1433,8 @@
       "input": {
         "properties": {
           "groupId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1499,6 +1467,8 @@
             "type": "object"
           },
           "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1530,6 +1500,8 @@
             "type": "object"
           },
           "targetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1575,6 +1547,8 @@
             "type": "array"
           },
           "targetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },

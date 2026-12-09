@@ -183,6 +183,7 @@
       "input": {
         "properties": {
           "query": {
+            "maxLength": 200,
             "type": "string"
           }
         },

@@ -5,6 +5,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -31,9 +33,13 @@
       "input": {
         "properties": {
           "automationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -917,6 +923,7 @@
             "type": "string"
           },
           "runAs": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
@@ -928,6 +935,8 @@
             "type": "string"
           },
           "teamId": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1908,6 +1917,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1934,6 +1945,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2912,9 +2925,13 @@
       "input": {
         "properties": {
           "automationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3127,12 +3144,17 @@
       "input": {
         "properties": {
           "actionPath": {
+            "maxLength": 500,
             "type": "string"
           },
           "automationId": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "runId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -4340,6 +4362,7 @@
             "type": "string"
           },
           "systemId": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -5383,9 +5406,13 @@
                   "type": "string"
                 },
                 "eventId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "providerConfig": {
@@ -5396,12 +5423,16 @@
                   "type": "object"
                 },
                 "providerId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "reason": {
                   "type": "string"
                 },
                 "subscriptionId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "subscriptionName": {
@@ -5433,6 +5464,8 @@
       "input": {
         "properties": {
           "automationId": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "limit": {
@@ -5441,7 +5474,7 @@
             "type": "integer"
           },
           "offset": {
-            "maximum": 9007199254740991,
+            "maximum": 1000000,
             "minimum": 0,
             "type": "integer"
           },
@@ -5561,6 +5594,8 @@
           },
           "since": {},
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -5725,6 +5760,8 @@
       "input": {
         "properties": {
           "automationId": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "payload": {
@@ -5735,6 +5772,8 @@
             "type": "object"
           },
           "triggerId": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -5775,6 +5814,7 @@
             "type": "string"
           },
           "template": {
+            "maxLength": 100000,
             "type": "string"
           }
         },
@@ -5891,6 +5931,7 @@
             "type": "string"
           },
           "script": {
+            "maxLength": 200000,
             "type": "string"
           },
           "secretEnv": {
@@ -5917,6 +5958,7 @@
             "type": "integer"
           },
           "workingDirectory": {
+            "maxLength": 1000,
             "type": "string"
           }
         },
@@ -5970,6 +6012,8 @@
             "type": "boolean"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -7807,6 +7851,8 @@
             ]
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "name": {
@@ -7815,6 +7861,7 @@
             "type": "string"
           },
           "runAs": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },

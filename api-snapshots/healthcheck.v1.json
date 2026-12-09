@@ -18,8 +18,11 @@
                 "anyOf": [
                   {
                     "items": {
+                      "maxLength": 255,
+                      "minLength": 1,
                       "type": "string"
                     },
+                    "maxItems": 200,
                     "type": "array"
                   },
                   {
@@ -43,8 +46,11 @@
                   "anyOf": [
                     {
                       "items": {
+                        "maxLength": 255,
+                        "minLength": 1,
                         "type": "string"
                       },
+                      "maxItems": 200,
                       "type": "array"
                     },
                     {
@@ -53,14 +59,19 @@
                   ]
                 },
                 "propertyNames": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "type": "object"
               },
               "satelliteIds": {
                 "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
+                "maxItems": 100,
                 "type": "array"
               },
               "stateThresholds": {
@@ -158,6 +169,8 @@
             "type": "object"
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -182,12 +195,15 @@
                       "items": {
                         "properties": {
                           "field": {
+                            "maxLength": 200,
                             "type": "string"
                           },
                           "jsonPath": {
+                            "maxLength": 500,
                             "type": "string"
                           },
                           "operator": {
+                            "maxLength": 50,
                             "type": "string"
                           },
                           "value": {}
@@ -198,9 +214,11 @@
                         ],
                         "type": "object"
                       },
+                      "maxItems": 100,
                       "type": "array"
                     },
                     "collectorId": {
+                      "maxLength": 200,
                       "type": "string"
                     },
                     "config": {
@@ -211,6 +229,7 @@
                       "type": "object"
                     },
                     "id": {
+                      "maxLength": 100,
                       "type": "string"
                     }
                   },
@@ -221,6 +240,7 @@
                   ],
                   "type": "object"
                 },
+                "maxItems": 50,
                 "type": "array"
               },
               "config": {
@@ -236,10 +256,12 @@
                 "type": "integer"
               },
               "name": {
+                "maxLength": 200,
                 "minLength": 1,
                 "type": "string"
               },
               "strategyId": {
+                "maxLength": 200,
                 "minLength": 1,
                 "type": "string"
               }
@@ -259,8 +281,11 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
+                "maxItems": 200,
                 "type": "array"
               },
               {
@@ -284,8 +309,11 @@
               "anyOf": [
                 {
                   "items": {
+                    "maxLength": 255,
+                    "minLength": 1,
                     "type": "string"
                   },
+                  "maxItems": 200,
                   "type": "array"
                 },
                 {
@@ -294,14 +322,19 @@
               ]
             },
             "propertyNames": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "type": "object"
           },
           "satelliteIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "stateThresholds": {
@@ -393,6 +426,8 @@
             ]
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -415,12 +450,15 @@
                     "additionalProperties": false,
                     "properties": {
                       "field": {
+                        "maxLength": 200,
                         "type": "string"
                       },
                       "jsonPath": {
+                        "maxLength": 500,
                         "type": "string"
                       },
                       "operator": {
+                        "maxLength": 50,
                         "type": "string"
                       },
                       "value": {}
@@ -431,9 +469,11 @@
                     ],
                     "type": "object"
                   },
+                  "maxItems": 100,
                   "type": "array"
                 },
                 "collectorId": {
+                  "maxLength": 200,
                   "type": "string"
                 },
                 "config": {
@@ -444,6 +484,7 @@
                   "type": "object"
                 },
                 "id": {
+                  "maxLength": 100,
                   "type": "string"
                 }
               },
@@ -532,12 +573,15 @@
                   "items": {
                     "properties": {
                       "field": {
+                        "maxLength": 200,
                         "type": "string"
                       },
                       "jsonPath": {
+                        "maxLength": 500,
                         "type": "string"
                       },
                       "operator": {
+                        "maxLength": 50,
                         "type": "string"
                       },
                       "value": {}
@@ -548,9 +592,11 @@
                     ],
                     "type": "object"
                   },
+                  "maxItems": 100,
                   "type": "array"
                 },
                 "collectorId": {
+                  "maxLength": 200,
                   "type": "string"
                 },
                 "config": {
@@ -561,6 +607,7 @@
                   "type": "object"
                 },
                 "id": {
+                  "maxLength": 100,
                   "type": "string"
                 }
               },
@@ -571,6 +618,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 50,
             "type": "array"
           },
           "config": {
@@ -586,14 +634,18 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
           "strategyId": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -618,12 +670,15 @@
                     "additionalProperties": false,
                     "properties": {
                       "field": {
+                        "maxLength": 200,
                         "type": "string"
                       },
                       "jsonPath": {
+                        "maxLength": 500,
                         "type": "string"
                       },
                       "operator": {
+                        "maxLength": 50,
                         "type": "string"
                       },
                       "value": {}
@@ -634,9 +689,11 @@
                     ],
                     "type": "object"
                   },
+                  "maxItems": 100,
                   "type": "array"
                 },
                 "collectorId": {
+                  "maxLength": 200,
                   "type": "string"
                 },
                 "config": {
@@ -647,6 +704,7 @@
                   "type": "object"
                 },
                 "id": {
+                  "maxLength": 100,
                   "type": "string"
                 }
               },
@@ -729,6 +787,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -743,16 +803,20 @@
     "disassociateSystem": {
       "input": {
         "properties": {
-          "configId": {
+          "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
         "required": [
           "systemId",
-          "configId"
+          "configurationId"
         ],
         "type": "object"
       },
@@ -763,23 +827,33 @@
       "input": {
         "properties": {
           "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "endDate": {},
           "environmentId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "startDate": {},
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "targetPoints": {
             "maximum": 2000,
             "minimum": 10,
-            "type": "number"
+            "type": "integer"
           }
         },
         "required": [
@@ -807,13 +881,6 @@
                 "bucketEnd": {},
                 "bucketIntervalSeconds": {
                   "type": "number"
-                },
-                "bucketSize": {
-                  "enum": [
-                    "hourly",
-                    "daily"
-                  ],
-                  "type": "string"
                 },
                 "bucketStart": {},
                 "degradedCount": {
@@ -868,8 +935,11 @@
         "properties": {
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 1000,
             "type": "array"
           }
         },
@@ -903,12 +973,15 @@
         "properties": {
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "transitionWindowMinutes": {
-            "maximum": 9007199254740991,
+            "maximum": 10080,
             "minimum": 1,
             "type": "integer"
           }
@@ -999,20 +1072,26 @@
           "endDate": {},
           "environmentIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "type": "array"
           },
           "maxBuckets": {
             "maximum": 100,
             "minimum": 1,
-            "type": "number"
+            "type": "integer"
           },
           "startDate": {},
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 1000,
             "type": "array"
           }
         },
@@ -1161,8 +1240,11 @@
         "properties": {
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 1000,
             "type": "array"
           }
         },
@@ -1409,12 +1491,17 @@
       "input": {
         "properties": {
           "environmentId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 1000,
             "type": "array"
           }
         },
@@ -1590,26 +1677,34 @@
             "minimum": 12,
             "type": "integer"
           },
+          "endDate": {},
           "environmentId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
-          "from": {},
+          "startDate": {},
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 200,
             "type": "array"
-          },
-          "to": {}
+          }
         },
         "required": [
           "systemIds",
-          "from",
-          "to",
+          "startDate",
+          "endDate",
           "buckets"
         ],
         "type": "object"
@@ -1660,6 +1755,8 @@
       "input": {
         "properties": {
           "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1720,6 +1817,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1741,12 +1840,15 @@
                     "additionalProperties": false,
                     "properties": {
                       "field": {
+                        "maxLength": 200,
                         "type": "string"
                       },
                       "jsonPath": {
+                        "maxLength": 500,
                         "type": "string"
                       },
                       "operator": {
+                        "maxLength": 50,
                         "type": "string"
                       },
                       "value": {}
@@ -1757,9 +1859,11 @@
                     ],
                     "type": "object"
                   },
+                  "maxItems": 100,
                   "type": "array"
                 },
                 "collectorId": {
+                  "maxLength": 200,
                   "type": "string"
                 },
                 "config": {
@@ -1770,6 +1874,7 @@
                   "type": "object"
                 },
                 "id": {
+                  "maxLength": 100,
                   "type": "string"
                 }
               },
@@ -1851,12 +1956,14 @@
     "getConfigurationAssignments": {
       "input": {
         "properties": {
-          "configId": {
+          "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
         "required": [
-          "configId"
+          "configurationId"
         ],
         "type": "object"
       },
@@ -2069,12 +2176,15 @@
                           "additionalProperties": false,
                           "properties": {
                             "field": {
+                              "maxLength": 200,
                               "type": "string"
                             },
                             "jsonPath": {
+                              "maxLength": 500,
                               "type": "string"
                             },
                             "operator": {
+                              "maxLength": 50,
                               "type": "string"
                             },
                             "value": {}
@@ -2085,9 +2195,11 @@
                           ],
                           "type": "object"
                         },
+                        "maxItems": 100,
                         "type": "array"
                       },
                       "collectorId": {
+                        "maxLength": 200,
                         "type": "string"
                       },
                       "config": {
@@ -2098,6 +2210,7 @@
                         "type": "object"
                       },
                       "id": {
+                        "maxLength": 100,
                         "type": "string"
                       }
                     },
@@ -2188,26 +2301,37 @@
       "input": {
         "properties": {
           "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "endDate": {},
           "environmentId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "sourceFilter": {
+            "maxLength": 200,
             "type": "string"
           },
           "startDate": {},
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "targetPoints": {
             "maximum": 2000,
             "minimum": 10,
-            "type": "number"
+            "type": "integer"
           }
         },
         "required": [
@@ -2242,13 +2366,6 @@
                 "bucketEnd": {},
                 "bucketIntervalSeconds": {
                   "type": "number"
-                },
-                "bucketSize": {
-                  "enum": [
-                    "hourly",
-                    "daily"
-                  ],
-                  "type": "string"
                 },
                 "bucketStart": {},
                 "degradedCount": {
@@ -2302,20 +2419,32 @@
       "input": {
         "properties": {
           "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "endDate": {},
           "environmentId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "limit": {
-            "type": "number"
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
           },
           "offset": {
-            "type": "number"
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           },
           "sortOrder": {
             "enum": [
@@ -2325,6 +2454,7 @@
             "type": "string"
           },
           "sourceFilter": {
+            "maxLength": 200,
             "type": "string"
           },
           "startDate": {},
@@ -2337,9 +2467,12 @@
               ],
               "type": "string"
             },
+            "maxItems": 10,
             "type": "array"
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2421,13 +2554,17 @@
       "input": {
         "properties": {
           "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "transitionWindowMinutes": {
-            "maximum": 9007199254740991,
+            "maximum": 10080,
             "minimum": 1,
             "type": "integer"
           }
@@ -2501,20 +2638,32 @@
       "input": {
         "properties": {
           "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "endDate": {},
           "environmentId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "limit": {
-            "type": "number"
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
           },
           "offset": {
-            "type": "number"
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           },
           "sortOrder": {
             "enum": [
@@ -2524,6 +2673,7 @@
             "type": "string"
           },
           "sourceFilter": {
+            "maxLength": 200,
             "type": "string"
           },
           "startDate": {},
@@ -2536,9 +2686,12 @@
               ],
               "type": "string"
             },
+            "maxItems": 10,
             "type": "array"
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2628,9 +2781,13 @@
       "input": {
         "properties": {
           "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2688,6 +2845,8 @@
       "input": {
         "properties": {
           "runId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2753,27 +2912,39 @@
       "input": {
         "properties": {
           "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "endDate": {},
           "environmentId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "environmentIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "type": "array"
           },
           "maxBuckets": {
             "maximum": 100,
             "minimum": 1,
-            "type": "number"
+            "type": "integer"
           },
           "sourceFilter": {
+            "maxLength": 200,
             "type": "string"
           },
           "startDate": {},
@@ -2786,9 +2957,12 @@
               ],
               "type": "string"
             },
+            "maxItems": 10,
             "type": "array"
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2920,7 +3094,9 @@
       "input": {
         "properties": {
           "limitPerAssignment": {
-            "type": "number"
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
           },
           "startDate": {}
         },
@@ -3057,6 +3233,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3265,13 +3443,21 @@
           },
           "endDate": {},
           "environmentId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "startDate": {},
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3419,6 +3605,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3441,12 +3629,15 @@
                       "additionalProperties": false,
                       "properties": {
                         "field": {
+                          "maxLength": 200,
                           "type": "string"
                         },
                         "jsonPath": {
+                          "maxLength": 500,
                           "type": "string"
                         },
                         "operator": {
+                          "maxLength": 50,
                           "type": "string"
                         },
                         "value": {}
@@ -3457,9 +3648,11 @@
                       ],
                       "type": "object"
                     },
+                    "maxItems": 100,
                     "type": "array"
                   },
                   "collectorId": {
+                    "maxLength": 200,
                     "type": "string"
                   },
                   "config": {
@@ -3470,6 +3663,7 @@
                     "type": "object"
                   },
                   "id": {
+                    "maxLength": 100,
                     "type": "string"
                   }
                 },
@@ -3554,6 +3748,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3854,6 +4050,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -4010,6 +4208,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -4024,15 +4224,19 @@
     "resolveEnqueueEnvironments": {
       "input": {
         "properties": {
-          "configId": {
+          "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
         "required": [
-          "configId",
+          "configurationId",
           "systemId"
         ],
         "type": "object"
@@ -4061,6 +4265,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -4115,14 +4321,17 @@
               "check": {
                 "properties": {
                   "id": {
+                    "maxLength": 255,
+                    "minLength": 1,
                     "type": "string"
                   },
                   "intervalSeconds": {
-                    "maximum": 9007199254740991,
-                    "minimum": -9007199254740991,
+                    "maximum": 31536000,
+                    "minimum": 1,
                     "type": "integer"
                   },
                   "name": {
+                    "maxLength": 255,
                     "type": "string"
                   }
                 },
@@ -4136,9 +4345,12 @@
               "system": {
                 "properties": {
                   "id": {
+                    "maxLength": 255,
+                    "minLength": 1,
                     "type": "string"
                   },
                   "name": {
+                    "maxLength": 255,
                     "type": "string"
                   }
                 },
@@ -4236,12 +4448,15 @@
                       "items": {
                         "properties": {
                           "field": {
+                            "maxLength": 200,
                             "type": "string"
                           },
                           "jsonPath": {
+                            "maxLength": 500,
                             "type": "string"
                           },
                           "operator": {
+                            "maxLength": 50,
                             "type": "string"
                           },
                           "value": {}
@@ -4252,9 +4467,11 @@
                         ],
                         "type": "object"
                       },
+                      "maxItems": 100,
                       "type": "array"
                     },
                     "collectorId": {
+                      "maxLength": 200,
                       "type": "string"
                     },
                     "config": {
@@ -4265,6 +4482,7 @@
                       "type": "object"
                     },
                     "id": {
+                      "maxLength": 100,
                       "type": "string"
                     }
                   },
@@ -4275,6 +4493,7 @@
                   ],
                   "type": "object"
                 },
+                "maxItems": 50,
                 "type": "array"
               },
               "config": {
@@ -4290,10 +4509,12 @@
                 "type": "integer"
               },
               "name": {
+                "maxLength": 200,
                 "minLength": 1,
                 "type": "string"
               },
               "strategyId": {
+                "maxLength": 200,
                 "minLength": 1,
                 "type": "string"
               }
@@ -4301,6 +4522,8 @@
             "type": "object"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -4323,12 +4546,15 @@
                     "additionalProperties": false,
                     "properties": {
                       "field": {
+                        "maxLength": 200,
                         "type": "string"
                       },
                       "jsonPath": {
+                        "maxLength": 500,
                         "type": "string"
                       },
                       "operator": {
+                        "maxLength": 50,
                         "type": "string"
                       },
                       "value": {}
@@ -4339,9 +4565,11 @@
                     ],
                     "type": "object"
                   },
+                  "maxItems": 100,
                   "type": "array"
                 },
                 "collectorId": {
+                  "maxLength": 200,
                   "type": "string"
                 },
                 "config": {
@@ -4352,6 +4580,7 @@
                   "type": "object"
                 },
                 "id": {
+                  "maxLength": 100,
                   "type": "string"
                 }
               },
@@ -4434,6 +4663,8 @@
       "input": {
         "properties": {
           "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "retentionConfig": {
@@ -4464,6 +4695,8 @@
             ]
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -4487,12 +4720,15 @@
                   "items": {
                     "properties": {
                       "field": {
+                        "maxLength": 200,
                         "type": "string"
                       },
                       "jsonPath": {
+                        "maxLength": 500,
                         "type": "string"
                       },
                       "operator": {
+                        "maxLength": 50,
                         "type": "string"
                       },
                       "value": {}
@@ -4503,9 +4739,11 @@
                     ],
                     "type": "object"
                   },
+                  "maxItems": 100,
                   "type": "array"
                 },
                 "collectorId": {
+                  "maxLength": 200,
                   "type": "string"
                 },
                 "config": {
@@ -4516,6 +4754,7 @@
                   "type": "object"
                 },
                 "id": {
+                  "maxLength": 100,
                   "type": "string"
                 }
               },
@@ -4526,6 +4765,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 50,
             "type": "array"
           },
           "config": {
@@ -4536,6 +4776,8 @@
             "type": "object"
           },
           "existingConfigurationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "intervalSeconds": {
@@ -4544,10 +4786,12 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
           "strategyId": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           }

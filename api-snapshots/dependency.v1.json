@@ -8,15 +8,27 @@
             "items": {
               "properties": {
                 "environmentId": {
-                  "type": [
-                    "string",
-                    "null"
+                  "anyOf": [
+                    {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "healthCheckId": {
-                  "type": [
-                    "string",
-                    "null"
+                  "anyOf": [
+                    {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "overrideImpactType": {
@@ -33,6 +45,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "impactType": {
@@ -44,13 +57,16 @@
             "type": "string"
           },
           "label": {
+            "maxLength": 500,
             "type": "string"
           },
           "sourceSystemId": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           },
           "targetSystemId": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           },
@@ -157,9 +173,13 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -183,271 +203,16 @@
         "type": "object"
       }
     },
-    "getAllDependencies": {
-      "input": null,
-      "operationType": "query",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "dependencies": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "createdAt": {},
-                "healthCheckRules": {
-                  "items": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "dependencyId": {
-                        "type": "string"
-                      },
-                      "environmentId": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "healthCheckId": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "id": {
-                        "type": "string"
-                      },
-                      "overrideImpactType": {
-                        "enum": [
-                          "informational",
-                          "degraded",
-                          "critical"
-                        ],
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "dependencyId",
-                      "healthCheckId",
-                      "environmentId",
-                      "overrideImpactType"
-                    ],
-                    "type": "object"
-                  },
-                  "type": "array"
-                },
-                "id": {
-                  "type": "string"
-                },
-                "impactType": {
-                  "enum": [
-                    "informational",
-                    "degraded",
-                    "critical"
-                  ],
-                  "type": "string"
-                },
-                "label": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "sourceSystemId": {
-                  "type": "string"
-                },
-                "targetSystemId": {
-                  "type": "string"
-                },
-                "transitive": {
-                  "type": "boolean"
-                },
-                "updatedAt": {}
-              },
-              "required": [
-                "id",
-                "sourceSystemId",
-                "targetSystemId",
-                "impactType",
-                "transitive",
-                "label",
-                "createdAt",
-                "updatedAt"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "dependencies"
-        ],
-        "type": "object"
-      }
-    },
-    "getDependencies": {
-      "input": {
-        "properties": {
-          "direction": {
-            "enum": [
-              "upstream",
-              "downstream",
-              "both"
-            ],
-            "type": "string"
-          },
-          "systemId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "systemId"
-        ],
-        "type": "object"
-      },
-      "operationType": "query",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "dependencies": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "createdAt": {},
-                "healthCheckRules": {
-                  "items": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "dependencyId": {
-                        "type": "string"
-                      },
-                      "environmentId": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "healthCheckId": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "id": {
-                        "type": "string"
-                      },
-                      "overrideImpactType": {
-                        "enum": [
-                          "informational",
-                          "degraded",
-                          "critical"
-                        ],
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "dependencyId",
-                      "healthCheckId",
-                      "environmentId",
-                      "overrideImpactType"
-                    ],
-                    "type": "object"
-                  },
-                  "type": "array"
-                },
-                "id": {
-                  "type": "string"
-                },
-                "impactType": {
-                  "enum": [
-                    "informational",
-                    "degraded",
-                    "critical"
-                  ],
-                  "type": "string"
-                },
-                "label": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "sourceSystemId": {
-                  "type": "string"
-                },
-                "targetSystemId": {
-                  "type": "string"
-                },
-                "transitive": {
-                  "type": "boolean"
-                },
-                "updatedAt": {}
-              },
-              "required": [
-                "id",
-                "sourceSystemId",
-                "targetSystemId",
-                "impactType",
-                "transitive",
-                "label",
-                "createdAt",
-                "updatedAt"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "dependencies"
-        ],
-        "type": "object"
-      }
-    },
-    "getNodePositions": {
-      "input": null,
-      "operationType": "query",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "positions": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "systemId": {
-                  "type": "string"
-                },
-                "x": {
-                  "type": "number"
-                },
-                "y": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "systemId",
-                "x",
-                "y"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "positions"
-        ],
-        "type": "object"
-      }
-    },
-    "getWarnings": {
+    "getBulkWarnings": {
       "input": {
         "properties": {
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 500,
             "type": "array"
           }
         },
@@ -534,10 +299,50 @@
         "type": "object"
       }
     },
+    "getNodePositions": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "positions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "systemId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "systemId",
+                "x",
+                "y"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "positions"
+        ],
+        "type": "object"
+      }
+    },
     "getWarningsForSystem": {
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -616,6 +421,230 @@
         ]
       }
     },
+    "listDependencies": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "dependencies": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "healthCheckRules": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "dependencyId": {
+                        "type": "string"
+                      },
+                      "environmentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "healthCheckId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "overrideImpactType": {
+                        "enum": [
+                          "informational",
+                          "degraded",
+                          "critical"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "dependencyId",
+                      "healthCheckId",
+                      "environmentId",
+                      "overrideImpactType"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "impactType": {
+                  "enum": [
+                    "informational",
+                    "degraded",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sourceSystemId": {
+                  "type": "string"
+                },
+                "targetSystemId": {
+                  "type": "string"
+                },
+                "transitive": {
+                  "type": "boolean"
+                },
+                "updatedAt": {}
+              },
+              "required": [
+                "id",
+                "sourceSystemId",
+                "targetSystemId",
+                "impactType",
+                "transitive",
+                "label",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dependencies"
+        ],
+        "type": "object"
+      }
+    },
+    "listSystemDependencies": {
+      "input": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "upstream",
+              "downstream",
+              "both"
+            ],
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "dependencies": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "healthCheckRules": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "dependencyId": {
+                        "type": "string"
+                      },
+                      "environmentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "healthCheckId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "overrideImpactType": {
+                        "enum": [
+                          "informational",
+                          "degraded",
+                          "critical"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "dependencyId",
+                      "healthCheckId",
+                      "environmentId",
+                      "overrideImpactType"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "impactType": {
+                  "enum": [
+                    "informational",
+                    "degraded",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sourceSystemId": {
+                  "type": "string"
+                },
+                "targetSystemId": {
+                  "type": "string"
+                },
+                "transitive": {
+                  "type": "boolean"
+                },
+                "updatedAt": {}
+              },
+              "required": [
+                "id",
+                "sourceSystemId",
+                "targetSystemId",
+                "impactType",
+                "transitive",
+                "label",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dependencies"
+        ],
+        "type": "object"
+      }
+    },
     "saveNodePositions": {
       "input": {
         "properties": {
@@ -623,6 +652,8 @@
             "items": {
               "properties": {
                 "systemId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "x": {
@@ -639,6 +670,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 5000,
             "type": "array"
           }
         },
@@ -668,15 +700,27 @@
             "items": {
               "properties": {
                 "environmentId": {
-                  "type": [
-                    "string",
-                    "null"
+                  "anyOf": [
+                    {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "healthCheckId": {
-                  "type": [
-                    "string",
-                    "null"
+                  "anyOf": [
+                    {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "overrideImpactType": {
@@ -693,9 +737,12 @@
               ],
               "type": "object"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "impactType": {
@@ -707,12 +754,19 @@
             "type": "string"
           },
           "label": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "transitive": {

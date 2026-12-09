@@ -5,6 +5,8 @@
       "input": {
         "properties": {
           "token": {
+            "maxLength": 500,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -19,6 +21,8 @@
         "properties": {
           "result": {},
           "toolCallId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -33,6 +37,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -59,9 +65,13 @@
       "input": {
         "properties": {
           "integrationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "model": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "permissionMode": {
@@ -80,12 +90,20 @@
         "properties": {
           "createdAt": {},
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "integrationId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "model": {
@@ -131,13 +149,16 @@
             "items": {
               "properties": {
                 "key": {
+                  "maxLength": 100,
                   "minLength": 1,
                   "type": "string"
                 },
                 "options": {
                   "items": {
+                    "maxLength": 200,
                     "type": "string"
                   },
+                  "maxItems": 50,
                   "type": "array"
                 },
                 "type": {
@@ -166,8 +187,11 @@
           },
           "tags": {
             "items": {
+              "maxLength": 50,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 20,
             "type": "array"
           },
           "targets": {
@@ -178,6 +202,7 @@
               ],
               "type": "string"
             },
+            "maxItems": 2,
             "minItems": 1,
             "type": "array"
           }
@@ -227,13 +252,16 @@
               "additionalProperties": false,
               "properties": {
                 "key": {
+                  "maxLength": 100,
                   "minLength": 1,
                   "type": "string"
                 },
                 "options": {
                   "items": {
+                    "maxLength": 200,
                     "type": "string"
                   },
+                  "maxItems": 50,
                   "type": "array"
                 },
                 "type": {
@@ -262,8 +290,11 @@
           },
           "tags": {
             "items": {
+              "maxLength": 50,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 20,
             "type": "array"
           },
           "targets": {
@@ -274,6 +305,7 @@
               ],
               "type": "string"
             },
+            "maxItems": 2,
             "minItems": 1,
             "type": "array"
           },
@@ -293,6 +325,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -319,6 +353,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -345,6 +381,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -371,6 +409,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -388,12 +428,20 @@
             "properties": {
               "createdAt": {},
               "id": {
+                "maxLength": 255,
+                "minLength": 1,
                 "type": "string"
               },
               "integrationId": {
-                "type": [
-                  "string",
-                  "null"
+                "anyOf": [
+                  {
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "model": {
@@ -434,10 +482,14 @@
                   "type": "object"
                 },
                 "conversationId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "createdAt": {},
                 "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "role": {
@@ -504,6 +556,8 @@
                   "type": "array"
                 },
                 "connectionId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "defaultModel": {
@@ -530,7 +584,16 @@
       }
     },
     "listConversations": {
-      "input": null,
+      "input": {
+        "properties": {
+          "limit": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "operationType": "query",
       "output": {
         "additionalProperties": false,
@@ -541,12 +604,20 @@
               "properties": {
                 "createdAt": {},
                 "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "integrationId": {
-                  "type": [
-                    "string",
-                    "null"
+                  "anyOf": [
+                    {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "model": {
@@ -588,6 +659,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -608,6 +681,8 @@
                   "type": "string"
                 },
                 "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "recallHint": {
@@ -622,9 +697,15 @@
                   "type": "string"
                 },
                 "systemId": {
-                  "type": [
-                    "string",
-                    "null"
+                  "anyOf": [
+                    {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "tags": {
@@ -710,13 +791,16 @@
                     "additionalProperties": false,
                     "properties": {
                       "key": {
+                        "maxLength": 100,
                         "minLength": 1,
                         "type": "string"
                       },
                       "options": {
                         "items": {
+                          "maxLength": 200,
                           "type": "string"
                         },
+                        "maxItems": 50,
                         "type": "array"
                       },
                       "type": {
@@ -745,8 +829,11 @@
                 },
                 "tags": {
                   "items": {
+                    "maxLength": 50,
+                    "minLength": 1,
                     "type": "string"
                   },
+                  "maxItems": 20,
                   "type": "array"
                 },
                 "targets": {
@@ -757,6 +844,7 @@
                     ],
                     "type": "string"
                   },
+                  "maxItems": 2,
                   "minItems": 1,
                   "type": "array"
                 },
@@ -859,6 +947,8 @@
         "properties": {
           "input": {},
           "toolName": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -881,6 +971,8 @@
             "type": "string"
           },
           "toolCallId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -901,6 +993,8 @@
             "type": "boolean"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -928,9 +1022,13 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "model": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "permissionMode": {
@@ -952,12 +1050,20 @@
         "properties": {
           "createdAt": {},
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "integrationId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "model": {
@@ -991,6 +1097,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "name": {
@@ -1006,13 +1114,16 @@
             "items": {
               "properties": {
                 "key": {
+                  "maxLength": 100,
                   "minLength": 1,
                   "type": "string"
                 },
                 "options": {
                   "items": {
+                    "maxLength": 200,
                     "type": "string"
                   },
+                  "maxItems": 50,
                   "type": "array"
                 },
                 "type": {
@@ -1041,8 +1152,11 @@
           },
           "tags": {
             "items": {
+              "maxLength": 50,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 20,
             "type": "array"
           },
           "targets": {
@@ -1053,6 +1167,7 @@
               ],
               "type": "string"
             },
+            "maxItems": 2,
             "minItems": 1,
             "type": "array"
           }
@@ -1100,13 +1215,16 @@
               "additionalProperties": false,
               "properties": {
                 "key": {
+                  "maxLength": 100,
                   "minLength": 1,
                   "type": "string"
                 },
                 "options": {
                   "items": {
+                    "maxLength": 200,
                     "type": "string"
                   },
+                  "maxItems": 50,
                   "type": "array"
                 },
                 "type": {
@@ -1135,8 +1253,11 @@
           },
           "tags": {
             "items": {
+              "maxLength": 50,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 20,
             "type": "array"
           },
           "targets": {
@@ -1147,6 +1268,7 @@
               ],
               "type": "string"
             },
+            "maxItems": 2,
             "minItems": 1,
             "type": "array"
           },

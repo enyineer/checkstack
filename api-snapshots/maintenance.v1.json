@@ -9,6 +9,8 @@
             "type": "string"
           },
           "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "url": {
@@ -74,9 +76,12 @@
       "input": {
         "properties": {
           "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "message": {
+            "maxLength": 10000,
             "minLength": 1,
             "type": "string"
           },
@@ -165,9 +170,13 @@
             ]
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "message": {
@@ -206,12 +215,16 @@
         "properties": {
           "ids": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "minItems": 1,
             "type": "array"
           },
           "message": {
+            "maxLength": 10000,
             "type": "string"
           }
         },
@@ -262,8 +275,11 @@
         "properties": {
           "ids": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "minItems": 1,
             "type": "array"
           }
@@ -314,9 +330,12 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "message": {
+            "maxLength": 10000,
             "type": "string"
           }
         },
@@ -379,12 +398,17 @@
           },
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "minItems": 1,
             "type": "array"
           },
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -444,6 +468,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -470,9 +496,13 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -501,12 +531,17 @@
         "properties": {
           "createdAt": {},
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "message": {
+            "maxLength": 10000,
             "minLength": 1,
             "type": "string"
           },
@@ -595,9 +630,13 @@
             ]
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "message": {
@@ -636,8 +675,11 @@
         "properties": {
           "maintenanceIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "type": "array"
           }
         },
@@ -712,9 +754,13 @@
                     ]
                   },
                   "id": {
+                    "maxLength": 255,
+                    "minLength": 1,
                     "type": "string"
                   },
                   "maintenanceId": {
+                    "maxLength": 255,
+                    "minLength": 1,
                     "type": "string"
                   },
                   "message": {
@@ -766,8 +812,11 @@
         "properties": {
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 1000,
             "type": "array"
           }
         },
@@ -842,6 +891,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -983,9 +1034,13 @@
                       ]
                     },
                     "id": {
+                      "maxLength": 255,
+                      "minLength": 1,
                       "type": "string"
                     },
                     "maintenanceId": {
+                      "maxLength": 255,
+                      "minLength": 1,
                       "type": "string"
                     },
                     "message": {
@@ -1048,6 +1103,8 @@
           "from": {},
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "type": "array"
@@ -1127,6 +1184,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1186,6 +1245,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1212,6 +1273,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1241,8 +1304,13 @@
             "type": "boolean"
           },
           "limit": {
-            "maximum": 500,
+            "maximum": 100,
             "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
             "type": "integer"
           },
           "query": {
@@ -1260,6 +1328,8 @@
             "type": "string"
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1269,7 +1339,7 @@
       "output": {
         "additionalProperties": false,
         "properties": {
-          "maintenances": {
+          "items": {
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -1313,10 +1383,28 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "limit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
-          "maintenances"
+          "items",
+          "total",
+          "limit",
+          "offset"
         ],
         "type": "object"
       }
@@ -1325,9 +1413,13 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1356,6 +1448,8 @@
         "properties": {
           "ids": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 200,
@@ -1397,6 +1491,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "label": {
@@ -1404,6 +1500,8 @@
             "type": "string"
           },
           "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "url": {
@@ -1470,6 +1568,8 @@
         "properties": {
           "endAt": {},
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "startAt": {},
@@ -1478,8 +1578,11 @@
           },
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "minItems": 1,
             "type": "array"
           }

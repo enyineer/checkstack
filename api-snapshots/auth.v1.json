@@ -1,36 +1,17 @@
 {
   "pluginId": "auth",
   "procedures": {
-    "accessRules": {
-      "input": null,
-      "operationType": "query",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "accessRules": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "isInAnyTeam": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "accessRules",
-          "isInAnyTeam"
-        ],
-        "type": "object"
-      }
-    },
     "addTeamManager": {
       "input": {
         "properties": {
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -47,9 +28,13 @@
       "input": {
         "properties": {
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -72,12 +57,18 @@
             "type": "boolean"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "requestedTeamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "userType": {
@@ -104,9 +95,15 @@
             "type": "boolean"
           },
           "ownerTeamId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -122,14 +119,21 @@
         "properties": {
           "alsoAcceptCreatorOf": {
             "items": {
+              "maxLength": 200,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 50,
             "type": "array"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "parentType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -156,9 +160,13 @@
       "input": {
         "properties": {
           "objectId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -196,12 +204,18 @@
             "type": "boolean"
           },
           "objectId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "userType": {
@@ -269,14 +283,18 @@
         "properties": {
           "email": {
             "format": "email",
+            "maxLength": 320,
             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
             "type": "string"
           },
           "name": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
           "password": {
+            "maxLength": 1024,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -306,7 +324,7 @@
         "properties": {
           "expiresAt": {},
           "id": {
-            "maxLength": 512,
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -354,9 +372,13 @@
             "properties": {
               "createdAt": {},
               "createdById": {
+                "maxLength": 255,
+                "minLength": 1,
                 "type": "string"
               },
               "id": {
+                "maxLength": 255,
+                "minLength": 1,
                 "type": "string"
               },
               "name": {
@@ -394,14 +416,18 @@
         "properties": {
           "email": {
             "format": "email",
+            "maxLength": 320,
             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
             "type": "string"
           },
           "name": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
           "password": {
+            "maxLength": 1024,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -417,6 +443,8 @@
         "additionalProperties": false,
         "properties": {
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -516,11 +544,16 @@
         "properties": {
           "accessRules": {
             "items": {
+              "maxLength": 300,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 2000,
             "type": "array"
           },
           "name": {
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -549,6 +582,8 @@
             ]
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -562,6 +597,8 @@
         "additionalProperties": false,
         "properties": {
           "sessionId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "setCookies": {
@@ -608,7 +645,17 @@
     },
     "deleteApplication": {
       "input": {
-        "type": "string"
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
       },
       "operationType": "mutation",
       "output": {}
@@ -617,6 +664,7 @@
       "input": {
         "properties": {
           "clientId": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -644,9 +692,13 @@
       "input": {
         "properties": {
           "objectId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -661,21 +713,51 @@
     },
     "deleteRole": {
       "input": {
-        "type": "string"
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
       },
       "operationType": "mutation",
       "output": {}
     },
     "deleteTeam": {
       "input": {
-        "type": "string"
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
       },
       "operationType": "mutation",
       "output": {}
     },
     "deleteUser": {
       "input": {
-        "type": "string"
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
       },
       "operationType": "mutation",
       "output": {}
@@ -684,6 +766,8 @@
       "input": {
         "properties": {
           "applicationId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -705,6 +789,8 @@
                 "type": "array"
               },
               "id": {
+                "maxLength": 255,
+                "minLength": 1,
                 "type": "string"
               },
               "name": {
@@ -718,6 +804,8 @@
               },
               "teamIds": {
                 "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "type": "array"
@@ -742,6 +830,8 @@
       "input": {
         "properties": {
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -763,6 +853,8 @@
                 "type": "array"
               },
               "id": {
+                "maxLength": 255,
+                "minLength": 1,
                 "type": "string"
               },
               "name": {
@@ -776,6 +868,8 @@
               },
               "teamIds": {
                 "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "type": "array"
@@ -800,10 +894,14 @@
       "input": {
         "properties": {
           "accessRule": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "userIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "type": "array"
@@ -862,6 +960,8 @@
               "type": "boolean"
             },
             "id": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             }
           },
@@ -892,9 +992,13 @@
           "properties": {
             "createdAt": {},
             "createdById": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "id": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "lastUsedAt": {
@@ -948,6 +1052,8 @@
               "type": "array"
             },
             "id": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "name": {
@@ -976,6 +1082,8 @@
             "type": "boolean"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "name": {
@@ -1100,25 +1208,17 @@
               "type": "string"
             },
             "id": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "requiresManualRegistration": {
               "type": "boolean"
-            },
-            "type": {
-              "enum": [
-                "credential",
-                "social",
-                "ldap",
-                "saml"
-              ],
-              "type": "string"
             }
           },
           "required": [
             "id",
             "displayName",
-            "type",
             "requiresManualRegistration"
           ],
           "type": "object"
@@ -1216,16 +1316,44 @@
         "type": "object"
       }
     },
-    "getMyManagingTeams": {
-      "input": {
+    "getMyAccessRules": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
         "properties": {
-          "resourceIds": {
+          "accessRules": {
             "items": {
               "type": "string"
             },
             "type": "array"
           },
+          "isInAnyTeam": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accessRules",
+          "isInAnyTeam"
+        ],
+        "type": "object"
+      }
+    },
+    "getMyManagingTeams": {
+      "input": {
+        "properties": {
+          "resourceIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
           "resourceType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1241,6 +1369,8 @@
         "properties": {
           "teamIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "type": "array"
@@ -1263,6 +1393,8 @@
               "additionalProperties": false,
               "properties": {
                 "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "name": {
@@ -1289,12 +1421,16 @@
         "properties": {
           "objectIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 2000,
             "type": "array"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1313,9 +1449,13 @@
               "additionalProperties": false,
               "properties": {
                 "objectId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "teamId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "teamName": {
@@ -1422,9 +1562,13 @@
                   "type": "string"
                 },
                 "pluginId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "resourceType": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 }
               },
@@ -1459,6 +1603,8 @@
               "type": "array"
             },
             "id": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "isAssignable": {
@@ -1518,6 +1664,8 @@
               "type": "string"
             },
             "id": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             }
           },
@@ -1537,6 +1685,8 @@
       "input": {
         "properties": {
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1550,6 +1700,8 @@
         "additionalProperties": false,
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "managers": {
@@ -1560,6 +1712,8 @@
                   "type": "string"
                 },
                 "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "name": {
@@ -1583,6 +1737,8 @@
                   "type": "string"
                 },
                 "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "name": {
@@ -1619,6 +1775,8 @@
           "additionalProperties": false,
           "properties": {
             "id": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "isManager": {
@@ -1646,6 +1804,8 @@
       "input": {
         "properties": {
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1662,6 +1822,8 @@
             "type": "string"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "name": {
@@ -1688,6 +1850,7 @@
             "type": "integer"
           },
           "query": {
+            "maxLength": 200,
             "type": "string"
           }
         },
@@ -1702,6 +1865,8 @@
               "type": "string"
             },
             "id": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "name": {
@@ -1739,9 +1904,13 @@
             "type": "boolean"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "userType": {
@@ -1778,9 +1947,13 @@
       "input": {
         "properties": {
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "userType": {
@@ -1827,14 +2000,21 @@
           },
           "objectIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 500,
             "type": "array"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "userType": {
@@ -1874,12 +2054,17 @@
             "type": "string"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "resourceIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 500,
             "type": "array"
           }
         },
@@ -1896,6 +2081,8 @@
         "properties": {
           "accessibleIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "type": "array"
@@ -2067,9 +2254,13 @@
       "input": {
         "properties": {
           "objectId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2099,6 +2290,8 @@
                   "type": "string"
                 },
                 "teamId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "teamName": {
@@ -2127,11 +2320,16 @@
         "properties": {
           "objectIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 500,
             "type": "array"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2153,6 +2351,8 @@
                   "type": "boolean"
                 },
                 "objectId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "teams": {
@@ -2168,6 +2368,8 @@
                         "type": "string"
                       },
                       "teamId": {
+                        "maxLength": 255,
+                        "minLength": 1,
                         "type": "string"
                       },
                       "teamName": {
@@ -2204,6 +2406,8 @@
       "input": {
         "properties": {
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "relations": {
@@ -2220,6 +2424,8 @@
           },
           "teamIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 500,
@@ -2239,6 +2445,8 @@
         "properties": {
           "objectIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "type": "array"
@@ -2321,6 +2529,8 @@
       "input": {
         "properties": {
           "objectType": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2341,6 +2551,8 @@
       "input": {
         "properties": {
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2358,9 +2570,13 @@
               "additionalProperties": false,
               "properties": {
                 "objectId": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "objectType": {
+                  "maxLength": 200,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "relation": {
@@ -2392,6 +2608,8 @@
       "input": {
         "properties": {
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2421,6 +2639,7 @@
       "input": {
         "properties": {
           "userId": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -2559,7 +2778,17 @@
     },
     "regenerateApplicationSecret": {
       "input": {
-        "type": "string"
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
       },
       "operationType": "mutation",
       "output": {
@@ -2595,12 +2824,18 @@
       "input": {
         "properties": {
           "objectId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2618,9 +2853,13 @@
       "input": {
         "properties": {
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2637,9 +2876,13 @@
       "input": {
         "properties": {
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2657,11 +2900,16 @@
         "properties": {
           "resourceIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 500,
             "type": "array"
           },
           "resourceType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2729,6 +2977,7 @@
             "type": "boolean"
           },
           "userId": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -2764,6 +3013,7 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           },
@@ -2799,6 +3049,7 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -2826,6 +3077,7 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           },
@@ -2837,6 +3089,7 @@
             "type": "string"
           },
           "userId": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -2871,9 +3124,12 @@
             "type": "integer"
           },
           "query": {
+            "maxLength": 200,
             "type": "string"
           },
           "resourceType": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2892,6 +3148,8 @@
               "additionalProperties": false,
               "properties": {
                 "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "name": {
@@ -2917,6 +3175,7 @@
       "input": {
         "properties": {
           "query": {
+            "maxLength": 200,
             "type": "string"
           }
         },
@@ -2934,6 +3193,8 @@
               "type": "string"
             },
             "id": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "name": {
@@ -2957,9 +3218,13 @@
             "type": "boolean"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3043,9 +3308,13 @@
             "type": "boolean"
           },
           "objectId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3066,12 +3335,18 @@
             "type": "boolean"
           },
           "objectId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3115,15 +3390,22 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "name": {
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           },
           "roles": {
             "items": {
+              "maxLength": 200,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "type": "array"
           }
         },
@@ -3140,10 +3422,12 @@
         "properties": {
           "email": {
             "format": "email",
+            "maxLength": 320,
             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
             "type": "string"
           },
           "name": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           }
@@ -3158,14 +3442,21 @@
         "properties": {
           "accessRules": {
             "items": {
+              "maxLength": 300,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 2000,
             "type": "array"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "name": {
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3192,6 +3483,8 @@
             "type": "boolean"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3219,9 +3512,13 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "name": {
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3238,11 +3535,16 @@
         "properties": {
           "roles": {
             "items": {
+              "maxLength": 200,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "type": "array"
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3259,6 +3561,8 @@
       "input": {
         "properties": {
           "accountId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "autoUpdateUser": {
@@ -3274,6 +3578,8 @@
           },
           "managedRoleIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "type": "array"
@@ -3285,6 +3591,8 @@
             "type": "string"
           },
           "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "syncRoles": {
@@ -3311,6 +3619,8 @@
             "type": "boolean"
           },
           "userId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -3360,9 +3670,13 @@
       "input": {
         "properties": {
           "objectId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "relation": {
@@ -3373,6 +3687,8 @@
             "type": "string"
           },
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },

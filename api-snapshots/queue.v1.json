@@ -32,7 +32,9 @@
         "additionalProperties": false,
         "properties": {
           "pending": {
-            "type": "number"
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           },
           "severity": {
             "enum": [
@@ -46,12 +48,14 @@
             "additionalProperties": false,
             "properties": {
               "criticalThreshold": {
+                "maximum": 10000000,
                 "minimum": 1,
-                "type": "number"
+                "type": "integer"
               },
               "warningThreshold": {
+                "maximum": 10000000,
                 "minimum": 1,
-                "type": "number"
+                "type": "integer"
               }
             },
             "required": [
@@ -111,16 +115,24 @@
         "additionalProperties": false,
         "properties": {
           "completed": {
-            "type": "number"
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           },
           "failed": {
-            "type": "number"
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           },
           "pending": {
-            "type": "number"
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           },
           "processing": {
-            "type": "number"
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           },
           "scope": {
             "enum": [
@@ -149,7 +161,7 @@
             "type": "integer"
           },
           "offset": {
-            "maximum": 9007199254740991,
+            "maximum": 1000000,
             "minimum": 0,
             "type": "integer"
           },
@@ -166,8 +178,7 @@
           }
         },
         "required": [
-          "state",
-          "limit"
+          "state"
         ],
         "type": "object"
       },
@@ -257,6 +268,8 @@
             "type": "object"
           },
           "pluginId": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -292,12 +305,14 @@
       "input": {
         "properties": {
           "criticalThreshold": {
+            "maximum": 10000000,
             "minimum": 1,
-            "type": "number"
+            "type": "integer"
           },
           "warningThreshold": {
+            "maximum": 10000000,
             "minimum": 1,
-            "type": "number"
+            "type": "integer"
           }
         },
         "type": "object"
@@ -307,12 +322,14 @@
         "additionalProperties": false,
         "properties": {
           "criticalThreshold": {
+            "maximum": 10000000,
             "minimum": 1,
-            "type": "number"
+            "type": "integer"
           },
           "warningThreshold": {
+            "maximum": 10000000,
             "minimum": 1,
-            "type": "number"
+            "type": "integer"
           }
         },
         "required": [

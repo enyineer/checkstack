@@ -136,7 +136,13 @@ async function main(): Promise<void> {
 
   let failed = false;
   if (BASE_REF) {
-    const baseReport = compareAllSnapshots({ committed: readAtRef(BASE_REF), live: committed });
+    const baseSnapshots = readAtRef(BASE_REF);
+    if (baseSnapshots.length === 0) {
+      // No snapshots at the base ref (the first release that introduces them): the
+      // working tree becomes the new baseline, so there is nothing to compare.
+      console.log(`No api-snapshots at ${BASE_REF}: treating the current snapshots as the new baseline.`);
+    }
+    const baseReport = compareAllSnapshots({ committed: baseSnapshots, live: committed });
     if (baseReport.breaking.length > 0 || baseReport.vanished.length > 0) {
       console.error(`Snapshots changed vs ${BASE_REF} in a breaking way:`);
       printBreaking(baseReport);

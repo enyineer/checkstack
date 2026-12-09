@@ -1,230 +1,11 @@
 {
   "pluginId": "pluginmanager",
   "procedures": {
-    "events": {
-      "input": {
-        "properties": {
-          "limit": {
-            "exclusiveMinimum": 0,
-            "maximum": 500,
-            "type": "integer"
-          },
-          "pluginName": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "operationType": "query",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "events": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "action": {
-                  "enum": [
-                    "install",
-                    "uninstall"
-                  ],
-                  "type": "string"
-                },
-                "bundleId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "createdAt": {
-                  "type": "string"
-                },
-                "error": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "id": {
-                  "type": "string"
-                },
-                "instanceId": {
-                  "type": "string"
-                },
-                "phase": {
-                  "enum": [
-                    "validate",
-                    "persist",
-                    "broadcast",
-                    "in-process-load",
-                    "in-process-unload",
-                    "destructive-cleanup",
-                    "audit"
-                  ],
-                  "type": "string"
-                },
-                "pluginName": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "source": {
-                  "anyOf": [
-                    {
-                      "oneOf": [
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "packageName": {
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "registry": {
-                              "format": "uri",
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "npm",
-                              "type": "string"
-                            },
-                            "version": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "packageName"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "artifactId": {
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "filename": {
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "tarball",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "artifactId"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "apiBaseUrl": {
-                              "format": "uri",
-                              "type": "string"
-                            },
-                            "assetName": {
-                              "type": "string"
-                            },
-                            "owner": {
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "repo": {
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "tag": {
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "tokenEnvVar": {
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "github",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "owner",
-                            "repo",
-                            "tag"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "catalogId": {
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "catalog",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "catalogId"
-                          ],
-                          "type": "object"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "status": {
-                  "enum": [
-                    "started",
-                    "succeeded",
-                    "failed"
-                  ],
-                  "type": "string"
-                },
-                "userId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "id",
-                "pluginName",
-                "bundleId",
-                "action",
-                "phase",
-                "status",
-                "source",
-                "error",
-                "instanceId",
-                "userId",
-                "createdAt"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "events"
-        ],
-        "type": "object"
-      }
-    },
     "install": {
       "input": {
         "properties": {
           "confirm": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
@@ -257,6 +38,7 @@
               {
                 "properties": {
                   "artifactId": {
+                    "maxLength": 255,
                     "minLength": 1,
                     "type": "string"
                   },
@@ -314,6 +96,7 @@
               {
                 "properties": {
                   "catalogId": {
+                    "maxLength": 255,
                     "minLength": 1,
                     "type": "string"
                   },
@@ -342,9 +125,15 @@
         "additionalProperties": false,
         "properties": {
           "bundleId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "installedPackages": {
@@ -473,6 +262,7 @@
                           "additionalProperties": false,
                           "properties": {
                             "artifactId": {
+                              "maxLength": 255,
                               "minLength": 1,
                               "type": "string"
                             },
@@ -532,6 +322,7 @@
                           "additionalProperties": false,
                           "properties": {
                             "catalogId": {
+                              "maxLength": 255,
                               "minLength": 1,
                               "type": "string"
                             },
@@ -586,6 +377,230 @@
         "type": "object"
       }
     },
+    "listEvents": {
+      "input": {
+        "properties": {
+          "limit": {
+            "exclusiveMinimum": 0,
+            "maximum": 500,
+            "type": "integer"
+          },
+          "pluginName": {
+            "maxLength": 214,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "install",
+                    "uninstall"
+                  ],
+                  "type": "string"
+                },
+                "bundleId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "instanceId": {
+                  "type": "string"
+                },
+                "phase": {
+                  "enum": [
+                    "validate",
+                    "persist",
+                    "broadcast",
+                    "in-process-load",
+                    "in-process-unload",
+                    "destructive-cleanup",
+                    "audit"
+                  ],
+                  "type": "string"
+                },
+                "pluginName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "oneOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "packageName": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "registry": {
+                              "format": "uri",
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "npm",
+                              "type": "string"
+                            },
+                            "version": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "packageName"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "artifactId": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "filename": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "tarball",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "artifactId"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "apiBaseUrl": {
+                              "format": "uri",
+                              "type": "string"
+                            },
+                            "assetName": {
+                              "type": "string"
+                            },
+                            "owner": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "repo": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "tag": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "tokenEnvVar": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "github",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "owner",
+                            "repo",
+                            "tag"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "catalogId": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "catalog",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "catalogId"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "started",
+                    "succeeded",
+                    "failed"
+                  ],
+                  "type": "string"
+                },
+                "userId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "pluginName",
+                "bundleId",
+                "action",
+                "phase",
+                "status",
+                "source",
+                "error",
+                "instanceId",
+                "userId",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "type": "object"
+      }
+    },
     "previewInstall": {
       "input": {
         "properties": {
@@ -618,6 +633,7 @@
               {
                 "properties": {
                   "artifactId": {
+                    "maxLength": 255,
                     "minLength": 1,
                     "type": "string"
                   },
@@ -675,6 +691,7 @@
               {
                 "properties": {
                   "catalogId": {
+                    "maxLength": 255,
                     "minLength": 1,
                     "type": "string"
                   },
@@ -1104,6 +1121,7 @@
       "input": {
         "properties": {
           "pluginName": {
+            "maxLength": 214,
             "minLength": 1,
             "type": "string"
           }
@@ -1161,6 +1179,7 @@
             "type": "boolean"
           },
           "confirm": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
@@ -1171,6 +1190,7 @@
             "type": "boolean"
           },
           "pluginName": {
+            "maxLength": 214,
             "minLength": 1,
             "type": "string"
           }

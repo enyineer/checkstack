@@ -17,6 +17,7 @@
           },
           "expiresAt": {},
           "message": {
+            "maxLength": 5000,
             "minLength": 1,
             "type": "string"
           },
@@ -109,6 +110,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -134,12 +137,14 @@
     "dismissAnnouncement": {
       "input": {
         "properties": {
-          "announcementId": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
         "required": [
-          "announcementId"
+          "id"
         ],
         "type": "object"
       },
@@ -304,8 +309,11 @@
         "properties": {
           "orderedIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 500,
             "minItems": 1,
             "type": "array"
           }
@@ -345,9 +353,12 @@
           },
           "expiresAt": {},
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "message": {
+            "maxLength": 5000,
             "minLength": 1,
             "type": "string"
           },

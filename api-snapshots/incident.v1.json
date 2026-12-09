@@ -5,6 +5,8 @@
       "input": {
         "properties": {
           "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "label": {
@@ -74,9 +76,12 @@
       "input": {
         "properties": {
           "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "message": {
+            "maxLength": 10000,
             "minLength": 1,
             "type": "string"
           },
@@ -167,9 +172,13 @@
             ]
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "message": {
@@ -209,8 +218,11 @@
         "properties": {
           "ids": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "minItems": 1,
             "type": "array"
           }
@@ -262,12 +274,16 @@
         "properties": {
           "ids": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "minItems": 1,
             "type": "array"
           },
           "message": {
+            "maxLength": 10000,
             "type": "string"
           }
         },
@@ -313,69 +329,6 @@
         "type": "object"
       }
     },
-    "createAutoIncident": {
-      "input": {
-        "properties": {
-          "healthOverride": {
-            "anyOf": [
-              {
-                "enum": [
-                  "degraded",
-                  "unhealthy"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "initialMessage": {
-            "type": "string"
-          },
-          "severity": {
-            "enum": [
-              "minor",
-              "major",
-              "critical"
-            ],
-            "type": "string"
-          },
-          "suppressNotifications": {
-            "type": "boolean"
-          },
-          "systemIds": {
-            "items": {
-              "type": "string"
-            },
-            "minItems": 1,
-            "type": "array"
-          },
-          "teamId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "severity",
-          "systemIds"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      }
-    },
     "createIncident": {
       "input": {
         "properties": {
@@ -394,6 +347,7 @@
             ]
           },
           "initialMessage": {
+            "maxLength": 10000,
             "type": "string"
           },
           "severity": {
@@ -409,12 +363,17 @@
           },
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "minItems": 1,
             "type": "array"
           },
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -504,6 +463,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -530,9 +491,13 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -561,12 +526,17 @@
         "properties": {
           "createdAt": {},
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "message": {
+            "maxLength": 10000,
             "minLength": 1,
             "type": "string"
           },
@@ -657,9 +627,13 @@
             ]
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "message": {
@@ -699,8 +673,11 @@
         "properties": {
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 1000,
             "type": "array"
           }
         },
@@ -758,8 +735,11 @@
         "properties": {
           "incidentIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "type": "array"
           }
         },
@@ -835,9 +815,13 @@
                     ]
                   },
                   "id": {
+                    "maxLength": 255,
+                    "minLength": 1,
                     "type": "string"
                   },
                   "incidentId": {
+                    "maxLength": 255,
+                    "minLength": 1,
                     "type": "string"
                   },
                   "message": {
@@ -890,8 +874,11 @@
         "properties": {
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 1000,
             "type": "array"
           }
         },
@@ -997,6 +984,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1168,9 +1157,13 @@
                       ]
                     },
                     "id": {
+                      "maxLength": 255,
+                      "minLength": 1,
                       "type": "string"
                     },
                     "incidentId": {
+                      "maxLength": 255,
+                      "minLength": 1,
                       "type": "string"
                     },
                     "message": {
@@ -1234,6 +1227,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1324,6 +1319,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1353,8 +1350,13 @@
             "type": "boolean"
           },
           "limit": {
-            "maximum": 500,
+            "maximum": 100,
             "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
             "type": "integer"
           },
           "query": {
@@ -1373,6 +1375,8 @@
             "type": "string"
           },
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1382,7 +1386,7 @@
       "output": {
         "additionalProperties": false,
         "properties": {
-          "incidents": {
+          "items": {
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -1457,10 +1461,28 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "limit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
-          "incidents"
+          "items",
+          "total",
+          "limit",
+          "offset"
         ],
         "type": "object"
       }
@@ -1469,9 +1491,13 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1495,42 +1521,16 @@
         "type": "object"
       }
     },
-    "resolveAutoIncident": {
-      "input": {
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "success"
-        ],
-        "type": "object"
-      }
-    },
     "resolveIncident": {
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "message": {
+            "maxLength": 10000,
             "type": "string"
           }
         },
@@ -1619,6 +1619,8 @@
         "properties": {
           "ids": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 200,
@@ -1674,6 +1676,8 @@
             ]
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "severity": {
@@ -1689,8 +1693,11 @@
           },
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "minItems": 1,
             "type": "array"
           }
@@ -1779,9 +1786,13 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "label": {
