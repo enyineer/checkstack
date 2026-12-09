@@ -1,7 +1,8 @@
 import { describe, it, expect } from "bun:test";
 import { call } from "@orpc/server";
 import { z } from "zod";
-import { createMockRpcContext, type SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { createIntegrationRouter } from "./router";
 import type { IntegrationProviderRegistry } from "./provider-registry";
 import {
