@@ -15,4 +15,4 @@ Signals explorer follow-ups and Porcelain stream pages.
 - logstream-backend: `getSeverityBucketsAcrossStreams` runs a constant number of grouped queries (`readSeverityBucketsForStreams`, planned by `planSeverityReads`) instead of one read per stream.
 - Stream detail pages and the stream settings sections (all three plugins) use the Porcelain page chrome: breadcrumb label instead of a back link, no page or tab icons, `SettingsSection` instead of cards.
 
-BREAKING CHANGES: `createLogMultiStreamReads` takes `storage` instead of `getSeverityBuckets`.
+Not breaking relative to 0.x (new in 1.0): `createLogMultiStreamReads` takes `storage` instead of `getSeverityBuckets`.

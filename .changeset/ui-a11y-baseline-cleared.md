@@ -12,4 +12,4 @@ Accessibility: clear the Storybook axe baseline (54 entries to 0).
 - `ColorPicker` no longer nests the native color input in its swatch button; `Markdown` renders images with an empty `alt` when none is given; `CopyableValue` multiline blocks are keyboard-scrollable; `DropdownMenuSeparator` has `role="separator"`; the `fx` toggles carry "fx" in their accessible name.
 - `CodeEditor` switches to accessible `checkstack-light` / `checkstack-dark` Monaco themes (replacing the pure-red `attribute.name` token) once the editor services are ready.
 
-BREAKING CHANGES: none for consumers. A `Select` trigger without a visible label still needs its own `aria-label`, because combobox roles are not named from their content.
+No breaking changes for consumers. A `Select` trigger without a visible label still needs its own `aria-label`, because combobox roles are not named from their content.

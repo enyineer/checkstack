@@ -7,16 +7,16 @@ Checkstack ships a new Docker image on every release. Upgrades are usually one i
 
 ## The current version policy
 
-Checkstack is **BETA software** at the time of writing. The platform's versioning works as follows:
+Before 1.0 Checkstack was **BETA software**, and the versioning worked as follows:
 
 - All packages follow semantic-ish version numbers, but **breaking changes ship as minor version bumps**, not major. This is the explicit project policy while in BETA.
 - Breaking changes are always called out in the release notes under a "Breaking changes" heading. Read the notes for every minor bump.
 - Patch versions never include breaking changes. They are safe to pick up automatically once you have a green CI run on a representative pre-prod environment.
 
 > [!IMPORTANT]
-> Because breaking changes can hide in a minor bump, you cannot upgrade Checkstack the way you would upgrade a v3.x-stable library. Read the release notes before any minor-version upgrade. Treat every minor as if it could be a major.
+> If you run a 0.x version, breaking changes can hide in any minor bump. Read the release notes for every 0.x minor you skip on the way to 1.0.
 
-When Checkstack reaches v1.0 stable, this policy will change to standard SemVer (breaking changes only in majors). Until then, plan for the BETA behaviour.
+From 1.0 on, Checkstack follows standard SemVer: a breaking change to a package is a major bump, and a breaking change to an RPC contract ships as a new contract version served next to the old one (see [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/)). The 1.0 release itself is the one big step: read [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/) before you move from a 0.x version.
 
 ## Pin your image tag
 
@@ -122,7 +122,7 @@ The release that introduces the redesigned navigation moves most pages to a new 
 - The sidebar has six areas (**Home**, **Systems**, **Monitors**, **Incidents**, **Explore**, **Automations**) and **Settings** at the bottom, split into **Personal**, **Organization** and **Platform**.
 - The landing page is **Home**, a triage list of what needs attention. The old dashboard is Home's **Dashboard** view.
 - Every old URL redirects to its new address and keeps its query string. Bookmarks, links in stored notifications and emails, and links from other tools keep working. You do not need to change anything for them.
-- Public status pages, public dashboards, sign-in pages and the REST API keep their addresses.
+- Public status pages, public dashboards and sign-in pages keep their addresses. API paths are versioned (`/api/<plugin>/v1/...`) with the unversioned paths as an alias of v1, and some procedures were renamed in 1.0: see [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/).
 
 The most common moves:
 

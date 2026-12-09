@@ -99,8 +99,10 @@ BREAKING CHANGES:
   `ia.label` and `chrome: "none"`).
 - `createRoutes` throws when a plugin mounts outside its default
   `/<pluginId>` or a reserved noun listed for it.
-- `@checkstack/queue-common` no longer exports `queueRoutes`; the queue page is
-  a tab of `/settings/queue-and-cache`.
+- `@checkstack/queue-common`: `queueRoutes.routes.config` is removed. The queue
+  page is `queueRoutes.routes.settings` / `settingsSection`
+  (`/settings/queue-and-cache`, `/settings/queue-and-cache/:section`); the old
+  `/infrastructure/config?tab=*` URLs redirect.
 - `about-frontend` and `api-docs-frontend` routes moved to
   `@checkstack/about-common` / `@checkstack/api-docs-common` (the frontend
   re-exports are deprecated).

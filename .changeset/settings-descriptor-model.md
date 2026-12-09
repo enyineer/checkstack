@@ -12,3 +12,7 @@ Settings descriptor model. Plugins describe a settings page once in their `*-com
 - `bun run check:manage-capabilities` now also audits exported settings descriptors (`auditSettingsCapabilities`).
 - command-common's contract moved to `rpc-contract.ts` (re-exported, no import change); `search` and `getCommands` declare `ai.exclude` as palette plumbing.
 - ai-backend contributes "Finding a setting" and "Managing secrets" guidance.
+
+BREAKING CHANGES:
+
+- `command.search` results can now have `type: "setting"` (new value of the result `type` union). API clients and code that switch exhaustively over the search result type must handle it.
