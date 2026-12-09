@@ -1,31 +1,29 @@
+import type { StatusKind } from "@checkstack/common";
 import type { BackendConfigDto } from "@checkstack/secrets-common";
 
-/** The colorblind-safe status triad used across the secrets UI. */
-export type StatusTone = "ok" | "warn" | "down" | "unknown";
-
 /**
- * Classify the active-backend connection posture into the status triad so the
+ * Classify the active-backend connection posture into the status model so the
  * header can multi-encode it (hue + dot + label + left accent stripe).
  *
- * - `unknown` while the config is still loading.
- * - `warn` when Vault is the active backend but is not yet configured
+ * - `nodata` while the config is still loading.
+ * - `degraded` when Vault is the active backend but is not yet configured
  *   (no address) or its plugin is unavailable.
- * - `ok` once a backend is active and, for Vault, has an address set.
+ * - `up` once a backend is active and, for Vault, has an address set.
  */
 export const classifyBackendPosture = (
   config: BackendConfigDto | undefined,
-): StatusTone => {
-  if (!config) return "unknown";
+): StatusKind => {
+  if (!config) return "nodata";
 
   const isVault = config.activeBackend === "vault";
   if (isVault) {
     const available = config.availableBackends ?? [];
     const vaultAvailable = available.includes("vault");
     const hasAddress = (config.vault?.address ?? "").trim().length > 0;
-    if (!vaultAvailable || !hasAddress) return "warn";
+    if (!vaultAvailable || !hasAddress) return "degraded";
   }
 
-  return "ok";
+  return "up";
 };
 
 /** The one-line storage strip shown under the page header. */
@@ -64,7 +62,7 @@ export const storageStatusLine = ({
   const checked = config.lastCheck
     ? `checked ${formatAgo(config.lastCheck.checkedAt)}`
     : undefined;
-  if (classifyBackendPosture(config) === "warn") {
+  if (classifyBackendPosture(config) === "degraded") {
     return {
       status: "degraded",
       backendLabel,
@@ -87,9 +85,9 @@ export const storageStatusLine = ({
 /** Human label for the writable vs. read-through posture pill. */
 export const presentWritability = (
   config: BackendConfigDto | undefined,
-): { label: string; tone: StatusTone } => {
-  if (!config) return { label: "loading", tone: "unknown" };
+): { label: string; status: StatusKind } => {
+  if (!config) return { label: "loading", status: "nodata" };
   return config.writable === false
-    ? { label: "read-through", tone: "warn" }
-    : { label: "writable", tone: "ok" };
+    ? { label: "read-through", status: "degraded" }
+    : { label: "writable", status: "up" };
 };

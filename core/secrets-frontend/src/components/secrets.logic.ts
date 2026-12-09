@@ -1,3 +1,4 @@
+import type { StatusOrNeutral } from "@checkstack/common";
 import type {
   SecretReference,
   SecretRotationStatus,
@@ -286,7 +287,7 @@ export function filterSecrets<T extends FilterableSecret>({
   });
 }
 
-/** Rotation state as a pill: label plus status tone. */
+/** Rotation state as a pill: label plus status kind. */
 export function rotationDisplay({
   status,
   nextRotationAt,
@@ -295,16 +296,16 @@ export function rotationDisplay({
   status: SecretRotationStatus;
   nextRotationAt: Date | null;
   now: Date;
-}): { label: string; tone: "ok" | "warn" | "down" | "unknown" | "neutral" } {
+}): { label: string; status: StatusOrNeutral } {
   switch (status) {
     case "none": {
-      return { label: "No policy", tone: "neutral" };
+      return { label: "No policy", status: "neutral" };
     }
     case "unknown": {
-      return { label: "Never rotated", tone: "unknown" };
+      return { label: "Never rotated", status: "nodata" };
     }
     case "overdue": {
-      return { label: "Overdue", tone: "down" };
+      return { label: "Overdue", status: "down" };
     }
     case "due": {
       const days =
@@ -316,11 +317,11 @@ export function rotationDisplay({
             );
       return {
         label: days === undefined ? "Due" : `Due in ${days}d`,
-        tone: "warn",
+        status: "degraded",
       };
     }
     case "ok": {
-      return { label: "Rotated", tone: "ok" };
+      return { label: "Rotated", status: "up" };
     }
   }
 }

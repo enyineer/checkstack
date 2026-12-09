@@ -20,7 +20,6 @@ import {
   StatusUpdateTimeline,
   TimelineDot,
   statusKindStyles,
-  pillToneKind,
   ConfirmationModal,
   useToast,
   toastError,
@@ -40,7 +39,7 @@ interface Props {
    *
    * Severity - not status - carries the hue for incidents: an incident row has
    * BOTH an urgency and a lifecycle, and the "at most one coloured dimension
-   * per row" rule in `status-tone.ts` gives the hue to the urgency, leaving the
+   * per row" rule on `StatusPill` gives the hue to the urgency, leaving the
    * lifecycle to a neutral pill. Severity belongs to the incident rather than
    * to an individual update, so every dot in one incident's timeline shares a
    * colour; it marks WHICH incident you are reading, not which update.
@@ -175,7 +174,7 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
               renderDot: () => (
                 <TimelineDot
                   className={
-                    statusKindStyles[pillToneKind[presentIncidentSeverity(severity).tone]].fill
+                    statusKindStyles[presentIncidentSeverity(severity).status].fill
                   }
                 />
               ),

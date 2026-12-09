@@ -17,14 +17,14 @@ const baseConfig = (
 
 describe("classifyBackendPosture", () => {
   it("is unknown while config is loading", () => {
-    expect(classifyBackendPosture(undefined)).toBe("unknown");
+    expect(classifyBackendPosture(undefined)).toBe("nodata");
   });
 
   it("is ok for an active local backend", () => {
-    expect(classifyBackendPosture(baseConfig())).toBe("ok");
+    expect(classifyBackendPosture(baseConfig())).toBe("up");
   });
 
-  it("is warn when Vault is active but plugin is unavailable", () => {
+  it("is degraded when Vault is active but plugin is unavailable", () => {
     expect(
       classifyBackendPosture(
         baseConfig({
@@ -32,10 +32,10 @@ describe("classifyBackendPosture", () => {
           availableBackends: ["local"],
         }),
       ),
-    ).toBe("warn");
+    ).toBe("degraded");
   });
 
-  it("is warn when Vault is active and available but has no address", () => {
+  it("is degraded when Vault is active and available but has no address", () => {
     expect(
       classifyBackendPosture(
         baseConfig({
@@ -44,10 +44,10 @@ describe("classifyBackendPosture", () => {
           writable: false,
         }),
       ),
-    ).toBe("warn");
+    ).toBe("degraded");
   });
 
-  it("is ok when Vault is active, available, and has an address", () => {
+  it("is up when Vault is active, available, and has an address", () => {
     expect(
       classifyBackendPosture(
         baseConfig({
@@ -62,29 +62,29 @@ describe("classifyBackendPosture", () => {
           },
         }),
       ),
-    ).toBe("ok");
+    ).toBe("up");
   });
 });
 
 describe("presentWritability", () => {
-  it("is loading/unknown without config", () => {
+  it("is loading/nodata without config", () => {
     expect(presentWritability(undefined)).toEqual({
       label: "loading",
-      tone: "unknown",
+      status: "nodata",
     });
   });
 
   it("is writable for a writable backend", () => {
     expect(presentWritability(baseConfig())).toEqual({
       label: "writable",
-      tone: "ok",
+      status: "up",
     });
   });
 
   it("is read-through for a non-writable backend", () => {
     expect(presentWritability(baseConfig({ writable: false }))).toEqual({
       label: "read-through",
-      tone: "warn",
+      status: "degraded",
     });
   });
 });

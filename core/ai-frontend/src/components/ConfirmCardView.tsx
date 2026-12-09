@@ -80,7 +80,7 @@ export function ConfirmCardView({
               </p>
             </div>
           </div>
-          <StatusPill tone={tone}>{card.effect}</StatusPill>
+          <StatusPill status={tone === "down" ? "down" : "degraded"}>{card.effect}</StatusPill>
         </div>
 
         {/* For an update we show the before -> after diff (what changes);

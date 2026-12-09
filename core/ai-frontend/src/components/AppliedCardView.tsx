@@ -41,7 +41,7 @@ export function AppliedCardView({ card }: { card: AppliedCard }) {
               </p>
             </div>
           </div>
-          <StatusPill tone="ok">Applied</StatusPill>
+          <StatusPill status="up">Applied</StatusPill>
         </div>
 
         {hasDiff ? (

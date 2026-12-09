@@ -1,3 +1,4 @@
+import type { StatusKind } from "@checkstack/common";
 import type { SloStatusTier } from "@checkstack/slo-common";
 /**
  * Pure, DOM-free display helpers for the SLO dashboard components.
@@ -80,15 +81,12 @@ export {
 /** Threshold (in % budget remaining) below which a healthy SLO reads "at risk". */
 export const AT_RISK_BUDGET_REMAINING_PERCENT = 20;
 
-/** The colorblind-safe status-triad stem a tier maps onto. */
-export type StatusTone = "ok" | "warn" | "down";
-
 export interface SloStatusPresentation {
   label: string;
-  tone: StatusTone;
+  status: Extract<StatusKind, "up" | "degraded" | "down">;
 }
 
-/** Map an {@link SloStatusTier} to its human label + status-triad tone. */
+/** Map an {@link SloStatusTier} to its human label + status kind. */
 export function presentSloStatus({
   tier,
 }: {
@@ -96,16 +94,16 @@ export function presentSloStatus({
 }): SloStatusPresentation {
   switch (tier) {
     case "breaching": {
-      return { label: "Breaching", tone: "down" };
+      return { label: "Breaching", status: "down" };
     }
     case "degraded": {
-      return { label: "Degraded", tone: "warn" };
+      return { label: "Degraded", status: "degraded" };
     }
     case "at-risk": {
-      return { label: "At risk", tone: "warn" };
+      return { label: "At risk", status: "degraded" };
     }
     default: {
-      return { label: "Healthy", tone: "ok" };
+      return { label: "Healthy", status: "up" };
     }
   }
 }

@@ -5,11 +5,10 @@ import { HealthCheckSparkline } from "./HealthCheckSparkline";
 import { HealthStatusPill } from "./HealthStatusPill";
 import {
   countHealthy,
-  pausedToTone,
+  pausedToKind,
   statusToLabel,
-  statusToTone,
-  toneStyles,
-  type StatusTone,
+  statusToKind,
+  kindStyles,
 } from "./healthcheckDisplay.logic";
 import type {
   StateThresholds,
@@ -105,16 +104,16 @@ export const HealthCheckOverviewRow: React.FC<{
   item: HealthCheckOverviewItem;
   onSelect: (item: HealthCheckOverviewItem) => void;
 }> = ({ item, onSelect }) => {
-  const tone = statusToTone({ status: item.state });
+  const kind = statusToKind({ status: item.state });
   const historyLength = item.recentStatusHistory.length;
   const healthyCount = countHealthy({ history: item.recentStatusHistory });
-  // A paused check is dormant — render a "Paused" pill (unknown tone) instead
+  // A paused check is dormant — render a "Paused" pill (nodata) instead
   // of the run-evaluated status, since its stale runs are not a meaningful
   // current verdict. The accent stripe and the healthy/total figure +
   // sparkline still reflect the pre-pause history for context.
-  const displayTone = item.paused
-    ? (pausedToTone({ paused: true }) as StatusTone)
-    : tone;
+  const displayKind = item.paused
+    ? pausedToKind({ paused: true })
+    : kind;
   const displayLabel = item.paused
     ? "Paused"
     : statusToLabel({ status: item.state });
@@ -137,7 +136,7 @@ export const HealthCheckOverviewRow: React.FC<{
       <span
         className={cn(
           "absolute inset-y-0 left-0 w-1",
-          toneStyles[displayTone].accent,
+          kindStyles[displayKind].accent,
         )}
         aria-hidden
       />
@@ -152,7 +151,7 @@ export const HealthCheckOverviewRow: React.FC<{
           {item.sourceLabel && <SourcePill label={item.sourceLabel} />}
         </div>
         <HealthStatusPill
-          tone={displayTone}
+          status={displayKind}
           label={displayLabel}
           className="self-start"
         />

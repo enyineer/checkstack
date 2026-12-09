@@ -104,22 +104,22 @@ describe("classifySloStatus", () => {
 });
 
 describe("presentSloStatus", () => {
-  test("maps each tier to its label + status-triad tone", () => {
+  test("maps each tier to its label + status kind", () => {
     expect(presentSloStatus({ tier: "breaching" })).toEqual({
       label: "Breaching",
-      tone: "down",
+      status: "down",
     });
     expect(presentSloStatus({ tier: "degraded" })).toEqual({
       label: "Degraded",
-      tone: "warn",
+      status: "degraded",
     });
     expect(presentSloStatus({ tier: "at-risk" })).toEqual({
       label: "At risk",
-      tone: "warn",
+      status: "degraded",
     });
     expect(presentSloStatus({ tier: "healthy" })).toEqual({
       label: "Healthy",
-      tone: "ok",
+      status: "up",
     });
   });
 });

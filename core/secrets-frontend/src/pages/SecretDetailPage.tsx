@@ -278,7 +278,7 @@ const DetailContent: React.FC = () => {
                         rotateEveryDays: secret.rotateEveryDays,
                       })}
                     </span>
-                    <StatusPill tone={rotation.tone}>
+                    <StatusPill status={rotation.status}>
                       {rotation.label}
                     </StatusPill>
                   </span>

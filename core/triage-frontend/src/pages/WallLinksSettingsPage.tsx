@@ -411,7 +411,7 @@ function WallLinkTable({
                 {wallLinkScopeSummary({ scope: link.scope, names })}
               </TableCell>
               <TableCell>
-                <StatusPill tone={status.tone}>{status.label}</StatusPill>
+                <StatusPill status={status.status}>{status.label}</StatusPill>
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {link.lastUsedAt ? formatRelativeTime(link.lastUsedAt) : "Never"}

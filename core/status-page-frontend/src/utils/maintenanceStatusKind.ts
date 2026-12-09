@@ -1,32 +1,32 @@
-import { type StatusPillTone } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
 
 /**
- * Maintenance status -> colorblind-safe status tone + label for the PUBLIC
+ * Maintenance status -> colorblind-safe status + label for the PUBLIC
  * status page.
  *
  * Kept in lock-step with the canonical mapping in
  * `core/maintenance-frontend/src/utils/badges.tsx` (`presentMaintenanceStatus`):
- * `in_progress` -> warn (amber), `scheduled` -> info (blue), `completed` -> ok
- * (green), `cancelled` -> unknown (grey).
+ * `in_progress` -> degraded (amber), `scheduled` -> neutral (word only), `completed` -> up
+ * (green), `cancelled` -> nodata (grey).
  *
  * status-page-frontend is a platform-layer package and MUST NOT import the
  * domain `maintenance-*` packages (see `.claude/rules/dependencies.md`), so the
- * mapping is replicated here against the shared `StatusPillTone` tones from
- * `@checkstack/ui` rather than imported - the same arrangement `severityTone.ts`
+ * mapping is replicated here against the shared status model
+ * (`StatusOrNeutral` from `@checkstack/common`) rather than imported - the same arrangement `severityStatus.ts`
  * uses for incident severity.
  *
- * Every public maintenance surface used to hardcode the grey `unknown` tone for
+ * Every public maintenance surface used to hardcode the grey `nodata` status for
  * ALL statuses, so a window that was definitely planned and definitely coming
- * read as inert, and disagreed with the blue it was given everywhere else.
+ * read as inert, and disagreed with how it was shown everywhere else.
  * Maintenance carries no severity, so its lifecycle is the one dimension that
  * gets the hue (see the "at most one coloured dimension per row" rule on
- * `status-tone.ts`).
+ * `StatusPill`).
  */
-const MAINTENANCE_STATUS_TONE: Record<string, StatusPillTone> = {
-  in_progress: "warn",
-  scheduled: "info",
-  completed: "ok",
-  cancelled: "unknown",
+const MAINTENANCE_STATUS_KIND: Record<string, StatusOrNeutral> = {
+  in_progress: "degraded",
+  scheduled: "neutral",
+  completed: "up",
+  cancelled: "nodata",
 };
 
 /**
@@ -41,9 +41,9 @@ const MAINTENANCE_STATUS_LABEL: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-/** Resolves a maintenance status to its tone, defaulting to `unknown`. */
-export function maintenanceStatusTone(status: string): StatusPillTone {
-  return MAINTENANCE_STATUS_TONE[status] ?? "unknown";
+/** Resolves a maintenance status to its status, defaulting to `nodata`. */
+export function maintenanceStatusKind(status: string): StatusOrNeutral {
+  return MAINTENANCE_STATUS_KIND[status] ?? "nodata";
 }
 
 /**

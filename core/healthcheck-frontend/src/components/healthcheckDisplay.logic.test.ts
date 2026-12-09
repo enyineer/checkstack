@@ -4,9 +4,9 @@ import {
   bucketHealthyPercent,
   bucketsToStacked,
   countHealthy,
-  pausedToTone,
+  pausedToKind,
   statusToLabel,
-  statusToTone,
+  statusToKind,
 } from "./healthcheckDisplay.logic";
 
 describe("bucketsToStacked", () => {
@@ -36,11 +36,11 @@ describe("bucketsToStacked", () => {
   });
 });
 
-describe("statusToTone", () => {
-  test("maps the triad: healthy=ok, degraded=warn, unhealthy=down", () => {
-    expect(statusToTone({ status: "healthy" })).toBe("ok");
-    expect(statusToTone({ status: "degraded" })).toBe("warn");
-    expect(statusToTone({ status: "unhealthy" })).toBe("down");
+describe("statusToKind", () => {
+  test("maps the triad: healthy=up, degraded=degraded, unhealthy=down", () => {
+    expect(statusToKind({ status: "healthy" })).toBe("up");
+    expect(statusToKind({ status: "degraded" })).toBe("degraded");
+    expect(statusToKind({ status: "unhealthy" })).toBe("down");
   });
 });
 
@@ -52,10 +52,10 @@ describe("statusToLabel", () => {
   });
 });
 
-describe("pausedToTone", () => {
-  test("active is ok, paused is unknown", () => {
-    expect(pausedToTone({ paused: false })).toBe("ok");
-    expect(pausedToTone({ paused: true })).toBe("unknown");
+describe("pausedToKind", () => {
+  test("active is up, paused is nodata", () => {
+    expect(pausedToKind({ paused: false })).toBe("up");
+    expect(pausedToKind({ paused: true })).toBe("nodata");
   });
 });
 

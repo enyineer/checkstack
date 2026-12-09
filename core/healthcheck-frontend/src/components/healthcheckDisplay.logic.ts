@@ -2,39 +2,43 @@
  * Pure, DOM-free display helpers for the healthcheck frontend's premium
  * surfaces (system overview, config list, run history, detail drawer).
  *
- * These derive the colorblind-safe status-triad tone and the small numeric
+ * These derive the colorblind-safe status kind and the small numeric
  * figures the cards lead with, kept here so the branch logic can be
  * unit-tested without rendering React.
  */
 
+import type { StatusKind } from "@checkstack/common";
 import type { HealthCheckStatus } from "@checkstack/healthcheck-common";
 import { statusKindStyles, type StackedBucket } from "@checkstack/ui";
 
-/** The colorblind-safe status-triad stem a check status maps onto. */
-export type StatusTone = "ok" | "warn" | "down" | "unknown";
+/** The status kinds a check status maps onto (a subset of `StatusKind`). */
+export type HealthDisplayKind = Extract<
+  StatusKind,
+  "up" | "degraded" | "down" | "nodata"
+>;
 
 /**
- * Map a health-check run status to its status-triad tone. The triad is the
+ * Map a health-check run status to its status kind. The status model is the
  * single source of color across every healthcheck surface: `healthy` reads
- * `ok`, `degraded` reads `warn`, `unhealthy` reads `down`.
+ * `up`, `degraded` reads `degraded`, `unhealthy` reads `down`.
  */
-export function statusToTone({
+export function statusToKind({
   status,
 }: {
   status: HealthCheckStatus;
-}): StatusTone {
+}): HealthDisplayKind {
   switch (status) {
     case "healthy": {
-      return "ok";
+      return "up";
     }
     case "degraded": {
-      return "warn";
+      return "degraded";
     }
     case "unhealthy": {
       return "down";
     }
     default: {
-      return "unknown";
+      return "nodata";
     }
   }
 }
@@ -62,11 +66,11 @@ export function statusToLabel({
 }
 
 /**
- * Tone for a configuration's run state on the config list: an active check
- * reads `ok`, a paused one reads `unknown` (dormant, not failing).
+ * Status kind for a configuration's run state on the config list: an active
+ * check reads `up`, a paused one reads `nodata` (dormant, not failing).
  */
-export function pausedToTone({ paused }: { paused: boolean }): StatusTone {
-  return paused ? "unknown" : "ok";
+export function pausedToKind({ paused }: { paused: boolean }): HealthDisplayKind {
+  return paused ? "nodata" : "up";
 }
 
 /**
@@ -162,29 +166,29 @@ export function bucketsToStacked({
   }));
 }
 
-/** Status-word colour and row accent rule of one tone. */
-export interface ToneClasses {
+/** Status-word colour and row accent rule of one status kind. */
+export interface KindClasses {
   /** Text colour of the status word (Porcelain `-text` token). */
   pill: string;
   /** Left rule of a row or card: a neutral hairline (no coloured stripes). */
   accent: string;
 }
 
-const toneClasses = (
+const kindClasses = (
   kind: "up" | "degraded" | "down" | "nodata",
-): ToneClasses => ({
+): KindClasses => ({
   pill: statusKindStyles[kind].text,
   accent: "bg-border",
 });
 
 /**
- * Per-tone classes, derived from the Porcelain status tokens
+ * Per-kind classes, derived from the Porcelain status tokens
  * (`statusKindStyles`) rather than a private copy so the healthcheck surfaces
  * cannot drift from the rest of the app.
  */
-export const toneStyles: Record<StatusTone, ToneClasses> = {
-  ok: toneClasses("up"),
-  warn: toneClasses("degraded"),
-  down: toneClasses("down"),
-  unknown: toneClasses("nodata"),
+export const kindStyles: Record<HealthDisplayKind, KindClasses> = {
+  up: kindClasses("up"),
+  degraded: kindClasses("degraded"),
+  down: kindClasses("down"),
+  nodata: kindClasses("nodata"),
 };

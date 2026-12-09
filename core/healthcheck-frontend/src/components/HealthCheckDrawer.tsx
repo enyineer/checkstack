@@ -80,7 +80,7 @@ import {
   bucketHealthyPercent,
   bucketsToStacked,
   statusToLabel,
-  statusToTone,
+  statusToKind,
 } from "./healthcheckDisplay.logic";
 import { Clock } from "lucide-react";
 
@@ -384,7 +384,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <HealthStatusPill
-                tone={statusToTone({ status: item.state })}
+                status={statusToKind({ status: item.state })}
                 label={statusToLabel({ status: item.state })}
               />
               <div className="flex flex-wrap items-end justify-end gap-x-5 gap-y-2">

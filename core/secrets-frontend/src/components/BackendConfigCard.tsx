@@ -287,7 +287,7 @@ export const BackendConfigCard: React.FC<{
           {test.isPending ? "Testing…" : "Test connection"}
         </Button>
         {testResult && (
-          <StatusPill tone={testResult.ok ? "ok" : "down"}>
+          <StatusPill status={testResult.ok ? "up" : "down"}>
             {testResult.message}
           </StatusPill>
         )}

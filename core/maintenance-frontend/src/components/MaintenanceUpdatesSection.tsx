@@ -19,7 +19,6 @@ import {
   StatusUpdateTimeline,
   TimelineDot,
   statusKindStyles,
-  pillToneKind,
   ConfirmationModal,
   useToast,
   toastError,
@@ -28,7 +27,7 @@ import { Plus, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { MaintenanceUpdateForm } from "./MaintenanceUpdateForm";
 import {
   getMaintenanceStatusBadge,
-  getMaintenanceStatusTone,
+  getMaintenanceStatusKind,
 } from "../utils/badges";
 import { VisibilityBadge } from "../utils/visibilityBadge";
 
@@ -160,13 +159,13 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
         resolveMention={resolveMention}
         renderStatusBadge={getMaintenanceStatusBadge}
         // Maintenance has NO severity, so its lifecycle is the one coloured
-        // dimension (see the "at most one coloured dimension per row" rule in
-        // `status-tone.ts`). Colouring the rail dot by the update's own status
+        // dimension (see the "at most one coloured dimension per row" rule on
+        // `StatusPill`). Colouring the rail dot by the update's own status
         // therefore adds no competing scale - it just makes the timeline
         // readable at a glance. Updates that change nothing stay neutral, so
         // the colour always means "the status moved here".
         // Maintenance has no severity, so its LIFECYCLE carries the hue
-        // (`status-tone.ts`). The dot shows the status the window was IN when
+        // (see `StatusPill`). The dot shows the status the window was IN when
         // the update was posted - an update that changed nothing inherits the
         // last status set before it, rather than dropping to a grey that reads
         // as "no information". Only an update older than every status change
@@ -174,9 +173,9 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
         renderDot={(_update, _index, statusInEffect) => (
           <TimelineDot
             className={
-              statusKindStyles[pillToneKind[
-                getMaintenanceStatusTone(statusInEffect ?? currentStatus)
-              ]].fill
+              statusKindStyles[
+                getMaintenanceStatusKind(statusInEffect ?? currentStatus)
+              ].fill
             }
           />
         )}

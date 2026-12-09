@@ -51,11 +51,11 @@ export const runStatusControl: DataTableFacetControl = {
   label: "Status",
   anyLabel: "All",
   kind: "pills",
-  // Toned, because on a health surface green/red IS the vocabulary: a selected
+  // Coloured, because on a health surface green/red IS the vocabulary: a selected
   // "Failing" must not look the same as a selected "Healthy".
   options: [
-    { value: "healthy", label: "Healthy", tone: "ok" },
-    { value: "failing", label: "Failing", tone: "down" },
+    { value: "healthy", label: "Healthy", status: "up" },
+    { value: "failing", label: "Failing", status: "down" },
   ],
 };
 

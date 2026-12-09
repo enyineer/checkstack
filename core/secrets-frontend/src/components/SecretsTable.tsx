@@ -137,7 +137,7 @@ export function SecretsTable({
                       {formatRelativeTime(secret.rotatedAt)}
                     </span>
                   )}
-                  <StatusPill tone={rotation.tone}>{rotation.label}</StatusPill>
+                  <StatusPill status={rotation.status}>{rotation.label}</StatusPill>
                   {secret.rotateEveryDays !== null && (
                     <span className="text-xs text-muted-foreground">
                       every {secret.rotateEveryDays}d

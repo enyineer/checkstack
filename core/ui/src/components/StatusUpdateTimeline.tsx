@@ -222,7 +222,7 @@ export interface StatusUpdateTimelineProps<
    * Optional per-item rail dot.
    *
    * The owning plugin decides WHICH dimension gets the hue - see the "at most
-   * one coloured dimension per row" rule in `status-tone.ts`. A domain with
+   * one coloured dimension per row" rule on `StatusPill`. A domain with
    * both an urgency and a lifecycle (incidents) colours the URGENCY here;
    * a domain with only a lifecycle (maintenance) colours that. Build the dot
    * with {@link TimelineDot} so it stays centred on the rail.
