@@ -37,7 +37,7 @@ export const automationSystemHubExtensions = [
   createSlotExtension(SystemTabsSlot, {
     id: "automation.system-tab.automations",
     load: () =>
-      import("./components/SystemAutomationsTab").then((m) => ({
+      import("./SystemAutomationsTab").then((m) => ({
         default: m.SystemAutomationsTab,
       })),
     metadata: {

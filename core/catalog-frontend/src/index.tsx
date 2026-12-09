@@ -13,6 +13,7 @@ import {
   catalogResourceTypes,
   CatalogSystemActionsSlot,
   CatalogSystemBulkActionsSlot,
+  CatalogBrowseDataBoundarySlot,
   catalogLegacyRedirects,
   SystemSettingsSectionsSlot,
   SystemTabIds,
@@ -24,6 +25,8 @@ import { WallLinkEnvironmentPicker } from "./components/WallLinkEnvironmentPicke
 import { loadSystemMemoryButton } from "@checkstack/ai-frontend";
 import { loadCatalogStatusPageScope } from "./status-page-scope-source";
 import { OrganizationDefaultEnvironmentReporter } from "./components/OrganizationDefaultEnvironmentReporter";
+import { automationSystemHubExtensions } from "./automation-hub/system-hub";
+import { BrowseSubscriptionStatusFiller } from "./components/BrowseSubscriptionStatusFiller";
 import { BulkScopeToTeamSystems } from "./components/BulkScopeToTeamSystems";
 import { ScopeSystemToTeamAction } from "./components/ScopeSystemToTeamAction";
 
@@ -101,6 +104,9 @@ export const catalogPlugin = createFrontendPlugin({
   // and the old per-system incident / maintenance history pages.
   redirects: [...catalogLegacyRedirects],
   extensions: [
+    // System hub: the Automations tab (recent automation runs for the system).
+    // Automation is a platform plugin, so catalog fills its own slot with it.
+    ...automationSystemHubExtensions,
     // The top bar's environment picker (global scope `env`). Catalog owns
     // environments, so the shell takes the picker from this slot.
     createSlotExtension(TopBarScopeSlot, {
@@ -135,6 +141,12 @@ export const catalogPlugin = createFrontendPlugin({
     createSlotExtension(WallLinkEnvironmentPickerSlot, {
       id: "catalog.wall-link-environment-picker",
       component: WallLinkEnvironmentPicker,
+    }),
+    // Notification platform: one shared subscription-status query for the whole
+    // browse tree (removes the per-bell N+1). Catalog supplies its own targets.
+    createSlotExtension(CatalogBrowseDataBoundarySlot, {
+      id: "catalog.browse-subscription-status",
+      component: BrowseSubscriptionStatusFiller,
     }),
     createSlotExtension(CatalogSystemBulkActionsSlot, {
       id: "catalog.system-bulk-scope-to-team",
