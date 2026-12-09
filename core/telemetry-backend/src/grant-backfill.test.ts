@@ -99,13 +99,14 @@ function recordingLogger(): { logger: Logger; warns: string[] } {
 }
 
 function sinkRegistry({
-  withStreamType = true,
-}: { withStreamType?: boolean } = {}): TelemetrySinkRegistry {
+  withSink = true,
+}: { withSink?: boolean } = {}): TelemetrySinkRegistry {
   const registry = createTelemetrySinkRegistry();
+  if (!withSink) return registry;
   const logsSink: RegisteredTelemetrySink = {
     signal: "logs",
     ownerPluginId: "logstream",
-    ...(withStreamType ? { streamResourceType: LOGS_STREAM_TYPE } : {}),
+    streamResourceType: LOGS_STREAM_TYPE,
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async () => ({ accepted: 0, rejected: 0 }),
@@ -275,7 +276,7 @@ describe.skipIf(!isIntegrationEnabled())("backfillPromotedSourceGrants (integrat
     expect(second.calls.writeRelation).toEqual([]);
   });
 
-  it("skips a binding whose sink lacks streamResourceType, with a warn", async () => {
+  it("skips a binding whose signal has no registered sink, with a warn", async () => {
     await insertSource({ id: "s1", sourceTypeId: "metricstream.push", streamId: "stream-A" });
     const { rpcClient, calls } = recordingAuth({
       [`${SOURCE_TYPE}:s1`]: { teams: [], isPublic: false },
@@ -283,7 +284,7 @@ describe.skipIf(!isIntegrationEnabled())("backfillPromotedSourceGrants (integrat
     const { logger, warns } = recordingLogger();
     await backfillPromotedSourceGrants({
       db: testDb.db,
-      sinkRegistry: sinkRegistry({ withStreamType: false }),
+      sinkRegistry: sinkRegistry({ withSink: false }),
       rpcClient,
       internalSecrets: memInternalSecrets(),
       advisoryLock: fakeLock(),
@@ -291,7 +292,7 @@ describe.skipIf(!isIntegrationEnabled())("backfillPromotedSourceGrants (integrat
     });
     expect(calls.writeRelation).toEqual([]);
     expect(calls.setOwner).toEqual([]);
-    expect(warns.some((w) => w.includes("streamResourceType"))).toBe(true);
+    expect(warns.some((w) => w.includes("no sink registered"))).toBe(true);
   });
 
   it("does nothing (no auth calls) when the advisory lock is held by another pod", async () => {

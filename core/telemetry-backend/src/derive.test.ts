@@ -73,6 +73,7 @@ function capturingSinks() {
   const sinks = createTelemetrySinkRegistry();
   const sink: TelemetrySinkContribution<"metrics"> = {
     signal: "metrics",
+    streamResourceType: "test.stream",
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async ({ streamId, records }) => {

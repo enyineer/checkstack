@@ -63,11 +63,9 @@ export interface TelemetrySinkContribution<
    * `logstream.stream`) - the same `qualifyResourceType(pluginId, resource)`
    * value the owning plugin keys its stream team grants on. Used by the
    * platform's team-grant backfill/cleanup to read a bound stream's team
-   * relations and mirror them onto the source. OPTIONAL during rollout: a sink
-   * that has not declared it makes the backfill skip that binding (logged),
-   * never guess a type.
+   * relations and mirror them onto the source.
    */
-  streamResourceType?: string;
+  streamResourceType: string;
   /**
    * Throw (FORBIDDEN / NOT_FOUND oRPC errors preferred) unless `user` may
    * MANAGE the stream - global manage rule OR a team grant on the instance.

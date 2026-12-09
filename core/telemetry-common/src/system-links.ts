@@ -23,6 +23,7 @@
  */
 
 import { z } from "zod";
+import { ResourceIdSchema } from "./schemas";
 
 /** Max systems one stream may link (defensive cap; UI is a picker). */
 export const MAX_SYSTEM_LINKS_PER_STREAM = 200;
@@ -31,7 +32,7 @@ export const MAX_SYSTEM_LINKS_PER_STREAM = 200;
 export const MAX_SYSTEMS_PER_STATUS_LOOKUP = 500;
 
 export const ListSystemLinksSchema = z.object({
-  streamId: z.string(),
+  streamId: ResourceIdSchema,
 });
 export type ListSystemLinks = z.infer<typeof ListSystemLinksSchema>;
 
@@ -43,14 +44,14 @@ export type ListSystemLinksResult = z.infer<
 >;
 
 export const SetSystemLinksSchema = z.object({
-  streamId: z.string(),
+  streamId: ResourceIdSchema,
   /** Full replacement set (the editor is a picker, not a patch API). */
-  systemIds: z.array(z.string()).max(MAX_SYSTEM_LINKS_PER_STREAM),
+  systemIds: z.array(ResourceIdSchema).max(MAX_SYSTEM_LINKS_PER_STREAM),
 });
 export type SetSystemLinks = z.infer<typeof SetSystemLinksSchema>;
 
 export const ListStreamsForSystemSchema = z.object({
-  systemId: z.string(),
+  systemId: ResourceIdSchema,
 });
 export type ListStreamsForSystem = z.infer<typeof ListStreamsForSystemSchema>;
 
@@ -70,7 +71,7 @@ export type ListStreamsForSystemResult = z.infer<
 >;
 
 export const ListLinkedStreamStatusesSchema = z.object({
-  systemIds: z.array(z.string()).max(MAX_SYSTEMS_PER_STATUS_LOOKUP),
+  systemIds: z.array(ResourceIdSchema).max(MAX_SYSTEMS_PER_STATUS_LOOKUP),
 });
 export type ListLinkedStreamStatuses = z.infer<
   typeof ListLinkedStreamStatusesSchema

@@ -6,7 +6,7 @@
  * OTLP signals, only the JSON key name for the rejected count differs.
  */
 
-import { encodeExportServiceResponse } from "@checkstack/ingest-utils";
+import { encodeExportServiceResponse } from "@checkstack/otlp-wire";
 
 export interface MetricsPartialSuccess {
   rejectedDataPoints: number;

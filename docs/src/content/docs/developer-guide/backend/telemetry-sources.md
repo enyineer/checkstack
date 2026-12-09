@@ -246,6 +246,9 @@ import { telemetrySinkExtensionPoint } from "@checkstack/telemetry-backend";
 env.getExtensionPoint(telemetrySinkExtensionPoint).registerSink(
   {
     signal: "logs",
+    // Required: the qualified ReBAC type of this signal's streams. The
+    // team-grant backfill reads a bound stream's grants under this type.
+    streamResourceType: logstreamResourceTypes.stream,
     assertBindable: async ({ streamId, user }) => {
       // Throw FORBIDDEN unless `user` may MANAGE the stream (global rule or
       // team grant). The check lives HERE because only the owning plugin
@@ -267,9 +270,14 @@ A sink's `write` runs on machine paths with no user context: authorization happe
 
 Both logstream and metricstream build `assertBindable` / `describeStream` / `listBindableStreams` from the shared `createStreamBindAuthorizer` factory in `telemetry-backend/src/sink-guards.ts`, so the manage-on-stream rule (service bypass, global rule, then a per-resource team-grant filter via `auth.listAccessibleObjectIds`) lives in ONE place and the two sinks cannot drift.
 
+
 ## Source instances and RLAC
 
 Source instances are their own team-scopable resource (`telemetry.source`). Creating or re-binding an instance additionally requires manage on every bound stream, enforced through `assertBindable`. Secrets in the instance config are stored via the platform's internal secrets service and read back omitted, with `storedSecretFields` driving the editor's keep-existing semantics.
+
+### Input limits
+
+Every request id is a bounded string (`ResourceIdSchema`: 1 to 255 characters), names are capped at 255 characters, descriptions at 2000, and `intervalSeconds` must be an integer from 1 to 86400. Every field an API or AI caller sets carries a `.describe()` text. A stream's `environmentId` must be the id of an environment that exists in the catalog (find it with `catalog.listEnvironments`); an unknown id is rejected with `BAD_REQUEST`, and `null` or omitted means all environments.
 
 ## Frontend embedding
 

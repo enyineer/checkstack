@@ -4,6 +4,7 @@ import {
   PATTERN_OCCURRENCE_COLLECTOR_ID,
 } from "./health-resolvers";
 import { pluginMetadata } from "./plugin-metadata";
+import { LogStreamIdSchema, LogPatternIdSchema } from "./ids";
 
 /**
  * Log-pattern alerts: a health check on the `logstream` strategy with a
@@ -18,8 +19,8 @@ export const PATTERN_OCCURRENCE_QUALIFIED_COLLECTOR_ID = `${pluginMetadata.plugi
 
 /** Input of `logstream.listPatternAlerts`. */
 export const ListPatternAlertsSchema = z.object({
-  streamId: z.string(),
-  patternId: z.string(),
+  streamId: LogStreamIdSchema,
+  patternId: LogPatternIdSchema,
 });
 export type ListPatternAlertsInput = z.infer<typeof ListPatternAlertsSchema>;
 

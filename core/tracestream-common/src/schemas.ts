@@ -5,6 +5,8 @@ import {
   TelemetrySpanStatusCodeSchema,
 } from "@checkstack/telemetry-common";
 import { z } from "zod";
+import { MAX_RESOURCE_ID_CHARS } from "@checkstack/telemetry-common";
+import { TraceStreamIdSchema, TraceIdSchema, ServiceNameSchema, SpanNameSchema } from "./ids";
 
 // =============================================================================
 // STREAM CONFIG (sampling + caps + tiered retention)
@@ -127,7 +129,7 @@ export const CreateTraceStreamSchema = z.object({
     .min(1)
     .optional()
     .describe(
-      "Catalog environment of the stream. Omit for a stream shown in every environment. Use the id of a catalog environment.",
+      "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. Omit for a stream shown in all environments.",
     ),
   config: TraceStreamConfigInputSchema.optional(),
 });
@@ -142,7 +144,7 @@ export const UpdateTraceStreamSchema = z.object({
     .nullable()
     .optional()
     .describe(
-      "Catalog environment of the stream; null clears it (shown in every environment). Omit to keep it.",
+      "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. null clears it (the stream is then shown in all environments). Omit to keep the current value.",
     ),
   config: TraceStreamConfigInputSchema.optional(),
 });
@@ -214,7 +216,7 @@ export type TraceSummary = z.infer<typeof TraceSummarySchema>;
 /** Keyset cursor for trace search: page after this `(startTs, traceId)`. */
 export const TraceSearchCursorSchema = z.object({
   startTs: z.coerce.date(),
-  traceId: z.string(),
+  traceId: TraceIdSchema,
 });
 export type TraceSearchCursor = z.infer<typeof TraceSearchCursorSchema>;
 
@@ -223,15 +225,15 @@ export const TraceStatusFilterSchema = z.enum(["error", "ok"]);
 export type TraceStatusFilter = z.infer<typeof TraceStatusFilterSchema>;
 
 export const SearchTracesSchema = z.object({
-  streamId: z.string(),
+  streamId: TraceStreamIdSchema,
   from: z.coerce.date(),
   to: z.coerce.date(),
-  serviceName: z.string().optional(),
-  spanName: z.string().optional(),
+  serviceName: ServiceNameSchema.optional(),
+  spanName: SpanNameSchema.optional(),
   status: TraceStatusFilterSchema.optional(),
   minDurationMs: z.number().min(0).optional(),
   maxDurationMs: z.number().min(0).optional(),
-  traceId: z.string().optional(),
+  traceId: TraceIdSchema.optional(),
   cursor: TraceSearchCursorSchema.optional(),
   limit: z.number().int().min(1).max(100).default(50),
 });
@@ -248,8 +250,8 @@ export type SearchTracesResult = z.infer<typeof SearchTracesResultSchema>;
 // =============================================================================
 
 export const GetTraceSchema = z.object({
-  streamId: z.string(),
-  traceId: z.string(),
+  streamId: TraceStreamIdSchema,
+  traceId: TraceIdSchema,
 });
 export type GetTrace = z.infer<typeof GetTraceSchema>;
 
@@ -283,9 +285,9 @@ export const TraceOpBucketSchema = z.object({
 export type TraceOpBucket = z.infer<typeof TraceOpBucketSchema>;
 
 export const GetOpBucketsSchema = z.object({
-  streamId: z.string(),
-  serviceName: z.string().optional(),
-  spanName: z.string().optional(),
+  streamId: TraceStreamIdSchema,
+  serviceName: ServiceNameSchema.optional(),
+  spanName: SpanNameSchema.optional(),
   from: z.coerce.date(),
   to: z.coerce.date(),
   /** Omitted = auto-pick minute vs hour tier from the window width. */
@@ -312,7 +314,7 @@ export const TraceServiceInfoSchema = z.object({
 export type TraceServiceInfo = z.infer<typeof TraceServiceInfoSchema>;
 
 export const ListServicesSchema = z.object({
-  streamId: z.string(),
+  streamId: TraceStreamIdSchema,
 });
 export type ListServices = z.infer<typeof ListServicesSchema>;
 
@@ -330,8 +332,8 @@ export const TraceOperationInfoSchema = z.object({
 export type TraceOperationInfo = z.infer<typeof TraceOperationInfoSchema>;
 
 export const ListOperationsSchema = z.object({
-  streamId: z.string(),
-  serviceName: z.string(),
+  streamId: TraceStreamIdSchema,
+  serviceName: ServiceNameSchema,
 });
 export type ListOperations = z.infer<typeof ListOperationsSchema>;
 
@@ -383,7 +385,7 @@ export const StreamOverviewSchema = z.object({
 export type StreamOverview = z.infer<typeof StreamOverviewSchema>;
 
 export const GetStreamOverviewSchema = z.object({
-  streamId: z.string(),
+  streamId: TraceStreamIdSchema,
 });
 export type GetStreamOverview = z.infer<typeof GetStreamOverviewSchema>;
 
@@ -495,12 +497,12 @@ export type RecordImportantEventInput = z.infer<
  */
 export const ImportantEventCursorSchema = z.object({
   ts: z.coerce.date(),
-  id: z.string(),
+  id: z.string().min(1).max(MAX_RESOURCE_ID_CHARS),
 });
 export type ImportantEventCursor = z.infer<typeof ImportantEventCursorSchema>;
 
 export const ListImportantEventsSchema = z.object({
-  streamId: z.string(),
+  streamId: TraceStreamIdSchema,
   cursor: ImportantEventCursorSchema.optional(),
   limit: z.number().int().min(1).max(200).default(50),
 });

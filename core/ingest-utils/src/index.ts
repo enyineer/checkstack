@@ -5,9 +5,8 @@
  * imported by a browser bundle. A plugin's browser-safe token FORMAT half stays
  * in its own `*-common` package.
  *
- * The pure protobuf wire codec and signal-agnostic OTLP readers moved to the
- * browser-safe foundation leaf `@checkstack/otlp-wire`; they are re-exported
- * here unchanged so existing backend consumers keep compiling.
+ * The pure protobuf wire codec and signal-agnostic OTLP readers live in the
+ * browser-safe foundation leaf `@checkstack/otlp-wire`; import them from there.
  */
 
 export * from "./token/source-token-kit";
@@ -17,4 +16,3 @@ export * from "./rate-limit/rate-limit";
 export * from "./buffer/ingest-buffer";
 export * from "./flush/flush-loop";
 export * from "./telemetry/batch-items";
-export * from "@checkstack/otlp-wire";

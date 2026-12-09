@@ -200,7 +200,7 @@ async function isDone(
  * owner grant), viewer/editor via `writeRelation`; if ANY bound stream is
  * public, the source is marked public too so a global-rule reader keeps the
  * read access the pre-grant (global-only) source gave them. A binding whose
- * sink does not declare `streamResourceType` is skipped with a warning.
+ * signal has no registered sink is skipped with a warning.
  *
  * Returns true if it wrote at least one relation (so the caller can count it).
  */
@@ -223,7 +223,7 @@ async function copyBindingGrants({
     const streamResourceType = sinkRegistry.get(binding.signal)?.streamResourceType;
     if (!streamResourceType) {
       logger.warn(
-        `telemetry: no streamResourceType for signal "${binding.signal}"; skipping grant backfill for that binding of source ${sourceId}`,
+        `telemetry: no sink registered for signal "${binding.signal}"; skipping grant backfill for that binding of source ${sourceId}`,
       );
       continue;
     }

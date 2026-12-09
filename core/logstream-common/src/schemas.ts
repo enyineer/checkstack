@@ -3,6 +3,8 @@ import { extractErrorMessage } from "@checkstack/common";
 import { SEVERITY_BANDS } from "./severity";
 import { assessRegexSafety } from "./regex-safety";
 import { PatternMuteSchema } from "./pattern-mute";
+import { MAX_RESOURCE_ID_CHARS } from "@checkstack/telemetry-common";
+import { LogStreamIdSchema, LogPatternIdSchema } from "./ids";
 
 /**
  * Upper bound (characters) on a raw log line / pattern template carried in a
@@ -10,6 +12,9 @@ import { PatternMuteSchema } from "./pattern-mute";
  * never author (or dry-run) a template larger than a line it could ever match.
  */
 export const MAX_LOG_LINE_CHARS = 32_768;
+
+/** Upper bound (characters) on the substring a log search filters by. */
+export const MAX_LOG_SEARCH_TEXT_CHARS = 1024;
 
 /** Max entries a stream's `severityRules.valueMap` may declare. */
 export const MAX_SEVERITY_VALUE_MAP_ENTRIES = 100;
@@ -36,7 +41,7 @@ export const SeverityBandSchema = z.enum(SEVERITY_BANDS);
  * order").
  */
 export const SeverityPatternOverrideSchema = z.object({
-  patternId: z.string(),
+  patternId: LogPatternIdSchema,
   band: SeverityBandSchema,
 });
 export type SeverityPatternOverride = z.infer<
@@ -244,7 +249,7 @@ export const CreateLogStreamSchema = z.object({
     .min(1)
     .optional()
     .describe(
-      "Catalog environment of the stream. Omit for a stream shown in every environment. Use the id of a catalog environment.",
+      "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. Omit for a stream shown in all environments.",
     ),
   config: LogStreamConfigInputSchema.optional(),
 });
@@ -259,7 +264,7 @@ export const UpdateLogStreamSchema = z.object({
     .nullable()
     .optional()
     .describe(
-      "Catalog environment of the stream; null clears it (shown in every environment). Omit to keep it.",
+      "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. null clears it (the stream is then shown in all environments). Omit to keep the current value.",
     ),
   config: LogStreamConfigInputSchema.optional(),
 });
@@ -324,17 +329,17 @@ export type LogEvent = z.infer<typeof LogEventSchema>;
 /** Keyset cursor for {@link SearchEventsSchema}: last seen `(ts, id)`. */
 export const EventCursorSchema = z.object({
   ts: z.coerce.date(),
-  id: z.string(),
+  id: z.string().min(1).max(MAX_RESOURCE_ID_CHARS),
 });
 export type EventCursor = z.infer<typeof EventCursorSchema>;
 
 export const SearchEventsSchema = z.object({
-  streamId: z.string(),
+  streamId: LogStreamIdSchema,
   /** ILIKE substring match on `body`. */
-  text: z.string().optional(),
+  text: z.string().max(MAX_LOG_SEARCH_TEXT_CHARS).optional(),
   /** Restrict to these severity bands (omitted/empty = all). */
-  severityBands: z.array(SeverityBandSchema).optional(),
-  patternId: z.string().optional(),
+  severityBands: z.array(SeverityBandSchema).max(SEVERITY_BANDS.length).optional(),
+  patternId: LogPatternIdSchema.optional(),
   /** Exact match on the event's `traceId`. */
   traceId: z.string().min(1).max(128).optional(),
   from: z.coerce.date().optional(),
@@ -399,7 +404,7 @@ export type FindEventsByTraceIdResult = z.infer<
  * the stream's sources don't declare a service name.
  */
 export const ListServiceNamesSchema = z.object({
-  streamId: z.string(),
+  streamId: LogStreamIdSchema,
 });
 export type ListServiceNames = z.infer<typeof ListServiceNamesSchema>;
 
@@ -459,12 +464,12 @@ export const LogPatternSchema = z.object({
 export type LogPattern = z.infer<typeof LogPatternSchema>;
 
 export const ListPatternsSchema = z.object({
-  streamId: z.string(),
+  streamId: LogStreamIdSchema,
   limit: z.number().int().min(1).max(500).default(100),
   /** Include hidden patterns (the Patterns tab's management view). */
   includeHidden: z.boolean().default(false),
   /** Restrict to patterns whose derived band is one of these (omitted = all). */
-  bands: z.array(SeverityBandSchema).optional(),
+  bands: z.array(SeverityBandSchema).max(SEVERITY_BANDS.length).optional(),
   /**
    * `lastSeenAt` (default): user patterns first, then recency - the picker /
    * management ordering. `totalCount`: by volume - the "Top patterns" ordering.
@@ -474,8 +479,8 @@ export const ListPatternsSchema = z.object({
 export type ListPatterns = z.infer<typeof ListPatternsSchema>;
 
 export const SetPatternHiddenSchema = z.object({
-  streamId: z.string(),
-  patternId: z.string(),
+  streamId: LogStreamIdSchema,
+  patternId: LogPatternIdSchema,
   hidden: z.boolean(),
 });
 export type SetPatternHidden = z.infer<typeof SetPatternHiddenSchema>;
@@ -491,14 +496,14 @@ export type SetPatternHidden = z.infer<typeof SetPatternHiddenSchema>;
  * A conflict with an existing id is reported as a friendly 409.
  */
 export const CreatePatternSchema = z.object({
-  streamId: z.string(),
+  streamId: LogStreamIdSchema,
   template: z.string().min(1).max(MAX_LOG_LINE_CHARS),
 });
 export type CreatePattern = z.infer<typeof CreatePatternSchema>;
 
 export const DeletePatternSchema = z.object({
-  streamId: z.string(),
-  patternId: z.string(),
+  streamId: LogStreamIdSchema,
+  patternId: LogPatternIdSchema,
 });
 export type DeletePattern = z.infer<typeof DeletePatternSchema>;
 
@@ -508,7 +513,7 @@ export type DeletePattern = z.infer<typeof DeletePatternSchema>;
  * lines are scanned.
  */
 export const TestPatternSchema = z.object({
-  streamId: z.string(),
+  streamId: LogStreamIdSchema,
   template: z.string().min(1).max(MAX_LOG_LINE_CHARS),
   /** How many of the newest raw lines to scan (server caps at 200). */
   sampleLimit: z.number().int().min(1).max(200).default(100),
@@ -537,7 +542,7 @@ export type TestPatternResult = z.infer<typeof TestPatternResultSchema>;
  * `body` is capped to keep the request bounded.
  */
 export const MaskLineSchema = z.object({
-  streamId: z.string(),
+  streamId: LogStreamIdSchema,
   body: z.string().min(1).max(MAX_LOG_LINE_CHARS),
 });
 export type MaskLine = z.infer<typeof MaskLineSchema>;
@@ -553,8 +558,8 @@ export type MaskLineResult = z.infer<typeof MaskLineResultSchema>;
 // =============================================================================
 
 export const ListPatternVariablesSchema = z.object({
-  streamId: z.string(),
-  patternId: z.string(),
+  streamId: LogStreamIdSchema,
+  patternId: LogPatternIdSchema,
 });
 export type ListPatternVariables = z.infer<typeof ListPatternVariablesSchema>;
 
@@ -616,7 +621,7 @@ export const BucketGrainSchema = z.enum(["minute", "hour"]);
 export type BucketGrain = z.infer<typeof BucketGrainSchema>;
 
 export const GetBucketsSchema = z.object({
-  streamId: z.string(),
+  streamId: LogStreamIdSchema,
   from: z.coerce.date(),
   to: z.coerce.date(),
   /** Omitted = auto-pick minute vs hour tier from the window width. */
@@ -700,12 +705,12 @@ export type RecordImportantEventInput = z.infer<
  */
 export const ImportantEventCursorSchema = z.object({
   ts: z.coerce.date(),
-  id: z.string(),
+  id: z.string().min(1).max(MAX_RESOURCE_ID_CHARS),
 });
 export type ImportantEventCursor = z.infer<typeof ImportantEventCursorSchema>;
 
 export const ListImportantEventsSchema = z.object({
-  streamId: z.string(),
+  streamId: LogStreamIdSchema,
   cursor: ImportantEventCursorSchema.optional(),
   limit: z.number().int().min(1).max(200).default(50),
 });

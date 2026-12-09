@@ -18,6 +18,7 @@ import {
   MULTI_STREAM_ACCESS_NOTE,
   MULTI_STREAM_COUNT_ACCESS_NOTE,
   STREAM_SCOPE_LIST_KEY,
+  OwningTeamIdSchema,
 } from "@checkstack/telemetry-common";
 import {
   SearchTracesAcrossStreamsSchema,
@@ -27,6 +28,7 @@ import {
 } from "./multi-stream-schemas";
 import { tracestreamAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
+import { TraceStreamIdSchema } from "./ids";
 import {
   TraceStreamSchema,
   CreateTraceStreamSchema,
@@ -73,21 +75,21 @@ export const tracestreamContract = {
     ai: {
       effect: "mutate",
       description:
-        "Create a trace stream (a named container that spans are ingested into), optionally for one catalog environment (environmentId; omit it to show the stream in every environment). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
+        "Create a trace stream (a named container that spans are ingested into), optionally for one catalog environment (environmentId: the id of an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; omit it to show the stream in all environments). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
     access: [tracestreamAccess.manage],
     instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
   })
-    .input(CreateTraceStreamSchema.extend({ teamId: z.string().optional() }))
+    .input(CreateTraceStreamSchema.extend({ teamId: OwningTeamIdSchema }))
     .output(TraceStreamSchema),
 
   updateStream: proc({
     ai: {
       effect: "mutate",
       description:
-        "Update a trace stream's name, description, environment (environmentId, null clears it) or settings by id. Find the stream id with {{tool:tracestream.listStreams}}.",
+        "Update a trace stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; null clears it so the stream shows in all environments) or settings by id. Find the stream id with {{tool:tracestream.listStreams}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -95,7 +97,7 @@ export const tracestreamContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "PATCH" })
-    .input(z.object({ id: z.string(), body: UpdateTraceStreamSchema }))
+    .input(z.object({ id: TraceStreamIdSchema, body: UpdateTraceStreamSchema }))
     .output(TraceStreamSchema),
 
   deleteStream: proc({
@@ -110,7 +112,7 @@ export const tracestreamContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: TraceStreamIdSchema }))
     .output(z.void()),
 
   /** List streams the caller may read (post-filtered by grant). */
@@ -155,7 +157,7 @@ export const tracestreamContract = {
     access: [tracestreamAccess.read],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: TraceStreamIdSchema }))
     .output(TraceStreamSchema),
 
   /**

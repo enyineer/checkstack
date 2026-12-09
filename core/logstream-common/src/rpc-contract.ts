@@ -19,6 +19,7 @@ import {
   MULTI_STREAM_ACCESS_NOTE,
   MULTI_STREAM_COUNT_ACCESS_NOTE,
   STREAM_SCOPE_LIST_KEY,
+  OwningTeamIdSchema,
 } from "@checkstack/telemetry-common";
 import {
   ListPatternAlertsResultSchema,
@@ -26,6 +27,7 @@ import {
 } from "./pattern-alerts";
 import { logstreamAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
+import { LogStreamIdSchema } from "./ids";
 import {
   LogStreamSchema,
   CreateLogStreamSchema,
@@ -89,21 +91,21 @@ export const logstreamContract = {
     ai: {
       effect: "mutate",
       description:
-        "Create a log stream (a named container that log lines are ingested into). Give it a name and optional description, retention settings and an environmentId (a catalog environment; omit it to show the stream in every environment). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
+        "Create a log stream (a named container that log lines are ingested into). Give it a name and optional description, retention settings and an environmentId (the id of an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; omit it to show the stream in all environments). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
     access: [logstreamAccess.manage],
     instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
   })
-    .input(CreateLogStreamSchema.extend({ teamId: z.string().optional() }))
+    .input(CreateLogStreamSchema.extend({ teamId: OwningTeamIdSchema }))
     .output(LogStreamSchema),
 
   updateStream: proc({
     ai: {
       effect: "mutate",
       description:
-        "Update a log stream's name, description, environment (environmentId, null clears it) or settings by id. Find the stream id with {{tool:logstream.listStreams}}.",
+        "Update a log stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; null clears it so the stream shows in all environments) or settings by id. Find the stream id with {{tool:logstream.listStreams}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -111,7 +113,7 @@ export const logstreamContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "PATCH" })
-    .input(z.object({ id: z.string(), body: UpdateLogStreamSchema }))
+    .input(z.object({ id: LogStreamIdSchema, body: UpdateLogStreamSchema }))
     .output(LogStreamSchema),
 
   deleteStream: proc({
@@ -126,7 +128,7 @@ export const logstreamContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: LogStreamIdSchema }))
     .output(z.void()),
 
   /** List streams the caller may read (post-filtered by grant). */
@@ -173,7 +175,7 @@ export const logstreamContract = {
     access: [logstreamAccess.read],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: LogStreamIdSchema }))
     .output(LogStreamSchema),
 
   /**
@@ -649,7 +651,7 @@ export const logstreamContract = {
     access: [logstreamAccess.read],
     instanceAccess: { idParam: "streamId" },
   })
-    .input(z.object({ streamId: z.string() }))
+    .input(z.object({ streamId: LogStreamIdSchema }))
     .output(StreamOverviewSchema),
 };
 
