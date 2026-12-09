@@ -118,4 +118,23 @@ describe("triage system directory", () => {
     expect(await directory.listSystemIdsForTeams?.({ teamIds: [] })).toEqual([]);
     expect(client.listObjectsForTeams).toHaveBeenCalledTimes(1);
   });
+
+  test("lists the systems in an environment only when the reader can", async () => {
+    const withEnv = createTriageSystemDirectory({
+      reader: {
+        ...reader,
+        listSystemIdsInEnvironment: async ({ environmentId }) =>
+          environmentId === "prod" ? ["s1", "s3"] : [],
+      },
+      authClient: authClient(),
+    });
+    expect(
+      await withEnv.listSystemIdsInEnvironment?.({ environmentId: "prod" }),
+    ).toEqual(["s1", "s3"]);
+    const without = createTriageSystemDirectory({
+      reader,
+      authClient: authClient(),
+    });
+    expect(without.listSystemIdsInEnvironment).toBeUndefined();
+  });
 });

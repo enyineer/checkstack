@@ -51,6 +51,10 @@ export interface TriageSystemReader {
     systemIds: string[];
   }): Promise<Array<{ id: string; name: string }>>;
   listAllSystemIds(): Promise<string[]>;
+  /** Systems assigned to `environmentId` plus systems assigned to no environment. */
+  listSystemIdsInEnvironment?(args: {
+    environmentId: string;
+  }): Promise<string[]>;
   /** Name search over the given systems: sorted by name, one page, plus the match count. */
   searchSystemNames?(args: {
     systemIds: string[];
@@ -173,6 +177,9 @@ export function createTriageSystemDirectory({
       return readable === null ? null : readable.length;
     },
     listReadableSystemIds,
+    listSystemIdsInEnvironment: reader.listSystemIdsInEnvironment
+      ? (args) => reader.listSystemIdsInEnvironment!(args)
+      : undefined,
     listSystemIdsForTeams: async ({ teamIds }) => {
       if (teamIds.length === 0) return [];
       // The same owner/editor relation the "My teams" scope reads.

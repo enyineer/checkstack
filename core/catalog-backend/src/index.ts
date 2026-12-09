@@ -627,6 +627,16 @@ export default createBackendPlugin({
                   .select({ id: schema.systems.id, name: schema.systems.name })
                   .from(schema.systems)
                   .where(inArray(schema.systems.id, systemIds)),
+              listSystemIdsInEnvironment: async ({ environmentId }) => {
+                // In the environment, or assigned to none (applies everywhere).
+                const rows = await typedDb
+                  .select({ id: schema.systems.id })
+                  .from(schema.systems)
+                  .where(
+                    sql`${schema.systems.id} IN (SELECT ${schema.systemsEnvironments.systemId} FROM ${schema.systemsEnvironments} WHERE ${schema.systemsEnvironments.environmentId} = ${environmentId}) OR ${schema.systems.id} NOT IN (SELECT ${schema.systemsEnvironments.systemId} FROM ${schema.systemsEnvironments})`,
+                  );
+                return rows.map((r) => r.id);
+              },
               listAllSystemIds: async () => {
                 const rows = await typedDb
                   .select({ id: schema.systems.id })

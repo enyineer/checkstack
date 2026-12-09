@@ -196,7 +196,11 @@ const HomeTriageQueue: React.FC<SlotContext<typeof HomeViewSlot>> = ({
         />
       ) : data ? (
         <div className="space-y-3.5">
-          <MyTasksPanel now={now} scope={shownScope} />
+          <MyTasksPanel
+            now={now}
+            scope={shownScope}
+            environmentId={globalScope.environmentId}
+          />
           <CoverageNote data={data} />
           {data.groups.length === 0 ? (
             <AllHealthy data={data} onShowAll={() => setScope("all")} />

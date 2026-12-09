@@ -33,13 +33,14 @@ const TASK_CELL_CLASSES =
  * scope. Renders nothing when there is nothing to do, so it never competes
  * with the issues.
  */
-export const MyTasksPanel: React.FC<{ now: Date; scope?: TriageScope }> = ({
-  now,
-  scope,
-}) => {
+export const MyTasksPanel: React.FC<{
+  now: Date;
+  scope?: TriageScope;
+  environmentId?: string | null;
+}> = ({ now, scope, environmentId }) => {
   const client = usePluginClient(TriageApi);
   const { data } = client.getMyTasks.useQuery(
-    { scope },
+    { scope, environmentId },
     { staleTime: 60_000, placeholderData: (previous) => previous },
   );
   const tasks = orderTasks({ tasks: data?.tasks ?? [] });

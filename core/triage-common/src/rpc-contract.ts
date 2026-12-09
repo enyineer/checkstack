@@ -218,7 +218,7 @@ export const triageContract = {
     ai: {
       effect: "read",
       description:
-        "List the current user's Home task strip: follow-ups (systems they acknowledged or snoozed), maintenance starting within a day on their systems, the systems they are the on-call contact for, open incidents waiting for an update, and recently failed automation runs. Pass scope (starred, teams for My teams, or all) to read it in the same scope as their Home; default as for {{tool:system.issues}}. Each task has a kind, title, link and optional due time.",
+        "List the current user's Home task strip: follow-ups (systems they acknowledged or snoozed), maintenance starting within a day that they manage, upcoming maintenance in the next 7 days on systems they can read, the systems they are the on-call contact for, open incidents waiting for an update, and recently failed automation runs. Pass scope (starred, teams for My teams, or all) and environmentId to read it in the same scope and environment as their Home; default as for {{tool:system.issues}}. Each task has a kind, title, link and optional due time.",
     },
   })
     .input(GetMyTasksInputSchema)
