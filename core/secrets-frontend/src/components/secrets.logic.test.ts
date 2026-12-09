@@ -14,6 +14,7 @@ import {
   usedByNames,
   groupReferencesByKind,
   rotationPolicyLine,
+  isInternalHref,
 } from "./secrets.logic";
 
 const ref = (
@@ -97,6 +98,13 @@ describe("usage grouping", () => {
       "c1",
       "c2",
     ]);
+  });
+
+  it("tells in-app hrefs from external ones", () => {
+    expect(isInternalHref({ href: "/health-checks/c1" })).toBe(true);
+    expect(isInternalHref({ href: "https://example.com/x" })).toBe(false);
+    expect(isInternalHref({ href: "//example.com/x" })).toBe(false);
+    expect(isInternalHref({ href: "mailto:a@b.c" })).toBe(false);
   });
 
   it("words the rotation policy line", () => {

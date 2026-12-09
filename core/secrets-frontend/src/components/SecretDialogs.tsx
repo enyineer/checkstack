@@ -14,6 +14,7 @@ import {
 } from "@checkstack/ui";
 import { TeamOwnershipPicker } from "@checkstack/auth-frontend";
 import type { SecretReference } from "@checkstack/secrets-common";
+import { ReferenceLink } from "./ReferenceLink";
 import { hiddenUsageLabel, parseRotateEveryDays } from "./secrets.logic";
 
 /** Create a secret: name, value, description, rotation policy, owner team. */
@@ -327,13 +328,7 @@ export function DeleteSecretDialog({
                 className="flex items-center justify-between gap-2"
               >
                 <span className="truncate">
-                  {reference.href ? (
-                    <a className="text-link hover:underline" href={reference.href}>
-                      {reference.objectName}
-                    </a>
-                  ) : (
-                    reference.objectName
-                  )}
+                  <ReferenceLink reference={reference} />
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {reference.kindLabel}

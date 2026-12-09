@@ -36,6 +36,7 @@ import {
   ResourceOwnerBadge,
   useResourcesManagedBy,
 } from "@checkstack/auth-frontend";
+import { ReferenceLink } from "../components/ReferenceLink";
 import {
   DeleteSecretDialog,
   RotateSecretDialog,
@@ -318,18 +319,7 @@ const DetailContent: React.FC = () => {
                             key={`${reference.objectType}:${reference.objectId}:${reference.fieldPath ?? ""}`}
                             className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
                           >
-                            {reference.href ? (
-                              <a
-                                className="truncate text-link hover:underline"
-                                href={reference.href}
-                              >
-                                {reference.objectName}
-                              </a>
-                            ) : (
-                              <span className="truncate">
-                                {reference.objectName}
-                              </span>
-                            )}
+                            <ReferenceLink reference={reference} />
                             {reference.fieldPath && (
                               <code className="shrink-0 font-mono text-xs text-muted-foreground">
                                 {reference.fieldPath}
