@@ -11,7 +11,9 @@ import {
   parseRotateEveryDays,
   rotationDisplay,
   usageFor,
-  usedByChips,
+  usedByNames,
+  groupReferencesByKind,
+  rotationPolicyLine,
 } from "./secrets.logic";
 
 const ref = (
@@ -59,12 +61,54 @@ describe("usage grouping", () => {
     expect(usageFor({ grouped, name: "lonely" }).references).toEqual([]);
   });
 
-  it("builds per-kind chips, most used first", () => {
-    expect(
-      usedByChips({ entry: usageFor({ grouped, name: "jira" }) }).map(
-        (c) => c.label,
-      ),
-    ).toEqual(["2 checks", "1 automation"]);
+  it("names the referencing objects and truncates with +N more", () => {
+    const names = usedByNames({ entry: usageFor({ grouped, name: "jira" }) });
+    // Sorted by kind label, then name: Automation a1, Check c1, Check c2.
+    expect(names.visible).toEqual(["a1", "c1"]);
+    expect(names.more).toBe(1);
+    expect(names.all.map((r) => r.objectName)).toEqual(["a1", "c1", "c2"]);
+  });
+
+  it("shows every name when they fit and counts an object once", () => {
+    const entry = {
+      references: [
+        { ...ref("x", "healthcheck", "Check", "c1"), fieldPath: "a" },
+        { ...ref("x", "healthcheck", "Check", "c1"), fieldPath: "b" },
+      ],
+      hidden: 0,
+    };
+    const names = usedByNames({ entry });
+    expect(names.visible).toEqual(["c1"]);
+    expect(names.more).toBe(0);
+    expect(usedByNames({ entry: { references: [], hidden: 0 } })).toEqual({
+      visible: [],
+      more: 0,
+      all: [],
+    });
+    expect(usedByNames({ entry, maxVisible: 0 }).more).toBe(1);
+  });
+
+  it("groups the detail page references by kind", () => {
+    const groups = groupReferencesByKind({
+      references: usageFor({ grouped, name: "jira" }).references,
+    });
+    expect(groups.map((g) => g.kindLabel)).toEqual(["Automation", "Check"]);
+    expect(groups[1]?.references.map((r) => r.objectName)).toEqual([
+      "c1",
+      "c2",
+    ]);
+  });
+
+  it("words the rotation policy line", () => {
+    expect(rotationPolicyLine({ rotateEveryDays: null })).toBe(
+      "No rotation policy",
+    );
+    expect(rotationPolicyLine({ rotateEveryDays: 1 })).toBe(
+      "Rotate every 1 day",
+    );
+    expect(rotationPolicyLine({ rotateEveryDays: 90 })).toBe(
+      "Rotate every 90 days",
+    );
   });
 
   it("never calls a secret with only hidden references unused", () => {

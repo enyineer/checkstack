@@ -74,13 +74,6 @@ export function isUnused({
   );
 }
 
-/** One "Used by" chip: a kind of referencing object and how many there are. */
-export interface UsedByChip {
-  sourceId: string;
-  label: string;
-  count: number;
-}
-
 /** "Check" -> "checks" (count-aware, lower-case after the number). */
 function pluralize({ label, count }: { label: string; count: number }) {
   // Lower-case a leading capital ("Check" -> "check") but keep brand casing
@@ -92,28 +85,83 @@ function pluralize({ label, count }: { label: string; count: number }) {
   return lower.endsWith("s") ? lower : `${lower}s`;
 }
 
-/** Per-kind chips for one secret, e.g. "2 checks", "1 automation". */
-export function usedByChips({
+/** How many names the list's Used by cell shows before "+N more". */
+export const USED_BY_VISIBLE_NAMES = 2;
+
+/** The Used by cell: the first few names, how many more, and everything. */
+export interface UsedByNames {
+  /** Names shown inline (in a stable order). */
+  visible: string[];
+  /** How many further names the "+N more" chip stands for. */
+  more: number;
+  /** Every referencing object, for the popover (sorted by kind, then name). */
+  all: SecretReference[];
+}
+
+/**
+ * Name the referencing objects of one secret ("API probe, DB check +2 more").
+ * Works from the already grouped usage, so the whole list costs the one
+ * `getSecretUsage` call. An object that uses the secret in several fields
+ * counts once.
+ */
+export function usedByNames({
   entry,
+  maxVisible = USED_BY_VISIBLE_NAMES,
 }: {
   entry: SecretUsageEntry;
-}): UsedByChip[] {
-  const bySource = new Map<string, UsedByChip>();
+  maxVisible?: number;
+}): UsedByNames {
+  const seen = new Set<string>();
+  const all: SecretReference[] = [];
   for (const reference of entry.references) {
-    const chip = bySource.get(reference.sourceId) ?? {
-      sourceId: reference.sourceId,
-      label: reference.kindLabel,
-      count: 0,
-    };
-    chip.count += 1;
-    bySource.set(reference.sourceId, chip);
+    const key = `${reference.objectType}:${reference.objectId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    all.push(reference);
   }
-  return [...bySource.values()]
-    .map((chip) => ({
-      ...chip,
-      label: `${chip.count} ${pluralize({ label: chip.label, count: chip.count })}`,
-    }))
-    .toSorted((a, b) => b.count - a.count || a.sourceId.localeCompare(b.sourceId));
+  all.sort(
+    (a, b) =>
+      a.kindLabel.localeCompare(b.kindLabel) ||
+      a.objectName.localeCompare(b.objectName),
+  );
+  const limit = Math.max(0, maxVisible);
+  return {
+    visible: all.slice(0, limit).map((r) => r.objectName),
+    more: Math.max(0, all.length - limit),
+    all,
+  };
+}
+
+/** The detail page's rotation policy line ("Rotate every 30 days"). */
+export function rotationPolicyLine({
+  rotateEveryDays,
+}: {
+  rotateEveryDays: number | null;
+}): string {
+  if (rotateEveryDays === null) return "No rotation policy";
+  return `Rotate every ${rotateEveryDays} ${rotateEveryDays === 1 ? "day" : "days"}`;
+}
+
+/** Group every reference of one secret by kind, for the detail page. */
+export function groupReferencesByKind({
+  references,
+}: {
+  references: readonly SecretReference[];
+}): { kindLabel: string; references: SecretReference[] }[] {
+  const byKind = new Map<string, SecretReference[]>();
+  for (const reference of references) {
+    const list = byKind.get(reference.kindLabel) ?? [];
+    list.push(reference);
+    byKind.set(reference.kindLabel, list);
+  }
+  return [...byKind.entries()]
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([kindLabel, list]) => ({
+      kindLabel,
+      references: list.toSorted((a, b) =>
+        a.objectName.localeCompare(b.objectName),
+      ),
+    }));
 }
 
 /** Text for references the caller cannot see, or undefined when none. */

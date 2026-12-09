@@ -1,6 +1,10 @@
 import React from "react";
+import { Link } from "react-router";
 import { CalendarClock, CheckCheck, RefreshCw, Trash2 } from "lucide-react";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   RowAction,
   RowActions,
   StatusPill,
@@ -13,7 +17,11 @@ import {
   formatDate,
   formatRelativeTime,
 } from "@checkstack/ui";
-import type { SecretListItem } from "@checkstack/secrets-common";
+import { resolveRoute } from "@checkstack/common";
+import {
+  secretsRoutes,
+  type SecretListItem,
+} from "@checkstack/secrets-common";
 import type { ResourceOwnership } from "@checkstack/auth-frontend";
 import { ResourceOwnerBadge } from "@checkstack/auth-frontend";
 import {
@@ -21,7 +29,7 @@ import {
   isUnused,
   rotationDisplay,
   usageFor,
-  usedByChips,
+  usedByNames,
   type SecretUsageEntry,
 } from "./secrets.logic";
 
@@ -86,9 +94,14 @@ export function SecretsTable({
             <TableRow key={secret.id}>
               <TableCell>
                 <div className="min-w-0">
-                  <code className="font-mono text-sm">
+                  <Link
+                    to={resolveRoute(secretsRoutes.routes.detail, {
+                      name: secret.name,
+                    })}
+                    className="font-mono text-sm text-link hover:underline"
+                  >
                     {secret.name}
-                  </code>
+                  </Link>
                   {!secret.hasValue && (
                     <span className="ml-2 text-xs text-muted-foreground">
                       no value
@@ -172,7 +185,11 @@ export function SecretsTable({
   );
 }
 
-function UsedByCell({
+/**
+ * The Used by cell: the first names inline, then a "+N more" chip whose
+ * popover lists every referencing object (each linking to its page).
+ */
+export function UsedByCell({
   entry,
   loading,
   unused,
@@ -184,9 +201,9 @@ function UsedByCell({
   if (loading) {
     return <span className="text-xs text-muted-foreground">Loading...</span>;
   }
-  const chips = usedByChips({ entry });
+  const names = usedByNames({ entry });
   const hidden = hiddenUsageLabel({ hidden: entry.hidden });
-  if (chips.length === 0 && !hidden) {
+  if (names.all.length === 0 && !hidden) {
     return (
       <span className="text-xs text-muted-foreground">
         {unused ? "Not used" : "Unknown"}
@@ -195,18 +212,52 @@ function UsedByCell({
   }
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {chips.map((chip) => (
+      {names.all.slice(0, names.visible.length).map((reference) => (
         <span
-          key={chip.sourceId}
-          title={entry.references
-            .filter((r) => r.sourceId === chip.sourceId)
-            .map((r) => r.objectName)
-            .join(", ")}
-          className="rounded border border-border bg-inset px-1.5 py-0.5 text-xs"
+          key={`${reference.objectType}:${reference.objectId}`}
+          title={reference.kindLabel}
+          className="max-w-40 truncate rounded border border-border bg-inset px-1.5 py-0.5 text-xs"
         >
-          {chip.label}
+          {reference.objectName}
         </span>
       ))}
+      {names.more > 0 && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Show all ${names.all.length} items using this secret`}
+              className="rounded border border-border bg-card px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-hover"
+            >
+              +{names.more} more
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-72 p-2">
+            <ul className="max-h-64 space-y-1 overflow-auto text-sm">
+              {names.all.map((reference) => (
+                <li
+                  key={`${reference.objectType}:${reference.objectId}`}
+                  className="flex items-center justify-between gap-2"
+                >
+                  {reference.href ? (
+                    <a
+                      className="truncate text-link hover:underline"
+                      href={reference.href}
+                    >
+                      {reference.objectName}
+                    </a>
+                  ) : (
+                    <span className="truncate">{reference.objectName}</span>
+                  )}
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {reference.kindLabel}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </PopoverContent>
+        </Popover>
+      )}
       {hidden && <span className="text-xs text-muted-foreground">{hidden}</span>}
     </div>
   );

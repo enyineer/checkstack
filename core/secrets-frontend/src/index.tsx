@@ -36,6 +36,17 @@ export default createFrontendPlugin({
         icon: KeyRound,
       },
     },
+    {
+      // Secret detail: the same gates as the list. Never shows the value.
+      route: secretsRoutes.routes.detail,
+      load: () =>
+        import("./pages/SecretDetailPage").then((m) => ({
+          default: m.SecretDetailPage,
+        })),
+      title: "Secret",
+      accessRule: secretsAccess.secret.manage,
+      manageCapability: { objectType: secretsResourceTypes.secret },
+    },
   ],
   settings: {
     pages: [{ descriptor: secretsSettingsPage, sectionLayout: "stack" }],
