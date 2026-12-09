@@ -711,7 +711,7 @@ export function makeDispatchDeps(opts?: {
   artifactTypes?: ArtifactTypeRegistry;
   triggers?: TriggerRegistry;
   /** Optional health-check client for sensing-layer enrichment tests. */
-  healthCheckClient?: DispatchDeps["healthCheckClient"];
+  healthStateProvider?: DispatchDeps["healthStateProvider"];
   /**
    * Optional kind-agnostic entity resolver for reactive `wait_until` wake
    * re-eval tests (resolves `state.<kind>.<id>` for non-health entity kinds).
@@ -770,7 +770,7 @@ export function makeDispatchDeps(opts?: {
     dwellStore: dwells.store,
     windowStore: windows.store,
     queueManager: queue.manager,
-    healthCheckClient: opts?.healthCheckClient,
+    healthStateProvider: opts?.healthStateProvider,
     entityResolverFor: opts?.entityResolverFor,
     getService: async () => {
       throw new Error("getService not stubbed for this test");

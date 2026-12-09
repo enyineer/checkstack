@@ -1,10 +1,6 @@
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
-import {
-  catalogSystemTarget,
-  catalogGroupTarget,
-} from "@checkstack/catalog-common";
 import { unionPrimaryGroupIds } from "./bulkSubscriptionStatus.logic";
 
 /**
@@ -44,26 +40,28 @@ export function useBulkSubscriptionStatusOptional(): BulkSubscriptionStatusConte
 }
 
 export interface BulkSubscriptionStatusProviderProps {
-  /** Every system id currently rendered in the browse view. */
-  systemIds: string[];
-  /** Every real group id currently rendered (excludes the ungrouped section). */
-  groupIds: string[];
+  /**
+   * Every resource currently rendered by the owning view, as the notification
+   * target it belongs to (`targetTypeId`) and its key within that target. The
+   * OWNING plugin derives these from its own target definitions (e.g. catalog
+   * from `catalogSystemTarget`), so the notification platform stays ignorant of
+   * any domain target. Keep the array referentially stable (`useMemo`).
+   */
+  resources: ReadonlyArray<{ targetTypeId: string; resourceKey: string }>;
   children?: React.ReactNode;
 }
 
 /**
- * Wraps the catalog browse tree and provides the shared subscription-status
- * lookup. Renders `children` exactly once inside its context provider.
+ * Wraps a browse tree and provides the shared subscription-status lookup.
+ * Renders `children` exactly once inside its context provider.
  *
  * The union of primary group ids is built from the visible resources and the
- * registered subscription specs: each system id yields its `catalogSystemTarget`
- * resource key (via `keyOf`), each group id its `catalogGroupTarget` resource
- * key, and each resource contributes one group id per matching-target spec. The
- * whole union is fetched in a single request; per-row bells read from it.
+ * registered subscription specs: each resource contributes one group id per
+ * matching-target spec. The whole union is fetched in a single request; per-row
+ * bells read from it.
  */
 export function BulkSubscriptionStatusProvider({
-  systemIds,
-  groupIds,
+  resources,
   children,
 }: BulkSubscriptionStatusProviderProps) {
   const notificationClient = usePluginClient(NotificationApi);
@@ -71,24 +69,6 @@ export function BulkSubscriptionStatusProvider({
   const { data: specs = [] } = notificationClient.listSubscriptionSpecs.useQuery(
     {},
     { staleTime: 60_000 },
-  );
-
-  // `keyOf` derives the resource key from each id. Only the key-bearing field is
-  // read (`systemId` / `groupId`); the label fields are irrelevant to the group
-  // id, so a placeholder name satisfies the resource shape without affecting the
-  // computed key.
-  const resources = React.useMemo(
-    () => [
-      ...systemIds.map((systemId) => ({
-        targetTypeId: catalogSystemTarget.targetTypeId,
-        resourceKey: catalogSystemTarget.keyOf({ systemId, systemName: "" }),
-      })),
-      ...groupIds.map((groupId) => ({
-        targetTypeId: catalogGroupTarget.targetTypeId,
-        resourceKey: catalogGroupTarget.keyOf({ groupId, groupName: "" }),
-      })),
-    ],
-    [systemIds, groupIds],
   );
 
   const unionGroupIds = React.useMemo(

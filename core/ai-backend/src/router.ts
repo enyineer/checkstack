@@ -21,7 +21,7 @@ import type { AiConversationStore } from "./chat/conversation-store";
 import type { AiMemoryStore } from "./memory-store";
 import type { AiSkillStore } from "./skill-store";
 import type { AiSkillResolver } from "./skill-resolver";
-import type { SystemAccessResolver } from "./system-access-resolver";
+import type { ScopedSystemAccessResolver } from "./system-access-resolver";
 import { accessibleSystems } from "./tools/memory-tools";
 import type {
   AiConversationRow,
@@ -80,7 +80,7 @@ interface AiRouterDeps {
   conversations: AiConversationStore;
   memoryStore: AiMemoryStore;
   /** Trusted-client-backed resolver for `system`-scoped memory access gating. */
-  systemAccessResolver: SystemAccessResolver;
+  systemAccessResolver: ScopedSystemAccessResolver;
   /** User-skill persistence (create/update/delete). */
   skillStore: AiSkillStore;
   /** Merged builtin + user skill catalogue (for listSkills). */

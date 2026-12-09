@@ -89,6 +89,13 @@ contributor — never reach back up into the platform.
   `bun run typecheck:references:generate` and commit the tsconfig changes
   (see [`typecheck.md`](./typecheck.md)). The reference graph is generated from
   `package.json` deps.
+- `bun run check:dependency-direction` fails when a platform package
+  (`auth`, `automation`, `ai`, `integration`, `command`, `status-page`,
+  `triage`, `satellite`, `notification`, `gitops`, `secrets`,
+  `script-packages`, `telemetry`, in any of `-common` / `-backend` / `-frontend`) depends on
+  a domain package. The lists live in
+  `scripts/check-dependency-direction.logic.ts`; there is no allowlist.
+  Docs: `docs/src/content/docs/developer-guide/architecture/dependency-direction.md`.
 - A pruned back-edge / dependency cycle reported by the generator is a **smell**:
   it usually means a platform package is reaching into a domain package. Fix the
   direction rather than living with the cycle.

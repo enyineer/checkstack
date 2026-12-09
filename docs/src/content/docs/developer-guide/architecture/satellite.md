@@ -122,10 +122,16 @@ The satellite reports each run with a `result` message:
 }
 ```
 
-The core forwards accepted results to healthcheck-backend's
-`ingestSatelliteResult`, tagged with the satellite's id and a human-readable
-source label, so a satellite-collected result is recorded exactly like a
-locally-executed one. If the connection drops, the client buffers results in a
+The core forwards accepted results to the health-check plugin through the
+satellite check bridge (`satelliteCheckBridgeExtensionPoint`, owned by
+satellite-backend and supplied by healthcheck-backend, which keeps the platform
+free of health-check imports; see
+[Dependency direction](/checkstack/developer-guide/architecture/dependency-direction/)),
+tagged with the satellite's id and a human-readable source label, so a
+satellite-collected result is recorded exactly like a locally-executed one. The
+same bridge serves a satellite's assignments and resolves its config secrets.
+The wire schema of `result` is owned by satellite-common and kept structurally
+identical to the canonical health-check run result by a compile-time parity test. If the connection drops, the client buffers results in a
 bounded FIFO ring and flushes them on reconnect, so a brief network outage does
 not lose data.
 

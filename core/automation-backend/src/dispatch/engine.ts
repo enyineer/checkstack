@@ -349,7 +349,7 @@ export async function dispatchTrigger(
   // live state can be fetched). Fail-open inside the helper.
   await enrichScopeWithState({
     scope: ctx.scope,
-    client: deps.healthCheckClient,
+    client: deps.healthStateProvider,
     logger: deps.logger,
     contextKey: args.contextKey,
     usesState: args.automation.definition.uses_state,
@@ -455,7 +455,7 @@ export async function resumeRun(
     // the snapshot taken at suspension time.
     await enrichScopeWithState({
       scope,
-      client: deps.healthCheckClient,
+      client: deps.healthStateProvider,
       logger: deps.logger,
       contextKey: run.contextKey,
       usesState: args.automation.definition.uses_state,
@@ -634,7 +634,7 @@ export type WaitUntilCheckOutcome =
  * condition sees CURRENT state, not the value at suspension time. Two
  * sources, kind-aware:
  *
- *   1. Health — resolved via the RPC `healthCheckClient`
+ *   1. Health — resolved via the RPC `healthStateProvider`
  *      (`enrichScopeWithState`), since the health aggregate is computed on
  *      read and not stored as a framework entity row. Sets the rich
  *      `scope.health.*` condition snapshot.
@@ -682,7 +682,7 @@ async function reEnrichWaitScope(args: {
       : automation.definition.uses_state;
   await enrichScopeWithState({
     scope,
-    client: deps.healthCheckClient,
+    client: deps.healthStateProvider,
     logger: deps.logger,
     contextKey,
     usesState,

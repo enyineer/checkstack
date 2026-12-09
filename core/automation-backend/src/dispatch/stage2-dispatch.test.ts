@@ -166,7 +166,7 @@ describe("Stage-2 handleDispatchJob — reason: wake", () => {
       },
     } as never;
 
-    const { deps, runs } = makeDispatchDeps({ actions, healthCheckClient: healthClient });
+    const { deps, runs } = makeDispatchDeps({ actions, healthStateProvider: healthClient });
 
     // Build an automation with a wait_until then a recording action, suspend
     // it by dispatching while unhealthy is irrelevant — we seed the lock
@@ -193,7 +193,7 @@ describe("Stage-2 handleDispatchJob — reason: wake", () => {
     // Suspend the run via the engine so the lock + scope snapshot exist.
     const unhealthyDeps = makeDispatchDeps({
       actions,
-      healthCheckClient: {
+      healthStateProvider: {
         getHealthState: async () => ({
           status: "unhealthy",
           inStatusSince: new Date(),

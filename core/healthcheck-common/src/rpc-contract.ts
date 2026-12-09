@@ -17,7 +17,6 @@ import {
   HealthCheckRunPublicSchema,
   HealthCheckStatusSchema,
   SystemHealthStatusSchema,
-  HealthCheckRunResultSchema,
   StateThresholdsSchema,
   RetentionConfigSchema,
   AggregatedBucketBaseSchema,
@@ -1420,88 +1419,8 @@ export const healthCheckContract = {
 
   // ==========================================================================
   // SERVICE INTERFACE (userType: "service" — backend-to-backend only)
-  // Used by satellite-backend to fetch assignments and submit results.
+  // Used by other backend plugins (e.g. automation sensing) for live state.
   // ==========================================================================
-
-  getAssignmentsForSatellite: proc({
-    operationType: "query",
-    userType: "service",
-    access: [],
-  })
-    .input(z.object({ satelliteId: z.string() }))
-    .output(
-      z.array(
-        z.object({
-          configId: z.string(),
-          systemId: z.string(),
-          strategyId: z.string(),
-          config: z.record(z.string(), z.unknown()),
-          collectors: z
-            .array(
-              z.object({
-                id: z.string(),
-                collectorId: z.string(),
-                config: z.record(z.string(), z.unknown()),
-                assertions: z
-                  .array(
-                    z.object({
-                      field: z.string(),
-                      jsonPath: z.string().optional(),
-                      operator: z.string(),
-                      value: z.unknown().optional(),
-                    }),
-                  )
-                  .optional(),
-              }),
-            )
-            .optional(),
-          intervalSeconds: z.number(),
-          configName: z.string().optional(),
-          systemName: z.string().optional(),
-          systemMetadata: z.record(z.string(), z.unknown()).optional(),
-          /**
-           * The environments this assignment fans out into, resolved against
-           * the system's current membership and the assignment's selector. The
-           * satellite runs the check once per entry. Empty/absent = one
-           * env-less run, which is what an older core sends.
-           */
-          environments: z
-            .array(
-              z.object({
-                id: z.string(),
-                name: z.string(),
-                fields: z.record(z.string(), z.unknown()).optional(),
-              }),
-            )
-            .optional(),
-        }),
-      ),
-    ),
-
-  ingestSatelliteResult: proc({
-    operationType: "mutation",
-    userType: "service",
-    access: [],
-  })
-    .input(
-      z.object({
-        configId: z.string(),
-        systemId: z.string(),
-        status: HealthCheckStatusSchema,
-        latencyMs: z.number().optional(),
-        result: HealthCheckRunResultSchema.optional(),
-        executedAt: z.string(),
-        sourceId: z.string(),
-        sourceLabel: z.string(),
-        /**
-         * The environment this run executed for. Absent/null stores the run
-         * env-less - what an older satellite, which is handed no environments,
-         * will always send.
-         */
-        environmentId: z.string().nullable().optional(),
-      }),
-    )
-    .output(z.void()),
 
   /**
    * Live health-state snapshot for a single system (Wave-2 sensing

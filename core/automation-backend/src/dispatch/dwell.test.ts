@@ -130,7 +130,7 @@ function setup(opts?: { statuses?: Record<string, string> }) {
   const health = makeHealthClient(opts?.statuses ?? { "sys-1": "unhealthy" });
   const { deps, dwells, runs, queue } = makeDispatchDeps({
     actions: actionsReg,
-    healthCheckClient: health.client,
+    healthStateProvider: health.client,
   });
   return { deps, dwells, runs, queue, rec, health };
 }
@@ -474,7 +474,7 @@ describe("handleTriggerFiring with for: triggers", () => {
     expect(dwells.dwells.size).toBe(1);
 
     // ...now the system reports healthy and an event fires again
-    deps.healthCheckClient = makeHealthClient({ "sys-1": "healthy" }).client;
+    deps.healthStateProvider = makeHealthClient({ "sys-1": "healthy" }).client;
     await handleTriggerFiring({
       deps,
       automationStore: store,

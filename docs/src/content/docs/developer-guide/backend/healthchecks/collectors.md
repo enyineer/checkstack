@@ -363,7 +363,7 @@ that survives the daily rollup (see
 
 Locally-executed runs evaluate assertions in the run executor on the core.
 Satellite-executed runs are evaluated **at ingest on the core**, inside
-`ingestSatelliteResult` - the satellite never evaluates assertions, so this
+the satellite check bridge - the satellite never evaluates assertions, so this
 works for every satellite version with no wire change. A satellite-reported
 `healthy` run is downgraded to `unhealthy` when an assertion fails, and ephemeral
 result fields (for example raw HTTP bodies) are stripped after evaluation.

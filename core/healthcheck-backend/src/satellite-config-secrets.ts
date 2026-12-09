@@ -6,7 +6,7 @@ import type { SatelliteAssignment } from "@checkstack/satellite-common";
 import {
   collectConfigSecretValues,
   type HealthCheckSecretsDeps,
-} from "@checkstack/healthcheck-backend";
+} from "./config-secrets";
 
 /**
  * Resolve a satellite assignment's CONFIG secrets just-in-time (decision 5,

@@ -17,6 +17,9 @@
       "path": "../automation-common"
     },
     {
+      "path": "../automation-frontend"
+    },
+    {
       "path": "../catalog-common"
     },
     {

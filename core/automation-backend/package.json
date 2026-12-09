@@ -25,7 +25,6 @@
     "@checkstack/secrets-common": "workspace:*",
     "@checkstack/gitops-backend": "workspace:*",
     "@checkstack/gitops-common": "workspace:*",
-    "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/integration-common": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/script-packages-backend": "workspace:*",

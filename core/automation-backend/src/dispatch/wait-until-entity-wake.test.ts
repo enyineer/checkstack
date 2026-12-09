@@ -169,7 +169,7 @@ describe("wait_until — wildcard health wake drops nothing (§Fix 2)", () => {
     actions.register(rec.definition, testPlugin);
     const { deps, runs } = makeDispatchDeps({
       actions,
-      healthCheckClient: health.client,
+      healthStateProvider: health.client,
     });
 
     const auto = automation([
@@ -400,7 +400,7 @@ describe("wait_until — non-health entity-kind wake re-eval", () => {
 
     const { deps, runs } = makeDispatchDeps({
       actions,
-      healthCheckClient: healthClient,
+      healthStateProvider: healthClient,
       entityResolverFor: incidents.resolverFor,
     });
 
@@ -502,7 +502,7 @@ describe("wait_until — non-health entity-kind wake re-eval", () => {
 
     const { deps, runs } = makeDispatchDeps({
       actions,
-      healthCheckClient: healthClient,
+      healthStateProvider: healthClient,
       entityResolverFor: resolverFor,
     });
 

@@ -9,12 +9,11 @@ import { resolveRoute } from "@checkstack/common";
 import { SystemTabsSlot } from "@checkstack/catalog-common";
 import { AutomationApi, automationRoutes } from "@checkstack/automation-common";
 import { LoadingSpinner, QueryErrorState } from "@checkstack/ui";
-import { RunStatusPill } from "../pages/run-status-pill";
-import { formatDuration } from "../pages/run-duration";
+import { RunStatusPill, formatDuration } from "@checkstack/automation-frontend";
 import {
   summarizeSystemRuns,
   systemRunsQueryInput,
-} from "../system-hub.logic";
+} from "./system-hub.logic";
 
 type Props = SlotContext<typeof SystemTabsSlot>;
 

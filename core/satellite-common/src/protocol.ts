@@ -1,9 +1,47 @@
 import { z } from "zod";
-import {
-  HealthCheckStatusSchema,
-  HealthCheckRunResultSchema,
-} from "@checkstack/healthcheck-common";
 import { sandboxPolicySchema } from "@checkstack/common";
+
+// =============================================================================
+// RESULT WIRE SHAPES (Satellite → Core)
+// =============================================================================
+//
+// The satellite platform owns the shape of a reported check result. The
+// health-check plugin (a domain plugin, so it may depend on satellite-common)
+// reuses these exact schemas as its canonical run status / timings / result, so
+// there is ONE definition and the wire shape can never drift from the stored one.
+
+/** Run status of one reported check result. */
+export const SatelliteRunStatusSchema = z.enum([
+  "healthy",
+  "unhealthy",
+  "degraded",
+]);
+
+/** Structured per-run transport timing breakdown (ms); every phase optional. */
+export const SatelliteRunTimingsSchema = z.object({
+  dnsMs: z.number().optional(),
+  connectMs: z.number().optional(),
+  tlsMs: z.number().optional(),
+  waitMs: z.number().optional(),
+  transferMs: z.number().optional(),
+  processingMs: z.number().optional(),
+});
+
+/** The structured result of one check run executed by a satellite. */
+export const SatelliteRunResultSchema = z.object({
+  status: SatelliteRunStatusSchema,
+  latencyMs: z.number(),
+  message: z.string().optional(),
+  metadata: z.object({
+    connected: z.boolean(),
+    connectionTimeMs: z.number().optional(),
+    timings: SatelliteRunTimingsSchema.optional(),
+    collectors: z.record(z.string(), z.unknown()).optional(),
+    error: z.string().optional(),
+  }),
+});
+
+export type SatelliteRunResult = z.infer<typeof SatelliteRunResultSchema>;
 
 // =============================================================================
 // SATELLITE ASSIGNMENT (Core → Satellite configuration payload)
@@ -189,10 +227,10 @@ const ResultMessageSchema = z.object({
   type: z.literal("result"),
   configId: z.string(),
   systemId: z.string(),
-  status: HealthCheckStatusSchema,
+  status: SatelliteRunStatusSchema,
   latencyMs: z.number().optional(),
   /** Structured run result — typed to enforce parity with the local executor */
-  result: HealthCheckRunResultSchema.optional(),
+  result: SatelliteRunResultSchema.optional(),
   executedAt: z.string(),
   /**
    * The environment this run executed for, or `null`/absent for an env-less

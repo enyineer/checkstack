@@ -6,7 +6,11 @@ import {
   automationResourceTypes,
 } from "@checkstack/automation-common";
 import { Workflow } from "lucide-react";
-import { automationSystemHubExtensions } from "./system-hub";
+
+// Run presentation helpers other plugins' automation surfaces reuse (e.g. the
+// catalog system hub's Automations tab), so they never re-implement them.
+export { RunStatusPill } from "./pages/run-status-pill";
+export { formatDuration } from "./pages/run-duration";
 
 export {
   generateAutomationContextTypes,
@@ -131,9 +135,5 @@ export default createFrontendPlugin({
       // team-scoped user reaches the tab like the list.
       manageCapability: { objectType: automationResourceTypes.automation },
     },
-  ],
-  extensions: [
-    // System hub: the Automations tab (recent runs for the system).
-    ...automationSystemHubExtensions,
   ],
 });

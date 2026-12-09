@@ -11,11 +11,9 @@ import {
   notificationsSettingsPage,
   pluginMetadata,
 } from "@checkstack/notification-common";
-import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
 import { Bell, Send } from "lucide-react";
 import { NotificationPreferencesMenuItem } from "./components/NotificationPreferencesMenuItem";
 import { NotificationBell } from "./components/NotificationBell";
-import { BulkSubscriptionStatusProvider } from "./components/BulkSubscriptionStatusProvider";
 
 // Plugin-extensible kind registry — domain frontends call `registerSubjectKind`
 // at module load to bind their kinds (e.g., "catalog.system") to icon + label.
@@ -114,16 +112,6 @@ export const notificationPlugin = createFrontendPlugin({
       id: "notification.user-menu.preferences",
       metadata: { priority: 20 },
       component: NotificationPreferencesMenuItem,
-    }),
-    // Fills catalog's browse-view data boundary: wraps the whole browse tree in
-    // the bulk subscription-status provider so every system row's / group
-    // header's collapsed notification bell reads its subscribed state from ONE
-    // shared query instead of firing its own per-bell request (fixes the N+1).
-    // Eager so the provider is in place before the first bell renders and no
-    // bell falls back to its singular query.
-    createSlotExtension(CatalogBrowseDataBoundarySlot, {
-      id: "notification.catalog.browse-subscription-status",
-      component: BulkSubscriptionStatusProvider,
     }),
   ],
 });

@@ -7,6 +7,7 @@ import { and, asc, eq, inArray, ilike, sql } from "drizzle-orm";
 import {
   aiGuidanceExtensionPoint,
   aiToolExtensionPoint,
+  aiSystemScopeExtensionPoint,
 } from "@checkstack/ai-backend";
 import { buildCatalogAiTools } from "./ai/register-ai-tools";
 import { buildCatalogGuidance } from "./ai/guidance";
@@ -727,6 +728,17 @@ export default createBackendPlugin({
         for (const tool of buildCatalogAiTools()) {
           aiToolExt.registerTool(tool, pluginMetadata);
         }
+        // The access rules that gate a catalog system, so the AI platform can
+        // authorize `system`-scoped memories without importing catalog.
+        env
+          .getExtensionPoint(aiSystemScopeExtensionPoint)
+          .registerSystemScope(
+            {
+              read: catalogAccess.system.read,
+              manage: catalogAccess.system.manage,
+            },
+            pluginMetadata,
+          );
         // "Investigating one system": the hub read chain for agents.
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildCatalogGuidance()) {
