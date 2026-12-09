@@ -1,9 +1,10 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
+import { accessPair } from "@checkstack/common";
 import { createMemoryTools, requiredSystemAction } from "./memory-tools";
 import type { AiMemoryStore } from "../memory-store";
 import type { AiMemoryRow } from "../schema";
-import type { SystemAccessResolver } from "../system-access-resolver";
+import type { ScopedSystemAccessResolver } from "../system-access-resolver";
 import {
   memorySaveAllowed,
   MAX_MEMORY_SAVES_PER_RUN,
@@ -46,16 +47,29 @@ function fakeStore(over: Partial<AiMemoryStore> = {}): AiMemoryStore {
   };
 }
 
+/** Stand-in for the system access rules the owning plugin contributes. */
+const testSystemAccess = accessPair(
+  "system",
+  {
+    read: { description: "View systems" },
+    manage: { description: "Manage systems" },
+  },
+  { pluginId: "catalog" },
+);
+const systemAccessRule = ({ action }: { action: "read" | "manage" }) =>
+  testSystemAccess[action];
+
 /** A resolver that grants access to exactly `allowed` system ids. */
-function fakeResolver(allowed: string[]): SystemAccessResolver {
+function fakeResolver(allowed: string[]): ScopedSystemAccessResolver {
   return {
+    systemAccessRule,
     accessibleSystemIds: mock(async ({ systemIds }: { systemIds: string[] }) =>
       systemIds.filter((id) => allowed.includes(id)),
     ),
   };
 }
 
-function tools(store: AiMemoryStore, resolver: SystemAccessResolver) {
+function tools(store: AiMemoryStore, resolver: ScopedSystemAccessResolver) {
   const list = createMemoryTools({ store, resolver });
   const byName = (n: string) => list.find((t) => t.name === n)!;
   return {
@@ -187,8 +201,9 @@ function levelResolver({
 }: {
   read: string[];
   manage: string[];
-}): SystemAccessResolver {
+}): ScopedSystemAccessResolver {
   return {
+    systemAccessRule,
     accessibleSystemIds: mock(
       async ({
         systemIds,

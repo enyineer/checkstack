@@ -14,9 +14,6 @@
       "path": "../backend-api"
     },
     {
-      "path": "../catalog-common"
-    },
-    {
       "path": "../common"
     },
     {
@@ -27,6 +24,9 @@
     },
     {
       "path": "../sdk"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

@@ -63,7 +63,7 @@ import {
 import { buildChatSystemPrompt } from "./system-prompt";
 import { createUserScopedRpcClient } from "@checkstack/backend-api";
 import type { AiMemoryStore } from "../memory-store";
-import type { SystemAccessResolver } from "../system-access-resolver";
+import type { ScopedSystemAccessResolver } from "../system-access-resolver";
 import type { AiSkillResolver } from "../skill-resolver";
 import { accessibleSystems } from "../tools/memory-tools";
 
@@ -549,7 +549,7 @@ export function createChatService({
   proposeApply: ProposeApplyService;
   conversations: AiConversationStore;
   memoryStore: AiMemoryStore;
-  systemAccessResolver: SystemAccessResolver;
+  systemAccessResolver: ScopedSystemAccessResolver;
   /** Merged builtin + user skill catalogue (chat skill picker → system prompt). */
   skillResolver: AiSkillResolver;
   connections: ChatConnectionResolver;

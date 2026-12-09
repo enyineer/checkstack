@@ -56,7 +56,11 @@ import { createAgentRunner, aiAgentRunnerRef } from "./agent-runner";
 import { createAiConversationStore } from "./chat/conversation-store";
 import { createAiMemoryStore } from "./memory-store";
 import { createMemoryTools } from "./tools/memory-tools";
-import { createSystemAccessResolver } from "./system-access-resolver";
+import { createScopedSystemAccessResolver } from "./system-access-resolver";
+import {
+  AiSystemScopeRegistry,
+  aiSystemScopeExtensionPoint,
+} from "./system-scope";
 import { createChatService } from "./chat/chat-service";
 import type { ChatConnectionResolver } from "./chat/chat-service";
 import { createChatRequestHandler } from "./chat/chat-handler";
@@ -117,6 +121,12 @@ export default createBackendPlugin({
       aiGuidanceExtensionPoint,
       createGuidanceExtensionPoint({ guidance }),
     );
+
+    // The access rules gating a "system" (for `system`-scoped memories) are
+    // contributed by the plugin that owns systems, so ai-backend imports no
+    // domain package. Buffered here; read lazily when a memory is accessed.
+    const systemScope = new AiSystemScopeRegistry();
+    env.registerExtensionPoint(aiSystemScopeExtensionPoint, systemScope);
 
     // Builtin AI skills (reusable prompt templates). The registry is created in
     // register() so plugins can contribute via the extension point during their
@@ -183,7 +193,10 @@ export default createBackendPlugin({
         // `system`-scoped recall/save/delete by the SAME team grants the
         // catalog's own list endpoints apply.
         const memoryStore = createAiMemoryStore({ db });
-        const systemAccessResolver = createSystemAccessResolver(rpcClient);
+        const systemAccessResolver = createScopedSystemAccessResolver({
+          rpcClient,
+          systemScope,
+        });
 
         // AI skills: user-authored skills (DB) + builtin skills (registry),
         // merged by the resolver. Exposed as a service so automation-backend's
@@ -521,8 +534,19 @@ export type {
 } from "./extension-points";
 export { aiSkillResolverRef } from "./skill-resolver";
 export type { AiSkillResolver } from "./skill-resolver";
-export { createSystemAccessResolver } from "./system-access-resolver";
-export type { SystemAccessResolver } from "./system-access-resolver";
+export {
+  createSystemAccessResolver,
+  createScopedSystemAccessResolver,
+} from "./system-access-resolver";
+export type {
+  SystemAccessResolver,
+  ScopedSystemAccessResolver,
+} from "./system-access-resolver";
+export {
+  aiSystemScopeExtensionPoint,
+  type AiSystemScope,
+  type AiSystemScopeExtensionPoint,
+} from "./system-scope";
 export {
   createAiToolRegistry,
   type AiToolRegistry,
