@@ -47,14 +47,9 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
-      # Astro 6 requires Node >= 22.12. `bun run` defers to the system `node`
-      # for shebang CLIs like astro, and the runner default is Node 20.
-      - name: Setup Node 22 (required by Astro)
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: "22"
-
-      - name: Setup Bun and install dependencies
+      # Also sets up Node from .node-version: Astro is a node-shebang CLI and
+      # needs Node >= 22.12, newer than the runner default.
+      - name: Setup Node, Bun and install dependencies
         uses: ./.github/actions/bun-install
 
       - name: Build Astro Starlight site

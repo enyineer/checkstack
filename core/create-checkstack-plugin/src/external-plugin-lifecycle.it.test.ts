@@ -39,6 +39,8 @@ import {
   buildVerdaccioConfig,
   buildNpmrc,
   buildNpmViewVersionArgs,
+  ciRegistryToken,
+  createRegistryUser,
   discoverWorkspacePackages,
   publishWorkspacePackages,
   findMonorepoRoot,
@@ -143,10 +145,9 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       fs.mkdirSync(cacheDir, { recursive: true });
 
       // The throwaway .npmrc routing every fetch/publish at the local
-      // registry, plus the fake auth token that satisfies the publish proto.
+      // registry; written once the registry user's token is known.
       registryUrl = process.env.CHECKSTACK_SCAFFOLD_REGISTRY ?? DEFAULT_REGISTRY_URL;
       npmrcPath = path.join(tmpRoot, ".npmrc");
-      fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl }));
 
       // Two modes:
       //   - CI provides Verdaccio AND publishes the workspace itself (a
@@ -157,12 +158,16 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       //   - Local runs own the lifecycle: spin up Verdaccio here and publish
       //     the full non-private workspace into it.
       const registryProvidedByCi = Boolean(process.env.CHECKSTACK_SCAFFOLD_REGISTRY);
-      if (!registryProvidedByCi) {
+      if (registryProvidedByCi) {
+        fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl, token: ciRegistryToken() }));
+      } else {
         const storageDir = path.join(tmpRoot, "verdaccio-storage");
         const configPath = path.join(tmpRoot, "verdaccio.yaml");
         fs.mkdirSync(storageDir, { recursive: true });
         fs.writeFileSync(configPath, buildVerdaccioConfig({ storageDir }));
         ownedRegistry = await startVerdaccio({ configPath, url: registryUrl });
+        const token = await createRegistryUser({ url: registryUrl });
+        fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl, token }));
 
         // Publish the full non-private workspace to the local registry. We
         // use `bun publish --registry <url>` (resolves workspace:* to

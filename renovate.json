@@ -31,8 +31,8 @@
       "enabled": false
     },
     {
-      "description": "CI dependencies are the exception: GitHub Actions (pinned to commit SHAs with the release tag in a comment), workflow service images (pinned by digest) and the tool versions marked with a `# renovate:` comment in .github/. One grouped PR a week (majors separately, per separateMajorMinor), after a 3-day cooldown so a hijacked release tag is not adopted the hour it is pushed.",
-      "matchManagers": ["github-actions", "custom.regex"],
+      "description": "CI dependencies are the exception: GitHub Actions (pinned to commit SHAs with the release tag in a comment), the CI Node version in .node-version, workflow service images (pinned by digest) and the tool versions marked with a `# renovate:` comment in .github/. One grouped PR a week (majors separately, per separateMajorMinor), after a 3-day cooldown so a hijacked release tag is not adopted the hour it is pushed.",
+      "matchManagers": ["github-actions", "custom.regex", "nodenv"],
       "enabled": true,
       "groupName": "CI dependencies",
       "schedule": ["before 6am on monday"],
@@ -43,11 +43,15 @@
 
   "customManagers": [
     {
-      "description": "Versions and images in .github/ that no built-in manager sees, marked with `# renovate: datasource=<ds> depName=<name>` on the line above.",
+      "description": "Versions and images in .github/ (and the Verdaccio pin of the local-registry test harness) that no built-in manager sees, marked with `# renovate: datasource=<ds> depName=<name>` on the line above.",
       "customType": "regex",
-      "managerFilePatterns": ["/^\\.github/.+\\.ya?ml$/"],
+      "managerFilePatterns": [
+        "/^\\.github/.+\\.ya?ml$/",
+        "/^core/create-checkstack-plugin/src/local-registry\\.ts$/"
+      ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\n\\s+[A-Z_]+: (?:\\S+?:)?(?<currentValue>[^:@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?"
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\n\\s+[A-Z_]+: (?:\\S+?:)?(?<currentValue>[^:@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?",
+        "// renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\nexport const [A-Z_]+ = \"(?<currentValue>[^\"]+)\";"
       ]
     }
   ],

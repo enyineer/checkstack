@@ -6,6 +6,8 @@ import {
   buildVerdaccioConfig,
   buildNpmrc,
   buildBunPublishArgs,
+  ciRegistryToken,
+  createRegistryUser,
   buildNpmViewVersionArgs,
   discoverWorkspacePackages,
   publishWorkspacePackages,
@@ -29,11 +31,14 @@ afterEach(() => {
 });
 
 describe("buildVerdaccioConfig", () => {
-  it("grants anonymous publish to @checkstack/* and create-checkstack-plugin", () => {
+  it("opens reads to all and publishing to the registry's own users", () => {
     const yaml = buildVerdaccioConfig({ storageDir: "/tmp/store", port: 4999 });
     expect(yaml).toContain("'@checkstack/*'");
     expect(yaml).toContain("'create-checkstack-plugin'");
-    expect(yaml).toContain("publish: $anonymous");
+    expect(yaml).toContain("access: $all");
+    expect(yaml).toContain("publish: $authenticated");
+    expect(yaml).not.toContain("$anonymous");
+    expect(yaml).toContain('file: "/tmp/store/htpasswd"');
     expect(yaml).toContain("listen: 0.0.0.0:4999");
     expect(yaml).toContain('storage: "/tmp/store"');
     // Large bundled platform tarballs must not hit Verdaccio's 10mb default
@@ -45,14 +50,44 @@ describe("buildVerdaccioConfig", () => {
 });
 
 describe("buildNpmrc", () => {
-  it("pins the scope to the local registry and carries a throwaway token", () => {
-    const npmrc = buildNpmrc({ registryUrl: "http://localhost:4873" });
+  it("pins the scope to the local registry and carries the given token", () => {
+    const npmrc = buildNpmrc({ registryUrl: "http://localhost:4873", token: "tok-123" });
     expect(npmrc).toContain("@checkstack:registry=http://localhost:4873");
-    expect(npmrc).toContain("//localhost:4873/:_authToken=fake-checkstack-it-token");
+    expect(npmrc).toContain("//localhost:4873/:_authToken=tok-123");
   });
 
   it("defaults to the default registry url", () => {
-    expect(buildNpmrc()).toContain(`registry=${DEFAULT_REGISTRY_URL}`);
+    expect(buildNpmrc({ token: "t" })).toContain(`registry=${DEFAULT_REGISTRY_URL}`);
+  });
+});
+
+describe("createRegistryUser", () => {
+  it("PUTs the npm adduser request and returns the token", async () => {
+    const requests: { url: string; method?: string; body?: string }[] = [];
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      requests.push({ url, method: init?.method, body: String(init?.body) });
+      return new Response(JSON.stringify({ ok: "user created", token: "tok-abc" }), { status: 201 });
+    }) as unknown as typeof fetch;
+    const token = await createRegistryUser({ url: "http://x:1", name: "ci", password: "pw", fetchImpl });
+    expect(token).toBe("tok-abc");
+    expect(requests).toEqual([
+      { url: "http://x:1/-/user/org.couchdb.user:ci", method: "PUT", body: JSON.stringify({ name: "ci", password: "pw" }) },
+    ]);
+  });
+
+  it("throws with the registry's answer when the user cannot be created", async () => {
+    const fetchImpl = (async () => new Response("user exists", { status: 409 })) as unknown as typeof fetch;
+    await expect(createRegistryUser({ url: "http://x:1", fetchImpl })).rejects.toThrow("409 user exists");
+  });
+});
+
+describe("ciRegistryToken", () => {
+  it("returns the token CI exported", () => {
+    expect(ciRegistryToken({ env: { CHECKSTACK_SCAFFOLD_REGISTRY_TOKEN: "tok" } })).toBe("tok");
+  });
+
+  it("fails clearly when CI provided a registry but no token", () => {
+    expect(() => ciRegistryToken({ env: {} })).toThrow("CHECKSTACK_SCAFFOLD_REGISTRY_TOKEN");
   });
 });
 

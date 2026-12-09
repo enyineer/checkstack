@@ -454,17 +454,12 @@ jobs:
       # throwaway local registry and installs from it.
       CHECKSTACK_SCAFFOLD_REGISTRY: http://localhost:4873
       # renovate: datasource=npm depName=verdaccio
-      VERDACCIO_VERSION: 6.11.4
+      VERDACCIO_VERSION: 7.1.3
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-
-      - name: Setup Node
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: 22
 
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
@@ -473,28 +468,35 @@ jobs:
       # @checkstack/* packages served as PUBLISHED tarballs. Verdaccio runs as a
       # background process (it needs a generated config, so not a service
       # container) and `bun publish` resolves workspace:* to real versions.
+      # Verdaccio 7 rejects unknown tokens on every request, so a throwaway user
+      # is created after boot and its (masked) token is used everywhere,
+      # including by the tests (CHECKSTACK_SCAFFOLD_REGISTRY_TOKEN).
       - name: Boot local registry and publish workspace packages
         run: |
           REG=http://localhost:4873
           mkdir -p /tmp/verdaccio-storage
           cat > /tmp/verdaccio.yaml <<'YAML'
           storage: "/tmp/verdaccio-storage"
+          auth:
+            htpasswd:
+              file: "/tmp/verdaccio-storage/htpasswd"
           uplinks:
             npmjs:
               url: https://registry.npmjs.org/
           packages:
             '@checkstack/*':
               access: $all
-              publish: $anonymous
-              unpublish: $anonymous
+              publish: $authenticated
+              unpublish: $authenticated
             'create-checkstack-plugin':
               access: $all
-              publish: $anonymous
-              unpublish: $anonymous
+              publish: $authenticated
+              unpublish: $authenticated
             '**':
               access: $all
-              publish: $anonymous
+              publish: $authenticated
               proxy: npmjs
+          max_body_size: 500mb
           log: { type: stdout, format: pretty, level: warn }
           listen: 0.0.0.0:4873
           YAML
@@ -506,6 +508,12 @@ jobs:
             sleep 1
           done
           [ -n "$up" ] || { echo "Verdaccio did not start"; cat /tmp/verdaccio.log 2>/dev/null || true; exit 1; }
+          TOKEN=$(curl -sf -X PUT -H 'content-type: application/json' \
+            -d '{"name":"checkstack-it","password":"checkstack-it-local-registry"}' \
+            "$REG/-/user/org.couchdb.user:checkstack-it" | jq -r '.token')
+          [ -n "$TOKEN" ] && [ "$TOKEN" != "null" ] || { echo "Could not create the registry user"; exit 1; }
+          echo "::add-mask::$TOKEN"
+          echo "CHECKSTACK_SCAFFOLD_REGISTRY_TOKEN=$TOKEN" >> "$GITHUB_ENV"
           # `bun publish` reads registry + token together from bunfig.toml's
           # [install.registry]. Never pass `--registry` on publish: it overrides
           # bunfig/.npmrc INCLUDING the token ("missing authentication"). The
@@ -514,14 +522,14 @@ jobs:
 
           [install.registry]
           url = "$REG/"
-          token = "fake-checkstack-it-token"
+          token = "$TOKEN"
           BUNFIG
           echo "BUN_CONFIG_REGISTRY=$REG" >> "$GITHUB_ENV"
           # npm-based steps (scaffolded-plugin install) read ~/.npmrc.
           cat > "$HOME/.npmrc" <<NPMRC
           registry=$REG/
           @checkstack:registry=$REG/
-          //localhost:4873/:_authToken=fake-checkstack-it-token
+          //localhost:4873/:_authToken=$TOKEN
           always-auth=false
           NPMRC
           echo "NPM_CONFIG_USERCONFIG=$HOME/.npmrc" >> "$GITHUB_ENV"

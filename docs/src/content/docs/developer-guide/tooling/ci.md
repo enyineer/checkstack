@@ -56,8 +56,9 @@ report.
 
 ## Shared composite actions
 
-- `bun-install` sets up the Bun version from `packageManager` in the root
-  `package.json` and runs a frozen install with the package store cached.
+- `bun-install` sets up Node from `.node-version` (Node 26 LTS) and Bun from
+  `packageManager` in the root `package.json`, then runs a frozen install with
+  the package store cached.
   Pass `cache: "false"` in a job that publishes or pushes, so a cache entry
   written by a PR run never reaches a privileged job.
 - `lfs-cache` restores the Git LFS store and pulls only missing objects.
@@ -93,8 +94,8 @@ enforces them with zizmor (config in `.github/zizmor.yml`).
 - Never put `${{ }}` expressions inside a `run:` script. Pass them through
   `env:` and read the variable.
 
-Renovate keeps the pins current: GitHub Actions, workflow images and the
-`# renovate:` tools are updated in one grouped "CI dependencies" PR a week,
+Renovate keeps the pins current: GitHub Actions, workflow images, the CI Node
+version in `.node-version` and the `# renovate:` tools are updated in one grouped "CI dependencies" PR a week,
 after a 3-day cooldown so a hijacked release tag is not adopted right away.
 
 Run the same checks locally before pushing a workflow change:

@@ -37,6 +37,8 @@ import {
   DEFAULT_REGISTRY_URL,
   buildVerdaccioConfig,
   buildNpmrc,
+  ciRegistryToken,
+  createRegistryUser,
   discoverWorkspacePackages,
   publishWorkspacePackages,
   findMonorepoRoot,
@@ -244,16 +246,19 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       fs.mkdirSync(cacheDir, { recursive: true });
       registryUrl = process.env.CHECKSTACK_SCAFFOLD_REGISTRY ?? DEFAULT_REGISTRY_URL;
       npmrcPath = path.join(tmpRoot, ".npmrc");
-      fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl }));
 
       // 1. Verdaccio + publish the workspace (so both the scaffold AND the
       //    instance's plugin-install resolve the current versions).
-      if (!process.env.CHECKSTACK_SCAFFOLD_REGISTRY) {
+      if (process.env.CHECKSTACK_SCAFFOLD_REGISTRY) {
+        fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl, token: ciRegistryToken() }));
+      } else {
         const storageDir = path.join(tmpRoot, "verdaccio-storage");
         const configPath = path.join(tmpRoot, "verdaccio.yaml");
         fs.mkdirSync(storageDir, { recursive: true });
         fs.writeFileSync(configPath, buildVerdaccioConfig({ storageDir }));
         ownedRegistry = await startVerdaccio({ configPath, url: registryUrl });
+        const token = await createRegistryUser({ url: registryUrl });
+        fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl, token }));
         const packages = discoverWorkspacePackages({ monorepoRoot });
         const outcomes = publishWorkspacePackages({
           packages,

@@ -1,7 +1,7 @@
-name: Setup Bun and install
+name: Setup Node, Bun and install
 description: >-
-  Set up the Bun version pinned in the root package.json (`packageManager`) and
-  run a frozen-lockfile install with Bun's global package store
+  Set up the Node version pinned in `.node-version` and the Bun version pinned
+  in the root package.json (`packageManager`), then run a frozen-lockfile install with Bun's global package store
   (~/.bun/install/cache) cached across runs.
 
 inputs:
@@ -18,6 +18,15 @@ inputs:
 runs:
   using: composite
   steps:
+    # Bun runs the scripts, but node-shebang CLIs (astro, playwright, npx) use
+    # the system `node`. One version for every job, from `.node-version`.
+    - name: Setup Node
+      uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version-file: .node-version
+        # Bun's own store is cached below; no npm cache.
+        package-manager-cache: false
+
     # One Bun version everywhere: CI, Renovate (renovate.json `constraints`) and
     # local dev all follow `packageManager` in the root package.json.
     - name: Setup Bun
