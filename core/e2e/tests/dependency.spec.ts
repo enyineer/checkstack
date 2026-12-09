@@ -146,8 +146,11 @@ test.describe("dependency map", () => {
     await page.getByRole("tab", { name: /^Dependencies/ }).click();
     const dialog = page.getByRole("main");
 
-    // Reveal the add-dependency form (DependencyEditor.tsx, unchanged).
-    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    // A system without edges shows the hub's empty state (the tab's
+    // `emptyState`), whose "Add dependency" call to action deep-links to the
+    // tab with `?action=add`; that opens the editor's add form directly. (The
+    // editor's own "Add" button only exists once the tab has edges.)
+    await dialog.getByRole("link", { name: "Add dependency" }).click();
 
     // Pick the target system as the upstream dependency. The system picker is
     // the native <select> that carries the "Select a system..." placeholder

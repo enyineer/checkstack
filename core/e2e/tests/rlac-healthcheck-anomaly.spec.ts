@@ -127,6 +127,11 @@ test("a team member managing a check can open its editor and manage its anomaly 
     await createDialog
       .getByRole("button", { name: "Create", exact: true })
       .click();
+    // The dialog closes only in the create mutation's onSuccess, so waiting for
+    // it proves the POST completed. Without this the loop below can `reload()`
+    // while the create request is still in flight, cancelling it (the team is
+    // then never created and the list stays empty).
+    await expect(createDialog).toBeHidden({ timeout: NAV });
 
     // The teams list can lag the create: the success toast that used to be
     // asserted here fires BEFORE the list refetches, so waiting on it never
@@ -224,7 +229,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
     // missing toast could be mistaken for a slow render).
     const saved = memberPage.waitForResponse(
       (response) =>
-        response.url().includes("/api/anomaly/updateAnomalyConfig") &&
+        /\/api\/anomaly\/(v\d+\/)?updateAnomalyConfig/.test(response.url()) &&
         response.request().method() === "POST",
       { timeout: NAV },
     );

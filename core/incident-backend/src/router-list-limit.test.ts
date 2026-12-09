@@ -120,6 +120,21 @@ describe("incident router listIncidents pagination", () => {
     ]);
   });
 
+  it("loads the page rows without the service's hide-finished default", async () => {
+    // The ids are already narrowed by the list filters, so the by-ids read must
+    // not re-apply the default that hides finished rows (regression: a page of
+    // only finished rows came back empty even with the finished filter on).
+    const { router, listIncidents } = buildRouter();
+    await call(
+      router.listIncidents,
+      { limit: 3, offset: 0, includeResolved: true },
+      { context: teamScopedContext(new Set(TABLE.map((r) => r.id))) },
+    );
+    expect(
+      (listIncidents.mock.calls[0]?.[0] as { includeResolved?: boolean }).includeResolved,
+    ).toBe(true);
+  });
+
   it("pages through the whole readable set without gaps or repeats", async () => {
     const { router } = buildRouter();
     const granted = new Set(TABLE.filter((_, i) => i % 7 === 0).map((r) => r.id));
