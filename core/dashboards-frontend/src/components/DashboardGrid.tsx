@@ -22,7 +22,7 @@ import {
   setWidgetHeightMode,
   widgetHeightMode,
 } from "../lib/home";
-import { fitLayout } from "../lib/fit-layout";
+import { collapsedPanelIds, fitLayout } from "../lib/fit-layout";
 import { DashboardPanel, PANEL_DRAG_HANDLE } from "./DashboardPanel";
 import { WidgetPanel, widgetForPanel } from "./WidgetPanel";
 
@@ -151,6 +151,12 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
     return fitLayout({ panels, fitted });
   }, [panels, contentHeights, editing]);
 
+  // Widgets that render nothing: hidden outright (see `collapsedPanelIds`).
+  const collapsed = useMemo(
+    () => collapsedPanelIds({ positions: fittedPositions }),
+    [fittedPositions],
+  );
+
   const layout: Layout = useMemo(
     () =>
       panels.map((p) => {
@@ -266,7 +272,17 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
           onLayoutChange={handleLayoutChange}
         >
           {panels.map((panel) => (
-            <div key={panel.id}>{renderPanel(panel, false)}</div>
+            <div
+              key={panel.id}
+              // Still mounted so the widget can report content later.
+              className={
+                collapsed.has(panel.id)
+                  ? "!h-0 overflow-hidden"
+                  : undefined
+              }
+            >
+              {renderPanel(panel, false)}
+            </div>
           ))}
         </ReactGridLayout>
       )}
