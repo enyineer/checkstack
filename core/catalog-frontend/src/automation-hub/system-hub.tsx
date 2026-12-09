@@ -11,7 +11,7 @@ import {
   automationAccess,
   automationRoutes,
 } from "@checkstack/automation-common";
-import { automationsForSystemHref } from "./pages/automations-index.logic";
+import { automationsForSystemHref } from "@checkstack/automation-frontend";
 import { automationsTabState, systemRunsQueryInput } from "./system-hub.logic";
 
 /** Automations tab badge: the same query (and key) the tab body issues. */

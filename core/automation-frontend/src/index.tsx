@@ -11,6 +11,7 @@ import { Workflow } from "lucide-react";
 // catalog system hub's Automations tab), so they never re-implement them.
 export { RunStatusPill } from "./pages/run-status-pill";
 export { formatDuration } from "./pages/run-duration";
+export { automationsForSystemHref } from "./pages/automations-index.logic";
 
 export {
   generateAutomationContextTypes,
