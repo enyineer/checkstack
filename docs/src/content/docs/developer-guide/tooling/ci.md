@@ -42,10 +42,12 @@ must follow.
   tail of each failed job's output and how to reproduce it locally. After the
   fourth consecutive failed run it adds an escalation note.
 
-> [!TIP]
-> Make `Report` the required status check on `main`. It fails whenever any
-> gating job fails or is cancelled, including jobs that were skipped because the
-> dependency gate failed.
+> [!IMPORTANT]
+> The `pr-checks` ruleset on `main` requires `Report` and `GitGuardian Security
+> Checks`, with the branch up to date. Keep the job name `Report` when you
+> change the workflow: renaming it leaves the ruleset waiting for a check that
+> never arrives. `Report` fails whenever any gating job fails or is cancelled,
+> including jobs that were skipped because the dependency gate failed.
 
 Each job writes its output to `/tmp/<job>-output.txt` with `cmd 2>&1 | tee`.
 The workflows set `defaults.run.shell: bash`, which runs with `pipefail`, so the
