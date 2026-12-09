@@ -7,6 +7,7 @@ import { LoadingSpinner } from "../src/components/LoadingSpinner";
 
 const meta: Meta = {
   title: "Components/Feedback/Status & Empty",
+  tags: ["autodocs"],
 };
 
 export default meta;

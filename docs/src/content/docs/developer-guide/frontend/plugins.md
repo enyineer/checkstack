@@ -186,8 +186,7 @@ routes: [
     route: myRoutes.routes.home,
     load: () =>
       import("./pages/ItemListPage").then((m) => ({ default: m.ItemListPage })),
-    title: "Items", // Optional: page title
-    accessRule: access.itemRead.id, // Optional: required access rule
+    accessRule: access.itemRead, // Optional: required access rule
   },
 ]
 ```

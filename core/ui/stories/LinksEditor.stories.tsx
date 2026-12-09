@@ -4,6 +4,7 @@ import { LinksEditor, type HotLink } from "../src/components/LinksEditor";
 
 const meta: Meta = {
   title: "Components/Inputs/LinksEditor",
+  tags: ["autodocs"],
 };
 
 export default meta;

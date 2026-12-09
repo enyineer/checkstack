@@ -3,6 +3,7 @@ import { StatusPill, pillToneKind, statusKindStyles, type StatusPillTone, cn } f
 
 const meta: Meta = {
   title: "Foundations/StatusTone",
+  tags: ["autodocs"],
 };
 
 export default meta;

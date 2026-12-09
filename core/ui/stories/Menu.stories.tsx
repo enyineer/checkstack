@@ -8,6 +8,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Overlays/Menu (Dropdown items)",
+  tags: ["autodocs"],
 };
 
 export default meta;

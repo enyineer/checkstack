@@ -3,7 +3,7 @@ title: "Migrating a plugin to IA routes"
 description: "Update a frontend plugin written against the old createRoutes and nav.group API to IA placements, mounts and legacy redirects."
 ---
 
-Checkstack's routes moved from per-plugin URL prefixes and plugin-chosen sidebar groups to an information architecture (IA) declared as data. Already-built plugins keep loading, but source that sets `nav.group` no longer typechecks and `bun run check:ia` fails until each route declares an IA placement. This guide walks through the update for one plugin.
+Checkstack's routes moved from per-plugin URL prefixes and plugin-chosen sidebar groups to an information architecture (IA) declared as data. Source that sets `nav.group`, `title` or `standalone` no longer typechecks, and `bun run check:ia` fails until each route declares an IA placement. This guide walks through the update for one plugin.
 
 ## What changed
 
@@ -11,9 +11,9 @@ Checkstack's routes moved from per-plugin URL prefixes and plugin-chosen sidebar
 |--------|-------|
 | Every route served under `/<pluginId>/...` | Still the default; core plugins may use a reserved `mount` such as `/systems` or `/settings` |
 | `nav.group`, `nav.label`, `nav.order` picked the sidebar section | `ia.parent`, `ia.label`, `ia.order` on the route spec in the common package |
-| `title` on the frontend route | `ia.label` (`title` is deprecated) |
-| `standalone: true` | `chrome: "none"` |
-| `NavGroups` constants | `IaNodes` constants from `@checkstack/common` |
+| `title` on the frontend route | `ia.label` (`title` was removed) |
+| `standalone: true` | `chrome: "none"` (`standalone` was removed) |
+| `NavGroups` constants | `IaNodes` constants from `@checkstack/common` (`NavGroups` was removed) |
 | Hard-coded `"/my-plugin/..."` strings | `resolveRoute(myPluginRoutes.routes.x)` everywhere, including backends |
 | Renamed paths simply broke old links | `legacy: [...]` on the route spec redirects old URLs |
 
@@ -74,8 +74,8 @@ import { NavGroups } from "@checkstack/frontend-api";
 
 `nav` now only holds `icon`, `accessRule`, `manageCapability` and `isVisible`. Keep `manageCapability` exactly as it was: `bun run check:manage-capabilities` still checks it against the backend.
 
-> [!NOTE]
-> `group`, `label` and `order` are gone from the `nav` type, so new code that sets them no longer compiles. An already-built plugin that still sets `nav.group` and no `ia` keeps showing in the sidebar for one minor release, with a console warning: the registry maps the old group to an IA node (`Monitoring` to Monitors, `Response` to Incidents, `Telemetry` to Explore, `Automation & AI` to Automations, `Settings` to Settings: Organization, everything else to Settings: Platform). Treat that as a transition aid only.
+> [!IMPORTANT]
+> `group`, `label` and `order` are gone from the `nav` type, and so are `title` and `standalone` on the route. A plugin that still sets `nav.group` and declares no `ia` is not placed in the sidebar and fails `bun run check:ia`.
 
 ## Step 3: replace hard-coded paths
 

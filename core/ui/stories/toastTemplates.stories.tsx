@@ -5,6 +5,7 @@ import { toastError, toastSuccess } from "../src/utils/toastTemplates";
 
 const meta: Meta = {
   title: "Foundations/toastTemplates",
+  tags: ["autodocs"],
 };
 
 export default meta;

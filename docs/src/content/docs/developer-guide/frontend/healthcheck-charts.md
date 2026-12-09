@@ -34,7 +34,7 @@ The chart kit is exported from `@checkstack/ui`. Build any custom diagram on the
 | `DistributionBar` | A horizontal stacked distribution with a legend. |
 | `RequestWaterfall` | Per-phase request timings (DNS, connect, TLS, ...). |
 | `StatTile` | A metric tile: label, value, delta chip, sparkline/ribbon footer, click-to-expand disclosure. |
-| `ChartCard` | Premium card chrome (`chartCardChromeClass`) with an `isLowPower` fallback. |
+| `ChartCard` | Flat card chrome with a number-led header (`chartCardChromeClass()` returns the same skin as a class string). |
 | `ChartTooltip` | The single shared chart tooltip. |
 
 All are presentational and framework-free at the math layer (the `chart-math` helpers are exported too, handy when you shape your own data).

@@ -4,6 +4,7 @@ import { useToast } from "../src/components/ToastProvider";
 
 const meta: Meta = {
   title: "Components/Feedback/Toast",
+  tags: ["autodocs"],
 };
 
 export default meta;

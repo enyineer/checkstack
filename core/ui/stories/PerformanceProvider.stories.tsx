@@ -4,6 +4,7 @@ import { usePerformance } from "../src/components/PerformanceProvider";
 
 const meta: Meta = {
   title: "Foundations/PerformanceProvider",
+  tags: ["autodocs"],
 };
 
 export default meta;

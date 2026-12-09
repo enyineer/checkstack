@@ -23,7 +23,6 @@ import {
   usePaginationSync,
   useKeptPrevious,
   useIsMobile,
-  usePerformance,
   chartCardChromeClass,
   BackLink,
   Button,
@@ -76,7 +75,6 @@ const HealthCheckHistoryDetailPageContent = () => {
   const satelliteClient = usePluginClient(SatelliteApi);
   const accessApi = useApi(accessApiRef);
   const isMobile = useIsMobile();
-  const { isLowPower } = usePerformance();
   // Capability-aware: a team-scoped manager of a health check OR of a system
   // (a system's owning team sees its runs) can open detailed run history too,
   // matching the route guard; the data procs authorize the specific
@@ -383,7 +381,7 @@ const HealthCheckHistoryDetailPageContent = () => {
           ) : (
             <div
               className={cn(
-                chartCardChromeClass({ isLowPower }),
+                chartCardChromeClass(),
                 "p-[var(--d-pad)]",
               )}
             >

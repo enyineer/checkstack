@@ -5,6 +5,7 @@ import {
   TableBody,
   TableCaption,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -12,6 +13,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Data/Table",
+  tags: ["autodocs"],
 };
 
 export default meta;
@@ -50,6 +52,38 @@ export const Default: Story = {
             <TableCell className="text-right">—</TableCell>
           </TableRow>
         </TableBody>
+      </Table>
+    </div>
+  ),
+};
+
+export const WithFooter: Story = {
+  name: "With footer (totals)",
+  render: () => (
+    <div className="max-w-2xl">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Region</TableHead>
+            <TableHead className="text-right">Checks</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell>eu-west</TableCell>
+            <TableCell className="text-right">24</TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell>us-east</TableCell>
+            <TableCell className="text-right">18</TableCell>
+          </TableRow>
+        </TableBody>
+        <TableFooter>
+          <TableRow>
+            <TableCell>Total</TableCell>
+            <TableCell className="text-right">42</TableCell>
+          </TableRow>
+        </TableFooter>
       </Table>
     </div>
   ),

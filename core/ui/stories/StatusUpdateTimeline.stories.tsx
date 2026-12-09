@@ -8,6 +8,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Display/StatusUpdateTimeline",
+  tags: ["autodocs"],
 };
 
 export default meta;

@@ -8,6 +8,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Overlays/Popover",
+  tags: ["autodocs"],
 };
 
 export default meta;

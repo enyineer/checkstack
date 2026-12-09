@@ -109,7 +109,7 @@ export default createFrontendPlugin({
 > [!NOTE]
 > A route may instead provide an eager `element: <Page />` (mutually exclusive with `load`). Reserve this for the rare page that must paint without a chunk fetch, such as the login page on the unauthenticated critical path.
 
-`chrome` controls the shell around the page: `"app"` (default, sidebar and header), `"minimal"` (declared by sign-in flows; it currently renders like `"app"` and gets its reduced shell with the new app shell) or `"none"` (no shell at all, for kiosk and public views). The older `standalone: true` flag is deprecated and maps to `"none"`.
+`chrome` controls the shell around the page: `"app"` (default, sidebar and header), `"minimal"` (declared by sign-in flows; it currently renders like `"app"` and gets its reduced shell with the new app shell) or `"none"` (no shell at all, for kiosk and public views).
 
 ## Sidebar navigation
 

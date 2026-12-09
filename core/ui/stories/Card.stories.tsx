@@ -6,6 +6,7 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
+  CardHeaderRow,
   CardTitle,
 } from "../src/components/Card";
 
@@ -34,6 +35,31 @@ export const Basic: Story = {
         <Button variant="ghost">Cancel</Button>
         <Button>Save</Button>
       </CardFooter>
+    </Card>
+  ),
+};
+
+export const HeaderRow: Story = {
+  name: "Header row (title with actions)",
+  render: () => (
+    <Card className="max-w-2xl">
+      <CardHeader>
+        <CardHeaderRow>
+          <CardTitle>Health checks</CardTitle>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm">
+              Filter
+            </Button>
+            <Button size="sm">New check</Button>
+          </div>
+        </CardHeaderRow>
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm text-muted-foreground">
+          CardHeaderRow stacks the title and its actions on narrow screens and
+          lines them up in one row from the sm breakpoint.
+        </p>
+      </CardContent>
     </Card>
   ),
 };

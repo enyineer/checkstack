@@ -4,6 +4,7 @@ import { useTheme } from "../src/components/ThemeProvider";
 
 const meta: Meta = {
   title: "Foundations/ThemeProvider",
+  tags: ["autodocs"],
 };
 
 export default meta;
