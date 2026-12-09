@@ -62,7 +62,7 @@ export default createFrontendPlugin({
         resourceType: maintenanceResourceTypes.maintenance,
         idParam: "maintenanceId",
       },
-      title: "Maintenance Details",
+      title: "Maintenance details",
       // Read-gated; anonymous holds this by default (isPublic), admin-revocable.
       accessRule: maintenanceAccess.maintenance.read,
     },

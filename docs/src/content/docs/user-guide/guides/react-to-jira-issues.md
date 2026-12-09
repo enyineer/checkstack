@@ -31,7 +31,7 @@ From then on, each matching Jira issue gets exactly one incident:
 Here is one ticket's life with the template running (project `OPS`, label `checkstack`, **Exclude Done** on):
 
 1. Someone creates **OPS-42** "Checkout returns 502" with the label `checkstack`. Within a minute, Checkstack sees the new issue. The **Jira Issue Lifecycle** trigger fires with `trigger.payload.lifecycle` = `opened`. The run takes the `opened` branch, and the step `open_incident` creates the incident "OPS-42: Checkout returns 502".
-2. Someone moves OPS-42 to **In Progress** and edits the summary. The next poll sees the change. The trigger fires with `lifecycle` = `updated`, and `trigger.payload.changes.fields` lists `status, summary`. The run takes the `updated` branch. `artifacts.open_incident.incident.incidentId` is the incident from step 1, so the update lands on it.
+2. Someone moves OPS-42 to **In progress** and edits the summary. The next poll sees the change. The trigger fires with `lifecycle` = `updated`, and `trigger.payload.changes.fields` lists `status, summary`. The run takes the `updated` branch. `artifacts.open_incident.incident.incidentId` is the incident from step 1, so the update lands on it.
 3. Someone adds a comment. Comments are not a tracked field, so nothing happens.
 4. Someone closes OPS-42. With **Exclude Done**, a closed issue no longer matches, so the trigger fires with `lifecycle` = `closed`. The run resolves the incident from step 1.
 
@@ -84,7 +84,7 @@ incidentId: "{{ artifacts.open_incident.incident.incidentId }}"
 Read it as "the `incident` that step `open_incident` produced". You don't search for the incident or store its id anywhere, and issues never see each other's incidents. The editor helps at every point:
 
 - A producing step's card shows where its output lives, for example **Create Incident · create → artifacts.open_incident**.
-- Type a field name such as `incidentId` in any field or condition and the autocomplete offers `artifacts.open_incident.incident.incidentId`. Below the list it says where the value comes from: *From step "Create Incident" in an earlier run for the same issue (empty until that step has run for it).*
+- Type a field name such as `incidentId` in any field or condition and the autocomplete offers `artifacts.open_incident.incident.incidentId`. Below the list it says where the value comes from: *From step "Create incident" in an earlier run for the same issue (empty until that step has run for it).*
 - The **fx** variable picker shows the same note on every artifact field.
 
 Any step can use these references: post a Jira comment linking the incident, notify someone, or branch on whether the issue already has an incident:

@@ -115,7 +115,7 @@ export const ResetPasswordPage = () => {
               <AlertCircle className="h-6 w-6 text-destructive" />
             </div>
             <CardTitle className="text-2xl font-bold">
-              {isExpired ? "Link Expired" : "Invalid Link"}
+              {isExpired ? "Link expired" : "Invalid link"}
             </CardTitle>
             <CardDescription>
               {isExpired
@@ -190,7 +190,7 @@ export const ResetPasswordPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Reset Password</CardTitle>
+          <CardTitle className="text-2xl font-bold">Reset password</CardTitle>
           <CardDescription>Enter your new password below.</CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>
@@ -208,7 +208,7 @@ export const ResetPasswordPage = () => {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="password">New Password</Label>
+              <Label htmlFor="password">New password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -234,7 +234,7 @@ export const ResetPasswordPage = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <Label htmlFor="confirmPassword">Confirm password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -273,7 +273,7 @@ export const ResetPasswordPage = () => {
                 password !== confirmPassword
               }
             >
-              {loading ? "Resetting..." : "Reset Password"}
+              {loading ? "Resetting..." : "Reset password"}
             </Button>
             <Link
               to={resolveRoute(authRoutes.routes.login)}

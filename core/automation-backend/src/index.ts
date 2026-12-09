@@ -618,7 +618,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "list",
-              title: "Manage Automations",
+              title: "Manage automations",
               subtitle: "View, edit, enable, or disable automations",
               iconName: "Workflow",
               shortcuts: ["meta+shift+a", "ctrl+shift+a"],
@@ -627,7 +627,7 @@ export default createBackendPlugin({
             },
             {
               id: "create",
-              title: "Create Automation",
+              title: "Create automation",
               subtitle: "Build a new automation from triggers and actions",
               iconName: "Plus",
               route: resolveRoute(automationRoutes.routes.create),
@@ -643,7 +643,7 @@ export default createBackendPlugin({
             },
             {
               id: "playground",
-              title: "Template Playground",
+              title: "Template playground",
               subtitle: "Test automation templates against a sample payload",
               iconName: "Beaker",
               route: resolveRoute(automationRoutes.routes.playground),

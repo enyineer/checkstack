@@ -60,10 +60,10 @@ async function createSystem(page: Page, name: string): Promise<void> {
 
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Create System" }),
+    dialog.getByRole("heading", { name: "Create system" }),
   ).toBeVisible();
   await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Create System" }).click();
+  await dialog.getByRole("button", { name: "Create system" }).click();
   await expect(page.getByRole("table").getByText(name)).toBeVisible({
     timeout: NAV,
   });
@@ -78,7 +78,7 @@ async function registerMember(page: Page): Promise<void> {
   await page.locator("#name").fill(MEMBER.name);
   await page.locator("#email").fill(MEMBER.email);
   await page.locator("#password").fill(MEMBER.password);
-  await page.getByRole("button", { name: "Create Account" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL((url) => url.pathname === "/", { timeout: NAV });
   await expect(
     page.getByRole("button", { name: MEMBER.name }),
@@ -108,7 +108,7 @@ test("a team member manages only the systems their team is granted", async ({
     // The Incidents page is read-gated and visible to everyone, but a
     // non-manager gets no "Report incident" action on it.
     await memberPage.goto("/systems?configure=1", { timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toBeVisible({
+    await expect(memberPage.getByText("Access denied")).toBeVisible({
       timeout: NAV,
     });
     await memberPage.goto("/incidents", { timeout: NAV });
@@ -216,7 +216,7 @@ test("a team member manages only the systems their team is granted", async ({
     await reportButton.click();
     const incidentDialog = memberPage.getByRole("dialog");
     await expect(
-      incidentDialog.getByRole("heading", { name: "Create Incident" }),
+      incidentDialog.getByRole("heading", { name: "Create incident" }),
     ).toBeVisible();
     await expect(incidentDialog.getByText(SYS_MANAGED)).toBeVisible();
     await expect(incidentDialog.getByText(SYS_OTHER)).toHaveCount(0);

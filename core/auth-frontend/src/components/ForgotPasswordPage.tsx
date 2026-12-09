@@ -86,7 +86,7 @@ export const ForgotPasswordPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Forgot Password</CardTitle>
+          <CardTitle className="text-2xl font-bold">Forgot password</CardTitle>
           <CardDescription>
             Enter your email address and we'll send you a link to reset your
             password.
@@ -113,7 +113,7 @@ export const ForgotPasswordPage = () => {
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Sending..." : "Send Reset Link"}
+              {loading ? "Sending..." : "Send reset link"}
             </Button>
             <Link
               to={resolveRoute(authRoutes.routes.login)}

@@ -104,7 +104,7 @@ export const ProviderEditor: React.FC<ProviderEditorProps> = ({
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>
-              {initialData ? "Edit Provider" : "Add Provider"}
+              {initialData ? "Edit provider" : "Add provider"}
             </DialogTitle>
             <DialogDescription className="sr-only">
               {initialData
@@ -115,7 +115,7 @@ export const ProviderEditor: React.FC<ProviderEditorProps> = ({
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="provider-type">Provider Type</Label>
+              <Label htmlFor="provider-type">Provider type</Label>
               <Select
                 value={type}
                 onValueChange={(v) => setType(v as "github" | "gitlab")}
@@ -146,7 +146,7 @@ export const ProviderEditor: React.FC<ProviderEditorProps> = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="provider-path">Path Pattern</Label>
+              <Label htmlFor="provider-path">Path pattern</Label>
               <Input
                 id="provider-path"
                 placeholder=".checkstack/**/*.yaml"
@@ -219,7 +219,7 @@ export const ProviderEditor: React.FC<ProviderEditorProps> = ({
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="provider-interval">Sync Interval (seconds)</Label>
+                <Label htmlFor="provider-interval">Sync interval (seconds)</Label>
                 <Input
                   id="provider-interval"
                   type="number"
@@ -230,7 +230,7 @@ export const ProviderEditor: React.FC<ProviderEditorProps> = ({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="provider-deletion">Deletion Policy</Label>
+                <Label htmlFor="provider-deletion">Deletion policy</Label>
                 <Select
                   value={deletionPolicy}
                   onValueChange={(v) => setDeletionPolicy(v as "orphan" | "auto")}
@@ -252,7 +252,7 @@ export const ProviderEditor: React.FC<ProviderEditorProps> = ({
               Cancel
             </Button>
             <Button type="submit" disabled={!target.trim() || !pathPattern.trim()}>
-              {initialData ? "Save Changes" : "Add Provider"}
+              {initialData ? "Save changes" : "Add provider"}
             </Button>
           </DialogFooter>
         </form>

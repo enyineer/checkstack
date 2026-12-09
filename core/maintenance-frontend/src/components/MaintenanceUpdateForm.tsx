@@ -130,7 +130,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   return (
     <div className="p-4 bg-surface-inset rounded-lg border space-y-3">
       <div className="grid gap-2">
-        <Label htmlFor="updateMessage">Update Message</Label>
+        <Label htmlFor="updateMessage">Update message</Label>
         <MarkdownEditor
           id="updateMessage"
           value={message}
@@ -145,7 +145,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
         </p>
       </div>
       <div className="grid gap-2">
-        <Label>Change Status (Optional)</Label>
+        <Label>Change status (optional)</Label>
         <Select
           value={statusChange || "__keep_current__"}
           onValueChange={(v) =>
@@ -162,7 +162,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
               {`Keep Current (${presentMaintenanceStatus(currentStatus).label})`}
             </SelectItem>
             <SelectItem value="scheduled">Scheduled</SelectItem>
-            <SelectItem value="in_progress">In Progress</SelectItem>
+            <SelectItem value="in_progress">In progress</SelectItem>
             <SelectItem value="completed">Completed</SelectItem>
             <SelectItem value="cancelled">Cancelled</SelectItem>
           </SelectContent>
@@ -195,7 +195,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
       </div>
       {isEditing && (
         <div className="grid gap-2">
-          <Label>Published Date &amp; Time</Label>
+          <Label>Published date &amp; time</Label>
           <DateTimePicker value={publishedAt} onChange={setPublishedAt} />
           <p className="text-xs text-muted-foreground">
             Adjust when this update was published. Changing it re-orders the
@@ -220,9 +220,9 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
               {isEditing ? "Saving..." : "Posting..."}
             </>
           ) : isEditing ? (
-            "Save Changes"
+            "Save changes"
           ) : (
-            "Post Update"
+            "Post update"
           )}
         </Button>
       </div>

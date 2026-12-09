@@ -91,7 +91,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   ) {
     return (
       <EmptyState
-        title="No Configuration Required"
+        title="No configuration required"
         description="This component doesn't require any configuration."
       />
     );

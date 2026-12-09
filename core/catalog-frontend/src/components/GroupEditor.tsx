@@ -86,7 +86,7 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>
-              {initialData ? "Edit Group" : "Create Group"}
+              {initialData ? "Edit group" : "Create group"}
             </DialogTitle>
             <DialogDescription className="sr-only">
               {initialData
@@ -100,7 +100,7 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
               <Label htmlFor="group-name">Name</Label>
               <Input
                 id="group-name"
-                placeholder="e.g. Payment Flow"
+                placeholder="e.g. Payment flow"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -145,8 +145,8 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
               {loading
                 ? "Saving..."
                 : initialData
-                ? "Save Changes"
-                : "Create Group"}
+                ? "Save changes"
+                : "Create group"}
             </Button>
           </DialogFooter>
         </form>

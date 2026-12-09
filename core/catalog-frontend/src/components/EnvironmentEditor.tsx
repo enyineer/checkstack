@@ -163,10 +163,10 @@ export const EnvironmentEditor: React.FC<EnvironmentEditorProps> = ({
           <DialogHeader>
             <DialogTitle>
               {editorMode === "edit"
-                ? "Edit Environment"
+                ? "Edit environment"
                 : isCloning
-                  ? "Clone Environment"
-                  : "Create Environment"}
+                  ? "Clone environment"
+                  : "Create environment"}
             </DialogTitle>
             <DialogDescription className="sr-only">
               {editorMode === "edit"
@@ -259,8 +259,8 @@ export const EnvironmentEditor: React.FC<EnvironmentEditorProps> = ({
               {loading
                 ? "Saving..."
                 : editorMode === "edit"
-                  ? "Save Changes"
-                  : "Create Environment"}
+                  ? "Save changes"
+                  : "Create environment"}
             </Button>
           </DialogFooter>
         </form>

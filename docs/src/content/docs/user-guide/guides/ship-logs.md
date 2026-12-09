@@ -209,4 +209,4 @@ token belongs to. Confirm ingestion the same way as step 5, on the stream's
 
 ## Next steps
 
-With logs flowing, attach a **Log Stream** health check to a system and assert on the stream's metrics. See [Log health checks](/checkstack/user-guide/concepts/log-streams/#log-health-checks) for the collectors and example assertions, including how to alert when a stream goes silent.
+With logs flowing, attach a **Log stream** health check to a system and assert on the stream's metrics. See [Log health checks](/checkstack/user-guide/concepts/log-streams/#log-health-checks) for the collectors and example assertions, including how to alert when a stream goes silent.

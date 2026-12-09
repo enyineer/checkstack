@@ -317,12 +317,12 @@ export function detectEditorType(
  */
 export const EDITOR_TYPE_LABELS: Record<EditorType, string> = {
   none: "None",
-  raw: "Plain Text",
+  raw: "Plain text",
   json: "JSON",
   yaml: "YAML",
   xml: "XML",
   markdown: "Markdown",
-  formdata: "Form Data",
+  formdata: "Form data",
   javascript: "JavaScript",
   typescript: "TypeScript",
   shell: "Shell",

@@ -346,7 +346,7 @@ export function UserChannelCard({
               disabled={saving || !configValid}
               size="sm"
             >
-              {saving ? "Saving..." : "Save Settings"}
+              {saving ? "Saving..." : "Save settings"}
             </Button>
           </div>
         </div>

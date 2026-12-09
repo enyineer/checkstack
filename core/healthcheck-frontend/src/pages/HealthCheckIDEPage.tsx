@@ -692,7 +692,7 @@ const HealthCheckIDEPageContent = () => {
   if (isEditMode && configLoading) {
     return (
       <PageLayout
-        title="Edit Health Check"
+        title="Edit health check"
         icon={Settings}
         loading
       >
@@ -704,7 +704,7 @@ const HealthCheckIDEPageContent = () => {
   if (isEditMode && !existingConfig && !configLoading) {
     return (
       <PageLayout
-        title="Health Check Not Found"
+        title="Health check not found"
         subtitle="The requested configuration could not be found."
         icon={Settings}
       >
@@ -717,7 +717,7 @@ const HealthCheckIDEPageContent = () => {
 
   return (
     <PageLayout
-      title={isEditMode ? `Edit: ${formState.name || "Unnamed"}` : "New Health Check"}
+      title={isEditMode ? `Edit: ${formState.name || "Unnamed"}` : "New health check"}
       subtitle={activeStrategy?.displayName}
       icon={Settings}
       maxWidth="full"

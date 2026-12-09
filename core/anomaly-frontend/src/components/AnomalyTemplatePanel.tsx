@@ -83,7 +83,7 @@ export function AnomalyTemplatePanel({ context }: { context: HealthCheckConfigID
         <div className="flex items-center gap-2">
           <Activity className="h-5 w-5 text-primary" />
           <div>
-            <CardTitle className="text-lg">Template Anomaly Defaults</CardTitle>
+            <CardTitle className="text-lg">Template anomaly defaults</CardTitle>
             <CardDescription>
               Configure the default machine learning sensitivity and baseline windows for this health check template. These settings cascade to all assignments unless specifically overridden.
             </CardDescription>

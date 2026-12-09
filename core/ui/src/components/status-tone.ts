@@ -23,12 +23,12 @@
  * as two independent facts. So:
  *
  * - A domain with BOTH gives hue to the urgency - the pill, the row's leading
- *   dot, the card's accent stripe - and states the lifecycle in words on a
- *   NEUTRAL pill (`bg-muted text-muted-foreground`, no dot: with no hue to
+ *   dot - and states the lifecycle in words on a
+ *   NEUTRAL pill (a neutral status badge, no dot: with no hue to
  *   encode, a grey dot adds nothing). Incidents and announcements are both this
  *   shape, and the public status page has always rendered incidents this way.
  * - A domain with only ONE dimension gives it the hue. Maintenance has no
- *   severity, so its lifecycle is coloured and drives the row accent - nothing
+ *   severity, so its lifecycle is coloured - nothing
  *   competes with it. The same goes for health checks, SLOs and gitops syncs.
  *
  * The AGGREGATE view is the exception: a stat card that IS a lifecycle bucket
@@ -36,24 +36,6 @@
  * urgency on a count to compete with.
  */
 export type StatusPillTone = "ok" | "warn" | "down" | "unknown" | "info";
-
-/**
- * The NEUTRAL treatment: the deliberate absence of a tone, for a state read
- * from its label alone.
- *
- * Not a {@link StatusPillTone} because it is not a tone - it is what you use
- * when the row already spends its colour on a more important dimension
- * (see the "at most one coloured dimension per row" rule above), or when a value
- * genuinely carries no good/bad/informational signal.
- *
- * Exported because three plugins had each written these same three strings out
- * by hand. `StatusPill`'s `tone="neutral"` renders the `pill` half of it.
- */
-export const neutralToneStyle = {
-  pill: "text-muted-foreground",
-  dot: "bg-muted-foreground",
-  accent: "bg-border",
-} as const;
 
 /** The Porcelain status kind each pill tone maps onto (`info` is neutral). */
 export const pillToneKind = {

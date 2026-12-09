@@ -94,7 +94,7 @@ export async function notifyAffectedSystems(props: {
         updateMessageSuffix: messageSuffix,
       }),
       importance: "info",
-      action: { label: "View Maintenance", url: maintenanceDetailPath },
+      action: { label: "View maintenance", url: maintenanceDetailPath },
       collapseKey: maintenanceCollapseKey(maintenanceId),
       subjects,
     });

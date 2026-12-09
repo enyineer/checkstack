@@ -322,7 +322,7 @@ export const SloEditor: React.FC<Props> = ({
               <DialogDescription className="sr-only">
                 {objective
                   ? "Modify SLO objective settings"
-                  : "Define a new Service Level Objective for a system"}
+                  : "Define a new service level objective for a system"}
               </DialogDescription>
             </DialogHeader>
 
@@ -381,7 +381,7 @@ export const SloEditor: React.FC<Props> = ({
               {systemAssociations.length > 0 && (
                 <div className="grid gap-2">
                   <Label htmlFor={`${fieldIds}-hc-scope`}>
-                    Health Check Scope
+                    Health check scope
                   </Label>
                   <Select
                     value={healthCheckConfigurationId ?? "__all__"}
@@ -393,7 +393,7 @@ export const SloEditor: React.FC<Props> = ({
                   >
                     <SelectTrigger
                       id={`${fieldIds}-hc-scope`}
-                      aria-label="Health Check Scope"
+                      aria-label="Health check scope"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -477,7 +477,7 @@ export const SloEditor: React.FC<Props> = ({
               {/* Dependency exclusion mode */}
               <div className="grid gap-2">
                 <Label htmlFor={`${fieldIds}-dep-exclusion`}>
-                  Dependency Exclusion Mode
+                  Dependency exclusion mode
                 </Label>
                 <Select
                   value={dependencyExclusion}
@@ -487,7 +487,7 @@ export const SloEditor: React.FC<Props> = ({
                 >
                   <SelectTrigger
                     id={`${fieldIds}-dep-exclusion`}
-                    aria-label="Dependency Exclusion Mode"
+                    aria-label="Dependency exclusion mode"
                   >
                     <SelectValue />
                   </SelectTrigger>

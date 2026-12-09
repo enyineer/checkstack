@@ -90,7 +90,7 @@ export const EditorTree: React.FC<EditorTreeProps> = ({
       />
 
       {/* Collectors Section Header */}
-      <IDETreeSection label="Check Items" />
+      <IDETreeSection label="Check items" />
 
       {/* Configured Collectors */}
       {collectors.map((entry) => {
@@ -157,7 +157,7 @@ export const EditorTree: React.FC<EditorTreeProps> = ({
 
           <IDETreeNode
             nodeId="access"
-            label="Access Control"
+            label="Access control"
             icon={Shield}
             selected={selectedNode === "access"}
             onClick={() => onSelectNode("access")}

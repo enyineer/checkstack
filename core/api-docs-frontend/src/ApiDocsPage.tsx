@@ -358,10 +358,10 @@ function ParametersTable({
   }
 
   const sectionTitle: Record<string, string> = {
-    query: "Query Parameters",
-    path: "Path Parameters",
-    header: "Header Parameters",
-    cookie: "Cookie Parameters",
+    query: "Query parameters",
+    path: "Path parameters",
+    header: "Header parameters",
+    cookie: "Cookie parameters",
   };
 
   return (
@@ -491,7 +491,7 @@ function EndpointCard({
                 <h4 className="mb-2 text-sm font-medium">
                   {method.toLowerCase() === "get"
                     ? "Input Schema (encoded as query params)"
-                    : "Input Schema"}
+                    : "Input schema"}
                 </h4>
                 <div className="p-3 overflow-x-auto rounded-md bg-surface-inset">
                   <SchemaDisplay schema={inputSchema} />
@@ -501,7 +501,7 @@ function EndpointCard({
 
             {outputSchema && (
               <div>
-                <h4 className="mb-2 text-sm font-medium">Output Schema</h4>
+                <h4 className="mb-2 text-sm font-medium">Output schema</h4>
                 <div className="p-3 overflow-x-auto rounded-md bg-surface-inset">
                   <SchemaDisplay schema={outputSchema} />
                 </div>
@@ -511,7 +511,7 @@ function EndpointCard({
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <h4 className="text-sm font-medium">Fetch Example</h4>
+              <h4 className="text-sm font-medium">Fetch example</h4>
               <CopyButton
                 text={generateFetchExample({ path, method, operation, spec })}
               />
@@ -606,7 +606,7 @@ export function ApiDocsPage() {
         {error && (
           <Card>
             <CardHeader>
-              <CardTitle>Error Loading API Documentation</CardTitle>
+              <CardTitle>Error loading API documentation</CardTitle>
               <CardDescription>{error}</CardDescription>
             </CardHeader>
           </Card>
@@ -671,13 +671,13 @@ export function ApiDocsPage() {
             onClick={() => toggleType("public")}
           />
           <FilterChip
-            label="User Only"
+            label="User only"
             tone="degraded"
             active={selectedTypes.has("user")}
             onClick={() => toggleType("user")}
           />
           <FilterChip
-            label="Service Only"
+            label="Service only"
             tone="degraded"
             active={selectedTypes.has("service")}
             onClick={() => toggleType("service")}

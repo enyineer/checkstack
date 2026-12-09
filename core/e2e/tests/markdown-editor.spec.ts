@@ -53,10 +53,10 @@ test.describe("markdown editor", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create System" }),
+      dialog.getByRole("heading", { name: "Create system" }),
     ).toBeVisible();
     await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Create System" }).click();
+    await dialog.getByRole("button", { name: "Create system" }).click();
     await expect(dialog).toBeHidden({ timeout: NAV });
 
     // Resolve the system's id from the browse view.
@@ -82,10 +82,10 @@ test.describe("markdown editor", () => {
   }) => {
     await page.goto("/maintenance", { timeout: NAV });
 
-    await page.getByRole("button", { name: "Create Maintenance" }).click();
+    await page.getByRole("button", { name: "Create maintenance" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
+      dialog.getByRole("heading", { name: "Create maintenance" }),
     ).toBeVisible({ timeout: NAV });
 
     await dialog.getByLabel("Title").fill(MAINTENANCE_TITLE);
@@ -131,7 +131,7 @@ test.describe("markdown editor", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
+      dialog.getByRole("heading", { name: "Create incident" }),
     ).toBeVisible({ timeout: NAV });
 
     // Retry the switch: clicking a tab while the dialog is still running its
@@ -157,7 +157,7 @@ test.describe("markdown editor", () => {
       await discard.getByRole("button", { name: "Discard" }).click();
     }
     await expect(
-      page.getByRole("dialog", { name: "Create Incident" }),
+      page.getByRole("dialog", { name: "Create incident" }),
     ).toBeHidden();
   });
 
@@ -180,7 +180,7 @@ test.describe("markdown editor", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
+      dialog.getByRole("heading", { name: "Create incident" }),
     ).toBeVisible({ timeout: NAV });
 
     const description = dialog.getByLabel("Description");
@@ -217,7 +217,7 @@ test.describe("markdown editor", () => {
       await discard.getByRole("button", { name: "Discard" }).click();
     }
     await expect(
-      page.getByRole("dialog", { name: "Create Incident" }),
+      page.getByRole("dialog", { name: "Create incident" }),
     ).toBeHidden();
   });
 
@@ -229,7 +229,7 @@ test.describe("markdown editor", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
+      dialog.getByRole("heading", { name: "Create incident" }),
     ).toBeVisible({ timeout: NAV });
 
     await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
@@ -429,11 +429,11 @@ test.describe("markdown editor", () => {
       .getByRole("option", { name: new RegExp(MAINTENANCE_TITLE) })
       .click();
 
-    await page.getByRole("button", { name: "Post Update" }).click();
+    await page.getByRole("button", { name: "Post update" }).click();
     // The form closes only in the mutation's onSuccess. Asserted on the message
     // FIELD, never the submit button, which relabels to "Posting..." the moment
     // submit starts and would make this pass before the post landed.
-    await expect(page.getByLabel("Update Message")).toBeHidden({
+    await expect(page.getByLabel("Update message")).toBeHidden({
       timeout: NAV,
     });
 
@@ -491,8 +491,8 @@ test.describe("markdown editor", () => {
       .click();
     await expect(message).toHaveValue(/\(checkstack:incident\/[\w-]+\)/);
 
-    await page.getByRole("button", { name: "Post Update" }).click();
-    await expect(page.getByLabel("Update Message")).toBeHidden({
+    await page.getByRole("button", { name: "Post update" }).click();
+    await expect(page.getByLabel("Update message")).toBeHidden({
       timeout: NAV,
     });
 
@@ -600,7 +600,7 @@ async function openUpdateForm(page: Page) {
   if (await addUpdate.isVisible().catch(() => false)) {
     await addUpdate.click();
   }
-  const message = page.getByLabel("Update Message");
+  const message = page.getByLabel("Update message");
   await expect(message).toBeVisible({ timeout: NAV });
   return message;
 }

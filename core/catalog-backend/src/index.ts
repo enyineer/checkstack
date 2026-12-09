@@ -712,7 +712,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Create System",
+              title: "Create system",
               subtitle: "Add a new system to the catalog",
               iconName: "Activity",
               route: catalogConfigureHref({ create: true }),
@@ -720,7 +720,7 @@ export default createBackendPlugin({
             },
             {
               id: "manage",
-              title: "Manage Systems",
+              title: "Manage systems",
               subtitle: "Manage systems in the catalog",
               iconName: "Activity",
               shortcuts: ["meta+shift+s", "ctrl+shift+s"],

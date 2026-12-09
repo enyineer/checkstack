@@ -152,10 +152,10 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
           <DialogHeader>
             <DialogTitle>
               {editorMode === "edit"
-                ? "Edit System"
+                ? "Edit system"
                 : isCloning
-                  ? "Clone System"
-                  : "Create System"}
+                  ? "Clone system"
+                  : "Create system"}
             </DialogTitle>
             <DialogDescription className="sr-only">
               {editorMode === "edit"
@@ -281,8 +281,8 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
               {loading
                 ? "Saving..."
                 : editorMode === "edit"
-                  ? "Save Changes"
-                  : "Create System"}
+                  ? "Save changes"
+                  : "Create system"}
             </Button>
           </DialogFooter>
         </form>

@@ -333,7 +333,7 @@ export const IncidentEditor: React.FC<Props> = ({
         <form onSubmit={handleSubmit}>
         <DialogHeader>
           <DialogTitle>
-            {incident ? "Edit Incident" : "Create Incident"}
+            {incident ? "Edit incident" : "Create incident"}
           </DialogTitle>
           <DialogDescription className="sr-only">
             {incident

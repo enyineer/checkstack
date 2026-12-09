@@ -173,7 +173,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
         <div className="space-y-3 pt-2 border-t">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h3 className="text-sm font-semibold">Strategy Configuration</h3>
+              <h3 className="text-sm font-semibold">Strategy configuration</h3>
               <p className="text-xs text-muted-foreground">
                 Settings specific to {strategy.displayName}.
               </p>

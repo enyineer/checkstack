@@ -73,7 +73,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Create Announcement",
+              title: "Create announcement",
               subtitle: "Create a new portal announcement",
               iconName: "Megaphone",
               route:
@@ -83,7 +83,7 @@ export default createBackendPlugin({
             },
             {
               id: "manage",
-              title: "Manage Announcements",
+              title: "Manage announcements",
               subtitle: "View and manage portal announcements",
               iconName: "Megaphone",
               shortcuts: ["meta+shift+a", "ctrl+shift+a"],

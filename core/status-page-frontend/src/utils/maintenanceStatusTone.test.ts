@@ -30,7 +30,7 @@ describe("maintenanceStatusTone", () => {
 
 describe("maintenanceStatusLabel", () => {
   it("matches the labels every other surface shows", () => {
-    expect(maintenanceStatusLabel("in_progress")).toBe("In Progress");
+    expect(maintenanceStatusLabel("in_progress")).toBe("In progress");
     expect(maintenanceStatusLabel("scheduled")).toBe("Scheduled");
     expect(maintenanceStatusLabel("completed")).toBe("Completed");
     expect(maintenanceStatusLabel("cancelled")).toBe("Cancelled");

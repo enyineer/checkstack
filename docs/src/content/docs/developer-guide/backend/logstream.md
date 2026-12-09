@@ -136,7 +136,7 @@ Protection extends to any pattern referenced by a health check, mined or user-au
 
 ### Strategy
 
-`LogStreamHealthStrategy` registers as `logstream.logstream` ("Log Stream", category Observability) via `healthCheckRegistry`. It probes nothing. `createClient` validates the config, resolves the stream (a cheap existence check), and returns a read handle over the storage helpers. The single failure mode is a config error: if the referenced stream was deleted, `createClient` throws, which the executor treats as a connection failure and short-circuits to unhealthy before assertions run. This is the only correct use of a thrown error here, per the [collector rule](/checkstack/developer-guide/backend/healthchecks/collectors/): a missing target is a transport failure, but a zero count or a silent stream is a metric.
+`LogStreamHealthStrategy` registers as `logstream.logstream` ("Log stream", category Observability) via `healthCheckRegistry`. It probes nothing. `createClient` validates the config, resolves the stream (a cheap existence check), and returns a read handle over the storage helpers. The single failure mode is a config error: if the referenced stream was deleted, `createClient` throws, which the executor treats as a connection failure and short-circuits to unhealthy before assertions run. This is the only correct use of a thrown error here, per the [collector rule](/checkstack/developer-guide/backend/healthchecks/collectors/): a missing target is a transport failure, but a zero count or a silent stream is a metric.
 
 ### Collectors
 

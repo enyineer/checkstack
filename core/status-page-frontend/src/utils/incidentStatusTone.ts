@@ -19,7 +19,8 @@ import { type StatusPillTone } from "@checkstack/ui";
  *
  * - amber (`warn`) while the team is actively working the incident
  *   (investigating / identified / fixing),
- * - blue (`info`) once it is monitoring for recovery,
+ * - `info` once it is monitoring for recovery (the shared status model renders
+ *   `info` as the neutral kind, never blue),
  * - green (`ok`) when resolved.
  */
 const INCIDENT_STATUS_TONE: Record<string, StatusPillTone> = {

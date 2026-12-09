@@ -1,5 +1,5 @@
 /**
- * Pure (React-free) helpers backing the API docs "Fetch Example" generator.
+ * Pure (React-free) helpers backing the API docs "Fetch example" generator.
  *
  * These live in their own module so they can be unit-tested without pulling in
  * React. `ApiDocsPage.tsx` imports the interfaces and `generateFetchExample`

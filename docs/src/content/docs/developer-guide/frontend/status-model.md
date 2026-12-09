@@ -103,6 +103,27 @@ Anomaly, dependency, trace, telemetry span, automation, GitOps, satellite, queue
 
 `SystemSignal` (the per-system signals shown on the dashboard and returned by the `system.issues` AI tool) carries an optional `status` field set by every built-in contributor, so maintenance, no data and paused survive aggregation. Older contributors without it fall back through `signalStatusKind` (`error` is `down`, `warn` is `degraded`, `info` is neutral).
 
+## Values that stay neutral
+
+Some values describe a kind or a lifecycle step, not good or bad. They render as plain words in the neutral kind (muted text, no glyph), never as a tinted or ad-hoc grey, and they go through the status model so the rule has one home:
+
+| Value | Where | How it is neutral |
+|---|---|---|
+| Plugin `runtime` and `core` | Installed plugins | `StatusBadge status="neutral"` (a kind of origin, not a health state). |
+| Queue job `pending`, `waiting`, `delayed` and `active` | Queue health tiles and job list | `jobStateToKind` returns `neutral`; only `completed` is `up` and `failed` is `down`. |
+| Script package audit `moderate` and `low` | Script packages audit summary | `auditSeverityToKind` returns `neutral`; `critical` and `high` carry status. |
+| Announcement `scheduled` and `expired` | Announcements stat strip and list | `statusToKind` returns `neutral`; `active` is `up` and `inactive` is `paused`. The row's lifecycle badge is always neutral. |
+| Announcement severity `info` | Announcements | `announcementSeverityToKind` returns `neutral`, never blue. |
+| `info` signals and tones | Dashboard signals, `StatusPill tone="info"` | `signalStatusKind` and `pillToneKind` map `info` to `neutral`. |
+| Incident `monitoring` (all lifecycle steps) | Incident views and the public status timeline | `incidentStatusToKind` returns `neutral`; the public timeline maps `monitoring` to the `info` tone, so its dot and label use the neutral kind styles. |
+
+```ts
+import { jobStateToKind } from "@checkstack/queue-common";
+
+jobStateToKind({ state: "pending" }); // "neutral"
+jobStateToKind({ state: "failed" }); // "down"
+```
+
 ## Rendering a status
 
 ```tsx

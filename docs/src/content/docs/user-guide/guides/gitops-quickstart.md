@@ -44,15 +44,15 @@ Stay on the **Providers** tab.
 
 ## 4. Register the provider
 
-1. Click **Add Provider**.
+1. Click **Add provider**.
 2. Fill in the dialog:
-   - **Provider Type** - `GitHub` or `GitLab`.
+   - **Provider type** - `GitHub` or `GitLab`.
    - **Target** - either `org` (for an org-wide scan) or `owner/repo` (for a single repository). For the walkthrough, use `owner/repo`, for example `acme/checkstack-gitops`.
-   - **Path Pattern** - leave the default `.checkstack/**/*.yaml`.
+   - **Path pattern** - leave the default `.checkstack/**/*.yaml`.
    - **Base URL** - leave empty for github.com or gitlab.com; set it to your enterprise instance's API URL otherwise.
    - **Auth Token** - paste the token you minted in step 2.
    - **Sync Interval** - how often the reconciler polls for changes. `300` (5 minutes) is a sensible default.
-   - **Deletion Policy** - `orphan` keeps the entity in Checkstack if its YAML file is deleted (safe default). `auto` deletes it.
+   - **Deletion policy** - `orphan` keeps the entity in Checkstack if its YAML file is deleted (safe default). `auto` deletes it.
 3. Click **Save**.
 
 Checkstack immediately attempts a first sync. The provider row updates with a green "synced" indicator if the auth and pattern check out, or a red error indicator with the failure reason otherwise.

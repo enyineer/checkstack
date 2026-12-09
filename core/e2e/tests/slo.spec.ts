@@ -39,11 +39,11 @@ test.describe("SLOs", () => {
 
     const systemDialog = page.getByRole("dialog");
     await expect(
-      systemDialog.getByRole("heading", { name: "Create System" }),
+      systemDialog.getByRole("heading", { name: "Create system" }),
     ).toBeVisible();
     await systemDialog.getByLabel("Name").fill(SYSTEM_NAME);
     await systemDialog
-      .getByRole("button", { name: "Create System" })
+      .getByRole("button", { name: "Create system" })
       .click();
 
     // Toast confirms creation and the dialog closes.

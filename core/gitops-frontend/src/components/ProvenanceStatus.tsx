@@ -308,7 +308,7 @@ export const ProvenanceStatus = () => {
         isOpen={confirmModal.isOpen}
         onClose={() => setConfirmModal({ isOpen: false, provenanceId: "", entityName: "" })}
         onConfirm={() => confirmDeleteMutation.mutate({ provenanceId: confirmModal.provenanceId })}
-        title="Confirm Orphan Deletion"
+        title="Confirm orphan deletion"
         message={`Are you sure you want to permanently delete "${confirmModal.entityName}"? This will remove the entity from the system.`}
         confirmText="Delete"
         variant="danger"

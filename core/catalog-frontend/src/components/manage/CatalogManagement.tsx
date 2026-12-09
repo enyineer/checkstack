@@ -411,7 +411,7 @@ export const CatalogManagement = ({
     const system = systems.find((s) => s.id === id);
     setConfirmModal({
       isOpen: true,
-      title: "Delete System",
+      title: "Delete system",
       message: `Are you sure you want to delete "${system?.name}"? This will remove the system from all groups as well.`,
       onConfirm: () => deleteSystemMutation.mutate({ id }),
     });
@@ -437,7 +437,7 @@ export const CatalogManagement = ({
     const group = groups.find((g) => g.id === id);
     setConfirmModal({
       isOpen: true,
-      title: "Delete Group",
+      title: "Delete group",
       message: `Are you sure you want to delete "${group?.name}"? This action cannot be undone.`,
       onConfirm: () => deleteGroupMutation.mutate({ id }),
     });
@@ -491,7 +491,7 @@ export const CatalogManagement = ({
     const environment = environments.find((e) => e.id === id);
     setConfirmModal({
       isOpen: true,
-      title: "Delete Environment",
+      title: "Delete environment",
       message: `Are you sure you want to delete "${environment?.name}"? This will remove it from all systems.`,
       onConfirm: () => deleteEnvironmentMutation.mutate({ environmentId: id }),
     });

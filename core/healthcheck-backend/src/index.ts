@@ -631,7 +631,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Create Health Check",
+              title: "Create health check",
               subtitle: "Create a new health check configuration",
               iconName: "HeartPulse",
               route:
@@ -641,7 +641,7 @@ export default createBackendPlugin({
             },
             {
               id: "manage",
-              title: "Manage Health Checks",
+              title: "Manage health checks",
               subtitle: "Manage health check configurations",
               iconName: "HeartPulse",
               shortcuts: ["meta+shift+h", "ctrl+shift+h"],

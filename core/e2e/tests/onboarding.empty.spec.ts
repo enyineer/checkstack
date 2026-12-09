@@ -61,7 +61,7 @@ test.describe("Catalog (empty state)", () => {
     // Following the CTA lands on management with the create dialog open.
     await addFirst.click();
     await expect(
-      page.getByRole("dialog").getByRole("heading", { name: "Create System" }),
+      page.getByRole("dialog").getByRole("heading", { name: "Create system" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
   });
 
@@ -303,12 +303,12 @@ test.describe("Satellites (empty state)", () => {
       page.getByText(/Once it's online, assign health checks to it/),
     ).toBeVisible();
 
-    // The empty state offers the "Create satellite" CTA (inside the Fleet
+    // The empty state offers the "Create satellite" CTA (inside the Satellites
     // region) since the admin has manage access, and it is the ONLY one on the
     // page: the header action is hidden while the list is empty.
     await expect(
       page
-        .getByLabel("Fleet")
+        .getByLabel("Satellites", { exact: true })
         .getByRole("button", { name: "Create satellite", exact: true }),
     ).toBeVisible();
     await expect(

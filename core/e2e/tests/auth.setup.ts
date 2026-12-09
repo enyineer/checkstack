@@ -26,7 +26,7 @@ setup("authenticate (onboard first admin)", async ({ page }) => {
   await page.locator("#password").fill(ADMIN_USER.password);
   await page.locator("#confirmPassword").fill(ADMIN_USER.password);
 
-  await page.getByRole("button", { name: "Complete Setup" }).click();
+  await page.getByRole("button", { name: "Complete setup" }).click();
 
   // On success the page briefly shows a confirmation card, auto-signs in, then
   // redirects to "/". The card is transient, so assert on the durable

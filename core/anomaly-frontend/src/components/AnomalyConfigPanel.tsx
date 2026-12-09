@@ -112,7 +112,7 @@ export function AnomalyConfigPanel({ context }: { context: AssignmentIDEContext 
         <div className="flex items-center gap-2">
           <Activity className="h-5 w-5 text-primary" />
           <div>
-            <CardTitle className="text-lg">Assignment Exceptions</CardTitle>
+            <CardTitle className="text-lg">Assignment exceptions</CardTitle>
             <CardDescription>
               Override the anomaly detection defaults for this specific system assignment.
             </CardDescription>

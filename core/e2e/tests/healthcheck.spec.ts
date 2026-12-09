@@ -35,7 +35,7 @@ test.describe("health checks", () => {
     await page.goto("/health-checks/new", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Create Health Check", level: 2 }),
+      page.getByRole("heading", { name: "Create health check", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
       page.getByPlaceholder("Search strategies..."),
@@ -82,7 +82,7 @@ test.describe("health checks", () => {
 
     // Lands in the IDE for a brand-new check.
     await expect(
-      page.getByRole("heading", { name: "New Health Check", level: 2 }),
+      page.getByRole("heading", { name: "New health check", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Name starts empty → Save is disabled and the status bar lists the issue.
@@ -112,7 +112,7 @@ test.describe("health checks", () => {
       .click();
 
     await expect(
-      page.getByRole("heading", { name: "New Health Check", level: 2 }),
+      page.getByRole("heading", { name: "New health check", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Fill the required Name and a non-warning interval.
@@ -172,7 +172,7 @@ test.describe("health checks", () => {
       { timeout: NAV_TIMEOUT },
     );
     // Must NOT be the Access-Denied gate or the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Access Denied");
+    await expect(page.locator("body")).not.toContainText("Access denied");
     await expect(page.locator("body")).not.toContainText("Route not found");
   });
 

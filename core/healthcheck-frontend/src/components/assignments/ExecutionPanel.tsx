@@ -107,7 +107,7 @@ export const ExecutionPanel: React.FC<ExecutionPanelProps> = ({
   return (
     <div className="p-6 space-y-4">
       <div>
-        <h3 className="text-sm font-semibold">Execution Sources</h3>
+        <h3 className="text-sm font-semibold">Execution sources</h3>
         <p className="text-xs text-muted-foreground mt-1">
           Choose where this health check runs. You can combine local
           execution with remote satellites.
@@ -123,7 +123,7 @@ export const ExecutionPanel: React.FC<ExecutionPanelProps> = ({
             disabled={saving || isLocked || (!hasSatellites && includeLocal)}
           />
           <div>
-            <Label className="text-sm font-medium">Run Locally</Label>
+            <Label className="text-sm font-medium">Run locally</Label>
             <p className="text-xs text-muted-foreground mt-0.5">
               Execute this health check on the core server
             </p>
@@ -139,7 +139,7 @@ export const ExecutionPanel: React.FC<ExecutionPanelProps> = ({
       {/* Satellite Picker */}
       <div className="space-y-2">
         <div className="flex items-center gap-2">
-          <Label className="text-sm font-medium">Assigned Satellites</Label>
+          <Label className="text-sm font-medium">Assigned satellites</Label>
           <Tooltip content="Select which satellites should execute this health check remotely" />
         </div>
         {satellites.length === 0 ? (

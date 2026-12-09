@@ -35,7 +35,7 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
   return (
     <div className="p-6 space-y-4">
       <div>
-        <h3 className="text-sm font-semibold">State Thresholds</h3>
+        <h3 className="text-sm font-semibold">State thresholds</h3>
         <p className="text-xs text-muted-foreground mt-1">
           Configure how health check results determine the system&apos;s status.
         </p>
@@ -44,7 +44,7 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
       {/* Mode Selector */}
       <div className="p-4 bg-surface-inset rounded-lg border">
         <div className="flex items-center gap-2 mb-2">
-          <Label className="text-sm font-medium">Evaluation Mode</Label>
+          <Label className="text-sm font-medium">Evaluation mode</Label>
           <Tooltip content="How health status is calculated based on check results" />
         </div>
         <Select
@@ -130,7 +130,7 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
           <div className="p-3 rounded-lg border bg-surface-inset">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">Window Size</span>
+                <span className="text-sm font-medium">Window size</span>
                 <Tooltip content="How many recent runs to analyze when calculating status" />
               </div>
               <div className="flex items-center gap-2">
@@ -183,7 +183,7 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
       {/* Save Button */}
       <div className="flex justify-end pt-2 border-t">
         <Button size="sm" onClick={onSave} disabled={saving || isLocked}>
-          {saving ? "Saving..." : "Save Thresholds"}
+          {saving ? "Saving..." : "Save thresholds"}
         </Button>
       </div>
     </div>

@@ -48,9 +48,9 @@ test.describe("API docs", () => {
       page.getByRole("button", { name: "Authenticated" }),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Public" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "User Only" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "User only" })).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Service Only" }),
+      page.getByRole("button", { name: "Service only" }),
     ).toBeVisible();
   });
 
@@ -87,17 +87,17 @@ test.describe("API docs", () => {
 
     // Find the first endpoint card header by its method badge and click it to
     // expand. Endpoint headers are clickable rows; expanding reveals a
-    // "Fetch Example" section. Badge DOM text is lowercase (uppercase is CSS).
+    // "Fetch example" section. Badge DOM text is lowercase (uppercase is CSS).
     const methodBadge = page
       .getByText(/^(get|post|put|patch|delete)$/)
       .first();
     await expect(methodBadge).toBeVisible();
     await methodBadge.click();
 
-    // The expanded card shows a "Fetch Example" heading with a runnable
+    // The expanded card shows a "Fetch example" heading with a runnable
     // snippet referencing the Bearer token scheme.
     await expect(
-      page.getByRole("heading", { name: "Fetch Example" }).first(),
+      page.getByRole("heading", { name: "Fetch example" }).first(),
     ).toBeVisible();
   });
 

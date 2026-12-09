@@ -25,7 +25,7 @@ import type { Page } from "@playwright/test";
  *    `getBindableApplications` query resolves for them (it is not gated on a
  *    global rule), and a seeded service account with no access rules is bindable
  *    by a team creator (its rules are a subset of the caller's), so it appears
- *    in the "Run as (Service Account)" picker and can be chosen (no 403);
+ *    in the "Run as (service account)" picker and can be chosen (no 403);
  *  - can SAVE the new automation (`createAutomation` = create-capability): the
  *    owning team auto-resolves to their one team, so the created automation is
  *    owned by that team;
@@ -69,7 +69,7 @@ async function createServiceAccount(page: Page, name: string): Promise<void> {
   await expect(
     dialog.getByRole("heading", { name: "Create application" }),
   ).toBeVisible();
-  await dialog.getByPlaceholder("My Application").fill(name);
+  await dialog.getByPlaceholder("My application").fill(name);
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   // The one-time secret is shown in a follow-up dialog; dismiss it.
   await page.getByRole("button", { name: "Done" }).click();
@@ -86,7 +86,7 @@ async function registerMember(page: Page): Promise<void> {
   await page.locator("#name").fill(MEMBER.name);
   await page.locator("#email").fill(MEMBER.email);
   await page.locator("#password").fill(MEMBER.password);
-  await page.getByRole("button", { name: "Create Account" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL((url) => url.pathname === "/", { timeout: NAV });
   await expect(
     page.getByRole("button", { name: MEMBER.name }),
@@ -111,7 +111,7 @@ test("a team with automation-create rights gets the full create flow incl. servi
     // Baseline NEGATIVE: with no grant and no global rule, the member cannot
     // reach the automation create surface.
     await memberPage.goto("/automations/templates", { timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toBeVisible({
+    await expect(memberPage.getByText("Access denied")).toBeVisible({
       timeout: NAV,
     });
 
@@ -174,11 +174,11 @@ test("a team with automation-create rights gets the full create flow incl. servi
     await expect(
       memberPage.getByRole("heading", { name: "Automations", exact: true }),
     ).toBeVisible({ timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toHaveCount(0);
+    await expect(memberPage.getByText("Access denied")).toHaveCount(0);
 
     // The template picker (the Automations page's Templates tab) is reachable.
     await memberPage.goto("/automations/templates", { timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toHaveCount(0);
+    await expect(memberPage.getByText("Access denied")).toHaveCount(0);
     await expect(
       memberPage.getByRole("tab", { name: "Templates", selected: true }),
     ).toBeVisible({ timeout: NAV });
@@ -192,7 +192,7 @@ test("a team with automation-create rights gets the full create flow incl. servi
     // team grant (getBindableApplications is not global-gated), lists the seeded
     // service account, and it can be selected - no 403.
     await expect(
-      memberPage.getByText("Run as (Service Account)"),
+      memberPage.getByText("Run as (service account)"),
     ).toBeVisible({ timeout: NAV });
     await memberPage.locator("#runAs").click();
     const option = memberPage.getByRole("option", { name: SA_NAME });

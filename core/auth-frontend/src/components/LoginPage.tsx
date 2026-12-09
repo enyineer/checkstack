@@ -226,7 +226,7 @@ export const LoginPage = () => {
             <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
               <Lock className="h-5 w-5 text-muted-foreground" />
             </div>
-            <CardTitle>Authentication Unavailable</CardTitle>
+            <CardTitle>Authentication unavailable</CardTitle>
           </CardHeader>
           <CardContent>
             <Alert variant="warning">
@@ -272,7 +272,7 @@ export const LoginPage = () => {
                   <AlertCircle className="h-4 w-4" />
                 </AlertIcon>
                 <AlertContent>
-                  <AlertTitle>Registration Disabled</AlertTitle>
+                  <AlertTitle>Registration disabled</AlertTitle>
                   <AlertDescription>
                     New user registration is currently disabled. Please contact
                     an administrator if you need access.
@@ -329,7 +329,7 @@ export const LoginPage = () => {
                       </div>
                     </div>
                     <Button type="submit" className="w-full" disabled={loading}>
-                      {loading ? "Signing In..." : "Sign In"}
+                      {loading ? "Signing In..." : "Sign in"}
                     </Button>
                   </form>
                 )}

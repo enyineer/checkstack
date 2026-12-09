@@ -72,7 +72,7 @@ export function EnvironmentsTab(
   // edited or deleted (the backend `enforceNotGitOpsLocked` rejects both).
   const { getLock } = useProvenanceLocks();
 
-  // `Add Environment` is gated on the create verdict (true for env creators AND,
+  // `Add environment` is gated on the create verdict (true for env creators AND,
   // via `alsoAcceptCreatorOf`, system creators); per-row edit/delete are gated on
   // a manage grant for THAT environment. Resolved once for the whole tab.
   const accessApi = useApi(accessApiRef);
@@ -165,7 +165,7 @@ export function EnvironmentsTab(
       {canCreate && (
         <Button size="sm" onClick={onAddEnvironment}>
           <Plus className="mr-2 h-4 w-4" />
-          Add Environment
+          Add environment
         </Button>
       )}
     </div>

@@ -20,19 +20,19 @@ Open **Systems > Environments** in the sidebar (`/systems/environments`).
 
 ### Create a staging environment
 
-1. Click **Add Environment**.
+1. Click **Add environment**.
 2. Set **Name** to `staging`.
 3. Under **Custom fields**, add:
    - Key: `baseUrl`, Value: `https://staging.example.com`
-4. Click **Create Environment**.
+4. Click **Create environment**.
 
 ### Create a production environment
 
-1. Click **Add Environment** again.
+1. Click **Add environment** again.
 2. Set **Name** to `production`.
 3. Under **Custom fields**, add:
    - Key: `baseUrl`, Value: `https://api.example.com`
-4. Click **Create Environment**.
+4. Click **Create environment**.
 
 ---
 
@@ -123,7 +123,7 @@ A check can run from the core and from one or more satellites (see [Satellites](
 
 This matters because the two are genuinely different situations: a service that is reachable from your core but not from a satellite in another region is not healthy, it is unreachable for the people that satellite speaks for.
 
-- The system overview names the location on each row (for example **EU West**) as soon as a check runs from more than one place, so you can tell which location is failing. A check that only ever runs on the core shows no location - there is nothing to disambiguate.
+- The system overview names the location on each row (for example **EU West**) as soon as a check runs from more than one location, so you can tell which location is failing. A check that only ever runs on the core shows no location - there is nothing to disambiguate.
 - Removing a satellite from a check retires its slice: the history stays, but it moves under **Old checks** and stops counting toward the check's status.
 
 ### How the fan-out is counted on the dashboard

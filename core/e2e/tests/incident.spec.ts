@@ -89,7 +89,7 @@ test.describe("incidents", () => {
     // The create dialog opens.
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
+      dialog.getByRole("heading", { name: "Create incident" }),
     ).toBeVisible();
 
     // Provide a title but select NO system, then attempt to create. (We do not
@@ -105,7 +105,7 @@ test.describe("incidents", () => {
       page.getByText("At least one system must be selected"),
     ).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
+      dialog.getByRole("heading", { name: "Create incident" }),
     ).toBeVisible();
 
     // The form is dirty (title filled), so Cancel opens the discard-confirm
@@ -118,7 +118,7 @@ test.describe("incidents", () => {
     await expect(discard).toBeVisible();
     await discard.getByRole("button", { name: "Discard" }).click();
     await expect(
-      page.getByRole("dialog", { name: "Create Incident" }),
+      page.getByRole("dialog", { name: "Create incident" }),
     ).toBeHidden();
   });
 
@@ -144,11 +144,11 @@ test.describe("incidents", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create System" }),
+      dialog.getByRole("heading", { name: "Create system" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Create System" }).click();
+    await dialog.getByRole("button", { name: "Create system" }).click();
 
     await expect(dialog).toBeHidden();
     // The new system appears in the management list. Scope to the desktop table:
@@ -163,7 +163,7 @@ test.describe("incidents", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
+      dialog.getByRole("heading", { name: "Create incident" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
@@ -225,7 +225,7 @@ test.describe("incidents", () => {
     ).toBeVisible();
     await expect(page.getByText(INCIDENT_DESCRIPTION)).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Incident Details" }),
+      page.getByRole("heading", { name: "Incident details" }),
     ).toBeVisible();
     // The affected system is listed.
     await expect(

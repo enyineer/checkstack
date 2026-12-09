@@ -1,6 +1,6 @@
 ---
 title: "Connect a satellite"
-description: "Mint a satellite token in the Checkstack UI, boot the satellite container, and confirm it shows up online so you can run checks from a remote vantage point."
+description: "Mint a satellite token in the Checkstack UI, boot the satellite container, and confirm it shows up online so you can run checks from a remote location."
 ---
 
 A satellite is a small Checkstack agent you run somewhere the core server cannot reach directly: another region, another VPC, a customer site, an air-gapped network. Once a satellite is connected, you can pin specific health checks to run from it instead of from the core. For the full mental model, see [Satellites](/checkstack/user-guide/concepts/satellites/).
@@ -123,12 +123,12 @@ The status updates in real time via WebSocket signals. If the satellite drops th
 
 ## 8. Assign a health check to the satellite
 
-The point of the satellite is to run checks from its vantage point. Execution is a per-**assignment** property (a check on a specific system), NOT a property of the check template itself. So you pin execution on the check's assignment to the system:
+The point of the satellite is to run checks from its location. Execution is a per-**assignment** property (a check on a specific system), NOT a property of the check template itself. So you pin execution on the check's assignment to the system:
 
 1. Open **Monitors > Health checks** (`/health-checks`) and click the check to open its editor (`/health-checks/<configId>`).
 2. In the editor's **Assignment** section, find the system the check should run from the satellite for.
 3. Open that assignment's **Execution** panel.
-4. Under **Execution Sources**, enable your new satellite in the **Assigned Satellites** list. Leave **Execute this health check on the core server** on to run from both, or turn it off to run only from the satellite (you must keep at least one source enabled).
+4. Under **Execution sources**, enable your new satellite in the **Assigned satellites** list. Leave **Execute this health check on the core server** on to run from both, or turn it off to run only from the satellite (you must keep at least one source enabled).
 5. Click **Save**.
 
 Only network strategies can run remotely (HTTP, TCP, ping, DNS, and similar). A check that must run on the core server does not offer a satellite.

@@ -141,7 +141,7 @@ export const RegisterPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle>Registration Disabled</CardTitle>
+            <CardTitle>Registration disabled</CardTitle>
           </CardHeader>
           <CardContent>
             <Alert variant="warning">
@@ -177,7 +177,7 @@ export const RegisterPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle>Registration Unavailable</CardTitle>
+            <CardTitle>Registration unavailable</CardTitle>
           </CardHeader>
           <CardContent>
             <Alert variant="warning">
@@ -211,7 +211,7 @@ export const RegisterPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle>Registration Not Required</CardTitle>
+            <CardTitle>Registration not required</CardTitle>
           </CardHeader>
           <CardContent>
             <Alert>
@@ -219,7 +219,7 @@ export const RegisterPage = () => {
                 <AlertCircle className="h-4 w-4" />
               </AlertIcon>
               <AlertContent>
-                <AlertTitle>Automatic Account Creation</AlertTitle>
+                <AlertTitle>Automatic account creation</AlertTitle>
                 <AlertDescription>
                   Accounts are automatically created when you sign in with one
                   of the available authentication methods. Please proceed to the{" "}
@@ -306,7 +306,7 @@ export const RegisterPage = () => {
                   className="w-full"
                   disabled={loading || validationErrors.length > 0}
                 >
-                  {loading ? "Creating Account..." : "Create Account"}
+                  {loading ? "Creating Account..." : "Create account"}
                 </Button>
               </form>
             )}

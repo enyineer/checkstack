@@ -16,7 +16,7 @@ export function StarToggle() {
   const client = usePluginClient(NavigationApi);
   const toast = useToast();
   const onError = (error: unknown) =>
-    toast.error(extractErrorMessage(error, "Could not update Starred"));
+    toast.error(extractErrorMessage(error, "Could not update starred"));
   const star = client.star.useMutation({ onError });
   const unstar = client.unstar.useMutation({ onError });
 
@@ -34,7 +34,7 @@ export function StarToggle() {
       onClick={() =>
         starred ? unstar.mutate({ key }) : star.mutate({ target, label })
       }
-      title={starred ? "Remove from Starred" : "Add to Starred"}
+      title={starred ? "Remove from starred" : "Add to starred"}
       className={cn(
         "inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60",
         starred && "text-link",

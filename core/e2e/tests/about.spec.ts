@@ -10,7 +10,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *  - a hero card titled "Checkstack" with a GitHub repository link + contact
  *    mailto link;
  *  - a "License" card naming the Elastic License 2.0 (ELv2);
- *  - a "Version Information" card that fetches `/api/about` and renders the
+ *  - a "Version information" card that fetches `/api/about` and renders the
  *    "Checkstack Core" version as a `v<version>` badge plus a loaded-plugins
  *    table.
  *
@@ -69,7 +69,7 @@ test.describe("about area", () => {
     await page.goto("/settings/about");
 
     await expect(
-      page.getByRole("heading", { name: "Version Information", level: 3 }),
+      page.getByRole("heading", { name: "Version information", level: 3 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Two DIFFERENT numbers are shown deliberately: the platform RELEASE

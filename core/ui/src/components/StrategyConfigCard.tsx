@@ -79,7 +79,7 @@ export interface StrategyConfigCardProps {
   useToggleSwitch?: boolean;
   /**
    * Whether config is missing (has schema but no saved config).
-   * When true, shows "Needs Configuration" badge and disables toggle.
+   * When true, shows "Needs configuration" badge and disables toggle.
    */
   configMissing?: boolean;
   /**
@@ -146,11 +146,11 @@ export function StrategyConfigCard({
   // Check if there are sections to show
   const hasSections = configSections.length > 0;
 
-  // Build final badges array - add "Needs Configuration" if config is missing
+  // Build final badges array - add "Needs configuration" if config is missing
   const finalBadges = [
     ...badges,
     ...(configMissing
-      ? [{ label: "Needs Configuration", variant: "warning" as const }]
+      ? [{ label: "Needs configuration", variant: "warning" as const }]
       : []),
   ];
 

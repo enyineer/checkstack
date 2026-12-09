@@ -137,7 +137,7 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <MessageSquare className="h-5 w-5 text-muted-foreground" />
-          <span className="text-base font-medium">Status Updates</span>
+          <span className="text-base font-medium">Status updates</span>
         </div>
         {canManage && !isFormOpen && (
           <Button

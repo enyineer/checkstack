@@ -141,7 +141,7 @@ const searchProviders = new Map<string, BackendSearchProvider>();
  *   commands: [
  *     {
  *       id: "create",
- *       title: "Create Incident",
+ *       title: "Create incident",
  *       subtitle: "Report a new incident",
  *       iconName: "AlertCircle",
  *       shortcuts: ["meta+shift+i", "ctrl+shift+i"],

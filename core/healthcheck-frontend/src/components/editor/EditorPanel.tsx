@@ -237,7 +237,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
       <div className="p-6">
         <div className="space-y-4">
           <div>
-            <h2 className="text-lg font-semibold">Access Control</h2>
+            <h2 className="text-lg font-semibold">Access control</h2>
             <p className="text-sm text-muted-foreground">
               Manage team permissions for this health check configuration.
             </p>

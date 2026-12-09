@@ -579,7 +579,7 @@ function DependencyMapContent() {
             className="bg-card"
           >
             <Save className="h-4 w-4 mr-1" />
-            {saveMutation.isPending ? "Saving..." : "Save Layout"}
+            {saveMutation.isPending ? "Saving..." : "Save layout"}
           </Button>
           <Button
             variant="outline"
@@ -726,7 +726,7 @@ function DependencyMapContent() {
             >
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-foreground">
-                  {edgeSourceLocked ? "Dependency (GitOps)" : "Edit Dependency"}
+                  {edgeSourceLocked ? "Dependency (GitOps)" : "Edit dependency"}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {systemNameMap.get(selectedEdge.sourceSystemId) ??
@@ -823,7 +823,7 @@ function DependencyMapContent() {
 const DependencyMapPageContent = () => {
   return (
     <PageLayout
-      title="Dependency Map"
+      title="Dependency map"
       subtitle="Interactive topology view of system dependencies. Drag nodes to rearrange; positions auto-save."
       icon={GitBranch}
       fillHeight

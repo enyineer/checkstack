@@ -32,10 +32,10 @@ const MAINTENANCE_STATUS_TONE: Record<string, StatusPillTone> = {
 /**
  * Human labels for the raw enum. The public surfaces previously rendered
  * `status.replace("_", " ")` under a `capitalize` class, which yields
- * "In progress" rather than the "In Progress" every other surface shows.
+ * "In progress" rather than the "In progress" every other surface shows.
  */
 const MAINTENANCE_STATUS_LABEL: Record<string, string> = {
-  in_progress: "In Progress",
+  in_progress: "In progress",
   scheduled: "Scheduled",
   completed: "Completed",
   cancelled: "Cancelled",

@@ -296,7 +296,7 @@ await catalogClient.notifyManySystemSubscribers({
   title: `Incident reported: ${incidentTitle}`,
   body: `Incident **"${incidentTitle}"** has been reported.`,
   importance: "warning",
-  action: { label: "View Incident", url: incidentDetailPath },
+  action: { label: "View incident", url: incidentDetailPath },
   includeGroupSubscribers: true,
   collapseKey: incidentCollapseKey(incidentId),
   subjects,

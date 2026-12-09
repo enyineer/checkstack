@@ -353,7 +353,7 @@ export function KindRegistryPage() {
       {error && (
         <Card>
           <CardHeader>
-            <CardTitle>Error Loading Kind Registry</CardTitle>
+            <CardTitle>Error loading kind registry</CardTitle>
             <CardDescription>
               {extractErrorMessage(error, "Unknown error")}
             </CardDescription>

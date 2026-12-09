@@ -4,7 +4,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Authenticated E2E for the Script Packages admin area (run as admin).
  *
  * Two settings pages, both gated on dedicated admin permissions:
- *  - `/settings/script-packages` (nav "Script Packages") - the allowlist + install
+ *  - `/settings/script-packages` (nav "Script packages") - the allowlist + install
  *    state + advanced registry/storage/audit config. Gated on
  *    `script-packages.manage`.
  *  - `/settings/script-packages/sandbox` (the "Sandbox" tab of Script packages) - the single global
@@ -44,7 +44,7 @@ test.describe("Script Packages settings", () => {
     await page.goto("/settings/script-packages", { timeout: NAV_TIMEOUT });
 
     // PageLayout renders the page title as an <h2>. The title ("Script
-    // packages") differs from the nav label ("Script Packages").
+    // packages") differs from the nav label ("Script packages").
     await expect(
       page.getByRole("heading", { name: "Script packages", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });

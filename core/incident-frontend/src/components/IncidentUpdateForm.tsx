@@ -132,7 +132,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   return (
     <div className="p-4 bg-surface-inset rounded-lg border space-y-3">
       <div className="grid gap-2">
-        <Label htmlFor="updateMessage">Update Message</Label>
+        <Label htmlFor="updateMessage">Update message</Label>
         <MarkdownEditor
           id="updateMessage"
           value={message}
@@ -147,7 +147,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
         </p>
       </div>
       <div className="grid gap-2">
-        <Label>Change Status (Optional)</Label>
+        <Label>Change status (optional)</Label>
         <Select
           value={statusChange || "__keep_current__"}
           onValueChange={(v) =>
@@ -198,7 +198,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
       </div>
       {isEditing && (
         <div className="grid gap-2">
-          <Label>Published Date &amp; Time</Label>
+          <Label>Published date &amp; time</Label>
           <DateTimePicker value={publishedAt} onChange={setPublishedAt} />
           <p className="text-xs text-muted-foreground">
             Adjust when this update was published. Changing it re-orders the
@@ -223,9 +223,9 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
               {isEditing ? "Saving..." : "Posting..."}
             </>
           ) : isEditing ? (
-            "Save Changes"
+            "Save changes"
           ) : (
-            "Post Update"
+            "Post update"
           )}
         </Button>
       </div>

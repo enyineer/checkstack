@@ -288,13 +288,13 @@ export default createBackendPlugin({
           pluginMetadata,
         );
 
-        // Register "Create Incident" command in the command palette
+        // Register "Create incident" command in the command palette
         registerSearchProvider({
           pluginMetadata,
           commands: [
             {
               id: "create",
-              title: "Create Incident",
+              title: "Create incident",
               subtitle: "Report a new incident affecting systems",
               iconName: "CircleAlert",
               route:
@@ -306,7 +306,7 @@ export default createBackendPlugin({
             },
             {
               id: "manage",
-              title: "Manage Incidents",
+              title: "Manage incidents",
               subtitle: "Manage incidents affecting systems",
               iconName: "CircleAlert",
               shortcuts: ["meta+shift+i", "ctrl+shift+i"],

@@ -230,7 +230,7 @@ export function NotificationSubscriptionsManager<TResource>({
                     </p>
                     <p>
                       Where things actually reach you (Slack, email, Telegram,
-                      …) is configured once in <em>Notification Settings</em>{" "}
+                      …) is configured once in <em>Notification settings</em>{" "}
                       and applies to every subscription.
                     </p>
                   </div>

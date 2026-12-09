@@ -186,7 +186,7 @@ Users with the `"*"` (wildcard) access see all commands regardless of requiremen
 
 ## URL Action Parameters
 
-To support deep-linking from commands (e.g., "Create Incident" → opens create dialog), handle URL parameters in your frontend:
+To support deep-linking from commands (e.g., "Create incident" → opens create dialog), handle URL parameters in your frontend:
 
 ```tsx
 import { useSearchParams } from "react-router";
@@ -237,7 +237,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Create Incident",
+              title: "Create incident",
               subtitle: "Report a new incident affecting systems",
               iconName: "AlertCircle",
               shortcuts: ["meta+shift+i", "ctrl+shift+i"],
