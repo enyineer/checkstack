@@ -14,7 +14,7 @@ A log alert in Checkstack is a [health check](/checkstack/user-guide/concepts/he
 5. Choose **Review alert**. Checkstack validates the check against the live health-check registries without saving anything and shows what it would create.
 6. Choose **Create alert**. The dialog links to the new health check.
 
-The bell icons only appear when you may create health checks and manage at least one system. A pattern gets one alert: when it already has one, the dialog shows and links to it instead of the form, and the panel lists the alerts that watch the selected pattern. Checkstack also refuses to create a second one, so the same holds for the assistant.
+The bell icons only appear when you may create health checks and manage at least one system. A pattern gets one alert: when it already has one, the dialog shows and links to it instead of the form, and the panel lists the alerts that watch the selected pattern. Checkstack also refuses to create a second one, even when two people create it at the same moment, and editing a check cannot make it watch a pattern that already has an alert. The same holds for the assistant.
 
 ## What gets created
 

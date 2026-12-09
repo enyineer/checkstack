@@ -81,6 +81,12 @@ describe("PatternOccurrenceCollector.checkDuplicate", () => {
     expect(seen).toEqual(["self"]);
   });
 
+  it("keys the lock on stream and pattern", () => {
+    const collector = new PatternOccurrenceCollector();
+    expect(collector.duplicateKey({ config, strategyConfig })).toBe("st1:p1");
+    expect(collector.duplicateKey({ config, strategyConfig: {} })).toBeUndefined();
+  });
+
   it("is off without a lookup or without a stream", async () => {
     expect(
       await new PatternOccurrenceCollector().checkDuplicate({ config, strategyConfig }),

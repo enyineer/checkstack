@@ -968,6 +968,7 @@ describe("countLogsAcrossStreams (handler-enforced scope)", () => {
     const router = createLogstreamRouter({
       service,
       authorizeSystemLinks: async () => {},
+      findPatternAlerts: async () => [],
     });
     const result = await call(
       router.countLogsAcrossStreams,
@@ -976,5 +977,57 @@ describe("countLogsAcrossStreams (handler-enforced scope)", () => {
     );
     expect(seen).toEqual(["env-prod"]);
     expect(result.total).toBe(10);
+  });
+});
+
+describe("listPatternAlerts (idParam on the stream)", () => {
+  const input = { streamId: "stream-1", patternId: "pat-1" };
+  const alerts = [{ id: "check-1", name: "Log alert" }];
+  const routerWith = () =>
+    createLogstreamRouter({
+      service: stubService(),
+      authorizeSystemLinks: async () => {},
+      findPatternAlerts: async () => alerts,
+    });
+
+  it("a global read-rule holder gets the alerts", async () => {
+    const context = createMockRpcContext({
+      user: { type: "user", id: "admin", accessRules: [READ_RULE] },
+    });
+    const result = await call(routerWith().listPatternAlerts, input, {
+      context,
+    });
+    expect(result.alerts).toEqual(alerts);
+  });
+
+  it("a read grant on the stream gets the alerts", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-1"]),
+    });
+    const result = await call(routerWith().listPatternAlerts, input, {
+      context,
+    });
+    expect(result.alerts).toEqual(alerts);
+  });
+
+  it("neither a global rule nor a grant is FORBIDDEN", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth([]),
+    });
+    await expect(
+      call(routerWith().listPatternAlerts, input, { context }),
+    ).rejects.toThrow(/FORBIDDEN|Access denied/i);
+  });
+
+  it("a grant on another stream is FORBIDDEN", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-2"]),
+    });
+    await expect(
+      call(routerWith().listPatternAlerts, input, { context }),
+    ).rejects.toThrow(/FORBIDDEN|Access denied/i);
   });
 });

@@ -166,6 +166,18 @@ export interface CollectorStrategy<
   }): Promise<CollectorConfigIssue | undefined>;
 
   /**
+   * The identity `checkDuplicate` guards (e.g. stream + pattern), or
+   * `undefined` when the config has none. A collector that implements
+   * `checkDuplicate` SHOULD implement this too: create and update take a
+   * database advisory lock per key around "check, then write", so two
+   * concurrent requests for the same thing cannot both pass the check.
+   */
+  duplicateKey?(params: {
+    config: TConfig;
+    strategyConfig: Record<string, unknown>;
+  }): string | undefined;
+
+  /**
    * Incrementally merge new run data into an existing aggregate.
    * Called after each health check run for real-time aggregation.
    *
