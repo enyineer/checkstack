@@ -22,6 +22,7 @@ export * from "./regex-safety";
 export * from "./token";
 
 // Schemas and inferred types
+export * from "./ids";
 export * from "./schemas";
 export * from "./multi-stream-schemas";
 

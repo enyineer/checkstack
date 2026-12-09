@@ -14,6 +14,10 @@ import {
   TestExistingSourceSchema,
   TestSourceConfigResultSchema,
   BindableStreamSchema,
+  OwningTeamIdSchema,
+  ResourceIdSchema,
+  SourceIdSchema,
+  SourceTypeIdSchema,
 } from "./schemas";
 import { TelemetrySignalSchema } from "./signal-model";
 
@@ -77,7 +81,7 @@ export const telemetryContract = {
     access: [telemetryAccess.manage],
     instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
   })
-    .input(CreateTelemetrySourceSchema.extend({ teamId: z.string().optional() }))
+    .input(CreateTelemetrySourceSchema.extend({ teamId: OwningTeamIdSchema }))
     .output(
       TelemetrySourceSchema.extend({
         webhook: WebhookInfoSchema.optional(),
@@ -98,7 +102,7 @@ export const telemetryContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "PATCH" })
-    .input(z.object({ id: z.string(), body: UpdateTelemetrySourceSchema }))
+    .input(z.object({ id: SourceIdSchema, body: UpdateTelemetrySourceSchema }))
     .output(TelemetrySourceSchema),
 
   deleteSource: proc({
@@ -113,7 +117,7 @@ export const telemetryContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: SourceIdSchema }))
     .output(z.void()),
 
   /** Read a single source, authorized against the caller's grant on its id. */
@@ -128,7 +132,7 @@ export const telemetryContract = {
     access: [telemetryAccess.read],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: SourceIdSchema }))
     .output(TelemetrySourceSchema),
 
   /**
@@ -150,9 +154,13 @@ export const telemetryContract = {
     .input(
       z
         .object({
-          streamId: z.string().optional(),
-          signal: TelemetrySignalSchema.optional(),
-          sourceTypeId: z.string().optional(),
+          streamId: ResourceIdSchema.optional().describe(
+            "Only sources bound to this stream id.",
+          ),
+          signal: TelemetrySignalSchema.optional().describe(
+            "Only sources that emit this signal.",
+          ),
+          sourceTypeId: SourceTypeIdSchema.optional(),
         })
         .optional(),
     )
@@ -197,7 +205,7 @@ export const telemetryContract = {
     access: [telemetryAccess.manage],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: SourceIdSchema }))
     .output(WebhookInfoSchema),
 
   /**
@@ -215,7 +223,7 @@ export const telemetryContract = {
     access: [telemetryAccess.manage],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: SourceIdSchema }))
     .output(PushInfoSchema),
 
   // ==========================================================================

@@ -16,6 +16,11 @@ import { z } from "zod";
  * validator, which probes every `x-secret` field with a marker string).
  */
 
+/** A Kubernetes namespace name is a DNS label (at most 63 chars); 253 is the DNS name cap. */
+export const K8S_EVENTS_NAMESPACE_MAX_CHARS = 253;
+/** Upper bound on a field / label selector query string. */
+export const K8S_EVENTS_SELECTOR_MAX_CHARS = 2048;
+
 /** Bounds for `maxEventsPerPull`. */
 export const K8S_EVENTS_MAX_PER_PULL_MIN = 1;
 export const K8S_EVENTS_MAX_PER_PULL_MAX = 5000;
@@ -38,6 +43,7 @@ export const K8S_EVENTS_LOOKBACK_DEFAULT = 90;
 export const k8sEventsConfigSchema = z.object({
   apiServerUrl: z
     .string()
+    .max(2048)
     .url()
     .refine(
       (value) => {
@@ -61,14 +67,17 @@ export const k8sEventsConfigSchema = z.object({
     ),
   namespace: z
     .string()
+    .max(K8S_EVENTS_NAMESPACE_MAX_CHARS)
     .optional()
     .describe("Namespace to list events from. Empty = all namespaces."),
   fieldSelector: z
     .string()
+    .max(K8S_EVENTS_SELECTOR_MAX_CHARS)
     .optional()
     .describe("Optional Kubernetes fieldSelector query filter."),
   labelSelector: z
     .string()
+    .max(K8S_EVENTS_SELECTOR_MAX_CHARS)
     .optional()
     .describe("Optional Kubernetes labelSelector query filter."),
   maxEventsPerPull: z

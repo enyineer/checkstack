@@ -52,7 +52,7 @@ export const StreamScopeInputSchema = z.object({
     .min(1)
     .optional()
     .describe(
-      "Only streams of this catalog environment, plus streams with no environment (those are always included). Omit for every environment.",
+      "Id of a catalog environment (find ids with the catalog's list environments tool). Only streams of this environment, plus streams with no environment (those are always included). Omit for all environments.",
     ),
 });
 export type StreamScopeInput = z.infer<typeof StreamScopeInputSchema>;

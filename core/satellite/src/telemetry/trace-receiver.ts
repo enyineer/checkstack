@@ -23,10 +23,10 @@
 import {
   BodyTooLargeError,
   chunkTelemetryBatchItems,
-  encodeExportServiceResponse,
   estimateTelemetryItemBytes,
   readCappedBody,
 } from "@checkstack/ingest-utils";
+import { encodeExportServiceResponse } from "@checkstack/otlp-wire";
 import {
   decodeExportTraceServiceRequest,
   exportTraceServiceResponseJson,

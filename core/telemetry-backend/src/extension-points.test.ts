@@ -16,6 +16,7 @@ const otherMeta: PluginMetadata = { pluginId: "someplugin" };
 function fakeSink(signal: "logs" | "metrics"): TelemetrySinkContribution {
   return {
     signal,
+    streamResourceType: "test.stream",
     assertBindable: () => Promise.resolve(),
     describeStream: () => Promise.resolve(null),
     write: () => Promise.resolve({ accepted: 0, rejected: 0 }),

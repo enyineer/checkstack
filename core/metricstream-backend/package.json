@@ -41,6 +41,7 @@
     "@checkstack/dashboards-backend": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/ingest-utils": "workspace:*",
+    "@checkstack/otlp-wire": "workspace:*",
     "@checkstack/metricstream-common": "workspace:*",
     "@checkstack/queue-api": "workspace:*",
     "@checkstack/satellite-backend": "workspace:*",

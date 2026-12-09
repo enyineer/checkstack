@@ -98,19 +98,6 @@ export const WireSpanSchema = NormalizedSpanSchema.extend({
 });
 export type WireSpan = z.infer<typeof WireSpanSchema>;
 
-export const WIRE_RECORD_SCHEMAS = {
-  logs: WireLogRecordSchema,
-  metrics: WireMetricPointSchema,
-  traces: WireSpanSchema,
-} as const;
-
-/** Map from a signal to its wire record type. */
-export interface WireRecordMap {
-  logs: WireLogRecord;
-  metrics: WireMetricPoint;
-  traces: WireSpan;
-}
-
 /**
  * Records produced by one pull run, keyed by signal (JSON-safe). The shape is
  * `satisfies`-checked against {@link TELEMETRY_SIGNALS} so adding a signal to

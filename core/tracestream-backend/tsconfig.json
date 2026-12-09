@@ -47,6 +47,9 @@
       "path": "../ingest-utils"
     },
     {
+      "path": "../otlp-wire"
+    },
+    {
       "path": "../queue-api"
     },
     {

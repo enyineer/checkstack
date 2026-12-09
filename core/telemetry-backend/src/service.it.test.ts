@@ -173,6 +173,7 @@ function sinkRegistry() {
   const logsSink: RegisteredTelemetrySink = {
     signal: "logs",
     ownerPluginId: "logstream",
+    streamResourceType: "test.stream",
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async () => ({ accepted: 0, rejected: 0 }),
@@ -180,6 +181,7 @@ function sinkRegistry() {
   const metricsSink: RegisteredTelemetrySink = {
     signal: "metrics",
     ownerPluginId: "metricstream",
+    streamResourceType: "test.stream",
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async () => ({ accepted: 0, rejected: 0 }),

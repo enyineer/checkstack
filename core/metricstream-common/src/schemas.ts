@@ -3,6 +3,8 @@ import {
   MAX_EXEMPLARS_PER_POINT,
   MetricExemplarSchema,
 } from "@checkstack/telemetry-common";
+import { MAX_RESOURCE_ID_CHARS } from "@checkstack/telemetry-common";
+import { MetricStreamIdSchema } from "./ids";
 
 // =============================================================================
 // LIMITS
@@ -120,7 +122,7 @@ export const CreateMetricStreamSchema = z.object({
     .min(1)
     .optional()
     .describe(
-      "Catalog environment of the stream. Omit for a stream shown in every environment. Use the id of a catalog environment.",
+      "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. Omit for a stream shown in all environments.",
     ),
   config: MetricStreamConfigInputSchema.optional(),
 });
@@ -135,7 +137,7 @@ export const UpdateMetricStreamSchema = z.object({
     .nullable()
     .optional()
     .describe(
-      "Catalog environment of the stream; null clears it (shown in every environment). Omit to keep it.",
+      "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. null clears it (the stream is then shown in all environments). Omit to keep the current value.",
     ),
   config: MetricStreamConfigInputSchema.optional(),
 });
@@ -159,9 +161,8 @@ export type UpdateMetricStream = z.infer<typeof UpdateMetricStreamSchema>;
 // target is now a telemetry_sources instance owned by the telemetry platform)
 // =============================================================================
 
-/** Lower/upper bounds on a scrape target's poll interval. */
+/** Lower bound on a scrape target's poll interval. */
 export const MIN_SCRAPE_INTERVAL_SECONDS = 5;
-export const MAX_SCRAPE_INTERVAL_SECONDS = 86_400;
 /** Default per-scrape HTTP timeout. */
 export const DEFAULT_SCRAPE_TIMEOUT_MS = 10_000;
 
@@ -271,7 +272,7 @@ export type LabelFilter = z.infer<typeof LabelFilterSchema>;
 // =============================================================================
 
 export const ListMetricNamesSchema = z.object({
-  streamId: z.string(),
+  streamId: MetricStreamIdSchema,
   /** Case-insensitive substring filter on the metric name. */
   query: z.string().max(MAX_METRIC_NAME_CHARS).optional(),
   limit: z.number().int().min(1).max(500).default(200),
@@ -284,7 +285,7 @@ export const ListMetricNamesResultSchema = z.object({
 export type ListMetricNamesResult = z.infer<typeof ListMetricNamesResultSchema>;
 
 export const ListLabelKeysSchema = z.object({
-  streamId: z.string(),
+  streamId: MetricStreamIdSchema,
   metricName: z.string().min(1).max(MAX_METRIC_NAME_CHARS),
   limit: z.number().int().min(1).max(500).default(200),
 });
@@ -296,7 +297,7 @@ export const ListLabelKeysResultSchema = z.object({
 export type ListLabelKeysResult = z.infer<typeof ListLabelKeysResultSchema>;
 
 export const ListLabelValuesSchema = z.object({
-  streamId: z.string(),
+  streamId: MetricStreamIdSchema,
   metricName: z.string().min(1).max(MAX_METRIC_NAME_CHARS),
   key: z.string().min(1).max(MAX_LABEL_CHARS),
   /** Case-insensitive substring filter on the label value. */
@@ -312,7 +313,7 @@ export type ListLabelValuesResult = z.infer<typeof ListLabelValuesResultSchema>;
 
 /** Compact metric-series summary for the metrics browser (bounded list). */
 export const ListMetricSeriesSchema = z.object({
-  streamId: z.string(),
+  streamId: MetricStreamIdSchema,
   metricName: z.string().min(1).max(MAX_METRIC_NAME_CHARS),
   limit: z.number().int().min(1).max(200).default(50),
 });
@@ -360,7 +361,7 @@ export const MetricBucketPointSchema = z.object({
 export type MetricBucketPoint = z.infer<typeof MetricBucketPointSchema>;
 
 export const GetMetricBucketsSchema = z.object({
-  streamId: z.string(),
+  streamId: MetricStreamIdSchema,
   metricName: z.string().min(1).max(MAX_METRIC_NAME_CHARS),
   labelFilters: z.array(LabelFilterSchema).max(MAX_LABEL_FILTERS).optional(),
   from: z.coerce.date(),
@@ -437,12 +438,12 @@ export type RecordImportantEventInput = z.infer<
  */
 export const ImportantEventCursorSchema = z.object({
   ts: z.coerce.date(),
-  id: z.string(),
+  id: z.string().min(1).max(MAX_RESOURCE_ID_CHARS),
 });
 export type ImportantEventCursor = z.infer<typeof ImportantEventCursorSchema>;
 
 export const ListImportantEventsSchema = z.object({
-  streamId: z.string(),
+  streamId: MetricStreamIdSchema,
   cursor: ImportantEventCursorSchema.optional(),
   limit: z.number().int().min(1).max(200).default(50),
 });

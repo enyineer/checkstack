@@ -7,6 +7,7 @@ import {
   TraceStatusFilterSchema,
   TraceSummarySchema,
 } from "./schemas";
+import { TraceStreamIdSchema, TraceIdSchema, ServiceNameSchema, SpanNameSchema } from "./ids";
 
 /**
  * Inputs and outputs of the multi-stream reads behind the Signals explorer's
@@ -17,8 +18,8 @@ import {
 /** Keyset cursor across streams: `(startTs, traceId, streamId)` descending. */
 export const MultiStreamTraceCursorSchema = z.object({
   startTs: z.coerce.date(),
-  traceId: z.string(),
-  streamId: z.string(),
+  traceId: TraceIdSchema,
+  streamId: TraceStreamIdSchema,
 });
 export type MultiStreamTraceCursor = z.infer<
   typeof MultiStreamTraceCursorSchema
@@ -27,11 +28,11 @@ export type MultiStreamTraceCursor = z.infer<
 export const SearchTracesAcrossStreamsSchema = StreamScopeInputSchema.extend({
   from: z.coerce.date(),
   to: z.coerce.date(),
-  serviceName: z.string().optional(),
-  spanName: z.string().optional(),
+  serviceName: ServiceNameSchema.optional(),
+  spanName: SpanNameSchema.optional(),
   status: TraceStatusFilterSchema.optional(),
   minDurationMs: z.number().min(0).optional(),
-  traceId: z.string().optional(),
+  traceId: TraceIdSchema.optional(),
   cursor: MultiStreamTraceCursorSchema.optional(),
   limit: z.number().int().min(1).max(100).default(50),
 });

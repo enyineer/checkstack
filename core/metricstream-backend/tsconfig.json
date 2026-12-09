@@ -53,6 +53,9 @@
       "path": "../metricstream-common"
     },
     {
+      "path": "../otlp-wire"
+    },
+    {
       "path": "../queue-api"
     },
     {
