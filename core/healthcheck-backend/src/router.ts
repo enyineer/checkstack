@@ -54,6 +54,7 @@ import {
 } from "./status-run-access";
 import { runCollectorScriptTest } from "./collector-script-test";
 import { healthCheckHooks } from "./hooks";
+import { ingestSatelliteResult } from "./satellite-ingest";
 import * as schema from "./schema";
 import { toJsonSchemaWithChartMeta } from "./schema-utils";
 import { extractErrorMessage, type InferClient } from "@checkstack/common";
@@ -1184,56 +1185,13 @@ export const createHealthCheckRouter = (opts: {
 
     ingestSatelliteResult: os.ingestSatelliteResult.handler(
       async ({ input }) => {
-        // Process the satellite's raw result (evaluate assertions, strip
-        // ephemeral fields, resolve the check name) WITHOUT persisting...
-        const { status, resultRecord, configName } =
-          await service.processSatelliteResult({
-            configId: input.configId,
-            status: input.status,
-            result: input.result,
-          });
-
-        if (reactToSatelliteRun) {
-          // ...then persist + REACT through the SAME core post-run path a local
-          // run uses (reactive entity, cache reconcile, signals, automation
-          // hooks, transition, notification). Previously ingest only inserted
-          // the row, so a satellite-detected outage fired no notifications or
-          // automations - routing it here is what keeps the two from drifting.
-          const system = await catalogClient
-            .getSystem({ systemId: input.systemId })
-            .catch(() => null);
-          await reactToSatelliteRun({
-            systemId: input.systemId,
-            systemName: system?.name ?? input.systemId,
-            configId: input.configId,
-            configName,
-            environmentId: input.environmentId ?? null,
-            // The env NAME is intentionally omitted (no extra catalog
-            // round-trip): the notifier falls back to the system name.
-            status,
-            latencyMs: input.latencyMs,
-            result: resultRecord,
-            sourceId: input.sourceId,
-            sourceLabel: input.sourceLabel,
-            runTimestamp: new Date(input.executedAt),
-          });
-        } else {
-          // No reactor wired (older host / test harness): fall back to a bare
-          // persist + cache refresh so the run is still recorded. The real host
-          // always wires the reactor above.
-          await service.insertSatelliteRun({
-            configId: input.configId,
-            systemId: input.systemId,
-            environmentId: input.environmentId ?? null,
-            status,
-            latencyMs: input.latencyMs,
-            result: resultRecord,
-            sourceId: input.sourceId,
-            sourceLabel: input.sourceLabel,
-            executedAt: input.executedAt,
-          });
-          await cache.invalidateSystem(input.systemId);
-        }
+        await ingestSatelliteResult({
+          input,
+          service,
+          cache,
+          catalogClient,
+          reactToSatelliteRun,
+        });
       },
     ),
 

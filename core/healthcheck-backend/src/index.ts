@@ -10,7 +10,9 @@ import {
   setupHealthCheckWorker,
   recomputeSystemRollupHealth,
   persistRunAndReact,
+  type HealthRunReaction,
 } from "./queue-executor";
+import { healthCheckHooks } from "./hooks";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import { setupRetentionJob } from "./retention-job";
@@ -99,7 +101,12 @@ import {
   systemHubExtensionPoint,
 } from "@checkstack/catalog-backend";
 import { createHealthcheckHubContributor } from "./system-hub/contributor";
-import { satelliteHooks } from "@checkstack/satellite-backend";
+import {
+  satelliteHooks,
+  satelliteCheckBridgeExtensionPoint,
+  type SatelliteCheckBridge,
+} from "@checkstack/satellite-backend";
+import { createSatelliteCheckBridge } from "./satellite-bridge";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
@@ -211,6 +218,33 @@ export default createBackendPlugin({
       reason: "raw-sample",
       note: "High-frequency individual check executions. The per-system aggregate is the `health` entity; raw runs stay a numeric_state wake source only.",
     });
+
+    // ─── Satellite check bridge ────────────────────────────────────────
+    // satellite-backend OWNS the bridge contract (assignments out, results in,
+    // config secrets on request); healthcheck supplies it so the satellite
+    // platform never imports this domain plugin. The implementation needs
+    // init-time services, so it is bound lazily: a satellite can only be
+    // connected after init, by which point `satelliteBridge` is set.
+    const satelliteCheckBridge = env.getExtensionPoint(
+      satelliteCheckBridgeExtensionPoint,
+    );
+    let satelliteBridge: SatelliteCheckBridge | undefined;
+    const requireSatelliteBridge = (): SatelliteCheckBridge => {
+      if (!satelliteBridge) {
+        throw new Error("Satellite check bridge used before init");
+      }
+      return satelliteBridge;
+    };
+    satelliteCheckBridge.registerCheckBridge(
+      {
+        getAssignmentsForSatellite: (input) =>
+          requireSatelliteBridge().getAssignmentsForSatellite(input),
+        ingestResult: (input) => requireSatelliteBridge().ingestResult(input),
+        resolveConfigSecrets: (input) =>
+          requireSatelliteBridge().resolveConfigSecrets(input),
+      },
+      pluginMetadata,
+    );
 
     // ─── GitOps Entity Kind Registration ───────────────────────────────
     // Mutable refs — populated during init(), consumed by reconcile closures.
@@ -545,6 +579,29 @@ export default createBackendPlugin({
         // on the `system_health_changed` trigger — healthcheck emits only the
         // raw aggregated-health change (via the reactive `health` entity).
 
+        // Bind the service deps ONCE so an ingested satellite result drives
+        // the exact same post-run path (`persistRunAndReact`) as a local run:
+        // reactive entity write, cache reconcile, signals, automation hooks,
+        // transition, and notification. The caller only supplies the per-run
+        // fields, so the two callers cannot drift.
+        const reactToSatelliteRun = (run: HealthRunReaction) =>
+          persistRunAndReact({
+            db: database,
+            service,
+            cache,
+            signalService,
+            notificationClient,
+            catalogClient,
+            maintenanceClient,
+            incidentClient,
+            getHealthEntity: () => healthEntity,
+            getEmitHook: () => storedEmitHook,
+            collectorRegistry,
+            advisoryLock,
+            logger,
+            ...run,
+          });
+
         const healthCheckRouter = createHealthCheckRouter({
           database: database as SafeDatabase<typeof schema>,
           heartbeatReader,
@@ -600,30 +657,28 @@ export default createBackendPlugin({
               logger,
             });
           },
-          // Bind the service deps ONCE so an ingested satellite result drives
-          // the exact same post-run path (`persistRunAndReact`) as a local run:
-          // reactive entity write, cache reconcile, signals, automation hooks,
-          // transition, and notification. The router only supplies the per-run
-          // fields, so the two callers cannot drift.
-          reactToSatelliteRun: (run) =>
-            persistRunAndReact({
-              db: database,
-              service,
-              cache,
-              signalService,
-              notificationClient,
-              catalogClient,
-              maintenanceClient,
-              incidentClient,
-              getHealthEntity: () => healthEntity,
-              getEmitHook: () => storedEmitHook,
-              collectorRegistry,
-              advisoryLock,
-              logger,
-              ...run,
-            }),
+          reactToSatelliteRun,
         });
         rpc.registerRouter(healthCheckRouter, healthCheckContract);
+
+        // Contribute the satellite check bridge (same service wiring as the
+        // router so config secrets and the post-run path behave identically).
+        satelliteBridge = createSatelliteCheckBridge({
+          service: new HealthCheckService(
+            database as SafeDatabase<typeof schema>,
+            healthCheckRegistry,
+            collectorRegistry,
+            config,
+            catalogClient,
+            configSecrets,
+          ),
+          cache,
+          catalogClient,
+          reactToSatelliteRun,
+          registry: healthCheckRegistry,
+          collectorRegistry,
+          secretDeps: { internalSecrets, secretResolver },
+        });
 
         // Register command palette commands
         registerSearchProvider({
@@ -787,6 +842,11 @@ export default createBackendPlugin({
             await healthCheckCache?.invalidateSystem(systemId);
           },
           delivery: { mode: "work-queue", workerGroup: "system-cleanup" },
+        });
+
+        // Push fresh assignments to connected satellites whenever they change.
+        onHook(healthCheckHooks.assignmentChanged, async () => {
+          await satelliteCheckBridge.notifyAssignmentsChanged();
         });
 
         // Subscribe to satellite deletion to scrub satellite IDs from associations

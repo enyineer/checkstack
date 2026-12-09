@@ -32,9 +32,6 @@
       "path": "../gitops-common"
     },
     {
-      "path": "../healthcheck-common"
-    },
-    {
       "path": "../notification-common"
     },
     {

@@ -12,16 +12,17 @@ import {
 } from "@checkstack/satellite-common";
 import { resolveRoute } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
-import { healthCheckHooks } from "@checkstack/healthcheck-backend";
 import { ScriptPackagesApi } from "@checkstack/script-packages-common";
 import {
   scriptPackagesChangedHook,
   sandboxPolicyChangedHook,
 } from "@checkstack/script-packages-backend";
-import { secretResolverRef, internalSecretsRef } from "@checkstack/secrets-backend";
+import { secretResolverRef } from "@checkstack/secrets-backend";
 import { resolveSatelliteRunSecrets } from "./run-secret-resolver";
-import { resolveSatelliteConfigSecrets } from "./config-secret-resolver";
+import {
+  SatelliteCheckBridgeRegistryImpl,
+  satelliteCheckBridgeExtensionPoint,
+} from "./check-bridge";
 import { SatelliteService } from "./service";
 import { createSatelliteRouter } from "./router";
 import { createSatelliteLivenessCache } from "./liveness-cache";
@@ -84,6 +85,14 @@ export default createBackendPlugin({
       notifyCapabilityConfigChanged: (input) =>
         capabilityRegistry.notifyCapabilityConfigChanged(input),
     });
+
+    // ─── Satellite check bridge (dependency inversion) ───────────────────
+    // satellite-backend OWNS the health-check bridge contract (assignments out,
+    // results in, config secrets on request); the plugin that owns health
+    // checks CONTRIBUTES the implementation. Satellite never imports it. See
+    // check-bridge.ts.
+    const checkBridge = new SatelliteCheckBridgeRegistryImpl();
+    env.registerExtensionPoint(satelliteCheckBridgeExtensionPoint, checkBridge);
 
     // ─── Automation Platform: reactive connection entity ─────────────
     // Satellite connection state is the `satellite-connection` entity
@@ -151,9 +160,6 @@ export default createBackendPlugin({
         cacheManager: coreServices.cacheManager,
         wsRegistry: coreServices.wsRegistry,
         secretResolver: secretResolverRef,
-        internalSecrets: internalSecretsRef,
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
       },
       init: async ({ logger, database, rpc, signalService, cacheManager }) => {
         logger.debug("🛰️ Initializing Satellite Backend...");
@@ -213,9 +219,6 @@ export default createBackendPlugin({
         wsRegistry,
         rpcClient,
         secretResolver,
-        internalSecrets,
-        healthCheckRegistry,
-        collectorRegistry,
         onHook,
         emitHook,
       }) => {
@@ -223,15 +226,11 @@ export default createBackendPlugin({
           database as SafeDatabase<typeof schema>,
         );
 
-        // Wire ConfigRelay via RPC loopback to healthcheck-backend
-        const configRelay = new ConfigRelay(async () => {
-          const hcClient = rpcClient.forPlugin(HealthCheckApi);
-          return {
-            getAssignmentsForSatellite: async (satelliteId: string) => {
-              return hcClient.getAssignmentsForSatellite({ satelliteId });
-            },
-          };
-        });
+        // Wire ConfigRelay to the contributed health-check bridge
+        const configRelay = new ConfigRelay(async () => ({
+          getAssignmentsForSatellite: async (satelliteId: string) =>
+            checkBridge.getAssignmentsForSatellite({ satelliteId }),
+        }));
 
         // Wire result handler — ingests satellite results into healthcheck-backend
         // Declared before the WS handler because its `mirror` closure notifies
@@ -245,19 +244,10 @@ export default createBackendPlugin({
           configRelay,
           {
             handleResult: async ({ satelliteId, sourceLabel, result }) => {
-              const hcClient = rpcClient.forPlugin(HealthCheckApi);
-              await hcClient.ingestSatelliteResult({
-                configId: result.configId,
-                systemId: result.systemId,
-                status: result.status,
-                latencyMs: result.latencyMs,
-                result: result.result,
-                executedAt: result.executedAt,
-                sourceId: satelliteId,
+              await checkBridge.ingestResult({
+                satelliteId,
                 sourceLabel,
-                // The environment this satellite ran for. Absent from an older
-                // satellite, which stores the run env-less exactly as before.
-                environmentId: result.environmentId ?? null,
+                result,
               });
               logger.debug(
                 `Ingested result from satellite ${satelliteId} (${sourceLabel}): ` +
@@ -372,15 +362,7 @@ export default createBackendPlugin({
             // JIT config-secret delivery: resolve the `x-secret` fields of the
             // satellite's own assignment (markers / references) to values.
             resolveConfigSecrets: async ({ satelliteId, configId }) =>
-              resolveSatelliteConfigSecrets({
-                satelliteId,
-                configId,
-                getAssignmentsForSatellite: (id) =>
-                  configRelay.getAssignmentsForSatellite(id),
-                registry: healthCheckRegistry,
-                collectorRegistry,
-                deps: { internalSecrets, secretResolver },
-              }),
+              checkBridge.resolveConfigSecrets({ satelliteId, configId }),
           },
           {
             // Global sandbox-policy relay: carry the resolved cluster-wide
@@ -513,12 +495,11 @@ export default createBackendPlugin({
           `✅ Satellite heartbeat monitor scheduled (every ${intervalSeconds}s).`,
         );
 
-        // Subscribe to assignment changes to push config to connected satellites
-        onHook(
-          healthCheckHooks.assignmentChanged,
-          async () => {
-            await wsHandler.pushConfigUpdateToAll();
-          },
+        // Push config to connected satellites on assignment changes
+        // (the health-check plugin calls `notifyAssignmentsChanged` when its
+        // assignments change; satellite does not know where they come from).
+        checkBridge.bindAssignmentPusher(() =>
+          wsHandler.pushConfigUpdateToAll(),
         );
 
         // Fan the script-packages.changed broadcast out to THIS instance's
@@ -578,3 +559,13 @@ export {
   type SatelliteCapabilityHandler,
   type SatelliteCapabilityRegistry,
 } from "./capability-registry";
+
+// Satellite check bridge: the plugin that owns health checks imports these to
+// contribute assignments / result ingest / config-secret resolution, so the
+// satellite platform never imports a health-check package.
+export {
+  satelliteCheckBridgeExtensionPoint,
+  type SatelliteCheckBridge,
+  type SatelliteCheckBridgeRegistry,
+  type SatelliteConfigSecrets,
+} from "./check-bridge";
