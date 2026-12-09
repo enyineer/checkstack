@@ -58,7 +58,6 @@ describe("porcelain tokens -> themes.css", () => {
       "warning",
       "info",
       "surface",
-      "surface-2",
       "surface-inset",
       "status-ok",
       "status-warn",

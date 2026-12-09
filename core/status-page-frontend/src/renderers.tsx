@@ -211,7 +211,7 @@ const Section: React.FC<{
 }> = ({ label, action, children }) => (
   <section className="overflow-hidden rounded-[var(--d-card-r)] border border-border bg-surface">
     {(label || action) && (
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-2 px-5 py-3">
+      <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-5 py-3">
         <h3 className="text-sm font-semibold text-muted-foreground">
           {label}
         </h3>

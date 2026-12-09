@@ -2,22 +2,16 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import { {{pluginNamePascal}}Api } from "{{scoped pluginBaseName}}-common";
 import type { {{pluginNamePascal}}Item } from "../api";
 import { Button, Card, PageLayout } from "@checkstack/ui";
-import { useNavigate } from "react-router-dom";
-import { Boxes } from "lucide-react";
 
 export const {{pluginNamePascal}}ListPage = () => {
   const client = usePluginClient({{pluginNamePascal}}Api);
-  const navigate = useNavigate();
 
   // Query for items - automatic loading and error states
-  const { data: items = [], isLoading, error, refetch } = client.getItems.useQuery({});
+  const { data: items = [], isLoading, error } = client.listItems.useQuery({});
 
-  // Delete mutation with refetch on success
-  const deleteMutation = client.deleteItem.useMutation({
-    onSuccess: () => {
-      void refetch();
-    },
-  });
+  // Mutations invalidate this plugin's queries on success, so the list
+  // refreshes without a manual refetch.
+  const deleteMutation = client.deleteItem.useMutation();
 
   const handleDelete = (id: string) => {
     deleteMutation.mutate({ id });
@@ -25,7 +19,7 @@ export const {{pluginNamePascal}}ListPage = () => {
 
   if (error) {
     return (
-      <PageLayout title="{{pluginNamePascal}}" icon={Boxes}>
+      <PageLayout title="{{pluginNamePascal}}">
         <div className="text-destructive">Error: {error.message}</div>
       </PageLayout>
     );
@@ -34,13 +28,7 @@ export const {{pluginNamePascal}}ListPage = () => {
   return (
     <PageLayout
       title="{{pluginNamePascal}}"
-      icon={Boxes}
       loading={isLoading}
-      actions={
-        <Button onClick={() => navigate("/{{pluginBaseName}}/new")}>
-          Create Item
-        </Button>
-      }
     >
       <div className="grid gap-4">
         {items.map((item: {{pluginNamePascal}}Item) => (
@@ -53,13 +41,6 @@ export const {{pluginNamePascal}}ListPage = () => {
                 )}
               </div>
               <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => navigate(`/{{pluginBaseName}}/${item.id}`)}
-                >
-                  View
-                </Button>
                 <Button
                   variant="destructive"
                   size="sm"
@@ -75,7 +56,7 @@ export const {{pluginNamePascal}}ListPage = () => {
 
         {items.length === 0 && (
           <Card className="p-8 text-center text-muted-foreground">
-            No items yet. Create your first item to get started.
+            No items yet. Call createItem to add the first one.
           </Card>
         )}
       </div>

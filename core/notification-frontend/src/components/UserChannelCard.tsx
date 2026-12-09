@@ -327,7 +327,7 @@ export function UserChannelCard({
         <div className="border-t p-4 bg-surface-inset space-y-4">
           {/* User instructions block */}
           {channel.userInstructions && (
-            <div className="p-4 bg-surface-2 rounded-lg border border-border/50">
+            <div className="p-4 bg-surface rounded-lg border border-border/50">
               <MarkdownBlock size="sm">
                 {channel.userInstructions}
               </MarkdownBlock>

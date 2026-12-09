@@ -149,7 +149,7 @@ function printNextSteps({
   console.log("  2. Start Postgres (see README.md)");
   console.log("  3. bun install");
   console.log("  4. bun run dev");
-  console.log(`  5. POST http://localhost:3000/api/${baseName}/getItems\n`);
+  console.log(`  5. POST http://localhost:3000/api/${baseName}/listItems\n`);
 }
 
 function printHelp(): void {

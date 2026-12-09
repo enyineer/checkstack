@@ -400,7 +400,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
             throw new Error(`dev server exited early (${devChild.exitCode}):\n${bootLog}`);
           }
           try {
-            const res = await fetch(`http://localhost:${BACKEND_PORT}/api/${PLUGIN_ID}/getItems`, {
+            const res = await fetch(`http://localhost:${BACKEND_PORT}/api/${PLUGIN_ID}/listItems`, {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ json: {} }),
@@ -412,7 +412,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
           }
         },
       });
-      expect(body, `no 200 from /api/${PLUGIN_ID}/getItems.\nboot log:\n${bootLog}`).toBeDefined();
+      expect(body, `no 200 from /api/${PLUGIN_ID}/listItems.\nboot log:\n${bootLog}`).toBeDefined();
       // oRPC wraps the array output in a { json: [...] } envelope.
       const payload =
         body && typeof body === "object" && "json" in body

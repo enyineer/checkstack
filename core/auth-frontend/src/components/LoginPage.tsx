@@ -341,7 +341,7 @@ export const LoginPage = () => {
                       <span className="w-full border-t border-border/60" />
                     </div>
                     <div className="relative flex justify-center text-xs">
-                      <span className="bg-surface-2 px-2 text-muted-foreground">
+                      <span className="bg-surface px-2 text-muted-foreground">
                         Or continue with
                       </span>
                     </div>

@@ -140,15 +140,6 @@ export interface ChartMetaAnomalyCategorical extends BaseHealthResultMeta {
 }
 
 /**
- * Union of the two anomaly-enabled variants. Kept for back-compat with
- * existing callers — new code should narrow against the discriminated
- * union directly via `x-anomaly-direction`.
- */
-export type ChartMetaAnomalyEnabled =
-  | ChartMetaAnomalyNumeric
-  | ChartMetaAnomalyCategorical;
-
-/**
  * Metadata for a field that exposes a chart but explicitly disables anomaly detection.
  */
 export interface ChartMetaAnomalyDisabled extends BaseHealthResultMeta {

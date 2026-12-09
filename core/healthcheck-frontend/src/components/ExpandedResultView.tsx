@@ -103,7 +103,7 @@ export function ExpandedResultView({ result }: ExpandedResultViewProps) {
       </div>
 
       {phases.length > 0 && (
-        <div className="rounded-[var(--d-card-r)] border bg-[hsl(var(--surface-2))] p-3 space-y-2">
+        <div className="rounded-[var(--d-card-r)] border bg-[hsl(var(--surface))] p-3 space-y-2">
           <p className="text-xs font-medium text-muted-foreground">
             Timing breakdown
           </p>

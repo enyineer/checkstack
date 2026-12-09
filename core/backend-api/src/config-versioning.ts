@@ -35,10 +35,10 @@ export interface VersionedPluginRecord<T = unknown> extends VersionedRecord<T> {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 /**
- * The canonical `Migration` definition now lives in `@checkstack/common` so
+ * The canonical `Migration` definition lives in `@checkstack/common` so
  * that low-level packages (`@checkstack/cache-api`, `@checkstack/queue-api`)
  * can reference it without depending on `backend-api` and creating a
- * publish-time dependency cycle. Re-exported here for backward compatibility.
+ * publish-time dependency cycle. Backend code imports it from here.
  */
 export type { Migration } from "@checkstack/common";
 

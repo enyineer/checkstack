@@ -125,7 +125,8 @@ const result = healthResultSchema({
 
 ```typescript
 type HealthResultMeta =
-  | ChartMetaAnomalyEnabled    // x-chart-type + x-anomaly-enabled: true (+ direction)
+  | ChartMetaAnomalyNumeric     // x-chart-type + x-anomaly-enabled: true + numeric direction
+  | ChartMetaAnomalyCategorical // x-chart-type + x-anomaly-enabled: true + categorical direction
   | ChartMetaAnomalyDisabled   // x-chart-type + x-anomaly-enabled: false
   | NonChartMeta;              // No x-chart-type — anomaly detection N/A
 ```

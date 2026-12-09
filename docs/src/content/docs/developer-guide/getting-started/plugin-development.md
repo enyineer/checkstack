@@ -154,14 +154,14 @@ bun run dev
 # frontend: http://localhost:5173
 ```
 
-The backend serves the example `getItems` / `createItem` / ... procedures
+The backend serves the example `listItems` / `createItem` / ... procedures
 immediately - a `drizzle/0000_init` migration runs automatically on boot to
 create the `items` table. No Redis, no queue, no extra config.
 
 Test the API with curl (auth is synthetic in dev mode):
 
 ```bash
-curl -X POST http://localhost:3000/api/widget/getItems \
+curl -X POST http://localhost:3000/api/widget/listItems \
   -H 'content-type: application/json' \
   -d '{"json": {}}'
 # → {"json": []}

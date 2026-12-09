@@ -183,8 +183,6 @@ function buildIntegrationTypes(payloadType: string): string {
 interface IntegrationScriptResult {
   /** External ID for tracking (e.g. ticket number, message ID). */
   id?: string;
-  /** Same as \`id\` — accepted for backwards compatibility. */
-  externalId?: string;
 }
 
 /**

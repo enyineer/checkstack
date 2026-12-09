@@ -461,24 +461,6 @@ describe("integration-script.run_script", () => {
     expect(result.externalId).toBe("17");
   });
 
-  it("accepts externalId as an alternative to id", async () => {
-    const runner = makeEsmRunner({
-      result: { externalId: "alt-1" },
-      stdout: "",
-      stderr: "",
-      timedOut: false,
-    });
-    const action = createScriptRunAction({ runner });
-    const result = await action.execute({
-      ...ctxBase,
-      consumedArtifacts: {},
-      config: scriptBaseConfig,
-    });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
-    expect(result.externalId).toBe("alt-1");
-  });
-
   it("omits externalId when the script does not return one", async () => {
     const runner = makeEsmRunner({
       result: { foo: "bar" },

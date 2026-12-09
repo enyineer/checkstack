@@ -646,7 +646,7 @@ export function ApiDocsPage() {
   return (
     <SchemasContext.Provider value={spec.components?.schemas ?? {}}>
       <SettingsPageLayout title="Developer tools" loading={loading}>
-        <div className="flex flex-wrap items-center gap-2 rounded-[var(--d-card-r)] border border-border/70 bg-surface-2/60 p-3">
+        <div className="flex flex-wrap items-center gap-2 rounded-[var(--d-card-r)] border border-border/70 bg-surface/60 p-3">
           <Badge variant="secondary">v{spec.info.version}</Badge>
           <span className="ml-1 text-sm text-muted-foreground">
             Filter by access:

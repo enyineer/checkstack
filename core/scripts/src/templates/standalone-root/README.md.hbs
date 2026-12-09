@@ -44,7 +44,7 @@ Once it is up, the plugin's CRUD API is served under `/api/{{pluginBaseName}}/*`
 For example, list the example `items`:
 
 ```bash
-curl -X POST http://localhost:3000/api/{{pluginBaseName}}/getItems \
+curl -X POST http://localhost:3000/api/{{pluginBaseName}}/listItems \
   -H 'content-type: application/json' \
   -d '{}'
 ```
@@ -54,7 +54,7 @@ curl -X POST http://localhost:3000/api/{{pluginBaseName}}/getItems \
 - `packages/{{pluginBaseName}}-common` - the oRPC contract, Zod schemas, and
   access rules shared by backend and frontend.
 - `packages/{{pluginBaseName}}-backend` - a single `items` table (Drizzle)
-  plus CRUD procedures (`getItems`, `getItem`, `createItem`, `updateItem`,
+  plus CRUD procedures (`listItems`, `getItem`, `createItem`, `updateItem`,
   `deleteItem`).
 - `packages/{{pluginBaseName}}-frontend` - one list page wired to the typed
   client.
