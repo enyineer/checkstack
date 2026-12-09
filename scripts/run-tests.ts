@@ -46,7 +46,7 @@
  * neither mock modules nor mutate globals, so they are safe there. The ink
  * check therefore takes precedence over the isolation heuristics below.
  *
- * Requires Bun >= 1.3.13. CI uses `bun-version: latest`.
+ * Requires Bun >= 1.3.13. CI uses the version pinned in `packageManager`.
  *
  * Excludes: core/e2e (Playwright specs) and *.it.test.ts (the CHECKSTACK_IT
  * integration lane). Extra args pass through to `bun test`

@@ -2,7 +2,7 @@
   "name": "checkstack-monorepo",
   "license": "Elastic-2.0",
   "private": true,
-  "packageManager": "bun@1.4.0",
+  "packageManager": "bun@1.4.4",
   "workspaces": [
     "core/*",
     "plugins/*",

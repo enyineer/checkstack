@@ -1,0 +1,104 @@
+---
+title: "CI workflows"
+description: "What each GitHub Actions workflow does, how the PR Checks report works, and how every action and image is pinned to a hash."
+---
+
+Checkstack's CI lives in `.github/workflows/` and shares three composite
+actions in `.github/actions/`. This page is the reference for what runs when,
+which job to read when a PR fails, and the pinning rules every workflow change
+must follow.
+
+## Workflows
+
+| Workflow | Trigger | What it does |
+|----------|---------|--------------|
+| `pr-checks.yml` | Pull request into `main` | Every gate a PR must pass, aggregated into one `Report` check |
+| `release.yml` | Push to `main` | Opens the Version Packages PR or publishes to npm, then builds and tags the Docker images and the GitHub release |
+| `deploy-docs.yml` | Push to `main` touching `docs/` or `core/ui/` | Builds the docs and Storybook, then deploys them to GitHub Pages |
+| `security-maintenance.yml` | Daily, 06:00 UTC | Scans the published image and the dependency graph, prunes redundant overrides, opens remediation PRs (see [Security maintenance](/checkstack/developer-guide/tooling/security-maintenance/)) |
+| `renovate-changeset.yml` | Renovate lock-file-maintenance PR | Writes the changeset that makes a lockfile refresh release |
+| `issue-labeler.yml` | Issue opened | Adds the `criticality-*` label chosen in the bug form |
+
+## PR Checks
+
+`pr-checks.yml` runs these jobs:
+
+- `security_deps` scans `bun.lock` (devDependencies included) before anything
+  runs `bun install`. Every installing job `needs:` it, so dependency code with
+  a fixable CVE never runs in a job that holds a token.
+- `security` scans the OS packages of the production image, in parallel.
+- `workflows` lints `.github/` with actionlint and zizmor.
+- `checks` runs the repository guards: generated files are current
+  (`generate:*:check`), IA placement, RLAC gating, dependency direction, AI
+  exposure, API stability, Storybook coverage and docs paths. Every guard runs
+  even when an earlier one fails.
+- `typecheck`, `lint`, `deps`, `test`, `storybook`, `integration` and the
+  sharded `e2e` suite. `test` runs `bun run test`, the same harness as a local
+  run.
+- `changesets` comments when a public package changed without a changeset. It
+  is informational and not part of the gate.
+- `report` turns every job result into one table, writes it to the job summary
+  and replaces its previous PR comment with a new one. The comment includes the
+  tail of each failed job's output and how to reproduce it locally. After the
+  fourth consecutive failed run it adds an escalation note.
+
+> [!TIP]
+> Make `Report` the required status check on `main`. It fails whenever any
+> gating job fails or is cancelled, including jobs that were skipped because the
+> dependency gate failed.
+
+Each job writes its output to `/tmp/<job>-output.txt` with `cmd 2>&1 | tee`.
+The workflows set `defaults.run.shell: bash`, which runs with `pipefail`, so the
+step fails when the command fails and the output is still uploaded for the
+report.
+
+## Shared composite actions
+
+- `bun-install` sets up the Bun version from `packageManager` in the root
+  `package.json` and runs a frozen install with the package store cached.
+  Pass `cache: "false"` in a job that publishes or pushes, so a cache entry
+  written by a PR run never reaches a privileged job.
+- `lfs-cache` restores the Git LFS store and pulls only missing objects.
+- `trivy-scan` runs a Trivy scan, normalizes the findings to
+  `[{ id, pkg, installed, fixed, sev }]`, annotates unfixed ones as warnings
+  and, with `fail-on-fixable`, fails on any finding that has an upgrade path.
+
+## Pinning and hardening rules
+
+Every workflow change must keep these properties. The `workflows` job
+enforces them with zizmor (config in `.github/zizmor.yml`).
+
+- Pin every action, first- or third-party, to a full commit SHA with the
+  release tag as a trailing comment:
+
+  ```yaml
+  - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+  ```
+
+- Pin container images by digest, and mark tool versions that no built-in
+  Renovate manager sees with a `# renovate:` comment on the line above:
+
+  ```yaml
+  # renovate: datasource=docker depName=rhysd/actionlint
+  ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+  ```
+
+- Set `permissions: {}` or `contents: read` at the workflow level and grant
+  each job only the scopes it uses.
+- Check out with `persist-credentials: false` unless a later step pushes or
+  pulls Git LFS with those credentials; mark the exception with
+  `# zizmor: ignore[artipacked]` and the reason.
+- Never put `${{ }}` expressions inside a `run:` script. Pass them through
+  `env:` and read the variable.
+
+Renovate keeps the pins current: GitHub Actions, workflow images and the
+`# renovate:` tools are updated in one grouped "CI dependencies" PR a week,
+after a 3-day cooldown so a hijacked release tag is not adopted right away.
+
+Run the same checks locally before pushing a workflow change:
+
+```bash
+brew install actionlint zizmor
+actionlint
+zizmor .github
+```

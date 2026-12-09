@@ -21,9 +21,11 @@ even when nobody opens a PR. The workflow has two jobs.
 The `maintain` job:
 
 1. Scans the **published image** (`ghcr.io/<owner>/checkstack:latest`) and the
-   **filesystem** with Trivy at `CRITICAL,HIGH,MEDIUM`. Both scans run with
-   `exit-code: 0` - the job never fails on a finding; it reports and opens
-   PRs/issues instead.
+   **whole dependency graph**, devDependencies included (the same graph the PR
+   gate scans), with Trivy at `CRITICAL,HIGH,MEDIUM`. The job never fails on a
+   finding; it reports and opens PRs/issues instead. Every scan goes through the
+   shared [`trivy-scan`](https://github.com/enyineer/checkstack/blob/main/.github/actions/trivy-scan/action.yml)
+   composite action, which the PR gates use too.
 2. Normalizes the two scans into one `vulns.json`
    (`[{ id, pkg, installed, fixed, sev }]`) and uploads it as an artifact for
    the `remediate` job.
@@ -176,7 +178,7 @@ point: a dev-dependency with a fixable CVE never executes in a job holding
 audit:security`.
 
 `security` scans the built image but is restricted to the **container layer**
-(`TRIVY_PKG_TYPES=os`): OS/apk packages (alpine, openssl, bubblewrap, ...) and
+(Trivy package type `os`): OS/apk packages (alpine, openssl, bubblewrap, ...) and
 the base image, which `bun.lock` does not describe. The npm graph is a strict
 superset already covered by `security_deps`, so scanning language packages here
 too would only double-report. Reproduce it with `bun run audit:image`. It runs
