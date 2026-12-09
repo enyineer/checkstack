@@ -7,13 +7,14 @@ A dashboard wall link shows one dashboard on an anonymous TV. Dashboard panels n
 
 ## Architecture
 
-Three extension points keep dependencies pointing from the specific plugin to the general one (see [dependencies](/checkstack/developer-guide/architecture/packages-vs-plugins/)):
+Extension points keep dependencies pointing from the specific plugin to the general one (see [dependencies](/checkstack/developer-guide/architecture/packages-vs-plugins/)):
 
 | Layer | Package | Owns |
 | --- | --- | --- |
 | Platform | `@checkstack/triage-backend` | `triageWallViewExtensionPoint`: a provider per wall-link view (`dashboard`). Triage owns the token, expiry, rate limits and the anonymous endpoint, and imports no domain plugin. |
-| Platform | `@checkstack/dashboards-backend` | `dashboardSnapshotExtensionPoint`: a reader per data source. Registers the `dashboard` view provider with triage. |
-| Domain | `healthcheck-backend`, `slo-backend`, `metricstream-backend` | One reader per data source, registered next to the data source spec. |
+| Platform | `@checkstack/dashboards-backend` | `dashboardSnapshotExtensionPoint`: a reader per data source. `dashboardWidgetSnapshotExtensionPoint`: a reader per widget. Registers the `dashboard` view provider with triage. |
+| Domain | `healthcheck-backend`, `slo-backend`, `metricstream-backend`, `logstream-backend`, `tracestream-backend` | One reader per data source, registered next to the data source spec. |
+| Domain | `maintenance-backend`, `announcement-backend` | One reader per widget they own (`maintenance.dashboard.upcoming`, `announcement.dashboard.cards`). |
 
 The frame mapping (query plus API response to a `DataFrame`) lives in the data source's `*-common` package, so a signed-in panel and a wall panel draw the same thing.
 
@@ -72,6 +73,76 @@ The read arguments:
 
 A data source without a reader renders as a "Not available on wall screens" tile. Nothing is exposed implicitly.
 
+## Summary readers: logs and traces
+
+A wall screen is anonymous, so a stream reader returns **summary data only**: counts, severity mix, rates, error ratios, ranked names with counts and time-bucketed series. It never returns a raw log line, an attribute, a span attribute, a trace id or the text of a log pattern. The reader may set `summary` on its `ok` result; the wall prints it under the tile as a visible label.
+
+```ts
+const summary = buildLogsWallSummary({ query, severityPoints, patternPoints });
+return {
+  status: "ok",
+  frames: summary.frames,
+  ...(summary.summary ? { summary: summary.summary } : {}),
+};
+```
+
+| Data source and mode | Wall form | Read |
+| --- | --- | --- |
+| `logstream.logs` `volume` | Severity volume series (as signed in). | `getSeverityBuckets` |
+| `logstream.logs` `events` (a table of lines) | Severity volume series, labelled as a summary. The text filter cannot narrow a count and is not applied. | `getSeverityBuckets` |
+| `logstream.logs` `patterns` | Ranked series `Pattern 1..N` (the template is a masked log line, so it is never served). | `getPatternBuckets` |
+| `tracestream.traces` `throughput`, `errors`, `errorRate`, `latency` | Aggregate series (as signed in). | `getOpBuckets` |
+| `tracestream.traces` `traces` (a table of trace ids) | Table grouped by service and operation: traces, errors, average and maximum duration, status. No ids or times. | `searchTraces`, aggregated in the reader |
+
+Readers never call `searchEvents`, `listPatterns`, `getTrace` or any other endpoint that returns content. The pure mapping lives in `logstream-common` (`dashboard-frames.ts`) and `tracestream-common` (`dashboard-frames.ts`) so the signed-in panel and the wall share it. A reader gates the stream with the creator's `logstream.stream.read` or `tracestream.stream.read` rule (global or a team grant on that stream) before it reads anything.
+
+The wall draws a summary with the built-in visualization that matches the frames: a log-lines panel (`dashboards.logs`) becomes a time series, a trace-id table stays a table.
+
+## Widget readers
+
+A widget panel (a `DashboardSlot` section) fetches in the browser as the viewing user, so a widget that can be expressed as data contributes a **widget snapshot reader**. It answers frames and the built-in visualization that draws them:
+
+```ts
+import {
+  dashboardWidgetSnapshotExtensionPoint,
+  type DashboardWidgetSnapshotReader,
+} from "@checkstack/dashboards-backend";
+
+export const myWidgetReader: DashboardWidgetSnapshotReader = {
+  widgetId: "my.dashboard.widget",
+  async read({ gate, readableSystemIds, rpcClient }) {
+    // Narrow what the creator may read, then read with trusted access.
+    const systemIds = await readableSystemIds(candidateSystemIds);
+    return {
+      status: "ok",
+      visualization: "dashboards.table",
+      title: "My widget",
+      frames: [buildTableFrame({ systemIds })],
+    };
+  },
+};
+
+env
+  .getExtensionPoint(dashboardWidgetSnapshotExtensionPoint)
+  .registerWidgetSnapshotReader(myWidgetReader, pluginMetadata);
+```
+
+The widget runs under the same rules as a query: resolved as the creator, 8 second timeout, shared cache (30 s), bounded frames, and `restricted` is never cached. Narrow every system with `readableSystemIds` and every other resource with `gate` before reading with the trusted client; a trusted read can return things the creator may not see.
+
+| Widget | Reader | Wall form |
+| --- | --- | --- |
+| `dashboard.system-health` | `dashboards-backend` | Status list of the readable systems that need attention (status and issue count, no issue text) with the counts in the tile title. |
+| `maintenance.dashboard.upcoming` | `maintenance-backend` | Table of the next scheduled windows the creator may read and the systems they may read. |
+| `announcement.dashboard.cards` | `announcement-backend` | Table of active dashboard announcements visible to everyone. |
+| `dashboard.welcome` | none | Personal tips, queue alert and checklist of a signed-in user. |
+| `dashboard.recent-activity` | none | A live in-browser feed of check runs with no stored history. |
+
+A widget without a reader shows the reason in `CORE_WIDGET_WALL_NOTES` (core widgets) or the default "loads its data in the browser" message.
+
+## Wall layout
+
+The wall frontend draws the stored layout on the same grid as the app (24 columns, 30 px rows, 8 px gaps), so `h` rows are `h * 30 + (h - 1) * 8` px in both. An `auto`-height widget takes the rows its served table needs (an estimate, because no browser measures it) through the same row-band fitter the app uses; a widget with an empty table takes no space. A layout taller than the screen is scaled down uniformly (never above 1, never below 0.4), every tile clips its overflow and scrollbars are hidden. The pure math is in `core/dashboards-frontend/src/lib/wall-layout.ts`.
+
 ## How a read is resolved
 
 `createDashboardWallView` implements the triage provider:
@@ -105,7 +176,7 @@ State lives in Postgres (links) and on the shared platform cache (snapshots and 
 | `WALL_MAX_SERIES_PER_FRAME` | 20 |
 | `WALL_MAX_POINTS_PER_SERIES` | 300 |
 | `WALL_MAX_TABLE_ROWS` | 50 |
-| `WALL_MAX_LOG_ENTRIES` | 50 (attributes are never served) |
+| `WALL_MAX_LOG_ENTRIES` | 50 (a safety cap: the built-in readers serve no log entries, and attributes are never served) |
 | `WALL_MAX_TEXT_CHARS` | 300 |
 | `WALL_MAX_SNAPSHOT_BYTES` | 1,000,000 |
 | `WALL_READER_TIMEOUT_MS` | 8000 |

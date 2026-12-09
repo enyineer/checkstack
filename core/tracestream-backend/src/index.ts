@@ -1,4 +1,7 @@
-import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import {
+  dashboardBuildingBlocksExtensionPoint,
+  dashboardSnapshotExtensionPoint,
+} from "@checkstack/dashboards-backend";
 import {
   createBackendPlugin,
   coreServices,
@@ -11,6 +14,7 @@ import {
   TRACESTREAM_IMPORTANT_EVENT,
   tracestreamSettingsSection,
 } from "@checkstack/tracestream-common";
+import { tracesSnapshotReader } from "./dashboard-snapshot-readers";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import {
   telemetrySinkExtensionPoint,
@@ -53,6 +57,12 @@ export default createBackendPlugin({
     // Describe this plugin's dashboard building blocks to AI agents.
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerDataSource(tracesDataSourceSpec, pluginMetadata);
+    // ... and let a dashboard wall link show it. SUMMARY ONLY (rates, error
+    // ratios, latency, top operations): no trace id or span attribute reaches
+    // a wall screen.
+    env
+      .getExtensionPoint(dashboardSnapshotExtensionPoint)
+      .registerSnapshotReader(tracesSnapshotReader, pluginMetadata);
 
     env.registerAccessRules(tracestreamAccessRules);
 

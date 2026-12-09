@@ -22,6 +22,7 @@
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-backend": "workspace:*",
+    "@checkstack/dashboards-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/status-page-backend": "workspace:*",
     "@orpc/server": "1.15.0",

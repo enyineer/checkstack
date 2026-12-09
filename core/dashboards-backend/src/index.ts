@@ -42,9 +42,15 @@ import { createRouter } from "./router";
 import { filterDashboardsForCaller } from "./read-access";
 import {
   createSnapshotReaderRegistry,
+  createWidgetSnapshotReaderRegistry,
   dashboardSnapshotExtensionPoint,
+  dashboardWidgetSnapshotExtensionPoint,
   type DashboardSnapshotReader,
 } from "./snapshots";
+import {
+  CORE_WIDGET_WALL_NOTES,
+  systemHealthWidgetReader,
+} from "./core-widget-readers";
 import { createDashboardWallView } from "./wall-view";
 
 export default createBackendPlugin({
@@ -76,6 +82,15 @@ export default createBackendPlugin({
         // Erase the query type: the wall view parses each query with the
         // data source spec's own schema before calling the reader.
         snapshotReaders.register(reader as unknown as DashboardSnapshotReader),
+    });
+
+    // Server-side snapshot readers of WIDGET panels (home sections placed on a
+    // dashboard). The core system-health widget is read here; plugins that own
+    // a widget contribute theirs.
+    const widgetReaders = createWidgetSnapshotReaderRegistry();
+    widgetReaders.register(systemHealthWidgetReader);
+    env.registerExtensionPoint(dashboardWidgetSnapshotExtensionPoint, {
+      registerWidgetSnapshotReader: (reader) => widgetReaders.register(reader),
     });
 
     // The `dashboard` view of triage's wall links. The provider is bound to
@@ -171,6 +186,8 @@ export default createBackendPlugin({
           },
           dataSourceSpec: (id) => buildingBlocks.getDataSource(id),
           snapshotReader: (id) => snapshotReaders.get(id),
+          widgetSnapshotReader: (id) => widgetReaders.get(id),
+          widgetUnsupportedMessage: (id) => CORE_WIDGET_WALL_NOTES[id],
           gate: async ({ principal, accessRule, resourceType, ids }) => {
             const accessible = await filterAccessibleIds({
               principal,
@@ -249,6 +266,13 @@ export {
   dashboardBuildingBlocksExtensionPoint,
   type DashboardBuildingBlocksExtensionPoint,
 } from "./building-blocks";
+export {
+  dashboardWidgetSnapshotExtensionPoint,
+  type DashboardWidgetSnapshotExtensionPoint,
+  type DashboardWidgetSnapshotReadArgs,
+  type DashboardWidgetSnapshotReader,
+  type DashboardWidgetSnapshotResult,
+} from "./snapshots";
 export {
   dashboardSnapshotExtensionPoint,
   type DashboardSnapshotExtensionPoint,

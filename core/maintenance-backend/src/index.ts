@@ -1,4 +1,8 @@
-import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import {
+  dashboardBuildingBlocksExtensionPoint,
+  dashboardWidgetSnapshotExtensionPoint,
+} from "@checkstack/dashboards-backend";
+import { upcomingMaintenanceWidgetReader } from "./dashboard-snapshot-readers";
 import { systemHubExtensionPoint } from "@checkstack/catalog-backend";
 import {
   createMaintenanceHubContributor,
@@ -103,6 +107,10 @@ export default createBackendPlugin({
       },
       pluginMetadata,
     );
+    // ... and let a dashboard wall link show it (server-side snapshots).
+    env
+      .getExtensionPoint(dashboardWidgetSnapshotExtensionPoint)
+      .registerWidgetSnapshotReader(upcomingMaintenanceWidgetReader, pluginMetadata);
 
     env.registerAccessRules(maintenanceAccessRules);
     env.registerSubscriptionSpecs([

@@ -1,4 +1,7 @@
-import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import {
+  dashboardBuildingBlocksExtensionPoint,
+  dashboardSnapshotExtensionPoint,
+} from "@checkstack/dashboards-backend";
 import {
   createBackendPlugin,
   coreServices,
@@ -24,6 +27,7 @@ import {
   logstreamSettingsSection,
 } from "@checkstack/logstream-common";
 import { registerSearchProvider } from "@checkstack/command-backend";
+import { logsSnapshotReader } from "./dashboard-snapshot-readers";
 import { createSetPatternMutedTool } from "./ai/set-pattern-muted-tool";
 import { buildLogstreamGuidance } from "./ai/guidance";
 import { eq, inArray } from "drizzle-orm";
@@ -59,6 +63,11 @@ export default createBackendPlugin({
     // Describe this plugin's dashboard building blocks to AI agents.
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerDataSource(logsDataSourceSpec, pluginMetadata);
+    // ... and let a dashboard wall link show it. SUMMARY ONLY (counts by
+    // severity / pattern rank): no log line or attribute reaches a wall screen.
+    env
+      .getExtensionPoint(dashboardSnapshotExtensionPoint)
+      .registerSnapshotReader(logsSnapshotReader, pluginMetadata);
 
     // How to alert on a log message - including one that has not occurred
     // yet (author the pattern up front, then watch it). Buffered, so load

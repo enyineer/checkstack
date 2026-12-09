@@ -4,6 +4,7 @@ import type { WallLinkViewProps } from "@checkstack/triage-common";
 import { WallClock, WallFreshness } from "@checkstack/triage-frontend";
 import {
   DASHBOARD_GRID_COLUMNS,
+  type GridPos,
   type Panel,
   type ResolvedTimeRange,
 } from "@checkstack/dashboards-common";
@@ -16,27 +17,54 @@ import {
   wallTileContent,
   wallTilePlacement,
 } from "../lib/wall-view";
+import {
+  WALL_GAP_PX,
+  WALL_ROW_PX,
+  wallGridHeightPx,
+  wallLayout,
+  wallRows,
+  wallScale,
+} from "../lib/wall-layout";
 import { PanelMessage } from "./option-fields";
 
-/** Row height of the wall grid; matches the dashboard grid. */
-const WALL_ROW_PX = 30;
-const WALL_GAP_PX = 8;
+/** Height of the line that labels a summary tile. */
+const SUMMARY_LINE_PX = 18;
+/**
+ * Page padding (`PublicWallPage`: 1.5rem each side) the wall root leaves free,
+ * so the page itself never needs a scrollbar.
+ */
+const PAGE_PADDING = "3rem";
 
 const WallTile: React.FC<{
   panel: Panel;
+  gridPos: GridPos;
   snapshot: Parameters<typeof wallTileContent>[0]["snapshot"];
-  visualization: RegisteredVisualization | undefined;
+  visualizations: ReadonlyMap<string, RegisteredVisualization>;
   timeRange: ResolvedTimeRange;
-}> = ({ panel, snapshot, visualization, timeRange }) => {
+}> = ({ panel, gridPos, snapshot, visualizations, timeRange }) => {
   const { ref, width: cardWidth, height: cardHeight } = useElementSize<HTMLDivElement>();
-  const chromeless = visualization?.metadata.chrome === "none";
-  const headerless = chromeless || (panel.title.trim() === "" && !panel.description);
-  const width = Math.max(0, cardWidth - (chromeless ? 0 : 16));
-  const height = Math.max(0, cardHeight - (headerless ? (chromeless ? 0 : 16) : 40));
+  const own = visualizations.get(panel.type);
   const content = wallTileContent({
     snapshot,
-    acceptsQueries: visualization?.metadata.acceptsQueries ?? false,
+    acceptsQueries: own?.metadata.acceptsQueries ?? false,
+    accepts: own?.metadata.accepts ?? [],
   });
+  // A summary or a widget is drawn by the visualization the server named.
+  const visualization =
+    content.kind === "frames" && content.visualization
+      ? visualizations.get(content.visualization)
+      : own;
+  const title = content.kind === "frames" && content.title ? content.title : panel.title;
+  const summary = content.kind === "frames" ? content.summary : undefined;
+  const chromeless = visualization?.metadata.chrome === "none";
+  const headerless = chromeless || (title.trim() === "" && !panel.description);
+  const width = Math.max(0, cardWidth - (chromeless ? 0 : 16));
+  const height = Math.max(
+    0,
+    cardHeight -
+      (headerless ? (chromeless ? 0 : 16) : 40) -
+      (summary ? SUMMARY_LINE_PX : 0),
+  );
   const Component = visualization?.Component;
 
   return (
@@ -46,13 +74,13 @@ const WallTile: React.FC<{
         "relative flex h-full w-full min-w-0 flex-col overflow-hidden",
         chromeless ? "" : "rounded-md border border-border bg-surface",
       )}
-      style={wallTilePlacement({ panel })}
+      style={wallTilePlacement({ panel: { gridPos } })}
       data-panel-id={panel.id}
     >
       {!headerless && (
         <div className="flex h-8 shrink-0 items-center gap-2 px-2">
           <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-            {panel.title}
+            {title}
           </h2>
           {content.kind === "frames" && content.notice && (
             <Tooltip content={content.notice}>
@@ -78,7 +106,7 @@ const WallTile: React.FC<{
               width={width}
               height={height}
               timeRange={timeRange}
-              title={panel.title}
+              title={title}
               description={panel.description}
             />
           ) : null
@@ -90,6 +118,14 @@ const WallTile: React.FC<{
           />
         )}
       </div>
+      {summary && (
+        <p
+          className="shrink-0 truncate px-2 text-[11px] leading-[18px] text-muted-foreground"
+          data-testid="wall-summary-label"
+        >
+          {summary}
+        </p>
+      )}
     </div>
   );
 };
@@ -98,6 +134,11 @@ const WallTile: React.FC<{
  * The kiosk (wall) view of a dashboard wall link: read-only, no chrome, drawn
  * from the server's snapshot instead of live queries. Panels whose data source
  * has no wall reader (or that lost access) show a clear tile.
+ *
+ * Layout: the dashboard's stored grid (24 columns, 30 px rows), with widgets
+ * that size to their content taking the rows they were served. Nobody can
+ * scroll a TV, so the whole grid is scaled down when it is taller than the
+ * screen, and every tile clips what overflows it (scrollbars are hidden).
  */
 export const DashboardWallView: React.FC<WallLinkViewProps> = ({
   view,
@@ -105,6 +146,8 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
   pausedAt,
 }) => {
   const visualizations = useVisualizations();
+  const { ref: bodyRef, width: bodyWidth, height: bodyHeight } =
+    useElementSize<HTMLDivElement>();
   const payload = useMemo(
     () => parseDashboardWallPayload({ payload: view.payload }),
     [view.payload],
@@ -120,6 +163,11 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
     }),
     [payload, view.generatedAt],
   );
+  const positions = useMemo(
+    () =>
+      wallLayout({ panels: payload?.dashboard.panels ?? [], snapshots }),
+    [payload, snapshots],
+  );
   if (!payload) {
     return (
       <PanelMessage
@@ -129,13 +177,16 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
       />
     );
   }
-  let rows = 1;
-  for (const panel of payload.dashboard.panels) {
-    rows = Math.max(rows, panel.gridPos.y + panel.gridPos.h);
-  }
+  const rows = Math.max(1, wallRows({ positions }));
+  const naturalHeight = wallGridHeightPx({ rows });
+  const scale = wallScale({ naturalHeight, availableHeight: bodyHeight });
   return (
-    <div className="flex flex-col gap-5" data-testid="dashboard-wall-view">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <div
+      className="flex flex-col gap-3 overflow-hidden [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden"
+      style={{ height: `calc(100dvh - ${PAGE_PADDING})` }}
+      data-testid="dashboard-wall-view"
+    >
+      <header className="flex shrink-0 flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <h1 className="truncate text-2xl font-bold text-foreground">
             {view.title}
@@ -153,24 +204,39 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
           This dashboard has no panels.
         </p>
       ) : (
-        <div
-          className="grid"
-          style={{
-            gridTemplateColumns: `repeat(${DASHBOARD_GRID_COLUMNS}, minmax(0, 1fr))`,
-            gridAutoRows: `${WALL_ROW_PX}px`,
-            gridTemplateRows: `repeat(${rows}, ${WALL_ROW_PX}px)`,
-            gap: `${WALL_GAP_PX}px`,
-          }}
-        >
-          {payload.dashboard.panels.map((panel) => (
-            <WallTile
-              key={panel.id}
-              panel={panel}
-              snapshot={snapshots.get(panel.id)}
-              visualization={visualizations.get(panel.type)}
-              timeRange={timeRange}
-            />
-          ))}
+        <div ref={bodyRef} className="min-h-0 flex-1 overflow-hidden">
+          <div
+            className="grid"
+            data-testid="dashboard-wall-grid"
+            data-scale={scale}
+            style={{
+              // Laid out at `1 / scale` of the screen and scaled down, so a tall
+              // dashboard keeps its proportions and fits without scrolling.
+              width: scale < 1 && bodyWidth > 0 ? bodyWidth / scale : undefined,
+              transform: scale < 1 ? `scale(${scale})` : undefined,
+              transformOrigin: "top left",
+              gridTemplateColumns: `repeat(${DASHBOARD_GRID_COLUMNS}, minmax(0, 1fr))`,
+              gridAutoRows: `${WALL_ROW_PX}px`,
+              gridTemplateRows: `repeat(${rows}, ${WALL_ROW_PX}px)`,
+              gap: `${WALL_GAP_PX}px`,
+            }}
+          >
+            {payload.dashboard.panels.map((panel) => {
+              const gridPos = positions.get(panel.id) ?? panel.gridPos;
+              // A widget with nothing to show takes no space (as in the app).
+              if (gridPos.h <= 0) return null;
+              return (
+                <WallTile
+                  key={panel.id}
+                  panel={panel}
+                  gridPos={gridPos}
+                  snapshot={snapshots.get(panel.id)}
+                  visualizations={visualizations}
+                  timeRange={timeRange}
+                />
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

@@ -12,6 +12,8 @@ import {
   type PanelQuery,
   type WallPanelSnapshot,
   type WallQueryState,
+  type WallWidgetState,
+  WidgetPanelOptionsSchema,
 } from "@checkstack/dashboards-common";
 import type {
   TriageWallCreator,
@@ -19,6 +21,7 @@ import type {
   TriageWallViewRead,
 } from "@checkstack/triage-backend";
 import {
+  RESTRICTED_MESSAGE,
   RESTRICTED_STATE,
   UNSUPPORTED_STATE,
   boundFrames,
@@ -33,6 +36,7 @@ import {
 import type {
   DashboardSnapshotReadArgs,
   DashboardSnapshotReader,
+  DashboardWidgetSnapshotReader,
 } from "./snapshots";
 
 /** Panels resolved at the same time (each may fan out to its own reads). */
@@ -100,6 +104,10 @@ export interface DashboardWallViewDeps {
   dataSourceSpec(id: string): DashboardDataSourceSpec | undefined;
   /** The snapshot reader of a data source, if it contributes one. */
   snapshotReader(id: string): DashboardSnapshotReader | undefined;
+  /** The widget snapshot reader of a `DashboardSlot` widget, if one contributes it. */
+  widgetSnapshotReader(widgetId: string): DashboardWidgetSnapshotReader | undefined;
+  /** Why a widget has no wall form (shown on its tile); a default applies. */
+  widgetUnsupportedMessage(widgetId: string): string | undefined;
   /** Narrow ids by the creator's rule or team grants (see the reader contract). */
   gate(args: {
     principal: AuthUser;
@@ -125,7 +133,7 @@ export interface DashboardWallViewDeps {
 
 /** Thrown inside a cached load so a non-`ok` state is returned but never stored. */
 class UncachedState extends Error {
-  constructor(readonly state: WallQueryState) {
+  constructor(readonly state: { status: "restricted"; message: string }) {
     super("uncached wall query state");
   }
 }
@@ -198,13 +206,17 @@ export function createDashboardWallView(
             message: "snapshot reader timed out",
           });
           if (result.status === "restricted") {
-            throw new UncachedState(RESTRICTED_STATE);
+            throw new UncachedState({
+              status: "restricted",
+              message: RESTRICTED_MESSAGE,
+            });
           }
           const bounded = boundFrames({ frames: result.frames });
           return {
             status: "ok",
             frames: bounded.frames,
             truncated: bounded.truncated,
+            ...(result.summary ? { summary: result.summary } : {}),
           };
         },
       });
@@ -212,6 +224,78 @@ export function createDashboardWallView(
       if (error instanceof UncachedState) return error.state;
       deps.onReaderError({ dataSourceId: query.dataSourceId, error });
       return { status: "error", message: "This panel could not be loaded." };
+    }
+  }
+
+  async function resolveWidget({
+    panel,
+    creator,
+    principal,
+    fingerprint,
+    window,
+  }: {
+    panel: Panel;
+    creator: TriageWallCreator;
+    principal: AuthUser;
+    fingerprint: string;
+    window: { from: Date; to: Date };
+  }): Promise<WallWidgetState> {
+    const { widgetId } = WidgetPanelOptionsSchema.parse(panel.options);
+    const reader = deps.widgetSnapshotReader(widgetId);
+    if (!reader) {
+      return {
+        status: "unsupported",
+        message: deps.widgetUnsupportedMessage(widgetId) ?? WIDGET_UNSUPPORTED_MESSAGE,
+      };
+    }
+    const key = snapshotCacheKey({
+      creatorId: creator.id,
+      fingerprint,
+      dataSourceId: `widget:${widgetId}`,
+      systemId: "",
+      query: {},
+      from: window.from,
+      to: window.to,
+    });
+    try {
+      return await deps.cache.read<WallWidgetState>({
+        key,
+        ttlMs: WALL_SNAPSHOT_TTL_MS,
+        load: async () => {
+          const result = await withTimeout({
+            promise: reader.read({
+              widgetId,
+              timeRange: window,
+              readableSystemIds: async (ids) => [
+                ...(await deps.readableSystemIds({ principal, ids })),
+              ],
+              gate: ({ accessRule, resourceType, ids }) =>
+                deps.gate({ principal, accessRule, resourceType, ids }),
+              rpcClient: deps.rpcClient,
+            }),
+            ms: WALL_READER_TIMEOUT_MS,
+            message: "widget snapshot reader timed out",
+          });
+          if (result.status === "restricted") {
+            throw new UncachedState({
+              status: "restricted",
+              message: RESTRICTED_MESSAGE,
+            });
+          }
+          const bounded = boundFrames({ frames: result.frames });
+          return {
+            status: "ok",
+            visualization: result.visualization,
+            ...(result.title ? { title: result.title } : {}),
+            frames: bounded.frames,
+            truncated: bounded.truncated,
+          };
+        },
+      });
+    } catch (error) {
+      if (error instanceof UncachedState) return error.state;
+      deps.onReaderError({ dataSourceId: `widget:${widgetId}`, error });
+      return { status: "error", message: "This widget could not be loaded." };
     }
   }
 
@@ -276,7 +360,13 @@ export function createDashboardWallView(
           if (panel.type === DASHBOARD_WIDGET_PANEL_TYPE) {
             return {
               panelId: panel.id,
-              widget: { status: "unsupported", message: WIDGET_UNSUPPORTED_MESSAGE },
+              widget: await resolveWidget({
+                panel,
+                creator,
+                principal,
+                fingerprint,
+                window,
+              }),
               queries: [],
             };
           }

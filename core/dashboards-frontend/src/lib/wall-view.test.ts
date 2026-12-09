@@ -3,6 +3,7 @@ import type { WallPanelSnapshot } from "@checkstack/dashboards-common";
 import {
   indexSnapshots,
   parseDashboardWallPayload,
+  substituteVisualization,
   wallTileContent,
   wallTilePlacement,
 } from "./wall-view";
@@ -27,6 +28,41 @@ describe("wallTileContent", () => {
       kind: "message",
       title: "Not available on wall screens",
       description: "Widgets load live.",
+    });
+  });
+
+  it("draws a widget with a reader from its frames and visualization", () => {
+    const content = wallTileContent({
+      snapshot: snapshot([], {
+        status: "ok",
+        visualization: "dashboards.status",
+        title: "System health: 1 of 4 need attention",
+        frames: [frame],
+        truncated: false,
+      }),
+      acceptsQueries: false,
+    });
+    expect(content).toEqual({
+      kind: "frames",
+      frames: [frame],
+      truncated: false,
+      visualization: "dashboards.status",
+      title: "System health: 1 of 4 need attention",
+    });
+  });
+
+  it("labels a summary and swaps the log view for a time series", () => {
+    const content = wallTileContent({
+      snapshot: snapshot([
+        { refId: "A", state: { ...ok, summary: "Summary: log volume." } },
+      ]),
+      acceptsQueries: true,
+      accepts: ["logs"],
+    });
+    expect(content).toMatchObject({
+      kind: "frames",
+      summary: "Summary: log volume.",
+      visualization: "dashboards.timeseries",
     });
   });
 
@@ -125,5 +161,31 @@ describe("layout helpers", () => {
     expect(
       wallTilePlacement({ panel: { gridPos: { x: 4, y: 2, w: 6, h: 3 } } }),
     ).toEqual({ gridColumn: "5 / span 6", gridRow: "3 / span 3" });
+  });
+});
+
+describe("substituteVisualization", () => {
+  const table = { kind: "table" as const, columns: [], rows: [] };
+
+  it("keeps the panel's visualization when it draws the frames", () => {
+    expect(
+      substituteVisualization({ accepts: ["timeseries"], frames: [frame] }),
+    ).toBeUndefined();
+  });
+
+  it("falls back to the built-in for the frame kind", () => {
+    expect(
+      substituteVisualization({ accepts: ["logs"], frames: [frame] }),
+    ).toBe("dashboards.timeseries");
+    expect(
+      substituteVisualization({ accepts: ["timeseries"], frames: [table] }),
+    ).toBe("dashboards.table");
+  });
+
+  it("leaves mixed or empty frames alone", () => {
+    expect(
+      substituteVisualization({ accepts: ["logs"], frames: [frame, table] }),
+    ).toBeUndefined();
+    expect(substituteVisualization({ accepts: ["logs"], frames: [] })).toBeUndefined();
   });
 });

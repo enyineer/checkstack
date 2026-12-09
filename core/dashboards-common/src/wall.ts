@@ -82,6 +82,12 @@ export const WallQueryStateSchema = z.discriminatedUnion("status", [
     frames: z.array(DataFrameSchema),
     /** The frames were thinned or cut to stay within the wall limits. */
     truncated: z.boolean().default(false),
+    /**
+     * Set when the frames are a SUMMARY of what the panel shows signed in
+     * (counts, rates, top names), because the panel's real content (log lines,
+     * trace ids) is never served to an anonymous screen. The tile labels it.
+     */
+    summary: z.string().optional(),
   }),
   /** The data source has no server-side snapshot reader. */
   z.object({ status: z.literal("unsupported"), message: z.string() }),
@@ -94,12 +100,32 @@ export const WallQueryStateSchema = z.discriminatedUnion("status", [
 ]);
 export type WallQueryState = z.infer<typeof WallQueryStateSchema>;
 
+/**
+ * What a widget panel (a home section placed on a dashboard) becomes on a
+ * wall screen: a widget with a server-side snapshot reader is drawn from
+ * frames by a built-in visualization; any other widget is a clear tile.
+ */
+export const WallWidgetStateSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("ok"),
+    /** The visualization that draws the frames (e.g. `dashboards.table`). */
+    visualization: z.string(),
+    /** Tile title; falls back to the panel's own. */
+    title: z.string().optional(),
+    frames: z.array(DataFrameSchema),
+    truncated: z.boolean().default(false),
+  }),
+  /** No snapshot reader (the widget needs a browser, or has no data to show). */
+  z.object({ status: z.literal("unsupported"), message: z.string() }),
+  z.object({ status: z.literal("restricted"), message: z.string() }),
+  z.object({ status: z.literal("error"), message: z.string() }),
+]);
+export type WallWidgetState = z.infer<typeof WallWidgetStateSchema>;
+
 export const WallPanelSnapshotSchema = z.object({
   panelId: z.string(),
-  /** Set on widget panels: widgets fetch client-side and never run on a wall. */
-  widget: z
-    .object({ status: z.literal("unsupported"), message: z.string() })
-    .optional(),
+  /** Set on widget panels (they carry no queries). */
+  widget: WallWidgetStateSchema.optional(),
   /** One entry per visible query of a query panel, in panel order. */
   queries: z.array(z.object({ refId: z.string(), state: WallQueryStateSchema })),
 });
