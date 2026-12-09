@@ -63,12 +63,11 @@ operator explicitly clicks to add; nothing is ever auto-applied.
   with a section of the hub's **Signals** tab (Logs / Metrics / Traces)
   listing the system's linked streams. The section's state hook counts the
   streams, so the Signals tab hides when no plugin has any.
-- **Dashboard signals**: each plugin fills `SystemSignalsSlot` with a
-  headless bulk filler backed by `listLinkedStreamStatuses` - one query
-  for all visible systems. The mapping is deliberately conservative
-  (e.g. a recent log/trace error spike -> an "error" signal; anything
-  ambiguous is skipped) so the "needs attention" view stays signal, not
-  noise.
+- **Home and system issues**: each plugin contributes a triage issue source
+  backed by `listLinkedStreamStatuses` - one query for all systems. The mapping
+  is deliberately conservative (e.g. a recent log/trace error spike -> an
+  "error" issue; anything ambiguous is skipped) so the "needs attention" view
+  stays signal, not noise.
 
 > [!NOTE]
 > Health-check ASSIGNMENTS remain the mechanism for "this check probes

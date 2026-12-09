@@ -9,10 +9,9 @@ import type { IncidentWithSystems } from "./schemas";
 import { incidentSeverityToKind } from "./status-kind";
 
 /**
- * Stable source id for incident-originated dashboard/system signals. Surfaced as
- * `source` on every emitted {@link SystemSignal} and used as the contributor's
- * `sourceId` in the backend `system.issues` aggregator. MUST stay in sync with
- * both the frontend `SystemSignalsSlot` filler and the backend contributor.
+ * Stable source id for incident-originated system signals. Surfaced as
+ * `source` on every emitted {@link SystemSignal} and used as the triage
+ * source's `sourceId`.
  */
 export const INCIDENT_SIGNAL_SOURCE_ID = "incident";
 
@@ -36,8 +35,7 @@ const severityToLabel = {
 } as const;
 
 /**
- * Pure, dependency-free deriver shared by the frontend `SystemSignalsSlot`
- * filler and the backend `system.issues` contributor. Given the active
+ * Pure, dependency-free deriver used by the backend triage source. Given the active
  * incidents grouped by systemId, emit one {@link SystemSignal} per unresolved
  * incident, keyed by systemId. Systems with no unresolved incident are omitted
  * from the returned map (healthy as far as this source is concerned).

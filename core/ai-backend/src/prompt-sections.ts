@@ -31,6 +31,12 @@ export interface PromptSection {
   /** Prose; may contain `{{tool:...}}` placeholders. */
   body: string;
   /**
+   * A short form of {@link body} for surfaces with a tight size budget (the
+   * MCP `initialize.instructions`, which clients truncate). The full `body`
+   * is then served on demand by the `platform.working-rules` guide.
+   */
+  compactBody?: string;
+  /**
    * Tool names (dotted or provider-safe). When set, the section is included
    * only when at least one of them is available to the principal. The prose of
    * such a section may only rely on these tools.
@@ -94,11 +100,15 @@ export function isPromptSectionAvailable({
 export function renderPromptSection({
   section,
   resolveName,
+  compact = false,
 }: {
   section: PromptSection;
   resolveName?: (name: string) => string | undefined;
+  /** Render the section's `compactBody` when it has one. */
+  compact?: boolean;
 }): string {
-  return `## ${section.title}\n${renderPromptText({ text: section.body, resolveName })}`;
+  const body = compact ? (section.compactBody ?? section.body) : section.body;
+  return `## ${section.title}\n${renderPromptText({ text: body, resolveName })}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -218,15 +228,29 @@ export const GENERIC_PROMPT_SECTIONS: readonly PromptSection[] = [
     id: "discovery",
     title: "Finding tools",
     body: DISCOVERY_INSTRUCTION,
+    compactBody:
+      "Only core tools are loaded. Call {{tool:ai.findTools}} with a few " +
+      "keywords to find any other tool before saying something is impossible.",
     tools: ["ai.findTools"],
   },
   {
     id: "investigation",
     title: "Investigating issues",
     body: INVESTIGATION_INSTRUCTION,
+    compactBody:
+      "To find out what is wrong, start with {{tool:system.issues}}: it covers " +
+      "every system in one call. For a past period use a history tool with a " +
+      "time window.",
     tools: ["system.issues", "ai.findTools"],
   },
-  { id: "ids", title: "Ids and values", body: IDS_INSTRUCTION },
+  {
+    id: "ids",
+    title: "Ids and values",
+    body: IDS_INSTRUCTION,
+    compactBody:
+      "Tools take resource UUIDs: look a named resource up first, and pass ids " +
+      "and enum values exactly as tools return them.",
+  },
 ];
 
 /**
@@ -237,13 +261,15 @@ export const GENERIC_PROMPT_SECTIONS: readonly PromptSection[] = [
 export function buildGenericPromptSections({
   availableNames,
   resolveName,
+  compact = false,
 }: {
   availableNames?: ReadonlySet<string>;
   resolveName?: (name: string) => string | undefined;
+  compact?: boolean;
 }): string[] {
   return GENERIC_PROMPT_SECTIONS.filter((section) =>
     isPromptSectionAvailable({ section, availableNames, resolveName }),
-  ).map((section) => renderPromptSection({ section, resolveName }));
+  ).map((section) => renderPromptSection({ section, resolveName, compact }));
 }
 
 // ---------------------------------------------------------------------------

@@ -3,7 +3,7 @@ import type { AuthUser } from "@checkstack/backend-api";
 import { createMemoryTools, requiredSystemAction } from "./memory-tools";
 import type { AiMemoryStore } from "../memory-store";
 import type { AiMemoryRow } from "../schema";
-import type { SystemAccessResolver } from "../system-signals-contributor";
+import type { SystemAccessResolver } from "../system-access-resolver";
 import {
   memorySaveAllowed,
   MAX_MEMORY_SAVES_PER_RUN,

@@ -21,7 +21,7 @@ import type { AiConversationStore } from "./chat/conversation-store";
 import type { AiMemoryStore } from "./memory-store";
 import type { AiSkillStore } from "./skill-store";
 import type { AiSkillResolver } from "./skill-resolver";
-import type { SystemAccessResolver } from "./system-signals-contributor";
+import type { SystemAccessResolver } from "./system-access-resolver";
 import { accessibleSystems } from "./tools/memory-tools";
 import type {
   AiConversationRow,

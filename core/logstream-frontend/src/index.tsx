@@ -5,9 +5,6 @@ import {
 } from "@checkstack/frontend-api";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
 import { TraceCorrelationsSlot } from "@checkstack/tracestream-common";
-import {
-  SystemSignalsSlot,
-} from "@checkstack/catalog-common";
 import { logstreamSystemHubExtensions } from "./system-hub";
 import {
   logstreamRoutes,
@@ -93,15 +90,6 @@ export default createFrontendPlugin({
     // to the system. Lazy - only loads when a system-detail page renders.
     // System hub: logs section of the Signals tab.
     ...logstreamSystemHubExtensions,
-    // Headless dashboard signals filler: linked streams' error spikes. Lazy -
-    // only loads when the dashboard overview mounts the slot.
-    createSlotExtension(SystemSignalsSlot, {
-      id: "logstream.dashboard.signals",
-      load: () =>
-        import("./components/LogSignalsFiller").then((m) => ({
-          default: m.LogSignalsFiller,
-        })),
-    }),
     // System dashboards data source (`logstream.logs`): log lines, severity
     // volume and top-pattern volume. The query editor is lazy.
     logsDashboardDataSource,

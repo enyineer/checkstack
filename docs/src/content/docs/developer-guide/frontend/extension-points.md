@@ -717,82 +717,10 @@ Contract rules:
 - When no contribution matches, the annotated field degrades to a plain text
   input; the editor stays fully functional.
 
-##### `SystemSignalsSlot` (deprecated)
+##### `SystemSignalsSlot` (removed)
 
 > [!WARNING]
-> Deprecated. Nothing renders this slot any more: Home and the dashboard System health widget read `triage.getIssues`, and the system page reads the system hub. Existing fillers keep compiling but their signals are not shown. Contribute a `TriageIssueSource` from your backend instead (see [triage](/checkstack/developer-guide/backend/triage/)). The slot id stays until a major release because it is a published third-party contract, and the in-tree fillers are left in place for that reason.
-
-The dashboard overview lists only the systems that need attention and hides
-healthy ones. It builds that list entirely from signals reported through the
-`SystemSignalsSlot` contract, so it is **agnostic to which plugins contribute**:
-the dashboard only consumes the slot, and any plugin (including third-party
-plugins) fills it to add a new kind of per-system state to the overview. Adding
-a new signal source requires no dashboard change.
-
-A signal carries everything the overview needs to surface, sort, count, and
-deep-link the issue:
-
-```typescript
-export type SystemSignalTone = "error" | "warn" | "info";
-
-export interface SystemSignal {
-  source: string; // stable source id, e.g. "incident" - dedupes re-reports
-  tone: SystemSignalTone; // drives colour, sort order, and the header counts
-  label: string; // short label, e.g. "Critical incident"
-  detail?: string; // optional context, e.g. the incident title
-  href?: string; // deep link to where the issue originates
-  accessRule?: AccessRule; // rule required to open href; see contract rules below
-  since?: string; // ISO start time - shown as "since" and used as a tie-break
-  iconName?: IconName; // lucide icon name, rendered via DynamicIcon
-}
-
-export type SystemSignalsMap = Record<string, SystemSignal[]>; // keyed by systemId
-
-export interface SystemSignalsSlotContext {
-  systemIds: string[];
-  onSignals: (sourceId: string, signals: SystemSignalsMap) => void;
-}
-
-export const SystemSignalsSlot = createSlot<SystemSignalsSlotContext>(
-  "plugin.catalog.system-signals",
-);
-```
-
-Contract rules:
-
-- The filler renders nothing visible. It is a headless data boundary that
-  bulk-fetches its state for `systemIds` (no N+1) and reports a per-system-id
-  signal map via `onSignals`, tagged with its own stable `sourceId`.
-- Re-reporting with the same `sourceId` **replaces** that source's previous
-  contribution, so a source that reports an empty map clears its signals.
-- A system **absent** from every source's map has no signals and is hidden from
-  the overview (it is healthy). The dashboard derives the "all healthy" state,
-  the severity counts, and the sort order purely from the reported DATA, never
-  from rendered output.
-- Sort order is worst tone first (`error` -> `warn` -> `info`), matching the
-  icon-only `StatusBadge` ordering used elsewhere.
-- Set `accessRule` whenever `href` points at a permission-gated page. The
-  dashboard renders the signal as a LINK only if the current user satisfies that
-  rule, and as plain TEXT otherwise - so a user is never offered a deep link that
-  would immediately hit "Access Denied". Omit `accessRule` only when the target
-  needs no specific permission (the link is then always rendered).
-
-Each core reliability plugin (healthcheck, incident, SLO, maintenance, anomaly,
-dependency) ships a filler for this slot. A third-party plugin adds a new signal
-type the same way:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { SystemSignalsSlot } from "@checkstack/catalog-common";
-
-createSlotExtension(SystemSignalsSlot, {
-  id: "my-plugin.dashboard.signals",
-  load: () =>
-    import("./MySignalsFiller").then((m) => ({
-      default: m.MySignalsFiller,
-    })),
-});
-```
+> BREAKING: `SystemSignalsSlot` (slot id `plugin.catalog.system-signals`) and its context type `SystemSignalsSlotContext` were removed from `@checkstack/catalog-common`. Nothing rendered the slot since Home and the dashboard System health widget moved to `triage.getIssues`, so fillers were already inert. Remove your `createSlotExtension(SystemSignalsSlot, ...)` registration and contribute a `TriageIssueSource` from your backend instead (see [triage](/checkstack/developer-guide/backend/triage/)). The `SystemSignal` / `SystemSignalsMap` value types stay: shared signal derivers still return them and backends convert them with `signalToDraft`.
 
 ##### `AboutSectionsSlot` (platform About page)
 

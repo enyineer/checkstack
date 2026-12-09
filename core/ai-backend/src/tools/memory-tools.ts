@@ -13,7 +13,7 @@ import {
   type AiMemoryStore,
   type AiMemoryScope,
 } from "../memory-store";
-import type { SystemAccessResolver } from "../system-signals-contributor";
+import type { SystemAccessResolver } from "../system-access-resolver";
 import { principalGrantedRuleIds } from "../extension-points";
 
 const MEMORY_READ = qualifyAccessRuleId(pluginMetadata, aiAccess.memoryRead);

@@ -39,7 +39,6 @@ import {
   planWallWindow,
   selectWallSystems,
 } from "./wall";
-import { draftsFromLegacyMap } from "./legacy";
 import { pageSystemOptions } from "./wall-links";
 import type { TriageRegistry } from "./registry";
 
@@ -137,7 +136,7 @@ interface Collected {
   checkedSources: string[];
   inaccessibleSources: string[];
   failedSources: string[];
-  /** True when every global source read succeeded and there is no legacy source. */
+  /** True when every global source read succeeded. */
   globalComplete: boolean;
 }
 
@@ -210,10 +209,7 @@ export function createTriageService({
   }: {
     principal: AuthUser;
   }): Promise<Collected> => {
-    const [{ ok, failed }, legacySettled] = await Promise.all([
-      readGlobal(),
-      Promise.allSettled(registry.legacy.map((c) => c.read({ principal }))),
-    ]);
+    const { ok, failed } = await readGlobal();
 
     const checkedSources: string[] = [];
     const inaccessibleSources: string[] = [];
@@ -243,24 +239,6 @@ export function createTriageService({
       }
     }
 
-    for (const [index, result] of legacySettled.entries()) {
-      const { sourceId } = registry.legacy[index];
-      if (result.status !== "fulfilled") {
-        failedSources.push(sourceId);
-        continue;
-      }
-      if (!result.value.accessible) {
-        inaccessibleSources.push(sourceId);
-        continue;
-      }
-      checkedSources.push(sourceId);
-      gatedSources.push({
-        sourceId,
-        kind: "other",
-        drafts: draftsFromLegacyMap({ signals: result.value.signals }),
-      });
-    }
-
     return {
       globalSources: ok.map(({ sourceId, kind, drafts }) => ({
         sourceId,
@@ -271,7 +249,7 @@ export function createTriageService({
       checkedSources,
       inaccessibleSources,
       failedSources,
-      globalComplete: failed.length === 0 && registry.legacy.length === 0,
+      globalComplete: failed.length === 0,
     };
   };
 
@@ -682,9 +660,8 @@ export function createTriageService({
       if (acks.size === 0) return { snoozes, acks: 0 };
       const { ok, failed } = await readGlobal();
       // A source that could not be read might hide the problem: only judge
-      // acknowledgements when every source answered, and never with legacy
-      // (per-principal) sources, which have no global read.
-      if (failed.length > 0 || registry.legacy.length > 0) {
+      // acknowledgements when every source answered.
+      if (failed.length > 0) {
         return { snoozes, acks: 0 };
       }
       const issues = computeSystemIssues({ sources: ok });

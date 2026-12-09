@@ -56,7 +56,7 @@ import { createAgentRunner, aiAgentRunnerRef } from "./agent-runner";
 import { createAiConversationStore } from "./chat/conversation-store";
 import { createAiMemoryStore } from "./memory-store";
 import { createMemoryTools } from "./tools/memory-tools";
-import { createSystemAccessResolver } from "./system-signals-contributor";
+import { createSystemAccessResolver } from "./system-access-resolver";
 import { createChatService } from "./chat/chat-service";
 import type { ChatConnectionResolver } from "./chat/chat-service";
 import { createChatRequestHandler } from "./chat/chat-handler";
@@ -104,9 +104,8 @@ export default createBackendPlugin({
       guidance.contribute(section);
     }
 
-    // The deprecated `systemSignalsExtensionPoint` is implemented by the triage
-    // plugin now (it adapts old contributors); `system.issues` is the projected
-    // `triage.getIssues` procedure, so ai-backend registers neither.
+    // `system.issues` is the projected `triage.getIssues` procedure, so
+    // ai-backend registers no signal extension point of its own.
 
     // Path 1 — hand-authored composite tools.
     env.registerExtensionPoint(aiToolExtensionPoint, toolExtensionPoint);
@@ -513,24 +512,17 @@ export {
   aiToolExtensionPoint,
   aiGuidanceExtensionPoint,
   aiSkillExtensionPoint,
-  systemSignalsExtensionPoint,
   principalGrantedRuleIds,
 } from "./extension-points";
 export type {
   AiToolExtensionPoint,
   AiGuidanceExtensionPoint,
   AiSkillExtensionPoint,
-  SystemSignalsExtensionPoint,
-  SystemSignalsContributor,
-  SystemSignalsContribution,
 } from "./extension-points";
 export { aiSkillResolverRef } from "./skill-resolver";
 export type { AiSkillResolver } from "./skill-resolver";
-export {
-  createGatedSystemSignalsContributor,
-  createSystemAccessResolver,
-} from "./system-signals-contributor";
-export type { SystemAccessResolver } from "./system-signals-contributor";
+export { createSystemAccessResolver } from "./system-access-resolver";
+export type { SystemAccessResolver } from "./system-access-resolver";
 export {
   createAiToolRegistry,
   type AiToolRegistry,

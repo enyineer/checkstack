@@ -108,6 +108,19 @@ async function openDashboardWallLinkDialog(page: Page): Promise<void> {
 }
 
 /**
+ * Open the top bar's notification bell popover. The bell is an icon-only
+ * button (no accessible name), so it is found by its lucide icon class.
+ */
+async function openNotificationBell(page: Page): Promise<void> {
+  await page
+    .locator("button:has(svg.lucide-bell)")
+    .first()
+    .click({ timeout: 6000 })
+    .catch(() => {});
+  await page.waitForTimeout(600);
+}
+
+/**
  * The curated marketing/README screenshot set. Grouped by product area; each
  * name is the output filename stem. Kept intentionally comprehensive - every
  * major surface plus the newer ones that have no screenshot today (AI chat,
@@ -285,6 +298,71 @@ export function buildShots(refs: SeedRefs): Shot[] {
         await page.keyboard.type("health");
         await page.waitForTimeout(400);
       },
+    },
+
+    // ── Legacy file names, refreshed for the new UI ───────────────────────
+    // These names predate the redesign and were never in the manifest, so the
+    // PNGs under assets/screenshots/ still showed the old UI. Each now captures
+    // the equivalent screen of the current app under the SAME file name, so any
+    // external link that points at them shows the new design. Management pages
+    // were folded into their landing pages (a Configure mode or a create
+    // dialog), so the *-management shots show that mode.
+    { name: "catalog-management", route: "/systems?configure=1", settleMs: 1200 },
+    { name: "incident-management", route: "/incidents?action=create", settleMs: 800 },
+    { name: "maintenance-management", route: "/maintenance?action=create", settleMs: 800 },
+    // The *-details names are the detail pages (their old URLs were renamed).
+    { name: "incident-details", route: `/incidents/${refs.incidentId}` },
+    { name: "maintenance-details", route: `/maintenance/${refs.maintenanceId}` },
+    { name: "slo-details", route: `/slos/${refs.sloId}`, settleMs: 1200 },
+    { name: "system-details", route: `/systems/${refs.systemId}` },
+    // The old strategy picker grouped by category; it is now the create page.
+    { name: "healthcheck-categories", route: "/health-checks/new" },
+    // The old "Authentication Settings" tabs, now Settings > Access.
+    {
+      name: "applications",
+      route: "/settings/access",
+      preActions: clickTab(/application/i),
+    },
+    {
+      name: "user-role-management",
+      route: "/settings/access",
+      preActions: clickTab(/users/i),
+    },
+    {
+      name: "role-access-management",
+      route: "/settings/access",
+      preActions: clickTab(/role/i),
+    },
+    { name: "team-management", route: "/settings/access/teams" },
+    { name: "profile-management", route: "/settings/profile" },
+    {
+      name: "queue-management",
+      route: "/settings/queue-and-cache",
+      preActions: clickTab(/queue/i),
+    },
+    { name: "integration-management", route: "/settings/integrations" },
+    { name: "notifications-management", route: "/settings/notifications" },
+    // In-app notifications: the feed page and the bell popover.
+    { name: "in-app-notification-overview", route: "/notifications", settleMs: 1000 },
+    {
+      name: "in-app-notification-bell",
+      route: "/",
+      preActions: async (page) => {
+        await dismissTips(page);
+        await openNotificationBell(page);
+      },
+    },
+    // The old picture was a Telegram client showing "System health critical" /
+    // "restored" messages. That is a third-party app we cannot screenshot, so
+    // the equivalent is the in-app feed of the same health notifications
+    // (seeded: "Checkout API is unhealthy", "Search latency recovered"),
+    // clipped to the list. The Telegram text itself comes from the
+    // notification template.
+    {
+      name: "example-telegram-notification",
+      route: "/notifications",
+      clipSelector: "div.space-y-2:has(> div.group.relative)",
+      settleMs: 1000,
     },
   ];
 }

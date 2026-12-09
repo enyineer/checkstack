@@ -15,7 +15,6 @@ import {
 } from "@checkstack/healthcheck-frontend";
 import {
   SystemStateBadgesSlot,
-  SystemSignalsSlot,
   CatalogBrowseDataBoundarySlot,
 } from "@checkstack/catalog-common";
 import { registerSubscriptionSubControls } from "@checkstack/notification-frontend";
@@ -81,13 +80,6 @@ export const plugin: FrontendPlugin = {
     createSlotExtension(CatalogBrowseDataBoundarySlot, {
       id: "anomaly.catalog.browse-anomaly-data",
       component: CatalogBrowseAnomalyDataFiller,
-    }),
-    createSlotExtension(SystemSignalsSlot, {
-      id: "anomaly.dashboard.signals",
-      load: () =>
-        import("./components/AnomalySignalsFiller").then((m) => ({
-          default: m.AnomalySignalsFiller,
-        })),
     }),
     // System hub: Anomalies tab.
     ...anomalySystemHubExtensions,

@@ -126,9 +126,11 @@ This matters because the two are genuinely different situations: a service that 
 - The system overview names the location on each row (for example **EU West**) as soon as a check runs from more than one place, so you can tell which location is failing. A check that only ever runs on the core shows no location - there is nothing to disambiguate.
 - Removing a satellite from a check retires its slice: the history stays, but it moves under **Old checks** and stops counting toward the check's status.
 
-### How the fan-out is counted on the dashboard
+### How the fan-out is counted on Home
 
-The problem card of the **System health** widget (on Home's Dashboard view, `/?view=dashboard`) counts **slices**, not checks. A single check that fans out to three environments where one environment is failing reads **"1 of 3 checks failing"**, not "1 of 1". A system with a three-environment check plus a single-environment check, with one environment failing, reads **"1 of 4 checks failing"**. Locations multiply the same way: one environment probed from the core and one satellite is two slices. A check with no environments that runs only on the core counts as one slice, so a system with no environments reads exactly as before.
+Home's triage list and the **System health** widget (on Home's Dashboard view, `/?view=dashboard`) report **one issue per failing check and environment**, not one per probe. A check that fans out to three environments where one environment is failing shows one row, for that environment, and the row's environment filter works as you expect. If two environments fail, you see two rows for the check.
+
+Locations collapse inside an environment. One environment probed from the core and from one satellite is two probes (slices) but at most one row: when only the satellite fails, the row reads **"Unhealthy from EU West (1 of 2 locations)"**. A check with no environments that runs only on the core is one row with no location detail.
 
 ### One notification per environment outage
 

@@ -4,9 +4,6 @@ import {
   IaLandingStatSlot,
 } from "@checkstack/frontend-api";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
-import {
-  SystemSignalsSlot,
-} from "@checkstack/catalog-common";
 import { metricstreamSystemHubExtensions } from "./system-hub";
 import {
   metricstreamRoutes,
@@ -84,16 +81,6 @@ export default createFrontendPlugin({
     // renders (and the card self-hides when the system has no linked streams).
     // System hub: metrics section of the Signals tab.
     ...metricstreamSystemHubExtensions,
-    // Headless dashboard signals filler: linked streams' scrape failures /
-    // cardinality overflows. Lazy - only loads when the dashboard overview
-    // mounts the slot.
-    createSlotExtension(SystemSignalsSlot, {
-      id: "metricstream.dashboard.signals",
-      load: () =>
-        import("./components/MetricSignalsFiller").then((m) => ({
-          default: m.MetricSignalsFiller,
-        })),
-    }),
     // `metricstream.metric` data source for system dashboards (editor lazy).
     metricDashboardDataSource,
   ],

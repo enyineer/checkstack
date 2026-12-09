@@ -63,7 +63,7 @@ import {
 import { buildChatSystemPrompt } from "./system-prompt";
 import { createUserScopedRpcClient } from "@checkstack/backend-api";
 import type { AiMemoryStore } from "../memory-store";
-import type { SystemAccessResolver } from "../system-signals-contributor";
+import type { SystemAccessResolver } from "../system-access-resolver";
 import type { AiSkillResolver } from "../skill-resolver";
 import { accessibleSystems } from "../tools/memory-tools";
 

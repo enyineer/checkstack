@@ -128,7 +128,7 @@ The point of the satellite is to run checks from its vantage point. Execution is
 1. Open **Monitors > Health checks** (`/health-checks`) and click the check to open its editor (`/health-checks/<configId>`).
 2. In the editor's **Assignment** section, find the system the check should run from the satellite for.
 3. Open that assignment's **Execution** panel.
-4. Under **Execution Sources**, enable your new satellite in the **Assigned Satellites** list. Leave **Execute this health check on the core server** on to run from both, or turn it off to run only from the satellite (you must keep at least one source enabled).
+4. Under **Execution Sources**, enable your new satellite in the **Assigned Satellites** list. Leave **Run Locally** ("Execute this health check on the core server") on to run from both, or turn it off to run only from the satellite (you must keep at least one source enabled).
 5. Click **Save**.
 
 Only network strategies can run remotely (HTTP, TCP, ping, DNS, and similar). A check that must run on the core server does not offer a satellite.

@@ -9,15 +9,13 @@ import type { MaintenanceWithSystems } from "./schemas";
 
 /**
  * Stable source id for the maintenance dashboard/system-signals contribution.
- * Surfaced as `source` on every emitted signal and used by the dashboard slot
- * to de-duplicate this source's re-reports. MUST match the backend
- * contributor's `sourceId`.
+ * Surfaced as `source` on every emitted signal and used to de-duplicate this
+ * source's reports. MUST match the backend triage source's `sourceId`.
  */
 export const MAINTENANCE_SIGNAL_SOURCE = "maintenance";
 
 /**
- * Pure, dependency-free deriver shared by the frontend `SystemSignalsSlot`
- * filler and the backend `system.issues` aggregator contributor. Given the
+ * Pure, dependency-free deriver used by the backend triage source. Given the
  * maintenances grouped by systemId (the same shape both the bulk RPC and the
  * backend global query return), it emits one {@link SystemSignal} per
  * IN-PROGRESS window, keyed by systemId.
@@ -27,8 +25,7 @@ export const MAINTENANCE_SIGNAL_SOURCE = "maintenance";
  * result (healthy as far as this source is concerned), so the output is safe to
  * feed straight into the dashboard map / aggregator merge.
  *
- * `systemIds`, when provided, restricts which systems are considered (the
- * frontend filler passes the overview's systems). When omitted, every system
+ * `systemIds`, when provided, restricts which systems are considered (callers pass the systems they care about). When omitted, every system
  * present in `maintenancesBySystem` is considered (the backend reads globally).
  */
 export function deriveMaintenanceSignals({

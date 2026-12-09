@@ -11,8 +11,8 @@ import type { System } from "./types";
  * per-system data (e.g. an assigned-health-check count) can bulk-fetch for the
  * whole visible set in ONE request keyed on that array, instead of one request
  * per row: every row receives the same ids, so identical-input queries dedupe.
- * This mirrors how {@link CatalogBrowseHealthSlot} and {@link SystemSignalsSlot}
- * pass `systemIds` for bulk-fetching.
+ * This mirrors how {@link CatalogBrowseHealthSlot} passes `systemIds` for
+ * bulk-fetching.
  *
  * @example
  * // In your plugin
@@ -172,8 +172,8 @@ export type SystemSignalTone = "error" | "warn" | "info";
 export interface SystemSignal {
   /**
    * Stable id of the contributing source, e.g. "incident" / "slo" /
-   * "healthcheck". Used to de-duplicate a source's contribution when it
-   * re-reports (see {@link SystemSignalsSlotContext.onSignals}).
+   * "healthcheck". Used to attribute and de-duplicate a source's
+   * contribution.
    */
   source: string;
   /** Severity tone. */
@@ -234,76 +234,11 @@ export function signalStatusKind({
 }
 
 /**
- * The per-system-id signal map a {@link SystemSignalsSlot} filler reports for
- * the systems it was handed. Systems absent from the map have no signal from
- * that source (i.e. healthy as far as that source is concerned).
+ * The per-system-id signal map the shared signal derivers return. Systems absent
+ * from the map have no signal from that source (healthy as far as it is
+ * concerned). Triage backends convert these to issues with `signalToDraft`.
  */
 export type SystemSignalsMap = Record<string, SystemSignal[]>;
-
-/**
- * Context passed to a {@link SystemSignalsSlot} filler.
- *
- * - `systemIds` — every system in the overview, so the filler can bulk-fetch
- *   their state in a single request (no N+1).
- * - `onSignals` — the filler reports its resolved per-system signals here,
- *   tagged with its own stable `sourceId`. Re-reporting with the same
- *   `sourceId` REPLACES that source's previous contribution (so a source that
- *   reports an empty map clears its signals). The dashboard derives which
- *   systems need attention purely from this DATA — healthy systems are simply
- *   absent from every source's map.
- *
- * The filler renders nothing visible — it is a headless data boundary, exactly
- * like {@link CatalogBrowseHealthSlot}.
- */
-export interface SystemSignalsSlotContext {
-  systemIds: string[];
-  onSignals: (sourceId: string, signals: SystemSignalsMap) => void;
-  /**
-   * The filler reports whether its bulk data is still loading, tagged with the
-   * SAME stable `sourceId` it uses for {@link onSignals}. The dashboard shows a
-   * loading placeholder for the overview until every mounted source has settled
-   * at least once - otherwise an empty problem list briefly reads as "all
-   * systems healthy" before any source has actually loaded. Report `true` while
-   * the query is pending and `false` once it settles (background refetches
-   * should NOT re-report `true` on their own - drive this from the initial-load
-   * flag, e.g. TanStack's `isLoading`). A source that never reports is treated
-   * as still loading; the dashboard bounds the wait so a non-reporting third-
-   * party filler cannot hang the overview forever.
-   */
-  onLoadingChange: (sourceId: string, loading: boolean) => void;
-}
-
-/**
- * Extensible platform contract for the dashboard "needs attention" overview.
- *
- * @deprecated Nothing in the platform renders this slot any more: Home and the
- * dashboard "System health" widget read `triage.getIssues`, and the system page
- * reads the system hub. Fillers still register and compile, but their signals
- * are never shown. Contribute a `TriageIssueSource` from your backend instead
- * (`triageIssuesExtensionPoint`). The slot id is a published third-party
- * contract, so it stays until a major release.
- *
- * Any plugin FILLS this slot to contribute per-system state signals; the
- * dashboard CONSUMES it (rendering the slot once, headless) and aggregates
- * every source's signals to surface, sort, count, and deep-link problem
- * systems. A new plugin adds a whole new kind of state to the overview just by
- * filling this slot — no dashboard change required.
- *
- * @example
- * // In your plugin
- * import { SystemSignalsSlot } from "@checkstack/catalog-common";
- *
- * extensions: [{
- *   id: "my-plugin.system-signals",
- *   slotId: SystemSignalsSlot.id,
- *   component: ({ systemIds, onSignals }) => (
- *     <MyBulkSignalReporter systemIds={systemIds} onSignals={onSignals} />
- *   ),
- * }]
- */
-export const SystemSignalsSlot = createSlot<SystemSignalsSlotContext>(
-  "plugin.catalog.system-signals"
-);
 
 /**
  * Context passed to a {@link CatalogBrowseDataBoundarySlot} filler.

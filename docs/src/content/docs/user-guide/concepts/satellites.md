@@ -47,11 +47,11 @@ The pairing flow:
 
 ## Assigning checks to satellites
 
-By default a health check assignment runs locally on the core. To use satellites, edit the assignment in the health check editor's **Assignment** section (open the check from the system's **Checks** tab or from **Monitors > Health checks**), under the assignment's **Execution** panel:
+By default a health check assignment runs locally on the core. To use satellites, edit the assignment in the health check editor's **Assignment** section (open the check from the system's **Checks** tab or from **Monitors > Health checks**), under the assignment's **Execution** panel (**Execution Sources**):
 
-- **Satellite IDs.** Pick one or more satellites to run the check from.
-- **Include local.** When satellites are selected, you can decide whether the core also continues running the check locally in parallel. Default is on.
-- **Environments per satellite.** Once a satellite is assigned, you can scope it to specific environments. The default is all of them.
+- **Assigned Satellites.** Tick one or more satellites to run the check from.
+- **Run Locally.** Decide whether the core also keeps running the check itself, in parallel with the satellites. Default is on. At least one source must stay enabled.
+- **Environments per satellite.** Once a satellite is assigned, you can scope it to **All environments**, **Specific** ones or **None**. The default is all of them.
 
 Each result is tagged with its **source**: `null` for local execution, the satellite's UUID otherwise. The UI shows a human-readable source label (for example, "EU West (eu-west-1)") on each run row and aggregates per-source for charts.
 
@@ -76,12 +76,12 @@ A satellite can only ever narrow the assignment's own environment selector, neve
 
 Every **(environment, location)** pair is evaluated independently against the check's thresholds, and the worst result decides the check's status. A check that passes from the core but fails from a satellite is **unhealthy**, not healthy - the service is unreachable for whoever that satellite speaks for.
 
-The system overview names the location on each row once a check runs from more than one place, so you can see which one is failing without opening run history. The dashboard's "X of Y checks failing" counts these slices, so a check probing one environment from the core and one satellite counts as two.
+The system overview names the location on each row once a check runs from more than one place, so you can see which one is failing without opening run history. Home reports one issue per failing check and environment, and names the failing locations in its detail (for example "Unhealthy from EU West (1 of 2 locations)"), so a check probing one environment from the core and one satellite never shows as two rows.
 
 > [!WARNING]
 > Do not assign a satellite to a check it has no route to. A satellite that fails every run makes the check unhealthy - which is correct, and is the whole point - so scope satellites to the environments they can actually reach (above) rather than leaving a permanently-failing probe in place.
 
-Retiring a location retires its verdict with it: remove a satellite from the check (or turn **Include local** off) and its slice stops counting immediately. Its history is preserved under **Old checks** in the system overview.
+Retiring a location retires its verdict with it: remove a satellite from the check (or turn **Run Locally** off) and its slice stops counting immediately. Its history is preserved under **Old checks** in the system overview.
 
 ## Forwarding telemetry and scraping metrics
 
@@ -153,7 +153,7 @@ The satellite emits a heartbeat on its WebSocket connection. The core keeps a `l
 
 ### What happens to the checks it was running
 
-A check assigned only to satellites (**Include local** off) is executed by those satellites and not by the core. If every satellite assigned to it is offline, nobody runs it - so the core records a **degraded** run carrying a "no assigned satellite is online" message.
+A check assigned only to satellites (**Run Locally** off) is executed by those satellites and not by the core. If every satellite assigned to it is offline, nobody runs it - so the core records a **degraded** run carrying a "no assigned satellite is online" message.
 
 Degraded, not unhealthy: the target may be perfectly fine, and what actually failed is our ability to observe it. Marking it unhealthy would raise incident-grade alarms about healthy services every time a satellite host reboots.
 
@@ -211,7 +211,7 @@ Satellites report their version on connect. The core does not auto-update satell
 |-------------|-------------------|
 | **Settings > Platform > Satellites** (`/settings/satellites`) | List, create, delete, and rotate tokens for satellites. |
 | **Satellite detail** | See online status, last heartbeat, version, tags, and capability badges. Rotate the token. |
-| **Health check editor -> Assignment -> Execution** | Pick which satellites execute the check. Toggle `Include local`. |
+| **Health check editor -> Assignment -> Execution** | Pick which satellites execute the check. Toggle **Run Locally**. |
 | **Health check run row** | See the source label per result (Local, EU West, ...). |
 
 ## Where to go next

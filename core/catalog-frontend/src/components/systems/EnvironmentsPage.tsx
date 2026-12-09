@@ -2,6 +2,7 @@ import React from "react";
 import { wrapInSuspense } from "@checkstack/frontend-api";
 import { PageLayout } from "@checkstack/ui";
 import { CatalogManagement } from "../manage/CatalogManagement";
+import { OrganizationDefaultEnvironmentCard } from "../OrganizationDefaultEnvironmentCard";
 
 /**
  * Environments (`/systems/environments`): where systems run (production,
@@ -13,6 +14,7 @@ const EnvironmentsPageContent: React.FC = () => (
     title="Environments"
     subtitle="Tag where your systems run and give each environment its own custom fields"
   >
+    <OrganizationDefaultEnvironmentCard />
     <CatalogManagement section="environments" />
   </PageLayout>
 );

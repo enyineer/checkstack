@@ -26,7 +26,6 @@ import {
   CatalogBrowseDataBoundarySlot,
   SystemStateBadgesSlot,
   CatalogBrowseHealthSlot,
-  SystemSignalsSlot,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
 import {
@@ -208,14 +207,6 @@ export default createFrontendPlugin({
       load: () =>
         import("./components/CatalogBrowseHealthFiller").then((m) => ({
           default: m.CatalogBrowseHealthFiller,
-        })),
-    }),
-    createSlotExtension(SystemSignalsSlot, {
-      id: "healthcheck.dashboard.signals",
-      // Lazy: only loads when the dashboard overview mounts the slot.
-      load: () =>
-        import("./components/HealthSignalsFiller").then((m) => ({
-          default: m.HealthSignalsFiller,
         })),
     }),
     // System hub: Checks tab, Overview card and "Add health check".

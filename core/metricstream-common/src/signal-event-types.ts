@@ -1,8 +1,8 @@
 import type { ImportantEventType } from "./schemas";
 
 /**
- * The important-event types metricstream surfaces as dashboard "needs attention"
- * SIGNALS (via `SystemSignalsSlot`). `scrape_failing` (a pull source that cannot
+ * The important-event types metricstream surfaces as "needs attention"
+ * triage ISSUES. `scrape_failing` (a pull source that cannot
  * be scraped) and `series_cap` (the stream is dropping series at its cardinality
  * cap) are genuine, clearly-bad attention events. `silence` is deliberately
  * excluded - it is already the metricstream HEALTH strategy's job (it drives the

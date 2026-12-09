@@ -10,17 +10,14 @@ import type { AnomalyState } from "./schema";
 import { anomalyStateToKind } from "./status-kind";
 
 /**
- * Stable source id under which anomaly signals are reported, both to the
- * dashboard {@link SystemSignalsSlot} (frontend) and the `system.issues`
- * backend aggregator. MUST match the contributor's `sourceId`.
+ * Stable source id under which anomaly issues are reported to triage (and so
+ * the `system.issues` tool). MUST match the triage source's `sourceId`.
  */
 export const ANOMALY_SIGNAL_SOURCE_ID = "anomaly";
 
 /**
- * The minimal anomaly-row shape the signal deriver needs. Both the frontend
- * filler (from the `getAnomalies` RPC rows) and the backend contributor (from
- * the service rows) project their data down to this before deriving signals, so
- * the produced signals are identical on both sides.
+ * The minimal anomaly-row shape the signal deriver needs. The backend triage
+ * source projects the service rows down to this before deriving signals.
  */
 export interface AnomalySignalRow {
   systemId: string;
@@ -54,8 +51,7 @@ const STATE_SIGNAL: Record<
 };
 
 /**
- * Pure, dependency-free deriver shared by the frontend dashboard filler and the
- * backend `system.issues` contributor. Maps anomaly rows into a
+ * Pure, dependency-free deriver used by the backend triage source. Maps anomaly rows into a
  * {@link SystemSignalsMap}, emitting one signal per problem row (confirmed
  * anomalies as `warn`, suspicious rows as `info`). Recovered rows are skipped,
  * so only systems with a current problem appear in the result.

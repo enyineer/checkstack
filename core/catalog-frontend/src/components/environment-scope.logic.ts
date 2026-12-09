@@ -16,3 +16,15 @@ export function environmentPickerLabel({
     "Unknown environment"
   );
 }
+
+/**
+ * The organization's default environment id: the environment flagged
+ * `isDefault`, or `undefined` when none is set.
+ */
+export function organizationDefaultEnvironmentId({
+  environments,
+}: {
+  environments: readonly { id: string; isDefault?: boolean }[];
+}): string | undefined {
+  return environments.find((env) => env.isDefault)?.id;
+}
