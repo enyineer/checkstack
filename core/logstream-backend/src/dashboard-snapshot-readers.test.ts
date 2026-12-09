@@ -79,7 +79,6 @@ function args({
     maxDataPoints: 300,
     readIssues: async () => [],
     gate: async ({ ids }) => ids.filter((id) => allowed.includes(id)),
-    readIssues: async () => [],
     rpcClient: {
       forPlugin: () => client,
     } as unknown as DashboardSnapshotReadArgs<LogsQuery>["rpcClient"],
