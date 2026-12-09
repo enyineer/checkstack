@@ -71,18 +71,27 @@ test.describe("automations", () => {
       page.getByRole("heading", { name: "New automation" }),
     ).toBeVisible({ timeout: 20_000 });
 
+    // A brand-new draft is incomplete by definition. Save stays clickable (a
+    // greyed-out button would be a dead end); the header summarizes what is
+    // missing in neutral wording until a save is attempted.
     const saveButton = page.getByRole("button", { name: "Save" });
-    // With no name AND no trigger, save must be disabled (name is required and
-    // the definition validator rejects an empty triggers array).
-    await expect(saveButton).toBeDisabled();
-
-    // Filling a name alone is not enough — the missing trigger still blocks it.
-    await page.getByLabel("Name").fill(`No Trigger-${NS}`);
-    await expect(saveButton).toBeDisabled();
-
-    // The triggers section spells out the requirement.
     await expect(
-      page.getByText("An automation needs at least one trigger."),
+      page.getByRole("button", { name: /things? to finish before saving/ }),
+    ).toBeVisible();
+
+    // Filling a name alone is not enough - the missing trigger still blocks the
+    // save. Attempting it saves nothing, stays on the editor and reveals the
+    // problems as "N issues to fix".
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill(`No Trigger-${NS}`);
+    await saveButton.click();
+    await expect(page).toHaveURL(/\/automations\/new\/blank$/);
+    const issues = page.getByRole("button", { name: /issues? to fix/ });
+    await expect(issues).toBeVisible();
+
+    // The summary spells out the requirement.
+    await issues.click();
+    await expect(
+      page.getByRole("button", { name: "Add at least one trigger." }),
     ).toBeVisible();
   });
 
@@ -100,7 +109,7 @@ test.describe("automations", () => {
     ).toBeVisible({ timeout: 20_000 });
 
     // Name.
-    await page.getByLabel("Name").fill(AUTOMATION_NAME);
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill(AUTOMATION_NAME);
 
     // Run as (Service Account) — pick the one we just created.
     await page.getByLabel("Run as (service account)").click();

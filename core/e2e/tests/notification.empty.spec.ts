@@ -75,7 +75,7 @@ test.describe("notifications & subscriptions", () => {
     await expect(page.getByRole("button", { name: "Unread" })).toBeVisible();
     await expect(
       page.getByText(
-        "You're all caught up. New notifications about systems you're subscribed to will show up here.",
+        "No unread notifications. Switch the filter to All to see earlier ones.",
       ),
     ).toBeVisible();
   });

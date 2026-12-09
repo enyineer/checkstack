@@ -437,8 +437,18 @@ const AutomationEditContent: React.FC = () => {
     // A save attempt reveals every error; if something blocks, take the user
     // to the first problem instead of silently doing nothing.
     visibility.markSubmitted();
-    if (blockers.length > 0) {
-      handleResolveBlocker(blockers[0]!);
+    // Block here only on what is known fresh: the field errors and the
+    // client-side placeholder check. The server's definition issues are
+    // debounced and can be stale for a moment after an edit (a trigger was just
+    // added but "Add at least one trigger" is still listed), so they are NOT
+    // trusted to refuse a save; the authoritative validation below decides.
+    const freshBlockers = summarizeBlockingIssues({
+      nameError,
+      runAsError,
+      definitionIssues: findTemplatePlaceholders(definition),
+    });
+    if (freshBlockers.length > 0) {
+      handleResolveBlocker(freshBlockers[0]!);
       return;
     }
     const committed = commitActiveTab();
@@ -459,7 +469,15 @@ const AutomationEditContent: React.FC = () => {
     const validation = await validateMutation.mutateAsync({
       definition: merged,
     });
-    if (!validation.valid) return;
+    if (!validation.valid) {
+      // The errors are now in `validationErrors` (the onSuccess above), so the
+      // summary lists them; take the user to the first one.
+      const [first] = summarizeBlockingIssues({
+        definitionIssues: validation.errors,
+      });
+      if (first) handleResolveBlocker(first);
+      return;
+    }
 
     // Empty input = Ungrouped. On create we omit it; on update we send `null`
     // so an explicit clear round-trips (undefined would leave it unchanged).

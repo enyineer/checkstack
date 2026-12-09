@@ -31,8 +31,8 @@ test.describe("API reference", () => {
     await row.click();
 
     // The detail shows the schema viewer, the request snippets and Try it.
-    await expect(page.getByRole("group", { name: "Output" })).toBeVisible();
-    await expect(page.getByText("Try it")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Output", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Try it" })).toBeVisible();
     await expect(page.getByText(/CHECKSTACK_API_KEY/).first()).toBeVisible();
   });
 

@@ -232,9 +232,9 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
       .filter({ hasText: TEAM_NAME });
     await expect(teamRow).toBeVisible();
 
-    // The edit action is the middle ghost button in the row's Actions cell
-    // (manage members, edit, delete).
-    await teamRow.getByRole("button").nth(1).click();
+    await teamRow
+      .getByRole("button", { name: `Edit ${TEAM_NAME}`, exact: true })
+      .click();
 
     const dialog = page.getByRole("dialog");
     await expect(
@@ -266,8 +266,9 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
       .filter({ hasText: TEAM_NAME_EDITED });
     await expect(teamRow).toBeVisible();
 
-    // The delete action is the trailing ghost button in the row's Actions cell.
-    await teamRow.getByRole("button").last().click();
+    await teamRow
+      .getByRole("button", { name: `Delete ${TEAM_NAME_EDITED}`, exact: true })
+      .click();
 
     const confirm = page.getByRole("dialog");
     await expect(confirm.getByText("Delete team")).toBeVisible();

@@ -1,4 +1,5 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import type { Page } from "@playwright/test";
 
 /**
  * Dashboard (overview landing + tips banner).
@@ -31,6 +32,17 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 test.describe.configure({ mode: "serial" });
 
 const NAV_TIMEOUT = 30_000;
+
+/**
+ * The tips banner title is a paragraph; the separate welcome-tour card on Home
+ * uses the same words as an <h2> (and appears once the tour model has loaded),
+ * so pin the paragraph to stay unambiguous regardless of that timing.
+ */
+function tipBannerTitle(page: Page) {
+  return page
+    .getByText("Welcome to Checkstack", { exact: true })
+    .and(page.locator("p"));
+}
 
 test.describe("dashboard overview & tips banner", () => {
   test("the landing route renders the dashboard overview section", async ({
@@ -112,9 +124,7 @@ test.describe("dashboard overview & tips banner", () => {
     await page.goto("/?view=dashboard");
 
     // The TipBanner headline.
-    await expect(
-      page.getByText("Welcome to Checkstack", { exact: true }),
-    ).toBeVisible({ timeout: NAV_TIMEOUT });
+    await expect(tipBannerTitle(page)).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // The banner's actionHint coaches users about the lightbulb affordance.
     await expect(
@@ -136,7 +146,7 @@ test.describe("dashboard overview & tips banner", () => {
   }) => {
     await page.goto("/?view=dashboard");
 
-    const banner = page.getByText("Welcome to Checkstack", { exact: true });
+    const banner = tipBannerTitle(page);
     await expect(banner).toBeVisible({ timeout: NAV_TIMEOUT });
 
     await page.getByRole("button", { name: "Dismiss tip" }).click();

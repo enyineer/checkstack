@@ -106,28 +106,40 @@ test.describe("GitOps & kind registry", () => {
     ).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText("Route not found");
 
-    // Kind cards render their kind name as a card title; at least one is visible.
+    // The registry opens on the overview and offers the registered kinds in a
+    // page picker (or the side nav on wide containers). The catalog System kind
+    // is always registered.
     await expect(
-      page.getByText(/Entity kind with \d+ base properties/).first(),
+      page.getByRole("combobox", { name: "Choose a page or kind" })
+        .or(page.getByRole("navigation", { name: "Kinds" })),
     ).toBeVisible();
+
+    // Deep link to one kind: its page shows the kind name as a heading and the
+    // About / Fields / Examples tabs.
+    await page.goto("/settings/developer/kind-registry?kind=System");
+    await expect(
+      page.getByRole("heading", { name: "System", level: 3, exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("tab", { name: "Fields" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Examples" })).toBeVisible();
   });
 
-  test("a kind card expands to reveal its YAML example", async ({ page }) => {
-    await page.goto("/settings/developer/kind-registry");
+  test("a kind page shows its YAML example on the Examples tab", async ({ page }) => {
+    await page.goto("/settings/developer/kind-registry?kind=System");
 
     await expect(
-      page.getByRole("heading", { name: "Developer tools", level: 2 }),
+      page.getByRole("heading", { name: "System", level: 3, exact: true }),
     ).toBeVisible({ timeout: 15_000 });
 
-    // Expand the first kind card by clicking its description header.
-    const firstCardHeader = page
-      .getByText(/Entity kind with \d+ base properties/)
-      .first();
-    await firstCardHeader.click();
+    await page.getByRole("tab", { name: "Examples" }).click();
+    await expect(page).toHaveURL(/tab=examples/);
 
-    // The expanded card shows the YAML example section heading.
+    // The minimal example is always rendered as a copyable YAML block.
     await expect(
-      page.getByRole("heading", { name: "YAML Example" }),
+      page.getByRole("heading", { name: "Minimal", level: 4 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Copy Minimal System example/i }),
     ).toBeVisible();
   });
 });

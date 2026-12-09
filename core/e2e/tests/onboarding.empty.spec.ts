@@ -112,7 +112,11 @@ test.describe("Automations (empty state)", () => {
     await expect(
       page.getByRole("link", { name: "New automation" }),
     ).toBeVisible();
-    await expect(page.getByText("No automations yet")).toBeVisible();
+    // A manager's empty state teaches how to start instead of just saying "none".
+    await expect(page.getByText("Automate your first response")).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Start from a template" }),
+    ).toBeVisible();
   });
 });
 

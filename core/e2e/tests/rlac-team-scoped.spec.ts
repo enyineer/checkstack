@@ -1,5 +1,6 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
 
 /**
  * RLAC / team-scoped access, end to end through the UI.
@@ -124,54 +125,14 @@ test("a team member manages only the systems their team is granted", async ({
     await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible({
       timeout: NAV,
     });
-    await page.getByRole("button", { name: "Create team" }).click();
-    const createDialog = page.getByRole("dialog");
-    await expect(
-      createDialog.getByRole("heading", { name: "Create team" }),
-    ).toBeVisible();
-    await createDialog.getByLabel("Name").fill(TEAM_NAME);
-    await createDialog.getByRole("button", { name: "Create", exact: true }).click();
+    await createTeamAndOpen({ page, teamName: TEAM_NAME });
+    await addMemberToOpenTeam({ page, member: MEMBER });
 
-    // The teams list can lag the create: the success toast that used to be
-    // asserted here fires BEFORE the list refetches, so waiting on it never
-    // helped, and under full-suite load the lag has exceeded the test timeout.
-    // Reload if the row has not appeared rather than waiting indefinitely on a
-    // refetch that may already have settled elsewhere. Same pattern as
-    // rlac-automation-team.spec.ts, which is why that spec stays green under
-    // load while this one did not.
-    const manage = page.getByRole("dialog");
-    await expect(async () => {
-      const row = page.getByRole("row", { name: new RegExp(TEAM_NAME) });
-      if (!(await row.isVisible().catch(() => false))) {
-        await page.reload();
-      }
-      await row.getByRole("button", { name: /Manage/i }).click();
-      // SHORT: inside a `toPass` loop, so it must fail fast enough to retry.
-      await expect(
-        manage.getByRole("heading", { name: new RegExp(`Manage ${TEAM_NAME}`) }),
-      ).toBeVisible({ timeout: 5000 });
-    }).toPass({ timeout: NAV });
-
-    // Add the member by email (combobox results are buttons in a portal).
-    await manage
-      .getByPlaceholder("Add a user by name or email")
-      .fill(MEMBER.email);
-    await page
-      .getByRole("button", { name: new RegExp(MEMBER.name) })
-      .click();
-    // Durable outcome, not the auto-dismissing toast: the member is now listed
-    // in the team's manage dialog.
-    await expect(
-      manage.getByText(MEMBER.email, { exact: false }),
-    ).toBeVisible({ timeout: NAV });
-
-    // Grant MANAGE on SYS_MANAGED: pick the "System" type, then search. A new
-    // grant defaults to Manage (relation "editor"). Type char-by-char so the
-    // debounced search-as-you-type fires, and wait for the result to render
-    // before clicking it.
-    await manage.getByRole("combobox", { name: "Resource type" }).click();
-    await page.getByRole("option", { name: "System", exact: true }).click();
-    const resourceSearch = manage.getByPlaceholder("Search resources by name");
+    // Grant MANAGE on SYS_MANAGED from the team page's "Systems this team
+    // looks after" section. A new system defaults to the Editor role (manage).
+    // Type char-by-char so the debounced search-as-you-type fires, and wait for
+    // the result to render before clicking it.
+    const resourceSearch = page.getByPlaceholder("Search systems by name");
     await resourceSearch.click();
     await resourceSearch.pressSequentially(SYS_MANAGED, { delay: 30 });
     const grantResult = page.getByRole("button", {
@@ -180,7 +141,7 @@ test("a team member manages only the systems their team is granted", async ({
     });
     await expect(grantResult).toBeVisible({ timeout: 15_000 });
     await grantResult.click();
-    await expect(page.getByText("Access granted")).toBeVisible({
+    await expect(page.getByText("System added to the team")).toBeVisible({
       timeout: NAV,
     });
 
