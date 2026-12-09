@@ -52,6 +52,19 @@ moments ago** - add a NEW migration:
    Editing the **newly generated** file's body to add data SQL is fine; editing
    an **older, already-listed** migration is not.
 
+## Indexes on existing tables are built online automatically
+
+Write a plain drizzle-generated `CREATE [UNIQUE] INDEX` in the migration; do
+NOT hand-write `CONCURRENTLY` (it cannot run in the migration transaction) and
+do NOT document a manual pre-upgrade step. `runPluginMigrations` builds such
+indexes with `CREATE INDEX CONCURRENTLY` outside the transaction when the table
+already exists, then rewrites the statement to `IF NOT EXISTS` in the runtime
+copy, so writes are never blocked and users do nothing. An index on a table
+created in the same pending batch is built normally. A failed online build
+(e.g. a UNIQUE index over duplicates) falls back to the transactional migration.
+See `core/backend/src/utils/online-index-builds.ts` and the Online index builds
+section of `docs/src/content/docs/developer-guide/backend/drizzle-schema.md`.
+
 ## Cross-plugin ordering (promotions and drops)
 
 Plugin migration chains run in **topological dependency order** (deps first;

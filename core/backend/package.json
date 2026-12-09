@@ -48,6 +48,7 @@
     "zod": "^4.2.1"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.0.3",
     "@types/pg": "^8.11.0",
     "@types/bun": "latest",
     "@types/semver": "^7.5.0",

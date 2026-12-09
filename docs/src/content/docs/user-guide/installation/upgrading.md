@@ -53,39 +53,9 @@ The two-minute pre-flight check:
 3. **Note your `ENCRYPTION_MASTER_KEY`.** You will need it after restore. Losing it means losing every encrypted secret.
 4. **Plan downtime.** Single-replica deployments take a brief outage during the restart. Schedule the window.
 
-## Large health-check history: the run index migration
+## Large tables and new indexes
 
-The release that adds the bulk heartbeat strip includes a health-check migration (`0023_neat_paper_doll`) that builds the index `health_check_runs_system_time_idx` on `health_check_runs (system_id, timestamp)`. Migrations run inside one transaction, so the index is built without `CONCURRENTLY`. While it builds, Postgres blocks writes to `health_check_runs`: new run results queue up and the app waits until the build finishes. On a small table this takes well under a second. On a table with tens of millions of runs it can take minutes, and the platform does not finish starting until it is done.
-
-If your `health_check_runs` table is large, build the index yourself **before** the upgrade, without blocking writes. The migration is not written with `IF NOT EXISTS`, so an existing index alone would make it fail with `relation "health_check_runs_system_time_idx" already exists`. You therefore also record the migration as applied, so the upgrade skips it. Do all of this against the database that is still on the previous release (its last health-check migration is `0022`):
-
-```sql
--- 1. Build the index without blocking writes. Run it outside a transaction
---    (for example with psql, one statement per call). Same name, columns and
---    order as the migration.
-CREATE INDEX CONCURRENTLY IF NOT EXISTS "health_check_runs_system_time_idx"
-  ON "plugin_healthcheck"."health_check_runs" USING btree ("system_id", "timestamp");
-
--- 2. Confirm it is valid. If indisvalid is false, a build was interrupted:
---    DROP INDEX CONCURRENTLY the index and run step 1 again.
-SELECT i.indisvalid
-FROM pg_index i
-JOIN pg_class c ON c.oid = i.indexrelid
-WHERE c.relname = 'health_check_runs_system_time_idx';
-
--- 3. Record migration 0023 as applied, so the upgrade does not run it again.
---    The hash is the SHA-256 of the migration file
---    (core/healthcheck-backend/drizzle/0023_neat_paper_doll.sql, from the
---    release you are upgrading to). created_at is that migration's "when" value
---    in drizzle/meta/_journal.json.
-INSERT INTO "plugin_healthcheck"."__drizzle_migrations" ("hash", "created_at")
-VALUES ('b67b4e4cac7b445c323edd19706e40759610037f7044ac88a6742c9109746424', 1796712051469);
-```
-
-The migrator only runs migrations newer than the latest recorded `created_at`, so the later health-check migration (`0024`) still runs normally on upgrade. If you skip this procedure, the upgrade still works; it just holds the write block described above for the duration of the index build.
-
-> [!WARNING]
-> Do step 3 only after step 2 shows a valid index, and only when your database has not yet applied `0023`. Recording a migration as applied without the index in place leaves the heartbeat query slow, and the platform never builds the index afterwards.
+Upgrades that add an index to an existing table, such as the health-check run history, build it online automatically while the platform starts. The index is created with `CREATE INDEX CONCURRENTLY`, so writes to the table are not blocked, and the log shows each index with its table and build time. You do not run any SQL beforehand. On very large tables the build can take minutes and startup waits for it. If you run several replicas, one builds the index and the others wait for it to finish.
 
 ## The upgrade itself
 
