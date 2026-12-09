@@ -40,7 +40,7 @@ describe("createHeartbeatTimelineProvider", () => {
     });
     expect(out).toEqual({ s1: { buckets: ["down"] } });
     expect(calls).toEqual([
-      { systemIds: ["s1"], from: window.from, to: window.to, buckets: 36, environmentId: "prod" },
+      { systemIds: ["s1"], startDate: window.from, endDate: window.to, buckets: 36, environmentId: "prod" },
     ]);
     expect(provider.accessRule.id).toContain("status");
   });

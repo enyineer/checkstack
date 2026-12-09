@@ -251,13 +251,15 @@ export function createRouter({
     .use(autoAuthMiddleware);
 
   return os.router({
-    listIncidents: os.listIncidents.handler(async ({ input, context }) => {
+    listIncidents: os.listIncidents.handler(async ({ input: rawInput, context }) => {
+      // The contract default (500) only applies when an input object is sent.
+      const input = { ...rawInput, limit: rawInput?.limit ?? 500 };
       // A SQL LIMIT runs BEFORE the `listKey` read post-filter, so a team-scoped
       // caller could get fewer than `limit` rows. When the platform exposes the
       // `listAccess` pre-filter hook, page until `limit` READABLE rows are
       // collected. The post-filter still enforces on the final output.
       const readable = context.listAccess?.incidents;
-      if (input?.limit !== undefined && readable) {
+      if (readable) {
         const incidents = await fillReadablePage({
           limit: input.limit,
           filterReadableIds: readable.filterReadableIds,
@@ -273,12 +275,12 @@ export function createRouter({
       }
       // Free-text searches are unbounded in shape, so they bypass the shared
       // list cache instead of fragmenting it into one entry per search term.
-      if (input?.query) {
+      if (input.query) {
         return { incidents: await service.listIncidents(input) };
       }
       return {
-        incidents: await cache.wrapList(input ?? {}, () =>
-          service.listIncidents(input ?? {}),
+        incidents: await cache.wrapList(input, () =>
+          service.listIncidents(input),
         ),
       };
     }),
@@ -803,112 +805,6 @@ export function createRouter({
         );
         return { suppressed };
       }),
-
-    createAutoIncident: os.createAutoIncident.handler(
-      async ({ input }) => {
-        // No user context for service-initiated incidents; createdBy stays
-        // null and the timeline shows the originating plugin via the entity
-        // state. Driven through the reactive `incident` entity (§10.1); the
-        // deriver fires `incident.created` from the resulting change. The id
-        // is generated up front so the create's `prev` snapshot is null.
-        const incidentId = crypto.randomUUID();
-        let result!: Awaited<ReturnType<typeof service.createIncident>>;
-        await writeIncidentEntity({
-          handle: getIncidentEntity?.(),
-          incidentId,
-          apply: async () => {
-            result = await service.createIncident(input, undefined, incidentId);
-            return toIncidentEntityState(result);
-          },
-        });
-
-        await cache.invalidateForMutation({
-          incidentId: result.id,
-          systemIds: result.systemIds,
-        });
-
-        await notifyIncidentChanged({
-          incidentId: result.id,
-          systemIds: result.systemIds,
-          action: "created",
-        });
-
-        const systemNames = await resolveSystemNames(result.systemIds);
-        await notifyAffectedSystems({
-          catalogClient,
-          notificationClient,
-          logger,
-          incidentId: result.id,
-          incidentTitle: result.title,
-          systemIds: result.systemIds,
-          systemNames,
-          action: "created",
-          severity: result.severity,
-          updateMessage: input.initialMessage,
-        });
-
-        return { id: result.id };
-      },
-    ),
-
-    resolveAutoIncident: os.resolveAutoIncident.handler(
-      async ({ input }) => {
-        // Idempotent: a missing incident is treated as success so the
-        // auto-close worker can be re-run safely. Probe first so the no-op
-        // case never drives an entity write.
-        const exists = await service.getIncident(input.id);
-        if (!exists) {
-          return { success: true };
-        }
-
-        // Drive the resolve through the reactive `incident` entity (§10.1):
-        // the REAL resolve runs INSIDE `apply`, so `prev` is snapshotted
-        // before the status flips and the deriver fires `incident.resolved`
-        // from the status → resolved transition. An already-resolved incident
-        // yields an empty diff and no event — the idempotent re-run case.
-        let result: IncidentWithSystems | undefined;
-        await writeIncidentEntity({
-          handle: getIncidentEntity?.(),
-          incidentId: input.id,
-          apply: async () => {
-            result = await service.resolveIncident(input.id, input.message);
-            // The probe found it; a race could still delete it mid-write.
-            // Fall back to the pre-write state so the diff is a no-op.
-            return toIncidentEntityState(result ?? exists);
-          },
-        });
-        if (!result) {
-          return { success: true };
-        }
-
-        await cache.invalidateForMutation({
-          incidentId: result.id,
-          systemIds: result.systemIds,
-        });
-
-        await notifyIncidentChanged({
-          incidentId: result.id,
-          systemIds: result.systemIds,
-          action: "resolved",
-        });
-
-        const systemNames = await resolveSystemNames(result.systemIds);
-        await notifyAffectedSystems({
-          catalogClient,
-          notificationClient,
-          logger,
-          incidentId: result.id,
-          incidentTitle: result.title,
-          systemIds: result.systemIds,
-          systemNames,
-          action: "resolved",
-          severity: result.severity,
-          updateMessage: input.message,
-        });
-
-        return { success: true };
-      },
-    ),
 
     addLink: os.addLink.handler(async ({ input }) => {
       // Verify incident exists so the FK violation surfaces as NOT_FOUND.

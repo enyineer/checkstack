@@ -214,7 +214,11 @@ export function createHeartbeatReader({
     read: async (input) => {
       const systemIds = [...new Set(input.systemIds)];
       if (systemIds.length === 0) return {};
-      const plan = planHeartbeat(input);
+      const plan = planHeartbeat({
+        from: input.startDate,
+        to: input.endDate,
+        buckets: input.buckets,
+      });
       const environmentId = input.environmentId ?? null;
       const strips = await scope.wrapManyBatched(systemIds, {
         keyFor: (systemId) =>

@@ -38,6 +38,7 @@ import {
   type ConfigChangeRecord,
 } from "./config-change-log";
 import { buildSecretChanges } from "./config-secret-diff";
+import { runWithDuplicateGuard } from "./duplicate-guard";
 
 /**
  * Lazy accessor functions — populated during init(), consumed during reconcile.
@@ -283,25 +284,36 @@ export function buildHealthcheckKind(
 
       if (existingEntityId && !existingEntityId.startsWith("pending-")) {
         const before = await service.getConfiguration(existingEntityId);
-        const updated = await service.updateConfiguration(
-          existingEntityId,
-          {
-            name: displayName,
-            strategyId: spec.strategy,
-            config: migratedConfig,
-            intervalSeconds: spec.intervalSeconds,
-            collectors: validatedCollectors?.map((c) => ({
-              id: c.collectorId,
-              collectorId: c.collectorId,
-              config: c.config,
-              assertions: c.assertions,
-            })),
-          },
-          // GitOps is declarative: the authored YAML is the whole truth, so an
-          // omitted secret field means "not set" and must be removed, not
-          // silently restored from the stored row (keep-existing is UI-only).
-          { mergeSecrets: false },
-        );
+        // Same collector duplicate guard + advisory lock as the router, so a
+        // GitOps apply cannot create the duplicate (e.g. a second alert for one
+        // log pattern) the UI/API refuse.
+        const updated = await runWithDuplicateGuard({
+          database: deps.getDb(),
+          collectorRegistry: deps.getCollectorRegistry(),
+          strategyConfig: migratedConfig,
+          collectors: validatedCollectors,
+          existingConfigurationId: existingEntityId,
+          write: () =>
+            service.updateConfiguration(
+              existingEntityId,
+              {
+                name: displayName,
+                strategyId: spec.strategy,
+                config: migratedConfig,
+                intervalSeconds: spec.intervalSeconds,
+                collectors: validatedCollectors?.map((c) => ({
+                  id: c.collectorId,
+                  collectorId: c.collectorId,
+                  config: c.config,
+                  assertions: c.assertions,
+                })),
+              },
+              // GitOps is declarative: the authored YAML is the whole truth, so
+              // an omitted secret field means "not set" and must be removed, not
+              // silently restored from the stored row (keep-existing is UI-only).
+              { mergeSecrets: false },
+            ),
+        });
         // Every sync re-applies the YAML: log only a REAL change (diffed on the
         // redacted shapes, so no secret value enters the log).
         if (before && updated) {
@@ -347,17 +359,24 @@ export function buildHealthcheckKind(
         return { entityId: existingEntityId };
       }
 
-      const config = await service.createConfiguration({
-        name: displayName,
-        strategyId: spec.strategy,
-        config: migratedConfig,
-        intervalSeconds: spec.intervalSeconds,
-        collectors: validatedCollectors?.map((c) => ({
-          id: c.collectorId,
-          collectorId: c.collectorId,
-          config: c.config,
-          assertions: c.assertions,
-        })),
+      const config = await runWithDuplicateGuard({
+        database: deps.getDb(),
+        collectorRegistry: deps.getCollectorRegistry(),
+        strategyConfig: migratedConfig,
+        collectors: validatedCollectors,
+        write: () =>
+          service.createConfiguration({
+            name: displayName,
+            strategyId: spec.strategy,
+            config: migratedConfig,
+            intervalSeconds: spec.intervalSeconds,
+            collectors: validatedCollectors?.map((c) => ({
+              id: c.collectorId,
+              collectorId: c.collectorId,
+              config: c.config,
+              assertions: c.assertions,
+            })),
+          }),
       });
       await logGitOpsChange({
         deps,

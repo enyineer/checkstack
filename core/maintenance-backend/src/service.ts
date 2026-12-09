@@ -120,7 +120,7 @@ export class MaintenanceService {
     includeCompleted?: boolean;
     /** Case-insensitive substring match on the title (SQL ILIKE). */
     query?: string;
-    /** Max rows, latest start first. Unset keeps the unbounded legacy behavior. */
+    /** Max rows, latest start first. Unset is unbounded (internal callers only; the RPC always sets it). */
     limit?: number;
     /** Rows to skip (only with `limit`; ordering is `startAt desc, id desc`). */
     offset?: number;

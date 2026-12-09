@@ -45,8 +45,8 @@ export const GetBulkSystemHeartbeatInputSchema = z
           ),
       )
       .max(MAX_HEARTBEAT_SYSTEMS),
-    from: z.coerce.date(),
-    to: z.coerce.date(),
+    startDate: z.coerce.date().describe("Window start (ISO 8601)."),
+    endDate: z.coerce.date().describe("Window end (ISO 8601); at most 31 days after startDate."),
     buckets: z
       .number()
       .int()
@@ -58,13 +58,13 @@ export const GetBulkSystemHeartbeatInputSchema = z
      */
     environmentId: z.string().nullish(),
   })
-  .refine((input) => input.from.getTime() < input.to.getTime(), {
-    message: "`from` must be before `to`.",
-    path: ["from"],
+  .refine((input) => input.startDate.getTime() < input.endDate.getTime(), {
+    message: "`startDate` must be before `endDate`.",
+    path: ["startDate"],
   })
   .refine(
-    (input) => input.to.getTime() - input.from.getTime() <= MAX_HEARTBEAT_WINDOW_MS,
-    { message: "The window can cover at most 31 days.", path: ["to"] },
+    (input) => input.endDate.getTime() - input.startDate.getTime() <= MAX_HEARTBEAT_WINDOW_MS,
+    { message: "The window can cover at most 31 days.", path: ["endDate"] },
   );
 export type GetBulkSystemHeartbeatInput = z.infer<
   typeof GetBulkSystemHeartbeatInputSchema

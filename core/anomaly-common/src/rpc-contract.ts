@@ -112,17 +112,17 @@ export const ListAnomaliesPageInputSchema = z.object({
   /** Same tristate as `getAnomalies`: omit = all, null = env-less slice only. */
   environmentId: z.string().nullish(),
   /** Only these states. Omit for every state. */
-  states: z.array(AnomalyStateSchema).optional(),
+  states: z.array(AnomalyStateSchema).max(10).optional(),
   kind: AnomalyKindSchema.optional(),
   /** "active" (default) hides suppressed rows, "suppressed" lists only them, "all" ignores the flag. */
   suppression: z.enum(["active", "suppressed", "all"]).optional(),
   /** Only anomalies that started at or after this time. */
-  from: z.coerce.date().optional(),
+  startDate: z.coerce.date().optional(),
   /** Only anomalies that started at or before this time. */
-  to: z.coerce.date().optional(),
+  endDate: z.coerce.date().optional(),
   /** `nextCursor` of the previous page. */
-  cursor: z.string().optional(),
-  limit: z.number().int().min(1).max(200).optional().default(50),
+  cursor: z.string().max(500).optional(),
+  limit: z.number().int().min(1).max(200).default(50),
 });
 export type ListAnomaliesPageInput = z.infer<typeof ListAnomaliesPageInputSchema>;
 
@@ -190,7 +190,7 @@ export const anomalyContract = {
        * "suppressed" lists only them, "all" ignores the flag.
        */
       suppression: z.enum(["active", "suppressed", "all"]).optional(),
-      limit: z.number().optional().default(50),
+      limit: z.number().int().min(1).max(500).default(50),
     }))
     .output(z.array(AnomalyDtoSchema)),
 
@@ -428,7 +428,7 @@ export const anomalyContract = {
     .input(
       z.object({
         systemId: z.string(),
-        fieldPath: z.string().default(""),
+        fieldPath: z.string().max(500).default(""),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -501,7 +501,7 @@ export const anomalyContract = {
     .input(
       z.object({
         systemId: z.string(),
-        fieldPath: z.string().default(""),
+        fieldPath: z.string().max(500).default(""),
       }),
     )
     .output(z.object({ success: z.boolean() })),

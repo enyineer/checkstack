@@ -57,14 +57,25 @@ export type CollectorDto = z.infer<typeof CollectorDtoSchema>;
  * A single collector assertion with field, operator, and optional value.
  */
 export const CollectorAssertionSchema = z.object({
-  /** Field path to assert on (from collector result schema) */
-  field: z.string(),
-  /** JSONPath expression for jsonpath-type assertions (e.g., $.status) */
-  jsonPath: z.string().optional(),
-  /** Comparison operator */
-  operator: z.string(),
-  /** Expected value (not needed for some operators like exists, isTrue) */
-  value: z.unknown().optional(),
+  field: z
+    .string()
+    .max(200)
+    .describe("Field path to assert on (from the collector result schema)."),
+  jsonPath: z
+    .string()
+    .max(500)
+    .optional()
+    .describe("JSONPath expression for jsonpath assertions, e.g. $.status."),
+  operator: z
+    .string()
+    .max(50)
+    .describe("Comparison operator, e.g. equals, lessThan, exists."),
+  value: z
+    .unknown()
+    .optional()
+    .describe(
+      "Expected value (not needed for operators like exists or isTrue).",
+    ),
 });
 
 export type CollectorAssertion = z.infer<typeof CollectorAssertionSchema>;
@@ -74,14 +85,24 @@ export type CollectorAssertion = z.infer<typeof CollectorAssertionSchema>;
  * Each entry includes a unique ID, the collector type ID, its config, and per-collector assertions.
  */
 export const CollectorConfigEntrySchema = z.object({
-  /** Unique ID for this collector instance (UUID) */
-  id: z.string(),
-  /** Fully-qualified collector ID (e.g., collector-hardware.cpu) */
-  collectorId: z.string(),
-  /** Collector-specific configuration */
-  config: z.record(z.string(), z.unknown()),
-  /** Per-collector assertions (schema derived from collector's resultSchema) */
-  assertions: z.array(CollectorAssertionSchema).optional(),
+  id: z
+    .string()
+    .max(100)
+    .describe("Unique id of this collector instance (UUID)."),
+  collectorId: z
+    .string()
+    .max(200)
+    .describe(
+      "Fully-qualified collector id, e.g. collector-hardware.cpu. List the available ids with the collectors read for the strategy.",
+    ),
+  config: z
+    .record(z.string(), z.unknown())
+    .describe("Collector-specific configuration (see the collector's config schema)."),
+  assertions: z
+    .array(CollectorAssertionSchema)
+    .max(100)
+    .optional()
+    .describe("Per-collector assertions, graded against the collector result."),
 });
 
 export type CollectorConfigEntry = z.infer<typeof CollectorConfigEntrySchema>;
@@ -120,14 +141,28 @@ export type HealthCheckConfiguration = z.infer<
 >;
 
 export const CreateHealthCheckConfigurationSchema = z.object({
-  name: z.string().min(1),
-  strategyId: z.string().min(1),
-  config: z.record(z.string(), z.unknown()),
+  name: z.string().min(1).max(200).describe("Display name of the check."),
+  strategyId: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe("Strategy id, e.g. healthcheck-http."),
+  config: z
+    .record(z.string(), z.unknown())
+    .describe("Strategy configuration (see the strategy's config schema)."),
   // Bounded: a non-integer or out-of-range value previously reached the DB and
   // failed at insert (the column is a 32-bit int). 1 second .. 30 days.
-  intervalSeconds: z.number().int().min(1).max(2_592_000),
-  /** Optional collector configurations */
-  collectors: z.array(CollectorConfigEntrySchema).optional(),
+  intervalSeconds: z
+    .number()
+    .int()
+    .min(1)
+    .max(2_592_000)
+    .describe("Run interval in seconds (1 second to 30 days)."),
+  collectors: z
+    .array(CollectorConfigEntrySchema)
+    .max(50)
+    .optional()
+    .describe("Optional collectors that extend the strategy."),
 });
 
 export type CreateHealthCheckConfiguration = z.infer<
@@ -320,7 +355,7 @@ export const StateThresholdsSchema = z.discriminatedUnion("mode", [
 export type StateThresholds = z.infer<typeof StateThresholdsSchema>;
 
 /**
- * Default thresholds for backward compatibility
+ * Default thresholds for an assignment that sets none.
  */
 export const DEFAULT_STATE_THRESHOLDS: StateThresholds = {
   mode: "consecutive",
@@ -366,7 +401,7 @@ export const AssociateHealthCheckSchema = z.object({
   enabled: z.boolean().default(true),
   stateThresholds: StateThresholdsSchema.optional(),
   /** IDs of satellites assigned to execute this health check */
-  satelliteIds: z.array(z.string()).optional(),
+  satelliteIds: z.array(z.string()).max(100).optional(),
   /**
    * Per-SATELLITE environment scoping, keyed by satellite id, so a prod
    * satellite can run only the prod environment instead of probing every
@@ -388,7 +423,7 @@ export const AssociateHealthCheckSchema = z.object({
    * empty array `[]` = opt out (run once with no environment). `null` and
    * `[]` are semantically distinct.
    */
-  environmentIds: z.array(z.string()).nullable().optional(),
+  environmentIds: z.array(z.string()).max(200).nullable().optional(),
   /** Whether to also run this check locally on the core instance (default: true) */
   includeLocal: z.boolean().default(true),
   /** Per-association notification policy. Defaults applied when omitted. */
@@ -416,7 +451,7 @@ export const CreateAndAssignHealthCheckSchema = z.object({
   enabled: z.boolean().default(true),
   stateThresholds: StateThresholdsSchema.optional(),
   /** IDs of satellites assigned to execute this health check. */
-  satelliteIds: z.array(z.string()).optional(),
+  satelliteIds: z.array(z.string()).max(100).optional(),
   /**
    * Per-SATELLITE environment scoping, keyed by satellite id. Absent key = that
    * satellite runs every environment the assignment resolves to; `[]` = one
@@ -433,7 +468,7 @@ export const CreateAndAssignHealthCheckSchema = z.object({
    * out (run once with no environment). `null` and `[]` are semantically
    * distinct.
    */
-  environmentIds: z.array(z.string()).nullable().optional(),
+  environmentIds: z.array(z.string()).max(200).nullable().optional(),
   /** Whether to also run this check locally on the core instance (default: true). */
   includeLocal: z.boolean().default(true),
   /** Per-association notification policy. Defaults applied when omitted. */
@@ -443,12 +478,6 @@ export const CreateAndAssignHealthCheckSchema = z.object({
 export type CreateAndAssignHealthCheck = z.infer<
   typeof CreateAndAssignHealthCheckSchema
 >;
-
-export const GetHealthCheckHistoryQuerySchema = z.object({
-  systemId: z.string().uuid().optional(),
-  configurationId: z.string().uuid().optional(),
-  limit: z.number().optional(),
-});
 
 export const HealthCheckRunSchema = z.object({
   id: z.string(),
@@ -470,27 +499,6 @@ export const HealthCheckRunSchema = z.object({
 });
 
 export type HealthCheckRun = z.infer<typeof HealthCheckRunSchema>;
-
-/**
- * Schema for the result object stored in HealthCheckRun.result.
- * Mirrors the HealthCheckResult type from backend-api but is available to frontend.
- *
- * Structure:
- * - status: The health status from the strategy execution
- * - latencyMs: Execution time in milliseconds
- * - message: Human-readable status message
- * - metadata: Strategy-specific fields (e.g., statusCode, contentType for HTTP)
- */
-export const StoredHealthCheckResultSchema = z.object({
-  status: HealthCheckStatusSchema,
-  latencyMs: z.number().optional(),
-  message: z.string().optional(),
-  metadata: z.record(z.string(), z.unknown()).optional(),
-});
-
-export type StoredHealthCheckResult = z.infer<
-  typeof StoredHealthCheckResultSchema
->;
 
 /**
  * Public schema for health check runs without sensitive result data.
@@ -550,8 +558,6 @@ export const AggregatedBucketBaseSchema = z.object({
   bucketStart: z.date(),
   /** Actual end time of this bucket (may differ from start + interval for the last bucket) */
   bucketEnd: z.date(),
-  /** @deprecated Use bucketIntervalSeconds instead. Kept for backward compatibility. */
-  bucketSize: z.enum(["hourly", "daily"]).optional(),
   /** Bucket interval in seconds (e.g., 7 for 7-second buckets) */
   bucketIntervalSeconds: z.number(),
   runCount: z.number(),

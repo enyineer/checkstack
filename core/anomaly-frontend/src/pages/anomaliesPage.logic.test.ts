@@ -65,8 +65,8 @@ describe("anomalyPageInput", () => {
       limit: 50,
       cursor: "abc",
       suppression: "all",
-      from: range.start,
-      to: range.end,
+      startDate: range.start,
+      endDate: range.end,
     });
   });
 

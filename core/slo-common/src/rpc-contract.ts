@@ -11,6 +11,7 @@ import {
   SloAchievementSchema,
   CreateSloObjectiveInputSchema,
   UpdateSloObjectiveInputSchema,
+  SLO_MAX_WINDOW_DAYS,
 } from "./schemas";
 
 export const sloContract = {
@@ -121,7 +122,7 @@ export const sloContract = {
     instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", recordKey: "systems" } }, // record keyed by systemId
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()) }))
+    .input(z.object({ systemIds: z.array(z.string()).max(1000) }))
     .output(
       z.object({
         systems: z.record(
@@ -233,7 +234,13 @@ export const sloContract = {
     .input(
       z.object({
         objectiveId: z.string(),
-        limit: z.number().optional().default(50),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(500)
+          .default(50)
+          .describe("Max events to return (1-500, default 50)."),
       }),
     )
     .output(z.object({ events: z.array(SloDowntimeEventSchema) })),
@@ -259,7 +266,13 @@ export const sloContract = {
         objectiveId: z.string(),
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
-      }),
+      })
+      .refine(
+        (range) =>
+          range.endDate.getTime() - range.startDate.getTime() <=
+          SLO_MAX_WINDOW_DAYS * 86_400_000,
+        { message: `The range can cover at most ${SLO_MAX_WINDOW_DAYS} days.`, path: ["endDate"] },
+      ),
     )
     .output(z.object({ snapshots: z.array(SloDailySnapshotSchema) })),
 
@@ -325,7 +338,17 @@ export const sloContract = {
         "milestones are narrowed to catalog systems the caller can read; team-private systems are omitted.",
     },
   })
-    .input(z.object({ limit: z.number().optional().default(20) }))
+    .input(
+      z.object({
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .default(20)
+          .describe("Max milestones to return (1-100, default 20)."),
+      }),
+    )
     .output(
       z.object({
         milestones: z.array(

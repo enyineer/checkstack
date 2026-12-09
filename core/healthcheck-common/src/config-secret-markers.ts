@@ -22,10 +22,6 @@ export function isHealthcheckSecretMarker(value: string): boolean {
   return value.startsWith(HEALTHCHECK_SECRET_MARKER_PREFIX);
 }
 
-export function healthcheckSecretFieldPath(marker: string): string {
-  return marker.slice(HEALTHCHECK_SECRET_MARKER_PREFIX.length);
-}
-
 /** Whether a string is a `${{ secrets.NAME }}` reference (whole-value). */
 export function isSecretReference(value: string): boolean {
   SECRET_TEMPLATE_REGEX.lastIndex = 0;

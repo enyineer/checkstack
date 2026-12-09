@@ -27,7 +27,7 @@ export const maintenanceContract = {
       effect: "read",
       name: "maintenance.list",
       description:
-        "List planned maintenance windows, optionally filtered by status, system or a title search (query), latest start first when limit is set. Use this to see what is scheduled or in progress or to find a maintenance id.",
+        "List planned maintenance windows, optionally filtered by status, system or a title search (query), latest start first (at most 500 unless limit is set). Use this to see what is scheduled or in progress or to find a maintenance id.",
       core: true,
     },
     operationType: "query",
@@ -48,8 +48,15 @@ export const maintenanceContract = {
           includeCompleted: z.boolean().optional().default(false),
           /** Case-insensitive substring match on the maintenance title. */
           query: z.string().trim().min(1).max(200).optional(),
-          /** Return at most this many maintenances, latest start first. */
-          limit: z.number().int().min(1).max(500).optional(),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(500)
+            .default(500)
+            .describe(
+              "Return at most this many maintenances, latest start first (1-500, default 500).",
+            ),
         })
         .optional(),
     )
@@ -154,7 +161,7 @@ export const maintenanceContract = {
     },
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()) }))
+    .input(z.object({ systemIds: z.array(z.string()).max(1000) }))
     .output(
       z.object({
         maintenances: z.record(
@@ -197,7 +204,7 @@ export const maintenanceContract = {
     },
   })
     .route({ method: "POST" })
-    .input(z.object({ maintenanceIds: z.array(z.string()) }))
+    .input(z.object({ maintenanceIds: z.array(z.string()).max(200) }))
     .output(
       z.object({
         updates: z.record(z.string(), z.array(MaintenanceUpdateSchema)),
@@ -350,7 +357,7 @@ export const maintenanceContract = {
     // OBJECT-scoped: pre-check the maintenance's own grant (G9 fix).
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string(), message: z.string().optional() }))
+    .input(z.object({ id: z.string(), message: z.string().max(10_000).optional() }))
     .output(MaintenanceWithSystemsSchema),
 
   /** Add a hotlink (e.g. change ticket, runbook) to a maintenance */

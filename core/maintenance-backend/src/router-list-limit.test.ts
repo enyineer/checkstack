@@ -128,18 +128,20 @@ describe("maintenance router listMaintenances limit fill", () => {
     expect(maintenances.map((m) => m.id)).toEqual(["m-150", "m-199"]);
   });
 
-  it("leaves the unlimited path unchanged (single unbounded read, no offset)", async () => {
-    const { router, listMaintenances, wrapList } = buildRouter();
+  it("applies the default limit when the caller sends none (never an unbounded read)", async () => {
+    const { router, listMaintenances } = buildRouter();
     const { maintenances } = await call(
       router.listMaintenances,
       { includeCompleted: true },
       { context: teamScopedContext(new Set(["m-3", "m-9"])) },
     );
-    expect(listMaintenances).toHaveBeenCalledTimes(1);
-    expect(wrapList).toHaveBeenCalledTimes(1);
-    const arg = listMaintenances.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect("offset" in arg).toBe(false);
-    expect("limit" in arg).toBe(false);
-    expect(maintenances.map((m) => m.id)).toEqual(["m-3", "m-9"]);
+    // Every service read carries a bounded page size, so a no-limit request
+    // cannot scan the whole table in one query.
+    expect(listMaintenances.mock.calls.length).toBeGreaterThan(0);
+    for (const [arg] of listMaintenances.mock.calls) {
+      expect(typeof (arg as { limit?: number }).limit).toBe("number");
+    }
+    // Post-filter still applies.
+    expect(maintenances.map((i) => i.id)).toEqual(["m-3", "m-9"]);
   });
 });

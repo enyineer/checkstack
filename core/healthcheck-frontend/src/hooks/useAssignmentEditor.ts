@@ -58,7 +58,7 @@ export function useAssignmentEditor({
     isSuccess: assignmentsSettled,
     refetch: refetchAssignments,
   } = healthCheckClient.getConfigurationAssignments.useQuery(
-    { configId },
+    { configurationId: configId },
     { enabled: !!configId },
   );
 
@@ -216,7 +216,7 @@ export function useAssignmentEditor({
 
   const unassign = (systemId: string, onSuccess?: () => void) => {
     disassociateMutation.mutate(
-      { systemId, configId },
+      { systemId, configurationId: configId },
       onSuccess ? { onSuccess } : undefined,
     );
   };

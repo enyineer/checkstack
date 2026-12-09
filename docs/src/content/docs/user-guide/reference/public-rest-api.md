@@ -69,7 +69,8 @@ curl "https://your-checkstack-instance.com/rest/incident/listIncidents?includeRe
   -H "Authorization: Bearer ck_YOUR_APP_ID_YOUR_SECRET"
 
 # query matches the title (case-insensitive substring) and limit caps the
-# result, newest first. `maintenance/listMaintenances` accepts the same two.
+# result, newest first (default and maximum 500). `maintenance/listMaintenances`
+# accepts the same two.
 curl "https://your-checkstack-instance.com/rest/incident/listIncidents?query=database&limit=10" \
   -H "Authorization: Bearer ck_YOUR_APP_ID_YOUR_SECRET"
 ```

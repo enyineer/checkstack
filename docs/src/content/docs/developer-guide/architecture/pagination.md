@@ -143,3 +143,18 @@ in the v1 pagination sweep:
   `limit=10` rather than the canonical `20`. Migration is deferred to
   avoid churning every history call site for a contract that is
   already substantively correct.
+
+### Bounded lists in the monitoring plugins (1.0)
+
+Every list read in the monitoring area has a default AND a maximum, so no
+procedure returns an unbounded result:
+
+| Procedure | Bound |
+|---|---|
+| `healthcheck.getHistory`, `getDetailedHistory` | `limit` 1-100 (default 10), `offset` >= 0 |
+| `healthcheck.getRunsForAnalysis` | `limitPerAssignment` 1-1000 (default 200) |
+| `incident.listIncidents`, `maintenance.listMaintenances` | `limit` 1-500 (default 500), newest first |
+| `anomaly.getAnomalies` | `limit` 1-500 (default 50) |
+| `slo.getDowntimeEvents` | `limit` 1-500 (default 50) |
+| `slo.getRecentMilestones` | `limit` 1-100 (default 20) |
+| bulk reads keyed by `systemIds` | at most 1000 ids (`MAX_BULK_SYSTEM_IDS`; the heartbeat read keeps 200) |

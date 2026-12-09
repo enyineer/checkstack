@@ -29,7 +29,7 @@ import {
   resolveScriptPackagesDir,
 } from "@checkstack/script-packages-backend";
 import { HealthCheckService } from "./service";
-import { withDuplicateLock } from "./duplicate-lock";
+import { runWithDuplicateGuard } from "./duplicate-guard";
 import type { HealthCheckSecretsDeps } from "./config-secrets";
 import {
   canReadRunScope,
@@ -48,8 +48,6 @@ import {
 } from "./assignment-access";
 import {
   collectConfigurationIssues,
-  collectDuplicateKeys,
-  findCollectorDuplicate,
 } from "./validate-configuration";
 import { assertConfigSecretReferencesAllowed } from "./secret-reference-access";
 import { assertDestinationSecretsAllowed } from "./destination-secret-access";
@@ -238,42 +236,9 @@ export const createHealthCheckRouter = (opts: {
     .use(autoAuthMiddleware);
 
   /**
-   * Server-side duplicate guard of the create paths: a collector that
-   * identifies one watched thing (a log-pattern alert) may refuse a second
-   * check for the same thing. CONFLICT, so a client can tell it from a bad
-   * request. The same check feeds `validateConfiguration`.
-   */
-  const assertNoCollectorDuplicate = async ({
-    strategyConfig,
-    collectors,
-    existingConfigurationId,
-  }: {
-    existingConfigurationId?: string;
-    strategyConfig: Record<string, unknown>;
-    collectors:
-      | ReadonlyArray<{
-          id?: string;
-          collectorId: string;
-          config: Record<string, unknown>;
-        }>
-      | undefined;
-  }) => {
-    const duplicate = await findCollectorDuplicate({
-      strategyConfig,
-      collectors: collectors ?? [],
-      collectorRegistry,
-      existingConfigurationId,
-    });
-    if (duplicate) {
-      throw new ORPCError("CONFLICT", { message: duplicate.message });
-    }
-  };
-
-  /**
-   * Run `write` after the duplicate guard, atomically: advisory locks on the
-   * collectors' duplicate keys are held across guard AND write, so two
-   * concurrent requests cannot both pass the guard (the second waits, then
-   * sees the first and gets CONFLICT).
+   * Run `write` after the collector duplicate guard (CONFLICT on a duplicate),
+   * atomically under advisory locks. Shared with the GitOps reconciler via
+   * `runWithDuplicateGuard`.
    */
   const guardedByDuplicateCheck = async <T,>({
     strategyConfig,
@@ -291,25 +256,15 @@ export const createHealthCheckRouter = (opts: {
       | undefined;
     existingConfigurationId?: string;
     write: () => Promise<T>;
-  }): Promise<T> => {
-    const keys = await collectDuplicateKeys({
-      strategyConfig,
-      collectors: collectors ?? [],
-      collectorRegistry,
-    });
-    return withDuplicateLock({
+  }): Promise<T> =>
+    runWithDuplicateGuard({
       database,
-      keys,
-      run: async () => {
-        await assertNoCollectorDuplicate({
-          strategyConfig,
-          collectors,
-          existingConfigurationId,
-        });
-        return write();
-      },
+      collectorRegistry,
+      strategyConfig,
+      collectors,
+      existingConfigurationId,
+      write,
     });
-  };
 
   const enforceNotGitOpsLocked = async (kind: string, entityId: string) => {
     const provenance = await opts.gitOpsClient.getProvenance({
@@ -803,7 +758,7 @@ export const createHealthCheckRouter = (opts: {
         // filtered to the systems the caller may read; neither is forbidden.
         // Fail-closed via assignment-access.ts.
         const user = context.user;
-        const rows = await service.getConfigurationAssignments(input.configId);
+        const rows = await service.getConfigurationAssignments(input.configurationId);
 
         let visibleRows = rows;
         if (!hasGlobalConfigurationRead(user)) {
@@ -816,7 +771,7 @@ export const createHealthCheckRouter = (opts: {
           const hasConfigGrant = await hasConfigurationReadGrant({
             auth: context.auth,
             user,
-            configurationId: input.configId,
+            configurationId: input.configurationId,
           });
           const readableSystemIds = hasConfigGrant
             ? []
@@ -873,7 +828,7 @@ export const createHealthCheckRouter = (opts: {
         // exactly the environment slices the executor accepts.
         const environmentIds = await service.resolveEnqueueEnvironmentIds({
           systemId: input.systemId,
-          configurationId: input.configId,
+          configurationId: input.configurationId,
           catalogClient,
           logger,
         });
@@ -987,10 +942,10 @@ export const createHealthCheckRouter = (opts: {
 
     disassociateSystem: os.disassociateSystem.handler(async ({ input, context }) => {
       await enforceNotGitOpsLocked("System", input.systemId);
-      await service.disassociateSystem(input.systemId, input.configId);
+      await service.disassociateSystem(input.systemId, input.configurationId);
       await logConfigChange({
         user: context.user,
-        configurationId: input.configId,
+        configurationId: input.configurationId,
         systemId: input.systemId,
         action: "unassigned",
       });
@@ -1001,14 +956,14 @@ export const createHealthCheckRouter = (opts: {
       if (emitHook) {
         await emitHook(healthCheckHooks.assignmentChanged, {
           systemId: input.systemId,
-          configurationId: input.configId,
+          configurationId: input.configurationId,
         });
       }
 
       await broadcastConfigChanged({
         entity: "assignment",
         action: "deleted",
-        configurationId: input.configId,
+        configurationId: input.configurationId,
         systemId: input.systemId,
       });
     }),
