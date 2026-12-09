@@ -3,7 +3,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import { apiDocsAccess } from "./access";
 
 /**
- * Settings > Platform > Developer tools (`/settings/developer`): the REST API
+ * Settings > Personal > Developer tools (`/settings/developer`): the REST API
  * reference. Other plugins contribute sections by page id (GitOps adds the
  * kind registry). api-docs has no backend, so `command-backend` registers this
  * descriptor for the palette and the `findSettings` tool.
@@ -11,12 +11,12 @@ import { apiDocsAccess } from "./access";
 export const apiDocsSettingsPage = defineSettingsPage({
   pluginId: pluginMetadata.pluginId,
   id: "developer",
-  group: "platform",
+  group: "personal",
   label: "Developer tools",
   description: "API reference and schemas for building on Checkstack.",
   iconName: "FileCode",
   keywords: ["api", "openapi", "rest", "sdk", "developer"],
-  order: 6,
+  order: 4,
   sections: [
     {
       id: "api",

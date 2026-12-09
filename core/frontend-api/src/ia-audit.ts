@@ -4,6 +4,9 @@
  * `.claude/rules/ia-placement.md` for the contract it enforces.
  */
 import {
+  SETTINGS_GROUP_META,
+  SETTINGS_ROOT_PATH,
+  type SettingsGroup,
   isExemptPlacement,
   isIaNodeId,
   isNodePlacement,
@@ -29,7 +32,8 @@ export type IaGapKind =
   | "orphan-config-path"
   | "not-sentence-case"
   | "empty-label"
-  | "nav-without-listed";
+  | "nav-without-listed"
+  | "settings-group-mismatch";
 
 export interface IaGap {
   kind: IaGapKind;
@@ -205,10 +209,13 @@ export function auditIaPlacement({
   plugins,
   sentenceCaseAllowlist = DEFAULT_SENTENCE_CASE_ALLOWLIST,
   configPathAllowlist = [],
+  settingsPages = [],
 }: {
   plugins: readonly FrontendPlugin[];
   sentenceCaseAllowlist?: readonly string[];
   configPathAllowlist?: readonly string[];
+  /** Settings page descriptors; each one's group must match its route's IA section. */
+  settingsPages?: readonly SettingsPagePlacement[];
 }): IaGap[] {
   const gaps: IaGap[] = [];
   const registered: AppRoute[] = [];
@@ -243,6 +250,47 @@ export function auditIaPlacement({
       }),
     );
   }
-  gaps.push(...findCycles({ routes: registered }));
+  gaps.push(
+    ...findCycles({ routes: registered }),
+    ...auditSettingsGroups({ pages: settingsPages, routes: registered }),
+  );
+  return gaps;
+}
+
+/** The parts of a settings page descriptor the group check reads. */
+export interface SettingsPagePlacement {
+  pluginId: string;
+  id: string;
+  label: string;
+  group: SettingsGroup;
+}
+
+/**
+ * The settings menu groups pages by the descriptor's `group`, while
+ * breadcrumbs and the sidebar follow the route's `ia.parent`. Both say where
+ * the page lives, so they must agree, or the menu and the breadcrumb name
+ * different sections.
+ */
+export function auditSettingsGroups({
+  pages,
+  routes,
+}: {
+  pages: readonly SettingsPagePlacement[];
+  routes: readonly AppRoute[];
+}): IaGap[] {
+  const gaps: IaGap[] = [];
+  for (const page of pages) {
+    const path = `${SETTINGS_ROOT_PATH}/${page.id}`;
+    const route = routes.find((candidate) => candidate.path === path);
+    if (!route?.ia || !isNodePlacement(route.ia)) continue;
+    const expected = SETTINGS_GROUP_META[page.group].iaNode;
+    if (route.ia.parent === expected) continue;
+    gaps.push({
+      kind: "settings-group-mismatch",
+      pluginId: page.pluginId,
+      routeId: route.id,
+      message: `Settings page "${page.label}" is in the "${page.group}" menu group, but its route ${path} is placed under ${route.ia.parent}. Set the same section in both.`,
+    });
+  }
   return gaps;
 }

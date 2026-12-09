@@ -18,7 +18,7 @@ The same contracts are exposed through two HTTP shapes:
 
 Every plugin's API carries its own version, `v1` today. The unversioned paths `/api/{pluginId}/...` and `/rest/{pluginId}/...` are a permanent alias of `v1`, so existing integrations keep working unchanged. Prefer the versioned path in new code: when a plugin ships `v2`, `v1` stays available through a deprecation window. See [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/) for the policy.
 
-The machine-readable schema for the REST surface is published at `/api/openapi.json` (paths listed there are under `/rest/{pluginId}/v{N}/...`, and deprecated procedures carry `deprecated: true`). The method for each endpoint comes directly from the contract definition - always trust the spec over this page. The same information, with a schema viewer, copyable curl, fetch and SDK examples, and a safe "Try it" panel, is in Settings, Platform, Developer tools (see [API reference](/checkstack/developer-guide/tooling/api-reference/)).
+The machine-readable schema for the REST surface is published at `/api/openapi.json` (paths listed there are under `/rest/{pluginId}/v{N}/...`, and deprecated procedures carry `deprecated: true`). The method for each endpoint comes directly from the contract definition - always trust the spec over this page. The same information, with a schema viewer, copyable curl, fetch and SDK examples, and a safe "Try it" panel, is in Settings, Personal, Developer tools (see [API reference](/checkstack/developer-guide/tooling/api-reference/)).
 
 ## Authentication
 

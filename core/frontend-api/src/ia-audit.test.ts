@@ -180,6 +180,39 @@ describe("auditIaPlacement", () => {
   });
 });
 
+describe("settings group check", () => {
+  function devTools(parent: IaNodeId) {
+    const routes = createRoutes("api-docs", {
+      docs: { path: "/developer", ia: { parent, label: "Developer tools" } },
+    }, { mount: "/settings" });
+    return [plugin({ pluginId: "api-docs", routes: [{ route: routes.routes.docs }] })];
+  }
+  const page = {
+    pluginId: "api-docs",
+    id: "developer",
+    label: "Developer tools",
+    group: "personal" as const,
+  };
+
+  it("accepts a page whose menu group matches its route's section", () => {
+    expect(
+      auditIaPlacement({
+        plugins: devTools(IaNodes.settingsPersonal),
+        settingsPages: [page],
+      }),
+    ).toEqual([]);
+  });
+
+  it("reports a page whose menu group and route section disagree", () => {
+    const gaps = auditIaPlacement({
+      plugins: devTools(IaNodes.settingsPlatform),
+      settingsPages: [page],
+    });
+    expect(kinds(gaps)).toEqual(["settings-group-mismatch"]);
+    expect(gaps[0]?.message).toContain("Developer tools");
+  });
+});
+
 describe("isSentenceCase", () => {
   it.each([
     ["Health checks", true],

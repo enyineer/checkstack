@@ -22,7 +22,9 @@ group, a second nav entry, or a hard-coded path.
    `RESERVED_MOUNTS` to work around it without a design decision.
 3. **Configuration lives under `/settings/<page>`** in the right audience
    section: `settingsPersonal` (you), `settingsOrganization` (managers),
-   `settingsPlatform` (admins).
+   `settingsPlatform` (admins). A page every signed-in user can open belongs
+   in Personal, not Platform. The `defineSettingsPage({ group })` and the
+   route's `ia.parent` must name the same section (`check:ia` enforces it).
 4. **Sentence-case glossary labels** ("Health checks", not "Health Checks").
    The same thing has the same name everywhere. `nav` carries only `icon`,
    `accessRule`, `manageCapability` and `isVisible`; never a label or group.

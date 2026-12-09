@@ -442,7 +442,7 @@ The schemas are closed (`additionalProperties: false`), so a typo is flagged in 
 
 ## Kind Registry Browser
 
-The **Kind registry** page (**Settings > Platform > Developer tools > Kind registry**, `/settings/developer/kind-registry`) is the live reference for every kind registered on the instance. It has an overview (repository layout, multi-document files, apply order, secrets, drift and orphans), a searchable list of kinds grouped by plugin, a page per kind (about, fields, examples, extensions, variants, editor setup) with deep links such as `?kind=System&tab=fields`, and a **Validate YAML** panel that calls `gitops.validateManifest`.
+The **Kind registry** page (**Settings > Personal > Developer tools > Kind registry**, `/settings/developer/kind-registry`) is the live reference for every kind registered on the instance. It has an overview (repository layout, multi-document files, apply order, secrets, drift and orphans), a searchable list of kinds grouped by plugin, a page per kind (about, fields, examples, extensions, variants, editor setup) with deep links such as `?kind=System&tab=fields`, and a **Validate YAML** panel that calls `gitops.validateManifest`.
 
 Access is controlled by the `gitops.kinds.read` access rule (granted to all authenticated users by default).
 

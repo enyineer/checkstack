@@ -3,7 +3,7 @@ title: "API reference"
 description: "How the in-app API reference is built from procedure metadata, how to document a procedure with meta.docs, and how agents read the same docs."
 ---
 
-The API reference (Settings, Platform, Developer tools) lists every REST endpoint of this instance with what it does, who may call it, its input and output schema and ready-to-run examples. It is generated from the contracts, so a new procedure appears with no extra work. This page explains where the text comes from and how to write it well.
+The API reference (Settings, Personal, Developer tools) lists every REST endpoint of this instance with what it does, who may call it, its input and output schema and ready-to-run examples. It is generated from the contracts, so a new procedure appears with no extra work. This page explains where the text comes from and how to write it well.
 
 ## One source for every surface
 

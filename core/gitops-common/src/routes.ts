@@ -34,7 +34,7 @@ export const gitopsRoutes = createRoutes(
     kinds: {
       path: "/developer/kind-registry",
       ia: {
-        parent: IaNodes.settingsPlatform,
+        parent: IaNodes.settingsPersonal,
         label: "Kind registry",
         listed: false,
         keywords: ["GitOps", "kinds", "schema"],

@@ -52,7 +52,7 @@ export const gitopsSettingsPage = defineSettingsPage({
 });
 
 /**
- * Settings > Platform > Developer tools > Kind registry, contributed to the
+ * Settings > Personal > Developer tools > Kind registry, contributed to the
  * api-docs plugin's `developer` page. Owns its route
  * (`gitopsRoutes.routes.kinds`), so the frontend registers no `load`.
  */

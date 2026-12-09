@@ -4,7 +4,7 @@ description: "Reference for every entity kind and extension Checkstack ships out
 ---
 
 > [!TIP]
-> The live reference is the **Kind registry** in **Settings > Platform > Developer tools**. It lists the kinds installed on your instance with every field, a complete example, and a **Validate YAML** panel that checks your files with the rules of a real sync. This page is a static summary of the built-in kinds.
+> The live reference is the **Kind registry** in **Settings > Personal > Developer tools**. It lists the kinds installed on your instance with every field, a complete example, and a **Validate YAML** panel that checks your files with the rules of a real sync. This page is a static summary of the built-in kinds.
 
 This page is the operator reference for the entity kinds Checkstack ships out of the box. Each kind has its own YAML schema and is registered by a built-in plugin. For the plugin-author side - registering your own kinds or extending an existing one - see [GitOps entity kinds](/checkstack/developer-guide/backend/gitops/entity-kinds/).
 
@@ -346,7 +346,7 @@ A ref that does not resolve to an existing environment fails the reconcile. Omit
 
 Three tools help you write files that sync on the first try:
 
-- **Validate YAML** in the Kind registry (**Settings > Platform > Developer tools**). Paste one or more documents and get every problem at once, with a path, a line, a fix, what a sync would create or update, and the apply order. Nothing is written. Anyone who can read the registry can use it, including team-scoped managers.
+- **Validate YAML** in the Kind registry (**Settings > Personal > Developer tools**). Paste one or more documents and get every problem at once, with a path, a line, a fix, what a sync would create or update, and the apply order. Nothing is written. Anyone who can read the registry can use it, including team-scoped managers.
 - **Editor schemas.** Add `# yaml-language-server: $schema=<your-checkstack-url>/api/gitops/v1/schemas/checkstack.json` as the first line of a file and VS Code (YAML extension) validates and completes it. Per-kind schemas are at `/api/gitops/v1/schemas/<Kind>.json` and an index is at `/api/gitops/v1/schemas/index.json`.
 - **AI assistants.** The built-in assistant and external MCP clients can list kinds, read one in full and validate a draft with the same rules.
 

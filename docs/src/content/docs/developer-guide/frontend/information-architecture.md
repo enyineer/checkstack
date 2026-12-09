@@ -65,6 +65,15 @@ These rules are also in `.claude/rules/ia-placement.md`:
 3. Labels are sentence-case glossary names. The same thing has the same name in the sidebar, breadcrumbs and page title.
 4. A feature has one listed entry. Management is a mode of the landing page, not a second entry.
 5. Old URLs get a `legacy` entry (or a function redirect) when a path changes; never delete a path without a redirect.
+6. A settings page sits in the section that matches who it is for: Personal for anything every signed-in user can open (including reference pages such as Developer tools), Organization for shared configuration managers change, Platform for instance infrastructure only admins change. Its `defineSettingsPage({ group })` and its route's `ia.parent` must name the same section, because the settings menu reads the group and breadcrumbs read the route.
+
+```ts
+// api-docs-common: both say "personal"
+defineSettingsPage({ id: "developer", group: "personal", label: "Developer tools", ... });
+createRoutes("api-docs", {
+  docs: { path: "/developer", ia: { parent: IaNodes.settingsPersonal, label: "Developer tools" } },
+}, { mount: "/settings" });
+```
 
 The user-facing names are collected in the [Glossary](/checkstack/user-guide/reference/glossary/), and the old-to-new URL map users see is [Navigation changes](/checkstack/user-guide/reference/navigation-changes/). When you add a `legacy` entry, add the row to `scripts/ia-redirect-table.test.ts` and, for a user-visible page, to that map. Pages read the shared environment and time range through [Global scope](/checkstack/developer-guide/frontend/global-scope/).
 
