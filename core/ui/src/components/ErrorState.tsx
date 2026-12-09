@@ -57,7 +57,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
         stateFootprintClass(footprint),
       )}
     >
-      <div className="text-status-down mb-4" aria-hidden="true">
+      <div className="text-status-down-text mb-4" aria-hidden="true">
         {icon ?? <AlertTriangle className="size-8" />}
       </div>
       <p className="text-foreground font-medium">{title}</p>

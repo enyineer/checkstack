@@ -221,11 +221,11 @@ const JobsTable = ({ state }: JobsTableProps) => {
           {
             id: "error",
             header: "Error",
-            cellClassName: "max-w-[280px] text-status-down",
+            cellClassName: "max-w-[280px] text-status-down-text",
             cell: (job) => (
               <span className="flex items-center gap-1.5" title={job.failedReason}>
                 <AlertTriangle
-                  className="h-3.5 w-3.5 shrink-0 text-status-down"
+                  className="h-3.5 w-3.5 shrink-0 text-status-down-text"
                   aria-hidden
                 />
                 <span className="truncate">{job.failedReason ?? "—"}</span>
@@ -307,11 +307,11 @@ const JobsTable = ({ state }: JobsTableProps) => {
               </div>
               {showError && job.failedReason && (
                 <div
-                  className="mt-1 flex items-start gap-1.5 text-xs text-status-down"
+                  className="mt-1 flex items-start gap-1.5 text-xs text-status-down-text"
                   title={job.failedReason}
                 >
                   <AlertTriangle
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-down"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-down-text"
                     aria-hidden
                   />
                   <span className="break-words">{job.failedReason}</span>

@@ -100,7 +100,7 @@ export function ConfirmCardView({
           )}
         </div>
 
-        {error ? <p className="text-xs text-status-down">{error}</p> : null}
+        {error ? <p className="text-xs text-status-down-text">{error}</p> : null}
         {state === "pending" ? (
           <div className="flex gap-2">
             <Button

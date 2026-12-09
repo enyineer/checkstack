@@ -14,8 +14,8 @@ import { blendHex, hexToHslTriple } from "./color";
  * - `ink` is the text colour AND the one filled button per view;
  * - every status has a graphic value (glyph / tick fill, needs 3:1) and a
  *   `-text` value (words, needs 4.5:1);
- * - `border` / `border-strong` are decorative separators only; form controls
- *   use `input`, which reaches 3:1 (WCAG 1.4.11).
+ * - `border` is decorative only; `border-strong` reaches 3:1 on every surface
+ *   (`themes.contrast.test.ts`); form controls use `input` (also 3:1, 1.4.11).
  */
 
 export type PorcelainTheme = "light" | "dark";
@@ -70,7 +70,7 @@ export const porcelainTokens: Record<PorcelainTheme, PorcelainPalette> = {
     inkContrast: "#FCFCFA",
     muted: "#575C64",
     border: "#DCDCD4",
-    borderStrong: "#B8B9B0",
+    borderStrong: "#87887F",
     input: "#7D7F78",
     link: "#24409E",
     up: "#1E7A55",
@@ -98,7 +98,7 @@ export const porcelainTokens: Record<PorcelainTheme, PorcelainPalette> = {
     inkContrast: "#17191C",
     muted: "#9EA3AB",
     border: "#2E3338",
-    borderStrong: "#464C53",
+    borderStrong: "#6A7077",
     input: "#7A8189",
     link: "#93A6F2",
     up: "#44C08A",

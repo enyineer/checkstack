@@ -555,7 +555,7 @@ BREAKING changeset notes to pre-write (text for P7/P8):
 3. URLs: keep plugin-prefixed URLs (`/secrets/`) with IA parents (fewest redirects, proposed), or move to IA URLs (`/settings/organization/secrets`) with redirects for everything? This decides the size of P5e.
 4. `@checkstack/ui` is already 1.x: accept "minor + BREAKING note" at 1.x, or treat the P8 removal as the one allowed major?
 5. Publish the `no-banned-styles` rule for external plugins (new `@checkstack/eslint-plugin` package) or keep it monorepo-only?
-6. Light-mode status colours: darken `degraded`/`maintenance` (and `border-strong`) to pass 4.5:1 / 3:1, or add `*-text` variants and keep the brief's values for glyphs only?
+6. Light-mode status colours: RESOLVED. `*-text` variants added (brief hues kept for glyphs/fills/ticks), `border-strong` darkened to 3:1; guarded by `core/ui/src/themes.contrast.test.ts`.
 7. Add `@storybook/test-runner` + axe (and optional screenshot diffs) to CI, or keep Storybook docs-only?
 8. Starred/Recent: server-side per user (cross-device, needs procs + `meta.ai`) or localStorage only? Expose star/unstar to the assistant or `exclude`?
 9. On-instance findability telemetry: build it (admin opt-in, aggregate only), or rely on tree/first-click tests only?

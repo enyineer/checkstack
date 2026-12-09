@@ -16,7 +16,7 @@ export const AccessDenied: React.FC<{
     >
       <Card className="max-w-md w-full">
         <CardHeader className="flex flex-row items-center gap-4 pb-2">
-          <ShieldAlert className="w-8 h-8 text-status-down" aria-hidden="true" />
+          <ShieldAlert className="w-8 h-8 text-status-down-text" aria-hidden="true" />
           <CardTitle>Access Denied</CardTitle>
         </CardHeader>
         <CardContent>

@@ -153,12 +153,12 @@ function CollectorSection({
       {assertionFailed && (
         <Card className="border-status-down/40">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-status-down">
+            <CardTitle className="text-sm font-medium text-status-down-text">
               Assertion Failed
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-sm text-status-down bg-status-down/10 px-2 py-1 rounded">
+            <div className="text-sm text-status-down-text bg-status-down/10 px-2 py-1 rounded">
               {assertionFailed}
             </div>
           </CardContent>
@@ -169,12 +169,12 @@ function CollectorSection({
       {collectorError && (
         <Card className="border-status-down/40 border-dashed">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-status-down">
+            <CardTitle className="text-sm font-medium text-status-down-text">
               Collector Execution Failed
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-sm text-status-down bg-status-down/10 px-2 py-1 rounded">
+            <div className="text-sm text-status-down-text bg-status-down/10 px-2 py-1 rounded">
               {collectorError}
             </div>
           </CardContent>

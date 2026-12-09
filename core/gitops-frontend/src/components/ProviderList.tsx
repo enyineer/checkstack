@@ -276,7 +276,7 @@ export const ProviderList = () => {
             {formatLastSync(provider.lastSyncAt)}
           </div>
           {provider.lastSyncError && (
-            <div className="text-status-down truncate max-w-48">
+            <div className="text-status-down-text truncate max-w-48">
               {provider.lastSyncError}
             </div>
           )}
@@ -384,7 +384,7 @@ export const ProviderList = () => {
                         Last sync: {formatLastSync(provider.lastSyncAt)}
                       </div>
                       {provider.lastSyncError && (
-                        <div className="text-status-down truncate">
+                        <div className="text-status-down-text truncate">
                           {provider.lastSyncError}
                         </div>
                       )}

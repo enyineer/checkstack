@@ -72,7 +72,7 @@ Flat, opaque fills. Cards always declare their own background.
   </div>
   <div className="rounded-lg border border-border-strong bg-card p-3 text-sm">
     <div className="font-bold">border-border-strong</div>
-    <div className="text-muted-foreground">Secondary buttons, dividers that matter</div>
+    <div className="text-muted-foreground">Secondary buttons, dividers that matter (3:1)</div>
   </div>
   <div className="rounded-lg border border-input bg-card p-3 text-sm">
     <div className="font-bold">border-input</div>
@@ -83,7 +83,8 @@ Flat, opaque fills. Cards always declare their own background.
 ## Status colours
 
 Status is a shape plus a word plus a colour, never a colour alone. The fill is
-for glyphs and rules, the `-text` variant for words.
+for glyphs, ticks and rules (3:1), the `-text` variant for words (4.5:1 on
+every light and dark surface; guarded by `themes.contrast.test.ts`).
 
 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
   <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm">

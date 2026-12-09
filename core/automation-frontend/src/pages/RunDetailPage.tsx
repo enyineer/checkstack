@@ -69,7 +69,7 @@ const STEP_STATUS_COLOR: Record<StepStatus, string> = {
   pending: "text-muted-foreground",
   running: "text-primary",
   success: "text-status-ok",
-  failed: "text-status-down",
+  failed: "text-status-down-text",
   skipped: "text-muted-foreground",
   waiting: "text-status-warn",
 };

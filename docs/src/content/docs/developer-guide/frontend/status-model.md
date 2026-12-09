@@ -126,7 +126,13 @@ import { healthStatusToKind } from "@checkstack/healthcheck-common";
 | `KpiValue` | A big mono number with a muted unit; coloured only together with a glyph. |
 | `FreshnessIndicator` | "Live · updated 8s ago" / "Paused at 14:22" with a static mode square, re-rendered on the shared `useNow` ticker. |
 
-`statusKindStyles` exposes the `text`, `fill` and `border` classes per kind for custom layouts.
+`statusKindStyles` exposes the `text`, `fill` and `border` classes per kind for custom layouts. `text` is the `-text` token variant (words, at least 4.5:1 on `background`, `card`, `surface` and `surface-inset`); `fill` and `border` use the base token (glyphs, ticks and bars, at least 3:1).
+
+### Contrast of the status tokens
+
+Light-mode `degraded` and `maintenance` keep the brief's hues for glyphs, fills and ticks, but those values are too light to read as words. Every kind therefore has a darker `--status-<kind>-text` variant (`text-status-<kind>-text`). In dark mode the text value equals the base where the base already passes. Use the base token only for shapes, never for a word, a count or a KPI value.
+
+`border-strong` reaches 3:1 on every surface in both modes, so it can bound a control. The unit test `core/ui/src/themes.contrast.test.ts` parses `themes.css` and fails when any status text token drops below 4.5:1, or `border-strong` below 3:1, on any surface token in either mode.
 
 ```tsx
 import { HeartbeatStrip, SloScale } from "@checkstack/ui";

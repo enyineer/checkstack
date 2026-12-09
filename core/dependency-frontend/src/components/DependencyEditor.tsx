@@ -554,7 +554,7 @@ function CycleErrorDisplay({
   if (!chainMatch) {
     // Not a cycle error — render as plain text
     return (
-      <p className="text-sm text-status-down">{message}</p>
+      <p className="text-sm text-status-down-text">{message}</p>
     );
   }
 
@@ -562,7 +562,7 @@ function CycleErrorDisplay({
   const chainIds = chainMatch[1].match(UUID_REGEX) ?? [];
   if (chainIds.length === 0) {
     return (
-      <p className="text-sm text-status-down">{message}</p>
+      <p className="text-sm text-status-down-text">{message}</p>
     );
   }
 
@@ -573,8 +573,8 @@ function CycleErrorDisplay({
   return (
     <div className="rounded-lg border border-status-down/30 bg-status-down/5 p-3 space-y-2.5">
       <div className="flex items-center gap-2">
-        <AlertTriangle className="h-4 w-4 text-status-down shrink-0" />
-        <p className="text-sm font-medium text-status-down">
+        <AlertTriangle className="h-4 w-4 text-status-down-text shrink-0" />
+        <p className="text-sm font-medium text-status-down-text">
           Circular dependency detected
         </p>
       </div>
@@ -594,7 +594,7 @@ function CycleErrorDisplay({
               <span
                 className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border ${
                   isCycleNode
-                    ? "border-status-down/40 bg-status-down/10 text-status-down"
+                    ? "border-status-down/40 bg-status-down/10 text-status-down-text"
                     : "border-border bg-surface-inset text-foreground"
                 }`}
               >
