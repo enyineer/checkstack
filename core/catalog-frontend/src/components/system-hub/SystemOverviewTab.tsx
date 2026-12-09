@@ -65,7 +65,9 @@ export const SystemOverviewTab: React.FC<{
   }, [system.id]);
 
   const onLoadingChange = useCallback((sourceId: string, loading: boolean) => {
-    setReported((prev) => (prev.has(sourceId) ? prev : new Set(prev).add(sourceId)));
+    setReported((prev) =>
+      prev.has(sourceId) ? prev : new Set(prev).add(sourceId),
+    );
     setLoadingIds((prev) => {
       if (loading === prev.has(sourceId)) return prev;
       const next = new Set(prev);
@@ -90,7 +92,7 @@ export const SystemOverviewTab: React.FC<{
   );
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0">
         {pending && (
           <div className="space-y-4" aria-hidden="true">

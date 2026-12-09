@@ -637,3 +637,15 @@ Maintainer decisions: per-plugin contract versions; the REST API follows the sam
 - Upgrade safety: stored configs over a new bound still load with one warning (`parseStoredConfig`); writes stay strict.
 - Changesets: audited against `origin/main` (13 corrected, 17 false breaks removed, two missing audit changesets), one heading format; "Upgrading to 1.0" page; release changeset `release-1-0-0.md`. Found and fixed: a changeset naming the deleted `infrastructure-*` packages made `changeset status` (and so the release) fail.
 - Consolidation part 2 (in progress at time of writing): one id schema, StatusPill legacy tones migrated, upgrade page completed, API snapshots regenerated as the 1.0 baseline.
+
+## Final verification before 1.0 (all items closed)
+
+Run on the merged branch after waves 5 and 6. Everything below is fixed and committed; no open items.
+
+- **Versioned RPC broke every POST in Chrome** (`ERR_ALPN_NEGOTIATION_FAILED`): re-addressing a request to `/api/<plugin>/v1/...` streamed the body. `versionRequest` now buffers it; unit-tested.
+- **Paged incident and maintenance lists dropped finished rows**: the by-ids page read used the default filter, so "Show resolved" stayed empty and resolved incidents could not be mentioned. Fixed in both backends with tests.
+- **Stale e2e specs** updated to intended 1.0 behaviour: dependency empty-state link, exact "Satellites" heading, versioned anomaly URL, two create-team races, one strict-mode locator.
+- **Visual**: duplicate "Satellites" heading (section is now "Registered satellites"); wide gaps in mono values ("9 s", wall clock) fixed with the new `TightText`; Home tasks strip no longer shows a grey empty slot.
+- **Mobile (375 px)**: top bar overflowed by the environment picker label; system Overview, automation editor and status-page builder grids could exceed the screen. All fixed; every main list, system tab and detail page measured with no page-level overflow.
+- **Results**: unit 14,969 + 721 pass, e2e 216 pass, screenshots 56/56, Storybook 596/596, typecheck, lint, `check:ia`, `check:api-stability`, `generate:sdk:check`, `generate:docs-index:check` all green.
+- Consolidation part 2 (single id schema) is done.

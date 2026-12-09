@@ -122,7 +122,10 @@ const LinksConfigEditor: React.FC<{
       {links.length > 0 && (
         <ul className="space-y-1">
           {links.map((l, i) => (
-            <li key={i} className="flex items-center justify-between gap-2 text-sm">
+            <li
+              key={i}
+              className="flex items-center justify-between gap-2 text-sm"
+            >
               <span className="min-w-0 truncate">
                 {l.label} <span className="text-muted-foreground">{l.url}</span>
               </span>
@@ -139,8 +142,16 @@ const LinksConfigEditor: React.FC<{
         </ul>
       )}
       <div className="flex gap-2">
-        <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Label" />
-        <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
+        <Input
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          placeholder="Label"
+        />
+        <Input
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://…"
+        />
         <Button
           variant="outline"
           size="sm"
@@ -261,8 +272,7 @@ const EventFeedScopePicker: React.FC<{
   const memberOfSelectedGroup = (id: string) =>
     groups.some((g) => groupIdSet.has(g.id) && g.systemIds.includes(id));
   const isIncluded = (id: string) =>
-    systemIdSet.has(id) ||
-    (memberOfSelectedGroup(id) && !excludedSet.has(id));
+    systemIdSet.has(id) || (memberOfSelectedGroup(id) && !excludedSet.has(id));
 
   const toggleGroup = (group: GroupOption, on: boolean) => {
     const nextGroups = on
@@ -325,108 +335,108 @@ const EventFeedScopePicker: React.FC<{
 
   return (
     <div className="space-y-2">
-    <div className="space-y-2 rounded-md border border-border p-2">
-      {groups.length === 0 && systems.length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          No systems or groups available.
-        </p>
-      )}
-      {groups.map((group) => {
-        const open = openGroups.has(group.id);
-        const on = groupIdSet.has(group.id);
-        const excludedCount = group.systemIds.filter((id) =>
-          excludedSet.has(id),
-        ).length;
-        return (
-          <div key={group.id}>
-            <div className="flex items-center gap-2 py-1 text-sm">
-              <button
-                type="button"
-                onClick={() =>
-                  setOpenGroups((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(group.id)) next.delete(group.id);
-                    else next.add(group.id);
-                    return next;
-                  })
-                }
-                aria-label={open ? "Collapse group" : "Expand group"}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                {open ? (
-                  <ChevronDown className="h-4 w-4" />
-                ) : (
-                  <ChevronRight className="h-4 w-4" />
-                )}
-              </button>
-              <label className="flex flex-1 cursor-pointer items-center gap-2">
-                <Checkbox
-                  checked={on}
-                  onCheckedChange={(v) => toggleGroup(group, v)}
-                />
-                <span className="min-w-0 truncate font-medium">
-                  {group.name}
-                </span>
-              </label>
-              {on && excludedCount > 0 && (
-                <Badge variant="secondary" className="text-[10px]">
-                  {excludedCount} excluded
-                </Badge>
-              )}
-            </div>
-            {open && (
-              <div className="border-l border-border/60 pl-2">
-                {group.systemIds.length === 0 ? (
-                  <p className="pl-6 py-1 text-xs text-muted-foreground">
-                    No systems in this group.
-                  </p>
-                ) : (
-                  group.systemIds.map((id) => (
-                    <Row
-                      key={id}
-                      id={id}
-                      name={systemName.get(id) ?? id}
-                      indent
-                    />
-                  ))
+      <div className="space-y-2 rounded-md border border-border p-2">
+        {groups.length === 0 && systems.length === 0 && (
+          <p className="text-xs text-muted-foreground">
+            No systems or groups available.
+          </p>
+        )}
+        {groups.map((group) => {
+          const open = openGroups.has(group.id);
+          const on = groupIdSet.has(group.id);
+          const excludedCount = group.systemIds.filter((id) =>
+            excludedSet.has(id),
+          ).length;
+          return (
+            <div key={group.id}>
+              <div className="flex items-center gap-2 py-1 text-sm">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenGroups((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(group.id)) next.delete(group.id);
+                      else next.add(group.id);
+                      return next;
+                    })
+                  }
+                  aria-label={open ? "Collapse group" : "Expand group"}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  {open ? (
+                    <ChevronDown className="h-4 w-4" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4" />
+                  )}
+                </button>
+                <label className="flex flex-1 cursor-pointer items-center gap-2">
+                  <Checkbox
+                    checked={on}
+                    onCheckedChange={(v) => toggleGroup(group, v)}
+                  />
+                  <span className="min-w-0 truncate font-medium">
+                    {group.name}
+                  </span>
+                </label>
+                {on && excludedCount > 0 && (
+                  <Badge variant="secondary" className="text-[10px]">
+                    {excludedCount} excluded
+                  </Badge>
                 )}
               </div>
-            )}
+              {open && (
+                <div className="border-l border-border/60 pl-2">
+                  {group.systemIds.length === 0 ? (
+                    <p className="pl-6 py-1 text-xs text-muted-foreground">
+                      No systems in this group.
+                    </p>
+                  ) : (
+                    group.systemIds.map((id) => (
+                      <Row
+                        key={id}
+                        id={id}
+                        name={systemName.get(id) ?? id}
+                        indent
+                      />
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {ungrouped.length > 0 && (
+          <div className="border-t border-border/60 pt-1">
+            {ungrouped.map((s) => (
+              <Row key={s.id} id={s.id} name={s.name} />
+            ))}
           </div>
-        );
-      })}
-      {ungrouped.length > 0 && (
-        <div className="border-t border-border/60 pt-1">
-          {ungrouped.map((s) => (
-            <Row key={s.id} id={s.id} name={s.name} />
+        )}
+      </div>
+      {includedSystems.length > 0 && (
+        <div className="space-y-1 rounded-md border border-border p-2">
+          <p className="text-xs font-medium text-muted-foreground">
+            Public labels (optional)
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            Shown publicly instead of the system name (incl. on the detail
+            page). Leave empty to use the catalog name.
+          </p>
+          {includedSystems.map((s) => (
+            <div key={s.id} className="flex items-center gap-2">
+              <span className="w-1/3 min-w-0 truncate text-xs text-muted-foreground">
+                {s.name}
+              </span>
+              <Input
+                value={systemLabels[s.id] ?? ""}
+                onChange={(e) => setLabel(s.id, e.target.value)}
+                placeholder={s.name}
+                className="h-7 flex-1 text-xs"
+              />
+            </div>
           ))}
         </div>
       )}
-    </div>
-    {includedSystems.length > 0 && (
-      <div className="space-y-1 rounded-md border border-border p-2">
-        <p className="text-xs font-medium text-muted-foreground">
-          Public labels (optional)
-        </p>
-        <p className="text-[11px] text-muted-foreground">
-          Shown publicly instead of the system name (incl. on the detail page).
-          Leave empty to use the catalog name.
-        </p>
-        {includedSystems.map((s) => (
-          <div key={s.id} className="flex items-center gap-2">
-            <span className="w-1/3 min-w-0 truncate text-xs text-muted-foreground">
-              {s.name}
-            </span>
-            <Input
-              value={systemLabels[s.id] ?? ""}
-              onChange={(e) => setLabel(s.id, e.target.value)}
-              placeholder={s.name}
-              className="h-7 flex-1 text-xs"
-            />
-          </div>
-        ))}
-      </div>
-    )}
     </div>
   );
 };
@@ -440,7 +450,8 @@ const BlockConfigEditor: React.FC<{
   hasManageLink?: boolean;
 }> = ({ block, systems, groups, onChange, hasManageLink = false }) => {
   const config = (block.config ?? {}) as Record<string, unknown>;
-  const set = (patch: Record<string, unknown>) => onChange({ ...config, ...patch });
+  const set = (patch: Record<string, unknown>) =>
+    onChange({ ...config, ...patch });
 
   switch (block.type) {
     case BUILTIN_WIDGET_IDS.banner: {
@@ -473,7 +484,9 @@ const BlockConfigEditor: React.FC<{
           <SystemMultiSelect
             systems={systems}
             selectedIds={items.map((i) => i.systemId)}
-            onChange={(ids) => set({ items: ids.map((systemId) => ({ systemId })) })}
+            onChange={(ids) =>
+              set({ items: ids.map((systemId) => ({ systemId })) })
+            }
           />
           <label className="flex items-center gap-2 text-sm">
             <Toggle
@@ -513,7 +526,9 @@ const BlockConfigEditor: React.FC<{
               className="w-24"
               value={Number(config.days ?? 90)}
               onChange={(e) =>
-                set({ days: Math.min(90, Math.max(1, Number(e.target.value) || 90)) })
+                set({
+                  days: Math.min(90, Math.max(1, Number(e.target.value) || 90)),
+                })
               }
             />
           </div>
@@ -612,7 +627,9 @@ const BlockConfigEditor: React.FC<{
       );
     }
     case BUILTIN_WIDGET_IDS.divider: {
-      return <p className="text-xs text-muted-foreground">A horizontal divider.</p>;
+      return (
+        <p className="text-xs text-muted-foreground">A horizontal divider.</p>
+      );
     }
     default: {
       return hasManageLink ? null : (
@@ -916,7 +933,9 @@ const SubscribersSection: React.FC<{
   // Seeded once per page (via `pageId` as both value and key, since `quota`
   // itself is legitimately `null`) so a background refetch of `page` doesn't
   // wipe an in-progress edit; re-seeds only when navigating to a different page.
-  const [quotaDraft, setQuotaDraft] = useState(quota === null ? "" : String(quota));
+  const [quotaDraft, setQuotaDraft] = useState(
+    quota === null ? "" : String(quota),
+  );
   useInitOnceForKey(pageId, pageId, () => {
     setQuotaDraft(quota === null ? "" : String(quota));
   });
@@ -938,7 +957,9 @@ const SubscribersSection: React.FC<{
       });
       toastSuccess(
         toast,
-        value ? "Email subscriptions enabled." : "Email subscriptions disabled.",
+        value
+          ? "Email subscriptions enabled."
+          : "Email subscriptions disabled.",
       );
     } catch (error) {
       toastError(toast, "Couldn't update the setting", error);
@@ -1136,7 +1157,12 @@ export const StatusPageBuilderPage: React.FC = () => {
   const manageLinks = new Map(
     rendererExtensions.flatMap((extension) =>
       extension.metadata?.manageLink
-        ? [[extension.metadata.widgetTypeId, extension.metadata.manageLink] as const]
+        ? [
+            [
+              extension.metadata.widgetTypeId,
+              extension.metadata.manageLink,
+            ] as const,
+          ]
         : [],
     ),
   );
@@ -1258,7 +1284,11 @@ export const StatusPageBuilderPage: React.FC = () => {
     if (!addType) return;
     setBlocks([
       ...blocks,
-      { id: crypto.randomUUID(), type: addType, config: defaultConfig(addType) },
+      {
+        id: crypto.randomUUID(),
+        type: addType,
+        config: defaultConfig(addType),
+      },
     ]);
     setAddType("");
   };
@@ -1299,278 +1329,296 @@ export const StatusPageBuilderPage: React.FC = () => {
 
   return (
     <>
-    <PageLayout
-      title={title || "Status page"}
-      subtitle={
-        page.published
-          ? `Published${page.publishedAt ? ` · ${new Date(page.publishedAt).toLocaleString()}` : ""}${dirty ? " · unsaved changes" : ""}`
-          : dirty
-            ? "Draft · unsaved changes"
-            : "Draft · not yet public"
-      }
-      actions={
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={goBack}>
-            <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
-          </Button>
-          {page.published && (
+      <PageLayout
+        title={title || "Status page"}
+        subtitle={
+          page.published
+            ? `Published${page.publishedAt ? ` · ${new Date(page.publishedAt).toLocaleString()}` : ""}${dirty ? " · unsaved changes" : ""}`
+            : dirty
+              ? "Draft · unsaved changes"
+              : "Draft · not yet public"
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={goBack}>
+              <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
+            </Button>
+            {page.published && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => unpublishMutation.mutate({ id })}
+                disabled={busy}
+              >
+                <EyeOff className="mr-1.5 h-4 w-4" /> Unpublish
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
-              onClick={() => unpublishMutation.mutate({ id })}
-              disabled={busy}
+              onClick={save}
+              disabled={busy || !dirty}
             >
-              <EyeOff className="mr-1.5 h-4 w-4" /> Unpublish
+              <Save className="mr-1.5 h-4 w-4" /> Save draft
             </Button>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={save}
-            disabled={busy || !dirty}
-          >
-            <Save className="mr-1.5 h-4 w-4" /> Save draft
-          </Button>
-          <Button size="sm" onClick={publish} disabled={busy}>
-            <Send className="mr-1.5 h-4 w-4" />{" "}
-            {page.published ? "Publish changes" : "Publish"}
-          </Button>
-        </div>
-      }
-    >
-      <div className="grid gap-6 lg:grid-cols-[1fr_24rem]">
-        {/* Builder */}
-        <div className="space-y-4">
-          <p className="text-xs text-muted-foreground">
-            <strong>Save draft</strong> stores your changes privately.{" "}
-            <strong>Publish</strong> makes the current draft public at{" "}
-            <code>/statuspage/view/{slug || "your-slug"}</code>.
-          </p>
-          <Card className="space-y-3 p-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="status-page-title">Title</Label>
-                <Input
-                  id="status-page-title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="status-page-slug">Slug</Label>
-                <Input
-                  id="status-page-slug"
-                  value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Visibility</Label>
-                <Select
-                  value={visibility}
-                  onValueChange={(v) => setVisibility(v as StatusPageVisibility)}
-                >
-                  <SelectTrigger aria-label="Visibility">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="public">Public (anyone)</SelectItem>
-                    <SelectItem value="authenticated">
-                      Internal (signed-in users)
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="status-page-brand-color">Link colour (HSL)</Label>
-                <Input
-                  id="status-page-brand-color"
-                  value={brandColor}
-                  onChange={(e) => setBrandColor(e.target.value)}
-                  placeholder="226 63% 38%"
-                  aria-describedby="status-page-brand-color-help"
-                />
-                <p
-                  id="status-page-brand-color-help"
-                  className="text-xs text-muted-foreground"
-                >
-                  Your brand colour, used for links and the focus ring. Status
-                  colours and buttons stay unchanged.
-                </p>
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="status-page-logo-url">Logo URL</Label>
-                <Input
-                  id="status-page-logo-url"
-                  value={logoUrl}
-                  onChange={(e) => setLogoUrl(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label id="status-page-environments-label">
-                  Visible environments
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  Leave empty to show all environments. When set, the page shows
-                  status, incidents, maintenance and uptime only for systems in
-                  the selected environments (a system in several environments
-                  appears when any of them is shown).
-                </p>
-                <SystemMultiSelect
-                  systems={environments}
-                  selectedIds={publishedEnvironmentIds}
-                  onChange={setPublishedEnvironmentIds}
-                  labelledBy="status-page-environments-label"
-                  searchPlaceholder="Search environments…"
-                  emptyText="No environments defined"
-                  countLabel={(n) =>
-                    n === 0
-                      ? "All environments"
-                      : `${n} environment(s) selected`
-                  }
-                />
-              </div>
-            </div>
-          </Card>
-
-          <CustomDomainSection
-            pageId={id}
-            published={page.published}
-            customDomain={page.customDomain}
-          />
-
-          <SubscribersSection
-            pageId={id}
-            enabled={page.emailSubscriptionsEnabled}
-            quota={page.emailSubscribersHourlyQuota}
-            verificationRequired={page.emailVerificationRequired}
-          />
-
-          {blocks.map((block, i) => {
-            const descriptor = widgetTypes.find((w) => w.id === block.type);
-            return (
-              <Card key={block.id} className="space-y-2 p-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">
-                    {descriptor?.displayName ?? block.type}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => move(i, -1)} aria-label="Move up">
-                      <ArrowUp className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" onClick={() => move(i, 1)} aria-label="Move down">
-                      <ArrowDown className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setBlocks(blocks.filter((b) => b.id !== block.id))}
-                      aria-label="Remove"
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </div>
-                </div>
-                <Input
-                  value={block.label ?? ""}
-                  onChange={(e) =>
-                    setBlocks(
-                      blocks.map((b) =>
-                        b.id === block.id
-                          ? { ...b, label: e.target.value || undefined }
-                          : b,
-                      ),
-                    )
-                  }
-                  placeholder="Block heading (optional)"
-                />
-                <BlockConfigEditor
-                  block={block}
-                  systems={systems}
-                  groups={groups}
-                  onChange={(config) =>
-                    setBlocks(
-                      blocks.map((b) => (b.id === block.id ? { ...b, config } : b)),
-                    )
-                  }
-                  hasManageLink={manageLinks.has(block.type)}
-                />
-                {manageLinks.get(block.type) && (
-                  <Link
-                    to={manageLinks.get(block.type)?.href ?? "/"}
-                    className="inline-flex text-sm text-link hover:underline"
-                  >
-                    {manageLinks.get(block.type)?.label}
-                  </Link>
-                )}
-              </Card>
-            );
-          })}
-
-          <Card className="flex items-center gap-2 border-dashed p-3">
-            <Select value={addType} onValueChange={setAddType}>
-              {/* A combobox derives its accessible name from aria-label, NOT
-                  its placeholder child text, so label it explicitly. */}
-              <SelectTrigger className="flex-1" aria-label="Add a block">
-                <SelectValue placeholder="Add a block…" />
-              </SelectTrigger>
-              <SelectContent>
-                {widgetTypes.map((w) => (
-                  <SelectItem key={w.id} value={w.id}>
-                    {w.displayName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button onClick={addBlock} disabled={!addType}>
-              <Plus className="mr-1.5 h-4 w-4" /> Add
+            <Button size="sm" onClick={publish} disabled={busy}>
+              <Send className="mr-1.5 h-4 w-4" />{" "}
+              {page.published ? "Publish changes" : "Publish"}
             </Button>
-          </Card>
-        </div>
-
-        {/* Preview (structural; status widgets show live data on the public page) */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold">Preview</span>
-            <Badge variant="outline">structural</Badge>
           </div>
-          <div className="space-y-3 rounded-lg border bg-card p-4">
-            {blocks.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Add blocks to build your page.
-              </p>
-            ) : (
-              blocks.map((b) => (
-                <PreviewBlock key={b.id} block={b} />
-              ))
+        }
+      >
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+          {/* Builder */}
+          <div className="space-y-4">
+            <p className="text-xs text-muted-foreground">
+              <strong>Save draft</strong> stores your changes privately.{" "}
+              <strong>Publish</strong> makes the current draft public at{" "}
+              <code>/statuspage/view/{slug || "your-slug"}</code>.
+            </p>
+            <Card className="space-y-3 p-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="status-page-title">Title</Label>
+                  <Input
+                    id="status-page-title"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="status-page-slug">Slug</Label>
+                  <Input
+                    id="status-page-slug"
+                    value={slug}
+                    onChange={(e) => setSlug(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Visibility</Label>
+                  <Select
+                    value={visibility}
+                    onValueChange={(v) =>
+                      setVisibility(v as StatusPageVisibility)
+                    }
+                  >
+                    <SelectTrigger aria-label="Visibility">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="public">Public (anyone)</SelectItem>
+                      <SelectItem value="authenticated">
+                        Internal (signed-in users)
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="status-page-brand-color">
+                    Link colour (HSL)
+                  </Label>
+                  <Input
+                    id="status-page-brand-color"
+                    value={brandColor}
+                    onChange={(e) => setBrandColor(e.target.value)}
+                    placeholder="226 63% 38%"
+                    aria-describedby="status-page-brand-color-help"
+                  />
+                  <p
+                    id="status-page-brand-color-help"
+                    className="text-xs text-muted-foreground"
+                  >
+                    Your brand colour, used for links and the focus ring. Status
+                    colours and buttons stay unchanged.
+                  </p>
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="status-page-logo-url">Logo URL</Label>
+                  <Input
+                    id="status-page-logo-url"
+                    value={logoUrl}
+                    onChange={(e) => setLogoUrl(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label id="status-page-environments-label">
+                    Visible environments
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Leave empty to show all environments. When set, the page
+                    shows status, incidents, maintenance and uptime only for
+                    systems in the selected environments (a system in several
+                    environments appears when any of them is shown).
+                  </p>
+                  <SystemMultiSelect
+                    systems={environments}
+                    selectedIds={publishedEnvironmentIds}
+                    onChange={setPublishedEnvironmentIds}
+                    labelledBy="status-page-environments-label"
+                    searchPlaceholder="Search environments…"
+                    emptyText="No environments defined"
+                    countLabel={(n) =>
+                      n === 0
+                        ? "All environments"
+                        : `${n} environment(s) selected`
+                    }
+                  />
+                </div>
+              </div>
+            </Card>
+
+            <CustomDomainSection
+              pageId={id}
+              published={page.published}
+              customDomain={page.customDomain}
+            />
+
+            <SubscribersSection
+              pageId={id}
+              enabled={page.emailSubscriptionsEnabled}
+              quota={page.emailSubscribersHourlyQuota}
+              verificationRequired={page.emailVerificationRequired}
+            />
+
+            {blocks.map((block, i) => {
+              const descriptor = widgetTypes.find((w) => w.id === block.type);
+              return (
+                <Card key={block.id} className="space-y-2 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">
+                      {descriptor?.displayName ?? block.type}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => move(i, -1)}
+                        aria-label="Move up"
+                      >
+                        <ArrowUp className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => move(i, 1)}
+                        aria-label="Move down"
+                      >
+                        <ArrowDown className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() =>
+                          setBlocks(blocks.filter((b) => b.id !== block.id))
+                        }
+                        aria-label="Remove"
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                  <Input
+                    value={block.label ?? ""}
+                    onChange={(e) =>
+                      setBlocks(
+                        blocks.map((b) =>
+                          b.id === block.id
+                            ? { ...b, label: e.target.value || undefined }
+                            : b,
+                        ),
+                      )
+                    }
+                    placeholder="Block heading (optional)"
+                  />
+                  <BlockConfigEditor
+                    block={block}
+                    systems={systems}
+                    groups={groups}
+                    onChange={(config) =>
+                      setBlocks(
+                        blocks.map((b) =>
+                          b.id === block.id ? { ...b, config } : b,
+                        ),
+                      )
+                    }
+                    hasManageLink={manageLinks.has(block.type)}
+                  />
+                  {manageLinks.get(block.type) && (
+                    <Link
+                      to={manageLinks.get(block.type)?.href ?? "/"}
+                      className="inline-flex text-sm text-link hover:underline"
+                    >
+                      {manageLinks.get(block.type)?.label}
+                    </Link>
+                  )}
+                </Card>
+              );
+            })}
+
+            <Card className="flex items-center gap-2 border-dashed p-3">
+              <Select value={addType} onValueChange={setAddType}>
+                {/* A combobox derives its accessible name from aria-label, NOT
+                  its placeholder child text, so label it explicitly. */}
+                <SelectTrigger className="flex-1" aria-label="Add a block">
+                  <SelectValue placeholder="Add a block…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {widgetTypes.map((w) => (
+                    <SelectItem key={w.id} value={w.id}>
+                      {w.displayName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button onClick={addBlock} disabled={!addType}>
+                <Plus className="mr-1.5 h-4 w-4" /> Add
+              </Button>
+            </Card>
+          </div>
+
+          {/* Preview (structural; status widgets show live data on the public page) */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold">Preview</span>
+              <Badge variant="outline">structural</Badge>
+            </div>
+            <div className="space-y-3 rounded-lg border bg-card p-4">
+              {blocks.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Add blocks to build your page.
+                </p>
+              ) : (
+                blocks.map((b) => <PreviewBlock key={b.id} block={b} />)
+              )}
+            </div>
+            {page.published && (
+              <a
+                href={resolveRoute(statusPublicRoutes.routes.page, {
+                  slug: page.slug,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-link hover:underline"
+              >
+                Open published page →
+              </a>
             )}
           </div>
-          {page.published && (
-            <a
-              href={resolveRoute(statusPublicRoutes.routes.page, { slug: page.slug })}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-link hover:underline"
-            >
-              Open published page →
-            </a>
-          )}
         </div>
-      </div>
-    </PageLayout>
-    <ConfirmationModal
-      isOpen={confirmDiscardOpen}
-      onClose={() => setConfirmDiscardOpen(false)}
-      onConfirm={() => {
-        setConfirmDiscardOpen(false);
-        leave();
-      }}
-      title="Discard unsaved changes?"
-      message="You have unsaved changes. Discard them and leave?"
-      confirmText="Discard"
-      cancelText="Keep editing"
-      variant="warning"
-    />
+      </PageLayout>
+      <ConfirmationModal
+        isOpen={confirmDiscardOpen}
+        onClose={() => setConfirmDiscardOpen(false)}
+        onConfirm={() => {
+          setConfirmDiscardOpen(false);
+          leave();
+        }}
+        title="Discard unsaved changes?"
+        message="You have unsaved changes. Discard them and leave?"
+        confirmText="Discard"
+        cancelText="Keep editing"
+        variant="warning"
+      />
     </>
   );
 };
@@ -1592,14 +1640,20 @@ const PreviewBlock: React.FC<{ block: StatusPageBlock }> = ({ block }) => {
   if (content.has(block.type)) {
     return (
       <BlockRenderer
-        block={{ id: block.id, type: block.type, label: block.label, data: block.config }}
+        block={{
+          id: block.id,
+          type: block.type,
+          label: block.label,
+          data: block.config,
+        }}
         renderers={renderers}
       />
     );
   }
   return (
     <Card className="p-3 text-sm text-muted-foreground">
-      {block.label ?? block.type.replace("statuspage.", "")} (live on published page)
+      {block.label ?? block.type.replace("statuspage.", "")} (live on published
+      page)
     </Card>
   );
 };

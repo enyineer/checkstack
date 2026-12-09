@@ -1,11 +1,7 @@
 import React from "react";
 import { findTemplatePlaceholders } from "../editor/template-placeholders";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import {
-  History as HistoryIcon,
-  Play,
-  Save,
-} from "lucide-react";
+import { History as HistoryIcon, Play, Save } from "lucide-react";
 import {
   usePluginClient,
   accessApiRef,
@@ -53,7 +49,10 @@ import {
   GitOpsLockBanner,
   useProvenanceLock,
 } from "@checkstack/gitops-frontend";
-import { TeamOwnershipPicker, teamCreateErrorMessage } from "@checkstack/auth-frontend";
+import {
+  TeamOwnershipPicker,
+  teamCreateErrorMessage,
+} from "@checkstack/auth-frontend";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { AutomationDefinitionEditor } from "../editor/AutomationDefinitionEditor";
 import { assignDefaultIds } from "../editor/action-helpers";
@@ -165,7 +164,9 @@ const AutomationEditContent: React.FC = () => {
   // Owning team — create mode only. null means global (no team owner).
   const [ownerTeamId, setOwnerTeamId] = React.useState<string | null>(null);
   // Inline error for team-create failures (e.g. OWNER_TEAM_REQUIRED).
-  const [ownerTeamError, setOwnerTeamError] = React.useState<string | null>(null);
+  const [ownerTeamError, setOwnerTeamError] = React.useState<string | null>(
+    null,
+  );
 
   // Existing group values for the picker's "pick existing" suggestions.
   const groupsQuery = client.listAutomationGroups.useQuery();
@@ -285,7 +286,8 @@ const AutomationEditContent: React.FC = () => {
     onSuccess: (result) => {
       setValidationErrors(result.valid ? [] : result.errors);
     },
-    onError: (error) => toastError(toast, "Failed to validate automation", error),
+    onError: (error) =>
+      toastError(toast, "Failed to validate automation", error),
   });
 
   // Live validation — separate mutation instance from the save-path one
@@ -617,196 +619,196 @@ const AutomationEditContent: React.FC = () => {
           {isLocked && provenance && (
             <GitOpsLockBanner provenance={provenance} />
           )}
-          <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
-          <Card>
-            <CardHeader className="border-b">
-              <CardTitle className="text-base">Metadata</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 p-4">
-              <div className="space-y-1">
-                <Label htmlFor="name">Name</Label>
-                <Input
-                  id="name"
-                  // Land focus in the first field when opening a fresh editor so
-                  // keyboard-first users can type immediately.
-                  autoFocus={isNew}
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    markDirty();
-                  }}
-                  disabled={!canManage}
-                  placeholder="Open Jira issue when incident fires"
-                  aria-invalid={nameError ? true : undefined}
-                  className={nameError ? "border-destructive" : undefined}
-                />
-                {nameError && (
-                  <p className="text-xs text-destructive">{nameError}</p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="description">Description</Label>
-                <Input
-                  id="description"
-                  value={description}
-                  onChange={(e) => {
-                    setDescription(e.target.value);
-                    markDirty();
-                  }}
-                  disabled={!canManage}
-                  placeholder="Optional"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="group">Group</Label>
-                <AutomationGroupCombobox
-                  id="group"
-                  value={group}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <Card>
+              <CardHeader className="border-b">
+                <CardTitle className="text-base">Metadata</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 p-4">
+                <div className="space-y-1">
+                  <Label htmlFor="name">Name</Label>
+                  <Input
+                    id="name"
+                    // Land focus in the first field when opening a fresh editor so
+                    // keyboard-first users can type immediately.
+                    autoFocus={isNew}
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      markDirty();
+                    }}
+                    disabled={!canManage}
+                    placeholder="Open Jira issue when incident fires"
+                    aria-invalid={nameError ? true : undefined}
+                    className={nameError ? "border-destructive" : undefined}
+                  />
+                  {nameError && (
+                    <p className="text-xs text-destructive">{nameError}</p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="description">Description</Label>
+                  <Input
+                    id="description"
+                    value={description}
+                    onChange={(e) => {
+                      setDescription(e.target.value);
+                      markDirty();
+                    }}
+                    disabled={!canManage}
+                    placeholder="Optional"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="group">Group</Label>
+                  <AutomationGroupCombobox
+                    id="group"
+                    value={group}
+                    onValueChange={(next) => {
+                      setGroup(next);
+                      markDirty();
+                    }}
+                    suggestions={groupSuggestions}
+                    disabled={!canManage}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Optional. Organises the automations list into sections.
+                  </p>
+                </div>
+                <RunAsServiceAccountPicker
+                  value={runAsApplicationId}
                   onValueChange={(next) => {
-                    setGroup(next);
+                    setRunAsApplicationId(next);
                     markDirty();
                   }}
-                  suggestions={groupSuggestions}
                   disabled={!canManage}
+                  showError={!!runAsError}
                 />
-                <p className="text-xs text-muted-foreground">
-                  Optional. Organises the automations list into sections.
-                </p>
-              </div>
-              <RunAsServiceAccountPicker
-                value={runAsApplicationId}
-                onValueChange={(next) => {
-                  setRunAsApplicationId(next);
-                  markDirty();
-                }}
-                disabled={!canManage}
-                showError={!!runAsError}
-              />
-              {/* Owning team — shown only when creating a new automation */}
-              {isNew && (
-                <TeamOwnershipPicker
-                  value={ownerTeamId}
-                  onChange={(id) => {
-                    setOwnerTeamId(id);
-                    setOwnerTeamError(null);
-                    markDirty();
-                  }}
-                  allowGlobal={allowGlobal}
-                  disabled={!canManage}
-                  error={ownerTeamError}
-                />
-              )}
-              <div className="flex items-center justify-between">
-                <Label htmlFor="enabled">Enabled</Label>
-                <Toggle
-                  checked={statusEnabled}
-                  onCheckedChange={(next) => {
-                    setStatusEnabled(next);
-                    markDirty();
-                  }}
-                  disabled={!canManage}
-                  aria-label="Enable automation"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="mode">Concurrency mode</Label>
-                <Select
-                  value={definition.mode}
-                  onValueChange={(value) => {
-                    setDefinition({
-                      ...definition,
-                      mode: value as AutomationDefinition["mode"],
-                    });
-                    markDirty();
-                  }}
-                  disabled={!canManage}
-                >
-                  <SelectTrigger id="mode">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="single">single</SelectItem>
-                    <SelectItem value="parallel">parallel</SelectItem>
-                    <SelectItem value="queued">queued</SelectItem>
-                    <SelectItem value="restart">restart</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="max_runs">Max concurrent runs</Label>
-                <Input
-                  id="max_runs"
-                  type="number"
-                  min={1}
-                  max={1000}
-                  value={definition.max_runs}
-                  onChange={(e) => {
-                    setDefinition({
-                      ...definition,
-                      max_runs: Math.max(1, Number(e.target.value)),
-                    });
-                    markDirty();
-                  }}
-                  disabled={!canManage}
-                />
-              </div>
-            </CardContent>
-          </Card>
+                {/* Owning team — shown only when creating a new automation */}
+                {isNew && (
+                  <TeamOwnershipPicker
+                    value={ownerTeamId}
+                    onChange={(id) => {
+                      setOwnerTeamId(id);
+                      setOwnerTeamError(null);
+                      markDirty();
+                    }}
+                    allowGlobal={allowGlobal}
+                    disabled={!canManage}
+                    error={ownerTeamError}
+                  />
+                )}
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="enabled">Enabled</Label>
+                  <Toggle
+                    checked={statusEnabled}
+                    onCheckedChange={(next) => {
+                      setStatusEnabled(next);
+                      markDirty();
+                    }}
+                    disabled={!canManage}
+                    aria-label="Enable automation"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="mode">Concurrency mode</Label>
+                  <Select
+                    value={definition.mode}
+                    onValueChange={(value) => {
+                      setDefinition({
+                        ...definition,
+                        mode: value as AutomationDefinition["mode"],
+                      });
+                      markDirty();
+                    }}
+                    disabled={!canManage}
+                  >
+                    <SelectTrigger id="mode">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="single">single</SelectItem>
+                      <SelectItem value="parallel">parallel</SelectItem>
+                      <SelectItem value="queued">queued</SelectItem>
+                      <SelectItem value="restart">restart</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="max_runs">Max concurrent runs</Label>
+                  <Input
+                    id="max_runs"
+                    type="number"
+                    min={1}
+                    max={1000}
+                    value={definition.max_runs}
+                    onChange={(e) => {
+                      setDefinition({
+                        ...definition,
+                        max_runs: Math.max(1, Number(e.target.value)),
+                      });
+                      markDirty();
+                    }}
+                    disabled={!canManage}
+                  />
+                </div>
+              </CardContent>
+            </Card>
 
-          <div>
-            <div className="mb-2">
-              <Tabs
-                items={tabItems}
-                activeTab={tab}
-                onTabChange={(id) => switchTab(id as EditTab)}
-              />
-            </div>
-            <TabPanel id="visual" activeTab={tab}>
-              {unattributedIssues.length > 0 && (
-                <Alert variant="error" className="mb-2">
-                  <AlertTitle>Definition issues</AlertTitle>
-                  <AlertDescription>
-                    <ul className="space-y-1 text-xs font-mono">
-                      {unattributedIssues.map((issue, index) => (
-                        <li key={index}>{issue}</li>
-                      ))}
-                    </ul>
-                  </AlertDescription>
-                </Alert>
-              )}
-              {/* `AutomationDefinitionEditor` owns the `ValidationProvider`
+            <div>
+              <div className="mb-2">
+                <Tabs
+                  items={tabItems}
+                  activeTab={tab}
+                  onTabChange={(id) => switchTab(id as EditTab)}
+                />
+              </div>
+              <TabPanel id="visual" activeTab={tab}>
+                {unattributedIssues.length > 0 && (
+                  <Alert variant="error" className="mb-2">
+                    <AlertTitle>Definition issues</AlertTitle>
+                    <AlertDescription>
+                      <ul className="space-y-1 text-xs font-mono">
+                        {unattributedIssues.map((issue, index) => (
+                          <li key={index}>{issue}</li>
+                        ))}
+                      </ul>
+                    </AlertDescription>
+                  </Alert>
+                )}
+                {/* `AutomationDefinitionEditor` owns the `ValidationProvider`
                   (inside its registry provider) so it can merge these
                   structural issues with the live inline-script type issues it
                   computes. */}
-              <AutomationDefinitionEditor
-                value={definition}
-                onChange={(next) => {
-                  setDefinition(next);
-                  markDirty();
-                }}
-                disabled={!canManage}
-                automationId={isNew ? undefined : automationId}
-                structuralIssues={allIssues}
-              />
-            </TabPanel>
-            <TabPanel id="yaml" activeTab={tab}>
-              <Card>
-                <CardContent className="p-0">
-                  <CodeEditor
-                    value={yamlText}
-                    onChange={(next) => {
-                      setYamlText(next);
-                      markDirty();
-                    }}
-                    language="yaml"
-                    minHeight="520px"
-                    readOnly={!canManage}
-                    markers={yamlMarkers}
-                  />
-                </CardContent>
-              </Card>
-            </TabPanel>
-          </div>
+                <AutomationDefinitionEditor
+                  value={definition}
+                  onChange={(next) => {
+                    setDefinition(next);
+                    markDirty();
+                  }}
+                  disabled={!canManage}
+                  automationId={isNew ? undefined : automationId}
+                  structuralIssues={allIssues}
+                />
+              </TabPanel>
+              <TabPanel id="yaml" activeTab={tab}>
+                <Card>
+                  <CardContent className="p-0">
+                    <CodeEditor
+                      value={yamlText}
+                      onChange={(next) => {
+                        setYamlText(next);
+                        markDirty();
+                      }}
+                      language="yaml"
+                      minHeight="520px"
+                      readOnly={!canManage}
+                      markers={yamlMarkers}
+                    />
+                  </CardContent>
+                </Card>
+              </TabPanel>
+            </div>
           </div>
         </div>
       )}

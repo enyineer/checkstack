@@ -82,13 +82,19 @@ export function EnvironmentScopePicker() {
           type="button"
           aria-label={`Environment: ${label}`}
           className={cn(
-            "inline-flex h-8 max-w-[12rem] items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-sm text-foreground hover:bg-muted",
+            "inline-flex h-8 max-w-[12rem] shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface px-2 text-sm text-foreground hover:bg-muted",
             focusRing,
           )}
         >
-          <Layers className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="truncate">{label}</span>
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <Layers
+            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+            aria-hidden
+          />
+          <span className="hidden truncate sm:inline">{label}</span>
+          <ChevronDown
+            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+            aria-hidden
+          />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-2">
