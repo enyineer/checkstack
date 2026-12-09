@@ -43,6 +43,7 @@ import { Router } from "@orpc/server";
 import { AnyContractRouter } from "@orpc/contract";
 import type { PluginMetadata } from "@checkstack/common";
 import { createScopedDb } from "../utils/scoped-db";
+import { registerVersionedRouter } from "./versioned-router";
 
 export interface PluginLoaderDeps {
   registry: ServiceRegistry;
@@ -233,10 +234,19 @@ export function registerPlugin({
     registerRouter: (
       router: Router<AnyContractRouter, RpcContext>,
       contract: AnyContractRouter,
+      options?: { version?: number },
     ) => {
-      deps.pluginRpcRouters.set(pluginId, router);
-      deps.pluginContractRegistry.set(pluginId, contract);
-      rootLogger.debug(`   -> Registered router and contract for ${pluginId}`);
+      const version = registerVersionedRouter({
+        routers: deps.pluginRpcRouters,
+        contracts: deps.pluginContractRegistry,
+        metadata: backendPlugin.metadata,
+        router,
+        contract,
+        version: options?.version,
+      });
+      rootLogger.debug(
+        `   -> Registered router and contract for ${pluginId} (v${version})`,
+      );
     },
     registerCleanup: (cleanup: () => Promise<void>) => {
       const existing = deps.cleanupHandlers.get(pluginId) || [];

@@ -1,3 +1,5 @@
+import { stripApiVersionFromPath } from "@checkstack/common";
+
 /**
  * How a request on a matched custom-domain (public) host should be treated.
  *
@@ -49,7 +51,17 @@ export function classifyPublicHostRequest({
 }): PublicHostRequestKind {
   if (ALWAYS_ALLOWED_PATHS.has(path)) return "navigational";
   if (path.startsWith("/api/")) {
-    if (ALWAYS_ALLOWED_API_PATHS.has(path) || allowedApiPaths.includes(path)) {
+    // The allow-list is declared as `/api/<pluginId>/<procedure>`; a versioned
+    // request (`/api/<pluginId>/v<N>/<procedure>`, which every client sends) is
+    // matched on its unversioned form, so a plugin moving to v2 never needs the
+    // allow-list re-declared. Everything NOT on the list stays blocked at every
+    // version.
+    const unversioned = stripApiVersionFromPath({ pathname: path });
+    if (
+      ALWAYS_ALLOWED_API_PATHS.has(path) ||
+      allowedApiPaths.includes(path) ||
+      allowedApiPaths.includes(unversioned)
+    ) {
       return "api-allowed";
     }
     return "api-blocked";

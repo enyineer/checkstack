@@ -1,0 +1,1737 @@
+{
+  "pluginId": "dashboards",
+  "procedures": {
+    "createDashboard": {
+      "input": {
+        "properties": {
+          "panels": {
+            "items": {
+              "properties": {
+                "gridPos": {
+                  "properties": {
+                    "h": {
+                      "maximum": 60,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "w": {
+                      "maximum": 24,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "x": {
+                      "maximum": 23,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "y": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "w",
+                    "h"
+                  ],
+                  "type": "object"
+                },
+                "id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "options": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "queries": {
+                  "items": {
+                    "properties": {
+                      "dataSourceId": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "hidden": {
+                        "type": "boolean"
+                      },
+                      "legend": {
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "query": {
+                        "additionalProperties": {},
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "type": "object"
+                      },
+                      "refId": {
+                        "maxLength": 16,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "systemId": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "refId",
+                      "dataSourceId"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                "type": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "gridPos"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "settings": {
+            "properties": {
+              "refreshSeconds": {
+                "maximum": 86400,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeRange": {
+                "properties": {
+                  "from": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "to": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "systemId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "teamId": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "team",
+              "authenticated",
+              "roles",
+              "public"
+            ],
+            "type": "string"
+          },
+          "visibleRoleIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "panels": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "gridPos": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "h": {
+                      "maximum": 60,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "w": {
+                      "maximum": 24,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "x": {
+                      "maximum": 23,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "y": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "w",
+                    "h"
+                  ],
+                  "type": "object"
+                },
+                "id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "options": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "queries": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "dataSourceId": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "hidden": {
+                        "type": "boolean"
+                      },
+                      "legend": {
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "query": {
+                        "additionalProperties": {},
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "type": "object"
+                      },
+                      "refId": {
+                        "maxLength": 16,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "systemId": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "refId",
+                      "dataSourceId",
+                      "query",
+                      "hidden"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                "type": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "title",
+                "gridPos",
+                "queries",
+                "options"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "additionalProperties": false,
+            "properties": {
+              "refreshSeconds": {
+                "maximum": 86400,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeRange": {
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "to": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "timeRange",
+              "refreshSeconds"
+            ],
+            "type": "object"
+          },
+          "systemId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {},
+          "visibility": {
+            "enum": [
+              "team",
+              "authenticated",
+              "roles",
+              "public"
+            ],
+            "type": "string"
+          },
+          "visibleRoleIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "systemId",
+          "title",
+          "description",
+          "tags",
+          "visibility",
+          "visibleRoleIds",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "panels",
+          "settings"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteDashboard": {
+      "input": {
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "getDashboard": {
+      "input": {
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {},
+              "createdBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "panels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "gridPos": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "h": {
+                          "maximum": 60,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "w": {
+                          "maximum": 24,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "x": {
+                          "maximum": 23,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "y": {
+                          "maximum": 10000,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "w",
+                        "h"
+                      ],
+                      "type": "object"
+                    },
+                    "id": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "options": {
+                      "additionalProperties": {},
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "queries": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "dataSourceId": {
+                            "maxLength": 128,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "hidden": {
+                            "type": "boolean"
+                          },
+                          "legend": {
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "query": {
+                            "additionalProperties": {},
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "type": "object"
+                          },
+                          "refId": {
+                            "maxLength": 16,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "systemId": {
+                            "maxLength": 128,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "refId",
+                          "dataSourceId",
+                          "query",
+                          "hidden"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 10,
+                      "type": "array"
+                    },
+                    "type": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "title",
+                    "gridPos",
+                    "queries",
+                    "options"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "settings": {
+                "additionalProperties": false,
+                "properties": {
+                  "refreshSeconds": {
+                    "maximum": 86400,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "timeRange": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "to": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "timeRange",
+                  "refreshSeconds"
+                ],
+                "type": "object"
+              },
+              "systemId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "updatedAt": {},
+              "visibility": {
+                "enum": [
+                  "team",
+                  "authenticated",
+                  "roles",
+                  "public"
+                ],
+                "type": "string"
+              },
+              "visibleRoleIds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "systemId",
+              "title",
+              "description",
+              "tags",
+              "visibility",
+              "visibleRoleIds",
+              "createdBy",
+              "createdAt",
+              "updatedAt",
+              "panels",
+              "settings"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "getHomeDashboard": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "dashboard": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "createdAt": {},
+                  "createdBy": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "panels": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "gridPos": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "h": {
+                              "maximum": 60,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "w": {
+                              "maximum": 24,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "x": {
+                              "maximum": 23,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "y": {
+                              "maximum": 10000,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "x",
+                            "y",
+                            "w",
+                            "h"
+                          ],
+                          "type": "object"
+                        },
+                        "id": {
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "options": {
+                          "additionalProperties": {},
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "type": "object"
+                        },
+                        "queries": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "dataSourceId": {
+                                "maxLength": 128,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "hidden": {
+                                "type": "boolean"
+                              },
+                              "legend": {
+                                "maxLength": 200,
+                                "type": "string"
+                              },
+                              "query": {
+                                "additionalProperties": {},
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "type": "object"
+                              },
+                              "refId": {
+                                "maxLength": 16,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "systemId": {
+                                "maxLength": 128,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "refId",
+                              "dataSourceId",
+                              "query",
+                              "hidden"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 10,
+                          "type": "array"
+                        },
+                        "type": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type",
+                        "title",
+                        "gridPos",
+                        "queries",
+                        "options"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "settings": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "refreshSeconds": {
+                        "maximum": 86400,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "timeRange": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "from": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "to": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "timeRange",
+                      "refreshSeconds"
+                    ],
+                    "type": "object"
+                  },
+                  "systemId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "updatedAt": {},
+                  "visibility": {
+                    "enum": [
+                      "team",
+                      "authenticated",
+                      "roles",
+                      "public"
+                    ],
+                    "type": "string"
+                  },
+                  "visibleRoleIds": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "id",
+                  "systemId",
+                  "title",
+                  "description",
+                  "tags",
+                  "visibility",
+                  "visibleRoleIds",
+                  "createdBy",
+                  "createdAt",
+                  "updatedAt",
+                  "panels",
+                  "settings"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "globalDashboardId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "enum": [
+              "user",
+              "global",
+              "default"
+            ],
+            "type": "string"
+          },
+          "userDashboardId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "source",
+          "userDashboardId",
+          "globalDashboardId",
+          "dashboard"
+        ],
+        "type": "object"
+      }
+    },
+    "getPublishedDashboard": {
+      "input": {
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {},
+              "createdBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "panels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "gridPos": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "h": {
+                          "maximum": 60,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "w": {
+                          "maximum": 24,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "x": {
+                          "maximum": 23,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "y": {
+                          "maximum": 10000,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "w",
+                        "h"
+                      ],
+                      "type": "object"
+                    },
+                    "id": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "options": {
+                      "additionalProperties": {},
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "queries": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "dataSourceId": {
+                            "maxLength": 128,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "hidden": {
+                            "type": "boolean"
+                          },
+                          "legend": {
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "query": {
+                            "additionalProperties": {},
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "type": "object"
+                          },
+                          "refId": {
+                            "maxLength": 16,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "systemId": {
+                            "maxLength": 128,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "refId",
+                          "dataSourceId",
+                          "query",
+                          "hidden"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 10,
+                      "type": "array"
+                    },
+                    "type": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "title",
+                    "gridPos",
+                    "queries",
+                    "options"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "settings": {
+                "additionalProperties": false,
+                "properties": {
+                  "refreshSeconds": {
+                    "maximum": 86400,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "timeRange": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "to": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "timeRange",
+                  "refreshSeconds"
+                ],
+                "type": "object"
+              },
+              "systemId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "updatedAt": {},
+              "visibility": {
+                "enum": [
+                  "team",
+                  "authenticated",
+                  "roles",
+                  "public"
+                ],
+                "type": "string"
+              },
+              "visibleRoleIds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "systemId",
+              "title",
+              "description",
+              "tags",
+              "visibility",
+              "visibleRoleIds",
+              "createdBy",
+              "createdAt",
+              "updatedAt",
+              "panels",
+              "settings"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "listDashboards": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "dashboards": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "createdBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "panelCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "systemId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "updatedAt": {},
+                "visibility": {
+                  "enum": [
+                    "team",
+                    "authenticated",
+                    "roles",
+                    "public"
+                  ],
+                  "type": "string"
+                },
+                "visibleRoleIds": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "systemId",
+                "title",
+                "description",
+                "tags",
+                "visibility",
+                "visibleRoleIds",
+                "panelCount",
+                "createdBy",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dashboards"
+        ],
+        "type": "object"
+      }
+    },
+    "listDashboardsForSystem": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "dashboards": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "createdBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "panelCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "systemId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "updatedAt": {},
+                "visibility": {
+                  "enum": [
+                    "team",
+                    "authenticated",
+                    "roles",
+                    "public"
+                  ],
+                  "type": "string"
+                },
+                "visibleRoleIds": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "systemId",
+                "title",
+                "description",
+                "tags",
+                "visibility",
+                "visibleRoleIds",
+                "panelCount",
+                "createdBy",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dashboards"
+        ],
+        "type": "object"
+      }
+    },
+    "resetMyHomeDashboard": {
+      "input": null,
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "setGlobalHomeDashboard": {
+      "input": {
+        "properties": {
+          "dashboardId": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dashboardId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "setMyHomeDashboard": {
+      "input": {
+        "properties": {
+          "dashboardId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "dashboardId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "updateDashboard": {
+      "input": {
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "panels": {
+            "items": {
+              "properties": {
+                "gridPos": {
+                  "properties": {
+                    "h": {
+                      "maximum": 60,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "w": {
+                      "maximum": 24,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "x": {
+                      "maximum": 23,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "y": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "w",
+                    "h"
+                  ],
+                  "type": "object"
+                },
+                "id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "options": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "queries": {
+                  "items": {
+                    "properties": {
+                      "dataSourceId": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "hidden": {
+                        "type": "boolean"
+                      },
+                      "legend": {
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "query": {
+                        "additionalProperties": {},
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "type": "object"
+                      },
+                      "refId": {
+                        "maxLength": 16,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "systemId": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "refId",
+                      "dataSourceId"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                "type": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "gridPos"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "settings": {
+            "properties": {
+              "refreshSeconds": {
+                "maximum": 86400,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeRange": {
+                "properties": {
+                  "from": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "to": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "visibility": {
+            "enum": [
+              "team",
+              "authenticated",
+              "roles",
+              "public"
+            ],
+            "type": "string"
+          },
+          "visibleRoleIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "panels": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "gridPos": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "h": {
+                      "maximum": 60,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "w": {
+                      "maximum": 24,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "x": {
+                      "maximum": 23,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "y": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "w",
+                    "h"
+                  ],
+                  "type": "object"
+                },
+                "id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "options": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "queries": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "dataSourceId": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "hidden": {
+                        "type": "boolean"
+                      },
+                      "legend": {
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "query": {
+                        "additionalProperties": {},
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "type": "object"
+                      },
+                      "refId": {
+                        "maxLength": 16,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "systemId": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "refId",
+                      "dataSourceId",
+                      "query",
+                      "hidden"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                "type": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "title",
+                "gridPos",
+                "queries",
+                "options"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "additionalProperties": false,
+            "properties": {
+              "refreshSeconds": {
+                "maximum": 86400,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeRange": {
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "to": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "timeRange",
+              "refreshSeconds"
+            ],
+            "type": "object"
+          },
+          "systemId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {},
+          "visibility": {
+            "enum": [
+              "team",
+              "authenticated",
+              "roles",
+              "public"
+            ],
+            "type": "string"
+          },
+          "visibleRoleIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "systemId",
+          "title",
+          "description",
+          "tags",
+          "visibility",
+          "visibleRoleIds",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "panels",
+          "settings"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

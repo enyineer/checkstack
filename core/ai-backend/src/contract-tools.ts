@@ -49,10 +49,13 @@ interface ProjectedEntry {
 export function createContractToolSync({
   registry,
   getContracts,
+  getVersion,
   logger,
 }: {
   registry: AiToolRegistry;
   getContracts: () => ReadonlyMap<string, unknown>;
+  /** Current contract version per plugin (default 1). */
+  getVersion?: (pluginId: string) => number;
   logger?: Pick<Logger, "error" | "debug">;
 }): ContractToolSync {
   /** Tools this sync owns, by provider-safe registry name. */
@@ -132,6 +135,7 @@ export function createContractToolSync({
               pluginId: spec.pluginId,
               procedureKey: spec.procedureKey,
               exposure: spec.exposure,
+              apiVersion: getVersion?.(spec.pluginId),
             }),
             { aliases: [defaultName] },
           );

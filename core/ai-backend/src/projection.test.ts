@@ -70,6 +70,57 @@ function recordingClient(result: unknown): {
   return { client, calls };
 }
 
+describe("buildProjectedTool: versions and deprecation", () => {
+  const deprecatedList = proc({
+    operationType: "query",
+    userType: "authenticated",
+    access: [incidentRead],
+    ai: exposure(),
+    deprecated: { since: "1.3.0", removeIn: "v2", use: "incident.search" },
+  }).input(z.object({})) as unknown as AnyContractProcedure;
+
+  test("a deprecated procedure's tool description tells agents to avoid it", () => {
+    const tool = buildProjectedTool({
+      procedure: deprecatedList,
+      pluginId: "incident",
+      procedureKey: "listIncidents",
+      exposure: exposure(),
+    });
+    expect(tool.description).toStartWith("DEPRECATED");
+    expect(tool.description).toContain("incident.search");
+    expect(tool.description).toContain("List incidents.");
+  });
+
+  test("a non-deprecated procedure's description is untouched", () => {
+    const tool = buildProjectedTool({
+      procedure: listIncidents,
+      pluginId: "incident",
+      procedureKey: "listIncidents",
+      exposure: exposure(),
+    });
+    expect(tool.description).toBe("List incidents.");
+  });
+
+  test("the tool calls the plugin's current contract version", async () => {
+    const versions: Array<number | undefined> = [];
+    const client = {
+      forPlugin: (def: { version?: number }) => {
+        versions.push(def.version);
+        return { listIncidents: () => Promise.resolve([]) };
+      },
+    } as unknown as RpcClient;
+    const tool = buildProjectedTool({
+      procedure: listIncidents,
+      pluginId: "incident",
+      procedureKey: "listIncidents",
+      exposure: exposure(),
+      apiVersion: 2,
+    });
+    await tool.execute({ input: {}, rpcClient: client } as never);
+    expect(versions).toEqual([2]);
+  });
+});
+
 describe("buildProjectedTool", () => {
   test("requiredAccessRules equals the procedure's qualified access rules", () => {
     const tool = buildProjectedTool({

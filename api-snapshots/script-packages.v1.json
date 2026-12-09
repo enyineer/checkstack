@@ -1,0 +1,1641 @@
+{
+  "pluginId": "script-packages",
+  "procedures": {
+    "addPackage": {
+      "input": {
+        "properties": {
+          "name": {
+            "maxLength": 214,
+            "minLength": 1,
+            "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z-.]+)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "addedAt": {},
+          "addedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 214,
+            "minLength": 1,
+            "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
+            "type": "string"
+          },
+          "updatedAt": {},
+          "version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z-.]+)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "enabled"
+        ],
+        "type": "object"
+      }
+    },
+    "auditNow": {
+      "input": null,
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "lockfileHash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notified": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ran": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ran",
+          "lockfileHash",
+          "total",
+          "notified"
+        ],
+        "type": "object"
+      }
+    },
+    "downloadBlob": {
+      "input": {
+        "properties": {
+          "integrity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "integrity"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "string"
+          },
+          "integrity": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "integrity",
+          "data",
+          "sizeBytes"
+        ],
+        "type": "object"
+      }
+    },
+    "gcBlobs": {
+      "input": null,
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "bytesReclaimed": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "candidates": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "deleted": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "keptWithinGrace": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ran": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ran",
+          "candidates",
+          "deleted",
+          "keptWithinGrace",
+          "bytesReclaimed"
+        ],
+        "type": "object"
+      }
+    },
+    "getAuditState": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "advisories": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "advisoryId": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "cvssScore": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "packageName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "severity": {
+                  "enum": [
+                    "low",
+                    "moderate",
+                    "high",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "vulnerableVersions": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "packageName",
+                "advisoryId",
+                "title",
+                "severity",
+                "vulnerableVersions",
+                "url",
+                "cvssScore"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "state": {
+            "additionalProperties": false,
+            "properties": {
+              "counts": {
+                "additionalProperties": false,
+                "properties": {
+                  "critical": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "high": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "low": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "moderate": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "low",
+                  "moderate",
+                  "high",
+                  "critical"
+                ],
+                "type": "object"
+              },
+              "errorMessage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastRunAt": {
+                "anyOf": [
+                  {},
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lockfileHash": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "total": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "lastRunAt",
+              "lockfileHash",
+              "total",
+              "counts",
+              "errorMessage"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "state",
+          "advisories"
+        ],
+        "type": "object"
+      }
+    },
+    "getBlobGcState": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "lastBytesReclaimed": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lastDeleted": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lastRunAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totalBytesReclaimed": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lastRunAt",
+          "lastDeleted",
+          "lastBytesReclaimed",
+          "totalBytesReclaimed"
+        ],
+        "type": "object"
+      }
+    },
+    "getInstallState": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "errorMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastInstalledAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lockfileHash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manifest": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "blobSha256": {
+                  "maxLength": 64,
+                  "minLength": 64,
+                  "type": "string"
+                },
+                "integrity": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 214,
+                  "minLength": 1,
+                  "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
+                  "type": "string"
+                },
+                "version": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z-.]+)?$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "version",
+                "integrity"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "idle",
+              "installing",
+              "ready",
+              "error"
+            ],
+            "type": "string"
+          },
+          "totalSizeBytes": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "lockfileHash",
+          "manifest",
+          "totalSizeBytes",
+          "lastInstalledAt",
+          "errorMessage"
+        ],
+        "type": "object"
+      }
+    },
+    "getManifest": {
+      "input": {
+        "properties": {
+          "lockfileHash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lockfileHash"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "blobSha256": {
+                  "maxLength": 64,
+                  "minLength": 64,
+                  "type": "string"
+                },
+                "integrity": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 214,
+                  "minLength": 1,
+                  "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
+                  "type": "string"
+                },
+                "version": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z-.]+)?$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "version",
+                "integrity"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      }
+    },
+    "getPackageVersions": {
+      "input": {
+        "properties": {
+          "name": {
+            "maxLength": 214,
+            "minLength": 1,
+            "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "distTags": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "versions"
+        ],
+        "type": "object"
+      }
+    },
+    "getRegistryConfig": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "hasAuthToken": {
+            "type": "boolean"
+          },
+          "ignoreScripts": {
+            "type": "boolean"
+          },
+          "registryUrl": {
+            "format": "uri",
+            "type": "string"
+          },
+          "scopedRegistries": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "registryUrl": {
+                  "format": "uri",
+                  "type": "string"
+                },
+                "scope": {
+                  "pattern": "^@[a-z0-9-~][a-z0-9-._~]*$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "scope",
+                "registryUrl"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "registryUrl",
+          "scopedRegistries",
+          "hasAuthToken",
+          "ignoreScripts"
+        ],
+        "type": "object"
+      }
+    },
+    "getSandboxPolicy": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "filesystem": {
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "enum": [
+                  "off",
+                  "scratch-only",
+                  "scratch-plus-ro"
+                ],
+                "type": "string"
+              },
+              "scratchBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "mode"
+            ],
+            "type": "object"
+          },
+          "network": {
+            "additionalProperties": false,
+            "properties": {
+              "allow": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "denyLinkLocalAndMetadata": {
+                "type": "boolean"
+              },
+              "mode": {
+                "enum": [
+                  "unrestricted",
+                  "deny",
+                  "allowlist"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "allow",
+              "denyLinkLocalAndMetadata"
+            ],
+            "type": "object"
+          },
+          "onUnavailable": {
+            "enum": [
+              "degrade",
+              "fail"
+            ],
+            "type": "string"
+          },
+          "privilege": {
+            "additionalProperties": false,
+            "properties": {
+              "gid": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "mode": {
+                "enum": [
+                  "inherit",
+                  "drop-to-uid"
+                ],
+                "type": "string"
+              },
+              "uid": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "mode"
+            ],
+            "type": "object"
+          },
+          "resources": {
+            "additionalProperties": false,
+            "properties": {
+              "cpuSeconds": {
+                "exclusiveMinimum": 0,
+                "maximum": 3600,
+                "type": "integer"
+              },
+              "maxFileSizeBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "maxOpenFiles": {
+                "exclusiveMinimum": 0,
+                "maximum": 1048576,
+                "type": "integer"
+              },
+              "maxOutputBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "maxProcesses": {
+                "exclusiveMinimum": 0,
+                "maximum": 65536,
+                "type": "integer"
+              },
+              "memoryBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "enabled",
+          "onUnavailable",
+          "resources",
+          "filesystem",
+          "network",
+          "privilege"
+        ],
+        "type": "object"
+      }
+    },
+    "getSizeCapConfig": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "blockBytes": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "warnBytes": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "warnBytes",
+          "blockBytes"
+        ],
+        "type": "object"
+      }
+    },
+    "getStorageConfig": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "activeBackend": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "migratedCount": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "migrationError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "migrationStatus": {
+            "enum": [
+              "idle",
+              "migrating",
+              "completed",
+              "error"
+            ],
+            "type": "string"
+          },
+          "migrationTarget": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "activeBackend",
+          "migrationStatus",
+          "migrationTarget",
+          "migratedCount",
+          "migrationError"
+        ],
+        "type": "object"
+      }
+    },
+    "getStorageMigrationState": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "activeBackend": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "migratedCount": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "migrationError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "migrationStatus": {
+            "enum": [
+              "idle",
+              "migrating",
+              "completed",
+              "error"
+            ],
+            "type": "string"
+          },
+          "migrationTarget": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "activeBackend",
+          "migrationStatus",
+          "migrationTarget",
+          "migratedCount",
+          "migrationError"
+        ],
+        "type": "object"
+      }
+    },
+    "installNow": {
+      "input": null,
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "started": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "started"
+        ],
+        "type": "object"
+      }
+    },
+    "listPackages": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "addedAt": {},
+                "addedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "maxLength": 214,
+                  "minLength": 1,
+                  "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
+                  "type": "string"
+                },
+                "updatedAt": {},
+                "version": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z-.]+)?$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "version",
+                "enabled"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      }
+    },
+    "listSatelliteSyncState": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "errorMessage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lockfileHash": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "satelliteId": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "pending",
+                    "syncing",
+                    "ready",
+                    "error"
+                  ],
+                  "type": "string"
+                },
+                "syncedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "satelliteId",
+                "lockfileHash",
+                "status",
+                "errorMessage",
+                "syncedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      }
+    },
+    "listStorageBackends": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "backends": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "backends"
+        ],
+        "type": "object"
+      }
+    },
+    "migrateStorage": {
+      "input": {
+        "properties": {
+          "target": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "started": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "started"
+        ],
+        "type": "object"
+      }
+    },
+    "removePackage": {
+      "input": {
+        "properties": {
+          "name": {
+            "maxLength": 214,
+            "minLength": 1,
+            "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "reportSatelliteSyncState": {
+      "input": {
+        "properties": {
+          "errorMessage": {
+            "type": "string"
+          },
+          "lockfileHash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "satelliteId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "syncing",
+              "ready",
+              "error"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "satelliteId",
+          "lockfileHash",
+          "status"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "searchPackages": {
+      "input": {
+        "properties": {
+          "text": {
+            "maxLength": 214,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "maxLength": 214,
+                  "minLength": 1,
+                  "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      }
+    },
+    "setPackageEnabled": {
+      "input": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 214,
+            "minLength": 1,
+            "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "addedAt": {},
+          "addedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 214,
+            "minLength": 1,
+            "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
+            "type": "string"
+          },
+          "updatedAt": {},
+          "version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z-.]+)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "enabled"
+        ],
+        "type": "object"
+      }
+    },
+    "setRegistryConfig": {
+      "input": {
+        "properties": {
+          "authToken": {
+            "type": "string"
+          },
+          "ignoreScripts": {
+            "type": "boolean"
+          },
+          "registryUrl": {
+            "format": "uri",
+            "type": "string"
+          },
+          "scopedRegistries": {
+            "items": {
+              "properties": {
+                "registryUrl": {
+                  "format": "uri",
+                  "type": "string"
+                },
+                "scope": {
+                  "pattern": "^@[a-z0-9-~][a-z0-9-._~]*$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "scope",
+                "registryUrl"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "registryUrl"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "hasAuthToken": {
+            "type": "boolean"
+          },
+          "ignoreScripts": {
+            "type": "boolean"
+          },
+          "registryUrl": {
+            "format": "uri",
+            "type": "string"
+          },
+          "scopedRegistries": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "registryUrl": {
+                  "format": "uri",
+                  "type": "string"
+                },
+                "scope": {
+                  "pattern": "^@[a-z0-9-~][a-z0-9-._~]*$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "scope",
+                "registryUrl"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "registryUrl",
+          "scopedRegistries",
+          "hasAuthToken",
+          "ignoreScripts"
+        ],
+        "type": "object"
+      }
+    },
+    "setSandboxPolicy": {
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "filesystem": {
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "enum": [
+                  "off",
+                  "scratch-only",
+                  "scratch-plus-ro"
+                ],
+                "type": "string"
+              },
+              "scratchBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "network": {
+            "additionalProperties": false,
+            "properties": {
+              "allow": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "denyLinkLocalAndMetadata": {
+                "type": "boolean"
+              },
+              "mode": {
+                "enum": [
+                  "unrestricted",
+                  "deny",
+                  "allowlist"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "onUnavailable": {
+            "enum": [
+              "degrade",
+              "fail"
+            ],
+            "type": "string"
+          },
+          "privilege": {
+            "additionalProperties": false,
+            "properties": {
+              "gid": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "mode": {
+                "enum": [
+                  "inherit",
+                  "drop-to-uid"
+                ],
+                "type": "string"
+              },
+              "uid": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "resources": {
+            "additionalProperties": false,
+            "properties": {
+              "cpuSeconds": {
+                "exclusiveMinimum": 0,
+                "maximum": 3600,
+                "type": "integer"
+              },
+              "maxFileSizeBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "maxOpenFiles": {
+                "exclusiveMinimum": 0,
+                "maximum": 1048576,
+                "type": "integer"
+              },
+              "maxOutputBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "maxProcesses": {
+                "exclusiveMinimum": 0,
+                "maximum": 65536,
+                "type": "integer"
+              },
+              "memoryBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "filesystem": {
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "enum": [
+                  "off",
+                  "scratch-only",
+                  "scratch-plus-ro"
+                ],
+                "type": "string"
+              },
+              "scratchBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "mode"
+            ],
+            "type": "object"
+          },
+          "network": {
+            "additionalProperties": false,
+            "properties": {
+              "allow": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "denyLinkLocalAndMetadata": {
+                "type": "boolean"
+              },
+              "mode": {
+                "enum": [
+                  "unrestricted",
+                  "deny",
+                  "allowlist"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "allow",
+              "denyLinkLocalAndMetadata"
+            ],
+            "type": "object"
+          },
+          "onUnavailable": {
+            "enum": [
+              "degrade",
+              "fail"
+            ],
+            "type": "string"
+          },
+          "privilege": {
+            "additionalProperties": false,
+            "properties": {
+              "gid": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "mode": {
+                "enum": [
+                  "inherit",
+                  "drop-to-uid"
+                ],
+                "type": "string"
+              },
+              "uid": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "mode"
+            ],
+            "type": "object"
+          },
+          "resources": {
+            "additionalProperties": false,
+            "properties": {
+              "cpuSeconds": {
+                "exclusiveMinimum": 0,
+                "maximum": 3600,
+                "type": "integer"
+              },
+              "maxFileSizeBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "maxOpenFiles": {
+                "exclusiveMinimum": 0,
+                "maximum": 1048576,
+                "type": "integer"
+              },
+              "maxOutputBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "maxProcesses": {
+                "exclusiveMinimum": 0,
+                "maximum": 65536,
+                "type": "integer"
+              },
+              "memoryBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "enabled",
+          "onUnavailable",
+          "resources",
+          "filesystem",
+          "network",
+          "privilege"
+        ],
+        "type": "object"
+      }
+    },
+    "setSizeCapConfig": {
+      "input": {
+        "properties": {
+          "blockBytes": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "warnBytes": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "blockBytes": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "warnBytes": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "warnBytes",
+          "blockBytes"
+        ],
+        "type": "object"
+      }
+    },
+    "setStorageBackend": {
+      "input": {
+        "properties": {
+          "backend": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "backend"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "activeBackend": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "migratedCount": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "migrationError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "migrationStatus": {
+            "enum": [
+              "idle",
+              "migrating",
+              "completed",
+              "error"
+            ],
+            "type": "string"
+          },
+          "migrationTarget": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "activeBackend",
+          "migrationStatus",
+          "migrationTarget",
+          "migratedCount",
+          "migrationError"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

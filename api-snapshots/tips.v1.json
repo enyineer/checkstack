@@ -1,0 +1,75 @@
+{
+  "pluginId": "tips",
+  "procedures": {
+    "dismiss": {
+      "input": {
+        "properties": {
+          "tipId": {
+            "maxLength": 200,
+            "minLength": 3,
+            "pattern": "^[a-zA-Z0-9_-]+\\.[a-zA-Z0-9._-]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "listDismissed": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "dismissed": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "dismissedAt": {},
+                "tipId": {
+                  "maxLength": 200,
+                  "minLength": 3,
+                  "pattern": "^[a-zA-Z0-9_-]+\\.[a-zA-Z0-9._-]+$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tipId",
+                "dismissedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dismissed"
+        ],
+        "type": "object"
+      }
+    },
+    "reset": {
+      "input": {
+        "properties": {
+          "tipIds": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 3,
+              "pattern": "^[a-zA-Z0-9_-]+\\.[a-zA-Z0-9._-]+$",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    }
+  },
+  "version": 1
+}

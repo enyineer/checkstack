@@ -22,7 +22,10 @@ import {
   createInstanceRuntime,
   type PublicHostMatch,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  stripApiVersionFromPath,
+} from "@checkstack/common";
 import {
   createPublicHostRegistry,
   normalizeHost,
@@ -1351,7 +1354,12 @@ const fetch = async (
     (url.pathname === "/api/signals/ws" || url.pathname.startsWith("/api/ws/"))
   ) {
     const match = await publicHostRegistry.resolve(wsHost);
-    if (match && !match.allowedApiPaths.includes(url.pathname)) {
+    if (
+      match &&
+      !match.allowedApiPaths.includes(
+        stripApiVersionFromPath({ pathname: url.pathname }),
+      )
+    ) {
       return new Response("Not Found", { status: 404 });
     }
   }

@@ -1,0 +1,2492 @@
+{
+  "pluginId": "tracestream",
+  "procedures": {
+    "countTracesAcrossStreams": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "from": {},
+          "streamIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "systemIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "to": {}
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "byStream": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "number"
+                },
+                "streamId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "streamId",
+                "count"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "deniedStreamIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "problems": {
+            "type": "number"
+          },
+          "streams": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "number"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "streams",
+          "deniedStreamIds",
+          "truncated",
+          "total",
+          "byStream"
+        ],
+        "type": "object"
+      }
+    },
+    "createStream": {
+      "input": {
+        "properties": {
+          "config": {
+            "properties": {
+              "completionGraceSeconds": {
+                "maximum": 600,
+                "minimum": 5,
+                "type": "integer"
+              },
+              "hotRetentionHours": {
+                "maximum": 72,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "hourlyRetentionDays": {
+                "maximum": 730,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxSpanBytes": {
+                "maximum": 1048576,
+                "minimum": 256,
+                "type": "integer"
+              },
+              "maxSpansPerTrace": {
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "minuteRetentionHours": {
+                "maximum": 720,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "operationCapPerService": {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "retainedTraceRetentionDays": {
+                "maximum": 90,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "sampling": {
+                "properties": {
+                  "baselineSampleRate": {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "keepErrorTraces": {
+                    "type": "boolean"
+                  },
+                  "maxRetainedTracesPerHour": {
+                    "anyOf": [
+                      {
+                        "maximum": 10000000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "slowTraceThresholdMs": {
+                    "anyOf": [
+                      {
+                        "maximum": 3600000,
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "serviceCap": {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "softRateLimitPerMinute": {
+                "maximum": 10000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "summaryRetentionDays": {
+                "maximum": 365,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "environmentId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "additionalProperties": false,
+            "properties": {
+              "completionGraceSeconds": {
+                "maximum": 600,
+                "minimum": 5,
+                "type": "integer"
+              },
+              "hotRetentionHours": {
+                "maximum": 72,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "hourlyRetentionDays": {
+                "maximum": 730,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxSpanBytes": {
+                "maximum": 1048576,
+                "minimum": 256,
+                "type": "integer"
+              },
+              "maxSpansPerTrace": {
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "minuteRetentionHours": {
+                "maximum": 720,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "operationCapPerService": {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "retainedTraceRetentionDays": {
+                "maximum": 90,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "sampling": {
+                "additionalProperties": false,
+                "properties": {
+                  "baselineSampleRate": {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "keepErrorTraces": {
+                    "type": "boolean"
+                  },
+                  "maxRetainedTracesPerHour": {
+                    "anyOf": [
+                      {
+                        "maximum": 10000000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "slowTraceThresholdMs": {
+                    "anyOf": [
+                      {
+                        "maximum": 3600000,
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "keepErrorTraces",
+                  "slowTraceThresholdMs",
+                  "baselineSampleRate",
+                  "maxRetainedTracesPerHour"
+                ],
+                "type": "object"
+              },
+              "serviceCap": {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "softRateLimitPerMinute": {
+                "maximum": 10000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "summaryRetentionDays": {
+                "maximum": 365,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "hotRetentionHours",
+              "retainedTraceRetentionDays",
+              "summaryRetentionDays",
+              "minuteRetentionHours",
+              "hourlyRetentionDays",
+              "completionGraceSeconds",
+              "sampling",
+              "serviceCap",
+              "operationCapPerService",
+              "maxSpansPerTrace",
+              "maxSpanBytes",
+              "softRateLimitPerMinute"
+            ],
+            "type": "object"
+          },
+          "createdAt": {},
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "environmentId",
+          "config",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteStream": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "findTraceById": {
+      "input": {
+        "properties": {
+          "traceId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "traceId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "matches": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "streamName": {
+                  "type": "string"
+                },
+                "summary": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "durationMs": {
+                      "type": "number"
+                    },
+                    "errorSpanCount": {
+                      "type": "number"
+                    },
+                    "hasError": {
+                      "type": "boolean"
+                    },
+                    "lastSpanAt": {},
+                    "retained": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "rootServiceName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rootSpanName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "spanCount": {
+                      "type": "number"
+                    },
+                    "startTs": {},
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "traceId",
+                    "rootServiceName",
+                    "rootSpanName",
+                    "startTs",
+                    "durationMs",
+                    "spanCount",
+                    "errorSpanCount",
+                    "hasError",
+                    "retained",
+                    "lastSpanAt"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "streamName",
+                "summary"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "matches"
+        ],
+        "type": "object"
+      }
+    },
+    "getOpBuckets": {
+      "input": {
+        "properties": {
+          "from": {},
+          "grain": {
+            "enum": [
+              "minute",
+              "hour"
+            ],
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "spanName": {
+            "type": "string"
+          },
+          "streamId": {
+            "type": "string"
+          },
+          "to": {}
+        },
+        "required": [
+          "streamId",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "buckets": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bucketStart": {},
+                "durMaxMs": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "durMinMs": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "durSumMs": {
+                  "type": "number"
+                },
+                "errorCount": {
+                  "type": "number"
+                },
+                "p95Ms": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "spanCount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "bucketStart",
+                "spanCount",
+                "errorCount",
+                "durSumMs",
+                "durMinMs",
+                "durMaxMs",
+                "p95Ms"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "grain": {
+            "enum": [
+              "minute",
+              "hour"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "grain",
+          "buckets"
+        ],
+        "type": "object"
+      }
+    },
+    "getStream": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "additionalProperties": false,
+            "properties": {
+              "completionGraceSeconds": {
+                "maximum": 600,
+                "minimum": 5,
+                "type": "integer"
+              },
+              "hotRetentionHours": {
+                "maximum": 72,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "hourlyRetentionDays": {
+                "maximum": 730,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxSpanBytes": {
+                "maximum": 1048576,
+                "minimum": 256,
+                "type": "integer"
+              },
+              "maxSpansPerTrace": {
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "minuteRetentionHours": {
+                "maximum": 720,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "operationCapPerService": {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "retainedTraceRetentionDays": {
+                "maximum": 90,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "sampling": {
+                "additionalProperties": false,
+                "properties": {
+                  "baselineSampleRate": {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "keepErrorTraces": {
+                    "type": "boolean"
+                  },
+                  "maxRetainedTracesPerHour": {
+                    "anyOf": [
+                      {
+                        "maximum": 10000000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "slowTraceThresholdMs": {
+                    "anyOf": [
+                      {
+                        "maximum": 3600000,
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "keepErrorTraces",
+                  "slowTraceThresholdMs",
+                  "baselineSampleRate",
+                  "maxRetainedTracesPerHour"
+                ],
+                "type": "object"
+              },
+              "serviceCap": {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "softRateLimitPerMinute": {
+                "maximum": 10000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "summaryRetentionDays": {
+                "maximum": 365,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "hotRetentionHours",
+              "retainedTraceRetentionDays",
+              "summaryRetentionDays",
+              "minuteRetentionHours",
+              "hourlyRetentionDays",
+              "completionGraceSeconds",
+              "sampling",
+              "serviceCap",
+              "operationCapPerService",
+              "maxSpansPerTrace",
+              "maxSpanBytes",
+              "softRateLimitPerMinute"
+            ],
+            "type": "object"
+          },
+          "createdAt": {},
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "environmentId",
+          "config",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      }
+    },
+    "getStreamOverview": {
+      "input": {
+        "properties": {
+          "streamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "streamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "droppedInTransitCount": {
+            "type": "number"
+          },
+          "droppedSpansCount": {
+            "type": "number"
+          },
+          "droppedTracesCount": {
+            "type": "number"
+          },
+          "lastReceivedAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slowestRetained": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "durationMs": {
+                  "type": "number"
+                },
+                "errorSpanCount": {
+                  "type": "number"
+                },
+                "hasError": {
+                  "type": "boolean"
+                },
+                "lastSpanAt": {},
+                "retained": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "rootServiceName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rootSpanName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "spanCount": {
+                  "type": "number"
+                },
+                "startTs": {},
+                "traceId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "traceId",
+                "rootServiceName",
+                "rootSpanName",
+                "startTs",
+                "durationMs",
+                "spanCount",
+                "errorSpanCount",
+                "hasError",
+                "retained",
+                "lastSpanAt"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "topServices": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "serviceName": {
+                  "type": "string"
+                },
+                "spanCount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "serviceName",
+                "spanCount"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "totals24h": {
+            "additionalProperties": false,
+            "properties": {
+              "errorTraces": {
+                "type": "number"
+              },
+              "retainedTraces": {
+                "type": "number"
+              },
+              "spans": {
+                "type": "number"
+              },
+              "traces": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "spans",
+              "traces",
+              "errorTraces",
+              "retainedTraces"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "totals24h",
+          "lastReceivedAt",
+          "droppedSpansCount",
+          "droppedTracesCount",
+          "droppedInTransitCount",
+          "slowestRetained",
+          "topServices"
+        ],
+        "type": "object"
+      }
+    },
+    "getTrace": {
+      "input": {
+        "properties": {
+          "streamId": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "streamId",
+          "traceId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "spans": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attributes": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": {},
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "durationMs": {
+                  "type": "number"
+                },
+                "endTs": {},
+                "events": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "attributes": {
+                            "additionalProperties": {},
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "type": "object"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "ts": {}
+                        },
+                        "required": [
+                          "ts",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "internal",
+                    "server",
+                    "client",
+                    "producer",
+                    "consumer"
+                  ],
+                  "type": "string"
+                },
+                "links": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "attributes": {
+                            "additionalProperties": {},
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "type": "object"
+                          },
+                          "spanId": {
+                            "type": "string"
+                          },
+                          "traceId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "traceId",
+                          "spanId"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "parentSpanId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "resourceAttributes": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": {},
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "serviceName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "spanId": {
+                  "type": "string"
+                },
+                "startTs": {},
+                "statusCode": {
+                  "enum": [
+                    "unset",
+                    "ok",
+                    "error"
+                  ],
+                  "type": "string"
+                },
+                "statusMessage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "traceId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "traceId",
+                "spanId",
+                "parentSpanId",
+                "name",
+                "kind",
+                "serviceName",
+                "startTs",
+                "endTs",
+                "durationMs",
+                "statusCode",
+                "statusMessage",
+                "attributes",
+                "events",
+                "links",
+                "resourceAttributes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "additionalProperties": false,
+            "properties": {
+              "durationMs": {
+                "type": "number"
+              },
+              "errorSpanCount": {
+                "type": "number"
+              },
+              "hasError": {
+                "type": "boolean"
+              },
+              "lastSpanAt": {},
+              "retained": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "rootServiceName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rootSpanName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "spanCount": {
+                "type": "number"
+              },
+              "startTs": {},
+              "traceId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "traceId",
+              "rootServiceName",
+              "rootSpanName",
+              "startTs",
+              "durationMs",
+              "spanCount",
+              "errorSpanCount",
+              "hasError",
+              "retained",
+              "lastSpanAt"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "summary",
+          "spans"
+        ],
+        "type": "object"
+      }
+    },
+    "listImportantEvents": {
+      "input": {
+        "properties": {
+          "cursor": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "ts": {}
+            },
+            "required": [
+              "ts",
+              "id"
+            ],
+            "type": "object"
+          },
+          "limit": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "streamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "streamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "detail": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": {},
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "streamId": {
+                  "type": "string"
+                },
+                "ts": {},
+                "type": {
+                  "enum": [
+                    "silence",
+                    "silence_recovered",
+                    "rate_limited",
+                    "span_cap_exceeded",
+                    "span_bytes_exceeded",
+                    "service_cap_exceeded",
+                    "operation_cap_exceeded",
+                    "error_spike"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "streamId",
+                "ts",
+                "type",
+                "title",
+                "detail",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "ts": {}
+                },
+                "required": [
+                  "ts",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "events",
+          "nextCursor"
+        ],
+        "type": "object"
+      }
+    },
+    "listLinkedStreamStatuses": {
+      "input": {
+        "properties": {
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "matches": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "lastImportantEvent": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ts": {},
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "ts"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "systemIds": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "systemIds",
+                "lastImportantEvent"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "matches"
+        ],
+        "type": "object"
+      }
+    },
+    "listOperations": {
+      "input": {
+        "properties": {
+          "serviceName": {
+            "type": "string"
+          },
+          "streamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "streamId",
+          "serviceName"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "operations": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "internal",
+                    "server",
+                    "client",
+                    "producer",
+                    "consumer"
+                  ],
+                  "type": "string"
+                },
+                "lastSeenAt": {},
+                "spanName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "spanName",
+                "kind",
+                "lastSeenAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "operations"
+        ],
+        "type": "object"
+      }
+    },
+    "listServices": {
+      "input": {
+        "properties": {
+          "streamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "streamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "services": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "lastSeenAt": {},
+                "operationCount": {
+                  "type": "number"
+                },
+                "serviceName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "serviceName",
+                "operationCount",
+                "lastSeenAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "services"
+        ],
+        "type": "object"
+      }
+    },
+    "listServicesAcrossStreams": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "streamIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "systemIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deniedStreamIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "services": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "lastSeenAt": {},
+                "operationCount": {
+                  "type": "number"
+                },
+                "serviceName": {
+                  "type": "string"
+                },
+                "streamIds": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "serviceName",
+                "operationCount",
+                "lastSeenAt",
+                "streamIds"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "streams": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "streams",
+          "deniedStreamIds",
+          "truncated",
+          "services"
+        ],
+        "type": "object"
+      }
+    },
+    "listStreamSummaries": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "summaries": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "errorTraces24h": {
+                  "type": "number"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "lastReceivedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "serviceCount": {
+                  "type": "number"
+                },
+                "traces24h": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "lastReceivedAt",
+                "traces24h",
+                "errorTraces24h",
+                "serviceCount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "summaries"
+        ],
+        "type": "object"
+      }
+    },
+    "listStreams": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "streams": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "config": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "completionGraceSeconds": {
+                      "maximum": 600,
+                      "minimum": 5,
+                      "type": "integer"
+                    },
+                    "hotRetentionHours": {
+                      "maximum": 72,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "hourlyRetentionDays": {
+                      "maximum": 730,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "maxSpanBytes": {
+                      "maximum": 1048576,
+                      "minimum": 256,
+                      "type": "integer"
+                    },
+                    "maxSpansPerTrace": {
+                      "maximum": 1000000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "minuteRetentionHours": {
+                      "maximum": 720,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "operationCapPerService": {
+                      "maximum": 100000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "retainedTraceRetentionDays": {
+                      "maximum": 90,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "sampling": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "baselineSampleRate": {
+                          "maximum": 1,
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "keepErrorTraces": {
+                          "type": "boolean"
+                        },
+                        "maxRetainedTracesPerHour": {
+                          "anyOf": [
+                            {
+                              "maximum": 10000000,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "slowTraceThresholdMs": {
+                          "anyOf": [
+                            {
+                              "maximum": 3600000,
+                              "minimum": 0,
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "keepErrorTraces",
+                        "slowTraceThresholdMs",
+                        "baselineSampleRate",
+                        "maxRetainedTracesPerHour"
+                      ],
+                      "type": "object"
+                    },
+                    "serviceCap": {
+                      "maximum": 100000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "softRateLimitPerMinute": {
+                      "maximum": 10000000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "summaryRetentionDays": {
+                      "maximum": 365,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "hotRetentionHours",
+                    "retainedTraceRetentionDays",
+                    "summaryRetentionDays",
+                    "minuteRetentionHours",
+                    "hourlyRetentionDays",
+                    "completionGraceSeconds",
+                    "sampling",
+                    "serviceCap",
+                    "operationCapPerService",
+                    "maxSpansPerTrace",
+                    "maxSpanBytes",
+                    "softRateLimitPerMinute"
+                  ],
+                  "type": "object"
+                },
+                "createdAt": {},
+                "environmentId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "updatedAt": {}
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "environmentId",
+                "config",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "streams"
+        ],
+        "type": "object"
+      }
+    },
+    "listStreamsForPicker": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listStreamsForSystem": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "streams": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "streams"
+        ],
+        "type": "object"
+      }
+    },
+    "listSystemLinks": {
+      "input": {
+        "properties": {
+          "streamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "streamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds"
+        ],
+        "type": "object"
+      }
+    },
+    "searchTraces": {
+      "input": {
+        "properties": {
+          "cursor": {
+            "properties": {
+              "startTs": {},
+              "traceId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "startTs",
+              "traceId"
+            ],
+            "type": "object"
+          },
+          "from": {},
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxDurationMs": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "minDurationMs": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "spanName": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "error",
+              "ok"
+            ],
+            "type": "string"
+          },
+          "streamId": {
+            "type": "string"
+          },
+          "to": {},
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "streamId",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "nextCursor": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "startTs": {},
+                  "traceId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "startTs",
+                  "traceId"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "traces": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "durationMs": {
+                  "type": "number"
+                },
+                "errorSpanCount": {
+                  "type": "number"
+                },
+                "hasError": {
+                  "type": "boolean"
+                },
+                "lastSpanAt": {},
+                "retained": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "rootServiceName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rootSpanName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "spanCount": {
+                  "type": "number"
+                },
+                "startTs": {},
+                "traceId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "traceId",
+                "rootServiceName",
+                "rootSpanName",
+                "startTs",
+                "durationMs",
+                "spanCount",
+                "errorSpanCount",
+                "hasError",
+                "retained",
+                "lastSpanAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "traces",
+          "nextCursor"
+        ],
+        "type": "object"
+      }
+    },
+    "searchTracesAcrossStreams": {
+      "input": {
+        "properties": {
+          "cursor": {
+            "properties": {
+              "startTs": {},
+              "streamId": {
+                "type": "string"
+              },
+              "traceId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "startTs",
+              "traceId",
+              "streamId"
+            ],
+            "type": "object"
+          },
+          "environmentId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "from": {},
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "minDurationMs": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "spanName": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "error",
+              "ok"
+            ],
+            "type": "string"
+          },
+          "streamIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "systemIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "to": {},
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deniedStreamIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "startTs": {},
+                  "streamId": {
+                    "type": "string"
+                  },
+                  "traceId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "startTs",
+                  "traceId",
+                  "streamId"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "streams": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "traces": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "durationMs": {
+                  "type": "number"
+                },
+                "errorSpanCount": {
+                  "type": "number"
+                },
+                "hasError": {
+                  "type": "boolean"
+                },
+                "lastSpanAt": {},
+                "retained": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "rootServiceName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rootSpanName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "spanCount": {
+                  "type": "number"
+                },
+                "startTs": {},
+                "streamId": {
+                  "type": "string"
+                },
+                "traceId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "traceId",
+                "rootServiceName",
+                "rootSpanName",
+                "startTs",
+                "durationMs",
+                "spanCount",
+                "errorSpanCount",
+                "hasError",
+                "retained",
+                "lastSpanAt",
+                "streamId"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "streams",
+          "deniedStreamIds",
+          "truncated",
+          "traces",
+          "nextCursor"
+        ],
+        "type": "object"
+      }
+    },
+    "setSystemLinks": {
+      "input": {
+        "properties": {
+          "streamId": {
+            "type": "string"
+          },
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "streamId",
+          "systemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "updateStream": {
+      "input": {
+        "properties": {
+          "body": {
+            "properties": {
+              "config": {
+                "properties": {
+                  "completionGraceSeconds": {
+                    "maximum": 600,
+                    "minimum": 5,
+                    "type": "integer"
+                  },
+                  "hotRetentionHours": {
+                    "maximum": 72,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "hourlyRetentionDays": {
+                    "maximum": 730,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxSpanBytes": {
+                    "maximum": 1048576,
+                    "minimum": 256,
+                    "type": "integer"
+                  },
+                  "maxSpansPerTrace": {
+                    "maximum": 1000000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "minuteRetentionHours": {
+                    "maximum": 720,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "operationCapPerService": {
+                    "maximum": 100000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "retainedTraceRetentionDays": {
+                    "maximum": 90,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "sampling": {
+                    "properties": {
+                      "baselineSampleRate": {
+                        "maximum": 1,
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      "keepErrorTraces": {
+                        "type": "boolean"
+                      },
+                      "maxRetainedTracesPerHour": {
+                        "anyOf": [
+                          {
+                            "maximum": 10000000,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "slowTraceThresholdMs": {
+                        "anyOf": [
+                          {
+                            "maximum": 3600000,
+                            "minimum": 0,
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "serviceCap": {
+                    "maximum": 100000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "softRateLimitPerMinute": {
+                    "maximum": 10000000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "summaryRetentionDays": {
+                    "maximum": 365,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              "environmentId": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "body"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "additionalProperties": false,
+            "properties": {
+              "completionGraceSeconds": {
+                "maximum": 600,
+                "minimum": 5,
+                "type": "integer"
+              },
+              "hotRetentionHours": {
+                "maximum": 72,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "hourlyRetentionDays": {
+                "maximum": 730,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxSpanBytes": {
+                "maximum": 1048576,
+                "minimum": 256,
+                "type": "integer"
+              },
+              "maxSpansPerTrace": {
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "minuteRetentionHours": {
+                "maximum": 720,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "operationCapPerService": {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "retainedTraceRetentionDays": {
+                "maximum": 90,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "sampling": {
+                "additionalProperties": false,
+                "properties": {
+                  "baselineSampleRate": {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "keepErrorTraces": {
+                    "type": "boolean"
+                  },
+                  "maxRetainedTracesPerHour": {
+                    "anyOf": [
+                      {
+                        "maximum": 10000000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "slowTraceThresholdMs": {
+                    "anyOf": [
+                      {
+                        "maximum": 3600000,
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "keepErrorTraces",
+                  "slowTraceThresholdMs",
+                  "baselineSampleRate",
+                  "maxRetainedTracesPerHour"
+                ],
+                "type": "object"
+              },
+              "serviceCap": {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "softRateLimitPerMinute": {
+                "maximum": 10000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "summaryRetentionDays": {
+                "maximum": 365,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "hotRetentionHours",
+              "retainedTraceRetentionDays",
+              "summaryRetentionDays",
+              "minuteRetentionHours",
+              "hourlyRetentionDays",
+              "completionGraceSeconds",
+              "sampling",
+              "serviceCap",
+              "operationCapPerService",
+              "maxSpansPerTrace",
+              "maxSpanBytes",
+              "softRateLimitPerMinute"
+            ],
+            "type": "object"
+          },
+          "createdAt": {},
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "environmentId",
+          "config",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

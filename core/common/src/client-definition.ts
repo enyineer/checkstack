@@ -1,6 +1,7 @@
 import type { ContractRouterClient, AnyContractRouter } from "@orpc/contract";
 import type { PluginMetadata } from "./plugin-metadata";
 import type { ProcedureMetadata } from "./types";
+import { declareClientApiVersion, resolveApiVersion } from "./api-version";
 
 /**
  * A client definition that bundles an RPC contract with its plugin metadata.
@@ -21,6 +22,11 @@ export interface ClientDefinition<
 > {
   readonly pluginId: string;
   readonly contract: TContract;
+  /**
+   * Contract version this definition was built against (default 1). Clients
+   * address `/api/<pluginId>/v<version>/...`.
+   */
+  readonly version?: number;
   /**
    * Phantom type for contract type inference.
    * This property doesn't exist at runtime - it's only used by TypeScript
@@ -89,10 +95,14 @@ export type InferProcedureMetadata<
  */
 export function createClientDefinition<TContract extends AnyContractRouter>(
   contract: TContract,
-  metadata: PluginMetadata
+  metadata: PluginMetadata,
+  options: { version?: number } = {},
 ): ClientDefinition<TContract> {
+  const version = options.version ?? resolveApiVersion({ metadata });
+  declareClientApiVersion({ pluginId: metadata.pluginId, version });
   return {
     pluginId: metadata.pluginId,
     contract,
+    version,
   } as ClientDefinition<TContract>;
 }

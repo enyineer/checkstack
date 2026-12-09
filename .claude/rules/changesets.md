@@ -15,4 +15,29 @@ You typically **don't need** a changeset for:
 
 Check the changesets documentation under .changeset/README.md if necessary.
 
-*KEEP IN MIND*: The platform is currently in BETA. DO NOT bump packages with major versions, instead bump with minor but add BREAKING CHANGES to the changesets text.
+## Versioning after 1.0
+
+Checkstack follows semantic versioning from 1.0. A breaking change to a package
+is a **major** bump of that package, never "minor plus a BREAKING note". The
+changeset body lists every break under a `BREAKING CHANGES:` heading, one bullet
+per change, naming what to do instead:
+
+```md
+---
+"@checkstack/catalog-common": major
+---
+
+Remove the deprecated `listSystemsLegacy` export.
+
+BREAKING CHANGES:
+- `listSystemsLegacy` is removed from `catalogContract`. Use `listSystems`.
+- `SystemSummarySchema.owner` is now required.
+```
+
+An RPC contract is the exception to "break = major": a breaking contract change
+ships as a NEW contract version served next to the old one (see
+`api-stability.md`), so the package bump is minor and the old version keeps
+working. Deprecating a procedure is a minor bump.
+
+Other bumps: bug fixes and performance work are patch; new features and
+additive API changes are minor.

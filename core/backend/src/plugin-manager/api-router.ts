@@ -23,7 +23,16 @@ import type {
 } from "@checkstack/cache-api";
 import type { ServiceRegistry } from "../services/service-registry";
 import type { EventBus } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
+import {
+  DEFAULT_API_VERSION,
+  splitVersionedApiPath,
+  type PluginMetadata,
+} from "@checkstack/common";
+import {
+  lookupVersionedRouter,
+  stripVersionSegment,
+  unknownVersionBody,
+} from "./versioned-router";
 import { rootLogger } from "../logger";
 import { extractErrorMessage } from "@checkstack/common";
 import { mapPgErrorToHttp, isClientRejection } from "./pg-http-errors";
@@ -183,14 +192,20 @@ async function resolveRequestContext({
   return { ok: true, resolved: { context, logger: logger as Logger } };
 }
 
-function buildRpcRouter(
-  pluginRpcRouters: Map<string, unknown>,
-): Record<string, unknown> {
-  const rootRpcRouter: Record<string, unknown> = {};
-  for (const [pluginId, router] of pluginRpcRouters.entries()) {
-    rootRpcRouter[pluginId] = router;
-  }
-  return rootRpcRouter;
+/**
+ * The single-plugin root router for one request: `{ [pluginId]: router }`.
+ * Version selection already happened (the router is the plugin's router for the
+ * requested contract version), so only the addressed plugin is mounted. This is
+ * also far cheaper than rebuilding the whole plugin table per request.
+ */
+function buildRpcRouter({
+  pluginId,
+  router,
+}: {
+  pluginId: string;
+  router: unknown;
+}): Record<string, unknown> {
+  return { [pluginId]: router };
 }
 
 function logHandlerError({
@@ -260,7 +275,9 @@ function rethrowAsHttpError({
 
 /**
  * Creates the API route handler for Hono.
- * Serves oRPC's native RPC wire protocol at /api/:pluginId/*.
+ * Serves oRPC's native RPC wire protocol at /api/:pluginId/v:version/* for
+ * every registered contract version; /api/:pluginId/* is a permanent alias of
+ * v1.
  */
 export function createApiRouteHandler({
   registry,
@@ -279,16 +296,51 @@ export function createApiRouteHandler({
     pluginMetadataRegistry,
   };
 
+  function findHttpHandler(pathname: string) {
+    // Native plugin HTTP handlers, sorted longest-prefix first.
+    const sortedHandlers = [...pluginHttpHandlers.entries()].toSorted(
+      function (a, b) {
+        return b[0].length - a[0].length;
+      },
+    );
+    return sortedHandlers.find(([path]) => pathname.startsWith(path))?.[1];
+  }
+
   return async function handleApiRequest(c: Context) {
-    const pluginId = c.req.param("pluginId") || "";
     const pathname = new URL(c.req.raw.url).pathname;
+    const split = splitVersionedApiPath({ pathname, prefix: "/api" });
+    const pluginId = split?.pluginId ?? (c.req.param("pluginId") || "");
+    const version = split?.version ?? DEFAULT_API_VERSION;
+    const versioned = split?.versioned ?? false;
+
+    const { router, availableVersions } = lookupVersionedRouter({
+      routers: pluginRpcRouters,
+      pluginId,
+      version,
+    });
+    const httpHandler = findHttpHandler(pathname);
+
+    // A versioned request for a version the plugin does not serve (and that no
+    // native HTTP handler owns) is a clear 404, before any auth work.
+    if (versioned && router === undefined && !httpHandler && availableVersions.length > 0) {
+        return c.json(
+          unknownVersionBody({ pluginId, version, availableVersions }),
+          404,
+        );
+      }
 
     const result = await resolveRequestContext({ c, pluginId, deps });
     if (!result.ok) return result.response;
     const { context, logger } = result.resolved;
 
+    if (router === undefined) {
+      logger.debug(`RPC mismatch for: ${c.req.method} ${pathname}`);
+      if (httpHandler) return httpHandler(c.req.raw);
+      return c.json({ error: "Not Found" }, 404);
+    }
+
     const rpcHandler = new RPCHandler(
-      buildRpcRouter(pluginRpcRouters) as ConstructorParameters<
+      buildRpcRouter({ pluginId, router }) as ConstructorParameters<
         typeof RPCHandler
       >[0],
       {
@@ -309,10 +361,15 @@ export function createApiRouteHandler({
       },
     );
 
-    const { matched, response } = await rpcHandler.handle(c.req.raw, {
-      prefix: "/api",
-      context,
-    });
+    const { matched, response } = await rpcHandler.handle(
+      stripVersionSegment({
+        request: c.req.raw,
+        pluginId,
+        version,
+        versioned,
+      }),
+      { prefix: "/api", context },
+    );
 
     if (matched) {
       return c.newResponse(response.body, response);
@@ -320,18 +377,8 @@ export function createApiRouteHandler({
 
     logger.debug(`RPC mismatch for: ${c.req.method} ${pathname}`);
 
-    // Fall through to native plugin HTTP handlers (sorted longest-prefix first)
-    const sortedHandlers = [...pluginHttpHandlers.entries()].toSorted(
-      function (a, b) {
-        return b[0].length - a[0].length;
-      },
-    );
-
-    for (const [path, handler] of sortedHandlers) {
-      if (pathname.startsWith(path)) {
-        return handler(c.req.raw);
-      }
-    }
+    // Fall through to native plugin HTTP handlers (longest prefix first).
+    if (httpHandler) return httpHandler(c.req.raw);
 
     return c.json({ error: "Not Found" }, 404);
   };
@@ -339,7 +386,8 @@ export function createApiRouteHandler({
 
 /**
  * Creates the REST route handler for Hono.
- * Serves the REST/OpenAPI shape of the same oRPC contract at /rest/:pluginId/*.
+ * Serves the REST/OpenAPI shape of the same oRPC contract at
+ * /rest/:pluginId/v:version/* (and /rest/:pluginId/* as a permanent alias of v1).
  * Standard JSON bodies / query params work here — matches /api/openapi.json.
  */
 export function createRestRouteHandler({
@@ -358,15 +406,35 @@ export function createRestRouteHandler({
   };
 
   return async function handleRestRequest(c: Context) {
-    const pluginId = c.req.param("pluginId") || "";
     const pathname = new URL(c.req.raw.url).pathname;
+    const split = splitVersionedApiPath({ pathname, prefix: "/rest" });
+    const pluginId = split?.pluginId ?? (c.req.param("pluginId") || "");
+    const version = split?.version ?? DEFAULT_API_VERSION;
+    const versioned = split?.versioned ?? false;
+
+    const { router, availableVersions } = lookupVersionedRouter({
+      routers: pluginRpcRouters,
+      pluginId,
+      version,
+    });
+    if (versioned && router === undefined && availableVersions.length > 0) {
+      return c.json(
+        unknownVersionBody({ pluginId, version, availableVersions }),
+        404,
+      );
+    }
 
     const result = await resolveRequestContext({ c, pluginId, deps });
     if (!result.ok) return result.response;
     const { context, logger } = result.resolved;
 
+    if (router === undefined) {
+      logger.debug(`REST mismatch for: ${c.req.method} ${pathname}`);
+      return c.json({ error: "Not Found" }, 404);
+    }
+
     const restHandler = new OpenAPIHandler(
-      buildRpcRouter(pluginRpcRouters) as ConstructorParameters<
+      buildRpcRouter({ pluginId, router }) as ConstructorParameters<
         typeof OpenAPIHandler
       >[0],
       {
@@ -402,10 +470,15 @@ export function createRestRouteHandler({
       },
     );
 
-    const { matched, response } = await restHandler.handle(c.req.raw, {
-      prefix: "/rest",
-      context,
-    });
+    const { matched, response } = await restHandler.handle(
+      stripVersionSegment({
+        request: c.req.raw,
+        pluginId,
+        version,
+        versioned,
+      }),
+      { prefix: "/rest", context },
+    );
 
     if (matched) {
       return c.newResponse(response.body, response);

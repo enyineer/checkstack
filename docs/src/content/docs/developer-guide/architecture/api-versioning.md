@@ -1,0 +1,163 @@
+---
+title: "API versioning and stability"
+description: "What Checkstack 1.0 keeps stable, how plugin contract versions are served on /api and /rest, how to deprecate, and how to add a v2 next to v1."
+---
+
+Checkstack 1.0 is a stability commitment. This page defines what is stable, what counts as a breaking change, how a procedure is deprecated, and how a plugin ships a new contract version without breaking existing clients.
+
+## What is stable in 1.0
+
+Everything below follows semantic versioning. A breaking change to any of it needs a new contract version (for RPC contracts) or a major bump of the owning package (for everything else).
+
+| Surface | What is covered |
+|---------|-----------------|
+| RPC contracts | Procedure names, `operationType`, input and output schemas, access requirements of every plugin contract, served at `/api/<pluginId>/v<N>/...` and `/rest/<pluginId>/v<N>/...` |
+| `*-common` exports | Everything exported from a plugin's `*-common` package: schemas, types, `*Api` client definitions, access rules, route specs |
+| Extension points | The shape of every `createExtensionPoint` contract and the registration functions on it |
+| Slots | Slot ids and the context type each slot passes to its fillers |
+| Routes | Route paths and ids, including the legacy-path aliases |
+| GitOps kinds | The `kind` names and the manifest schema of every GitOps resource kind |
+| SDK | The generated `@checkstack/sdk` client and the script-authoring helpers |
+
+Not covered: internal packages that are not exported, database schemas (migrations are forward-only and managed for you), log output, and UI layout.
+
+## What counts as breaking
+
+Within one contract version, these changes are breaking:
+
+- Removing or renaming a procedure.
+- Changing a procedure between query and mutation.
+- Making an input stricter: a new required field, a narrower type, fewer allowed enum values, a tighter bound.
+- Making an output weaker: removing a field, making a required field optional, changing a field's type.
+- Requiring an access rule the procedure did not require before.
+
+These are additive and allowed: a new procedure, a new optional input field, a new output field, a wider input enum, or a `deprecated` marker. Clients must ignore unknown output fields and tolerate unknown enum values in responses.
+
+The `check:api-stability` guard enforces the contract part of this list automatically (see below).
+
+## Contract versions and URLs
+
+Every plugin contract carries its own integer version, default `1`. A version is served at:
+
+| Wire format | Versioned path | Permanent alias for v1 |
+|-------------|----------------|------------------------|
+| oRPC RPC | `/api/<pluginId>/v<N>/<procedure>` | `/api/<pluginId>/<procedure>` |
+| REST / OpenAPI | `/rest/<pluginId>/v<N>/<procedure>` | `/rest/<pluginId>/<procedure>` |
+
+The unversioned paths are a **permanent alias of v1**. Every pre-1.0 URL, script and integration keeps working and will keep working. An unknown version returns a `404` with a body that lists the versions the plugin does serve:
+
+```json
+{
+  "error": "Plugin 'catalog' does not serve API version v9. Available versions: v1, v2.",
+  "code": "UNKNOWN_API_VERSION"
+}
+```
+
+Other entry points follow the same scheme:
+
+| Entry point | Behaviour |
+|-------------|-----------|
+| OpenAPI | `/api/openapi.json` is one document containing every registered version. Paths carry the version segment (`/rest/<plugin>/v<N>/...`), v1 operation ids stay `<plugin>.<procedure>`, later versions are `<plugin>.v<N>.<procedure>`, and deprecated procedures get `deprecated: true` |
+| Frontend client | The shared client addresses each plugin at the version its `*Api` definition was built against |
+| Backend `rpcClient.forPlugin` | Calls `/api/<pluginId>/v<N>` for the version of the definition you pass |
+| SDK | `createCheckstackClient` calls `/rest/<pluginId>/v<N>` per plugin |
+| AI chat and MCP | Tools call the plugin's current (highest) version |
+| API docs page | Lists every version with a version badge and a deprecated badge |
+| Public status page hosts | The allow-list is written as `/api/<pluginId>/<procedure>` and matches every version. `/rest` stays blocked entirely |
+| Auth and OAuth callbacks | Plugin HTTP handlers (for example `/api/auth/...`) are not contract procedures and are never versioned, so redirect URIs registered with providers keep working |
+| WebSockets (`/api/signals/ws`, `/api/ws/...`) | Not contract procedures and not versioned |
+
+## Deprecating a procedure
+
+Deprecate before you remove. Mark the procedure in its contract:
+
+```ts
+export const catalogContract = {
+  listSystemsLegacy: proc({
+    operationType: "query",
+    userType: "public",
+    access: [catalogAccess.system.read],
+    deprecated: {
+      since: "1.4.0",
+      removeIn: "v2",
+      use: "catalog.listSystems",
+    },
+  }).output(z.array(SystemSchema)),
+};
+```
+
+The marker is surfaced everywhere with no extra work:
+
+- OpenAPI gets `deprecated: true` and a description note.
+- The generated SDK client type gets JSDoc `@deprecated`.
+- The API docs page shows a deprecated badge and strikes through the path.
+- The AI tool description starts with `DEPRECATED` and names the replacement, so agents avoid it.
+
+Rules:
+
+1. A deprecated procedure stays for **at least one minor release** after the release named in `since`.
+2. Removal happens only in the **next contract version** (or the next major version of a non-contract package), never inside the version that shipped it.
+3. Add a changeset that names the replacement.
+
+## Adding v2 next to v1
+
+A plugin moves to v2 independently of every other plugin.
+
+1. Keep the v1 contract and router as they are. v1 is frozen: the stability check fails any breaking edit to it.
+2. Create the v2 contract (a copy with your breaking changes) and export a second client definition with an explicit version:
+
+```ts
+// plugins/foo-common/src/rpc-contract.ts
+export const FooApi = createClientDefinition(fooContract, pluginMetadata);
+export const FooApiV2 = createClientDefinition(fooContractV2, pluginMetadata, {
+  version: 2,
+});
+```
+
+3. Register one router per version in the backend:
+
+```ts
+env.registerInit({
+  deps: { rpc: coreServices.rpc },
+  init: async ({ rpc }) => {
+    rpc.registerRouter(createFooRouter(), fooContract, { version: 1 });
+    rpc.registerRouter(createFooRouterV2(), fooContractV2, { version: 2 });
+  },
+});
+```
+
+That is all. `/api/foo/v2/...` and `/rest/foo/v2/...` are served, the OpenAPI document lists both versions, the SDK and API docs pick up v2, and `bun run generate:api-snapshots` writes `api-snapshots/foo.v2.json`. The unversioned alias keeps pointing at v1.
+
+To make v2 the plugin's current version, set `apiVersion: 2` on the plugin metadata. `createClientDefinition` calls without an explicit `version`, the AI tools and the shared frontend client then use v2, while v1 stays reachable until you retire it. Pass `{ version: 1 }` to the v1 definition at that point so it keeps addressing `/api/foo/v1`.
+
+```ts
+export const pluginMetadata = definePluginMetadata({
+  pluginId: "foo",
+  apiVersion: 2,
+});
+```
+
+When the deprecation window is over, stop registering the v1 router. The v1 snapshot stays in `api-snapshots/` as history; the check accepts a missing version only when a higher version exists.
+
+## The stability check
+
+`bun run check:api-stability` compares every live contract version with the committed snapshot in `api-snapshots/<plugin>.v<N>.json` (procedure names, operation type, input and output JSON Schema, deprecation). CI runs it with `--base origin/main`, so a pull request cannot hide a removal by editing its own snapshot.
+
+| Situation | Result |
+|-----------|--------|
+| Procedure removed or incompatible schema change inside an existing version | Fails and lists every change |
+| Additive change | Fails with "snapshot out of date"; run `bun run generate:api-snapshots` and commit |
+| New version | New snapshot file, existing versions stay verified |
+| Old version retired and a higher version exists | Passes |
+
+```bash
+# After an additive contract change
+bun run generate:api-snapshots
+
+# Verify (what CI runs)
+bun run check:api-stability -- --base origin/main
+```
+
+## Changesets after 1.0
+
+A breaking change to a package that is not a versioned contract is a **major** bump of that package, with a `BREAKING CHANGES:` list in the changeset. See `.claude/rules/changesets.md` in the repository for the exact format.

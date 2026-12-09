@@ -12,6 +12,13 @@ export interface ContractRegistry {
   /** Current contracts keyed by plugin id. Treat as read-only. */
   getContracts(): ReadonlyMap<string, AnyContractRouter>;
   /**
+   * Contract version of `getContracts().get(pluginId)` (the plugin's CURRENT,
+   * i.e. highest, registered version). Defaults to 1 when the registry does
+   * not track versions. Consumers that call a plugin's procedures by name
+   * (the AI/MCP projection) address this version.
+   */
+  getVersion?(pluginId: string): number;
+  /**
    * Subscribe to contract-map changes (a plugin registered its router or was
    * removed). Returns an unsubscribe function.
    */

@@ -51,6 +51,15 @@ export interface OperationObject {
     userType?: string;
     accessRules?: string[];
   };
+  /** Standard OpenAPI deprecation flag (set from `meta.deprecated`). */
+  deprecated?: boolean;
+  "x-checkstack-deprecation"?: {
+    since: string;
+    removeIn?: string;
+    use?: string;
+  };
+  /** Contract version this operation belongs to (`/rest/<plugin>/v<N>/...`). */
+  "x-checkstack-api-version"?: number;
 }
 
 export interface SchemaObject {

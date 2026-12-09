@@ -18,15 +18,20 @@ export async function callPluginProcedure({
   pluginId,
   procedureKey,
   input,
+  apiVersion,
 }: {
   rpcClient: RpcClient;
   pluginId: string;
   procedureKey: string;
   input: unknown;
+  /** Contract version to call (the plugin's current version; default 1). */
+  apiVersion?: number;
 }): Promise<unknown> {
-  // `forPlugin` only reads `.pluginId`, so a bare definition is enough.
+  // `forPlugin` only reads `.pluginId` and `.version`, so a bare definition is
+  // enough.
   const pluginClient = rpcClient.forPlugin({
     pluginId,
+    version: apiVersion,
   } as ClientDefinition) as Record<string, UntypedProcedure> | undefined;
   if (!pluginClient) {
     throw new Error(`No RPC client for plugin "${pluginId}".`);

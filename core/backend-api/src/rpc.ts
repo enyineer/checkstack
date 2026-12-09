@@ -1556,6 +1556,20 @@ export const baseContractBuilder = os.use(autoAuthMiddleware).meta({});
 // =============================================================================
 
 /**
+ * Options for `registerRouter`.
+ */
+export interface RegisterRouterOptions {
+  /**
+   * Contract version this router serves, at `/api/<pluginId>/v<N>/...` and
+   * `/rest/<pluginId>/v<N>/...`. Defaults to the plugin's declared
+   * `pluginMetadata.apiVersion` (default 1). Register one router per version
+   * to serve several versions side by side during a deprecation window. The
+   * unversioned `/api/<pluginId>/...` path is always an alias of v1.
+   */
+  version?: number;
+}
+
+/**
  * Service interface for the RPC registry.
  */
 export interface RpcService {
@@ -1569,6 +1583,7 @@ export interface RpcService {
   registerRouter<C extends AnyContractRouter>(
     router: Router<C, RpcContext>,
     contract: C,
+    options?: RegisterRouterOptions,
   ): void;
 
   /**

@@ -1,0 +1,3392 @@
+{
+  "pluginId": "auth",
+  "procedures": {
+    "accessRules": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "accessRules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "isInAnyTeam": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accessRules",
+          "isInAnyTeam"
+        ],
+        "type": "object"
+      }
+    },
+    "addTeamManager": {
+      "input": {
+        "properties": {
+          "teamId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "addUserToTeam": {
+      "input": {
+        "properties": {
+          "teamId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "authorizeCreate": {
+      "input": {
+        "properties": {
+          "alreadyAuthorized": {
+            "type": "boolean"
+          },
+          "hasGlobalManage": {
+            "type": "boolean"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "requestedTeamId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "userType": {
+            "enum": [
+              "user",
+              "application"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "userType",
+          "objectType",
+          "hasGlobalManage"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "isPrivate": {
+            "type": "boolean"
+          },
+          "ownerTeamId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ownerTeamId",
+          "isPrivate"
+        ],
+        "type": "object"
+      }
+    },
+    "canCreate": {
+      "input": {
+        "properties": {
+          "alsoAcceptCreatorOf": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "parentType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "type": "object"
+      }
+    },
+    "canManageObjectAccess": {
+      "input": {
+        "properties": {
+          "objectId": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType",
+          "objectId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "type": "object"
+      }
+    },
+    "check": {
+      "input": {
+        "properties": {
+          "action": {
+            "enum": [
+              "read",
+              "manage"
+            ],
+            "type": "string"
+          },
+          "hasGlobalAccess": {
+            "type": "boolean"
+          },
+          "objectId": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "userType": {
+            "enum": [
+              "user",
+              "application"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "userType",
+          "objectType",
+          "objectId",
+          "action",
+          "hasGlobalAccess"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "hasAccess": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hasAccess"
+        ],
+        "type": "object"
+      }
+    },
+    "checkLoginThrottle": {
+      "input": {
+        "properties": {
+          "subject": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "type": "object"
+      }
+    },
+    "completeOnboarding": {
+      "input": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "consumeOneTimeId": {
+      "input": {
+        "properties": {
+          "expiresAt": {},
+          "id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "firstUse": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "firstUse"
+        ],
+        "type": "object"
+      }
+    },
+    "createApplication": {
+      "input": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "application": {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {},
+              "createdById": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "roles": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "roles",
+              "createdById",
+              "createdAt"
+            ],
+            "type": "object"
+          },
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application",
+          "secret"
+        ],
+        "type": "object"
+      }
+    },
+    "createCredentialUser": {
+      "input": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "password"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      }
+    },
+    "createPersonalAccessToken": {
+      "input": {
+        "properties": {
+          "expiresInDays": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "personalAccessToken": {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {},
+              "expiresAt": {},
+              "id": {
+                "type": "string"
+              },
+              "lastUsedAt": {
+                "anyOf": [
+                  {},
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": "string"
+              },
+              "revokedAt": {
+                "anyOf": [
+                  {},
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "expired",
+                  "revoked"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "prefix",
+              "createdAt",
+              "expiresAt",
+              "lastUsedAt",
+              "revokedAt",
+              "status"
+            ],
+            "type": "object"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "personalAccessToken"
+        ],
+        "type": "object"
+      }
+    },
+    "createRole": {
+      "input": {
+        "properties": {
+          "accessRules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "accessRules"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "createSession": {
+      "input": {
+        "properties": {
+          "ipAddress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "userAgent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "setCookies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessionId",
+          "setCookies"
+        ],
+        "type": "object"
+      }
+    },
+    "createTeam": {
+      "input": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteApplication": {
+      "input": {
+        "type": "string"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "deleteOAuthClient": {
+      "input": {
+        "properties": {
+          "clientId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteObjectRelations": {
+      "input": {
+        "properties": {
+          "objectId": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType",
+          "objectId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "deleteRole": {
+      "input": {
+        "type": "string"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "deleteTeam": {
+      "input": {
+        "type": "string"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "deleteUser": {
+      "input": {
+        "type": "string"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "enrichApplicationPrincipal": {
+      "input": {
+        "properties": {
+          "applicationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "accessRules": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "roles": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "teamIds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "roles",
+              "accessRules",
+              "teamIds"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "enrichUserPrincipal": {
+      "input": {
+        "properties": {
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "accessRules": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "roles": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "teamIds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "roles",
+              "accessRules",
+              "teamIds"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "filterUsersByAccessRule": {
+      "input": {
+        "properties": {
+          "accessRule": {
+            "type": "string"
+          },
+          "userIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "userIds",
+          "accessRule"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "findUserByEmail": {
+      "input": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "getAccessRules": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "anonymousUsable": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getAnonymousAccessRules": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "getApplications": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "createdAt": {},
+            "createdById": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "lastUsedAt": {
+              "anyOf": [
+                {},
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "roles": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "roles",
+            "createdById",
+            "createdAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getBindableApplications": {
+      "input": {
+        "properties": {
+          "includeAccessRules": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "accessRules": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getCurrentUserProfile": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "hasCredentialAccount": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "hasCredentialAccount"
+        ],
+        "type": "object"
+      }
+    },
+    "getEnabledStrategies": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "clientFlow": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "oauth",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "target": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "redirect",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "target"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "fields": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "placeholder": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "enum": [
+                              "text",
+                              "password"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "label",
+                          "type"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "target": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "form",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "target",
+                    "fields"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "credential",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "requiresManualRegistration": {
+              "type": "boolean"
+            },
+            "type": {
+              "enum": [
+                "credential",
+                "social",
+                "ldap",
+                "saml"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "displayName",
+            "type",
+            "requiresManualRegistration"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getMcpConnectionInfo": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      }
+    },
+    "getMcpOAuthSettings": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "accessTokenTtlSeconds": {
+            "maximum": 86400,
+            "minimum": 300,
+            "type": "integer"
+          },
+          "allowDynamicClientRegistration": {
+            "type": "boolean"
+          },
+          "dcrRateLimitMax": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "dcrRateLimitWindowSeconds": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "refreshTokenTtlSeconds": {
+            "maximum": 31536000,
+            "minimum": 3600,
+            "type": "integer"
+          },
+          "writeTools": {
+            "enum": [
+              "none",
+              "non-destructive",
+              "all"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "allowDynamicClientRegistration",
+          "dcrRateLimitMax",
+          "dcrRateLimitWindowSeconds",
+          "writeTools",
+          "accessTokenTtlSeconds",
+          "refreshTokenTtlSeconds"
+        ],
+        "type": "object"
+      }
+    },
+    "getMcpWriteToolsPolicy": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "writeTools": {
+            "enum": [
+              "none",
+              "non-destructive",
+              "all"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "writeTools"
+        ],
+        "type": "object"
+      }
+    },
+    "getMyManagingTeams": {
+      "input": {
+        "properties": {
+          "resourceIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "resourceType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resourceType",
+          "resourceIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "teamIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "teamIds"
+        ],
+        "type": "object"
+      }
+    },
+    "getMyTeams": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "teams": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams"
+        ],
+        "type": "object"
+      }
+    },
+    "getObjectOwners": {
+      "input": {
+        "properties": {
+          "objectIds": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          },
+          "objectType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType",
+          "objectIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "owners": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "objectId": {
+                  "type": "string"
+                },
+                "teamId": {
+                  "type": "string"
+                },
+                "teamName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "objectId",
+                "teamId",
+                "teamName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "owners"
+        ],
+        "type": "object"
+      }
+    },
+    "getOnboardingStatus": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "needsOnboarding": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "needsOnboarding"
+        ],
+        "type": "object"
+      }
+    },
+    "getOwnStrategyConfig": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "config",
+          "enabled"
+        ],
+        "type": "object"
+      }
+    },
+    "getRegistrationSchema": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": {},
+        "propertyNames": {
+          "type": "string"
+        },
+        "type": "object"
+      }
+    },
+    "getRegistrationStatus": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "allowRegistration": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowRegistration"
+        ],
+        "type": "object"
+      }
+    },
+    "getResourceKinds": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "kinds": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createCapable": {
+                  "type": "boolean"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "pluginId": {
+                  "type": "string"
+                },
+                "resourceType": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "resourceType",
+                "label",
+                "pluginId",
+                "createCapable"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds"
+        ],
+        "type": "object"
+      }
+    },
+    "getRoles": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "accessRules": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "id": {
+              "type": "string"
+            },
+            "isAssignable": {
+              "type": "boolean"
+            },
+            "isSystem": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "accessRules"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getStrategies": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "adminInstructions": {
+              "type": "string"
+            },
+            "config": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "configSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "configVersion": {
+              "type": "number"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "displayName",
+            "enabled",
+            "configVersion",
+            "configSchema"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getTeam": {
+      "input": {
+        "properties": {
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "managers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "members",
+          "managers"
+        ],
+        "type": "object"
+      }
+    },
+    "getTeams": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "isManager": {
+              "type": "boolean"
+            },
+            "memberCount": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "memberCount",
+            "isManager"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getUserById": {
+      "input": {
+        "properties": {
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "getUsers": {
+      "input": {
+        "properties": {
+          "limit": {
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "email": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "roles": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "email",
+            "name",
+            "roles"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "hasAnyTypeGrant": {
+      "input": {
+        "properties": {
+          "action": {
+            "enum": [
+              "read",
+              "manage"
+            ],
+            "type": "string"
+          },
+          "includeCreator": {
+            "type": "boolean"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "userType": {
+            "enum": [
+              "user",
+              "application"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "userType",
+          "objectType",
+          "action"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "hasGrant": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hasGrant"
+        ],
+        "type": "object"
+      }
+    },
+    "hasCreateCapability": {
+      "input": {
+        "properties": {
+          "objectType": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "userType": {
+            "enum": [
+              "user",
+              "application"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "userType",
+          "objectType"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "hasCapability": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hasCapability"
+        ],
+        "type": "object"
+      }
+    },
+    "listAccessibleObjectIds": {
+      "input": {
+        "properties": {
+          "action": {
+            "enum": [
+              "read",
+              "manage"
+            ],
+            "type": "string"
+          },
+          "hasGlobalAccess": {
+            "type": "boolean"
+          },
+          "objectIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "userType": {
+            "enum": [
+              "user",
+              "application"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "userType",
+          "objectType",
+          "objectIds",
+          "action",
+          "hasGlobalAccess"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "listMyAccessibleResources": {
+      "input": {
+        "properties": {
+          "action": {
+            "enum": [
+              "read",
+              "manage"
+            ],
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "resourceIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "objectType",
+          "resourceIds",
+          "action"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "accessibleIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "accessibleIds"
+        ],
+        "type": "object"
+      }
+    },
+    "listMySessions": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "sessions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "current": {
+                  "type": "boolean"
+                },
+                "expiresAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "ipAddress": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "enum": [
+                    "browser",
+                    "oauth-client"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "lastActiveAt": {},
+                "offlineAccess": {
+                  "type": "boolean"
+                },
+                "scopes": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "userAgent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "label",
+                "userAgent",
+                "ipAddress",
+                "createdAt",
+                "lastActiveAt",
+                "expiresAt",
+                "scopes",
+                "offlineAccess",
+                "current"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "type": "object"
+      }
+    },
+    "listOAuthClients": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "clients": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "clientId": {
+                  "type": "string"
+                },
+                "connectedUsers": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "disabled": {
+                  "type": "boolean"
+                },
+                "dynamicallyRegistered": {
+                  "type": "boolean"
+                },
+                "lastActiveAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "redirectUris": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "clientId",
+                "name",
+                "dynamicallyRegistered",
+                "redirectUris",
+                "createdAt",
+                "connectedUsers",
+                "lastActiveAt",
+                "disabled"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "clients"
+        ],
+        "type": "object"
+      }
+    },
+    "listObjectRelations": {
+      "input": {
+        "properties": {
+          "objectId": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType",
+          "objectId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "isPublic": {
+            "type": "boolean"
+          },
+          "teams": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "relation": {
+                  "enum": [
+                    "viewer",
+                    "editor",
+                    "owner"
+                  ],
+                  "type": "string"
+                },
+                "teamId": {
+                  "type": "string"
+                },
+                "teamName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "teamId",
+                "teamName",
+                "relation"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams",
+          "isPublic"
+        ],
+        "type": "object"
+      }
+    },
+    "listObjectRelationsBulk": {
+      "input": {
+        "properties": {
+          "objectIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "objectType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType",
+          "objectIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "objects": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "isPublic": {
+                  "type": "boolean"
+                },
+                "objectId": {
+                  "type": "string"
+                },
+                "teams": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "relation": {
+                        "enum": [
+                          "viewer",
+                          "editor",
+                          "owner"
+                        ],
+                        "type": "string"
+                      },
+                      "teamId": {
+                        "type": "string"
+                      },
+                      "teamName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "teamId",
+                      "teamName",
+                      "relation"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "objectId",
+                "teams",
+                "isPublic"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "objects"
+        ],
+        "type": "object"
+      }
+    },
+    "listObjectsForTeams": {
+      "input": {
+        "properties": {
+          "objectType": {
+            "type": "string"
+          },
+          "relations": {
+            "items": {
+              "enum": [
+                "viewer",
+                "editor",
+                "owner"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "teamIds": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "objectType",
+          "teamIds",
+          "relations"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "objectIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "objectIds"
+        ],
+        "type": "object"
+      }
+    },
+    "listPersonalAccessTokens": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "tokens": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "expiresAt": {},
+                "id": {
+                  "type": "string"
+                },
+                "lastUsedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "prefix": {
+                  "type": "string"
+                },
+                "revokedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "active",
+                    "expired",
+                    "revoked"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "prefix",
+                "createdAt",
+                "expiresAt",
+                "lastUsedAt",
+                "revokedAt",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tokens"
+        ],
+        "type": "object"
+      }
+    },
+    "listPrivateObjectIds": {
+      "input": {
+        "properties": {
+          "objectType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "listSubjectRelations": {
+      "input": {
+        "properties": {
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "grants": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "objectId": {
+                  "type": "string"
+                },
+                "objectType": {
+                  "type": "string"
+                },
+                "relation": {
+                  "enum": [
+                    "viewer",
+                    "editor",
+                    "owner"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "objectType",
+                "objectId",
+                "relation"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "grants"
+        ],
+        "type": "object"
+      }
+    },
+    "listTeamCreateGrants": {
+      "input": {
+        "properties": {
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "resourceTypes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "resourceTypes"
+        ],
+        "type": "object"
+      }
+    },
+    "listUserSessions": {
+      "input": {
+        "properties": {
+          "userId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "sessions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "current": {
+                  "type": "boolean"
+                },
+                "expiresAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "ipAddress": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "enum": [
+                    "browser",
+                    "oauth-client"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "lastActiveAt": {},
+                "offlineAccess": {
+                  "type": "boolean"
+                },
+                "scopes": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "userAgent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "label",
+                "userAgent",
+                "ipAddress",
+                "createdAt",
+                "lastActiveAt",
+                "expiresAt",
+                "scopes",
+                "offlineAccess",
+                "current"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "type": "object"
+      }
+    },
+    "myManageableTypes": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "types"
+        ],
+        "type": "object"
+      }
+    },
+    "recordLoginFailure": {
+      "input": {
+        "properties": {
+          "subject": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "type": "object"
+      }
+    },
+    "regenerateApplicationSecret": {
+      "input": {
+        "type": "string"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret"
+        ],
+        "type": "object"
+      }
+    },
+    "reloadAuth": {
+      "input": null,
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "removeRelation": {
+      "input": {
+        "properties": {
+          "objectId": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType",
+          "objectId",
+          "teamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "removeTeamManager": {
+      "input": {
+        "properties": {
+          "teamId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "removeUserFromTeam": {
+      "input": {
+        "properties": {
+          "teamId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "resolveResourceNames": {
+      "input": {
+        "properties": {
+          "resourceIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "resourceType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resourceType",
+          "resourceIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "names"
+        ],
+        "type": "object"
+      }
+    },
+    "revokeAllMyOtherSessions": {
+      "input": {
+        "properties": {
+          "includeOAuthClients": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "revokedBrowserSessions": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "revokedOAuthClients": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revokedBrowserSessions",
+          "revokedOAuthClients"
+        ],
+        "type": "object"
+      }
+    },
+    "revokeAllUserSessions": {
+      "input": {
+        "properties": {
+          "includeOAuthClients": {
+            "type": "boolean"
+          },
+          "userId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "revokedBrowserSessions": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "revokedOAuthClients": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revokedBrowserSessions",
+          "revokedOAuthClients"
+        ],
+        "type": "object"
+      }
+    },
+    "revokeMySession": {
+      "input": {
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "browser",
+              "oauth-client"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "type": "object"
+      }
+    },
+    "revokePersonalAccessToken": {
+      "input": {
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "type": "object"
+      }
+    },
+    "revokeUserSession": {
+      "input": {
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "browser",
+              "oauth-client"
+            ],
+            "type": "string"
+          },
+          "userId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "type": "object"
+      }
+    },
+    "searchResources": {
+      "input": {
+        "properties": {
+          "limit": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "type": "string"
+          },
+          "resourceType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resourceType",
+          "query"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      }
+    },
+    "searchUsers": {
+      "input": {
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "email": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "email"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "setCreateGrant": {
+      "input": {
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType",
+          "teamId",
+          "allowed"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "setMcpOAuthSettings": {
+      "input": {
+        "properties": {
+          "accessTokenTtlSeconds": {
+            "maximum": 86400,
+            "minimum": 300,
+            "type": "integer"
+          },
+          "allowDynamicClientRegistration": {
+            "type": "boolean"
+          },
+          "dcrRateLimitMax": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "dcrRateLimitWindowSeconds": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "refreshTokenTtlSeconds": {
+            "maximum": 31536000,
+            "minimum": 3600,
+            "type": "integer"
+          },
+          "writeTools": {
+            "enum": [
+              "none",
+              "non-destructive",
+              "all"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "allowDynamicClientRegistration",
+          "dcrRateLimitMax",
+          "dcrRateLimitWindowSeconds",
+          "writeTools",
+          "accessTokenTtlSeconds",
+          "refreshTokenTtlSeconds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "setObjectPublic": {
+      "input": {
+        "properties": {
+          "isPublic": {
+            "type": "boolean"
+          },
+          "objectId": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType",
+          "objectId",
+          "isPublic"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "setOwner": {
+      "input": {
+        "properties": {
+          "isPrivate": {
+            "type": "boolean"
+          },
+          "objectId": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType",
+          "objectId",
+          "teamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "setRegistrationStatus": {
+      "input": {
+        "properties": {
+          "allowRegistration": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowRegistration"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "updateApplication": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "updateCurrentUser": {
+      "input": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "updateRole": {
+      "input": {
+        "properties": {
+          "accessRules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "accessRules"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "updateStrategy": {
+      "input": {
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "updateTeam": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "updateUserRoles": {
+      "input": {
+        "properties": {
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "roles"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "upsertExternalUser": {
+      "input": {
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "autoUpdateUser": {
+            "type": "boolean"
+          },
+          "email": {
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "type": "string"
+          },
+          "linkExistingAccountsByEmail": {
+            "type": "boolean"
+          },
+          "managedRoleIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "providerId": {
+            "type": "string"
+          },
+          "syncRoles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "providerId",
+          "accountId",
+          "password"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "created": {
+            "type": "boolean"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "created"
+        ],
+        "type": "object"
+      }
+    },
+    "validateResetToken": {
+      "input": {
+        "properties": {
+          "token": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "enum": [
+              "invalid",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid"
+        ],
+        "type": "object"
+      }
+    },
+    "writeRelation": {
+      "input": {
+        "properties": {
+          "objectId": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "relation": {
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType",
+          "objectId",
+          "teamId",
+          "relation"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    }
+  },
+  "version": 1
+}
