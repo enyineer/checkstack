@@ -116,7 +116,7 @@ async function openDashboardWallLinkDialog(page: Page): Promise<void> {
 export function buildShots(refs: SeedRefs): Shot[] {
   return [
     // ── Overview ──────────────────────────────────────────────────────────
-    { name: "dashboard", route: "/", preActions: dismissTips },
+    { name: "dashboard", route: "/?view=dashboard", preActions: dismissTips },
     // Home's triage view with the task strip filled (follow-ups, maintenance,
     // on-call). `scope=all` so every seeded system shows.
     {
