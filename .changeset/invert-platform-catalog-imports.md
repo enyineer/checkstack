@@ -15,4 +15,5 @@ Platform frontends no longer depend on `@checkstack/catalog-common`. Following t
 - `ai-frontend` exports `loadSystemMemoryButton` (and `SystemMemoryButtonProps`). The "Assistant Memories" button now takes `systemId` / `systemName` instead of a catalog `System`, and `catalog-frontend` mounts it in its own `SystemMetaSlot`.
 - `catalog-frontend` now fills its own `CatalogSystemActionsSlot`, `CatalogSystemBulkActionsSlot` and `SystemMetaSlot` with auth's `ScopeToTeamAction`, `BulkScopeToTeamAction` and `ResourceManagedBy`.
 
-BREAKING CHANGES: `auth-frontend` and `ai-frontend` no longer contribute to the catalog's system slots (the slot extension ids changed from `auth.catalog.*` / `ai.system-meta.memories` to `catalog.*`), and the status-page builder and the automation `state` condition picker show no catalog data unless a plugin contributes it through the new slot / resolver name. Installs that load `catalog-frontend` need no change.
+BREAKING CHANGES:
+- `auth-frontend` and `ai-frontend` no longer contribute to the catalog's system slots (the slot extension ids changed from `auth.catalog.*` / `ai.system-meta.memories` to `catalog.*`), and the status-page builder and the automation `state` condition picker show no catalog data unless a plugin contributes it through the new slot / resolver name. Installs that load `catalog-frontend` need no change.

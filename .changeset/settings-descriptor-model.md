@@ -14,5 +14,4 @@ Settings descriptor model. Plugins describe a settings page once in their `*-com
 - ai-backend contributes "Finding a setting" and "Managing secrets" guidance.
 
 BREAKING CHANGES:
-
 - `command.search` results can now have `type: "setting"` (new value of the result `type` union). API clients and code that switch exhaustively over the search result type must handle it.

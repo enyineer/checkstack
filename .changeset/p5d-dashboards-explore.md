@@ -11,4 +11,5 @@ Also:
 - The Dashboards card on the Explore landing page shows how many dashboards you can open.
 - `PanelEditor` exports `QueryRow` (its remove button is now optional) and `CreateDashboardDialog` accepts `seedPanels` and `initialSystemId`.
 
-BREAKING CHANGES: `DashboardViewProps.variant` now includes `"kiosk"`; code that switches exhaustively over the variant must handle it.
+BREAKING CHANGES:
+- `DashboardViewProps.variant` now includes `"kiosk"`; code that switches exhaustively over the variant must handle it.

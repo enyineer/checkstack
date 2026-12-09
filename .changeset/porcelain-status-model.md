@@ -46,6 +46,5 @@ contributor and surfaced by the `system.issues` AI tool. `classifySloStatus`
 and `SloStatusTier` moved to `@checkstack/slo-common` (still re-exported from
 the SLO frontend).
 
-BREAKING CHANGES: log and trace error-spike system signals now use the `warn`
-tone (status `degraded`) instead of `error`, so they no longer render as an
-outage.
+BREAKING CHANGES:
+- log and trace error-spike system signals now use the `warn` tone (status `degraded`) instead of `error`, so they no longer render as an outage.

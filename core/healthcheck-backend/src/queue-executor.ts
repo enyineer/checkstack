@@ -1153,7 +1153,13 @@ async function executeHealthCheckJob(props: {
     // -on-read runs the declared migration chain, then validates. The
     // migrations are idempotent, so an already-current config is a no-op.
     const strategyConfig: BaseStrategyConfig =
-      await strategy.config.parseAssumingV1(rawStrategyConfig);
+      await strategy.config.parseStoredAssumingV1({
+        rawData: rawStrategyConfig,
+        onBoundViolation: ({ paths }) =>
+          logger.warn(
+            `Health check ${configId} (strategy ${configRow.strategyId}) config exceeds the 1.0 limit at: ${paths.join(", ")}. Run with stored values; save the check to fix.`,
+          ),
+      });
     const executionTimeout = strategyConfig.timeout ?? 60_000;
 
     // ── Per-environment fan-out (§7) ────────────────────────────────────────
@@ -1415,9 +1421,13 @@ async function executeHealthCheckJob(props: {
               // `unknown`) config type; the engine templates it as a record, so
               // narrow to the object shape every collector config actually is.
               const parsed =
-                await registered.collector.config.parseAssumingV1(
-                  rawCollectorConfig,
-                );
+                await registered.collector.config.parseStoredAssumingV1({
+                  rawData: rawCollectorConfig,
+                  onBoundViolation: ({ paths }) =>
+                    logger.warn(
+                      `Health check collector "${entry.collectorId}" config exceeds the 1.0 limit at: ${paths.join(", ")}. Run with stored values; save the check to fix.`,
+                    ),
+                });
               return parsed as Record<string, unknown>;
             },
             mapResult: ({ entry, registered, collectorResult }) => {

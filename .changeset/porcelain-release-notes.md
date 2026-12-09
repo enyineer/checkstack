@@ -5,7 +5,6 @@
 Porcelain redesign: Checkstack has a new look and a new navigation.
 
 BREAKING CHANGES:
-
 - The interface is redesigned in place: a flat, token-based visual language (`@checkstack/ui` 2.0.0), a new sidebar (Home, Systems, Monitors, Incidents, Explore, Automations, with Settings pinned at the bottom), a top bar with search, the environment picker, the Assistant and notifications, and breadcrumbs on every page. There is no switch back to the old interface.
 - Pages moved to flat-noun URLs (`/systems`, `/health-checks`, `/incidents`, `/settings/...`). Every old URL redirects to its new location, so bookmarks and links in notifications keep working, with one redirect hop.
 - All configuration lives under Settings, grouped as Personal, Organization and Platform.

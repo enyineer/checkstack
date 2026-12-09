@@ -81,7 +81,6 @@ and permanent client-side redirects from the old URLs.
   route definitions instead of hard-coded paths.
 
 BREAKING CHANGES:
-
 - Most app URLs moved. Examples: `/catalog/` -> `/systems`,
   `/catalog/system/:id` -> `/systems/:id`, `/healthcheck/config` ->
   `/health-checks`, `/incident/` -> `/incidents`, `/slo/` -> `/slos`,

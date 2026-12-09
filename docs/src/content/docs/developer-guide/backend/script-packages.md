@@ -108,6 +108,51 @@ Blob persistence is an extension point. Two stores ship as plugins; the active b
 - Postgres (default): blobs stored base64-encoded; no extra infrastructure.
 - S3: configured via env: `CHECKSTACK_SCRIPT_PACKAGES_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_FORCE_PATH_STYLE`. Credentials never touch the database.
 
+### Contributing a blob store (`blobStoreExtensionPoint`)
+
+A third backend (GCS, Azure Blob, a local volume) is a plugin that implements the `BlobStore` interface and registers it with `blobStoreExtensionPoint` from `@checkstack/script-packages-backend`. Reach for it when the shared Postgres or S3 stores do not fit your infrastructure; otherwise pick one of the two built-ins in the admin UI. The platform owns the contract; your plugin only imports `script-packages-backend` and contributes the implementation.
+
+```ts
+export interface BlobStore {
+  /** Stable backend id recorded in `script_package_blob.backend`. */
+  readonly id: string;
+  put(input: { integrity: string; bytes: Uint8Array }): Promise<void>;
+  get(input: { integrity: string }): Promise<Uint8Array | undefined>;
+  has(input: { integrity: string }): Promise<boolean>;
+  delete(input: { integrity: string }): Promise<void>;
+  list(): Promise<string[]>;
+}
+
+export interface BlobStoreExtensionPoint {
+  registerBlobStore(store: BlobStore, metadata: PluginMetadata): void;
+}
+```
+
+Register the store in `init()`. Registration is buffered, so load order does not matter, and the registered `id` appears in the admin storage selector (`listStorageBackends`).
+
+```ts
+import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+import { blobStoreExtensionPoint } from "@checkstack/script-packages-backend";
+import { pluginMetadata } from "./plugin-metadata";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: { logger: coreServices.logger },
+      init: async ({ logger }) => {
+        env
+          .getExtensionPoint(blobStoreExtensionPoint)
+          .registerBlobStore(createGcsBlobStore(), pluginMetadata);
+        logger.debug("Registered the GCS script-package blob store.");
+      },
+    });
+  },
+});
+```
+
+Implementations MUST be content-addressed and idempotent: `put` of an integrity that already exists is a no-op (or an overwrite with identical bytes), and `delete` of a missing blob succeeds. `get` returns `undefined` rather than throwing when the blob is absent, because reads fall back across backends during a migration. Keep credentials in env or the secrets backend, never in the database. The reference implementations are `core/script-packages-store-postgres` and `core/script-packages-store-s3`.
+
 ### Migrating between backends
 
 `migrateStorage({ target })` copies every blob from the active backend to the target, then atomically flips the active backend. It runs in the background; the admin UI polls `getStorageMigrationState` for progress (`migratedCount`, status, error).

@@ -38,7 +38,6 @@ deprecated), `DetailCard` (flat), `Alert` (flat, status border, no stripe),
 `destructiveSolid`) and `NotFound` (the app mark, no glow).
 
 BREAKING CHANGES:
-
 - `StatusBadge` has a new API (`{ status, label?, size?, bordered? }`). The
   old icon-chip component (`{ tone, icon, label }`) is gone: it was renamed
   to `StatusIconChip` during the redesign, which was removed again before 1.0.

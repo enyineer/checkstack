@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 import type { Migration } from "@checkstack/common";
+import { parseStoredConfig } from "./stored-config";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Storage Interfaces (simple data shapes for DB/API)
@@ -274,6 +275,31 @@ export class Versioned<T> {
    */
   async parseAssumingV1(rawData: unknown): Promise<T> {
     return this.parse({ version: 1, data: rawData });
+  }
+
+  /**
+   * Like {@link parseAssumingV1}, but TOLERANT of bound violations (see
+   * {@link parseStoredConfig}): a stored config that only exceeds a limit
+   * tightened since it was saved is returned as stored and reported through
+   * `onBoundViolation`; any other validation issue still throws. Use on read
+   * paths that load previously stored configs.
+   *
+   * @throws ZodError on a non-bound validation failure
+   * @throws Error on migration failure
+   */
+  async parseStoredAssumingV1({
+    rawData,
+    onBoundViolation,
+  }: {
+    rawData: unknown;
+    onBoundViolation?: (args: { paths: string[] }) => void;
+  }): Promise<T> {
+    const migrated = await this.migrateToVersion({ version: 1, data: rawData });
+    return parseStoredConfig({
+      schema: this.schema,
+      data: migrated.data,
+      onBoundViolation,
+    });
   }
 
   /**

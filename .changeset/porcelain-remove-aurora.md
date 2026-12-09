@@ -19,6 +19,5 @@ Porcelain: remove the aurora layer and glass effects.
 - Backdrop blur is gone from the command palette, the code editor's popout button, the search dialog footer and the dependency map (opaque `bg-card` panels instead). Violet / purple / teal literals are replaced with cobalt `link` or muted tokens (dependency handles and legend, API docs schema references, metric exemplar markers). The About hero is a flat bordered panel.
 
 BREAKING CHANGES:
-
 - `AmbientBackground` is removed from `@checkstack/ui` (no replacement: render on `bg-background`).
 - `PageHeader` no longer renders `icon`.

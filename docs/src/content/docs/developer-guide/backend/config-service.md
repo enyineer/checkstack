@@ -189,6 +189,27 @@ const migrations = [
 const config = await configService.get("github", schemaV2, 2, migrations);
 ```
 
+### Tightened bounds and stored configs
+
+Releases tighten config bounds (`.max`, `.min`, ranges, string formats). A config stored by an older release can exceed a new bound, and a hard `schema.parse` on read would then throw after an upgrade, for example an LDAP strategy that fails to load and locks users out. So **bounds enforce on write; reads tolerate pre-existing data**:
+
+- `config.get` validates with `parseStoredConfig` (exported from `@checkstack/backend-api`). When EVERY issue is a bound-type issue (`too_big`, `too_small`, a string format or regex), the stored value is returned as stored, defaults and transforms still apply to the rest of the config, and ONE warning is logged per read naming the plugin, the config id and the field paths ("exceeds the 1.0 limit; save the config to fix").
+- Any other issue (wrong type, missing required field, unknown enum value, a failed cross-field refinement) still throws exactly as before.
+- Writes are unchanged: the contract input schema rejects an over-bound value, so saving the config in the UI or API fixes it.
+- `getRedacted` does not validate and is unaffected.
+
+Code that reads a stored config WITHOUT `ConfigService` (for example the health-check run executor, which keeps a strategy config in its own table) uses the same helper through `Versioned.parseStoredAssumingV1`:
+
+```ts
+const config = await strategy.config.parseStoredAssumingV1({
+  rawData: row.config,
+  onBoundViolation: ({ paths }) =>
+    logger.warn(`Config ${row.id} exceeds the 1.0 limit at: ${paths.join(", ")}.`),
+});
+```
+
+If no stand-in value exists for a violating field (a failed string format on a required field), the stored value is returned unchanged and defaults around that field are not applied until the config is saved.
+
 ## Custom Drizzle Schemas: For User Data
 
 ### When to Use Custom Schemas
