@@ -15,18 +15,40 @@ import {
  * path of the contract the plugin's client definition was built against
  * (`/api/<pluginId>/v<N>/<procedure>`). Requests that are not under `/api`, or
  * already carry a version, pass through untouched.
+ *
+ * The body of a re-addressed `Request` is BUFFERED, never re-wrapped as a
+ * stream: `new Request(url, request)` carries the original body over as a
+ * `ReadableStream`, which browsers treat as a streaming upload. Chrome only
+ * sends those over HTTP/2, so on a plain HTTP/1.1 origin every RPC POST failed
+ * with `net::ERR_ALPN_NEGOTIATION_FAILED` (Bun's fetch accepts it, so unit
+ * tests could not see it).
  */
-export function versionRequest({
+export async function versionRequest({
   input,
   apiBasePath,
 }: {
   input: RequestInfo | URL;
   apiBasePath: string;
-}): RequestInfo | URL {
+}): Promise<RequestInfo | URL> {
   if (input instanceof Request) {
     const url = new URL(input.url);
     const next = versionApiUrl({ url, apiBasePath });
-    return next === url ? input : new Request(next, input);
+    if (next === url) return input;
+    const hasBody = input.method !== "GET" && input.method !== "HEAD";
+    return new Request(next, {
+      method: input.method,
+      headers: input.headers,
+      body: hasBody ? await input.arrayBuffer() : undefined,
+      credentials: input.credentials,
+      signal: input.signal,
+      cache: input.cache,
+      redirect: input.redirect,
+      referrer: input.referrer,
+      referrerPolicy: input.referrerPolicy,
+      integrity: input.integrity,
+      keepalive: input.keepalive,
+      mode: input.mode,
+    });
   }
   if (input instanceof URL) {
     return versionApiUrl({ url: input, apiBasePath });
@@ -47,8 +69,8 @@ export class CoreRpcApi implements RpcApi {
     const apiBasePath = new URL(`${baseUrl}/api`, "http://localhost").pathname;
     const link = new RPCLink({
       url: `${baseUrl}/api`,
-      fetch: (input: RequestInfo | URL, init?: RequestInit) =>
-        fetch(versionRequest({ input, apiBasePath }), {
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) =>
+        fetch(await versionRequest({ input, apiBasePath }), {
           ...init,
           credentials: "include",
         }),
