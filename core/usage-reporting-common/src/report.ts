@@ -152,10 +152,13 @@ export function isReportableRouteId({ routeId }: { routeId: string }): boolean {
   );
 }
 
-export const RouteIdSchema = z.union([
-  z.string().max(100).regex(ROUTE_ID_PATTERN),
-  z.enum(SHELL_ROUTE_IDS),
-]);
+/** A `<pluginId>.<routeName>` id or a closed shell id, bounded in length. */
+export const RouteIdSchema = z
+  .string()
+  .max(100)
+  .refine((routeId) => isReportableRouteId({ routeId }), {
+    message: "Expected a <pluginId>.<routeName> route id or a shell page id",
+  });
 
 /**
  * A feature counter key: `<pluginId>.<counter>` with an optional id-like

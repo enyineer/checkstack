@@ -839,7 +839,15 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
             streamId: STREAM_A,
             systemIds: ["sys-retained-unreadable", "sys-1", "sys-2"],
           },
-          { context: managerContext() },
+          // The caller must also manage every system it ADDS (the
+          // stream inherits access through it); grant sys-2 so this test
+          // isolates the added-only readability gate.
+          {
+            context: createMockRpcContext({
+              user: teamUser,
+              ...grantAuth([STREAM_A, "sys-2"]),
+            }),
+          },
         );
         // The authorizer saw ONLY the genuinely-added system.
         expect(authorize).toHaveBeenCalledTimes(1);

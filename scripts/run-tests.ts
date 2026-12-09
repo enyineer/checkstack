@@ -154,7 +154,11 @@ function run(label: string, extraFlags: string[], files: string[]): boolean {
         "--timeout",
         String(DEFAULT_TIMEOUT_MS),
         ...extraFlags,
-        ...files,
+        // `./`-prefixed so bun treats each as an exact file. A bare path is a
+        // SUBSTRING filter: `foo.test.ts` also matched `foo.test.tsx`, which
+        // pulled a happy-dom test into the shared process and broke later
+        // native-fetch tests depending on file order.
+        ...files.map((file) => `./${file}`),
         ...passthroughArgs,
       ],
       { stdio: "inherit" },

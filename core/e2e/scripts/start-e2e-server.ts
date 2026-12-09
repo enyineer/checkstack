@@ -88,6 +88,9 @@ const backend = Bun.spawn({
     CHECKSTACK_FRONTEND_DIST: path.join(repoRoot, "core", "frontend", "dist"),
     // CHECKSTACK_DOCS_DIST left unset: backend defaults to the repo docs/dist.
     // No CHECKSTACK_DEV_AUTH: the real auth/session path is exercised.
+    // A test instance never reports usage, and pre-answering the choice keeps
+    // the first-admin consent dialog from covering the page under test.
+    CHECKSTACK_USAGE_REPORTING: "off",
   },
 });
 

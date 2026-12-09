@@ -316,19 +316,8 @@
                                   "type": "integer"
                                 },
                                 "propertyNames": {
-                                  "anyOf": [
-                                    {
-                                      "maxLength": 100,
-                                      "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9-]+$",
-                                      "type": "string"
-                                    },
-                                    {
-                                      "enum": [
-                                        "home"
-                                      ],
-                                      "type": "string"
-                                    }
-                                  ]
+                                  "maxLength": 100,
+                                  "type": "string"
                                 },
                                 "type": "object"
                               }
@@ -826,19 +815,8 @@
                               "type": "integer"
                             },
                             "propertyNames": {
-                              "anyOf": [
-                                {
-                                  "maxLength": 100,
-                                  "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9-]+$",
-                                  "type": "string"
-                                },
-                                {
-                                  "enum": [
-                                    "home"
-                                  ],
-                                  "type": "string"
-                                }
-                              ]
+                              "maxLength": 100,
+                              "type": "string"
                             },
                             "type": "object"
                           }
@@ -990,19 +968,8 @@
                   "type": "integer"
                 },
                 "routeId": {
-                  "anyOf": [
-                    {
-                      "maxLength": 100,
-                      "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9-]+$",
-                      "type": "string"
-                    },
-                    {
-                      "enum": [
-                        "home"
-                      ],
-                      "type": "string"
-                    }
-                  ]
+                  "maxLength": 100,
+                  "type": "string"
                 }
               },
               "required": [

@@ -37,6 +37,9 @@ export async function bootBackend({
       // Namespace shared infra (redis/BullMQ keys) so this throwaway instance
       // never collides with a running dev instance on the same redis.
       CHECKSTACK_INSTANCE_NAMESPACE: "screenshots",
+      // Never report usage from a screenshot run, and keep the first-admin
+      // consent dialog out of the captures.
+      CHECKSTACK_USAGE_REPORTING: "off",
       // Real onboarding + session auth (NOT dev-auth): the seeded admin is a
       // real, nicely-named user so the navbar avatar and profile screens look
       // production-real. LOG_LEVEL is quieted to keep the boot log readable.

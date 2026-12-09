@@ -271,6 +271,8 @@ async function withHarness(
           BASE_URL: coreBaseUrl,
           INTERNAL_URL: coreBaseUrl,
           CHECKSTACK_FRONTEND_DIST: path.join(REPO_ROOT, "core", "frontend", "dist"),
+          // A test instance never reports usage.
+          CHECKSTACK_USAGE_REPORTING: "off",
         },
       }),
     );
