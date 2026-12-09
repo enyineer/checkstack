@@ -13,6 +13,7 @@ import {
 } from "@checkstack/test-utils-backend";
 import { coreServices } from "@checkstack/backend-api";
 import path from "node:path";
+import { registerVersionedRouter } from "./plugin-manager/versioned-router";
 
 // Get absolute paths to the modules we need to mock
 const backendSrcDir = path.join(__dirname);
@@ -126,9 +127,21 @@ mock.module(coreServicesPath, () => ({
     // router reachability impossible to verify (a 404 looked identical to a
     // wired route to any test that didn't assert hard).
     registry.registerFactory(coreServices.rpc, (metadata) => ({
-      registerRouter: (router: unknown, contract: unknown): void => {
-        pluginRpcRouters?.set(metadata.pluginId, router);
-        pluginContractRegistry?.set(metadata.pluginId, contract);
+      registerRouter: (
+        router: unknown,
+        contract: unknown,
+        options?: { version?: number },
+      ): void => {
+        if (pluginRpcRouters && pluginContractRegistry) {
+          registerVersionedRouter({
+            routers: pluginRpcRouters,
+            contracts: pluginContractRegistry,
+            metadata,
+            router,
+            contract,
+            version: options?.version,
+          });
+        }
       },
       registerHttpHandler: () => {},
       registerWellKnownHandler: () => {},

@@ -51,6 +51,16 @@ export interface PluginMetadata {
    * Only needed when renaming a plugin that has already been deployed.
    */
   previousPluginIds?: string[];
+
+  /**
+   * Version of this plugin's RPC contract (default `1`). The contract is
+   * served at `/api/<pluginId>/v<apiVersion>/...` and
+   * `/rest/<pluginId>/v<apiVersion>/...`; the unversioned paths are a
+   * permanent alias of v1. Bump it ONLY for a breaking contract change, and
+   * keep the previous version's router registered during the deprecation
+   * window. See the api-versioning policy page.
+   */
+  apiVersion?: number;
 }
 
 /**

@@ -259,11 +259,14 @@ export function buildProjectedTool({
   pluginId,
   procedureKey,
   exposure,
+  apiVersion,
 }: {
   procedure: AnyContractProcedure;
   pluginId: string;
   procedureKey: string;
   exposure: AiToolExposure;
+  /** Contract version the tool calls (the plugin's current version; default 1). */
+  apiVersion?: number;
 }): RegisteredAiTool {
   if (!isContractProcedure(procedure)) {
     throw new Error(
@@ -282,7 +285,9 @@ export function buildProjectedTool({
 
   const tool: RegisteredAiTool = {
     name: projectedToolName({ pluginId, procedureKey, exposure }),
-    description: exposure.description,
+    description: def.meta?.deprecated
+      ? `DEPRECATED, avoid this tool${def.meta.deprecated.use ? ` and use ${def.meta.deprecated.use} instead` : ""}. ${exposure.description}`
+      : exposure.description,
     effect: exposure.effect,
     input,
     output: def.outputSchema,
@@ -295,6 +300,7 @@ export function buildProjectedTool({
         rpcClient,
         pluginId,
         procedureKey,
+        apiVersion,
         input: unwrapProjectedInput({ plan, input: toolInput }),
       }),
   };

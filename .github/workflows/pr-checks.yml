@@ -97,6 +97,16 @@ jobs:
       - name: Check every procedure declares its AI exposure
         run: bun run check:ai-exposure
 
+      # API stability guard: every plugin contract version is snapshotted in
+      # `api-snapshots/`. Removing a procedure or making an incompatible
+      # schema change inside an existing version fails (ship a new contract
+      # version instead); additive changes only need
+      # `bun run generate:api-snapshots`. `--base` also compares against the
+      # snapshots on the target branch so a PR cannot hide a removal by
+      # editing its own snapshot. See developer-guide/architecture/api-versioning.
+      - name: Check API stability (no breaking contract changes)
+        run: bun run check:api-stability -- --base origin/${{ github.base_ref || 'main' }}
+
       # AI tool SURFACE guard: builds the real tool set (contract projections +
       # every plugin's hand-authored tools and guidance) and fails on unresolved
       # `{{tool:...}}` placeholders, dangling `coveredBy`, non-provider-safe or

@@ -1,0 +1,1603 @@
+{
+  "pluginId": "notification",
+  "procedures": {
+    "bulkSubscribe": {
+      "input": {
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "userIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "groupId",
+          "userIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "subscribedCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "subscribedCount"
+        ],
+        "type": "object"
+      }
+    },
+    "createGroup": {
+      "input": {
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownerPlugin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupId",
+          "name",
+          "description",
+          "ownerPlugin"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteGroup": {
+      "input": {
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "ownerPlugin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupId",
+          "ownerPlugin"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteNotification": {
+      "input": {
+        "properties": {
+          "notificationId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notificationId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "getDeliveryAttempts": {
+      "input": {
+        "properties": {
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "notificationId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attemptedAt": {},
+                "durationMs": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "errorMessage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "notificationId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "success",
+                    "failure"
+                  ],
+                  "type": "string"
+                },
+                "strategyQualifiedId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "notificationId",
+                "strategyQualifiedId",
+                "attemptedAt",
+                "status",
+                "errorMessage",
+                "durationMs"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "type": "object"
+      }
+    },
+    "getDeliveryOAuthUrl": {
+      "input": {
+        "properties": {
+          "returnUrl": {
+            "type": "string"
+          },
+          "strategyId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "authUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authUrl"
+        ],
+        "type": "object"
+      }
+    },
+    "getDeliveryStrategies": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "adminInstructions": {
+              "type": "string"
+            },
+            "config": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "configSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "contactResolution": {
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "auth-email",
+                    "auth-provider",
+                    "user-config",
+                    "oauth-link",
+                    "custom"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "layoutConfig": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "layoutConfigSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "ownerPluginId": {
+              "type": "string"
+            },
+            "qualifiedId": {
+              "type": "string"
+            },
+            "requiresOAuthLink": {
+              "type": "boolean"
+            },
+            "requiresUserConfig": {
+              "type": "boolean"
+            },
+            "userConfigSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "qualifiedId",
+            "displayName",
+            "ownerPluginId",
+            "contactResolution",
+            "requiresUserConfig",
+            "requiresOAuthLink",
+            "configSchema",
+            "enabled"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getGroupSubscribers": {
+      "input": {
+        "properties": {
+          "groupId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "userIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "userIds"
+        ],
+        "type": "object"
+      }
+    },
+    "getGroups": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "createdAt": {},
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "ownerPlugin": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "description",
+            "ownerPlugin",
+            "createdAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getMySubscriptionStatus": {
+      "input": {
+        "properties": {
+          "groupIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "groupIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": {
+          "type": "boolean"
+        },
+        "propertyNames": {
+          "type": "string"
+        },
+        "type": "object"
+      }
+    },
+    "getNotifications": {
+      "input": {
+        "properties": {
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unreadOnly": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "url"
+                  ],
+                  "type": "object"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "collapseKey": {
+                  "type": "string"
+                },
+                "createdAt": {},
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "importance": {
+                  "enum": [
+                    "info",
+                    "warning",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "isRead": {
+                  "type": "boolean"
+                },
+                "subjects": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "pattern": "^[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "healthy",
+                          "unhealthy",
+                          "degraded",
+                          "unknown"
+                        ],
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "userId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "userId",
+                "title",
+                "body",
+                "importance",
+                "isRead",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "type": "object"
+      }
+    },
+    "getRetentionSchema": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": {},
+        "propertyNames": {
+          "type": "string"
+        },
+        "type": "object"
+      }
+    },
+    "getRetentionSettings": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "retentionDays",
+          "enabled"
+        ],
+        "type": "object"
+      }
+    },
+    "getSubscriptions": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "groupDescription": {
+              "type": "string"
+            },
+            "groupId": {
+              "type": "string"
+            },
+            "groupName": {
+              "type": "string"
+            },
+            "ownerPlugin": {
+              "type": "string"
+            },
+            "subscribedAt": {}
+          },
+          "required": [
+            "groupId",
+            "groupName",
+            "groupDescription",
+            "ownerPlugin",
+            "subscribedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getUnreadCount": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "type": "object"
+      }
+    },
+    "getUserDeliveryChannels": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "contactResolution": {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "enum": [
+                    "auth-email",
+                    "auth-provider",
+                    "user-config",
+                    "oauth-link"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "isConfigured": {
+              "type": "boolean"
+            },
+            "linkedAt": {},
+            "strategyId": {
+              "type": "string"
+            },
+            "userConfig": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "userConfigSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "userInstructions": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "strategyId",
+            "displayName",
+            "contactResolution",
+            "enabled",
+            "isConfigured"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listNotificationResources": {
+      "input": {
+        "properties": {
+          "targetTypeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "displayLabel": {
+              "type": "string"
+            },
+            "resourceKey": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "resourceKey",
+            "displayLabel"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listNotificationTargets": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "legacyGroupIdTemplate": {
+              "type": "string"
+            },
+            "ownerPlugin": {
+              "type": "string"
+            },
+            "parentTargetTypeId": {
+              "type": "string"
+            },
+            "resourceKind": {
+              "type": "string"
+            },
+            "targetTypeId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "targetTypeId",
+            "ownerPlugin",
+            "resourceKind"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listSubscriptionSpecs": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "display": {
+              "additionalProperties": false,
+              "properties": {
+                "iconName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "description"
+              ],
+              "type": "object"
+            },
+            "localId": {
+              "type": "string"
+            },
+            "ownerPlugin": {
+              "type": "string"
+            },
+            "specId": {
+              "type": "string"
+            },
+            "targetTypeId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "specId",
+            "ownerPlugin",
+            "localId",
+            "targetTypeId",
+            "display"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "markAsRead": {
+      "input": {
+        "properties": {
+          "notificationId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "notifyForSubscription": {
+      "input": {
+        "properties": {
+          "action": {
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "url"
+            ],
+            "type": "object"
+          },
+          "body": {
+            "type": "string"
+          },
+          "collapseKey": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "excludeUserIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "importance": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "originEnvironmentId": {
+            "type": "string"
+          },
+          "resourceKeys": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "specId": {
+            "type": "string"
+          },
+          "subjects": {
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "pattern": "^[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "healthy",
+                    "unhealthy",
+                    "degraded",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "specId",
+          "resourceKeys",
+          "title",
+          "body",
+          "subjects"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "notifiedCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "notifiedCount"
+        ],
+        "type": "object"
+      }
+    },
+    "registerNotificationTarget": {
+      "input": {
+        "properties": {
+          "legacyGroupIdTemplate": {
+            "type": "string"
+          },
+          "ownerPlugin": {
+            "type": "string"
+          },
+          "parentTargetTypeId": {
+            "type": "string"
+          },
+          "resourceKind": {
+            "type": "string"
+          },
+          "targetTypeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "ownerPlugin",
+          "resourceKind"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "registerSubscriptionSpec": {
+      "input": {
+        "properties": {
+          "display": {
+            "properties": {
+              "iconName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "description"
+            ],
+            "type": "object"
+          },
+          "localId": {
+            "type": "string"
+          },
+          "ownerPlugin": {
+            "type": "string"
+          },
+          "specId": {
+            "type": "string"
+          },
+          "targetTypeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "specId",
+          "ownerPlugin",
+          "localId",
+          "targetTypeId",
+          "display"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "removeNotificationResource": {
+      "input": {
+        "properties": {
+          "resourceKey": {
+            "type": "string"
+          },
+          "targetTypeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "resourceKey"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "removedGroups": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "removedGroups"
+        ],
+        "type": "object"
+      }
+    },
+    "resolveSubscriptionInheritance": {
+      "input": {
+        "properties": {
+          "resourceKey": {
+            "type": "string"
+          },
+          "targetTypeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "resourceKey"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "groupId": {
+              "type": "string"
+            },
+            "inheritance": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "groupId": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "groupId",
+                  "label"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "specId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "specId",
+            "groupId",
+            "inheritance"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "sendRawEmail": {
+      "input": {
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "importance": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "type": "string"
+          },
+          "unsubscribeUrl": {
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "subject",
+          "body",
+          "unsubscribeUrl"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deliveredCount": {
+            "type": "number"
+          },
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "strategyId": {
+                  "type": "string"
+                },
+                "success": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "strategyId",
+                "success"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "deliveredCount",
+          "results"
+        ],
+        "type": "object"
+      }
+    },
+    "sendTestNotification": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "sendTransactional": {
+      "input": {
+        "properties": {
+          "notification": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "url"
+                ],
+                "type": "object"
+              },
+              "body": {
+                "type": "string"
+              },
+              "importance": {
+                "enum": [
+                  "info",
+                  "warning",
+                  "critical"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "body"
+            ],
+            "type": "object"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "notification"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deliveredCount": {
+            "type": "number"
+          },
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "strategyId": {
+                  "type": "string"
+                },
+                "success": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "strategyId",
+                "success"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "deliveredCount",
+          "results"
+        ],
+        "type": "object"
+      }
+    },
+    "setNotificationResourceParents": {
+      "input": {
+        "properties": {
+          "childResourceKey": {
+            "type": "string"
+          },
+          "childTargetTypeId": {
+            "type": "string"
+          },
+          "parents": {
+            "items": {
+              "properties": {
+                "parentResourceKey": {
+                  "type": "string"
+                },
+                "parentTargetTypeId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "parentTargetTypeId",
+                "parentResourceKey"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "childTargetTypeId",
+          "childResourceKey",
+          "parents"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "setRetentionSettings": {
+      "input": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "retentionDays",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "setUserDeliveryPreference": {
+      "input": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "strategyId": {
+            "type": "string"
+          },
+          "userConfig": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "strategyId",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "subscribe": {
+      "input": {
+        "properties": {
+          "groupId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "unlinkDeliveryChannel": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "unsubscribe": {
+      "input": {
+        "properties": {
+          "groupId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "updateDeliveryStrategy": {
+      "input": {
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "layoutConfig": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "strategyId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "upsertNotificationResource": {
+      "input": {
+        "properties": {
+          "resource": {
+            "properties": {
+              "displayLabel": {
+                "type": "string"
+              },
+              "resourceKey": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "resourceKey",
+              "displayLabel"
+            ],
+            "type": "object"
+          },
+          "targetTypeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "resource"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "upsertNotificationResources": {
+      "input": {
+        "properties": {
+          "resources": {
+            "items": {
+              "properties": {
+                "displayLabel": {
+                  "type": "string"
+                },
+                "resourceKey": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "resourceKey",
+                "displayLabel"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "targetTypeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "resources"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "upserted": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "upserted"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

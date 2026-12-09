@@ -6,6 +6,7 @@ export * from "./pagination";
 export * from "./routes";
 export * from "./ia";
 export * from "./plugin-metadata";
+export * from "./api-version";
 export * from "./plugin-source";
 export * from "./client-definition";
 export * from "./access-utils";

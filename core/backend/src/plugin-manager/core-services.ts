@@ -1,7 +1,5 @@
 import { Pool } from "pg";
 import { wellKnownHandlerKey } from "./well-known";
-import { createORPCClient } from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
 import {
   coreServices,
   AuthService,
@@ -12,9 +10,11 @@ import {
   AuthenticationStrategy,
   createAdvisoryLockService,
   ResourceResolverRegistry,
+  createVersionedRpcClient,
 } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { ServiceRegistry } from "../services/service-registry";
+import { registerVersionedRouter } from "./versioned-router";
 import { rootLogger } from "../logger";
 import { db, lockPool } from "../db";
 import { jwtService } from "../services/jwt";
@@ -478,21 +478,12 @@ export function registerCoreServices({
     const fetchService = await registry.get(coreServices.fetch, metadata);
     const apiBaseUrl = process.env.INTERNAL_URL || "http://localhost:3000";
 
-    // Create RPC Link using the fetch service (already has auth)
-    const link = new RPCLink({
-      url: `${apiBaseUrl}/api`,
+    // Versioned client over the fetch service (already has auth): each
+    // `forPlugin(def)` addresses `/api/<pluginId>/v<def.version>`.
+    const rpcClient: RpcClient = createVersionedRpcClient({
+      baseUrl: apiBaseUrl,
       fetch: fetchService.fetch,
     });
-
-    const client = createORPCClient(link);
-
-    const rpcClient: RpcClient = {
-      forPlugin(def) {
-        // Type safety is provided by the RpcClient interface - InferClient<T>
-        // extracts the typed client from the ClientDefinition passed in
-        return (client as Record<string, unknown>)[def.pluginId] as never;
-      },
-    };
 
     return rpcClient;
   });
@@ -528,18 +519,10 @@ export function registerCoreServices({
         headers.set("Authorization", `Bearer ${token}`);
         return fetch(input, { ...init, headers });
       };
-      const link = new RPCLink({
-        url: `${apiBaseUrl}/api`,
+      return createVersionedRpcClient({
+        baseUrl: apiBaseUrl,
         fetch: authedFetch,
       });
-      const appClient = createORPCClient(link);
-      return {
-        forPlugin(def) {
-          return (appClient as Record<string, unknown>)[
-            def.pluginId
-          ] as never;
-        },
-      };
     };
   });
 
@@ -580,11 +563,21 @@ export function registerCoreServices({
   registry.registerFactory(coreServices.rpc, (metadata) => {
     const { pluginId } = metadata;
     return {
-      registerRouter: (router: unknown, contract: unknown): void => {
-        pluginRpcRouters.set(pluginId, router);
-        pluginContractRegistry.set(pluginId, contract);
+      registerRouter: (
+        router: unknown,
+        contract: unknown,
+        options?: { version?: number },
+      ): void => {
+        const version = registerVersionedRouter({
+          routers: pluginRpcRouters,
+          contracts: pluginContractRegistry,
+          metadata,
+          router,
+          contract,
+          version: options?.version,
+        });
         rootLogger.debug(
-          `   -> Registered oRPC router and contract for '${pluginId}' at '/api/${pluginId}'`,
+          `   -> Registered oRPC router and contract for '${pluginId}' at '/api/${pluginId}/v${version}' (alias: '/api/${pluginId}' for v1)`,
         );
       },
       registerHttpHandler: (

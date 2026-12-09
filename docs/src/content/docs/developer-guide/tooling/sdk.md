@@ -113,8 +113,12 @@ const checks = await client.healthcheck.list({ ... });
 const incidents = await client.incident.list({ ... });
 ```
 
-The client mirrors the backend's nested oRPC router at `/rest/:pluginId/*` -
-one entry per plugin id. Types come from the per-plugin contracts through
+The client mirrors the backend's REST surface - one entry per plugin id, each
+addressed at the versioned path `/rest/:pluginId/v<N>/*` of the contract
+version the SDK was built against (see
+[API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/)).
+A procedure marked `deprecated` in its contract carries JSDoc `@deprecated`
+on the client. Types come from the per-plugin contracts through
 `InferClient`, so the compiler validates every call.
 
 ### Health-check scripts

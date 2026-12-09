@@ -191,4 +191,36 @@ export interface ProcedureMetadata {
    * `anonymous` procedures are never exposed and need none.
    */
   ai?: AiProcedureExposure;
+
+  /**
+   * Marks the procedure as deprecated. Surfaced as `deprecated: true` in
+   * OpenAPI, `@deprecated` in the SDK, a badge in the API docs UI and a
+   * "deprecated" note on the AI tool (agents avoid deprecated tools). A
+   * deprecated procedure stays for at least one minor release and is removed
+   * only in the next contract version (see the api-versioning policy).
+   */
+  deprecated?: ProcedureDeprecation;
+}
+
+export interface ProcedureDeprecation {
+  /** Release the deprecation shipped in, e.g. `"1.4.0"`. */
+  since: string;
+  /** Contract version / release the procedure will be removed in, e.g. `"v2"`. */
+  removeIn?: string;
+  /** What to call instead, e.g. `"catalog.listSystems"`. */
+  use?: string;
+}
+
+/** One-line human text for a deprecation, shared by docs, SDK and AI. */
+export function describeDeprecation({
+  deprecated,
+}: {
+  deprecated: ProcedureDeprecation;
+}): string {
+  const head = deprecated.removeIn
+    ? `Deprecated since ${deprecated.since}, will be removed in ${deprecated.removeIn}`
+    : `Deprecated since ${deprecated.since}`;
+  return deprecated.use
+    ? `${head}. Use ${deprecated.use} instead.`
+    : `${head}.`;
 }

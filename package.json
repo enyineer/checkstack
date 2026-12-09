@@ -29,6 +29,8 @@
     "check:ia": "bun run scripts/check-ia-placement.ts",
     "check:dependency-direction": "bun run scripts/check-dependency-direction.ts",
     "check:ai-exposure": "bun run scripts/check-ai-exposure.ts",
+    "check:api-stability": "bun run scripts/check-api-stability.ts",
+    "generate:api-snapshots": "bun run scripts/check-api-stability.ts --write",
     "check:ai-surface": "bun run scripts/check-ai-surface.ts",
     "check:docs-ui-paths": "bun run scripts/check-docs-ui-paths.ts",
     "check:story-coverage": "bun run scripts/check-story-coverage.ts",

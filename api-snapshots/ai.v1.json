@@ -1,0 +1,1167 @@
+{
+  "pluginId": "ai",
+  "procedures": {
+    "applyTool": {
+      "input": {
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "result": {},
+          "toolCallId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "toolCallId",
+          "result"
+        ],
+        "type": "object"
+      }
+    },
+    "archiveConversation": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "archived"
+        ],
+        "type": "object"
+      }
+    },
+    "createConversation": {
+      "input": {
+        "properties": {
+          "integrationId": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "permissionMode": {
+            "enum": [
+              "approve",
+              "auto"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "id": {
+            "type": "string"
+          },
+          "integrationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "permissionMode": {
+            "enum": [
+              "approve",
+              "auto"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "title",
+          "integrationId",
+          "model",
+          "permissionMode",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      }
+    },
+    "createSkill": {
+      "input": {
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "promptTemplate": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "suggestedOutputFields": {
+            "items": {
+              "properties": {
+                "key": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "options": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": {
+                  "enum": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "enum"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "type",
+                "description"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "systemPrompt": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "targets": {
+            "items": {
+              "enum": [
+                "chat",
+                "ai_analyze"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "targets"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ownerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pluginId": {
+            "type": "string"
+          },
+          "promptTemplate": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "builtin",
+              "user"
+            ],
+            "type": "string"
+          },
+          "suggestedOutputFields": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "options": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": {
+                  "enum": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "enum"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "type",
+                "description"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "systemPrompt": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "targets": {
+            "items": {
+              "enum": [
+                "chat",
+                "ai_analyze"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "targets",
+          "source"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteConversation": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteMemory": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteSkill": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      }
+    },
+    "getConversation": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation": {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {},
+              "id": {
+                "type": "string"
+              },
+              "integrationId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "model": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "permissionMode": {
+                "enum": [
+                  "approve",
+                  "auto"
+                ],
+                "type": "string"
+              },
+              "updatedAt": {}
+            },
+            "required": [
+              "id",
+              "title",
+              "integrationId",
+              "model",
+              "permissionMode",
+              "createdAt",
+              "updatedAt"
+            ],
+            "type": "object"
+          },
+          "messages": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "content": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "conversationId": {
+                  "type": "string"
+                },
+                "createdAt": {},
+                "id": {
+                  "type": "string"
+                },
+                "role": {
+                  "enum": [
+                    "system",
+                    "user",
+                    "assistant",
+                    "tool"
+                  ],
+                  "type": "string"
+                },
+                "toolCalls": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "additionalProperties": {},
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "conversationId",
+                "role",
+                "content",
+                "toolCalls",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "conversation",
+          "messages"
+        ],
+        "type": "object"
+      }
+    },
+    "listChatIntegrations": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "integrations": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "availableModels": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "connectionId": {
+                  "type": "string"
+                },
+                "defaultModel": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "connectionId",
+                "name",
+                "defaultModel"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "integrations"
+        ],
+        "type": "object"
+      }
+    },
+    "listConversations": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "conversations": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "id": {
+                  "type": "string"
+                },
+                "integrationId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "permissionMode": {
+                  "enum": [
+                    "approve",
+                    "auto"
+                  ],
+                  "type": "string"
+                },
+                "updatedAt": {}
+              },
+              "required": [
+                "id",
+                "title",
+                "integrationId",
+                "model",
+                "permissionMode",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "conversations"
+        ],
+        "type": "object"
+      }
+    },
+    "listMemories": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "memories": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "alwaysInject": {
+                  "type": "boolean"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "recallHint": {
+                  "type": "string"
+                },
+                "savedAt": {},
+                "scope": {
+                  "enum": [
+                    "user",
+                    "system"
+                  ],
+                  "type": "string"
+                },
+                "systemId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "scope",
+                "systemId",
+                "recallHint",
+                "content",
+                "tags",
+                "alwaysInject",
+                "savedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "memories"
+        ],
+        "type": "object"
+      }
+    },
+    "listSkills": {
+      "input": {
+        "properties": {
+          "target": {
+            "enum": [
+              "chat",
+              "ai_analyze"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "skills": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "ownerId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pluginId": {
+                  "type": "string"
+                },
+                "promptTemplate": {
+                  "maxLength": 8000,
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "builtin",
+                    "user"
+                  ],
+                  "type": "string"
+                },
+                "suggestedOutputFields": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "key": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "options": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "type": {
+                        "enum": [
+                          "string",
+                          "number",
+                          "boolean",
+                          "enum"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "type",
+                      "description"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                "systemPrompt": {
+                  "maxLength": 8000,
+                  "type": "string"
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "targets": {
+                  "items": {
+                    "enum": [
+                      "chat",
+                      "ai_analyze"
+                    ],
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "updatedAt": {}
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "targets",
+                "source"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "skills"
+        ],
+        "type": "object"
+      }
+    },
+    "listTools": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "tools": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "core": {
+                  "type": "boolean"
+                },
+                "effect": {
+                  "enum": [
+                    "read",
+                    "mutate",
+                    "destructive"
+                  ],
+                  "type": "string"
+                },
+                "inputSchema": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "outputSchema": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "requiredAccessRules": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "transports": {
+                  "items": {
+                    "enum": [
+                      "chat",
+                      "mcp",
+                      "automation"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "name",
+                "description",
+                "effect",
+                "inputSchema",
+                "requiredAccessRules"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tools"
+        ],
+        "type": "object"
+      }
+    },
+    "proposeTool": {
+      "input": {
+        "properties": {
+          "input": {},
+          "toolName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "toolName",
+          "input"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "expiresAt": {},
+          "payload": {},
+          "summary": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "toolCallId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "summary",
+          "payload",
+          "toolCallId",
+          "expiresAt"
+        ],
+        "type": "object"
+      }
+    },
+    "setMemoryAlwaysInject": {
+      "input": {
+        "properties": {
+          "alwaysInject": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "alwaysInject"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "updated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "updated"
+        ],
+        "type": "object"
+      }
+    },
+    "updateConversation": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "permissionMode": {
+            "enum": [
+              "approve",
+              "auto"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "id": {
+            "type": "string"
+          },
+          "integrationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "permissionMode": {
+            "enum": [
+              "approve",
+              "auto"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "title",
+          "integrationId",
+          "model",
+          "permissionMode",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      }
+    },
+    "updateSkill": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "promptTemplate": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "suggestedOutputFields": {
+            "items": {
+              "properties": {
+                "key": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "options": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": {
+                  "enum": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "enum"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "type",
+                "description"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "systemPrompt": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "targets": {
+            "items": {
+              "enum": [
+                "chat",
+                "ai_analyze"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ownerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pluginId": {
+            "type": "string"
+          },
+          "promptTemplate": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "builtin",
+              "user"
+            ],
+            "type": "string"
+          },
+          "suggestedOutputFields": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "options": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": {
+                  "enum": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "enum"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "type",
+                "description"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "systemPrompt": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "targets": {
+            "items": {
+              "enum": [
+                "chat",
+                "ai_analyze"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "targets",
+          "source"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

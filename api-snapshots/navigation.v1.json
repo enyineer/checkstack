@@ -1,0 +1,920 @@
+{
+  "pluginId": "navigation",
+  "procedures": {
+    "clearFindabilityData": {
+      "input": null,
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deletedRows": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "deletedRows"
+        ],
+        "type": "object"
+      }
+    },
+    "getFindabilityReport": {
+      "input": {
+        "properties": {
+          "days": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deadEnds": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bounces": {
+                  "type": "number"
+                },
+                "emptyStateExits": {
+                  "type": "number"
+                },
+                "notFound": {
+                  "type": "number"
+                },
+                "pageViews": {
+                  "type": "number"
+                },
+                "pathPattern": {
+                  "type": "string"
+                },
+                "routeId": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "routeId",
+                "pathPattern",
+                "notFound",
+                "bounces",
+                "emptyStateExits",
+                "total",
+                "pageViews"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "searchDestinations": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "number"
+                },
+                "routeId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "routeId",
+                "count"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "searchesLedNowhere": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "abandoned": {
+                  "type": "number"
+                },
+                "term": {
+                  "type": "string"
+                },
+                "withoutResults": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "term",
+                "withoutResults",
+                "abandoned"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "since": {
+            "type": "string"
+          },
+          "slowestToReach": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "avgMsFromHome": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "avgMsFromStart": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "routeId": {
+                  "type": "string"
+                },
+                "samplesFromHome": {
+                  "type": "number"
+                },
+                "samplesFromStart": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "routeId",
+                "avgMsFromStart",
+                "samplesFromStart",
+                "avgMsFromHome",
+                "samplesFromHome"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "additionalProperties": false,
+            "properties": {
+              "deadEnds": {
+                "type": "number"
+              },
+              "pageViews": {
+                "type": "number"
+              },
+              "searchNavigations": {
+                "type": "number"
+              },
+              "searchesAbandoned": {
+                "type": "number"
+              },
+              "searchesWithoutResults": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "pageViews",
+              "searchNavigations",
+              "searchesAbandoned",
+              "searchesWithoutResults",
+              "deadEnds"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "enabled",
+          "since",
+          "totals",
+          "deadEnds",
+          "slowestToReach",
+          "searchDestinations",
+          "searchesLedNowhere"
+        ],
+        "type": "object"
+      }
+    },
+    "getFindabilitySettings": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "recordSearchTerms": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "maximum": 365,
+            "minimum": 7,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "recordSearchTerms",
+          "retentionDays"
+        ],
+        "type": "object"
+      }
+    },
+    "getFindabilityStatus": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "recordSearchTerms": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "recordSearchTerms"
+        ],
+        "type": "object"
+      }
+    },
+    "getPreferences": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "defaultEnvironmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "defaultEnvironmentId"
+        ],
+        "type": "object"
+      }
+    },
+    "listRecent": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "createdAt": {},
+            "key": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "star",
+                "recent"
+              ],
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "position": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "target": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "resource",
+                      "type": "string"
+                    },
+                    "resourceId": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "resourceType": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "resourceType",
+                    "resourceId"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "page",
+                      "type": "string"
+                    },
+                    "params": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "routeId": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "search": {
+                      "maxLength": 2000,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "routeId"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "visitedAt": {}
+          },
+          "required": [
+            "key",
+            "kind",
+            "target",
+            "label",
+            "position",
+            "visitedAt",
+            "createdAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listStarred": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "createdAt": {},
+            "key": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "star",
+                "recent"
+              ],
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "position": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "target": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "resource",
+                      "type": "string"
+                    },
+                    "resourceId": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "resourceType": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "resourceType",
+                    "resourceId"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "page",
+                      "type": "string"
+                    },
+                    "params": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "routeId": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "search": {
+                      "maxLength": 2000,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "routeId"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "visitedAt": {}
+          },
+          "required": [
+            "key",
+            "kind",
+            "target",
+            "label",
+            "position",
+            "visitedAt",
+            "createdAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "recordFindability": {
+      "input": {
+        "properties": {
+          "counters": {
+            "items": {
+              "properties": {
+                "bucket": {
+                  "maxLength": 48,
+                  "type": "string"
+                },
+                "count": {
+                  "maximum": 1000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "metric": {
+                  "enum": [
+                    "page_view",
+                    "search_navigate",
+                    "search_abandoned",
+                    "search_zero_results",
+                    "dead_end_not_found",
+                    "dead_end_bounce",
+                    "dead_end_empty",
+                    "reach_from_start",
+                    "reach_from_home"
+                  ],
+                  "type": "string"
+                },
+                "routeId": {
+                  "maxLength": 200,
+                  "pattern": "^[A-Za-z0-9._:-]*$",
+                  "type": "string"
+                },
+                "totalMs": {
+                  "maximum": 1800000000,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "metric",
+                "routeId",
+                "bucket",
+                "count",
+                "totalMs"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "counters"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "type": "object"
+      }
+    },
+    "recordVisit": {
+      "input": {
+        "properties": {
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "target": {
+            "oneOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "resource",
+                    "type": "string"
+                  },
+                  "resourceId": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "resourceType": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "resourceType",
+                  "resourceId"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "page",
+                    "type": "string"
+                  },
+                  "params": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "routeId": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "search": {
+                    "maxLength": 2000,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "routeId"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "target",
+          "label"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "reorderStarred": {
+      "input": {
+        "properties": {
+          "keys": {
+            "items": {
+              "maxLength": 2400,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "setFindabilitySettings": {
+      "input": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "recordSearchTerms": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "maximum": 365,
+            "minimum": 7,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "recordSearchTerms": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "maximum": 365,
+            "minimum": 7,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "recordSearchTerms",
+          "retentionDays"
+        ],
+        "type": "object"
+      }
+    },
+    "setPreferences": {
+      "input": {
+        "properties": {
+          "defaultEnvironmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "defaultEnvironmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "defaultEnvironmentId"
+        ],
+        "type": "object"
+      }
+    },
+    "star": {
+      "input": {
+        "properties": {
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "target": {
+            "oneOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "resource",
+                    "type": "string"
+                  },
+                  "resourceId": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "resourceType": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "resourceType",
+                  "resourceId"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "page",
+                    "type": "string"
+                  },
+                  "params": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "routeId": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "search": {
+                    "maxLength": 2000,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "routeId"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "target",
+          "label"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "star",
+              "recent"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "position": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "target": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "resource",
+                    "type": "string"
+                  },
+                  "resourceId": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "resourceType": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "resourceType",
+                  "resourceId"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "page",
+                    "type": "string"
+                  },
+                  "params": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "routeId": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "search": {
+                    "maxLength": 2000,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "routeId"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "visitedAt": {}
+        },
+        "required": [
+          "key",
+          "kind",
+          "target",
+          "label",
+          "position",
+          "visitedAt",
+          "createdAt"
+        ],
+        "type": "object"
+      }
+    },
+    "unstar": {
+      "input": {
+        "properties": {
+          "key": {
+            "maxLength": 2400,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    }
+  },
+  "version": 1
+}

@@ -1,0 +1,4605 @@
+{
+  "pluginId": "healthcheck",
+  "procedures": {
+    "associateSystem": {
+      "input": {
+        "properties": {
+          "body": {
+            "properties": {
+              "configurationId": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "environmentIds": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "includeLocal": {
+                "type": "boolean"
+              },
+              "notificationPolicy": {
+                "properties": {
+                  "suppressDeEscalations": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "satelliteEnvironmentIds": {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "satelliteIds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "stateThresholds": {
+                "oneOf": [
+                  {
+                    "properties": {
+                      "degraded": {
+                        "properties": {
+                          "minFailureCount": {
+                            "maximum": 9007199254740991,
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "healthy": {
+                        "properties": {
+                          "minSuccessCount": {
+                            "maximum": 9007199254740991,
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "mode": {
+                        "const": "consecutive",
+                        "type": "string"
+                      },
+                      "unhealthy": {
+                        "properties": {
+                          "minFailureCount": {
+                            "maximum": 9007199254740991,
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "healthy",
+                      "degraded",
+                      "unhealthy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "degraded": {
+                        "properties": {
+                          "minFailureCount": {
+                            "maximum": 9007199254740991,
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "mode": {
+                        "const": "window",
+                        "type": "string"
+                      },
+                      "unhealthy": {
+                        "properties": {
+                          "minFailureCount": {
+                            "maximum": 9007199254740991,
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "windowSize": {
+                        "maximum": 100,
+                        "minimum": 3,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "degraded",
+                      "unhealthy"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "configurationId"
+            ],
+            "type": "object"
+          },
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId",
+          "body"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "createAndAssign": {
+      "input": {
+        "properties": {
+          "configuration": {
+            "properties": {
+              "collectors": {
+                "items": {
+                  "properties": {
+                    "assertions": {
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "jsonPath": {
+                            "type": "string"
+                          },
+                          "operator": {
+                            "type": "string"
+                          },
+                          "value": {}
+                        },
+                        "required": [
+                          "field",
+                          "operator"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "collectorId": {
+                      "type": "string"
+                    },
+                    "config": {
+                      "additionalProperties": {},
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "collectorId",
+                    "config"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "config": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "intervalSeconds": {
+                "maximum": 2592000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "name": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "strategyId": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "strategyId",
+              "config",
+              "intervalSeconds"
+            ],
+            "type": "object"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "environmentIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "includeLocal": {
+            "type": "boolean"
+          },
+          "notificationPolicy": {
+            "properties": {
+              "suppressDeEscalations": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "satelliteEnvironmentIds": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "satelliteIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stateThresholds": {
+            "oneOf": [
+              {
+                "properties": {
+                  "degraded": {
+                    "properties": {
+                      "minFailureCount": {
+                        "maximum": 9007199254740991,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "healthy": {
+                    "properties": {
+                      "minSuccessCount": {
+                        "maximum": 9007199254740991,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "mode": {
+                    "const": "consecutive",
+                    "type": "string"
+                  },
+                  "unhealthy": {
+                    "properties": {
+                      "minFailureCount": {
+                        "maximum": 9007199254740991,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "healthy",
+                  "degraded",
+                  "unhealthy"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "degraded": {
+                    "properties": {
+                      "minFailureCount": {
+                        "maximum": 9007199254740991,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "mode": {
+                    "const": "window",
+                    "type": "string"
+                  },
+                  "unhealthy": {
+                    "properties": {
+                      "minFailureCount": {
+                        "maximum": 9007199254740991,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "windowSize": {
+                    "maximum": 100,
+                    "minimum": 3,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "degraded",
+                  "unhealthy"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "configuration",
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "collectors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "assertions": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "jsonPath": {
+                        "type": "string"
+                      },
+                      "operator": {
+                        "type": "string"
+                      },
+                      "value": {}
+                    },
+                    "required": [
+                      "field",
+                      "operator"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "collectorId": {
+                  "type": "string"
+                },
+                "config": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "collectorId",
+                "config"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "configuredSecrets": {
+            "additionalProperties": false,
+            "properties": {
+              "collectors": {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "strategy": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "strategy",
+              "collectors"
+            ],
+            "type": "object"
+          },
+          "createdAt": {},
+          "id": {
+            "type": "string"
+          },
+          "intervalSeconds": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "strategyId": {
+            "type": "string"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "name",
+          "strategyId",
+          "config",
+          "intervalSeconds",
+          "paused",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      }
+    },
+    "createConfiguration": {
+      "input": {
+        "properties": {
+          "collectors": {
+            "items": {
+              "properties": {
+                "assertions": {
+                  "items": {
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "jsonPath": {
+                        "type": "string"
+                      },
+                      "operator": {
+                        "type": "string"
+                      },
+                      "value": {}
+                    },
+                    "required": [
+                      "field",
+                      "operator"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "collectorId": {
+                  "type": "string"
+                },
+                "config": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "collectorId",
+                "config"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "intervalSeconds": {
+            "maximum": 2592000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "strategyId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "strategyId",
+          "config",
+          "intervalSeconds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "collectors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "assertions": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "jsonPath": {
+                        "type": "string"
+                      },
+                      "operator": {
+                        "type": "string"
+                      },
+                      "value": {}
+                    },
+                    "required": [
+                      "field",
+                      "operator"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "collectorId": {
+                  "type": "string"
+                },
+                "config": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "collectorId",
+                "config"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "configuredSecrets": {
+            "additionalProperties": false,
+            "properties": {
+              "collectors": {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "strategy": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "strategy",
+              "collectors"
+            ],
+            "type": "object"
+          },
+          "createdAt": {},
+          "id": {
+            "type": "string"
+          },
+          "intervalSeconds": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "strategyId": {
+            "type": "string"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "name",
+          "strategyId",
+          "config",
+          "intervalSeconds",
+          "paused",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteConfiguration": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "disassociateSystem": {
+      "input": {
+        "properties": {
+          "configId": {
+            "type": "string"
+          },
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId",
+          "configId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "getAggregatedHistory": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "type": "string"
+          },
+          "endDate": {},
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startDate": {},
+          "systemId": {
+            "type": "string"
+          },
+          "targetPoints": {
+            "maximum": 2000,
+            "minimum": 10,
+            "type": "number"
+          }
+        },
+        "required": [
+          "systemId",
+          "configurationId",
+          "startDate",
+          "endDate"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "bucketIntervalSeconds": {
+            "type": "number"
+          },
+          "buckets": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "avgLatencyMs": {
+                  "type": "number"
+                },
+                "bucketEnd": {},
+                "bucketIntervalSeconds": {
+                  "type": "number"
+                },
+                "bucketSize": {
+                  "enum": [
+                    "hourly",
+                    "daily"
+                  ],
+                  "type": "string"
+                },
+                "bucketStart": {},
+                "degradedCount": {
+                  "type": "number"
+                },
+                "healthyCount": {
+                  "type": "number"
+                },
+                "maxLatencyMs": {
+                  "type": "number"
+                },
+                "minLatencyMs": {
+                  "type": "number"
+                },
+                "p95LatencyMs": {
+                  "type": "number"
+                },
+                "runCount": {
+                  "type": "number"
+                },
+                "successRate": {
+                  "type": "number"
+                },
+                "unhealthyCount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "bucketStart",
+                "bucketEnd",
+                "bucketIntervalSeconds",
+                "runCount",
+                "healthyCount",
+                "degradedCount",
+                "unhealthyCount",
+                "successRate"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "buckets",
+          "bucketIntervalSeconds"
+        ],
+        "type": "object"
+      }
+    },
+    "getBulkAssignedHealthCheckCounts": {
+      "input": {
+        "properties": {
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "counts"
+        ],
+        "type": "object"
+      }
+    },
+    "getBulkHealthState": {
+      "input": {
+        "properties": {
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "transitionWindowMinutes": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "systemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "states": {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "avgLatencyMs": {
+                  "type": "number"
+                },
+                "evaluatedAt": {},
+                "inMaintenance": {
+                  "type": "boolean"
+                },
+                "inStatusForMs": {
+                  "type": "number"
+                },
+                "inStatusSince": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lastRunAt": {},
+                "latencyMs": {
+                  "type": "number"
+                },
+                "p95LatencyMs": {
+                  "type": "number"
+                },
+                "status": {
+                  "enum": [
+                    "healthy",
+                    "unhealthy",
+                    "degraded",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                "successRate": {
+                  "type": "number"
+                },
+                "transitionWindowMinutes": {
+                  "type": "number"
+                },
+                "transitionsInWindow": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "status",
+                "inStatusSince",
+                "inStatusForMs",
+                "inMaintenance",
+                "transitionsInWindow",
+                "transitionWindowMinutes",
+                "evaluatedAt"
+              ],
+              "type": "object"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "states"
+        ],
+        "type": "object"
+      }
+    },
+    "getBulkRunStats": {
+      "input": {
+        "properties": {
+          "endDate": {},
+          "environmentIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxBuckets": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "number"
+          },
+          "startDate": {},
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds",
+          "startDate",
+          "endDate"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "stats": {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "bucketIntervalSeconds": {
+                  "type": "number"
+                },
+                "buckets": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "avgLatencyMs": {
+                        "type": "number"
+                      },
+                      "degraded": {
+                        "type": "number"
+                      },
+                      "end": {
+                        "type": "string"
+                      },
+                      "healthy": {
+                        "type": "number"
+                      },
+                      "p95LatencyMs": {
+                        "type": "number"
+                      },
+                      "runCount": {
+                        "type": "number"
+                      },
+                      "start": {
+                        "type": "string"
+                      },
+                      "unhealthy": {
+                        "type": "number"
+                      },
+                      "uptimePct": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end",
+                      "runCount",
+                      "healthy",
+                      "degraded",
+                      "unhealthy",
+                      "uptimePct"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "total": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "avgLatencyMs": {
+                      "type": "number"
+                    },
+                    "degraded": {
+                      "type": "number"
+                    },
+                    "healthy": {
+                      "type": "number"
+                    },
+                    "maxLatencyMs": {
+                      "type": "number"
+                    },
+                    "minLatencyMs": {
+                      "type": "number"
+                    },
+                    "p95LatencyMs": {
+                      "type": "number"
+                    },
+                    "runCount": {
+                      "type": "number"
+                    },
+                    "unhealthy": {
+                      "type": "number"
+                    },
+                    "uptimePct": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "runCount",
+                    "healthy",
+                    "degraded",
+                    "unhealthy",
+                    "uptimePct"
+                  ],
+                  "type": "object"
+                },
+                "window": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "end": {
+                      "type": "string"
+                    },
+                    "start": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "start",
+                    "end"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "window",
+                "bucketIntervalSeconds",
+                "total",
+                "buckets"
+              ],
+              "type": "object"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "stats"
+        ],
+        "type": "object"
+      }
+    },
+    "getBulkSystemHealthMatrix": {
+      "input": {
+        "properties": {
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "statuses": {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "checkStatuses": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "configurationId": {
+                        "type": "string"
+                      },
+                      "configurationName": {
+                        "type": "string"
+                      },
+                      "failingSliceCount": {
+                        "type": "number"
+                      },
+                      "lastRunAt": {},
+                      "runsConsidered": {
+                        "type": "number"
+                      },
+                      "sliceCount": {
+                        "type": "number"
+                      },
+                      "slices": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "environmentId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lastRunAt": {},
+                            "runsConsidered": {
+                              "type": "number"
+                            },
+                            "sourceId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "sourceLabel": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "enum": [
+                                "healthy",
+                                "unhealthy",
+                                "degraded",
+                                "unknown"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "environmentId",
+                            "sourceId",
+                            "status",
+                            "runsConsidered"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "status": {
+                        "enum": [
+                          "healthy",
+                          "unhealthy",
+                          "degraded",
+                          "unknown"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "configurationId",
+                      "configurationName",
+                      "status",
+                      "runsConsidered",
+                      "sliceCount",
+                      "failingSliceCount",
+                      "slices"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "environments": {
+                  "additionalProperties": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "checkStatuses": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "configurationId": {
+                              "type": "string"
+                            },
+                            "configurationName": {
+                              "type": "string"
+                            },
+                            "failingSliceCount": {
+                              "type": "number"
+                            },
+                            "lastRunAt": {},
+                            "runsConsidered": {
+                              "type": "number"
+                            },
+                            "sliceCount": {
+                              "type": "number"
+                            },
+                            "slices": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "environmentId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "lastRunAt": {},
+                                  "runsConsidered": {
+                                    "type": "number"
+                                  },
+                                  "sourceId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "sourceLabel": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "enum": [
+                                      "healthy",
+                                      "unhealthy",
+                                      "degraded",
+                                      "unknown"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "environmentId",
+                                  "sourceId",
+                                  "status",
+                                  "runsConsidered"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "status": {
+                              "enum": [
+                                "healthy",
+                                "unhealthy",
+                                "degraded",
+                                "unknown"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "configurationId",
+                            "configurationName",
+                            "status",
+                            "runsConsidered",
+                            "sliceCount",
+                            "failingSliceCount",
+                            "slices"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "status": {
+                        "enum": [
+                          "healthy",
+                          "unhealthy",
+                          "degraded",
+                          "unknown"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "checkStatuses"
+                    ],
+                    "type": "object"
+                  },
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "status": {
+                  "enum": [
+                    "healthy",
+                    "unhealthy",
+                    "degraded",
+                    "unknown"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "status",
+                "checkStatuses",
+                "environments"
+              ],
+              "type": "object"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "statuses"
+        ],
+        "type": "object"
+      }
+    },
+    "getBulkSystemHealthStatus": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "type": "string"
+          },
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "statuses": {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "checkStatuses": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "configurationId": {
+                        "type": "string"
+                      },
+                      "configurationName": {
+                        "type": "string"
+                      },
+                      "failingSliceCount": {
+                        "type": "number"
+                      },
+                      "lastRunAt": {},
+                      "runsConsidered": {
+                        "type": "number"
+                      },
+                      "sliceCount": {
+                        "type": "number"
+                      },
+                      "slices": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "environmentId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lastRunAt": {},
+                            "runsConsidered": {
+                              "type": "number"
+                            },
+                            "sourceId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "sourceLabel": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "enum": [
+                                "healthy",
+                                "unhealthy",
+                                "degraded",
+                                "unknown"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "environmentId",
+                            "sourceId",
+                            "status",
+                            "runsConsidered"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "status": {
+                        "enum": [
+                          "healthy",
+                          "unhealthy",
+                          "degraded",
+                          "unknown"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "configurationId",
+                      "configurationName",
+                      "status",
+                      "runsConsidered",
+                      "sliceCount",
+                      "failingSliceCount",
+                      "slices"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "evaluatedAt": {},
+                "override": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "sourceId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "healthy",
+                            "unhealthy",
+                            "degraded"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "source",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "healthy",
+                    "unhealthy",
+                    "degraded",
+                    "unknown"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "status",
+                "evaluatedAt",
+                "checkStatuses"
+              ],
+              "type": "object"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "statuses"
+        ],
+        "type": "object"
+      }
+    },
+    "getBulkSystemHeartbeat": {
+      "input": {
+        "properties": {
+          "buckets": {
+            "maximum": 96,
+            "minimum": 12,
+            "type": "integer"
+          },
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {},
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "to": {}
+        },
+        "required": [
+          "systemIds",
+          "from",
+          "to",
+          "buckets"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "heartbeats": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "start": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "healthy",
+                      "degraded",
+                      "unhealthy",
+                      "no_data"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "start",
+                  "status"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "heartbeats"
+        ],
+        "type": "object"
+      }
+    },
+    "getCollectors": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "aggregatedResultSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "allowMultiple": {
+              "type": "boolean"
+            },
+            "configSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "resultSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "id",
+            "displayName",
+            "configSchema",
+            "resultSchema",
+            "allowMultiple"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getConfiguration": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "collectors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "assertions": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "jsonPath": {
+                        "type": "string"
+                      },
+                      "operator": {
+                        "type": "string"
+                      },
+                      "value": {}
+                    },
+                    "required": [
+                      "field",
+                      "operator"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "collectorId": {
+                  "type": "string"
+                },
+                "config": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "collectorId",
+                "config"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "configuredSecrets": {
+            "additionalProperties": false,
+            "properties": {
+              "collectors": {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "strategy": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "strategy",
+              "collectors"
+            ],
+            "type": "object"
+          },
+          "createdAt": {},
+          "id": {
+            "type": "string"
+          },
+          "intervalSeconds": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "strategyId": {
+            "type": "string"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "name",
+          "strategyId",
+          "config",
+          "intervalSeconds",
+          "paused",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      }
+    },
+    "getConfigurationAssignments": {
+      "input": {
+        "properties": {
+          "configId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "configId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "environmentIds": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "includeLocal": {
+              "type": "boolean"
+            },
+            "notificationPolicy": {
+              "additionalProperties": false,
+              "properties": {
+                "suppressDeEscalations": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "suppressDeEscalations"
+              ],
+              "type": "object"
+            },
+            "satelliteEnvironmentIds": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "satelliteIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "stateThresholds": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "degraded": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minFailureCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minFailureCount"
+                      ],
+                      "type": "object"
+                    },
+                    "healthy": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minSuccessCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minSuccessCount"
+                      ],
+                      "type": "object"
+                    },
+                    "mode": {
+                      "const": "consecutive",
+                      "type": "string"
+                    },
+                    "unhealthy": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minFailureCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minFailureCount"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "healthy",
+                    "degraded",
+                    "unhealthy"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "degraded": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minFailureCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minFailureCount"
+                      ],
+                      "type": "object"
+                    },
+                    "mode": {
+                      "const": "window",
+                      "type": "string"
+                    },
+                    "unhealthy": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minFailureCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minFailureCount"
+                      ],
+                      "type": "object"
+                    },
+                    "windowSize": {
+                      "maximum": 100,
+                      "minimum": 3,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "windowSize",
+                    "degraded",
+                    "unhealthy"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "systemId": {
+              "type": "string"
+            },
+            "systemName": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "systemId",
+            "systemName",
+            "enabled",
+            "includeLocal"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getConfigurations": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "configurations": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "collectors": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "assertions": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "field": {
+                              "type": "string"
+                            },
+                            "jsonPath": {
+                              "type": "string"
+                            },
+                            "operator": {
+                              "type": "string"
+                            },
+                            "value": {}
+                          },
+                          "required": [
+                            "field",
+                            "operator"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "collectorId": {
+                        "type": "string"
+                      },
+                      "config": {
+                        "additionalProperties": {},
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "collectorId",
+                      "config"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "config": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "configuredSecrets": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "collectors": {
+                      "additionalProperties": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "strategy": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "strategy",
+                    "collectors"
+                  ],
+                  "type": "object"
+                },
+                "createdAt": {},
+                "id": {
+                  "type": "string"
+                },
+                "intervalSeconds": {
+                  "type": "number"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "paused": {
+                  "type": "boolean"
+                },
+                "strategyId": {
+                  "type": "string"
+                },
+                "updatedAt": {}
+              },
+              "required": [
+                "id",
+                "name",
+                "strategyId",
+                "config",
+                "intervalSeconds",
+                "paused",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "configurations"
+        ],
+        "type": "object"
+      }
+    },
+    "getDetailedAggregatedHistory": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "type": "string"
+          },
+          "endDate": {},
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFilter": {
+            "type": "string"
+          },
+          "startDate": {},
+          "systemId": {
+            "type": "string"
+          },
+          "targetPoints": {
+            "maximum": 2000,
+            "minimum": 10,
+            "type": "number"
+          }
+        },
+        "required": [
+          "systemId",
+          "configurationId",
+          "startDate",
+          "endDate"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "bucketIntervalSeconds": {
+            "type": "number"
+          },
+          "buckets": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "aggregatedResult": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "avgLatencyMs": {
+                  "type": "number"
+                },
+                "bucketEnd": {},
+                "bucketIntervalSeconds": {
+                  "type": "number"
+                },
+                "bucketSize": {
+                  "enum": [
+                    "hourly",
+                    "daily"
+                  ],
+                  "type": "string"
+                },
+                "bucketStart": {},
+                "degradedCount": {
+                  "type": "number"
+                },
+                "healthyCount": {
+                  "type": "number"
+                },
+                "maxLatencyMs": {
+                  "type": "number"
+                },
+                "minLatencyMs": {
+                  "type": "number"
+                },
+                "p95LatencyMs": {
+                  "type": "number"
+                },
+                "runCount": {
+                  "type": "number"
+                },
+                "successRate": {
+                  "type": "number"
+                },
+                "unhealthyCount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "bucketStart",
+                "bucketEnd",
+                "bucketIntervalSeconds",
+                "runCount",
+                "healthyCount",
+                "degradedCount",
+                "unhealthyCount",
+                "successRate"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "buckets",
+          "bucketIntervalSeconds"
+        ],
+        "type": "object"
+      }
+    },
+    "getDetailedHistory": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "type": "string"
+          },
+          "endDate": {},
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "type": "number"
+          },
+          "offset": {
+            "type": "number"
+          },
+          "sortOrder": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          },
+          "sourceFilter": {
+            "type": "string"
+          },
+          "startDate": {},
+          "statusFilter": {
+            "items": {
+              "enum": [
+                "healthy",
+                "unhealthy",
+                "degraded"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sortOrder"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "runs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "configurationId": {
+                  "type": "string"
+                },
+                "environmentId": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "latencyMs": {
+                  "type": "number"
+                },
+                "result": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "sourceId": {
+                  "type": "string"
+                },
+                "sourceLabel": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "healthy",
+                    "unhealthy",
+                    "degraded"
+                  ],
+                  "type": "string"
+                },
+                "systemId": {
+                  "type": "string"
+                },
+                "timestamp": {}
+              },
+              "required": [
+                "id",
+                "configurationId",
+                "systemId",
+                "status",
+                "result",
+                "timestamp"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "runs",
+          "total"
+        ],
+        "type": "object"
+      }
+    },
+    "getHealthState": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "type": "string"
+          },
+          "systemId": {
+            "type": "string"
+          },
+          "transitionWindowMinutes": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "avgLatencyMs": {
+            "type": "number"
+          },
+          "evaluatedAt": {},
+          "inMaintenance": {
+            "type": "boolean"
+          },
+          "inStatusForMs": {
+            "type": "number"
+          },
+          "inStatusSince": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastRunAt": {},
+          "latencyMs": {
+            "type": "number"
+          },
+          "p95LatencyMs": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "healthy",
+              "unhealthy",
+              "degraded",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "successRate": {
+            "type": "number"
+          },
+          "transitionWindowMinutes": {
+            "type": "number"
+          },
+          "transitionsInWindow": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "status",
+          "inStatusSince",
+          "inStatusForMs",
+          "inMaintenance",
+          "transitionsInWindow",
+          "transitionWindowMinutes",
+          "evaluatedAt"
+        ],
+        "type": "object"
+      }
+    },
+    "getHistory": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "type": "string"
+          },
+          "endDate": {},
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "type": "number"
+          },
+          "offset": {
+            "type": "number"
+          },
+          "sortOrder": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          },
+          "sourceFilter": {
+            "type": "string"
+          },
+          "startDate": {},
+          "statusFilter": {
+            "items": {
+              "enum": [
+                "healthy",
+                "unhealthy",
+                "degraded"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sortOrder"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "runs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "configurationId": {
+                  "type": "string"
+                },
+                "environmentId": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "latencyMs": {
+                  "type": "number"
+                },
+                "sourceId": {
+                  "type": "string"
+                },
+                "sourceLabel": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "healthy",
+                    "unhealthy",
+                    "degraded"
+                  ],
+                  "type": "string"
+                },
+                "systemId": {
+                  "type": "string"
+                },
+                "timestamp": {}
+              },
+              "required": [
+                "id",
+                "configurationId",
+                "systemId",
+                "status",
+                "timestamp"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "runs",
+          "total"
+        ],
+        "type": "object"
+      }
+    },
+    "getPlatformNotificationDefaults": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "suppressDeEscalations": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "suppressDeEscalations"
+        ],
+        "type": "object"
+      }
+    },
+    "getRetentionConfig": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "type": "string"
+          },
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId",
+          "configurationId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "retentionConfig": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "dailyRetentionDays": {
+                    "maximum": 1095,
+                    "minimum": 30,
+                    "type": "integer"
+                  },
+                  "hourlyRetentionDays": {
+                    "maximum": 90,
+                    "minimum": 7,
+                    "type": "integer"
+                  },
+                  "rawRetentionDays": {
+                    "maximum": 30,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "rawRetentionDays",
+                  "hourlyRetentionDays",
+                  "dailyRetentionDays"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "retentionConfig"
+        ],
+        "type": "object"
+      }
+    },
+    "getRunById": {
+      "input": {
+        "properties": {
+          "runId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "configurationId": {
+            "type": "string"
+          },
+          "environmentId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "latencyMs": {
+            "type": "number"
+          },
+          "result": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "sourceLabel": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "healthy",
+              "unhealthy",
+              "degraded"
+            ],
+            "type": "string"
+          },
+          "systemId": {
+            "type": "string"
+          },
+          "timestamp": {}
+        },
+        "required": [
+          "id",
+          "configurationId",
+          "systemId",
+          "status",
+          "result",
+          "timestamp"
+        ],
+        "type": "object"
+      }
+    },
+    "getRunStats": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "type": "string"
+          },
+          "endDate": {},
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environmentIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxBuckets": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "number"
+          },
+          "sourceFilter": {
+            "type": "string"
+          },
+          "startDate": {},
+          "statusFilter": {
+            "items": {
+              "enum": [
+                "healthy",
+                "unhealthy",
+                "degraded"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startDate",
+          "endDate"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "bucketIntervalSeconds": {
+            "type": "number"
+          },
+          "buckets": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "avgLatencyMs": {
+                  "type": "number"
+                },
+                "degraded": {
+                  "type": "number"
+                },
+                "end": {
+                  "type": "string"
+                },
+                "healthy": {
+                  "type": "number"
+                },
+                "p95LatencyMs": {
+                  "type": "number"
+                },
+                "runCount": {
+                  "type": "number"
+                },
+                "start": {
+                  "type": "string"
+                },
+                "unhealthy": {
+                  "type": "number"
+                },
+                "uptimePct": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "start",
+                "end",
+                "runCount",
+                "healthy",
+                "degraded",
+                "unhealthy",
+                "uptimePct"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "additionalProperties": false,
+            "properties": {
+              "avgLatencyMs": {
+                "type": "number"
+              },
+              "degraded": {
+                "type": "number"
+              },
+              "healthy": {
+                "type": "number"
+              },
+              "maxLatencyMs": {
+                "type": "number"
+              },
+              "minLatencyMs": {
+                "type": "number"
+              },
+              "p95LatencyMs": {
+                "type": "number"
+              },
+              "runCount": {
+                "type": "number"
+              },
+              "unhealthy": {
+                "type": "number"
+              },
+              "uptimePct": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "runCount",
+              "healthy",
+              "degraded",
+              "unhealthy",
+              "uptimePct"
+            ],
+            "type": "object"
+          },
+          "window": {
+            "additionalProperties": false,
+            "properties": {
+              "end": {
+                "type": "string"
+              },
+              "start": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "window",
+          "bucketIntervalSeconds",
+          "total",
+          "buckets"
+        ],
+        "type": "object"
+      }
+    },
+    "getRunsForAnalysis": {
+      "input": {
+        "properties": {
+          "limitPerAssignment": {
+            "type": "number"
+          },
+          "startDate": {}
+        },
+        "required": [
+          "startDate"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "configurationId": {
+              "type": "string"
+            },
+            "runs": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "environmentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "result": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {},
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "environmentId"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "systemId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "systemId",
+            "configurationId",
+            "runs"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getStrategies": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "aggregatedResultSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "category": {
+              "enum": [
+                "networking",
+                "database",
+                "infrastructure",
+                "containerization",
+                "storage",
+                "application",
+                "messaging",
+                "email",
+                "cloud",
+                "integration",
+                "ai",
+                "security",
+                "iot",
+                "gaming",
+                "observability",
+                "other"
+              ],
+              "type": "string"
+            },
+            "configSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "resultSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "setupInstructions": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "displayName",
+            "category",
+            "configSchema"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getSystemAssociations": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "configurationId": {
+              "type": "string"
+            },
+            "configurationName": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "environmentIds": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "includeLocal": {
+              "type": "boolean"
+            },
+            "notificationPolicy": {
+              "additionalProperties": false,
+              "properties": {
+                "suppressDeEscalations": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "suppressDeEscalations"
+              ],
+              "type": "object"
+            },
+            "satelliteEnvironmentIds": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "satelliteIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "stateThresholds": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "degraded": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minFailureCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minFailureCount"
+                      ],
+                      "type": "object"
+                    },
+                    "healthy": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minSuccessCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minSuccessCount"
+                      ],
+                      "type": "object"
+                    },
+                    "mode": {
+                      "const": "consecutive",
+                      "type": "string"
+                    },
+                    "unhealthy": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minFailureCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minFailureCount"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "healthy",
+                    "degraded",
+                    "unhealthy"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "degraded": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minFailureCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minFailureCount"
+                      ],
+                      "type": "object"
+                    },
+                    "mode": {
+                      "const": "window",
+                      "type": "string"
+                    },
+                    "unhealthy": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minFailureCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minFailureCount"
+                      ],
+                      "type": "object"
+                    },
+                    "windowSize": {
+                      "maximum": 100,
+                      "minimum": 3,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "windowSize",
+                    "degraded",
+                    "unhealthy"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          },
+          "required": [
+            "configurationId",
+            "configurationName",
+            "enabled",
+            "includeLocal"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getSystemCheckHeartbeats": {
+      "input": {
+        "properties": {
+          "buckets": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "endDate": {},
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startDate": {},
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId",
+          "startDate",
+          "endDate"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "bucketIntervalSeconds": {
+                  "type": "number"
+                },
+                "buckets": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "avgLatencyMs": {
+                        "type": "number"
+                      },
+                      "degraded": {
+                        "type": "number"
+                      },
+                      "end": {
+                        "type": "string"
+                      },
+                      "healthy": {
+                        "type": "number"
+                      },
+                      "p95LatencyMs": {
+                        "type": "number"
+                      },
+                      "runCount": {
+                        "type": "number"
+                      },
+                      "start": {
+                        "type": "string"
+                      },
+                      "unhealthy": {
+                        "type": "number"
+                      },
+                      "uptimePct": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end",
+                      "runCount",
+                      "healthy",
+                      "degraded",
+                      "unhealthy",
+                      "uptimePct"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "total": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "avgLatencyMs": {
+                      "type": "number"
+                    },
+                    "degraded": {
+                      "type": "number"
+                    },
+                    "healthy": {
+                      "type": "number"
+                    },
+                    "maxLatencyMs": {
+                      "type": "number"
+                    },
+                    "minLatencyMs": {
+                      "type": "number"
+                    },
+                    "p95LatencyMs": {
+                      "type": "number"
+                    },
+                    "runCount": {
+                      "type": "number"
+                    },
+                    "unhealthy": {
+                      "type": "number"
+                    },
+                    "uptimePct": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "runCount",
+                    "healthy",
+                    "degraded",
+                    "unhealthy",
+                    "uptimePct"
+                  ],
+                  "type": "object"
+                },
+                "window": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "end": {
+                      "type": "string"
+                    },
+                    "start": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "start",
+                    "end"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "window",
+                "bucketIntervalSeconds",
+                "total",
+                "buckets"
+              ],
+              "type": "object"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "checks"
+        ],
+        "type": "object"
+      }
+    },
+    "getSystemConfigurations": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "collectors": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "assertions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "field": {
+                          "type": "string"
+                        },
+                        "jsonPath": {
+                          "type": "string"
+                        },
+                        "operator": {
+                          "type": "string"
+                        },
+                        "value": {}
+                      },
+                      "required": [
+                        "field",
+                        "operator"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "collectorId": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "additionalProperties": {},
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "collectorId",
+                  "config"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "config": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "configuredSecrets": {
+              "additionalProperties": false,
+              "properties": {
+                "collectors": {
+                  "additionalProperties": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "strategy": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "strategy",
+                "collectors"
+              ],
+              "type": "object"
+            },
+            "createdAt": {},
+            "id": {
+              "type": "string"
+            },
+            "intervalSeconds": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "paused": {
+              "type": "boolean"
+            },
+            "strategyId": {
+              "type": "string"
+            },
+            "updatedAt": {}
+          },
+          "required": [
+            "id",
+            "name",
+            "strategyId",
+            "config",
+            "intervalSeconds",
+            "paused",
+            "createdAt",
+            "updatedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getSystemHealthOverview": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "configurationId": {
+                  "type": "string"
+                },
+                "configurationName": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "environmentIds": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "intervalSeconds": {
+                  "type": "number"
+                },
+                "lastSuccessfulRunAt": {},
+                "paused": {
+                  "type": "boolean"
+                },
+                "perEnvironment": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "environmentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "lastSuccessfulRunAt": {},
+                      "recentRuns": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "enum": [
+                                "healthy",
+                                "unhealthy",
+                                "degraded"
+                              ],
+                              "type": "string"
+                            },
+                            "timestamp": {}
+                          },
+                          "required": [
+                            "id",
+                            "status",
+                            "timestamp"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "sourceId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "sourceLabel": {
+                        "type": "string"
+                      },
+                      "sourceOrphaned": {
+                        "type": "boolean"
+                      },
+                      "status": {
+                        "enum": [
+                          "healthy",
+                          "unhealthy",
+                          "degraded"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "environmentId",
+                      "sourceId",
+                      "status",
+                      "recentRuns"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "recentRuns": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "environmentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "healthy",
+                          "unhealthy",
+                          "degraded"
+                        ],
+                        "type": "string"
+                      },
+                      "timestamp": {}
+                    },
+                    "required": [
+                      "id",
+                      "status",
+                      "timestamp",
+                      "environmentId"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "stateThresholds": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "degraded": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "minFailureCount": {
+                              "maximum": 9007199254740991,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "minFailureCount"
+                          ],
+                          "type": "object"
+                        },
+                        "healthy": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "minSuccessCount": {
+                              "maximum": 9007199254740991,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "minSuccessCount"
+                          ],
+                          "type": "object"
+                        },
+                        "mode": {
+                          "const": "consecutive",
+                          "type": "string"
+                        },
+                        "unhealthy": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "minFailureCount": {
+                              "maximum": 9007199254740991,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "minFailureCount"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "healthy",
+                        "degraded",
+                        "unhealthy"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "degraded": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "minFailureCount": {
+                              "maximum": 9007199254740991,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "minFailureCount"
+                          ],
+                          "type": "object"
+                        },
+                        "mode": {
+                          "const": "window",
+                          "type": "string"
+                        },
+                        "unhealthy": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "minFailureCount": {
+                              "maximum": 9007199254740991,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "minFailureCount"
+                          ],
+                          "type": "object"
+                        },
+                        "windowSize": {
+                          "maximum": 100,
+                          "minimum": 3,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "windowSize",
+                        "degraded",
+                        "unhealthy"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "healthy",
+                    "unhealthy",
+                    "degraded"
+                  ],
+                  "type": "string"
+                },
+                "strategyId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "configurationId",
+                "configurationName",
+                "strategyId",
+                "intervalSeconds",
+                "enabled",
+                "paused",
+                "status",
+                "environmentIds",
+                "recentRuns",
+                "perEnvironment"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId",
+          "checks"
+        ],
+        "type": "object"
+      }
+    },
+    "getSystemHealthStatus": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "checkStatuses": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "configurationId": {
+                  "type": "string"
+                },
+                "configurationName": {
+                  "type": "string"
+                },
+                "failingSliceCount": {
+                  "type": "number"
+                },
+                "lastRunAt": {},
+                "runsConsidered": {
+                  "type": "number"
+                },
+                "sliceCount": {
+                  "type": "number"
+                },
+                "slices": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "environmentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "lastRunAt": {},
+                      "runsConsidered": {
+                        "type": "number"
+                      },
+                      "sourceId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "sourceLabel": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "healthy",
+                          "unhealthy",
+                          "degraded",
+                          "unknown"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "environmentId",
+                      "sourceId",
+                      "status",
+                      "runsConsidered"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "status": {
+                  "enum": [
+                    "healthy",
+                    "unhealthy",
+                    "degraded",
+                    "unknown"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "configurationId",
+                "configurationName",
+                "status",
+                "runsConsidered",
+                "sliceCount",
+                "failingSliceCount",
+                "slices"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "evaluatedAt": {},
+          "override": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "sourceId": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "healthy",
+                      "unhealthy",
+                      "degraded"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "source",
+                  "reason"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "healthy",
+              "unhealthy",
+              "degraded",
+              "unknown"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "evaluatedAt",
+          "checkStatuses"
+        ],
+        "type": "object"
+      }
+    },
+    "pauseConfiguration": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "resolveEnqueueEnvironments": {
+      "input": {
+        "properties": {
+          "configId": {
+            "type": "string"
+          },
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "configId",
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "environmentIds": {
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "environmentIds"
+        ],
+        "type": "object"
+      }
+    },
+    "resumeConfiguration": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "setPlatformNotificationDefaults": {
+      "input": {
+        "properties": {
+          "suppressDeEscalations": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "testCollectorScript": {
+      "input": {
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "typescript",
+              "shell"
+            ],
+            "type": "string"
+          },
+          "runContext": {
+            "properties": {
+              "check": {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "intervalSeconds": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "intervalSeconds"
+                ],
+                "type": "object"
+              },
+              "system": {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "script": {
+            "type": "string"
+          },
+          "secretEnv": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "secretOverrides": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "timeoutMs": {
+            "maximum": 300000,
+            "minimum": 100,
+            "type": "integer"
+          },
+          "workingDirectory": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "script"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "durationMs": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "exitCode": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "result": {},
+          "stderr": {
+            "type": "string"
+          },
+          "stdout": {
+            "type": "string"
+          },
+          "timedOut": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stdout",
+          "stderr",
+          "durationMs",
+          "timedOut"
+        ],
+        "type": "object"
+      }
+    },
+    "updateConfiguration": {
+      "input": {
+        "properties": {
+          "body": {
+            "properties": {
+              "collectors": {
+                "items": {
+                  "properties": {
+                    "assertions": {
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "jsonPath": {
+                            "type": "string"
+                          },
+                          "operator": {
+                            "type": "string"
+                          },
+                          "value": {}
+                        },
+                        "required": [
+                          "field",
+                          "operator"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "collectorId": {
+                      "type": "string"
+                    },
+                    "config": {
+                      "additionalProperties": {},
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "collectorId",
+                    "config"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "config": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "intervalSeconds": {
+                "maximum": 2592000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "name": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "strategyId": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "body"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "collectors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "assertions": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "jsonPath": {
+                        "type": "string"
+                      },
+                      "operator": {
+                        "type": "string"
+                      },
+                      "value": {}
+                    },
+                    "required": [
+                      "field",
+                      "operator"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "collectorId": {
+                  "type": "string"
+                },
+                "config": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "collectorId",
+                "config"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "configuredSecrets": {
+            "additionalProperties": false,
+            "properties": {
+              "collectors": {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "strategy": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "strategy",
+              "collectors"
+            ],
+            "type": "object"
+          },
+          "createdAt": {},
+          "id": {
+            "type": "string"
+          },
+          "intervalSeconds": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "strategyId": {
+            "type": "string"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "name",
+          "strategyId",
+          "config",
+          "intervalSeconds",
+          "paused",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      }
+    },
+    "updateRetentionConfig": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "type": "string"
+          },
+          "retentionConfig": {
+            "anyOf": [
+              {
+                "properties": {
+                  "dailyRetentionDays": {
+                    "maximum": 1095,
+                    "minimum": 30,
+                    "type": "integer"
+                  },
+                  "hourlyRetentionDays": {
+                    "maximum": 90,
+                    "minimum": 7,
+                    "type": "integer"
+                  },
+                  "rawRetentionDays": {
+                    "maximum": 30,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "systemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId",
+          "configurationId",
+          "retentionConfig"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "validateConfiguration": {
+      "input": {
+        "properties": {
+          "collectors": {
+            "items": {
+              "properties": {
+                "assertions": {
+                  "items": {
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "jsonPath": {
+                        "type": "string"
+                      },
+                      "operator": {
+                        "type": "string"
+                      },
+                      "value": {}
+                    },
+                    "required": [
+                      "field",
+                      "operator"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "collectorId": {
+                  "type": "string"
+                },
+                "config": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "collectorId",
+                "config"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "existingConfigurationId": {
+            "type": "string"
+          },
+          "intervalSeconds": {
+            "maximum": 2592000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "strategyId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "strategyId",
+          "config",
+          "intervalSeconds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "path": {
+                  "items": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "path",
+                "message"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "errors"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

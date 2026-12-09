@@ -272,6 +272,7 @@ export default createBackendPlugin({
         contractSync = createContractToolSync({
           registry,
           getContracts: () => contractRegistry.getContracts(),
+          getVersion: (pluginId) => contractRegistry.getVersion?.(pluginId) ?? 1,
           logger,
         });
 

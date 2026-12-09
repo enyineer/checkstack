@@ -69,38 +69,39 @@ export interface CreateCheckstackClientOptions {
 }
 
 /**
- * The nested contract router mirroring the backend's `/rest/:pluginId/*`
- * surface. Passed to {@link OpenAPILink} so calls map to REST routes.
+ * Every plugin's client definition. Each is addressed at its versioned REST
+ * surface (`/rest/:pluginId/v<N>/*`), N being the contract version it was built
+ * against.
  */
-const checkstackContract = {
-  announcement: AnnouncementApi.contract,
-  anomaly: AnomalyApi.contract,
-  auth: AuthApi.contract,
-  automation: AutomationApi.contract,
-  cache: CacheApi.contract,
-  catalog: CatalogApi.contract,
-  command: CommandApi.contract,
-  dependency: DependencyApi.contract,
-  gitops: GitOpsApi.contract,
-  healthcheck: HealthCheckApi.contract,
-  incident: IncidentApi.contract,
-  integration: IntegrationApi.contract,
-  maintenance: MaintenanceApi.contract,
-  notification: NotificationApi.contract,
-  pluginmanager: PluginManagerApi.contract,
-  queue: QueueApi.contract,
-  satellite: SatelliteApi.contract,
-  "script-packages": ScriptPackagesApi.contract,
-  secrets: SecretsApi.contract,
-  slo: SloApi.contract,
-  theme: ThemeApi.contract,
-  tips: TipsApi.contract,
-  triage: TriageApi.contract,
+const checkstackPlugins = {
+  announcement: AnnouncementApi,
+  anomaly: AnomalyApi,
+  auth: AuthApi,
+  automation: AutomationApi,
+  cache: CacheApi,
+  catalog: CatalogApi,
+  command: CommandApi,
+  dependency: DependencyApi,
+  gitops: GitOpsApi,
+  healthcheck: HealthCheckApi,
+  incident: IncidentApi,
+  integration: IntegrationApi,
+  maintenance: MaintenanceApi,
+  notification: NotificationApi,
+  pluginmanager: PluginManagerApi,
+  queue: QueueApi,
+  satellite: SatelliteApi,
+  "script-packages": ScriptPackagesApi,
+  secrets: SecretsApi,
+  slo: SloApi,
+  theme: ThemeApi,
+  tips: TipsApi,
+  triage: TriageApi,
 };
 
 /**
  * Build a typed Checkstack client over the REST/OpenAPI surface
- * (`/rest/:pluginId/*`). Each plugin is reachable under its plugin id.
+ * (`/rest/:pluginId/v<N>/*`). Each plugin is reachable under its plugin id.
  */
 export function createCheckstackClient({
   baseUrl,
@@ -110,14 +111,19 @@ export function createCheckstackClient({
   // (`/\/+$/` is O(n^2) on inputs like "////...x" - CodeQL js/polynomial-redos).
   let normalizedBase = baseUrl;
   while (normalizedBase.endsWith("/")) normalizedBase = normalizedBase.slice(0, -1);
-  const link = new OpenAPILink(checkstackContract, {
-    url: normalizedBase,
-    headers: () => headers ?? {},
-  });
-  // oRPC's `createORPCClient` constrains its type param to an index-signature
-  // `NestedClient`, which a fixed-key interface like `CheckstackClient` cannot
-  // satisfy structurally. The runtime client IS the CheckstackClient shape
-  // (one entry per plugin contract), so cast through the oRPC-inferred client.
-  // Mirrors core/frontend/src/apis/rpc-api.ts.
-  return createORPCClient(link) as unknown as CheckstackClient;
+  const client: Record<string, unknown> = {};
+  for (const [pluginId, api] of Object.entries(checkstackPlugins)) {
+    const link = new OpenAPILink(
+      api.contract as ConstructorParameters<typeof OpenAPILink>[0],
+      {
+        url: `${normalizedBase}/${pluginId}/v${api.version ?? 1}`,
+        headers: () => headers ?? {},
+      },
+    );
+    client[pluginId] = createORPCClient(link);
+  }
+  // The runtime client IS the CheckstackClient shape (one entry per plugin
+  // contract); the fixed-key interface cannot be proven structurally from the
+  // index-signature record built above.
+  return client as unknown as CheckstackClient;
 }

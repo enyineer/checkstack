@@ -1,0 +1,437 @@
+{
+  "pluginId": "announcement",
+  "procedures": {
+    "createAnnouncement": {
+      "input": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "displayMode": {
+            "enum": [
+              "banner",
+              "dashboard",
+              "both"
+            ],
+            "type": "string"
+          },
+          "expiresAt": {},
+          "message": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "startsAt": {},
+          "visibility": {
+            "enum": [
+              "all",
+              "authenticated"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "message",
+          "severity",
+          "visibility",
+          "displayMode"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "createdAt": {},
+          "createdBy": {
+            "type": "string"
+          },
+          "displayMode": {
+            "enum": [
+              "banner",
+              "dashboard",
+              "both"
+            ],
+            "type": "string"
+          },
+          "expiresAt": {},
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "startsAt": {},
+          "updatedAt": {},
+          "visibility": {
+            "enum": [
+              "all",
+              "authenticated"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "message",
+          "severity",
+          "visibility",
+          "displayMode",
+          "active",
+          "createdBy",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteAnnouncement": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "dismissAnnouncement": {
+      "input": {
+        "properties": {
+          "announcementId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "announcementId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "getActiveAnnouncements": {
+      "input": {
+        "properties": {
+          "includeDismissed": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "announcements": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "active": {
+                  "type": "boolean"
+                },
+                "createdAt": {},
+                "createdBy": {
+                  "type": "string"
+                },
+                "displayMode": {
+                  "enum": [
+                    "banner",
+                    "dashboard",
+                    "both"
+                  ],
+                  "type": "string"
+                },
+                "expiresAt": {},
+                "id": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "severity": {
+                  "enum": [
+                    "info",
+                    "warning",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "startsAt": {},
+                "updatedAt": {},
+                "visibility": {
+                  "enum": [
+                    "all",
+                    "authenticated"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "message",
+                "severity",
+                "visibility",
+                "displayMode",
+                "active",
+                "createdBy",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "announcements"
+        ],
+        "type": "object"
+      }
+    },
+    "listAllAnnouncements": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "announcements": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "active": {
+                  "type": "boolean"
+                },
+                "createdAt": {},
+                "createdBy": {
+                  "type": "string"
+                },
+                "displayMode": {
+                  "enum": [
+                    "banner",
+                    "dashboard",
+                    "both"
+                  ],
+                  "type": "string"
+                },
+                "expiresAt": {},
+                "id": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "severity": {
+                  "enum": [
+                    "info",
+                    "warning",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "startsAt": {},
+                "updatedAt": {},
+                "visibility": {
+                  "enum": [
+                    "all",
+                    "authenticated"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "message",
+                "severity",
+                "visibility",
+                "displayMode",
+                "active",
+                "createdBy",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "announcements"
+        ],
+        "type": "object"
+      }
+    },
+    "reorderAnnouncements": {
+      "input": {
+        "properties": {
+          "orderedIds": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "orderedIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "updateAnnouncement": {
+      "input": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "displayMode": {
+            "enum": [
+              "banner",
+              "dashboard",
+              "both"
+            ],
+            "type": "string"
+          },
+          "expiresAt": {},
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "startsAt": {},
+          "visibility": {
+            "enum": [
+              "all",
+              "authenticated"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "createdAt": {},
+          "createdBy": {
+            "type": "string"
+          },
+          "displayMode": {
+            "enum": [
+              "banner",
+              "dashboard",
+              "both"
+            ],
+            "type": "string"
+          },
+          "expiresAt": {},
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "startsAt": {},
+          "updatedAt": {},
+          "visibility": {
+            "enum": [
+              "all",
+              "authenticated"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "message",
+          "severity",
+          "visibility",
+          "displayMode",
+          "active",
+          "createdBy",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

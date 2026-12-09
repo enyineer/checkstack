@@ -434,7 +434,12 @@ function EndpointCard({
               {method}
             </code>
             <div className="flex min-w-0 flex-1 flex-col text-left">
-              <code className="truncate font-mono text-sm font-medium text-foreground">
+              <code
+                className={cn(
+                  "truncate font-mono text-sm font-medium text-foreground",
+                  operation.deprecated && "line-through decoration-1",
+                )}
+              >
                 {path}
               </code>
               {operation.summary && (
@@ -444,6 +449,24 @@ function EndpointCard({
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              {operation["x-checkstack-api-version"] !== undefined && (
+                <Badge variant="outline" className="text-xs">
+                  v{operation["x-checkstack-api-version"]}
+                </Badge>
+              )}
+              {operation.deprecated && (
+                <Badge
+                  variant="secondary"
+                  className="text-xs"
+                  title={
+                    operation["x-checkstack-deprecation"]?.use
+                      ? `Use ${operation["x-checkstack-deprecation"].use} instead`
+                      : undefined
+                  }
+                >
+                  Deprecated
+                </Badge>
+              )}
               {getUserTypeIcon(meta?.userType)}
               <AccessStatusPill userType={meta?.userType} />
               {!isExternallyAccessible(meta?.userType) && (

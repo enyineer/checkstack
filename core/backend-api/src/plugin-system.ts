@@ -9,7 +9,7 @@ import type {
   HookUnsubscribe,
 } from "./hooks";
 import { Router } from "@orpc/server";
-import { RpcContext } from "./rpc";
+import { RpcContext, type RegisterRouterOptions } from "./rpc";
 import { AnyContractRouter } from "@orpc/contract";
 
 export type Deps = Record<string, ServiceRef<unknown>>;
@@ -112,6 +112,7 @@ export type BackendPluginRegistry = {
   registerRouter: <C extends AnyContractRouter>(
     router: Router<C, RpcContext>,
     contract: C,
+    options?: RegisterRouterOptions,
   ) => void;
   /**
    * Register cleanup logic to be called when the plugin is deregistered.

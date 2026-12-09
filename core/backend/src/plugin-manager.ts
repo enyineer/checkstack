@@ -7,7 +7,14 @@ import { ServiceRegistry } from "./services/service-registry";
 import type { CoreCollectorRegistry } from "./services/collector-registry";
 import type { WebSocketRouteStoreImpl } from "./services/ws-route-registry";
 import type { CoreReadinessRegistry } from "./services/readiness-registry";
-import { ObservableContractMap } from "./services/contract-registry";
+import {
+  ObservableContractMap,
+  type VersionedContract,
+} from "./services/contract-registry";
+import {
+  registerVersionedRouter,
+  deregisterVersionedRouters,
+} from "./plugin-manager/versioned-router";
 import {
   BackendPlugin,
   ServiceRef,
@@ -325,6 +332,14 @@ export class PluginManager {
   }
 
   /**
+   * Every registered contract VERSION (`pluginId`, `version`, `contract`),
+   * ascending by version. OpenAPI emits one set of paths per entry.
+   */
+  getAllVersionedContracts(): VersionedContract[] {
+    return this.pluginContractRegistry.getAllVersions();
+  }
+
+  /**
    * Qualified ids (`{pluginId}.{ruleId}`) of access rules an ANONYMOUS caller can
    * actually USE: a rule is included iff at least one registered procedure that
    * requires it has `userType: "public"` - the only userType where the anonymous
@@ -425,9 +440,12 @@ export class PluginManager {
     }
     this.hookSubscriptions.delete(pluginId);
 
-    this.pluginRpcRouters.delete(pluginId);
+    deregisterVersionedRouters({
+      routers: this.pluginRpcRouters,
+      contracts: this.pluginContractRegistry,
+      pluginId,
+    });
     this.pluginHttpHandlers.delete(pluginId);
-    this.pluginContractRegistry.delete(pluginId);
     this.pluginMetadataRegistry.delete(pluginId);
 
     this.collectorRegistry.unregisterByOwner(pluginId);
@@ -930,9 +948,19 @@ export class PluginManager {
         },
         getExtensionPoint: <T>(ref: ExtensionPoint<T>) =>
           this.extensionPointManager.getExtensionPoint(ref),
-        registerRouter: (router: unknown, contract: AnyContractRouter) => {
-          this.pluginRpcRouters.set(metaPluginId, router);
-          this.pluginContractRegistry.set(metaPluginId, contract);
+        registerRouter: (
+          router: unknown,
+          contract: AnyContractRouter,
+          options?: { version?: number },
+        ) => {
+          registerVersionedRouter({
+            routers: this.pluginRpcRouters,
+            contracts: this.pluginContractRegistry,
+            metadata: backendPlugin.metadata,
+            router,
+            contract,
+            version: options?.version,
+          });
         },
         pluginManager: {
           getAllAccessRules: () => this.getAllAccessRules(),
