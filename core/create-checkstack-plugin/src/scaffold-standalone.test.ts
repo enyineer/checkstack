@@ -68,8 +68,14 @@ beforeAll(async () => {
 
 describe("localSiblingNames", () => {
   it("builds scoped sibling names", () => {
-    expect(localSiblingNames({ baseName: "widget", packageScope: "acme" })).toEqual(
-      new Set(["@acme/widget-common", "@acme/widget-backend", "@acme/widget-frontend"]),
+    expect(
+      localSiblingNames({ baseName: "widget", packageScope: "acme" }),
+    ).toEqual(
+      new Set([
+        "@acme/widget-common",
+        "@acme/widget-backend",
+        "@acme/widget-frontend",
+      ]),
     );
   });
 
@@ -88,11 +94,15 @@ describe("scaffoldStandaloneWorkspace — layout", () => {
     expect(fs.existsSync(path.join(root, "eslint.config.mjs"))).toBe(true);
     expect(fs.existsSync(path.join(root, ".gitignore"))).toBe(true);
     expect(fs.existsSync(path.join(root, "README.md"))).toBe(true);
-    expect(fs.existsSync(path.join(root, ".changeset", "config.json"))).toBe(true);
+    expect(fs.existsSync(path.join(root, ".changeset", "config.json"))).toBe(
+      true,
+    );
 
     for (const type of ["common", "backend", "frontend"]) {
       expect(
-        fs.existsSync(path.join(root, "packages", `widget-${type}`, "package.json")),
+        fs.existsSync(
+          path.join(root, "packages", `widget-${type}`, "package.json"),
+        ),
       ).toBe(true);
     }
   });
@@ -111,7 +121,10 @@ describe("scaffoldStandaloneWorkspace — lint config", () => {
   it("lists @checkstack/eslint-plugin as a root devDependency", () => {
     const pkg = readPkg(path.join(acmeRoot, "package.json"));
     const devDeps = pkg.devDependencies as Record<string, string>;
-    expect(devDeps["@checkstack/eslint-plugin"]).toMatch(/^\^\d/);
+    // Resolved from the registry like every package dep, never hand-pinned.
+    expect(devDeps["@checkstack/eslint-plugin"]).toBe(
+      `^9.9.9-${"@checkstack/eslint-plugin".length}`,
+    );
   });
 
   it("applies checkstack.configs.recommended to the frontend package only", () => {
@@ -119,7 +132,9 @@ describe("scaffoldStandaloneWorkspace — lint config", () => {
       path.join(acmeRoot, "eslint.config.mjs"),
       "utf8",
     );
-    expect(config).toContain('import checkstack from "@checkstack/eslint-plugin"');
+    expect(config).toContain(
+      'import checkstack from "@checkstack/eslint-plugin"',
+    );
     expect(config).toContain("...checkstack.configs.recommended");
     expect(config).toContain('files: ["packages/*-frontend/**/*.{ts,tsx}"]');
   });

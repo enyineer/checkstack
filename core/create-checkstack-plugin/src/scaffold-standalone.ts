@@ -1,5 +1,7 @@
+import fs from "node:fs";
 import path from "node:path";
 import {
+  rewriteWorkspaceVersions,
   scaffoldPlugin,
   scaffoldStandaloneRoot,
   type VersionResolver,
@@ -66,6 +68,39 @@ export function localSiblingNames({
   );
 }
 
+/**
+ * The root template names its `@checkstack/*` tooling (the eslint plugin) as
+ * `workspace:*`, like every package template, so the range always comes from
+ * the registry the plugin is scaffolded against instead of a hand-pinned
+ * major that drifts. Throws when a range cannot be resolved: a standalone
+ * workspace must never ship `workspace:*`.
+ */
+async function resolveRootVersions({
+  rootDir,
+  resolveVersion,
+}: {
+  rootDir: string;
+  resolveVersion: VersionResolver;
+}): Promise<void> {
+  const pkgJsonPath = path.join(rootDir, "package.json");
+  const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8")) as Record<
+    string,
+    unknown
+  >;
+  const { rewritten, unresolved } = await rewriteWorkspaceVersions({
+    pkg,
+    resolveVersion,
+  });
+  if (unresolved.length > 0) {
+    throw new Error(
+      `Could not resolve concrete versions for the workspace root: ${unresolved.join(", ")}.`,
+    );
+  }
+  if (rewritten) {
+    fs.writeFileSync(pkgJsonPath, `${JSON.stringify(pkg, undefined, 2)}\n`);
+  }
+}
+
 export async function scaffoldStandaloneWorkspace({
   rootDir,
   baseName,
@@ -84,6 +119,7 @@ export async function scaffoldStandaloneWorkspace({
     io,
   });
   createdFiles.push(...root.createdFiles);
+  await resolveRootVersions({ rootDir, resolveVersion });
 
   const packagesDir = path.join(rootDir, "packages");
 
