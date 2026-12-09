@@ -230,9 +230,12 @@ export default createBackendPlugin({
                   .map((system) => [system.id, system.name]),
               );
             },
-            resolveStatuses: async (systemIds) => {
+            resolveStatuses: async ({ systemIds, environmentId }) => {
               const { statuses } =
-                await healthCheckClient.getBulkSystemHealthStatus({ systemIds });
+                await healthCheckClient.getBulkSystemHealthStatus({
+                  systemIds,
+                  environmentId: environmentId ?? undefined,
+                });
               return new Map(
                 Object.entries(statuses).map(([id, status]) => [
                   id,

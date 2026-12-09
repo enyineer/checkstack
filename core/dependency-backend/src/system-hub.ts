@@ -100,13 +100,20 @@ export function createDependencyHubContributor({
   db: SafeDatabase<typeof schema>;
   /** Display names for system ids (trusted lookup; filtered afterwards). */
   resolveNames: (systemIds: string[]) => Promise<Map<string, string>>;
-  /** Current status per system id; missing = no data. */
-  resolveStatuses: (systemIds: string[]) => Promise<Map<string, StatusKind>>;
+  /**
+   * Measured check health per system id (the environment slice when
+   * `environmentId` is set, else the rollup); missing = no data. Health only:
+   * the hub overlays the triage verdict, this never reads triage.
+   */
+  resolveStatuses: (args: {
+    systemIds: string[];
+    environmentId: string | null;
+  }) => Promise<Map<string, StatusKind>>;
 }): SystemHubContributor {
   return {
     sourceId: DEPENDENCY_HUB_SOURCE_ID,
     access: { kind: "rule", rule: dependencyAccess.dependency.read },
-    readSituation: async ({ systemId, user, auth }) => {
+    readSituation: async ({ systemId, environmentId, user, auth }) => {
       const depthById = await walkDownstream({
         systemId,
         edgesTargeting: (targets) =>
@@ -134,7 +141,9 @@ export function createDependencyHubContributor({
       const readableIds = ids.filter((id) => readable.has(id));
       const [names, statuses] = await Promise.all([
         readableIds.length > 0 ? resolveNames(readableIds) : new Map(),
-        readableIds.length > 0 ? resolveStatuses(readableIds) : new Map(),
+        readableIds.length > 0
+          ? resolveStatuses({ systemIds: readableIds, environmentId })
+          : new Map(),
       ]);
       return {
         accessible: true,
