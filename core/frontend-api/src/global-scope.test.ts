@@ -3,7 +3,6 @@ import {
   ALL_ENVIRONMENTS,
   applyStickyScope,
   effectiveEnvironmentId,
-  isScopePaused,
   readScopeParams,
   writeScopeParams,
 } from "./global-scope";
@@ -124,25 +123,6 @@ describe("effectiveEnvironmentId", () => {
         defaultEnvironmentId: "b",
       }),
     ).toBeUndefined();
-  });
-});
-
-describe("isScopePaused", () => {
-  it("is paused for an explicit pause or an absolute range", () => {
-    const relative = { from: "now-1h", to: "now" };
-    const absolute = {
-      from: "2026-01-01T00:00:00Z",
-      to: "2026-01-02T00:00:00Z",
-    };
-    expect(isScopePaused({ explicitPause: false, timeRange: relative })).toBe(
-      false,
-    );
-    expect(isScopePaused({ explicitPause: true, timeRange: relative })).toBe(
-      true,
-    );
-    expect(isScopePaused({ explicitPause: false, timeRange: absolute })).toBe(
-      true,
-    );
   });
 });
 

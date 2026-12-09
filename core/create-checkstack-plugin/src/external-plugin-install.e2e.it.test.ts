@@ -92,7 +92,7 @@ function run({
  *
  * Why a full rewrite (not a surgical insert): the scaffold page gates its body
  * behind `<PageLayout loading={isLoading}>` and an early error-return, so an
- * editor placed inside it only renders once the plugin's `getItems` query
+ * editor placed inside it only renders once the plugin's `listItems` query
  * resolves - coupling the editor assertion to query timing. Rendering the
  * editor unconditionally tests exactly what we care about: a runtime plugin
  * resolving the host's shared editor. If the host failed to provide it, the
@@ -121,10 +121,9 @@ function injectCodeEditor({
   }
   const page = [
     'import { PageLayout, CodeEditor } from "@checkstack/ui";',
-    'import { Boxes } from "lucide-react";',
     "",
     `export const ${pascalName}ListPage = () => (`,
-    `  <PageLayout title="${pascalName}" icon={Boxes}>`,
+    `  <PageLayout title="${pascalName}">`,
     '    <div data-testid="plugin-code-editor">',
     '      <CodeEditor',
     '        value="const probe = 1;"',
@@ -435,7 +434,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       await expect(page.getByRole("cell", { name: primaryName })).toBeVisible({ timeout: 15_000 });
 
       // --- (backend) the plugin's API responds ---
-      // `getItems` is access-gated (widgetAccess.read), so call it through the
+      // `listItems` is access-gated (widgetAccess.read), so call it through the
       // authenticated browser context (page.request shares the session cookie),
       // not a bare node fetch. Poll because the install broadcast loads the
       // backend module asynchronously after the install RPC returns.
@@ -443,7 +442,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
         timeoutMs: 60_000,
         fn: async () => {
           const res = await page.request.post(
-            `${INSTANCE_URL}/api/${PLUGIN_ID}/getItems`,
+            `${INSTANCE_URL}/api/${PLUGIN_ID}/listItems`,
             { data: { json: {} } },
           );
           return res.status() === 200 ? true : undefined;

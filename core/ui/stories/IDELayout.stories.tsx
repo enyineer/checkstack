@@ -10,6 +10,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Layout/IDELayout",
+  tags: ["autodocs"],
 };
 
 export default meta;

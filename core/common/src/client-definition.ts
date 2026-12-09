@@ -1,6 +1,5 @@
 import type { ContractRouterClient, AnyContractRouter } from "@orpc/contract";
 import type { PluginMetadata } from "./plugin-metadata";
-import type { ProcedureMetadata } from "./types";
 import { declareClientApiVersion, resolveApiVersion } from "./api-version";
 
 /**
@@ -46,27 +45,6 @@ export interface ClientDefinition<
  */
 export type InferClient<T extends ClientDefinition> =
   T extends ClientDefinition<infer C> ? ContractRouterClient<C> : never;
-
-/**
- * Type helper to extract operationType from a procedure's metadata.
- */
-export type ExtractOperationType<TProcedure> = TProcedure extends {
-  "~orpc": { meta: { operationType: infer T } };
-}
-  ? T
-  : "query"; // Default to query if not specified
-
-/**
- * Extracts the contract's metadata for a specific procedure path.
- */
-export type InferProcedureMetadata<
-  TContract extends AnyContractRouter,
-  TPath extends keyof TContract
-> = TContract[TPath] extends { "~orpc": { meta: infer M } }
-  ? M extends ProcedureMetadata
-    ? M
-    : never
-  : never;
 
 /**
  * Create a typed client definition for a plugin's RPC contract.

@@ -13,13 +13,8 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
-import {
-  createHook,
-  createMockRpcContext,
-  Versioned,
-  type RpcClient,
-  type RpcContext,
-} from "@checkstack/backend-api";
+import { createHook, Versioned, type RpcClient, type RpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import {
   AUTOMATION_DEFINITION_CHANGED,
   AUTOMATION_RUN_COMPLETED,

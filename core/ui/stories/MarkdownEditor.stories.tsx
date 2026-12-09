@@ -5,6 +5,7 @@ import { Label } from "../src/components/Label";
 
 const meta: Meta<typeof MarkdownEditor> = {
   title: "Components/Forms/MarkdownEditor",
+  tags: ["autodocs"],
   component: MarkdownEditor,
 };
 

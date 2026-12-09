@@ -33,7 +33,6 @@ import {
   Save,
   Send,
   EyeOff,
-  MonitorCheck,
   Globe,
   Copy,
   ChevronDown,
@@ -1273,14 +1272,14 @@ export const StatusPageBuilderPage: React.FC = () => {
   }
   if (isError) {
     return (
-      <PageLayout title="Status page" icon={MonitorCheck}>
+      <PageLayout title="Status page">
         <QueryErrorState error={error} onRetry={() => void refetch()} />
       </PageLayout>
     );
   }
   if (!page) {
     return (
-      <PageLayout title="Status page" icon={MonitorCheck}>
+      <PageLayout title="Status page">
         <p className="text-sm text-muted-foreground">
           This status page no longer exists.
         </p>
@@ -1302,7 +1301,6 @@ export const StatusPageBuilderPage: React.FC = () => {
     <>
     <PageLayout
       title={title || "Status page"}
-      icon={MonitorCheck}
       subtitle={
         page.published
           ? `Published${page.publishedAt ? ` · ${new Date(page.publishedAt).toLocaleString()}` : ""}${dirty ? " · unsaved changes" : ""}`

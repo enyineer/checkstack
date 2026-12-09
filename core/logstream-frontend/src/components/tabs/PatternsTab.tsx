@@ -157,7 +157,7 @@ export function PatternsTab({
       cell: (p) => (
         <span className="flex items-center gap-1">
           {p.origin === "user" ? (
-            <Badge variant="info">User</Badge>
+            <Badge variant="secondary">User</Badge>
           ) : (
             <Badge variant="outline">Mined</Badge>
           )}
@@ -169,7 +169,7 @@ export function PatternsTab({
                 formatDate: formatDateTime,
               })}
             >
-              <Badge variant="warning" className="gap-1">
+              <Badge variant="outline" className="gap-1">
                 <BellOff className="h-3 w-3" />
                 Muted
               </Badge>

@@ -5,7 +5,6 @@ import {
   History as HistoryIcon,
   Play,
   Save,
-  Workflow,
 } from "lucide-react";
 import {
   usePluginClient,
@@ -558,7 +557,6 @@ const AutomationEditContent: React.FC = () => {
     <PageLayout
       title={isNew ? "New automation" : name || "Edit automation"}
       subtitle={isNew ? "Wire a trigger to one or more actions" : undefined}
-      icon={Workflow}
       loading={accessLoading || (!isNew && loadQuery.isLoading)}
       allowed={canAccessSurface && (isNew ? canManage : true)}
       actions={

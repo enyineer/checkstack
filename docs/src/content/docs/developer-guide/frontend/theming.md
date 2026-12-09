@@ -66,7 +66,7 @@ Each status has a graphic token (glyph, tick or bar fill, 3:1) and a `-text` var
 | maintenance | `bg-status-maintenance` (or `.hatch`) | `text-status-maintenance-text` |
 | no data | `bg-status-nodata` | `text-status-nodata-text` |
 
-The legacy names (`--status-ok`, `--status-warn`, `--success`, `--warning`, `--destructive`, `--info`, `--accent`, `--muted`, `--surface-2`, `--surface-inset`, `--grid-line`) still resolve, remapped onto Porcelain values. `--primary` is ink, `--accent` is the neutral inset (not a brand colour) and `--info` is muted. New code uses the Porcelain names.
+The legacy names (`--status-ok`, `--status-warn`, `--success`, `--warning`, `--destructive`, `--info`, `--accent`, `--muted`, `--surface-inset`, `--grid-line`) still resolve, remapped onto Porcelain values. `--primary` is ink, `--accent` is the neutral inset (not a brand colour) and `--info` is muted. New code uses the Porcelain names.
 
 ### Charts
 

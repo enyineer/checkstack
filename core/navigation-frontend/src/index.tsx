@@ -41,14 +41,12 @@ export const navigationPlugin = createFrontendPlugin({
     {
       route: navigationRoutes.routes.findability,
       load: loadFindabilityPage,
-      title: "Findability",
       accessRule: navigationAccess.findability,
       nav: { icon: Compass },
     },
     {
       route: navigationRoutes.routes.findabilitySection,
       load: loadFindabilityPage,
-      title: "Findability",
       accessRule: navigationAccess.findability,
     },
   ],

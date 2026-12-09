@@ -10,6 +10,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Inputs/Select",
+  tags: ["autodocs"],
 };
 
 export default meta;

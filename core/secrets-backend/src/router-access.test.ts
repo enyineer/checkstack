@@ -1,10 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
-import {
-  createMockRpcContext,
-  type AuthUser,
-  type RpcContext,
-} from "@checkstack/backend-api";
+import { type AuthUser, type RpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { createSecretsRouter } from "./router";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
 import type { SecretBackend } from "./secret-backend";

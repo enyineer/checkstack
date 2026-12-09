@@ -94,7 +94,6 @@ export default createFrontendPlugin({
         import("./pages/MetricStreamListPage").then((m) => ({
           default: m.MetricStreamListPage,
         })),
-      title: "Metric streams",
       // The list is a READ surface (create/tokens/settings are gated per-action
       // inside the pages). Streams are team-scopable, so a team read grant (no
       // global rule) must reveal the route: manageCapability admits grant-holders
@@ -111,7 +110,6 @@ export default createFrontendPlugin({
         import("./pages/MetricStreamDetailPage").then((m) => ({
           default: m.MetricStreamDetailPage,
         })),
-      title: "Metric stream",
       accessRule: metricstreamAccess.read,
       manageCapability: {
         objectType: metricstreamResourceTypes.stream,

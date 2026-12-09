@@ -1,11 +1,10 @@
-import { ZodSchema } from "zod";
 import { ClientDefinition, InferClient } from "@checkstack/common";
 
 /**
- * The canonical `Logger` definition now lives in `@checkstack/common` so that
+ * The canonical `Logger` definition lives in `@checkstack/common` so that
  * low-level packages (`@checkstack/cache-api`, `@checkstack/queue-api`) can
  * reference it without depending on `backend-api` and creating a publish-time
- * dependency cycle. Re-exported here for backward compatibility.
+ * dependency cycle. Backend code imports it from here.
  */
 export type { Logger } from "@checkstack/common";
 
@@ -181,14 +180,6 @@ export interface AuthenticationStrategy {
 
 // Runtime-plugin installer types live in ./plugin-source.ts and are
 // re-exported via the package index.
-
-/**
- * Options for declarative route definitions (Deprecated, will be replaced by oRPC procedures).
- */
-export interface RouteOptions {
-  accessRule?: string | string[];
-  schema?: ZodSchema;
-}
 
 /**
  * RPC Client for typed backend-to-backend communication.

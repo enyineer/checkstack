@@ -1,9 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
-import {
-  createMockRpcContext,
-  type RealUser,
-} from "@checkstack/backend-api";
+import { type RealUser } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { DEFAULT_FINDABILITY_SETTINGS } from "@checkstack/navigation-common";
 import { createFindabilityService } from "./service";
 import { createNavigationRouter } from "../router";

@@ -93,6 +93,33 @@ export default createBackendPlugin({
 
 `getContracts()` returns the live `ReadonlyMap<string, AnyContractRouter>` keyed by plugin id; treat it as read-only. `onChange` fires when a plugin registers its router or is removed at runtime and returns an unsubscribe function.
 
+## Core services reference
+
+Every key of `coreServices` is a dependency a backend plugin can request in `registerInit({ deps })`. The keys below are the complete set; the earlier sections cover the communication services in depth.
+
+| Key | Type | Use it for |
+|-----|------|------------|
+| `database` | `SafeDatabase` | The plugin's own scoped Drizzle database (see [Drizzle schema](/checkstack/developer-guide/backend/drizzle-schema/)). Injected as `database` in `init`. |
+| `logger` | `Logger` | A plugin-scoped logger with `.child()` bindings. |
+| `fetch` | `Fetch` | Raw HTTP, including `forPlugin(pluginId)` for other plugins' REST endpoints. |
+| `auth` | `AuthService` | Authenticate a request, check access rules and object access, list accessible object ids. |
+| `rpc` | `RpcService` | Register the plugin's router against its contract (`rpc.registerRouter`). |
+| `rpcClient` | `RpcClient` | Typed backend-to-backend calls as the trusted service. |
+| `rpcClientAs` | `(applicationId) => Promise<RpcClient>` | Typed calls as a specific application (service account), subject to full access-rule and team-scope enforcement. Used by automation `runAs`. |
+| `config` | `ConfigService` | Versioned, optionally secret plugin configuration (see [Config service](/checkstack/developer-guide/backend/config-service/)). |
+| `eventBus` | `EventBus` | Emit and subscribe to hooks across pods (see [Integration events](/checkstack/developer-guide/backend/integrations/events/)). |
+| `signalService` | `SignalService` | Push realtime signals to connected browsers (see [Signals](/checkstack/developer-guide/backend/signals/)). |
+| `wsRegistry` | `WebSocketRouteRegistry` | Register a WebSocket route; the connection lives on the pod that accepted it. |
+| `queuePluginRegistry`, `queueManager` | `QueuePluginRegistry`, `QueueManager` | Register queue backends; create queues (see [Queue system](/checkstack/developer-guide/backend/queue-system/)). |
+| `cachePluginRegistry`, `cacheManager` | `CachePluginRegistry`, `CacheManager` | Register cache backends; the shared platform cache (see [Cache system](/checkstack/developer-guide/backend/cache-system/)). |
+| `healthCheckRegistry`, `collectorRegistry` | registries | Register health-check strategies and collectors. |
+| `resourceResolverRegistry` | `ResourceResolverRegistry` | Register a name/search resolver for each team-scopable resource type so Teams can render grants. |
+| `contractRegistry` | `ContractRegistry` | Live map of every plugin contract. |
+| `pluginInstallerRegistry`, `pluginArtifactStore` | installer registry, artifact store | Runtime plugin installation: per-source installers and the shared tarball store. |
+| `readinessRegistry` | `ReadinessRegistry` | Report readiness checks for the pod's `/ready` endpoint. |
+| `advisoryLock` | `AdvisoryLockService` | Postgres session-level advisory locks with connection affinity. |
+| `instanceRuntime` | `InstanceRuntime` | The instance namespace; prefix any state on shared infrastructure with it (see [Parallel instances](/checkstack/developer-guide/architecture/parallel-instances/)). |
+
 ## Complete Example: LDAP → Auth Backend
 
 This demonstrates best practices for inter-plugin communication.

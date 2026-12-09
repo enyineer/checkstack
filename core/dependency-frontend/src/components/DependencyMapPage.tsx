@@ -46,7 +46,6 @@ import {
   Save,
   RefreshCw,
   Trash2,
-  GitBranch,
   Network,
   Crosshair,
 } from "lucide-react";
@@ -565,7 +564,7 @@ function DependencyMapContent() {
         <Panel position="top-right" className="flex flex-wrap justify-end gap-2 max-w-[calc(100vw-2rem)]">
           {hasUnsaved && (
             <Badge
-              variant="warning"
+              variant="outline"
               className={cn(!isLowPower && "animate-pulse")}
             >
               Unsaved
@@ -825,7 +824,6 @@ const DependencyMapPageContent = () => {
     <PageLayout
       title="Dependency map"
       subtitle="Interactive topology view of system dependencies. Drag nodes to rearrange; positions auto-save."
-      icon={GitBranch}
       fillHeight
     >
       <ReactFlowProvider>

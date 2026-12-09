@@ -395,7 +395,7 @@ export interface ScriptContext {
 function extractExternalId(value: unknown): string | undefined {
   if (!value || typeof value !== "object") return;
   const obj = value as Record<string, unknown>;
-  const candidate = obj.id ?? obj.externalId;
+  const candidate = obj.id;
   if (typeof candidate === "string") return candidate;
   if (typeof candidate === "number") return String(candidate);
   return;

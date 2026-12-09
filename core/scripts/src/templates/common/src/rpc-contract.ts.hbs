@@ -9,20 +9,43 @@ import { {{pluginNameCamel}}Access } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 
 export const {{pluginNameCamel}}Contract = {
-  // List all items - requires authenticated user with read access
-  getItems: proc({
+  // Every procedure with userType "user" MUST declare `ai` so AI agents (the
+  // built-in assistant and MCP clients) can discover it - `bun run
+  // check:ai-exposure` fails CI otherwise. `effect` is "read", "mutate" or
+  // "destructive"; the description uses the words a user would search for. See
+  // `.claude/rules/ai-parity.md`.
+
+  // List items (paginated) - requires authenticated user with read access
+  listItems: proc({
     operationType: "query",
     userType: "user",
     access: [{{pluginNameCamel}}Access.read],
-  }).output(z.array({{pluginNamePascal}}ItemSchema)),
+    ai: {
+      effect: "read",
+      description:
+        "List {{pluginBaseName}} items, newest first. Use limit/offset to page through them.",
+    },
+  })
+    .input(
+      z.object({
+        limit: z.number().int().min(1).max(200).default(50).describe("Maximum number of items to return."),
+        offset: z.number().int().min(0).default(0).describe("Number of items to skip."),
+      }),
+    )
+    .output(z.array({{pluginNamePascal}}ItemSchema)),
 
   // Get single item
   getItem: proc({
     operationType: "query",
     userType: "user",
     access: [{{pluginNameCamel}}Access.read],
+    ai: {
+      effect: "read",
+      description:
+        "Get one {{pluginBaseName}} item by id. Find the id with \{{tool:{{pluginBaseName}}.listItems}}.",
+    },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().min(1).max(64).describe("The item id.") }))
     .output({{pluginNamePascal}}ItemSchema),
 
   // These write procs are GLOBAL-only by default (no instanceAccess), so only a
@@ -42,6 +65,10 @@ export const {{pluginNameCamel}}Contract = {
     operationType: "mutation",
     userType: "user",
     access: [{{pluginNameCamel}}Access.manage],
+    ai: {
+      effect: "mutate",
+      description: "Create a {{pluginBaseName}} item with a name and an optional description.",
+    },
   })
     .input(Create{{pluginNamePascal}}ItemSchema)
     .output({{pluginNamePascal}}ItemSchema),
@@ -51,10 +78,15 @@ export const {{pluginNameCamel}}Contract = {
     operationType: "mutation",
     userType: "user",
     access: [{{pluginNameCamel}}Access.manage],
+    ai: {
+      effect: "mutate",
+      description:
+        "Rename or re-describe a {{pluginBaseName}} item. Find the id with \{{tool:{{pluginBaseName}}.listItems}}.",
+    },
   })
     .input(
       z.object({
-        id: z.string(),
+        id: z.string().min(1).max(64).describe("The item id."),
         data: Update{{pluginNamePascal}}ItemSchema,
       })
     )
@@ -65,8 +97,13 @@ export const {{pluginNameCamel}}Contract = {
     operationType: "mutation",
     userType: "user",
     access: [{{pluginNameCamel}}Access.manage],
+    ai: {
+      effect: "destructive",
+      description:
+        "Permanently delete a {{pluginBaseName}} item. Find the id with \{{tool:{{pluginBaseName}}.listItems}}.",
+    },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().min(1).max(64).describe("The item id.") }))
     .output(z.void()),
 };
 

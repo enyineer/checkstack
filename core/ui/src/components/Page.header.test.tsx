@@ -1,7 +1,6 @@
 import "@checkstack/test-utils-frontend/setup";
 import { describe, expect, it } from "bun:test";
 import { render } from "@testing-library/react";
-import { Activity } from "lucide-react";
 import { PageHeader } from "./Page";
 
 /**
@@ -16,7 +15,6 @@ function renderHeader() {
     <PageHeader
       title="A long dashboard title"
       subtitle="Dashboard for Payments API"
-      icon={Activity}
       actions={
         <div className="flex items-center gap-2" data-testid="page-actions">
           <button type="button">Add</button>
@@ -65,7 +63,6 @@ describe("PageHeader leading slot", () => {
     const { container, getByTestId } = render(
       <PageHeader
         title="Profile"
-        icon={Activity}
         leading={<span data-testid="avatar">N</span>}
       />,
     );
@@ -74,7 +71,7 @@ describe("PageHeader leading slot", () => {
   });
 
   it("renders no icon and no gradient defs by default (Porcelain)", () => {
-    const { container } = render(<PageHeader title="Health" icon={Activity} />);
+    const { container } = render(<PageHeader title="Health" />);
     expect(container.querySelector("svg")).toBeNull();
     expect(container.querySelector("linearGradient")).toBeNull();
     expect(container.innerHTML).not.toMatch(/aurora|gradient/);

@@ -5,7 +5,6 @@ import {
   STATUS_WORD,
   compareStatusWorstFirst,
   isProblemStatus,
-  isStatusKind,
   statusKindSchema,
   worstStatus,
   type StatusKind,
@@ -71,11 +70,5 @@ describe("status model", () => {
     expect(isProblemStatus("up")).toBe(false);
     expect(isProblemStatus(NEUTRAL_STATUS)).toBe(false);
     expect(isProblemStatus(undefined)).toBe(false);
-  });
-
-  it("narrows unknown values", () => {
-    expect(isStatusKind("down")).toBe(true);
-    expect(isStatusKind("unhealthy")).toBe(false);
-    expect(isStatusKind(NEUTRAL_STATUS)).toBe(false);
   });
 });

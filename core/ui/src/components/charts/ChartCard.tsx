@@ -5,13 +5,9 @@ import { CardContent, CardHeader, CardTitle } from "../Card";
 /**
  * The chart-card chrome as a class string, for surfaces that need the same
  * skin with a custom body (e.g. a hero status banner). Porcelain cards are
- * flat (opaque surface + 1px border, no gradient or shadow) on every device,
- * so `isLowPower` no longer changes the result; it stays in the signature for
- * backwards compatibility.
+ * flat (opaque surface + 1px border, no gradient or shadow) on every device.
  */
-export function chartCardChromeClass(_options: {
-  isLowPower: boolean;
-}): string {
+export function chartCardChromeClass(): string {
   return "overflow-hidden rounded-[var(--d-card-r)] border border-border bg-card";
 }
 
@@ -41,7 +37,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
 }) => {
   return (
     <div
-      className={cn(chartCardChromeClass({ isLowPower: false }), className)}
+      className={cn(chartCardChromeClass(), className)}
     >
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">

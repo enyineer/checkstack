@@ -214,7 +214,6 @@ const MaintenanceDetailPageContent: React.FC = () => {
     <PageLayout
       title={maintenance.title}
       subtitle="Maintenance details and status history"
-      icon={Wrench}
       loading={false}
       allowed={true}
       actions={

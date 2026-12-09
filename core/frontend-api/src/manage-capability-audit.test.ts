@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { AccessRule, ResourceType } from "@checkstack/common";
 import { auditManageCapabilities } from "./manage-capability-audit";
-import type { FrontendPlugin, ManageCapability, NavEntry } from "./plugin";
+import type { FrontendPlugin, ManageCapability, NavPresentation } from "./plugin";
 
 // The team-scopable set the backend would derive from its contracts. `group` is
 // deliberately absent (a global-only, non-team-scoped resource).
@@ -46,7 +46,7 @@ function plugin({
   level?: "read" | "manage";
   accessRule?: AccessRule;
   manageCapability?: ManageCapability;
-  nav?: NavEntry;
+  nav?: NavPresentation;
   path?: string;
 }): FrontendPlugin {
   return {

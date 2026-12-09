@@ -16,7 +16,6 @@ export default createFrontendPlugin({
         import("./pages/InstalledPluginsPage").then((m) => ({
           default: m.InstalledPluginsPage,
         })),
-      title: "Plugins",
       accessRule: pluginManagerAccess.view,
       nav: {
         icon: Puzzle,
@@ -28,7 +27,6 @@ export default createFrontendPlugin({
         import("./pages/InstallPluginPage").then((m) => ({
           default: m.InstallPluginPage,
         })),
-      title: "Install plugin",
       accessRule: pluginManagerAccess.manage,
     },
     {
@@ -37,7 +35,6 @@ export default createFrontendPlugin({
         import("./pages/PluginEventsPage").then((m) => ({
           default: m.PluginEventsPage,
         })),
-      title: "Plugin events",
       accessRule: pluginManagerAccess.view,
     },
   ],

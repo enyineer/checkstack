@@ -23,7 +23,6 @@ export default createFrontendPlugin({
       route: dashboardsRoutes.routes.list,
       load: () =>
         import("./pages/DashboardsListPage").then((m) => ({ default: m.DashboardsListPage })),
-      title: "Dashboards",
       // Read-gated (default rule); creating is gated per system in the page.
       accessRule: dashboardsAccess.dashboard.read,
       nav: { icon: LayoutDashboard },
@@ -42,7 +41,6 @@ export default createFrontendPlugin({
     {
       route: dashboardsRoutes.routes.view,
       load: () => import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
-      title: "Dashboard",
       accessRule: dashboardsAccess.dashboard.read,
       // Uses the global time range; supports wall (kiosk) mode; starrable.
       scope: { time: true },
@@ -58,7 +56,6 @@ export default createFrontendPlugin({
       route: dashboardsRoutes.routes.publicView,
       load: () =>
         import("./pages/PublicDashboardPage").then((m) => ({ default: m.PublicDashboardPage })),
-      title: "Dashboard",
       chrome: "none",
     },
   ],

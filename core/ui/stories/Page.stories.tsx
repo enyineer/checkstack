@@ -5,6 +5,7 @@ import { Page, PageContent, PageHeader } from "../src/components/Page";
 
 const meta: Meta = {
   title: "Components/Layout/Page",
+  tags: ["autodocs"],
 };
 
 export default meta;

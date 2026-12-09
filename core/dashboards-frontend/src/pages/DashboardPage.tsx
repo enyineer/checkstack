@@ -102,7 +102,7 @@ export const DashboardPage: React.FC = () => {
 
   if (!isLoading && !dashboard) {
     return (
-      <PageLayout title="Dashboard not found" icon={LayoutDashboard} allowed={allowed} loading={accessLoading}>
+      <PageLayout title="Dashboard not found" allowed={allowed} loading={accessLoading}>
         <EmptyState
           icon={<LayoutDashboard className="h-10 w-10" />}
           title="Dashboard not found"
@@ -113,7 +113,7 @@ export const DashboardPage: React.FC = () => {
   }
   if (!dashboard) {
     return (
-      <PageLayout title="Dashboard" icon={LayoutDashboard} loading>
+      <PageLayout title="Dashboard" loading>
         {null}
       </PageLayout>
     );

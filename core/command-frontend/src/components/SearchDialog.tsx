@@ -237,7 +237,7 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
         </DialogDescription>
         {open && <ExtensionSlot slot={PaletteResultsSlot} context={slotContext} />}
         {/* Search input */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-border/60 bg-surface-2/60">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-border/60 bg-surface/60">
           <Search className="w-5 h-5 text-muted-foreground/70 flex-shrink-0" />
           <Input
             ref={inputRef}

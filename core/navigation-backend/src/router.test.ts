@@ -1,10 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
-import {
-  createMockRpcContext,
-  type RealUser,
-  type ResourceResolver,
-} from "@checkstack/backend-api";
+import { type RealUser, type ResourceResolver } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import {
   RECENT_LIMIT,
   STARRED_LIMIT,

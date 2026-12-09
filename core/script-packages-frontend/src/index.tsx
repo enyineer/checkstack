@@ -41,7 +41,6 @@ export default createFrontendPlugin({
       // either permission.
       route: scriptPackagesRoutes.routes.settings,
       load: loadLandingPage,
-      title: "Script packages",
       nav: {
         icon: Package,
         isVisible: ({ accessRules }) =>
@@ -59,7 +58,6 @@ export default createFrontendPlugin({
         import("./pages/SandboxSettingsPage").then((m) => ({
           default: m.SandboxSettingsPage,
         })),
-      title: "Script sandbox",
       accessRule: scriptSandboxAccess.manage,
     },
   ],

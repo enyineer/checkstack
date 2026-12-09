@@ -56,7 +56,7 @@ export const OAuthClientsCard: React.FC = () => {
             {c.dynamicallyRegistered && (
               <Badge variant="secondary">Self-registered</Badge>
             )}
-            {c.disabled && <Badge variant="warning">Disabled</Badge>}
+            {c.disabled && <Badge variant="secondary">Disabled</Badge>}
           </span>
           <span className="truncate font-mono text-xs text-muted-foreground">
             {c.clientId}

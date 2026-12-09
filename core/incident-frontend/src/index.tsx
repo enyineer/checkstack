@@ -45,7 +45,6 @@ export default createFrontendPlugin({
         import("./pages/IncidentsPage").then((m) => ({
           default: m.IncidentsPage,
         })),
-      title: "Incidents",
       accessRule: incidentAccess.incident.read,
       manageCapability: {
         objectType: incidentResourceTypes.incident,
@@ -65,7 +64,6 @@ export default createFrontendPlugin({
         resourceType: incidentResourceTypes.incident,
         idParam: "incidentId",
       },
-      title: "Incident details",
       // Read-gated; the anonymous role holds this by default (isPublic) but an
       // admin can revoke it, so the route guard always checks the actual grant.
       accessRule: incidentAccess.incident.read,

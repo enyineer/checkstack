@@ -104,7 +104,6 @@ export default {
         surface: {
           DEFAULT: hsl("surface"),
           foreground: hsl("surface-foreground"),
-          2: hsl("surface-2"),
           inset: hsl("surface-inset"),
         },
         status: {

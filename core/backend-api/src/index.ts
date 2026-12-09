@@ -19,7 +19,6 @@ export * from "zod";
 export * from "./config-versioning";
 export * from "./rpc";
 export * from "./fill-readable-page";
-export * from "./test-utils";
 export * from "./hooks";
 export * from "./event-bus-types";
 export * from "./actor";

@@ -33,7 +33,6 @@ export const DashboardsListPage: React.FC = () => {
     <PageLayout
       title="Dashboards"
       subtitle="Charts for your systems from health checks, metrics, logs, traces and SLOs"
-      icon={LayoutDashboard}
       allowed={allowed}
       loading={accessLoading || isLoading}
       actions={

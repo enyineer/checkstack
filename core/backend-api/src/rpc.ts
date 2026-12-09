@@ -1617,4 +1617,3 @@ export interface RpcService {
 }
 
 export { z as zod } from "zod";
-export * from "./contract";

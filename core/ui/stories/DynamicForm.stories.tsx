@@ -10,6 +10,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Forms/DynamicForm",
+  tags: ["autodocs"],
 };
 
 export default meta;

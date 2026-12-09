@@ -54,7 +54,6 @@ export default createFrontendPlugin({
       // sections are contributed by the stream plugins on their own routes.
       route: telemetryRoutes.routes.sources,
       load: loadSources,
-      title: "Telemetry",
       accessRule: telemetryAccess.read,
       manageCapability: {
         objectType: telemetryResourceTypes.source,

@@ -1,7 +1,6 @@
 {
-  "$comment": "Exported @checkstack/ui components that intentionally have no story of their own (checked by `bun run check:story-coverage`). Every entry needs a reason. Entries marked 'baseline gap' predate the guard and should get a story; do not add new ones - write the story instead.",
+  "$comment": "Exported @checkstack/ui components that intentionally have no story of their own (checked by `bun run check:story-coverage`). Every entry needs a reason; the list only shrinks - write the story instead of adding an entry.",
   "components": {
-    "CardHeaderRow": "baseline gap: Card layout sub-part, add it to Card.stories.tsx",
     "DialogOverlay": "internal part: rendered by DialogContent, shown in Dialog.stories.tsx",
     "DynamicOptionsField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
     "FormField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
@@ -12,17 +11,12 @@
     "JsonField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
     "MultiTypeEditorField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
     "PickOrTemplateField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
-    "ReferencedItems": "baseline gap: needs a story",
     "RegistryIcon": "icon helper used by DynamicIcon, shown in DynamicIcon.stories.tsx",
-    "SearchShortcutHint": "baseline gap: needs a story",
     "SelectLabel": "internal part: Select sub-part, shown in Select.stories.tsx",
     "SelectScrollDownButton": "internal part: rendered by SelectContent",
     "SelectScrollUpButton": "internal part: rendered by SelectContent",
     "SelectSeparator": "internal part: Select sub-part, shown in Select.stories.tsx",
     "SheetOverlay": "internal part: rendered by SheetContent, shown in Sheet.stories.tsx",
-    "SystemMultiSelect": "baseline gap: needs a story with a mocked catalog API",
-    "TableFooter": "baseline gap: Table sub-part, add it to Table.stories.tsx",
-    "TemplateInput": "baseline gap: needs a story",
     "TimelineDot": "internal part: rendered by StatusUpdateTimeline, shown in StatusUpdateTimeline.stories.tsx",
     "ToastProvider": "provider: mounted by the Storybook preview decorator for every story, exercised by Toast.stories.tsx",
     "TypefoxEditor": "internal part: the editor implementation behind CodeEditor, shown in CodeEditor.stories.tsx"

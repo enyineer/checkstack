@@ -1,5 +1,4 @@
 import React from "react";
-import type { LucideIcon } from "lucide-react";
 import type { StatusKind } from "@checkstack/common";
 import { cn } from "../utils";
 import { Breadcrumb, type BreadcrumbItem } from "./Breadcrumb";
@@ -25,12 +24,6 @@ Page.displayName = "Page";
 interface PageHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
   title: string;
   subtitle?: string;
-  /**
-   * @deprecated Porcelain page headers show no icon. Accepted (and ignored)
-   * so existing callers keep compiling; the sidebar and breadcrumbs carry the
-   * location instead.
-   */
-  icon?: LucideIcon;
   /**
    * Rendered before the title when set, e.g. a user's avatar on their
    * profile. Keep it at most 2.5rem so the title row keeps its height.
@@ -60,7 +53,6 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
       className,
       title,
       subtitle,
-      icon: _icon,
       leading,
       actions,
       status,

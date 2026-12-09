@@ -24,7 +24,6 @@ export default createFrontendPlugin({
         import("./pages/AnnouncementManagePage").then((m) => ({
           default: m.AnnouncementManagePage,
         })),
-      title: "Announcements",
       accessRule: announcementAccess.manage,
       nav: { icon: Megaphone },
     },

@@ -39,7 +39,7 @@ import {
   AlertDescription,
   type ValidationIssue,
 } from "@checkstack/ui";
-import { Save, Settings, ShieldAlert, Unplug } from "lucide-react";
+import { Save, ShieldAlert, Unplug } from "lucide-react";
 import { resolveRoute } from "@checkstack/common";
 import { useCollectors } from "../hooks/useCollectors";
 import { EditorTree, type TreeNodeId } from "../components/editor/EditorTree";
@@ -693,7 +693,6 @@ const HealthCheckIDEPageContent = () => {
     return (
       <PageLayout
         title="Edit health check"
-        icon={Settings}
         loading
       >
         <div />
@@ -706,7 +705,6 @@ const HealthCheckIDEPageContent = () => {
       <PageLayout
         title="Health check not found"
         subtitle="The requested configuration could not be found."
-        icon={Settings}
       >
         <div className="text-center py-12 text-muted-foreground">
           <p>This configuration may have been deleted.</p>
@@ -719,7 +717,6 @@ const HealthCheckIDEPageContent = () => {
     <PageLayout
       title={isEditMode ? `Edit: ${formState.name || "Unnamed"}` : "New health check"}
       subtitle={activeStrategy?.displayName}
-      icon={Settings}
       maxWidth="full"
       actions={
         <div className="flex items-center gap-2">

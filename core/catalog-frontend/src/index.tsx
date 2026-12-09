@@ -63,7 +63,6 @@ export const catalogPlugin = createFrontendPlugin({
         import("./components/systems/SystemsPage").then((m) => ({
           default: m.SystemsPage,
         })),
-      title: "Systems",
       nav: {
         icon: Server,
         // Visible to anyone who can view systems in the catalog.
@@ -76,7 +75,6 @@ export const catalogPlugin = createFrontendPlugin({
         import("./components/systems/GroupsPage").then((m) => ({
           default: m.GroupsPage,
         })),
-      title: "Groups",
       nav: { icon: FolderTree, accessRule: catalogAccess.group.read },
     },
     {
@@ -85,7 +83,6 @@ export const catalogPlugin = createFrontendPlugin({
         import("./components/systems/EnvironmentsPage").then((m) => ({
           default: m.EnvironmentsPage,
         })),
-      title: "Environments",
       nav: { icon: Boxes, accessRule: catalogAccess.environment.read },
     },
     {

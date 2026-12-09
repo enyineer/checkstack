@@ -13,7 +13,6 @@ export default createFrontendPlugin({
       route: aiRoutes.routes.chat,
       load: () =>
         import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })),
-      title: "Assistant",
       accessRule: aiAccess.chatUse,
     },
     {
@@ -22,7 +21,6 @@ export default createFrontendPlugin({
         import("./pages/MemoriesPage").then((m) => ({
           default: m.MemoriesPage,
         })),
-      title: "Assistant memory",
       accessRule: aiAccess.memoryRead,
       nav: {
         icon: Brain,
@@ -34,7 +32,6 @@ export default createFrontendPlugin({
         import("./pages/SkillsPage").then((m) => ({
           default: m.SkillsPage,
         })),
-      title: "Assistant skills",
       accessRule: aiAccess.skillRead,
       nav: {
         icon: Lightbulb,

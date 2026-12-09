@@ -56,7 +56,6 @@ export default createFrontendPlugin({
         import("./pages/AutomationsIndexPage").then((m) => ({
           default: m.AutomationsPage,
         })),
-      title: "Automations",
       accessRule: automationAccess.read,
       // Team-scoped: a team with any automation grant may reach the list; the
       // backend `listAutomations` post-filters it to their own automations.
@@ -69,7 +68,6 @@ export default createFrontendPlugin({
         import("./pages/AutomationsIndexPage").then((m) => ({
           default: m.AutomationRunsPage,
         })),
-      title: "Automation runs",
       // Every automation's runs: `listRuns` without an automation id needs the
       // GLOBAL read rule (team grants read runs per automation instead), so no
       // manageCapability here.
@@ -81,7 +79,6 @@ export default createFrontendPlugin({
         import("./pages/AutomationsIndexPage").then((m) => ({
           default: m.AutomationTemplatesPage,
         })),
-      title: "Automation templates",
       accessRule: automationAccess.manage,
       // Team-scoped: a team with an automation creator grant may reach create.
       manageCapability: { objectType: automationResourceTypes.automation },
@@ -92,7 +89,6 @@ export default createFrontendPlugin({
         import("./pages/AutomationEditPage").then((m) => ({
           default: m.AutomationEditPage,
         })),
-      title: "New automation",
       accessRule: automationAccess.manage,
       // Team-scoped: a team with an automation creator grant may reach create.
       manageCapability: { objectType: automationResourceTypes.automation },
@@ -103,7 +99,6 @@ export default createFrontendPlugin({
         import("./pages/AutomationEditPage").then((m) => ({
           default: m.AutomationEditPage,
         })),
-      title: "Edit automation",
       accessRule: automationAccess.read,
       // Team-scoped: a team manager of an automation may reach its edit page
       // (the page + backend enforce the per-instance manage grant).
@@ -112,7 +107,6 @@ export default createFrontendPlugin({
     {
       route: automationRoutes.routes.runs,
       load: () => import("./pages/RunsPage").then((m) => ({ default: m.RunsPage })),
-      title: "Run history",
       accessRule: automationAccess.read,
     },
     {
@@ -121,7 +115,6 @@ export default createFrontendPlugin({
         import("./pages/RunDetailPage").then((m) => ({
           default: m.RunDetailPage,
         })),
-      title: "Run details",
       accessRule: automationAccess.read,
     },
     {
@@ -130,7 +123,6 @@ export default createFrontendPlugin({
         import("./pages/AutomationsIndexPage").then((m) => ({
           default: m.AutomationPlaygroundPage,
         })),
-      title: "Template playground",
       accessRule: automationAccess.read,
       // `renderTemplate` is type-scoped: any automation grant may use it, so a
       // team-scoped user reaches the tab like the list.

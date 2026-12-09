@@ -23,8 +23,8 @@ export function create{{pluginNamePascal}}Router({
   const service = new {{pluginNamePascal}}Service(database);
 
   return os.router({
-    getItems: os.getItems.handler(async () => {
-      return await service.getItems();
+    listItems: os.listItems.handler(async ({ input }) => {
+      return await service.listItems(input);
     }),
 
     getItem: os.getItem.handler(async ({ input }) => {

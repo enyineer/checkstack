@@ -199,7 +199,6 @@ export function porcelainCssVariables({
     { name: "popover", value: color(p.surface), note: "= surface" },
     { name: "popover-foreground", value: color(p.ink) },
     { name: "surface-foreground", value: color(p.ink) },
-    { name: "surface-2", value: color(p.surface), note: "deprecated = surface" },
     { name: "surface-inset", value: color(p.inset), note: "= inset" },
     { name: "primary", value: color(p.ink), note: "= ink (no longer violet)" },
     { name: "primary-foreground", value: color(p.inkContrast) },

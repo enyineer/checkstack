@@ -167,45 +167,6 @@ export function isDestinationSchema(schema: z.ZodTypeAny): boolean {
   return getConfigMeta(schema)?.["x-destination"] === true;
 }
 
-/**
- * Check if a schema has color metadata.
- */
-export function isColorSchema(schema: z.ZodTypeAny): boolean {
-  return getConfigMeta(schema)?.["x-color"] === true;
-}
-
-/**
- * Check if a schema has hidden metadata.
- */
-export function isHiddenSchema(schema: z.ZodTypeAny): boolean {
-  return getConfigMeta(schema)?.["x-hidden"] === true;
-}
-
-/**
- * Check if a schema is marked templatable (its string value is rendered
- * through the template engine before the collector reads it).
- */
-export function isTemplatableSchema(schema: z.ZodTypeAny): boolean {
-  return getConfigMeta(schema)?.["x-templatable"] === true;
-}
-
-/**
- * Get options resolver metadata for a schema.
- */
-export function getOptionsResolverMetadata(
-  schema: z.ZodTypeAny,
-):
-  | { resolver: string; dependsOn?: string[]; searchable?: boolean }
-  | undefined {
-  const meta = getConfigMeta(schema);
-  if (!meta?.["x-options-resolver"]) return undefined;
-  return {
-    resolver: meta["x-options-resolver"],
-    dependsOn: meta["x-depends-on"],
-    searchable: meta["x-searchable"],
-  };
-}
-
 // ============================================================================
 // TYPED ZOD CONFIG - Uses .register() directly instead of overriding .meta()
 // ============================================================================

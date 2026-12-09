@@ -54,7 +54,7 @@ export const StatusAnnouncementsWidget: React.FC<StatusWidgetRendererProps> = ({
   if (!parsed.success || parsed.data.announcements.length === 0) return null;
   return (
     <section className="overflow-hidden rounded-[var(--d-card-r)] border border-border bg-surface">
-      <div className="flex items-center gap-2 border-b border-border bg-surface-2 px-5 py-3">
+      <div className="flex items-center gap-2 border-b border-border bg-surface px-5 py-3">
         <Megaphone className="h-4 w-4 text-muted-foreground" />
         <h3 className="text-sm font-semibold text-muted-foreground">
           {label ?? "Announcements"}

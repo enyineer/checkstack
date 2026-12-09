@@ -11,7 +11,6 @@ import { createContext, useContext, useEffect } from "react";
 import {
   RefreshIntervalSchema,
   TimeExpressionSchema,
-  isRelativeTimeRange,
   type TimeRange,
 } from "@checkstack/common";
 
@@ -149,17 +148,6 @@ export function effectiveEnvironmentId({
 }): string | undefined {
   if (urlEnvironment === ALL_ENVIRONMENTS) return undefined;
   return urlEnvironment ?? defaultEnvironmentId;
-}
-
-/** Whether the scope is paused (explicit pause, or an absolute range). */
-export function isScopePaused({
-  explicitPause,
-  timeRange,
-}: {
-  explicitPause: boolean;
-  timeRange: TimeRange;
-}): boolean {
-  return explicitPause || !isRelativeTimeRange({ range: timeRange });
 }
 
 /** Defaults a page applies when the URL has no time range / refresh. */

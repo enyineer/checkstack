@@ -4,6 +4,7 @@ import { Button } from "../src/components/Button";
 
 const meta: Meta = {
   title: "Foundations/DensityProvider",
+  tags: ["autodocs"],
 };
 
 export default meta;

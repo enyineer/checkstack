@@ -1,5 +1,6 @@
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
+import { ORPCError } from "@orpc/server";
 import * as schema from "./schema";
 import { {{pluginNameCamel}}Items } from "./schema";
 import type {
@@ -10,8 +11,13 @@ import type {
 export class {{pluginNamePascal}}Service {
   constructor(private readonly database: SafeDatabase<typeof schema>) {}
 
-  async getItems() {
-    return await this.database.select().from({{pluginNameCamel}}Items);
+  async listItems({ limit, offset }: { limit: number; offset: number }) {
+    return await this.database
+      .select()
+      .from({{pluginNameCamel}}Items)
+      .orderBy(desc({{pluginNameCamel}}Items.createdAt))
+      .limit(limit)
+      .offset(offset);
   }
 
   async getItem(id: string) {
@@ -21,7 +27,7 @@ export class {{pluginNamePascal}}Service {
       .where(eq({{pluginNameCamel}}Items.id, id));
 
     if (!item) {
-      throw new Error(`Item with id ${id} not found`);
+      throw new ORPCError("NOT_FOUND", { message: "Item not found" });
     }
 
     return item;
@@ -37,7 +43,7 @@ export class {{pluginNamePascal}}Service {
       .returning();
 
     if (!item) {
-      throw new Error("Failed to create item");
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create item" });
     }
 
     return item;
@@ -55,7 +61,7 @@ export class {{pluginNamePascal}}Service {
       .returning();
 
     if (!item) {
-      throw new Error(`Item with id ${id} not found`);
+      throw new ORPCError("NOT_FOUND", { message: "Item not found" });
     }
 
     return item;

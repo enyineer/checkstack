@@ -28,7 +28,6 @@ export default createFrontendPlugin({
         import("./pages/SecretsSettingsPage").then((m) => ({
           default: m.SecretsSettingsPage,
         })),
-      title: "Secrets",
       accessRule: secretsAccess.secret.manage,
       // Team-scoped secret owners reach the page through their team grant.
       manageCapability: { objectType: secretsResourceTypes.secret },
@@ -43,7 +42,6 @@ export default createFrontendPlugin({
         import("./pages/SecretDetailPage").then((m) => ({
           default: m.SecretDetailPage,
         })),
-      title: "Secret",
       accessRule: secretsAccess.secret.manage,
       manageCapability: { objectType: secretsResourceTypes.secret },
     },

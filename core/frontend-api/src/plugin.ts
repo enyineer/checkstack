@@ -178,12 +178,6 @@ export interface NavPresentation {
 }
 
 /**
- * @deprecated Use {@link NavPresentation}. `group`, `label` and `order` were
- * removed: placement now comes from the route's IA (`RouteSpec.ia`).
- */
-export type NavEntry = NavPresentation;
-
-/**
  * A query-aware redirect for an old URL that a plain `RouteSpec.legacy` path
  * cannot express (the target depends on the query string).
  */
@@ -204,12 +198,6 @@ export interface LegacyRedirect {
 interface PluginRouteBase {
   /** Route definition from common package */
   route: RouteDefinition;
-  /**
-   * Page title.
-   * @deprecated The page's name now comes from `route.ia.label`; kept for one
-   * minor release.
-   */
-  title?: string;
   /** Access rule required to access this route (use access object from common package) */
   accessRule?: AccessRule;
   /**
@@ -235,8 +223,6 @@ interface PluginRouteBase {
    *    providers, so it can call the API.
    */
   chrome?: "app" | "minimal" | "none";
-  /** @deprecated Use `chrome: "none"`. */
-  standalone?: boolean;
   /**
    * Which global scope controls the top bar shows for this page (see
    * `useGlobalScope`). Default `{ environment: true, time: false }`: a page

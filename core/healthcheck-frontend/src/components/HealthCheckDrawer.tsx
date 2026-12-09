@@ -35,7 +35,6 @@ import {
   EMPTY_TABLE_FILTERS,
   type DataTableFilterState,
   StackedTimeline,
-  usePerformance,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -329,7 +328,6 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   // Selected run for the nested detail sheet.
   const [detailRunId, setDetailRunId] = useState<string | undefined>();
 
-  const { isLowPower } = usePerformance();
   const chartBuckets = chartContext?.buckets ?? [];
   const healthyPercent = bucketHealthyPercent({ buckets: chartBuckets });
   const avgLatency = bucketAvgLatencyMs({ buckets: chartBuckets });
@@ -380,7 +378,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
           {/* Zone 1 — Hero status banner */}
           <div
             className={cn(
-              chartCardChromeClass({ isLowPower }),
+              chartCardChromeClass(),
               "space-y-3 p-[var(--d-pad)]",
             )}
           >

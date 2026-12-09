@@ -224,7 +224,7 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
 
   if (isLoading) {
     return (
-      <DetailCard surface="flat" className="flex items-center justify-center px-3 py-2">
+      <DetailCard className="flex items-center justify-center px-3 py-2">
         <LoadingSpinner />
       </DetailCard>
     );

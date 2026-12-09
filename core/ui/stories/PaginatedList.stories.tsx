@@ -5,6 +5,7 @@ import { usePagination } from "../src/hooks/usePagination";
 
 const meta: Meta = {
   title: "Components/Data/PaginatedList",
+  tags: ["autodocs"],
 };
 
 export default meta;

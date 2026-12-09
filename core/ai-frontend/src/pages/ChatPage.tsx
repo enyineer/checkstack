@@ -1,6 +1,5 @@
 import { useCallback } from "react";
 import { useSearchParams } from "react-router";
-import { Sparkles } from "lucide-react";
 import { PageLayout } from "@checkstack/ui";
 import { AssistantConversation } from "../components/AssistantConversation";
 
@@ -34,7 +33,6 @@ export function ChatPage() {
     <PageLayout
       title="Assistant"
       subtitle="Chat with Checkstack's built-in assistant. It can read incidents, health checks and anomalies, and propose changes for you to confirm."
-      icon={Sparkles}
       fillHeight
     >
       <AssistantConversation

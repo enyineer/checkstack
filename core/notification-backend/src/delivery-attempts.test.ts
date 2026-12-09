@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import type { Logger, NotificationSendContext } from "@checkstack/backend-api";
 import { ORPCError } from "@orpc/server";
 import {

@@ -56,7 +56,6 @@
     --popover: 60 25% 98.4%; /* #FCFCFA, = surface */
     --popover-foreground: 216 9.8% 10%; /* #17191C */
     --surface-foreground: 216 9.8% 10%; /* #17191C */
-    --surface-2: 60 25% 98.4%; /* #FCFCFA, deprecated = surface */
     --surface-inset: 60 13.6% 91.4%; /* #ECECE6, = inset */
     --primary: 216 9.8% 10%; /* #17191C, = ink (no longer violet) */
     --primary-foreground: 60 25% 98.4%; /* #FCFCFA */
@@ -132,7 +131,6 @@
     --popover: 210 10.3% 11.4%; /* #1A1D20, = surface */
     --popover-foreground: 80 6.4% 90.8%; /* #E8E9E6 */
     --surface-foreground: 80 6.4% 90.8%; /* #E8E9E6 */
-    --surface-2: 210 10.3% 11.4%; /* #1A1D20, deprecated = surface */
     --surface-inset: 210 10.5% 14.9%; /* #22262A, = inset */
     --primary: 80 6.4% 90.8%; /* #E8E9E6, = ink (no longer violet) */
     --primary-foreground: 216 9.8% 10%; /* #17191C */

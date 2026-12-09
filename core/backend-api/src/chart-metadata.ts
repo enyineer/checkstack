@@ -41,14 +41,3 @@ export interface ChartMeta {
   "x-chart-unit"?: string;
 }
 
-/**
- * Type guard to check if metadata contains chart information.
- */
-export function isChartMeta(meta: unknown): meta is ChartMeta {
-  return (
-    typeof meta === "object" &&
-    meta !== null &&
-    "x-chart-type" in meta &&
-    typeof (meta as ChartMeta)["x-chart-type"] === "string"
-  );
-}

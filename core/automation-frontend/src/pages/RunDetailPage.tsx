@@ -143,7 +143,7 @@ const RunDetailContent: React.FC = () => {
 
   if (!automationId || !runId) {
     return (
-      <PageLayout title="Run not found" icon={History} allowed={false}>
+      <PageLayout title="Run not found" allowed={false}>
         <EmptyState
           icon={<History className="h-8 w-8 text-muted-foreground" />}
           title="Missing run id"
@@ -169,7 +169,6 @@ const RunDetailContent: React.FC = () => {
             })
           : undefined
       }
-      icon={History}
       loading={accessLoading}
       allowed={allowed}
       actions={

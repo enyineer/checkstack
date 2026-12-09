@@ -578,7 +578,7 @@ function PresetSelector({ value, onChange, disabled }: PresetSelectorProps) {
                 "px-4 py-1.5 text-xs font-semibold rounded-md",
                 !isLowPower && "transition-all",
                 selected
-                  ? "bg-surface-2 text-foreground"
+                  ? "bg-surface text-foreground"
                   : "text-muted-foreground hover:text-foreground",
                 "disabled:opacity-50 disabled:cursor-not-allowed capitalize",
               )}
@@ -625,7 +625,7 @@ function BehaviorSelector({
         onValueChange={(val) => onChange(val as AnomalyDirection | "auto")}
         disabled={disabled}
       >
-        <SelectTrigger className="h-10 transition-colors bg-surface focus:bg-surface-2">
+        <SelectTrigger className="h-10 transition-colors bg-surface focus:bg-surface">
           <SelectValue placeholder="Auto-detect">
             <div className="flex items-center gap-2 min-w-0">
               <Icon className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -813,7 +813,7 @@ function AdvancedControls({
                 onChange(field, "minAbsoluteDelta", next);
               }}
               disabled={disabled}
-              className="h-10 transition-colors bg-surface focus:bg-surface-2"
+              className="h-10 transition-colors bg-surface focus:bg-surface"
             />
             <p className="text-[10.5px] text-muted-foreground leading-relaxed">
               Anomaly only fires when the value differs from the recent average
@@ -856,7 +856,7 @@ function AdvancedControls({
                 onChange(field, "minRelativeDelta", next);
               }}
               disabled={disabled}
-              className="h-10 transition-colors bg-surface focus:bg-surface-2"
+              className="h-10 transition-colors bg-surface focus:bg-surface"
             />
             <p className="text-[10.5px] text-muted-foreground leading-relaxed">
               Anomaly only fires when the proportional change exceeds this

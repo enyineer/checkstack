@@ -65,7 +65,7 @@ export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <Badge
-                    variant={isSelf ? "destructive" : "warning"}
+                    variant={isSelf ? "destructive" : "outline"}
                   >
                     {isSelf
                       ? "Self"

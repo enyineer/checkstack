@@ -28,12 +28,6 @@ interface PerformanceContextValue {
   prefersReducedMotion: boolean;
   /** Set the user's "Reduce motion" preference (cached in localStorage). */
   setReduceMotion: (value: boolean) => void;
-  /** @deprecated Use `reduceMotion`. */
-  manualLowPower: boolean;
-  /** @deprecated Use `setReduceMotion(!reduceMotion)`. */
-  toggleManualLowPower: () => void;
-  /** @deprecated Use `setReduceMotion`. */
-  setManualLowPower: (value: boolean) => void;
 }
 
 // Registered (singleton) context: @checkstack/ui is bundled per consumer, but
@@ -46,9 +40,6 @@ const PerformanceContext = createRegisteredContext<PerformanceContextValue>(
     reduceMotion: false,
     prefersReducedMotion: false,
     setReduceMotion: () => {},
-    manualLowPower: false,
-    toggleManualLowPower: () => {},
-    setManualLowPower: () => {},
   },
 );
 
@@ -104,23 +95,12 @@ export const PerformanceProvider: React.FC<PerformanceProviderProps> = ({
     setReduceMotionState(value);
   }, []);
 
-  const toggleManualLowPower = useCallback(() => {
-    setReduceMotionState((prev) => {
-      const next = !prev;
-      globalThis.localStorage?.setItem(REDUCE_MOTION_STORAGE_KEY, String(next));
-      return next;
-    });
-  }, []);
-
   const value: PerformanceContextValue = {
     isLowPower: resolveIsLowPower({ reduceMotion, prefersReducedMotion }),
     isLoaded,
     reduceMotion,
     prefersReducedMotion,
     setReduceMotion,
-    manualLowPower: reduceMotion,
-    toggleManualLowPower,
-    setManualLowPower: setReduceMotion,
   };
 
   return (

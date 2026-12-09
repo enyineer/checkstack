@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
-import { createMockRpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import type { RpcContext } from "@checkstack/backend-api";
 import {
   DEFAULT_TRACE_STREAM_CONFIG,

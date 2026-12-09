@@ -114,7 +114,6 @@ export default createFrontendPlugin({
         import("./pages/TraceStreamListPage").then((m) => ({
           default: m.TraceStreamListPage,
         })),
-      title: "Trace streams",
       // A READ surface (create/tokens/settings are gated per-action inside the
       // pages). Streams are team-scopable, so a team read grant (no global rule)
       // must reveal the route: manageCapability admits grant-holders of
@@ -131,7 +130,6 @@ export default createFrontendPlugin({
         import("./pages/TraceStreamDetailPage").then((m) => ({
           default: m.TraceStreamDetailPage,
         })),
-      title: "Trace stream",
       accessRule: tracestreamAccess.read,
       manageCapability: {
         objectType: tracestreamResourceTypes.stream,

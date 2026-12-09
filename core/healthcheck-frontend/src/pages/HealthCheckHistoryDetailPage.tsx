@@ -23,7 +23,6 @@ import {
   usePaginationSync,
   useKeptPrevious,
   useIsMobile,
-  usePerformance,
   chartCardChromeClass,
   BackLink,
   Button,
@@ -44,7 +43,7 @@ import {
   type DateRange,
 } from "@checkstack/ui";
 import { useParams, useNavigate } from "react-router";
-import { History, MousePointerClick } from "lucide-react";
+import { MousePointerClick } from "lucide-react";
 import { type HealthCheckRunDetailed } from "../components/HealthCheckRunsTable";
 import { RunHistoryList } from "../components/RunHistoryList";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
@@ -76,7 +75,6 @@ const HealthCheckHistoryDetailPageContent = () => {
   const satelliteClient = usePluginClient(SatelliteApi);
   const accessApi = useApi(accessApiRef);
   const isMobile = useIsMobile();
-  const { isLowPower } = usePerformance();
   // Capability-aware: a team-scoped manager of a health check OR of a system
   // (a system's owning team sees its runs) can open detailed run history too,
   // matching the route guard; the data procs authorize the specific
@@ -297,7 +295,6 @@ const HealthCheckHistoryDetailPageContent = () => {
         0,
         8,
       )}...`}
-      icon={History}
       loading={accessLoading}
       allowed={canManage}
       actions={
@@ -384,7 +381,7 @@ const HealthCheckHistoryDetailPageContent = () => {
           ) : (
             <div
               className={cn(
-                chartCardChromeClass({ isLowPower }),
+                chartCardChromeClass(),
                 "p-[var(--d-pad)]",
               )}
             >

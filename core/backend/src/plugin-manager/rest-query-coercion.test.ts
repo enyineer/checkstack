@@ -3,15 +3,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { implement } from "@orpc/server";
 import { proc } from "@checkstack/common";
-import {
-  coreServices,
-  createMockRpcContext,
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type AuthService,
-  type EventBus,
-  type RpcContext,
-} from "@checkstack/backend-api";
+import { coreServices, autoAuthMiddleware, correlationMiddleware, type AuthService, type EventBus, type RpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { ServiceRegistry } from "../services/service-registry";
 import { createRestRouteHandler, registerRestRoute } from "./api-router";
 

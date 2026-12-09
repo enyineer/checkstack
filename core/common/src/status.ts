@@ -71,10 +71,6 @@ export const STATUS_WORD: Readonly<Record<StatusKind, string>> = {
   paused: "Paused",
 };
 
-export function isStatusKind(value: unknown): value is StatusKind {
-  return statusKindSchema.safeParse(value).success;
-}
-
 /**
  * The worst of a set of statuses by {@link STATUS_RANK}, ignoring neutral
  * values. `undefined` when there is nothing to rank.

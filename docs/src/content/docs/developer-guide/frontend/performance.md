@@ -30,10 +30,8 @@ const { isLowPower, reduceMotion, prefersReducedMotion } = usePerformance();
 ```
 
 > [!NOTE]
-> `manualLowPower`, `toggleManualLowPower` and `setManualLowPower` remain as
-> deprecated aliases of `reduceMotion` / `setReduceMotion`. They only change the
-> local value; to save the preference for a signed-in user, use
-> `useUiPreferences()` from `@checkstack/theme-frontend`.
+> `setReduceMotion` only changes the local value. To save the preference for a
+> signed-in user, use `useUiPreferences()` from `@checkstack/theme-frontend`.
 
 ## What is left to degrade after Porcelain
 
