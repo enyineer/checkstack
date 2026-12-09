@@ -5,6 +5,7 @@ import type {
   StatusKind,
 } from "@checkstack/common";
 import type {
+  TriageGroup,
   TriageIssueDraft,
   TriageIssueKind,
   TriageScope,
@@ -255,6 +256,18 @@ export interface TriageWallCreator {
   teamIds: readonly string[];
 }
 
+/**
+ * Read triage's issue groups AS the link's creator: every source is gated by
+ * the creator's own rules and team grants (the same per-principal gate as the
+ * signed-in `getIssues`), so a view never shows more than the creator may read.
+ * A provider that needs a system's issue verdict uses this instead of a
+ * trusted (service) read, which sees every source.
+ */
+export type TriageCreatorIssueReader = (args: {
+  systemIds: readonly string[];
+  environmentId?: string | null;
+}) => Promise<TriageGroup[]>;
+
 /** What a non-Home view answers for one read of a link. */
 export type TriageWallViewRead =
   | {
@@ -302,6 +315,8 @@ export interface TriageWallViewProvider {
     creator: TriageWallCreator;
     linkName: string;
     now: Date;
+    /** Triage's issues, narrowed to what `creator` may read. */
+    readIssues: TriageCreatorIssueReader;
   }): Promise<TriageWallViewRead>;
 }
 

@@ -66,6 +66,58 @@ describe("buildHealthStatusFrame verdict", () => {
   });
 });
 
+describe("System row detail", () => {
+  const healthyResponse: HealthStatusInput = {
+    status: "healthy",
+    checkStatuses: [],
+  };
+  const detail = ({
+    base = healthyResponse,
+    verdict,
+    verdictReason,
+  }: {
+    base?: HealthStatusInput;
+    verdict?: "down" | "degraded" | null;
+    verdictReason?: string | null;
+  }) =>
+    buildHealthStatusFrame({
+      response: base,
+      includeSystemRow: true,
+      verdict,
+      verdictReason,
+    }).rows[0]?.detail;
+
+  it("names the verdict's reason when the triage verdict made the status", () => {
+    expect(
+      detail({ verdict: "down", verdictReason: "Open incident: Checkout outage" }),
+    ).toBe("Open incident: Checkout outage");
+  });
+
+  it("keeps 'Forced by' when only a health override made the status", () => {
+    const overridden: HealthStatusInput = {
+      status: "unhealthy",
+      checkStatuses: [],
+      override: { source: "incident", reason: "Checkout outage" },
+    };
+    expect(detail({ base: overridden })).toBe(
+      "Forced by incident: Checkout outage",
+    );
+    // The verdict is not worse than what the checks already report: not its doing.
+    expect(
+      detail({
+        base: overridden,
+        verdict: "degraded",
+        verdictReason: "SLO: Latency",
+      }),
+    ).toBe("Forced by incident: Checkout outage");
+  });
+
+  it("shows no reason for a neutral verdict or a verdict-free healthy system", () => {
+    expect(detail({ verdict: null, verdictReason: null })).toBeNull();
+    expect(detail({})).toBeNull();
+  });
+});
+
 describe("buildHealthStatusFrame", () => {
   it("leads with string + status columns for the status visualization", () => {
     const frame = buildHealthStatusFrame({ response, includeSystemRow: true });

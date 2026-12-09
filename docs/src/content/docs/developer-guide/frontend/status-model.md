@@ -73,16 +73,17 @@ resolveEnvironmentStatus({
 
 | Surface | Where it resolves |
 |---|---|
-| Systems list | `buildSystemsTableRows` combines the batched `triage.getIssues` verdicts with the bulk health filler (`CatalogBrowseHealthSlot`), so the status column and the worst-first sort agree with Home. The health filter and group rollups use `overlayVerdicts`. |
+| Systems list | `buildSystemsTableRows` combines the batched `triage.getIssues` verdicts with the bulk health filler (`CatalogBrowseHealthSlot`), so the status column and the worst-first sort agree with Home. The health filter and group rollups use `overlayVerdicts`. Both inputs are read for the selected environment (`getIssues({ environmentId })` and `getBulkSystemHealthStatus({ environmentId })`), so an environment-scoped view never mixes slices. |
+| Systems list, Signals column | The health badge (`SystemHealthBadge`) receives the row's resolved status through `SystemStateBadgesSlot` (`resolvedStatus`) and shows it (Down or Degraded; Up and No data show no badge), so it never contradicts the Status column. No per-row query. |
 | System page header | `resolveBannerStatus` (triage verdict plus the hub's rollup). |
 | Environment subline | `catalog.getSystemSituation` folds the triage issues into each environment (`resolveEnvironmentStatus`), so "production down" never contradicts the header. |
 | Wall tiles | `buildWallSnapshot` (the verdict, else the strip's measured health). |
 | Home, sidebar badge, favicon | The triage group status and `worstStatus` of the visible groups. |
 | System page rail: "Depends on" | `resolveUpstreamStatus` (`dependency-frontend`): one batched `triage.getIssues` for all upstream systems plus the bulk check health. |
-| System page rail: "Affected downstream" | `downstreamWithVerdicts` (`catalog-frontend`): the hub's downstream check health with the batched triage verdict overlaid (`overlayStatusVerdicts`). |
-| Dashboards "Health status" panel, in the app and on the wall | The panel's rolled-up "System" row: `buildHealthStatusFrame({ verdict })` (`healthcheck-common`), fed by `useHealthStatusData` in the app and by `healthStatusSnapshotReader` on the wall. |
+| System page rail: "Affected downstream" | The hub already resolves it: `catalog.getSystemSituation` overlays each downstream system's triage verdict (read as the caller) on its check health in `reach.downstream[].status` (`overlayStatusVerdicts`, in catalog-backend), so the rail, AI and MCP consumers see the same status. The frontend renders it as is. |
+| Dashboards "Health status" panel, in the app and on the wall | The panel's rolled-up "System" row: `buildHealthStatusFrame({ verdict, verdictReason })` (`healthcheck-common`), fed by `useHealthStatusData` in the app and by `healthStatusSnapshotReader` on the wall. The row's detail names the cause: when the triage verdict made the status it is the top issue (`verdictReason`: "Open incident: Checkout outage (+1 more)"; the wall shows only the kind, "Open incident", because it is anonymous), otherwise a health override ("Forced by ..."). On the wall the verdict is read as the link's creator (`readIssues`), so it is narrowed to the triage sources the creator may read. |
 
-Per-signal widgets stay per-signal on purpose: the Checks card on a system page counts checks ("2 of 2 checks up"), and the health badge in the Signals column reports checks. They describe one input; the status is the verdict. The same holds for the per-check rows of the dashboards "Health status" panel: only its "System" row is the resolved status.
+Per-signal widgets stay per-signal on purpose: the Checks card on a system page counts checks ("2 of 2 checks up"). It describes one input; the status is the verdict. (The health badge in the Systems list Signals column is not per-signal: it shows the row's resolved status. On other surfaces that mount the same badge slot without a resolved status, it reports checks.) The same holds for the per-check rows of the dashboards "Health status" panel: only its "System" row is the resolved status.
 
 ## Per-domain mappers
 

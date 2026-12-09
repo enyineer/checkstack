@@ -35,6 +35,7 @@ function args({
       to: new Date("2026-01-08T00:00:00Z"),
     },
     maxDataPoints: 300,
+    readIssues: async () => [],
     gate: async ({ ids }) => ids.filter((id) => allowed.includes(id)),
     rpcClient: {
       forPlugin: () => client,

@@ -1099,7 +1099,10 @@ export const createHealthCheckRouter = (opts: {
         // Per-entity caching: each system's status is cached individually
         // and invalidated by id on mutations, so dashboards with overlapping
         // (but non-identical) system sets share cache entries.
-        const statuses = await cache.readBulk(input.systemIds);
+        const statuses = await cache.readBulk(
+          input.systemIds,
+          input.environmentId,
+        );
         return { statuses: await foldIncidentOverrides(statuses) };
       },
     ),

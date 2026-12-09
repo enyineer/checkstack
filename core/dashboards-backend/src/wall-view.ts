@@ -14,6 +14,7 @@ import {
   type WallQueryState,
 } from "@checkstack/dashboards-common";
 import type {
+  TriageCreatorIssueReader,
   TriageWallCreator,
   TriageWallViewProvider,
   TriageWallViewRead,
@@ -152,6 +153,7 @@ export function createDashboardWallView(
     fingerprint,
     readableSystems,
     window,
+    readIssues,
   }: {
     query: PanelQuery;
     dashboard: Dashboard;
@@ -160,6 +162,7 @@ export function createDashboardWallView(
     fingerprint: string;
     readableSystems: ReadonlySet<string>;
     window: { from: Date; to: Date };
+    readIssues: TriageCreatorIssueReader;
   }): Promise<WallQueryState> {
     const reader = deps.snapshotReader(query.dataSourceId);
     const spec = deps.dataSourceSpec(query.dataSourceId);
@@ -192,6 +195,7 @@ export function createDashboardWallView(
               maxDataPoints: WALL_MAX_DATA_POINTS,
               gate: ({ accessRule, resourceType, ids }) =>
                 deps.gate({ principal, accessRule, resourceType, ids }),
+              readIssues,
               rpcClient: deps.rpcClient,
             }),
             ms: WALL_READER_TIMEOUT_MS,
@@ -234,7 +238,12 @@ export function createDashboardWallView(
       return { ok: true };
     },
 
-    async read({ scope, creator, now }): Promise<TriageWallViewRead> {
+    async read({
+      scope,
+      creator,
+      now,
+      readIssues,
+    }): Promise<TriageWallViewRead> {
       if (scope.kind !== "dashboard") return { state: "unavailable", revoke: false };
       const dashboard = await deps.getDashboard({ id: scope.dashboardId });
       // Deleted: nothing will ever be shown again.
@@ -291,6 +300,7 @@ export function createDashboardWallView(
                 fingerprint,
                 readableSystems,
                 window,
+                readIssues,
               }),
             })),
           );

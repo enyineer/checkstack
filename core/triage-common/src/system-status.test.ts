@@ -4,6 +4,7 @@ import {
   overlayStatusVerdicts,
   resolveEnvironmentStatus,
   resolveSystemStatus,
+  verdictReason,
   verdictsFromGroups,
 } from "./system-status";
 
@@ -72,6 +73,36 @@ describe("resolveSystemStatus", () => {
   it("maintenance beats no data and up", () => {
     expect(resolveSystemStatus({ issueStatus: "maintenance", healthStatus: "nodata" })).toBe("maintenance");
     expect(resolveSystemStatus({ issueStatus: "maintenance", healthStatus: "up" })).toBe("maintenance");
+  });
+});
+
+describe("verdictReason", () => {
+  const group = {
+    issues: [
+      { kind: "slo" as const, title: "Checkout latency", status: "degraded" as const },
+      { kind: "incident" as const, title: "Checkout outage", status: "down" as const },
+      { kind: "incident" as const, title: "Minor note", status: null },
+    ],
+  };
+
+  it("names the worst issue and how many others there are", () => {
+    expect(verdictReason({ group, includeTitle: true })).toBe(
+      "Open incident: Checkout outage (+1 more)",
+    );
+  });
+
+  it("names only the kind where the title must not be shown (anonymous wall)", () => {
+    expect(verdictReason({ group, includeTitle: false })).toBe("Open incident");
+  });
+
+  it("is null without an issue that has a status (only neutral issues, or no group)", () => {
+    expect(
+      verdictReason({
+        group: { issues: [{ kind: "incident", title: "Minor", status: null }] },
+        includeTitle: true,
+      }),
+    ).toBeNull();
+    expect(verdictReason({ group: undefined, includeTitle: true })).toBeNull();
   });
 });
 

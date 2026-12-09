@@ -69,10 +69,40 @@ export function resolveSystemRowStatus({
   return resolved;
 }
 
+/**
+ * The "System" row's detail text. When the TRIAGE verdict made the status (it
+ * is worse than the checks report), the reason is the verdict's own
+ * (`verdictReason`, e.g. "Open incident: Checkout outage"); otherwise a health
+ * override explains it ("Forced by ..."). Never both: the status has one
+ * cause, and the text names it.
+ */
+export function systemRowDetail({
+  response,
+  verdict,
+  verdictReason,
+}: {
+  response: HealthStatusInput;
+  verdict: StatusKind | null | undefined;
+  verdictReason: string | null | undefined;
+}): string | null {
+  const healthKind = healthStatusToKind({
+    status: response.status as SystemHealthStatus,
+  });
+  const verdictDrives =
+    verdict !== undefined &&
+    resolveSystemStatus({ issueStatus: verdict, healthStatus: healthKind }) !==
+      healthKind;
+  if (verdictDrives && verdictReason) return verdictReason;
+  return response.override
+    ? `Forced by ${response.override.source}: ${response.override.reason}`
+    : null;
+}
+
 export function buildHealthStatusFrame({
   response,
   includeSystemRow,
   verdict,
+  verdictReason,
 }: {
   response: HealthStatusInput;
   includeSystemRow: boolean;
@@ -82,6 +112,12 @@ export function buildHealthStatusFrame({
    * deliberately stay per-check. `undefined` = not known.
    */
   verdict?: StatusKind | null;
+  /**
+   * Why the verdict is what it is (the top issue, see `verdictReason` in
+   * `@checkstack/triage-common`). Shown as the "System" row's detail when the
+   * verdict, not the checks, decided the status.
+   */
+  verdictReason?: string | null;
 }): TableFrame {
   const checkRows = response.checkStatuses.map((check) => ({
     check: check.configurationName,
@@ -105,9 +141,7 @@ export function buildHealthStatusFrame({
     lastRunAt: lastRuns.length > 0 ? Math.max(...lastRuns) : null,
     failing: checkRows.reduce((sum, r) => sum + r.failing, 0),
     slices: checkRows.reduce((sum, r) => sum + r.slices, 0),
-    detail: response.override
-      ? `Forced by ${response.override.source}: ${response.override.reason}`
-      : null,
+    detail: systemRowDetail({ response, verdict, verdictReason }),
   };
   return {
     kind: "table",

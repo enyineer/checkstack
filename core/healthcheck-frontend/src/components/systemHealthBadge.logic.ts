@@ -1,4 +1,4 @@
-import type { StatusKind } from "@checkstack/common";
+import { STATUS_WORD, type StatusKind } from "@checkstack/common";
 import type { SystemHealthStatus } from "@checkstack/healthcheck-common";
 
 /** The badge to render, or `null` for no badge. */
@@ -27,6 +27,31 @@ export interface HealthBadgeModel {
  * status.
  */
 export function resolveHealthBadge({
+  status,
+  overrideReason,
+  resolvedStatus,
+}: {
+  status: SystemHealthStatus | undefined;
+  overrideReason?: string;
+  /**
+   * The system's ONE resolved status (issue verdict combined with check
+   * health), when the surface has it. It then decides the badge: a system an
+   * open major incident takes down shows "Down" even with passing checks, and
+   * the badge can never contradict the Status column beside it. Still flags
+   * problem states only (`down` / `degraded`).
+   */
+  resolvedStatus?: StatusKind;
+}): HealthBadgeModel | null {
+  const own = ownHealthBadge({ status, overrideReason });
+  if (resolvedStatus === undefined) return own;
+  if (resolvedStatus !== "down" && resolvedStatus !== "degraded") return null;
+  // The checks explain the status when they report the same problem (keeps the
+  // incident-override detail); otherwise the verdict drove it.
+  if (own?.status === resolvedStatus) return own;
+  return { status: resolvedStatus, label: STATUS_WORD[resolvedStatus] };
+}
+
+function ownHealthBadge({
   status,
   overrideReason,
 }: {

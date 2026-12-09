@@ -74,9 +74,19 @@ export const CatalogSystemBulkActionsSlot = createSlot<{
  *   component: ({ system }) => <MyStatusBadge systemId={system.id} />,
  * }]
  */
-export const SystemStateBadgesSlot = createSlot<{ system: System }>(
-  "plugin.catalog.system-state-badges"
-);
+export const SystemStateBadgesSlot = createSlot<{
+  system: System;
+  /**
+   * The system's ONE resolved status (the worst of its issue verdict and its
+   * measured health), when the surface already has it (the Systems list). A
+   * filler that reports a status (the health badge) shows this instead of its
+   * own single input, so the badge never contradicts the Status column.
+   * Omitted on surfaces that do not resolve a status; a filler then falls
+   * back to its own data. Keep it a primitive: slot contexts are compared
+   * shallowly so rows can bail out of re-rendering.
+   */
+  resolvedStatus?: StatusKind;
+}>("plugin.catalog.system-state-badges");
 
 /**
  * Catalog-owned health status vocabulary for the browse-view rollup. These are

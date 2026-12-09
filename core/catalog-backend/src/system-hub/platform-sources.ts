@@ -14,7 +14,11 @@ import {
   type AutomationApi,
 } from "@checkstack/automation-common";
 import type { GitOpsApi, ProvenanceEvent } from "@checkstack/gitops-common";
-import type { TriageApi, TriageGroup } from "@checkstack/triage-common";
+import {
+  verdictsFromGroups,
+  type TriageApi,
+  type TriageGroup,
+} from "@checkstack/triage-common";
 import type {
   SystemHubResult,
   SystemHubStatusPart,
@@ -205,11 +209,46 @@ export async function readTriageStatus({
   return { accessible: true, value: triageGroupToStatusPart({ group }) };
 }
 
+/** `triage.getIssues` caps `systemIds` at this many ids per call. */
+const TRIAGE_SYSTEM_IDS_PER_CALL = 500;
+
+/**
+ * The issue verdict of each given system, read through the caller's own triage
+ * client (so triage's own gates and the caller's source grants narrow it).
+ * A system absent from the map has no issue; a `null` verdict means only
+ * neutral issues (a minor incident). Feed the map to `overlayStatusVerdicts`.
+ */
+export async function readTriageVerdicts({
+  client,
+  systemIds,
+  environmentId,
+}: {
+  client: TriageClient;
+  systemIds: readonly string[];
+  environmentId: string | null;
+}): Promise<Map<string, TriageGroup["status"]>> {
+  const verdicts = new Map<string, TriageGroup["status"]>();
+  for (let i = 0; i < systemIds.length; i += TRIAGE_SYSTEM_IDS_PER_CALL) {
+    const result = await client.getIssues({
+      systemIds: systemIds.slice(i, i + TRIAGE_SYSTEM_IDS_PER_CALL),
+      environmentId,
+      includeAcknowledged: true,
+      includeSnoozed: true,
+    });
+    for (const [id, status] of verdictsFromGroups({ groups: result.groups })) {
+      verdicts.set(id, status);
+    }
+  }
+  return verdicts;
+}
+
 /** The triage {@link SituationStatusSource}. */
 export function createTriageStatusSource(): SituationStatusSource {
   return {
     sourceId: PLATFORM_SOURCE_IDS.triage,
     read: ({ systemId, environmentId, clients }) =>
       readTriageStatus({ client: clients.triage, systemId, environmentId }),
+    readVerdicts: ({ systemIds, environmentId, clients }) =>
+      readTriageVerdicts({ client: clients.triage, systemIds, environmentId }),
   };
 }

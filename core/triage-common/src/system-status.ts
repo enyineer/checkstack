@@ -1,5 +1,9 @@
-import { worstStatus, type StatusKind } from "@checkstack/common";
-import type { TriageGroup } from "./schemas";
+import {
+  compareStatusWorstFirst,
+  worstStatus,
+  type StatusKind,
+} from "@checkstack/common";
+import type { TriageGroup, TriageIssue, TriageIssueKind } from "./schemas";
 
 /**
  * The ONE system status model.
@@ -101,6 +105,57 @@ export function verdictsFromGroups({
   groups: ReadonlyArray<Pick<TriageGroup, "systemId" | "status">>;
 }): Map<string, StatusKind | null> {
   return new Map(groups.map((group) => [group.systemId, group.status]));
+}
+
+/** What kind of issue drives a verdict, in words ("Open incident"). */
+const ISSUE_KIND_WORD: Record<TriageIssueKind, string> = {
+  check: "Failing check",
+  incident: "Open incident",
+  slo: "SLO",
+  anomaly: "Anomaly",
+  maintenance: "Maintenance",
+  dependency: "Dependency problem",
+  log_pattern: "Log alert",
+  metric: "Metric alert",
+  trace: "Trace alert",
+  automation: "Failed automation",
+  other: "Issue",
+};
+
+/**
+ * Why a group's verdict is what it is: its worst issue, as
+ * `"Open incident: Checkout outage (+2 more)"`. `null` when the group has no
+ * issue with a status (only neutral ones, or none), because then it did not
+ * drive anything.
+ *
+ * `includeTitle: false` names only the KIND ("Open incident"): use it where the
+ * text is shown outside the signed-in app (an anonymous wall screen), since an
+ * issue's title is internal detail.
+ */
+export function verdictReason({
+  group,
+  includeTitle,
+}: {
+  group:
+    | {
+        issues: ReadonlyArray<
+          Pick<TriageIssue, "kind" | "title" | "status">
+        >;
+      }
+    | undefined;
+  includeTitle: boolean;
+}): string | null {
+  const withStatus = (group?.issues ?? []).filter(
+    (issue): issue is typeof issue & { status: StatusKind } => !!issue.status,
+  );
+  const top = withStatus
+    .toSorted((a, b) => compareStatusWorstFirst({ a: a.status, b: b.status }))
+    .at(0);
+  if (!top) return null;
+  const word = ISSUE_KIND_WORD[top.kind];
+  const more = withStatus.length - 1;
+  const base = includeTitle ? `${word}: ${top.title}` : word;
+  return more > 0 && includeTitle ? `${base} (+${more} more)` : base;
 }
 
 /**

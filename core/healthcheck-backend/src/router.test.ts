@@ -382,3 +382,59 @@ describe("HealthCheck Router", () => {
     });
   });
 });
+
+describe("getBulkSystemHealthStatus environment scope", () => {
+  const user = {
+    type: "user" as const,
+    id: "test-user",
+    accessRules: ["*"],
+    roles: ["admin"],
+  };
+  const noop = mock(() => {});
+  const response = (status: "healthy" | "unhealthy") => ({
+    status,
+    evaluatedAt: new Date(),
+    checkStatuses: [],
+  });
+
+  function routerWith(readBulk: ReturnType<typeof mock>) {
+    return createHealthCheckRouter({
+      database: {} as never,
+      registry: {} as never,
+      collectorRegistry: {} as never,
+      gitOpsClient: {} as never,
+      getEmitHook: () => undefined,
+      cache: createStubHealthCheckCache({ readBulk: readBulk as never }),
+      configService: {} as never,
+      catalogClient: {} as never,
+      maintenanceClient: {} as never,
+      logger: { debug: noop, info: noop, warn: noop, error: noop } as never,
+    });
+  }
+
+  it("reads the requested environment's slice, not the rollup", async () => {
+    const readBulk = mock(
+      async (_ids: string[], environmentId?: string | null) => ({
+        s1: response(environmentId === "prod" ? "unhealthy" : "healthy"),
+      }),
+    );
+    const router = routerWith(readBulk);
+    const context = createMockRpcContext({ user });
+
+    const scoped = await call(
+      router.getBulkSystemHealthStatus,
+      { systemIds: ["s1"], environmentId: "prod" },
+      { context },
+    );
+    expect(readBulk).toHaveBeenLastCalledWith(["s1"], "prod");
+    expect(scoped.statuses.s1?.status).toBe("unhealthy");
+
+    const rollup = await call(
+      router.getBulkSystemHealthStatus,
+      { systemIds: ["s1"] },
+      { context },
+    );
+    expect(readBulk).toHaveBeenLastCalledWith(["s1"], undefined);
+    expect(rollup.statuses.s1?.status).toBe("healthy");
+  });
+});

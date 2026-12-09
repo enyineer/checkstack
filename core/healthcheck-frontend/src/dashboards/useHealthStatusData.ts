@@ -13,6 +13,7 @@ import type {
 import {
   TriageApi,
   triageAccess,
+  verdictReason,
   verdictsFromGroups,
 } from "@checkstack/triage-common";
 import { HealthCheckApi } from "../api";
@@ -79,12 +80,30 @@ export function useHealthStatusData({
     [issues, systemId],
   );
 
+  // Why the verdict is what it is (the worst issue), shown on the "System" row
+  // when the verdict, not the checks, decided the status.
+  const reason = useMemo(
+    () =>
+      verdictReason({
+        group: issues?.groups.find((group) => group.systemId === systemId),
+        includeTitle: true,
+      }),
+    [issues, systemId],
+  );
+
   const frames = useMemo<DataFrame[]>(
     () =>
       data
-        ? [buildHealthStatusFrame({ response: data, includeSystemRow, verdict })]
+        ? [
+            buildHealthStatusFrame({
+              response: data,
+              includeSystemRow,
+              verdict,
+              verdictReason: reason,
+            }),
+          ]
         : [],
-    [data, includeSystemRow, verdict],
+    [data, includeSystemRow, verdict, reason],
   );
 
   return { frames, isLoading, error: error?.message ?? null };

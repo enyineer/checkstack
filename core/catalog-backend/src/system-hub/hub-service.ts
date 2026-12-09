@@ -1,3 +1,5 @@
+import type { StatusKind } from "@checkstack/common";
+import { overlayStatusVerdicts } from "@checkstack/triage-common";
 import type {
   CatalogAccessAuth,
   CatalogAccessCaller,
@@ -52,6 +54,20 @@ export interface SituationStatusSource {
     user: CatalogAccessCaller;
     clients: SystemHubPlatformClients;
   }): Promise<SystemHubResult<SystemHubStatusPart | null>>;
+  /**
+   * The issue verdict of other systems (the downstream ones), read as the
+   * caller. The contributors report only measured check health for those, so
+   * the hub overlays the verdict: every status in a situation is then the ONE
+   * system status (`resolveSystemStatus`), the same as the UI and `system.issues`.
+   * A system absent from the map has no issue. When the read is denied or
+   * fails, the health-only statuses are kept.
+   */
+  readVerdicts?(context: {
+    systemIds: readonly string[];
+    environmentId: string | null;
+    user: CatalogAccessCaller;
+    clients: SystemHubPlatformClients;
+  }): Promise<ReadonlyMap<string, StatusKind | null>>;
 }
 
 export interface SystemHubServiceDeps {
@@ -158,13 +174,45 @@ export function createSystemHubService({
       statusOutcome,
     });
 
-    return mergeSituation({
+    const situation = mergeSituation({
       systemId,
       evaluatedAt: now(),
       parts,
       environmentNames,
       statusPages,
     });
+
+    // Downstream systems carry measured check health; overlay their issue
+    // verdict (as the caller) so they read as the ONE system status.
+    const downstreamIds = situation.reach.downstream.map((d) => d.systemId);
+    const readVerdicts = statusSource?.readVerdicts;
+    if (!statusSource || !readVerdicts || downstreamIds.length === 0) {
+      return situation;
+    }
+    const verdicts = await runSource<ReadonlyMap<string, StatusKind | null>>({
+      sourceId: statusSource.sourceId,
+      timeoutMs,
+      read: async () => ({
+        accessible: true,
+        value: await readVerdicts({
+          systemIds: downstreamIds,
+          environmentId,
+          user,
+          clients,
+        }),
+      }),
+    });
+    if (verdicts.outcome !== "ok") return situation;
+    return {
+      ...situation,
+      reach: {
+        ...situation.reach,
+        downstream: overlayStatusVerdicts({
+          items: situation.reach.downstream,
+          verdicts: verdicts.value,
+        }),
+      },
+    };
   }
 
   async function readActivity({

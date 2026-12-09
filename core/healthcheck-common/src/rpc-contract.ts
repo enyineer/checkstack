@@ -1206,7 +1206,19 @@ export const healthCheckContract = {
     instanceAccess: { recordKey: "statuses" },
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()) }))
+    .input(
+      z.object({
+        systemIds: z.array(z.string()),
+        /**
+         * Read each system's health for this ONE environment (its own checks
+         * in that environment) instead of the cross-environment rollup.
+         * Omitted = the rollup. Lets a surface that is scoped to an
+         * environment (the Systems list) show health for the same slice as
+         * its other inputs.
+         */
+        environmentId: z.string().optional(),
+      }),
+    )
     .output(
       z.object({
         statuses: z.record(z.string(), SystemHealthStatusResponseSchema),

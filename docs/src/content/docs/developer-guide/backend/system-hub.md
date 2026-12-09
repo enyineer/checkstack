@@ -46,7 +46,7 @@ catalog merges contributor slices with pure, tested functions (`merge.logic.ts`)
 - **since**: from the slice that set the worst status (the earliest among equally-worst slices).
 - **failing**: worst first, then longest failing, then name.
 - **incidents**: status-forcing incidents first, then most recently updated. **maintenances**: soonest first.
-- **downstream**: deduplicated by system at the smallest depth; hidden counts add up.
+- **downstream**: deduplicated by system at the smallest depth; hidden counts add up. Each item's `status` is the one system status (see below), not just check health.
 - **activity**: newest first, strictly older than `before`, deduplicated by id, capped at `limit`.
 
 ## Contributing a source
@@ -151,8 +151,19 @@ export interface SituationStatusSource {
     user: CatalogAccessCaller;
     clients: SystemHubPlatformClients; // bound to the caller
   }): Promise<SystemHubResult<SystemHubStatusPart | null>>; // null = no opinion
+  // The issue verdict of other systems (the downstream ones), read as the caller.
+  readVerdicts?(context: {
+    systemIds: readonly string[];
+    environmentId: string | null;
+    user: CatalogAccessCaller;
+    clients: SystemHubPlatformClients;
+  }): Promise<ReadonlyMap<string, StatusKind | null>>;
 }
 ```
+
+### Downstream carries the one system status
+
+The contributors report a downstream system's measured check health (the `dependency` contributor's `resolveStatuses` is a trusted lookup of health only, and stays that way: dependency-backend never reads triage for it). After merging, `readSituation` asks the status source for the verdicts of the downstream systems (`readVerdicts`: one batched `triage.getIssues` with `systemIds`, as the caller, in chunks of 500) and overlays them with `overlayStatusVerdicts`. `reach.downstream[].status` is therefore the same resolved status the Systems list shows, for the UI and for AI and MCP consumers of `catalog.getSystemSituation` alike: an open major incident with healthy checks reads `down`, a minor incident alone reads `up`. A denied, failed or slow verdict read keeps the health-only status. The overlay is scoped to the situation's `environmentId`.
 
 ## Automation runs for one system
 

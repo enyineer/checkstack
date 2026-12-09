@@ -87,7 +87,10 @@ export const SystemsTable: React.FC<{
               )}
               <TableCell>
                 <div className="flex items-center gap-1">
-                  <ExtensionSlot slot={SystemStateBadgesSlot} context={{ system }} />
+                  <ExtensionSlot
+                    slot={SystemStateBadgesSlot}
+                    context={{ system, resolvedStatus: status }}
+                  />
                 </div>
               </TableCell>
               <TableCell className="text-right">

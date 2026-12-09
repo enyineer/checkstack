@@ -42,6 +42,42 @@ describe("resolveHealthBadge", () => {
     });
   });
 
+  describe("with the resolved system status (Systems list)", () => {
+    it("shows Down for a major incident with healthy checks", () => {
+      expect(
+        resolveHealthBadge({ status: "healthy", resolvedStatus: "down" }),
+      ).toEqual({ status: "down", label: "Down" });
+    });
+
+    it("shows nothing for a minor-only system (resolved up) even when it has no checks", () => {
+      expect(
+        resolveHealthBadge({ status: "healthy", resolvedStatus: "up" }),
+      ).toBeNull();
+      expect(
+        resolveHealthBadge({ status: "unknown", resolvedStatus: "nodata" }),
+      ).toBeNull();
+    });
+
+    it("keeps the check detail when the checks report the same problem", () => {
+      expect(
+        resolveHealthBadge({
+          status: "unhealthy",
+          overrideReason: "Checkout outage",
+          resolvedStatus: "down",
+        }),
+      ).toEqual({
+        status: "down",
+        label: "Unhealthy - forced by incident: Checkout outage",
+      });
+    });
+
+    it("the resolved status wins over the checks (degraded checks, down verdict)", () => {
+      expect(
+        resolveHealthBadge({ status: "degraded", resolvedStatus: "down" }),
+      ).toEqual({ status: "down", label: "Down" });
+    });
+  });
+
   it("does not manufacture a badge from an override reason when the status itself is unknown", () => {
     // The status decides whether there is a badge at all; an override reason on
     // an unmeasured system must not resurrect the false "Degraded".

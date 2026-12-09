@@ -68,6 +68,7 @@ The read arguments:
 | `timeRange` | The dashboard's range resolved at a quantized `now`, so every pod asks for the same window. |
 | `maxDataPoints` | The points a wall panel can use (300). |
 | `gate` | Narrows ids by the creator's global rule or team grants. **Call it for every id the query names that a system check does not cover** (a stream, a check configuration, an objective). |
+| `readIssues` | Triage's issue groups for the given systems, read **as the link's creator**: every source is gated by the creator's own rules and team grants (the same gate as a signed-in `getIssues`). **Use it, never `rpcClient`, for a system's issue verdict**: a trusted read sees every source, so an issue the creator may not read would shape a status shown on an anonymous screen. The `healthcheck.status` reader resolves its "System" row this way, and names only the kind of the top issue ("Open incident") in the row's detail, never its title. |
 | `rpcClient` | The trusted service client. Its reads are not filtered by the creator, so gate first. |
 
 A data source without a reader renders as a "Not available on wall screens" tile. Nothing is exposed implicitly.

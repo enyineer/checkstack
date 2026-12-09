@@ -1,4 +1,5 @@
 import React from "react";
+import { useGlobalScopeOptional } from "@checkstack/frontend-api";
 import { SystemBadgeDataProvider } from "./SystemBadgeDataProvider";
 
 /**
@@ -21,8 +22,16 @@ export const CatalogBrowseBadgeDataFiller = ({
   systemIds: string[];
   groupIds: string[];
   children?: React.ReactNode;
-}) => (
-  <SystemBadgeDataProvider systemIds={systemIds}>
-    {children}
-  </SystemBadgeDataProvider>
-);
+}) => {
+  // The browse view is scoped to the selected environment (the Systems list
+  // reads triage with it), so its health is that environment's slice too.
+  const environmentId = useGlobalScopeOptional()?.environmentId ?? null;
+  return (
+    <SystemBadgeDataProvider
+      systemIds={systemIds}
+      environmentId={environmentId}
+    >
+      {children}
+    </SystemBadgeDataProvider>
+  );
+};

@@ -36,6 +36,12 @@ const SystemBadgeDataContext = createContext<
 
 interface SystemBadgeDataProviderProps {
   systemIds: string[];
+  /**
+   * Read health for this ONE environment instead of the cross-environment
+   * rollup. Omitted = the rollup. A surface scoped to an environment passes the
+   * selected one so its health agrees with its other (environment-scoped) inputs.
+   */
+  environmentId?: string | null;
   children: React.ReactNode;
 }
 
@@ -49,7 +55,7 @@ interface SystemBadgeDataProviderProps {
  */
 export const SystemBadgeDataProvider: React.FC<
   SystemBadgeDataProviderProps
-> = ({ systemIds, children }) => {
+> = ({ systemIds, environmentId, children }) => {
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const incidentClient = usePluginClient(IncidentApi);
   const maintenanceClient = usePluginClient(MaintenanceApi);
@@ -61,7 +67,7 @@ export const SystemBadgeDataProvider: React.FC<
   // Fetch bulk health status
   const { data: healthData, isLoading: healthLoading } =
     healthCheckClient.getBulkSystemHealthStatus.useQuery(
-      { systemIds },
+      { systemIds, environmentId: environmentId ?? undefined },
       { enabled: systemIds.length > 0, staleTime: 30_000 }
     );
 
