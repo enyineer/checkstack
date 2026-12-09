@@ -224,7 +224,7 @@ const SatelliteListPageContent: React.FC = () => {
     >
       <SettingsSection
         id="satellites"
-        title="Satellites"
+        title="Registered satellites"
         description="Registered agents with their connection status, region, version and capabilities."
       >
         {satelliteList.length > 0 && (

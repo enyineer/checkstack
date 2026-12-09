@@ -18,7 +18,7 @@ export const satelliteSettingsPage = defineSettingsPage({
   sections: [
     {
       id: "satellites",
-      label: "Satellites",
+      label: "Registered satellites",
       description: "Registered satellites with their status and region.",
       keywords: ["online", "rotate token", "register"],
       gate: { accessRule: satelliteAccess.satellite.manage },
