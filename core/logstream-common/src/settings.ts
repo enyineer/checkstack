@@ -13,10 +13,10 @@ export const logstreamSettingsSection = defineSettingsSection({
   section: {
     id: "log-streams",
     label: "Log streams",
-    description: "Every log stream you can see, with ingest tokens and sources.",
+    description: "Log streams you can change, with their ingest tokens and sources.",
     keywords: ["logs", "ingest", "stream", "token"],
     gate: {
-      accessRule: logstreamAccess.read,
+      accessRule: logstreamAccess.manage,
       manageCapability: { objectType: logstreamResourceTypes.stream },
     },
     aiTools: [

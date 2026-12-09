@@ -6,6 +6,7 @@ import {
   type SettingsPrincipal,
 } from "@checkstack/common";
 import {
+  deniedHint,
   deniedOutcome,
   fieldAnchorFromHash,
   firstSettingsPath,
@@ -86,6 +87,7 @@ const member: SettingsPrincipal = {
   isAuthenticated: true,
   accessRules: [],
   isInAnyTeam: false,
+  managesAnyTeam: false,
   manageableTypes: new Set(),
 };
 const admin: SettingsPrincipal = { ...member, accessRules: ["*"] };
@@ -265,5 +267,31 @@ describe("deniedOutcome", () => {
     expect(deniedOutcome({ loading: false, isAuthenticated: true })).toBe(
       "denied",
     );
+  });
+});
+
+describe("deniedHint", () => {
+  const queuePage = registered.pages.find((page) => page.id === "queue-and-cache");
+  const secretsPage = registered.pages.find((page) => page.id === "secrets");
+
+  it("derives the line from the denied page's gates", () => {
+    if (!queuePage) throw new Error("queue page missing");
+    expect(deniedHint({ page: queuePage })).toBe(
+      "Only people who can manage secrets can change this. Ask an admin.",
+    );
+  });
+
+  it("uses just the denied section when the URL names one", () => {
+    if (!secretsPage) throw new Error("secrets page missing");
+    expect(deniedHint({ page: secretsPage, segment: "storage" })).toBe(
+      "Only people who can manage secrets can change this. Ask an admin.",
+    );
+  });
+
+  it("matches the denied location for a member", () => {
+    const location = locate({ pathname: "/settings/queue-and-cache", principal: member });
+    expect(location.kind).toBe("denied");
+    if (location.kind !== "denied") return;
+    expect(deniedHint({ page: location.page })).toContain("Ask an admin");
   });
 });

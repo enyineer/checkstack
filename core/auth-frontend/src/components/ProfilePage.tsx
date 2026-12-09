@@ -24,6 +24,7 @@ import { deriveInitial } from "./identity.logic";
 import { useSessionContext } from "../lib/SessionProvider";
 import { MySessionsCard } from "./sessions/MySessionsCard";
 import { ConnectAiAgentCard } from "./ConnectAiAgentCard";
+import { YourTeamsCard } from "./YourTeamsCard";
 
 /**
  * Settings > Personal > Profile: one column of section cards (account,
@@ -120,6 +121,7 @@ export const ProfilePage = () => {
   const showPassword = useSettingsSectionShown("password");
   const showSessions = useSettingsSectionShown("sessions");
   const showAiAgents = useSettingsSectionShown("ai-agents");
+  const showTeams = useSettingsSectionShown("teams");
 
   // Loading state - also shown while the session resolves (or briefly for a
   // guest before the login redirect above kicks in).
@@ -269,6 +271,7 @@ export const ProfilePage = () => {
             <ConnectAiAgentCard />
           </div>
         )}
+        {showTeams && <YourTeamsCard />}
       </div>
     </SettingsPageLayout>
   );

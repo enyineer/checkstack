@@ -32,9 +32,11 @@ export const secretsSettingsPage = defineSettingsPage({
       description:
         "Every secret with where it is used, its owner team and its rotation state.",
       keywords: ["used by", "owner", "overdue", "due"],
+      // Change-level: `secrets.read` is a default rule every signed-in user
+      // holds (secret pickers still read names), so it must NOT reveal the
+      // page. Global manage, or an owner/editor/creator team grant.
       gate: {
-        procedure: secretsContract.listSecrets,
-        accessRule: secretsAccess.secret.read,
+        accessRule: secretsAccess.secret.manage,
         manageCapability: { objectType: secretsResourceTypes.secret },
       },
       fields: [

@@ -25,12 +25,15 @@ export function isNavEntryVisible({
   accessRules,
   isAuthenticated,
   isInAnyTeam = false,
+  managesAnyTeam = false,
   manageableTypes = new Set<string>(),
 }: {
   nav: NavGate;
   accessRules: string[];
   isAuthenticated: boolean;
   isInAnyTeam?: boolean;
+  /** The user manages at least one team. */
+  managesAnyTeam?: boolean;
   /** Resource types the user can create/manage via a team grant. */
   manageableTypes?: ReadonlySet<string>;
 }): boolean {
@@ -52,7 +55,12 @@ export function isNavEntryVisible({
   if (!globalOk && !capOk) return false;
   if (
     nav.isVisible !== undefined &&
-    !nav.isVisible({ accessRules, isAuthenticated, isInAnyTeam })
+    !nav.isVisible({
+      accessRules,
+      isAuthenticated,
+      isInAnyTeam,
+      managesAnyTeam,
+    })
   ) {
     return false;
   }

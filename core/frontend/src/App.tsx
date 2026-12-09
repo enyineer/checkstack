@@ -17,6 +17,7 @@ import { AlertTriangle } from "lucide-react";
 import {
   IA_SETTINGS,
   IaNodes,
+  describeWhoCanChangeRoute,
   iaNodeLanding,
   type AccessRule,
 } from "@checkstack/common";
@@ -291,7 +292,13 @@ const RouteGuard: React.FC<{
   }
 
   if (!allowed) {
-    return <AccessDenied />;
+    // Say who CAN get in, derived from the same gate that just refused them.
+    // Only for change-level guards: a read rule has no "change" to describe.
+    const hint =
+      accessRule && accessRule.level !== "read"
+        ? describeWhoCanChangeRoute({ accessRule, manageCapability })
+        : undefined;
+    return <AccessDenied hint={hint} />;
   }
 
   return <>{children}</>;

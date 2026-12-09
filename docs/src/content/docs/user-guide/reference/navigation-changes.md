@@ -7,7 +7,7 @@ The redesigned navigation gives every page one place in a fixed tree and a short
 
 ## The new sidebar
 
-The sidebar has six areas and **Settings** at the bottom. Settings has three sections, by audience.
+The sidebar has six areas and **Settings** at the bottom. Settings has three sections, by audience, and shows only the pages where you can change something.
 
 | Area | Pages |
 | --- | --- |

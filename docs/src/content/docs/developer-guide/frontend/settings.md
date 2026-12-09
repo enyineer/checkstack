@@ -13,7 +13,6 @@ Put the descriptor in `<plugin>-common/src/settings.ts` and export it:
 import { defineSettingsPage } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { secretsAccess, secretsResourceTypes } from "./access";
-import { secretsContract } from "./rpc-contract";
 
 export const secretsSettingsPage = defineSettingsPage({
   pluginId: pluginMetadata.pluginId,
@@ -28,9 +27,9 @@ export const secretsSettingsPage = defineSettingsPage({
     {
       id: "list", // deep link /settings/secrets/list
       label: "Secrets",
+      // Change-level: the manage rule, or a team owner/editor/creator grant.
       gate: {
-        procedure: secretsContract.listSecrets,
-        accessRule: secretsAccess.secret.read,
+        accessRule: secretsAccess.secret.manage,
         manageCapability: { objectType: secretsResourceTypes.secret },
       },
       fields: [{ id: "rotate-every-days", label: "Rotate every (days)" }],
@@ -54,10 +53,23 @@ A section is visible when ANY clause of its gate passes (`evaluateSettingsGate`)
 | `accessRule` / `anyAccessRule` | The caller holds the global rule |
 | `manageCapability` | The caller can create or manage the type through a team grant |
 | `requiresAuth` | Any signed-in user (personal pages) |
-| `inAnyTeam` | The caller is a member of at least one team |
+| `inAnyTeam` | The caller is a member of at least one team (read-only: Personal pages only) |
+| `managesAnyTeam` | The caller manages at least one team (a team manager can change their team's members) |
 | `anonymous` | Everyone |
 
 A page is visible when at least one of its sections is. The backend still authorizes every call; the gate only decides what is shown.
+
+## Settings show only what you can change
+
+An Organization or Platform page appears (settings menu, settings search, the command palette, `command.findSettings`, the sidebar entry and the route guard) only when the caller can CHANGE something on it. So a section gate never names a read-level rule:
+
+- Gate on the manage-level `accessRule` (or `operate` when the operate action is itself a change, such as triggering a GitOps sync), or on the contract `procedure` that WRITES (for example `authContract.updateCustomRole`, not `getRoles`).
+- For a team-scopable type add `manageCapability`, so a team owner, editor or creator with no global rule still sees the page. Never drop team-scoped access when you tighten a gate.
+- A section a person can only read is hidden. A page with no changeable section is hidden, and its route renders the standard "Access denied" state when opened by URL, with one line saying who can change it. That line is derived from the gate by `describeWhoCanChange({ gates })` (and `describeWhoCanChangeRoute` for a route guard): the rule's level and resource noun ("Only people who can manage secrets can change this."), plus "or the team that owns it" when a team capability or team-scoped procedure also admits someone. Never write it per page.
+- Read access stays where the data is used: do NOT narrow a read rule or procedure (secret pickers, integration pickers and sync status keep working). Only the settings surfaces change.
+- A plain team member cannot change a team, so there is no `inAnyTeam` gate on an Organization page. Teams and access uses `managesAnyTeam`, and Profile shows a read-only "Your teams" section for members.
+
+`bun run check:manage-capabilities` runs `auditSettingsChangeGates` over every descriptor and contributed section and fails on a read-level rule, a read-level or open procedure, `inAnyTeam`, `requiresAuth` or `anonymous` on an Organization or Platform page. `scripts/settings-visibility.test.ts` evaluates the real descriptors for a global manager, a team-scoped manager, a read-only Viewer, a plain member and an anonymous caller.
 
 > [!IMPORTANT]
 > A section gated on a `manage` rule of a team-scopable type MUST also declare a `procedure` gate or a matching `manageCapability`, or team-scoped managers never see it. `bun run check:manage-capabilities` audits every exported descriptor (`auditSettingsCapabilities`) and fails CI on a missing or mismatched capability.
@@ -167,7 +179,7 @@ When a settings page replaces an older page, keep the old path working: list it 
 
 ## Pages reachable by one of several permissions
 
-A page whose sections have different gates (Script packages: Packages on `script-packages.read`, with every control gated on its own mutation, Sandbox on `script-sandbox.manage`) must not put an `accessRule` on its route. The route guard takes one rule, so it would lock out a caller who may only see another section. Leave the rule off, let the settings shell gate each section from the descriptor, and render the body of the section the shell activated (`useSettingsPage().activeSectionId`). Give the sidebar entry an `isVisible` that accepts either permission.
+A page whose sections have different gates (Script packages: Packages on `script-packages.manage`, Sandbox on `script-sandbox.manage`) must not put an `accessRule` on its route. The route guard takes one rule, so it would lock out a caller who may only see another section. Leave the rule off, let the settings shell gate each section from the descriptor, and render the body of the section the shell activated (`useSettingsPage().activeSectionId`). Give the sidebar entry an `isVisible` that accepts either permission.
 
 ```ts
 {

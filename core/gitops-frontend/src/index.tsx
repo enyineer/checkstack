@@ -21,7 +21,7 @@ export const gitopsPlugin = createFrontendPlugin({
     {
       route: gitopsRoutes.routes.home,
       load: loadGitOpsPage,
-      accessRule: gitopsAccess.provider.read,
+      accessRule: gitopsAccess.provider.operate,
       nav: {
         icon: GitBranch,
       },
@@ -29,7 +29,7 @@ export const gitopsPlugin = createFrontendPlugin({
     {
       route: gitopsRoutes.routes.section,
       load: loadGitOpsPage,
-      accessRule: gitopsAccess.provider.read,
+      accessRule: gitopsAccess.provider.operate,
     },
     {
       // Settings > Developer tools > Kind registry (a section of the api-docs

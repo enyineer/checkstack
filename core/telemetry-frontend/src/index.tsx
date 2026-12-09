@@ -25,11 +25,12 @@ import { telemetryTourContribution } from "@checkstack/telemetry-common";
  * embed that owning stream plugins (logstream, metricstream, ...) mount on their
  * detail pages.
  *
- * The Sources route is a READ surface: create/edit/rotate/delete are gated
- * per-action inside the page via `useProcedureAccess` / `useResourceAccess` /
- * `useGatedMutation`. Sources are team-scopable, so `manageCapability` admits a
- * team grant-holder of `telemetry.source` even though the route gate is read -
- * the objectType MUST be that team-scopable type (the CI guard checks it).
+ * The Sources route is a settings surface: it opens for `telemetry.manage`
+ * (create/edit/rotate/delete are still gated per-action inside the page via
+ * `useProcedureAccess` / `useResourceAccess` / `useGatedMutation`). Sources are
+ * team-scopable, so `manageCapability` admits a team owner/editor/creator of
+ * `telemetry.source` - the objectType MUST be that team-scopable type (the CI
+ * guard checks it). A caller who can only read sources sees no settings page.
  *
  * `signals` registers the source-changed signal so its `resourceKey` scopes
  * cache invalidation to the changed instance; list queries opt back into
@@ -57,13 +58,13 @@ export default createFrontendPlugin({
       // sections are contributed by the stream plugins on their own routes.
       route: telemetryRoutes.routes.sources,
       load: loadSources,
-      accessRule: telemetryAccess.read,
+      accessRule: telemetryAccess.manage,
       manageCapability: {
         objectType: telemetryResourceTypes.source,
       },
       nav: {
         icon: Cable,
-        accessRule: telemetryAccess.read,
+        accessRule: telemetryAccess.manage,
       },
     },
     // Explore > Signals. No route-level rule: each tab gates itself on its
@@ -84,7 +85,7 @@ export default createFrontendPlugin({
     {
       route: telemetryRoutes.routes.section,
       load: loadSources,
-      accessRule: telemetryAccess.read,
+      accessRule: telemetryAccess.manage,
       manageCapability: {
         objectType: telemetryResourceTypes.source,
       },

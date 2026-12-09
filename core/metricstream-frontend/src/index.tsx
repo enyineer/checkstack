@@ -97,12 +97,11 @@ export default createFrontendPlugin({
         import("./pages/MetricStreamListPage").then((m) => ({
           default: m.MetricStreamListPage,
         })),
-      // The list is a READ surface (create/tokens/settings are gated per-action
-      // inside the pages). Streams are team-scopable, so a team read grant (no
-      // global rule) must reveal the route: manageCapability admits grant-holders
-      // of `metricstream.stream` even though the gate is read. The objectType
-      // MUST be the team-scopable type - the CI guard checks it.
-      accessRule: metricstreamAccess.read,
+      // The list is a settings surface: `manage` (or a team owner/editor/creator
+      // grant) opens it; create/tokens/settings stay gated per-action inside.
+      // Read-only callers use the stream detail pages and the Signals explorer.
+      // The objectType MUST be the team-scopable type - the CI guard checks it.
+      accessRule: metricstreamAccess.manage,
       manageCapability: {
         objectType: metricstreamResourceTypes.stream,
       },

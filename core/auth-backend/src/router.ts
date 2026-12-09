@@ -475,6 +475,16 @@ export const createAuthRouter = (
     return rules.toSorted();
   };
 
+  /** Whether the user is a manager of at least one team (`team_manager` row). */
+  const userManagesAnyTeam = async (userId: string): Promise<boolean> => {
+    const [managerRow] = await internalDb
+      .select({ teamId: schema.teamManager.teamId })
+      .from(schema.teamManager)
+      .where(eq(schema.teamManager.userId, userId))
+      .limit(1);
+    return !!managerRow;
+  };
+
   const accessRulesHandler = os.getMyAccessRules.handler(async ({ context }) => {
     const user = context.user;
     // Anonymous callers get the anonymous role's effective rules (NOT empty), so
@@ -483,24 +493,17 @@ export const createAuthRouter = (
       return {
         accessRules: await loadAnonymousAccessRules(),
         isInAnyTeam: false,
+        managesAnyTeam: false,
       };
     }
-    // `isInAnyTeam` lets the frontend show the Teams page/nav to a team-scoped
-    // user who holds no global rule. It must count MANAGER-only teams too
-    // (managers are not necessarily members), so `user.teamIds` - which is
-    // membership-only - is not sufficient on its own: fall back to a manager
-    // lookup only when the user is a member of no team (the cheap common case
-    // short-circuits without the extra query).
-    let isInAnyTeam = (user.teamIds?.length ?? 0) > 0;
-    if (!isInAnyTeam) {
-      const [managerRow] = await internalDb
-        .select({ teamId: schema.teamManager.teamId })
-        .from(schema.teamManager)
-        .where(eq(schema.teamManager.userId, user.id))
-        .limit(1);
-      isInAnyTeam = !!managerRow;
-    }
-    return { accessRules: user.accessRules || [], isInAnyTeam };
+    // `managesAnyTeam` reveals the Teams and access settings page to a team
+    // manager who holds no global rule (a plain member can only read their
+    // teams, so they get no settings page). `isInAnyTeam` counts members AND
+    // managers (managers are not necessarily members, and `user.teamIds` is
+    // membership-only).
+    const managesAnyTeam = await userManagesAnyTeam(user.id);
+    const isInAnyTeam = managesAnyTeam || (user.teamIds?.length ?? 0) > 0;
+    return { accessRules: user.accessRules || [], isInAnyTeam, managesAnyTeam };
   });
 
   const getUsers = os.getUsers.handler(async ({ input }) => {
@@ -2858,6 +2861,10 @@ export const createAuthRouter = (
     return { hasGrant };
   });
 
+  const isTeamManager = os.isTeamManager.handler(async ({ input }) => ({
+    isTeamManager: await userManagesAnyTeam(input.userId),
+  }));
+
   const getResourceKinds = os.getResourceKinds.handler(async () => {
     return { kinds: accessRuleRegistry.getResourceKinds?.() ?? [] };
   });
@@ -2998,7 +3005,7 @@ export const createAuthRouter = (
   const getMyTeams = os.getMyTeams.handler(async ({ context }) => {
     const user = context.user;
     if (!user || (user.type !== "user" && user.type !== "application")) {
-      return { teams: [] };
+      return { teams: [], managedTeams: [] };
     }
     const isUser = user.type === "user";
     const teamTable = isUser ? schema.userTeam : schema.applicationTeam;
@@ -3013,7 +3020,15 @@ export const createAuthRouter = (
       .from(teamTable)
       .innerJoin(schema.team, eq(teamIdCol, schema.team.id))
       .where(eq(idCol, user.id));
-    return { teams: rows };
+    // Only users can manage teams (applications are members only).
+    const managedTeams = isUser
+      ? await internalDb
+          .select({ id: schema.team.id, name: schema.team.name })
+          .from(schema.teamManager)
+          .innerJoin(schema.team, eq(schema.teamManager.teamId, schema.team.id))
+          .where(eq(schema.teamManager.userId, user.id))
+      : [];
+    return { teams: rows, managedTeams };
   });
 
   const setCreateGrant = os.setCreateGrant.handler(async ({ input }) => {
@@ -3733,6 +3748,7 @@ export const createAuthRouter = (
     listPrivateObjectIds,
     deleteObjectRelations,
     hasAnyTypeGrant,
+    isTeamManager,
     getResourceKinds,
     resolveResourceNames,
     searchResources,

@@ -271,6 +271,11 @@ export const authContract = {
       // frontend reveal the (self-scoping) Teams page/nav to a team-scoped user
       // who holds no global `auth.teams.read` rule. Anonymous callers get false.
       isInAnyTeam: z.boolean(),
+      // Whether the caller MANAGES at least one team (not just a member). A
+      // plain member can read their teams but not change them, so the Teams and
+      // access settings page is revealed to managers only. Anonymous callers
+      // get false.
+      managesAnyTeam: z.boolean(),
     }),
   ),
 
@@ -2220,7 +2225,8 @@ export const authContract = {
   getMyTeams: proc({
     ai: {
       effect: "read",
-      description: "List the teams the caller belongs to.",
+      description:
+        "List the teams the caller belongs to, and the teams the caller manages (a manager is not necessarily a member).",
     },
     operationType: "query",
     userType: "authenticated",
@@ -2228,6 +2234,11 @@ export const authContract = {
   }).output(
     z.object({
       teams: z.array(z.object({ id: ResourceIdSchema, name: z.string() })),
+      // Teams the caller MANAGES (can change members of). Read-only "Your teams"
+      // on Profile shows the caller's role in each team from `teams` + this list.
+      managedTeams: z.array(
+        z.object({ id: ResourceIdSchema, name: z.string() }),
+      ),
     }),
   ),
 
@@ -2771,6 +2782,21 @@ export const authContract = {
       }),
     )
     .output(z.object({ hasGrant: z.boolean() })),
+
+  // Does the user manage at least one team? Lets the command palette and the
+  // `findSettings` agent tool reveal Teams and access to a team manager with no
+  // global rule, exactly as the settings UI does (`getMyAccessRules`).
+  isTeamManager: proc({
+    docs: {
+      summary: "Ask whether a user manages at least one team (service only)",
+      description: "Lets the settings search tools evaluate the same team-manager gate the settings UI uses.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(z.object({ userId: ResourceIdSchema }))
+    .output(z.object({ isTeamManager: z.boolean() })),
 
   // Decide whether a caller may CREATE an object of `objectType`, and which team
   // (if any) should own it. Resolves the create-authorization matrix:

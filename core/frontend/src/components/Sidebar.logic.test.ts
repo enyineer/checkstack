@@ -517,6 +517,7 @@ describe("showSettingsEntry", () => {
     accessRules: [],
     isAuthenticated: false,
     isInAnyTeam: false,
+    managesAnyTeam: false,
     manageableTypes: new Set<string>(),
   };
 

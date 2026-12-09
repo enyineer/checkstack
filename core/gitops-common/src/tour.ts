@@ -25,15 +25,8 @@ export const gitopsTourContribution = defineTourContribution({
       {
         id: "settings",
         title: "Find your settings",
-        text: "Settings groups every page by who it is for: Personal for you, Organization for managers, Platform for administrators. You only see the pages your access allows, and the search box finds a setting by name.",
+        text: "Settings groups every page by who it is for: Personal for you, Organization for managers, Platform for administrators. Organization and Platform pages appear only when you can change something on them, and the search box finds a setting by name.",
         anchor: "nav:node:settings",
-      },
-      {
-        id: "providers",
-        title: "Open GitOps",
-        text: "Settings, GitOps lists the Git repositories Checkstack syncs from and the last result of each sync.",
-        anchor: "nav:node:settings",
-        route: gitopsRoutes.routes.home,
       },
       {
         id: "locked",
@@ -48,6 +41,13 @@ export const gitopsTourContribution = defineTourContribution({
       gate: gitopsContract.triggerSync,
       promise: "Find your settings, see what is managed from Git, and run a sync on demand.",
       steps: [
+{
+        id: "providers",
+        title: "Open GitOps",
+        text: "Settings, GitOps lists the Git repositories Checkstack syncs from and the last result of each sync. It appears for people who can run a sync or change providers.",
+        anchor: "nav:node:settings",
+        route: gitopsRoutes.routes.home,
+      },
 {
         id: "sync",
         title: "Trigger a sync",

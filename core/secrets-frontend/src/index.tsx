@@ -13,8 +13,10 @@ import { KeyRound } from "lucide-react";
  *
  * Route: `/settings/secrets` -> Settings > Organization > Secrets (list with
  * usage, owner team and rotation; storage backend). Reachable with
- * `secrets.read` (the list reads are `typeScoped` on the read rule) or a team
- * grant on a secret; write controls are gated per row / per action inside.
+ * `secrets.manage` or a team grant that lets the person change a secret
+ * (owner/editor/creator). `secrets.read` is a default rule every signed-in user
+ * holds, so it never reveals this page; secret pickers keep reading names
+ * through the read procedures.
  *
  * Secret VALUES are write-only: the create/rotate forms accept a value but
  * no endpoint ever returns one. The list shows only name + metadata +
@@ -29,8 +31,9 @@ export default createFrontendPlugin({
         import("./pages/SecretsSettingsPage").then((m) => ({
           default: m.SecretsSettingsPage,
         })),
-      accessRule: secretsAccess.secret.read,
-      // Team-scoped secret owners reach the page through their team grant.
+      accessRule: secretsAccess.secret.manage,
+      // Team-scoped secret owners/editors/creators reach the page through
+      // their team grant.
       manageCapability: { objectType: secretsResourceTypes.secret },
       nav: {
         icon: KeyRound,
@@ -43,7 +46,7 @@ export default createFrontendPlugin({
         import("./pages/SecretDetailPage").then((m) => ({
           default: m.SecretDetailPage,
         })),
-      accessRule: secretsAccess.secret.read,
+      accessRule: secretsAccess.secret.manage,
       manageCapability: { objectType: secretsResourceTypes.secret },
     },
   ],

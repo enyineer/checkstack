@@ -23,7 +23,7 @@ export const pluginManagerSettingsPage = defineSettingsPage({
       label: "Installed plugins",
       description: "Built-in and runtime-installed plugins with their versions.",
       keywords: ["version", "uninstall"],
-      gate: { accessRule: pluginManagerAccess.view },
+      gate: { accessRule: pluginManagerAccess.manage },
       aiTools: [
         "pluginmanager.list",
         "pluginmanager.previewUninstall",

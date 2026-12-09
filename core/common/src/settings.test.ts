@@ -50,6 +50,7 @@ function principal(
     isAuthenticated: true,
     accessRules: [],
     isInAnyTeam: false,
+    managesAnyTeam: false,
     manageableTypes: new Set(),
     ...overrides,
   };
@@ -191,6 +192,29 @@ describe("evaluateSettingsGate", () => {
     expect(
       evaluateSettingsGate({ gate: { anonymous: true }, principal: ANONYMOUS }),
     ).toBe(true);
+  });
+
+  it("managesAnyTeam passes a team manager, not a plain member or a guest", () => {
+    const gate = { managesAnyTeam: true };
+    expect(
+      evaluateSettingsGate({
+        gate,
+        principal: principal({ isInAnyTeam: true, managesAnyTeam: true }),
+      }),
+    ).toBe(true);
+    // A plain member is in a team but cannot change it.
+    expect(
+      evaluateSettingsGate({
+        gate,
+        principal: principal({ isInAnyTeam: true }),
+      }),
+    ).toBe(false);
+    expect(
+      evaluateSettingsGate({
+        gate,
+        principal: { ...ANONYMOUS, managesAnyTeam: true },
+      }),
+    ).toBe(false);
   });
 
   it("derives a procedure gate per ProcedureGateKind", () => {

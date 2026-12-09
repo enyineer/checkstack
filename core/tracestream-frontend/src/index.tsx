@@ -117,12 +117,11 @@ export default createFrontendPlugin({
         import("./pages/TraceStreamListPage").then((m) => ({
           default: m.TraceStreamListPage,
         })),
-      // A READ surface (create/tokens/settings are gated per-action inside the
-      // pages). Streams are team-scopable, so a team read grant (no global rule)
-      // must reveal the route: manageCapability admits grant-holders of
-      // `tracestream.stream`. The objectType MUST be the team-scopable type -
-      // the CI guard checks it.
-      accessRule: tracestreamAccess.read,
+      // The list is a settings surface: `manage` (or a team owner/editor/creator
+      // grant) opens it; create/tokens/settings stay gated per-action inside.
+      // Read-only callers use the stream detail pages and the Signals explorer.
+      // The objectType MUST be the team-scopable type - the CI guard checks it.
+      accessRule: tracestreamAccess.manage,
       manageCapability: {
         objectType: tracestreamResourceTypes.stream,
       },

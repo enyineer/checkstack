@@ -67,6 +67,7 @@ function principal(
     isAuthenticated: true,
     accessRules: [],
     isInAnyTeam: false,
+    managesAnyTeam: false,
     manageableTypes: new Set(),
     ...overrides,
   };
@@ -146,6 +147,43 @@ describe("findVisibleSettings", () => {
     });
     expect(found.map((p) => p.id)).toEqual(["secrets"]);
     expect(found[0].sections.map((s) => s.id)).toEqual(["list"]);
+  });
+
+  it("a read-only caller does not find the page they cannot change", () => {
+    const found = findVisibleSettings({
+      pages,
+      principal: principal({
+        accessRules: ["secrets.secret.read"],
+        isInAnyTeam: true,
+      }),
+      query: "vault",
+    });
+    expect(found).toEqual([]);
+  });
+
+  it("a team manager finds a managesAnyTeam page; a plain member does not", () => {
+    const accessPage = defineSettingsPage({
+      pluginId: "auth",
+      id: "access",
+      group: "organization",
+      label: "Teams and access",
+      description: "Teams and what they own",
+      iconName: "Users",
+      sections: [
+        { id: "teams", label: "Teams", gate: { managesAnyTeam: true } },
+      ],
+    });
+    const manager = findVisibleSettings({
+      pages: [accessPage],
+      principal: principal({ isInAnyTeam: true, managesAnyTeam: true }),
+    });
+    expect(manager.map((p) => p.id)).toEqual(["access"]);
+    expect(
+      findVisibleSettings({
+        pages: [accessPage],
+        principal: principal({ isInAnyTeam: true }),
+      }),
+    ).toEqual([]);
   });
 
   it("plain user sees personal pages only; unknown query finds nothing", () => {

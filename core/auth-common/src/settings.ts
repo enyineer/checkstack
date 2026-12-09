@@ -16,7 +16,7 @@ export const profileSettingsPage = defineSettingsPage({
   group: "personal",
   label: "Profile",
   description:
-    "Your name and email, your password, where you are signed in and how to connect an AI agent.",
+    "Your name and email, your password, where you are signed in, how to connect an AI agent and the teams you belong to.",
   iconName: "UserRound",
   keywords: ["account", "me", "user"],
   order: 0,
@@ -58,6 +58,18 @@ export const profileSettingsPage = defineSettingsPage({
       gate: { requiresAuth: true },
       order: 3,
       aiTools: ["auth.getMcpConnectionInfo"],
+    },
+    {
+      id: "teams",
+      label: "Your teams",
+      description:
+        "The teams you belong to and your role in each. Read-only: team managers change teams under Teams and access.",
+      keywords: ["membership", "member", "team manager"],
+      // Shown to anyone in a team, including plain members who cannot manage
+      // it (they get no Teams and access page).
+      gate: { inAnyTeam: true },
+      order: 4,
+      aiTools: ["auth.getMyTeams"],
     },
   ],
 });
@@ -122,8 +134,9 @@ export const accessSettingsPage = defineSettingsPage({
       description:
         "Team members, managers and the resources each team owns. Team managers see their own teams.",
       keywords: ["members", "managers", "grants", "ownership"],
-      // Any team member or manager, or a global team reader.
-      gate: { inAnyTeam: true, accessRule: authAccess.teams.read },
+      // Change-level: a global team manager OR a manager of any team. A plain
+      // member (or a global team reader) sees "Your teams" on Profile instead.
+      gate: { procedure: authContract.createTeam, managesAnyTeam: true },
       aiTools: [
         "auth.getTeams",
         "auth.createTeam",
@@ -137,7 +150,7 @@ export const accessSettingsPage = defineSettingsPage({
       label: "Users",
       description: "Every account, its sign-in method and its roles.",
       keywords: ["accounts", "invite", "create user"],
-      gate: { procedure: authContract.getUsers },
+      gate: { procedure: authContract.updateUserRoles },
       order: 1,
       aiTools: ["auth.getUsers", "auth.updateUserRoles", "auth.deleteUser"],
     },
@@ -153,7 +166,7 @@ export const accessSettingsPage = defineSettingsPage({
         "presets",
         "access rules",
       ],
-      gate: { procedure: authContract.getRoles },
+      gate: { procedure: authContract.updateCustomRole },
       order: 2,
       aiTools: [
         "auth.getRoles",
@@ -177,7 +190,7 @@ export const accessSettingsPage = defineSettingsPage({
         "not signed in",
         "preview as guest",
       ],
-      gate: { procedure: authContract.getCapabilities },
+      gate: { procedure: authContract.updateCustomRole },
       order: 3,
       aiTools: [
         "auth.getCapabilities",
@@ -192,7 +205,7 @@ export const accessSettingsPage = defineSettingsPage({
       description:
         "Service accounts with API keys for machine-to-machine access and automations.",
       keywords: ["service account", "api key", "machine", "run as"],
-      gate: { procedure: authContract.getApplications },
+      gate: { procedure: authContract.updateApplication },
       order: 4,
       aiTools: [
         "auth.getApplications",
@@ -213,7 +226,12 @@ export const accessSettingsPage = defineSettingsPage({
         "debug access",
         "who can",
       ],
-      gate: { accessRule: authAccess.roles.read },
+      // A diagnostic for people who can change roles, users or teams.
+      gate: {
+        procedure: authContract.createTeam,
+        anyAccessRule: [authAccess.roles.manage, authAccess.users.manage],
+        managesAnyTeam: true,
+      },
       order: 5,
       aiTools: ["auth.explainAccess"],
     },
@@ -237,7 +255,7 @@ export const signInSettingsPage = defineSettingsPage({
       label: "Sign-in strategies",
       description: "Enable and configure each way to sign in.",
       keywords: ["credential", "github", "google", "ldap", "saml", "oidc"],
-      gate: { procedure: authContract.getStrategies },
+      gate: { procedure: authContract.updateStrategy },
       aiTools: ["auth.getStrategies", "auth.updateStrategy"],
     },
     {
@@ -256,7 +274,7 @@ export const signInSettingsPage = defineSettingsPage({
       description:
         "The OAuth authorization server AI clients use to connect over MCP.",
       keywords: ["oauth", "dynamic client registration", "dcr", "ai"],
-      gate: { procedure: authContract.getMcpOAuthSettings },
+      gate: { procedure: authContract.setMcpOAuthSettings },
       fields: [
         { id: "dcr", label: "Client registration (DCR)" },
         { id: "write-tools", label: "Write tools policy" },

@@ -8,6 +8,9 @@
       "path": "../api-docs-common"
     },
     {
+      "path": "../auth-common"
+    },
+    {
       "path": "../backend-api"
     },
     {

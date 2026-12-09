@@ -13,10 +13,10 @@ export const metricstreamSettingsSection = defineSettingsSection({
   section: {
     id: "metric-streams",
     label: "Metric streams",
-    description: "Every metric stream you can see, with ingest tokens and sources.",
+    description: "Metric streams you can change, with their ingest tokens and sources.",
     keywords: ["metrics", "ingest", "stream", "token"],
     gate: {
-      accessRule: metricstreamAccess.read,
+      accessRule: metricstreamAccess.manage,
       manageCapability: { objectType: metricstreamResourceTypes.stream },
     },
     aiTools: [

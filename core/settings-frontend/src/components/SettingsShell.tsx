@@ -12,6 +12,7 @@ import {
   usePerformance,
 } from "@checkstack/ui";
 import {
+  deniedHint,
   deniedOutcome,
   fieldAnchorFromHash,
   firstSettingsPath,
@@ -137,7 +138,16 @@ export function SettingsShell({
           [AUTH_RETURN_TO_PARAM]: pathname,
         });
         body = <Navigate replace to={`${login}?${returnTo.toString()}`} />;
-      } else body = <AccessDenied />;
+      } else {
+        body = (
+          <AccessDenied
+            hint={deniedHint({
+              page: location.page,
+              segment: parseSettingsPath(pathname).segment,
+            })}
+          />
+        );
+      }
       break;
     }
     case "page": {

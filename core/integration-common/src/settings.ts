@@ -23,7 +23,7 @@ export const integrationSettingsPage = defineSettingsPage({
       label: "Providers",
       description: "Integration providers and their configured connections.",
       keywords: ["connection", "test connection", "credentials"],
-      gate: { accessRule: integrationAccess.read },
+      gate: { accessRule: integrationAccess.manage },
       aiTools: [
         "integration.listProviders",
         "integration.listConnections",

@@ -260,18 +260,19 @@ export const authPlugin = createFrontendPlugin({
       element: <AuthErrorPage />,
     },
     {
-      // Settings > Organization > Teams and access. Teams is open to any team
-      // member/manager; the other sections are gated by the settings shell
-      // from `accessSettingsPage`.
+      // Settings > Organization > Teams and access. Change-level only: a team
+      // manager (or a global manager of teams, users, roles or applications)
+      // sees it; a plain team member sees "Your teams" on Profile instead. The
+      // sections are gated by the settings shell from `accessSettingsPage`.
       route: authRoutes.routes.settings,
       element: <AccessSettingsPage />,
       nav: {
         icon: Users2,
-        isVisible: ({ accessRules, isInAnyTeam }) =>
-          isInAnyTeam ||
-          isAccessRuleSatisfied(accessRules, authAccess.teams.read) ||
-          isAccessRuleSatisfied(accessRules, authAccess.users.read) ||
-          isAccessRuleSatisfied(accessRules, authAccess.roles.read) ||
+        isVisible: ({ accessRules, managesAnyTeam }) =>
+          managesAnyTeam ||
+          isAccessRuleSatisfied(accessRules, authAccess.teams.manage) ||
+          isAccessRuleSatisfied(accessRules, authAccess.users.manage) ||
+          isAccessRuleSatisfied(accessRules, authAccess.roles.manage) ||
           isAccessRuleSatisfied(accessRules, authAccess.applications),
       },
     },

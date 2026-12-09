@@ -3,7 +3,7 @@ title: "Settings pages"
 description: "Every page under Settings, grouped into Personal, Organization and Platform, with what each one controls and who sees it."
 ---
 
-Settings collects everything you configure in Checkstack under `/settings`, in three groups. **Personal** pages change only your own account. **Organization** pages are for admins and team managers. **Platform** pages are for the people who operate the instance. You only see the pages and sections your role or team grants allow; the server still checks every change.
+Settings collects everything you configure in Checkstack under `/settings`, in three groups. **Personal** pages change only your own account. **Organization** pages are for admins and team managers. **Platform** pages are for the people who operate the instance. **Settings show only what you can change.** An Organization or Platform page appears in the settings menu and in search only when you can change something on it: you hold its manage permission, or a team gives you the right to change what it lists (an owner, editor or creator role, or managing a team). A person who can only read the data, such as a Viewer, does not see the page. Typing its address shows "Access denied" with who can change it. Reading still works where the data is used, for example secret pickers in forms and sync status on systems. If you are a member of a team but cannot manage it, **Settings > Personal > Profile** lists your teams and your role in each. The server still checks every change.
 
 ## Find a setting
 

@@ -29,7 +29,7 @@ export interface SettingsModel {
  */
 export function useSettingsModel(): SettingsModel {
   const settings = useRegisteredSettings();
-  const { accessRules, isAuthenticated, isInAnyTeam, loading } =
+  const { accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam, loading } =
     useAccessRules();
   const { types, loading: typesLoading } = useManageableTypes();
   const registered = useMemo(
@@ -44,10 +44,11 @@ export function useSettingsModel(): SettingsModel {
           accessRules,
           isAuthenticated,
           isInAnyTeam,
+          managesAnyTeam,
           manageableTypes: new Set(types),
         },
       }),
-    [registered, accessRules, isAuthenticated, isInAnyTeam, types],
+    [registered, accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam, types],
   );
   return {
     allPages: registered.pages,

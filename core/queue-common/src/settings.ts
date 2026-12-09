@@ -24,7 +24,7 @@ export const queueAndCacheSettingsPage = defineSettingsPage({
       description:
         "Live job counts and lag, the queue provider and its concurrency.",
       keywords: ["jobs", "pending", "failed", "lag", "concurrency"],
-      gate: { accessRule: queueAccess.settings.read },
+      gate: { accessRule: queueAccess.settings.manage },
       fields: [
         { id: "queue-provider", label: "Queue provider" },
         { id: "lag-thresholds", label: "Lag thresholds" },

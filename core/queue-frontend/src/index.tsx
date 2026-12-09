@@ -21,16 +21,17 @@ export const queuePlugin = createFrontendPlugin({
     {
       // Settings > Platform > Queue and cache. The settings shell gates the
       // page and each section from the descriptors (a cache-only reader sees
-      // the page with just the contributed Cache section).
+      // the page with just the contributed Cache section). Change-level only:
+      // a caller who can merely read queue or cache settings sees no page.
       route: queueRoutes.routes.settings,
       load: loadPage,
-      // Listed only for visitors who can read one of its sections (queue or
+      // Listed only for visitors who can change one of its sections (queue or
       // cache), never for everyone.
       nav: {
         icon: Server,
         isVisible: ({ accessRules }) =>
-          isAccessRuleSatisfied(accessRules, queueAccess.settings.read) ||
-          isAccessRuleSatisfied(accessRules, cacheAccess.settings.read),
+          isAccessRuleSatisfied(accessRules, queueAccess.settings.manage) ||
+          isAccessRuleSatisfied(accessRules, cacheAccess.settings.manage),
       },
     },
     { route: queueRoutes.routes.settingsSection, load: loadPage },

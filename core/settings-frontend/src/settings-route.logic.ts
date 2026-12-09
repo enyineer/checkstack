@@ -1,5 +1,6 @@
 import {
   buildSettingsRegistry,
+  describeWhoCanChange,
   resolveSettingsPath,
   SETTINGS_GROUP_META,
   SETTINGS_ROOT_PATH,
@@ -188,4 +189,23 @@ export function deniedOutcome({
 }): "loading" | "sign-in" | "denied" {
   if (loading) return "loading";
   return isAuthenticated ? "denied" : "sign-in";
+}
+
+/**
+ * PURE: the "who can change this" line for a denied page or section, derived
+ * from the gates of the denied sections (a denied section URL names just that
+ * section; a denied page considers all its sections).
+ */
+export function deniedHint({
+  page,
+  segment,
+}: {
+  page: ResolvedSettingsPage;
+  segment?: string;
+}): string {
+  const named = segment
+    ? page.sections.filter((section) => section.id === segment)
+    : [];
+  const sections = named.length > 0 ? named : page.sections;
+  return describeWhoCanChange({ gates: sections.map((s) => s.gate) });
 }

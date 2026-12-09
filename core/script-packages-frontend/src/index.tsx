@@ -37,7 +37,7 @@ export default createFrontendPlugin({
   routes: [
     {
       // No route-level access rule: the settings shell gates each section
-      // (Packages on `read`, Sandbox on the sandbox permission), so a
+      // (Packages on `manage`, Sandbox on the sandbox permission), so a
       // sandbox-only caller reaches the page. The sidebar entry shows for
       // either permission.
       route: scriptPackagesRoutes.routes.settings,
@@ -45,7 +45,7 @@ export default createFrontendPlugin({
       nav: {
         icon: Package,
         isVisible: ({ accessRules }) =>
-          isAccessRuleSatisfied(accessRules, scriptPackagesAccess.read) ||
+          isAccessRuleSatisfied(accessRules, scriptPackagesAccess.manage) ||
           isAccessRuleSatisfied(accessRules, scriptSandboxAccess.manage),
       },
     },

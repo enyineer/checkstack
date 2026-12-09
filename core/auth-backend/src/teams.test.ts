@@ -663,9 +663,8 @@ describe("Teams and Resource Access Control", () => {
       expect(result.isPublic).toBe(true);
     });
 
-    it("accessRules: reports isInAnyTeam=true for a member (no manager lookup)", async () => {
-      const mockDb = createMockDb();
-      // A user who is already a member short-circuits; no teamManager query runs.
+    it("accessRules: a plain member is in a team but does not manage one", async () => {
+      const mockDb = createMockDb(); // teamManager lookup returns [].
       const context = createMockRpcContext({
         user: { ...mockScopedUser, teamIds: ["team-1"] },
       });
@@ -673,6 +672,7 @@ describe("Teams and Resource Access Control", () => {
         context,
       });
       expect(result.isInAnyTeam).toBe(true);
+      expect(result.managesAnyTeam).toBe(false);
     });
 
     it("accessRules: reports isInAnyTeam=true for a manager-only user (via lookup)", async () => {
@@ -686,6 +686,7 @@ describe("Teams and Resource Access Control", () => {
         context,
       });
       expect(result.isInAnyTeam).toBe(true);
+      expect(result.managesAnyTeam).toBe(true);
     });
 
     it("accessRules: reports isInAnyTeam=false for a user in no team", async () => {
@@ -695,6 +696,23 @@ describe("Teams and Resource Access Control", () => {
         context,
       });
       expect(result.isInAnyTeam).toBe(false);
+      expect(result.managesAnyTeam).toBe(false);
+    });
+
+    it("isTeamManager: S2S lookup is true only for a team manager", async () => {
+      const service = createMockRpcContext({
+        user: { type: "service", pluginId: "command" },
+      });
+      const managerDb = createMockDb();
+      (managerDb.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() => createChain([{ teamId: "team-1" }])),
+      }));
+      expect(
+        await call(makeRouter(managerDb).isTeamManager, { userId: "u1" }, { context: service }),
+      ).toEqual({ isTeamManager: true });
+      expect(
+        await call(makeRouter(createMockDb()).isTeamManager, { userId: "u2" }, { context: service }),
+      ).toEqual({ isTeamManager: false });
     });
 
     it("listObjectRelations: a caller WITH a stake sees the grants", async () => {
@@ -3295,7 +3313,8 @@ describe("Teams and Resource Access Control", () => {
           user: { type: "user", id: "u1", accessRules: [] },
         }),
       });
-      expect(result).toEqual({ teams: [{ id: "team-1", name: "Platform" }] });
+      expect(result.teams).toEqual([{ id: "team-1", name: "Platform" }]);
+      expect(result.managedTeams).toEqual([]);
     });
   });
 

@@ -1821,11 +1821,15 @@
           },
           "isInAnyTeam": {
             "type": "boolean"
+          },
+          "managesAnyTeam": {
+            "type": "boolean"
           }
         },
         "required": [
           "accessRules",
-          "isInAnyTeam"
+          "isInAnyTeam",
+          "managesAnyTeam"
         ],
         "type": "object"
       }
@@ -1879,6 +1883,27 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "managedTeams": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "teams": {
             "items": {
               "additionalProperties": false,
@@ -1902,7 +1927,8 @@
           }
         },
         "required": [
-          "teams"
+          "teams",
+          "managedTeams"
         ],
         "type": "object"
       }
@@ -2626,6 +2652,34 @@
         },
         "required": [
           "hasCapability"
+        ],
+        "type": "object"
+      }
+    },
+    "isTeamManager": {
+      "input": {
+        "properties": {
+          "userId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "isTeamManager": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isTeamManager"
         ],
         "type": "object"
       }

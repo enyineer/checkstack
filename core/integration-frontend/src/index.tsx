@@ -23,7 +23,7 @@ export const integrationPlugin = createFrontendPlugin({
         import("./pages/IntegrationsLandingPage").then((m) => ({
           default: m.IntegrationsLandingPage,
         })),
-      accessRule: integrationAccess.read,
+      accessRule: integrationAccess.manage,
       nav: {
         icon: Webhook,
       },
@@ -34,7 +34,7 @@ export const integrationPlugin = createFrontendPlugin({
         import("./pages/ProviderConnectionsPage").then((m) => ({
           default: m.ProviderConnectionsPage,
         })),
-      accessRule: integrationAccess.read,
+      accessRule: integrationAccess.manage,
     },
   ],
   settings: {

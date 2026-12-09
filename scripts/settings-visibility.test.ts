@@ -1,0 +1,267 @@
+/**
+ * "Settings show only what you can change": the REAL settings descriptors of
+ * every `*-common` package evaluated for each kind of caller. Organization and
+ * Platform pages must be visible to a person who can change something on them
+ * (a global manage rule OR a team capability) and invisible to a read-only
+ * caller. This is the behavioral guard for the rule; the structural guard is
+ * `auditSettingsChangeGates` (run by `bun run check:manage-capabilities`).
+ */
+import { Glob } from "bun";
+import { beforeAll, describe, expect, it } from "bun:test";
+import {
+  buildSettingsRegistry,
+  evaluateSettingsGate,
+  filterVisibleSettings,
+  isContributedSettingsSection,
+  isSettingsPageDescriptor,
+  qualifyResourceType,
+  type ContributedSettingsSection,
+  type ResolvedSettingsPage,
+  type SettingsPageDescriptor,
+  type SettingsPrincipal,
+} from "../core/common/src/index.ts";
+import { secretsContract } from "../core/secrets-common/src/rpc-contract.ts";
+import { secretsResourceTypes } from "../core/secrets-common/src/access.ts";
+import { logstreamResourceTypes } from "../core/logstream-common/src/access.ts";
+import { telemetryResourceTypes } from "../core/telemetry-common/src/access.ts";
+
+interface RuleLike {
+  id: string;
+  pluginId: string;
+  resource: string;
+  level: string;
+  isDefault?: boolean;
+}
+
+function isRuleLike(value: unknown): value is RuleLike {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.id === "string" &&
+    typeof v.pluginId === "string" &&
+    typeof v.resource === "string" &&
+    typeof v.level === "string"
+  );
+}
+
+function collectRules({
+  value,
+  into,
+  depth = 0,
+}: {
+  value: unknown;
+  into: Map<string, RuleLike>;
+  depth?: number;
+}): void {
+  if (depth > 4 || typeof value !== "object" || value === null) return;
+  if (isRuleLike(value)) {
+    into.set(`${value.pluginId}.${value.id}`, value);
+    return;
+  }
+  for (const child of Object.values(value)) {
+    collectRules({ value: child, into, depth: depth + 1 });
+  }
+}
+
+let pages: ResolvedSettingsPage[] = [];
+let descriptors: SettingsPageDescriptor[] = [];
+let contributions: ContributedSettingsSection[] = [];
+let allRules: RuleLike[] = [];
+
+beforeAll(async () => {
+  descriptors = [];
+  contributions = [];
+  for await (const file of new Glob("core/*-common/src/settings.ts").scan(".")) {
+    const mod = (await import(`../${file}`)) as Record<string, unknown>;
+    for (const exported of Object.values(mod)) {
+      if (isSettingsPageDescriptor(exported)) descriptors.push(exported);
+      else if (isContributedSettingsSection(exported)) {
+        contributions.push(exported);
+      }
+    }
+  }
+  pages = buildSettingsRegistry({
+    pages: descriptors,
+    sections: contributions,
+  }).pages;
+  const rules = new Map<string, RuleLike>();
+  for await (const file of new Glob("core/*-common/src/access.ts").scan(".")) {
+    collectRules({ value: await import(`../${file}`), into: rules });
+  }
+  allRules = [...rules.values()];
+});
+
+function principal(overrides: Partial<SettingsPrincipal> = {}): SettingsPrincipal {
+  return {
+    isAuthenticated: true,
+    accessRules: [],
+    isInAnyTeam: false,
+    managesAnyTeam: false,
+    manageableTypes: new Set(),
+    ...overrides,
+  };
+}
+
+function qualified(rule: RuleLike): string {
+  return `${rule.pluginId}.${rule.id}`;
+}
+
+/** Page id -> visible section ids, for the Organization and Platform groups. */
+function visibleAdminSettings(
+  who: SettingsPrincipal,
+): Record<string, string[]> {
+  const visible = filterVisibleSettings({ pages, principal: who });
+  return Object.fromEntries(
+    visible
+      .filter((page) => page.group !== "personal")
+      .map((page) => [page.id, page.sections.map((section) => section.id)]),
+  );
+}
+
+describe("settings show only what you can change", () => {
+  it("loads the real registry", () => {
+    expect(pages.length).toBeGreaterThan(15);
+    expect(allRules.length).toBeGreaterThan(50);
+  });
+
+  it("a read-only caller (every read rule, member of a team) sees no Organization or Platform page", () => {
+    const viewer = principal({
+      accessRules: allRules
+        .filter((rule) => rule.level === "read")
+        .map((rule) => qualified(rule)),
+      isInAnyTeam: true,
+    });
+    expect(visibleAdminSettings(viewer)).toEqual({});
+  });
+
+  it("a default signed-in user sees no Organization or Platform page (and no Secrets)", () => {
+    const user = principal({
+      accessRules: allRules
+        .filter((rule) => rule.isDefault)
+        .map((rule) => qualified(rule)),
+    });
+    const visible = visibleAdminSettings(user);
+    expect(visible).toEqual({});
+    expect(visible.secrets).toBeUndefined();
+  });
+
+  it("the secret picker read still works for a default user", () => {
+    const user = principal({
+      accessRules: allRules
+        .filter((rule) => rule.isDefault)
+        .map((rule) => qualified(rule)),
+    });
+    // `listSecretNames` feeds every secret picker: read-level, typeScoped.
+    expect(
+      evaluateSettingsGate({
+        gate: { procedure: secretsContract.listSecretNames },
+        principal: user,
+      }),
+    ).toBe(true);
+    // ...while the Secrets settings page stays hidden.
+    expect(visibleAdminSettings(user).secrets).toBeUndefined();
+  });
+
+  it("a global admin sees every Organization and Platform page", () => {
+    const visible = visibleAdminSettings(principal({ accessRules: ["*"] }));
+    for (const page of pages.filter((p) => p.group !== "personal")) {
+      expect(visible[page.id]).toBeDefined();
+    }
+  });
+
+  it("a global manage-rule holder sees exactly the page they can change", () => {
+    const manageSecrets = principal({
+      accessRules: ["secrets.secret.manage"],
+    });
+    expect(visibleAdminSettings(manageSecrets)).toEqual({
+      secrets: ["list", "storage"],
+    });
+    const manageQueue = principal({
+      accessRules: ["queue.queue.manage"],
+    });
+    expect(visibleAdminSettings(manageQueue)).toEqual({
+      "queue-and-cache": ["queue"],
+    });
+  });
+
+  it("a team-scoped secret owner with no global rule sees Secrets (list only)", () => {
+    const owner = principal({
+      accessRules: [],
+      manageableTypes: new Set([secretsResourceTypes.secret as string]),
+    });
+    expect(visibleAdminSettings(owner)).toEqual({ secrets: ["list"] });
+  });
+
+  it("a team-scoped stream or source manager sees only the matching Telemetry sections", () => {
+    const streams = principal({
+      manageableTypes: new Set([logstreamResourceTypes.stream as string]),
+    });
+    expect(visibleAdminSettings(streams)).toEqual({
+      telemetry: ["log-streams"],
+    });
+    const sources = principal({
+      manageableTypes: new Set([telemetryResourceTypes.source as string]),
+    });
+    expect(visibleAdminSettings(sources)).toEqual({ telemetry: ["sources"] });
+  });
+
+  it("a team manager sees Teams and access; a plain member does not", () => {
+    const manager = principal({ isInAnyTeam: true, managesAnyTeam: true });
+    const member = principal({ isInAnyTeam: true });
+    expect(visibleAdminSettings(manager).access).toEqual(["teams", "checker"]);
+    expect(visibleAdminSettings(member).access).toBeUndefined();
+  });
+
+  it("a plain team member sees 'Your teams' on Profile; a person in no team does not", () => {
+    const profileSections = (who: SettingsPrincipal): string[] =>
+      filterVisibleSettings({ pages, principal: who })
+        .find((page) => page.id === "profile")
+        ?.sections.map((section) => section.id) ?? [];
+    expect(profileSections(principal({ isInAnyTeam: true }))).toContain(
+      "teams",
+    );
+    expect(profileSections(principal())).not.toContain("teams");
+  });
+
+  it("a GitOps operator sees providers (run a sync) but not the manager-only sync status", () => {
+    const operator = principal({ accessRules: ["gitops.provider.operate"] });
+    expect(visibleAdminSettings(operator)).toEqual({ gitops: ["providers"] });
+    expect(
+      visibleAdminSettings(principal({ accessRules: ["gitops.provider.read"] })),
+    ).toEqual({});
+  });
+
+  it("an anonymous caller sees no Organization or Platform page", () => {
+    expect(
+      visibleAdminSettings(principal({ isAuthenticated: false, accessRules: [] })),
+    ).toEqual({});
+    // Even a guest role that somehow holds a manage rule never gets an
+    // authenticated-only settings surface through team facts.
+    expect(
+      visibleAdminSettings(
+        principal({
+          isAuthenticated: false,
+          managesAnyTeam: true,
+          isInAnyTeam: true,
+          manageableTypes: new Set([secretsResourceTypes.secret as string]),
+        }),
+      ),
+    ).toEqual({});
+  });
+
+  it("Developer tools stays a reference page every signed-in user can open", () => {
+    const user = principal({
+      accessRules: allRules
+        .filter((rule) => rule.isDefault)
+        .map((rule) => qualified(rule)),
+    });
+    const visible = filterVisibleSettings({ pages, principal: user });
+    expect(visible.some((page) => page.id === "developer")).toBe(true);
+  });
+
+  it("qualifyResourceType keys the secret type the way the descriptor expects", () => {
+    expect(qualifyResourceType("secrets", "secret")).toBe(
+      secretsResourceTypes.secret as string,
+    );
+  });
+});

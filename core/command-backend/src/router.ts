@@ -19,7 +19,10 @@ import {
   getResolvedSettingsPages,
   settingsSearchResults,
 } from "./settings-registry";
-import type { SettingsPrincipal } from "@checkstack/common";
+import type {
+  ResolvedSettingsPage,
+  SettingsPrincipal,
+} from "@checkstack/common";
 import { createFilterAccessibleIds } from "./search-access";
 
 /**
@@ -156,9 +159,11 @@ async function probeTeamGrantTypes({
 async function resolveSettingsPrincipal({
   context,
   logger,
+  isTeamManager,
 }: {
   context: RpcContext;
   logger: Logger;
+  isTeamManager: IsTeamManager;
 }): Promise<SettingsPrincipal> {
   const user = context.user;
   const isHuman = user?.type === "user" || user?.type === "application";
@@ -166,19 +171,64 @@ async function resolveSettingsPrincipal({
     user && (user.type === "user" || user.type === "application")
       ? (user.teamIds?.length ?? 0)
       : 0;
+  const pages = getResolvedSettingsPages();
+  const managesAnyTeam =
+    user?.type === "user" && gatesNeedTeamManager({ pages })
+      ? await probeTeamManager({ userId: user.id, logger, isTeamManager })
+      : false;
   return {
     isAuthenticated: isHuman,
     accessRules: getUserAccessRules(context),
-    isInAnyTeam: teamCount > 0,
+    isInAnyTeam: teamCount > 0 || managesAnyTeam,
+    managesAnyTeam,
     manageableTypes: await probeTeamGrantTypes({
       context,
-      types: collectGateResourceTypes({ pages: getResolvedSettingsPages() }),
+      types: collectGateResourceTypes({ pages }),
       logger,
     }),
   };
 }
 
-export const createCommandRouter = ({ logger }: { logger: Logger }) => {
+/** Looks up whether a user manages at least one team (auth S2S). */
+export type IsTeamManager = (params: { userId: string }) => Promise<boolean>;
+
+function gatesNeedTeamManager({
+  pages,
+}: {
+  pages: readonly ResolvedSettingsPage[];
+}): boolean {
+  return pages.some((page) =>
+    page.sections.some((section) => section.gate.managesAnyTeam === true),
+  );
+}
+
+/** Fails closed: an auth outage hides the manager-only page, never reveals it. */
+async function probeTeamManager({
+  userId,
+  logger,
+  isTeamManager,
+}: {
+  userId: string;
+  logger: Logger;
+  isTeamManager: IsTeamManager;
+}): Promise<boolean> {
+  try {
+    return await isTeamManager({ userId });
+  } catch (error) {
+    logger.debug(
+      `command palette: team-manager probe failed: ${extractErrorMessage(error)}`,
+    );
+    return false;
+  }
+}
+
+export const createCommandRouter = ({
+  logger,
+  isTeamManager,
+}: {
+  logger: Logger;
+  isTeamManager: IsTeamManager;
+}) => {
   /**
    * Search across all registered search providers.
    * Results are aggregated from all providers, filtered by access rules,
@@ -219,7 +269,7 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
     // palette's empty state lists commands, not every settings page.
     if (query.length > 0) {
       try {
-        const principal = await resolveSettingsPrincipal({ context, logger });
+        const principal = await resolveSettingsPrincipal({ context, logger, isTeamManager });
         providerResults.push(
           settingsSearchResults({
             pages: getResolvedSettingsPages(),
@@ -307,7 +357,7 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
    * ranked by an optional query, with deep links and per-section AI tools.
    */
   const findSettings = os.findSettings.handler(async ({ input, context }) => {
-    const principal = await resolveSettingsPrincipal({ context, logger });
+    const principal = await resolveSettingsPrincipal({ context, logger, isTeamManager });
     return {
       pages: findVisibleSettings({
         pages: getResolvedSettingsPages(),

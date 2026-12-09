@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@checkstack/api-docs-common": "workspace:*",
+    "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/command-common": "workspace:*",
     "@checkstack/common": "workspace:*",

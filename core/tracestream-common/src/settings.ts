@@ -13,10 +13,10 @@ export const tracestreamSettingsSection = defineSettingsSection({
   section: {
     id: "trace-streams",
     label: "Trace streams",
-    description: "Every trace stream you can see, with ingest tokens and sources.",
+    description: "Trace streams you can change, with their ingest tokens and sources.",
     keywords: ["traces", "ingest", "stream", "token"],
     gate: {
-      accessRule: tracestreamAccess.read,
+      accessRule: tracestreamAccess.manage,
       manageCapability: { objectType: tracestreamResourceTypes.stream },
     },
     aiTools: [

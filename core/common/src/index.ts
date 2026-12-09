@@ -32,5 +32,6 @@ export * from "./ai-exposure-audit";
 export * from "./procedure-docs";
 export * from "./status";
 export * from "./settings";
+export * from "./settings-gate-text";
 export * from "./time-range";
 export * from "./usable-gate";

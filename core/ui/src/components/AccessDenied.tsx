@@ -5,8 +5,13 @@ import { cn } from "../utils";
 
 export const AccessDenied: React.FC<{
   message?: string;
+  /**
+   * A second, short line saying who can get in (e.g. "Only people who can
+   * manage secrets can change this. Ask an admin."). Derive it from the gate.
+   */
+  hint?: string;
   className?: string;
-}> = ({ message = "You do not have access to this page.", className }) => {
+}> = ({ message = "You do not have access to this page.", hint, className }) => {
   return (
     <div
       className={cn(
@@ -21,6 +26,7 @@ export const AccessDenied: React.FC<{
         </CardHeader>
         <CardContent>
           <p className="text-muted-foreground">{message}</p>
+          {hint && <p className="mt-2 text-sm text-muted-foreground">{hint}</p>}
         </CardContent>
       </Card>
     </div>

@@ -22,7 +22,8 @@ const getRoutes = () => pluginRegistry.getAllRoutes();
  */
 export function usePageIndex(): PageIndexEntry[] {
   const routes = useSyncExternalStore(subscribe, getRoutes);
-  const { accessRules, isAuthenticated, isInAnyTeam } = useAccessRules();
+  const { accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam } =
+    useAccessRules();
   const { types } = useManageableTypes();
   return useMemo(() => {
     const tree = pluginRegistry.getIaTree();
@@ -40,6 +41,7 @@ export function usePageIndex(): PageIndexEntry[] {
           accessRules,
           isAuthenticated,
           isInAnyTeam,
+          managesAnyTeam,
           manageableTypes,
         });
       },
@@ -49,7 +51,7 @@ export function usePageIndex(): PageIndexEntry[] {
         return context.length > 0 ? context.join(" > ") : undefined;
       },
     });
-  }, [routes, accessRules, isAuthenticated, isInAnyTeam, types]);
+  }, [routes, accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam, types]);
 }
 
 /** Page results for a palette query. */

@@ -86,6 +86,11 @@ export const SETTINGS_ROOT_PATH = "/settings";
  * Who may see a settings page or section. Clauses are OR-combined: any
  * satisfied clause reveals it. A gate must declare at least one clause.
  *
+ * Settings show only what the caller can CHANGE. An Organization or Platform
+ * gate therefore names the manage-level rule (or the contract procedure that
+ * WRITES), plus the team capability for a team-scopable type; never a
+ * read-level rule. A read-only caller sees no such page.
+ *
  * Prefer `procedure`: the gate is DERIVED from the contract procedure the
  * section loads (its access rule AND its instanceAccess mode), so the UI can
  * never drift from what the backend enforces (`.claude/rules/rlac.md`).
@@ -106,8 +111,13 @@ export interface SettingsGate {
   manageCapability?: { objectType: ResourceType; parentType?: ResourceType };
   /** Any signed-in caller (personal pages). */
   requiresAuth?: boolean;
-  /** Any member of at least one team (e.g. Teams). */
+  /** Any member of at least one team. Read-only: prefer `managesAnyTeam`. */
   inAnyTeam?: boolean;
+  /**
+   * The caller manages at least one team (a team manager), so they can change
+   * their team's members (e.g. Teams and access > Teams).
+   */
+  managesAnyTeam?: boolean;
   /** Everyone, signed in or not (e.g. Appearance on anonymous instances). */
   anonymous?: boolean;
 }
@@ -118,6 +128,8 @@ export interface SettingsPrincipal {
   /** Fully-qualified granted access-rule ids (`*` for admins). */
   accessRules: readonly string[];
   isInAnyTeam: boolean;
+  /** The caller is a manager of at least one team (not just a member). */
+  managesAnyTeam: boolean;
   /**
    * Qualified resource types the caller can create or manage through a team
    * grant (the `auth.myManageableTypes` result).
@@ -133,6 +145,7 @@ function hasAnyClause(gate: SettingsGate): boolean {
     gate.manageCapability !== undefined ||
     gate.requiresAuth === true ||
     gate.inAnyTeam === true ||
+    gate.managesAnyTeam === true ||
     gate.anonymous === true
   );
 }
@@ -186,6 +199,13 @@ export function evaluateSettingsGate({
   if (gate.anonymous) return true;
   if (gate.requiresAuth && principal.isAuthenticated) return true;
   if (gate.inAnyTeam && principal.isAuthenticated && principal.isInAnyTeam) {
+    return true;
+  }
+  if (
+    gate.managesAnyTeam &&
+    principal.isAuthenticated &&
+    principal.managesAnyTeam
+  ) {
     return true;
   }
   if (
@@ -301,7 +321,7 @@ function validateSection({
   assertId({ value: section.id, what: `section (${where})` });
   if (!hasAnyClause(section.gate)) {
     throw new Error(
-      `Settings section "${where}/${section.id}" declares an empty gate: add at least one clause (procedure, accessRule, manageCapability, requiresAuth, inAnyTeam or anonymous).`,
+      `Settings section "${where}/${section.id}" declares an empty gate: add at least one clause (procedure, accessRule, manageCapability, requiresAuth, inAnyTeam, managesAnyTeam or anonymous).`,
     );
   }
   const fieldIds = new Set<string>();
@@ -771,6 +791,109 @@ export function auditSettingsCapabilities({
     }
   }
   return gaps;
+}
+
+/** A section gate that would reveal an Organization/Platform page to a reader. */
+export interface SettingsChangeGateGap {
+  pluginId: string;
+  pageId: string;
+  sectionId: string;
+  message: string;
+}
+
+/**
+ * PURE: audit that every Organization and Platform section is gated on the
+ * ability to CHANGE something ("settings show only what you can change").
+ * Personal pages are exempt. A section is a gap when any clause of its gate
+ * would reveal it to a read-only caller: a `read`-level rule, a procedure whose
+ * rule is read-level or absent, member-level `inAnyTeam`, `requiresAuth` or
+ * `anonymous`. Contributed sections are audited against their target page's
+ * group. Backed by the behavioral visibility tests; this is the drift guard
+ * that stops a new page from being gated on a read rule.
+ */
+export function auditSettingsChangeGates({
+  pages,
+  contributions = [],
+}: {
+  pages: readonly SettingsPageDescriptor[];
+  contributions?: readonly ContributedSettingsSection[];
+}): SettingsChangeGateGap[] {
+  const groupByPage = new Map(pages.map((page) => [page.id, page.group]));
+  const targets: {
+    pluginId: string;
+    pageId: string;
+    section: SettingsSectionDescriptor;
+  }[] = [
+    ...pages.flatMap((page) =>
+      page.sections.map((section) => ({
+        pluginId: page.pluginId,
+        pageId: page.id,
+        section,
+      })),
+    ),
+    ...contributions.map((contribution) => ({
+      pluginId: contribution.pluginId,
+      pageId: contribution.pageId,
+      section: contribution.section,
+    })),
+  ];
+  const gaps: SettingsChangeGateGap[] = [];
+  for (const { pluginId, pageId, section } of targets) {
+    const group = groupByPage.get(pageId);
+    if (group === undefined || group === SettingsGroups.personal) continue;
+    const { gate } = section;
+    const where = `settings section "${pageId}/${section.id}"`;
+    const problems: string[] = [];
+    for (const rule of [
+      ...(gate.accessRule ? [gate.accessRule] : []),
+      ...(gate.anyAccessRule ?? []),
+    ]) {
+      if (rule.level === "read") {
+        problems.push(
+          `gated on the read-level rule "${rule.pluginId}.${rule.id}"`,
+        );
+      }
+    }
+    if (gate.procedure) {
+      const meta = gate.procedure["~orpc"].meta;
+      if (meta.access.length === 0) {
+        problems.push("gated on a procedure with no access rule (open to everyone)");
+      } else {
+        const resolved = resolveProcedureGate({ procedure: gate.procedure });
+        if (resolved.accessRule.level === "read") {
+          problems.push(
+            `gated on a procedure whose rule "${resolved.accessRule.pluginId}.${resolved.accessRule.id}" is read-level`,
+          );
+        }
+      }
+    }
+    if (gate.inAnyTeam) problems.push("gated on team membership (inAnyTeam)");
+    if (gate.requiresAuth) problems.push("gated on requiresAuth");
+    if (gate.anonymous) problems.push("gated on anonymous");
+    for (const problem of problems) {
+      gaps.push({
+        pluginId,
+        pageId,
+        sectionId: section.id,
+        message: `${where} is ${problem}, so a read-only caller sees it. Organization and Platform settings show only what you can change: gate on the manage-level rule, the contract procedure that writes, or a team capability.`,
+      });
+    }
+  }
+  return gaps;
+}
+
+/** Narrow an unknown export to a section contributed to another page. */
+export function isContributedSettingsSection(
+  value: unknown,
+): value is ContributedSettingsSection {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.pageId === "string" &&
+    typeof v.pluginId === "string" &&
+    typeof v.section === "object" &&
+    v.section !== null
+  );
 }
 
 /** Narrow an unknown module export to a settings page descriptor. */

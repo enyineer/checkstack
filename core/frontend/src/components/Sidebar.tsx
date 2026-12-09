@@ -58,7 +58,8 @@ export type NavRoute = AppRoute & {
 
 /** Listed routes the current user may see (sidebar, landings, settings). */
 export function useVisibleNavRoutes(): NavRoute[] {
-  const { accessRules, isAuthenticated, isInAnyTeam } = useAccessRules();
+  const { accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam } =
+    useAccessRules();
   const { types: manageableTypeList } = useManageableTypes();
   const routes = useAppRoutes();
   return useMemo(
@@ -70,8 +71,16 @@ export function useVisibleNavRoutes(): NavRoute[] {
         groupOrder: IA_GROUP_ORDER,
         manageableTypes: new Set(manageableTypeList),
         isInAnyTeam,
+        managesAnyTeam,
       }).flatMap((group) => group.items) as NavRoute[],
-    [routes, accessRules, isAuthenticated, manageableTypeList, isInAnyTeam],
+    [
+      routes,
+      accessRules,
+      isAuthenticated,
+      manageableTypeList,
+      isInAnyTeam,
+      managesAnyTeam,
+    ],
   );
 }
 
@@ -306,7 +315,7 @@ function DockedNavList({ onNavigate, mobile = false }: NavListProps): React.Reac
 /** Whether the caller can open any settings page (see `showSettingsEntry`). */
 function useShowSettingsEntry(): boolean {
   const settings = useRegisteredSettings();
-  const { accessRules, isAuthenticated, isInAnyTeam, loading } =
+  const { accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam, loading } =
     useAccessRules();
   const { types, loading: typesLoading } = useManageableTypes();
   return useMemo(
@@ -320,11 +329,21 @@ function useShowSettingsEntry(): boolean {
           accessRules,
           isAuthenticated,
           isInAnyTeam,
+          managesAnyTeam,
           manageableTypes: new Set(types),
         },
         loading: loading || (isAuthenticated && typesLoading),
       }),
-    [settings, accessRules, isAuthenticated, isInAnyTeam, types, loading, typesLoading],
+    [
+      settings,
+      accessRules,
+      isAuthenticated,
+      isInAnyTeam,
+      managesAnyTeam,
+      types,
+      loading,
+      typesLoading,
+    ],
   );
 }
 

@@ -32,9 +32,8 @@ export const authTourContribution = defineTourContribution({
       {
         id: "access",
         title: "Teams and access",
-        text: "Settings, Teams and access shows the roles that exist and which teams own which systems.",
+        text: "Your roles decide what you may do and your teams decide which systems it applies to. Settings, Profile lists your teams; Teams and access appears for people who can change teams, users or roles.",
         anchor: "nav:node:settings",
-        route: authRoutes.routes.settings,
       },
       ],
     },

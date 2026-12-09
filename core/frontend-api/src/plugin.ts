@@ -139,6 +139,12 @@ export interface NavVisibilityContext {
    * Teams page shown to any team member/manager).
    */
   isInAnyTeam: boolean;
+  /**
+   * True when the user manages at least one team (not just a member). Use for
+   * entries that exist to CHANGE a team (settings show only what you can
+   * change), e.g. Teams and access for a team manager without a global rule.
+   */
+  managesAnyTeam: boolean;
 }
 
 /**

@@ -25,7 +25,7 @@ export const telemetrySettingsPage = defineSettingsPage({
         "Push endpoints, pollers, webhooks and listeners that ingest telemetry into your streams.",
       keywords: ["scrape", "webhook", "push token", "poller"],
       gate: {
-        accessRule: telemetryAccess.read,
+        accessRule: telemetryAccess.manage,
         manageCapability: { objectType: telemetryResourceTypes.source },
       },
       aiTools: [

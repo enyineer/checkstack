@@ -65,7 +65,7 @@ These rules are also in `.claude/rules/ia-placement.md`:
 3. Labels are sentence-case glossary names. The same thing has the same name in the sidebar, breadcrumbs and page title.
 4. A feature has one listed entry. Management is a mode of the landing page, not a second entry.
 5. Old URLs get a `legacy` entry (or a function redirect) when a path changes; never delete a path without a redirect.
-6. A settings page sits in the section that matches who it is for: Personal for anything every signed-in user can open (including reference pages such as Developer tools), Organization for shared configuration managers change, Platform for instance infrastructure only admins change. Its `defineSettingsPage({ group })` and its route's `ia.parent` must name the same section, because the settings menu reads the group and breadcrumbs read the route.
+6. A settings page sits in the section that matches who it is for: Personal for anything every signed-in user can open (including reference pages such as Developer tools), Organization for shared configuration managers change, Platform for instance infrastructure only admins change. Organization and Platform pages follow the rule "settings show only what you can change": a section's gate names the manage-level rule, the contract procedure that writes, or a team capability (never a read rule), so a read-only person never sees the page. Its `defineSettingsPage({ group })` and its route's `ia.parent` must name the same section, because the settings menu reads the group and breadcrumbs read the route.
 
 ```ts
 // api-docs-common: both say "personal"

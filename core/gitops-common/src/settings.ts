@@ -24,7 +24,7 @@ export const gitopsSettingsPage = defineSettingsPage({
       label: "Providers",
       description: "Git repositories Checkstack syncs from, and their sync state.",
       keywords: ["github", "gitlab", "repository", "branch", "sync now"],
-      gate: { procedure: gitopsContract.listProviders },
+      gate: { procedure: gitopsContract.triggerSync },
       aiTools: [
         "gitops.listProviders",
         "gitops.createProvider",
@@ -39,7 +39,7 @@ export const gitopsSettingsPage = defineSettingsPage({
       description:
         "Which objects are managed by GitOps and orphans waiting for a decision.",
       keywords: ["provenance", "orphans", "managed by git"],
-      gate: { accessRule: gitopsAccess.provider.read },
+      gate: { accessRule: gitopsAccess.provider.manage },
       aiTools: [
         "gitops.listProvenance",
         "gitops.getProvenance",

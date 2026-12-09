@@ -24,15 +24,15 @@
 // `@checkstack/*` symlink at the repo root) - see scripts/generate-sdk.ts.
 import {
   auditSettingsCapabilities,
+  auditSettingsChangeGates,
+  isContributedSettingsSection,
   isSettingsPageDescriptor,
+  type ContributedSettingsSection,
   qualifyResourceType,
   type AccessRule,
   type SettingsPageDescriptor,
 } from "../core/common/src/index.ts";
-import {
-  auditManageCapabilities,
-  type CapabilityGap,
-} from "../core/frontend-api/src/manage-capability-audit.ts";
+import { auditManageCapabilities } from "../core/frontend-api/src/manage-capability-audit.ts";
 import { loadFrontendPlugins, scanFiles } from "./lib/load-frontend-plugins.ts";
 
 const CONTRACT_GLOBS = [
@@ -48,21 +48,26 @@ const SETTINGS_GLOBS = [
 
 async function loadSettingsPages(): Promise<{
   pages: SettingsPageDescriptor[];
+  contributions: ContributedSettingsSection[];
   errors: string[];
 }> {
   const pages: SettingsPageDescriptor[] = [];
+  const contributions: ContributedSettingsSection[] = [];
   const errors: string[] = [];
   for (const file of await scanFiles(SETTINGS_GLOBS)) {
     try {
       const mod = (await import(`../${file}`)) as Record<string, unknown>;
       for (const exported of Object.values(mod)) {
         if (isSettingsPageDescriptor(exported)) pages.push(exported);
+        else if (isContributedSettingsSection(exported)) {
+          contributions.push(exported);
+        }
       }
     } catch (error) {
       errors.push(`${file}: ${(error as Error).message.split("\n")[0]}`);
     }
   }
-  return { pages, errors };
+  return { pages, contributions, errors };
 }
 
 /** Minimal shape of a proc's oRPC metadata we read (access + instanceAccess). */
@@ -137,8 +142,14 @@ async function deriveTeamScopableTypes(): Promise<{
   return { types, errors };
 }
 
-function printGaps(gaps: CapabilityGap[]): void {
-  const byPlugin = new Map<string, CapabilityGap[]>();
+interface PrintableGap {
+  pluginId: string;
+  kind: string;
+  message: string;
+}
+
+function printGaps(gaps: PrintableGap[]): void {
+  const byPlugin = new Map<string, PrintableGap[]>();
   for (const gap of gaps) {
     const list = byPlugin.get(gap.pluginId) ?? [];
     list.push(gap);
@@ -153,8 +164,11 @@ function printGaps(gaps: CapabilityGap[]): void {
 async function main(): Promise<void> {
   const { types, errors: contractErrors } = await deriveTeamScopableTypes();
   const { plugins, errors: pluginErrors } = await loadFrontendPlugins();
-  const { pages: settingsPages, errors: settingsErrors } =
-    await loadSettingsPages();
+  const {
+    pages: settingsPages,
+    contributions: settingsContributions,
+    errors: settingsErrors,
+  } = await loadSettingsPages();
 
   const importErrors = [...contractErrors, ...pluginErrors, ...settingsErrors];
   if (importErrors.length > 0) {
@@ -163,7 +177,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const gaps: CapabilityGap[] = [
+  const gaps: PrintableGap[] = [
     ...auditManageCapabilities({ plugins, teamScopableTypes: types }),
     ...auditSettingsCapabilities({
       pages: settingsPages,
@@ -171,6 +185,15 @@ async function main(): Promise<void> {
     }).map((gap) => ({
       pluginId: gap.pluginId,
       kind: gap.kind,
+      message: gap.message,
+    })),
+    // Organization and Platform settings show only what you can change.
+    ...auditSettingsChangeGates({
+      pages: settingsPages,
+      contributions: settingsContributions,
+    }).map((gap) => ({
+      pluginId: gap.pluginId,
+      kind: "read-gate" as const,
       message: gap.message,
     })),
   ];

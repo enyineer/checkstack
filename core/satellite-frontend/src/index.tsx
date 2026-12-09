@@ -16,10 +16,10 @@ export default createFrontendPlugin({
         import("./pages/SatelliteListPage").then((m) => ({
           default: m.SatelliteListPage,
         })),
-      // The page is a read surface (list and status): `satellite.read` opens it
-      // (`listSatellites` / `getSatellite` are read-gated). Create, edit,
-      // reset-token and delete are gated on manage inside the page.
-      accessRule: satelliteAccess.satellite.read,
+      // Settings show only what you can change: `satellite.manage` opens the
+      // page (create, edit, reset token, delete). Read access stays on the
+      // `listSatellites` / `getSatellite` procedures other surfaces use.
+      accessRule: satelliteAccess.satellite.manage,
       nav: { icon: Satellite },
     },
   ],

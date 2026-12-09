@@ -55,6 +55,8 @@ export interface NavLike {
     isAuthenticated: boolean;
     /** True when the user is a member or manager of at least one team. */
     isInAnyTeam: boolean;
+    /** True when the user manages at least one team. */
+    managesAnyTeam: boolean;
   }) => boolean;
 }
 
@@ -89,6 +91,7 @@ export function selectNavGroups<R extends { nav?: NavLike }>({
   groupOrder,
   manageableTypes = new Set<string>(),
   isInAnyTeam = false,
+  managesAnyTeam = false,
 }: {
   routes: R[];
   accessRules: string[];
@@ -106,6 +109,8 @@ export function selectNavGroups<R extends { nav?: NavLike }>({
    * for a team-scoped user who holds no global rule. Defaults to false.
    */
   isInAnyTeam?: boolean;
+  /** Whether the user manages at least one team (see `isInAnyTeam`). */
+  managesAnyTeam?: boolean;
 }): Array<NavGroupOf<R & { nav: NavLike }>> {
   const visible = routes.filter(
     (route): route is R & { nav: NavLike } =>
@@ -115,6 +120,7 @@ export function selectNavGroups<R extends { nav?: NavLike }>({
         accessRules,
         isAuthenticated,
         isInAnyTeam,
+        managesAnyTeam,
         manageableTypes,
       }),
   );

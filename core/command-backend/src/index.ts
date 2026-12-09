@@ -7,6 +7,7 @@ import {
   pluginMetadata,
   commandContract,
 } from "@checkstack/command-common";
+import { AuthApi } from "@checkstack/auth-common";
 import { createCommandRouter } from "./router";
 import { unregisterProvidersByPluginId } from "./registry";
 import { registerHostSettingsPages } from "./host-settings";
@@ -39,12 +40,20 @@ export default createBackendPlugin({
       deps: {
         rpc: coreServices.rpc,
         logger: coreServices.logger,
+        rpcClient: coreServices.rpcClient,
       },
-      init: async ({ rpc, logger }) => {
+      init: async ({ rpc, logger, rpcClient }) => {
         logger.debug("Initializing Command Backend...");
 
         // Register oRPC router
-        const commandRouter = createCommandRouter({ logger });
+        const authClient = rpcClient.forPlugin(AuthApi);
+        const commandRouter = createCommandRouter({
+          logger,
+          isTeamManager: async ({ userId }) => {
+            const { isTeamManager } = await authClient.isTeamManager({ userId });
+            return isTeamManager;
+          },
+        });
         rpc.registerRouter(commandRouter, commandContract);
         registerHostSettingsPages();
 
