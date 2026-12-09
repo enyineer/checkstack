@@ -43,7 +43,6 @@ export default createFrontendPlugin({
         import("./pages/MaintenancesPage").then((m) => ({
           default: m.MaintenancesPage,
         })),
-      title: "Maintenance",
       accessRule: maintenanceAccess.maintenance.read,
       manageCapability: {
         objectType: maintenanceResourceTypes.maintenance,
@@ -61,7 +60,6 @@ export default createFrontendPlugin({
         resourceType: maintenanceResourceTypes.maintenance,
         idParam: "maintenanceId",
       },
-      title: "Maintenance details",
       // Read-gated; anonymous holds this by default (isPublic), admin-revocable.
       accessRule: maintenanceAccess.maintenance.read,
     },

@@ -562,7 +562,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ? "Global dashboard"
             : undefined)
       }
-      icon={LayoutDashboard}
       maxWidth="full"
       actions={actions}
     >

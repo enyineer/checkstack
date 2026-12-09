@@ -1,5 +1,4 @@
 import React from "react";
-import type { LucideIcon } from "lucide-react";
 import type { StatusKind } from "@checkstack/common";
 import {
   Page,
@@ -14,8 +13,6 @@ import { cn } from "../utils";
 interface PageLayoutProps {
   title: string;
   subtitle?: string;
-  /** @deprecated Porcelain page headers show no icon; accepted and ignored. */
-  icon?: LucideIcon;
   /** Rendered before the title (see `PageHeader`'s `leading`). */
   leading?: React.ReactNode;
   actions?: React.ReactNode;
@@ -59,7 +56,6 @@ interface PageLayoutProps {
 export const PageLayout: React.FC<PageLayoutProps> = ({
   title,
   subtitle,
-  icon,
   leading,
   actions,
   status,
@@ -84,7 +80,6 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
     <PageHeader
       title={title}
       subtitle={subtitle}
-      icon={icon}
       leading={leading}
       actions={actions}
       status={status}

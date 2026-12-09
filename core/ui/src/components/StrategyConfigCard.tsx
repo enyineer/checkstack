@@ -150,7 +150,7 @@ export function StrategyConfigCard({
   const finalBadges = [
     ...badges,
     ...(configMissing
-      ? [{ label: "Needs configuration", variant: "warning" as const }]
+      ? [{ label: "Needs configuration", variant: "outline" as const, className: undefined }]
       : []),
   ];
 

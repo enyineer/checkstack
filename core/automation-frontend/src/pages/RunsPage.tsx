@@ -163,7 +163,6 @@ const RunsPageContent: React.FC = () => {
           : "Run history"
       }
       subtitle="Past executions of this automation"
-      icon={History}
       loading={accessLoading}
       allowed={allowed}
       actions={

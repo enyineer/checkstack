@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { Badge } from "../src/components/Badge";
+import { StatusBadge } from "../src/components/status/StatusBadge";
 import {
   StatusUpdateTimeline,
   Timeline,
@@ -52,9 +52,10 @@ export const Updates: Story = {
       <StatusUpdateTimeline
         updates={updates}
         renderStatusBadge={(status) => (
-          <Badge variant={status === "resolved" ? "success" : "secondary"}>
-            {status}
-          </Badge>
+          <StatusBadge
+            status={status === "resolved" ? "up" : "neutral"}
+            label={status}
+          />
         )}
       />
     </div>

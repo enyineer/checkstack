@@ -33,7 +33,6 @@ export const triagePlugin = createFrontendPlugin({
         import("./pages/WallLinksSettingsPage").then((m) => ({
           default: m.WallLinksSettingsPage,
         })),
-      title: "Wall links",
       accessRule: triageAccess.wallLinks,
       nav: { icon: Tv },
     },
@@ -46,7 +45,6 @@ export const triagePlugin = createFrontendPlugin({
         import("./pages/PublicWallPage").then((m) => ({
           default: m.PublicWallPage,
         })),
-      title: "Wall",
       chrome: "none",
     },
   ],

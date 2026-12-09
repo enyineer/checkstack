@@ -5,7 +5,7 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
-  Badge,
+  StatusBadge,
   Button,
   Card,
   CardContent,
@@ -27,6 +27,7 @@ import {
 } from "@checkstack/ui";
 import { AlertTriangle, Bot } from "lucide-react";
 import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
+import type { StatusOrNeutral } from "@checkstack/common";
 import {
   AuthApi,
   MCP_OAUTH_SETTING_DESCRIPTIONS,
@@ -65,13 +66,13 @@ const DEFAULT_DRAFT: McpOAuthSettings = {
 
 const STATE_BADGE: Record<
   McpServerState,
-  { label: string; variant: "secondary" | "success" | "warning" }
+  { label: string; status: StatusOrNeutral }
 > = {
-  disabled: { label: "Disabled", variant: "secondary" },
-  enabled: { label: "Enabled", variant: "success" },
+  disabled: { label: "Disabled", status: "neutral" },
+  enabled: { label: "Enabled", status: "up" },
   "enabled-open-registration": {
     label: "Enabled, open registration",
-    variant: "warning",
+    status: "degraded",
   },
 };
 
@@ -190,7 +191,7 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
               <Bot className="h-5 w-5" />
               MCP server
             </CardTitle>
-            <Badge variant={badge.variant}>{badge.label}</Badge>
+            <StatusBadge status={badge.status} label={badge.label} />
           </div>
         </CardHeader>
         <CardContent className="space-y-6">

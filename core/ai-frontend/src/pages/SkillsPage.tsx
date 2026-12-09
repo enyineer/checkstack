@@ -159,7 +159,6 @@ const SkillsContent: React.FC = () => {
     <PageLayout
       title="AI skills"
       subtitle="Reusable prompt templates for the chat assistant and the AI Analyze action. Builtin skills ship with the platform; you can publish your own for everyone to use."
-      icon={Lightbulb}
       loading={accessLoading}
       allowed={canRead}
       actions={

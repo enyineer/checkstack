@@ -43,7 +43,6 @@ import {
 import { TeamAccessEditor } from "@checkstack/auth-frontend";
 import { INCIDENT_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 import {
-  AlertTriangle,
   Calendar,
   CheckCircle2,
   Server,
@@ -212,7 +211,6 @@ const IncidentDetailPageContent: React.FC = () => {
     <PageLayout
       title={incident.title}
       subtitle="Incident details and status history"
-      icon={AlertTriangle}
       loading={false}
       allowed={true}
       actions={

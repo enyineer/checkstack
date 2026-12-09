@@ -16,7 +16,6 @@ export default createFrontendPlugin({
         import("./pages/SatelliteListPage").then((m) => ({
           default: m.SatelliteListPage,
         })),
-      title: "Satellites",
       // The page is entirely manage-gated (no read-only view), so gate the route
       // AND its sidebar entry on manage - otherwise read-only users see the nav
       // item, click it, and immediately hit "Access denied".

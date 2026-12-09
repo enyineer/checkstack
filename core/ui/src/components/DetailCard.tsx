@@ -24,21 +24,7 @@ import { cn } from "../utils";
 export const detailCardSurface =
   "rounded-[var(--d-card-r)] border border-border bg-card";
 
-/**
- * Flat companion surface for the compact loading / placeholder states of the
- * same cards: same radius and border, a solid `bg-surface`, and no elevation
- * shadow (a spinner strip should not read as a raised card).
- */
-export const detailCardSurfaceFlat =
-  "rounded-[var(--d-card-r)] border border-border bg-card";
-
-export interface DetailCardProps extends React.HTMLAttributes<HTMLDivElement> {
-  /**
-   * @deprecated Both values now render the same flat Porcelain card; the
-   * prop is accepted (and ignored) so existing callers keep compiling.
-   */
-  surface?: "elevated" | "flat";
-}
+export type DetailCardProps = React.HTMLAttributes<HTMLDivElement>;
 
 /**
  * Drop-in container for a system-overview detail card. Prefer this over
@@ -47,16 +33,6 @@ export interface DetailCardProps extends React.HTMLAttributes<HTMLDivElement> {
  * `border-*` override, `relative`, transitions) is passed via `className` and
  * merged with `twMerge`, so overrides win as expected.
  */
-export const DetailCard = ({
-  surface = "elevated",
-  className,
-  ...props
-}: DetailCardProps) => (
-  <div
-    className={cn(
-      surface === "flat" ? detailCardSurfaceFlat : detailCardSurface,
-      className,
-    )}
-    {...props}
-  />
+export const DetailCard = ({ className, ...props }: DetailCardProps) => (
+  <div className={cn(detailCardSurface, className)} {...props} />
 );

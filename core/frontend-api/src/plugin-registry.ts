@@ -11,14 +11,12 @@ import type {
   FrontendPlugin,
   Extension,
   ManageCapability,
-  NavPresentation,
   NavVisibilityContext,
   PluginRoute,
 } from "./plugin";
 import { buildIaTree, type IaTree } from "./ia-tree";
 import { buildRedirectRules, type RedirectRule } from "./legacy-redirects";
 import { normalizePattern } from "./route-match";
-import { legacyNavGroupToIaNode } from "./nav-groups";
 import {
   setSettingsRegistrySource,
   type RegisteredSettings,
@@ -63,7 +61,6 @@ export interface AppRoute {
   /** Exactly one of `load` (lazy) / `element` (eager) is set. */
   load?: RouteLoader;
   element?: ReactNode;
-  title?: string;
   /**
    * The FULL access rule (not just its id) so the route guard can qualify it
    * (`{pluginId}.{id}`) against the user's granted ids AND apply manage->read
@@ -72,9 +69,7 @@ export interface AppRoute {
   accessRule?: AccessRule;
   manageCapability?: ManageCapability;
   chrome: "app" | "minimal" | "none";
-  /** True for `chrome: "none"` (public/standalone surfaces). */
-  standalone: boolean;
-  /** Effective IA placement (with the deprecated `nav.group` fallback applied). */
+  /** Effective IA placement . */
   ia?: IaPlacement;
   legacy?: readonly string[];
   /** Effective scope controls (defaults applied: environment on, time off). */
@@ -94,49 +89,16 @@ export class RouteConflictError extends Error {
   }
 }
 
-/** Legacy (pre-IA) nav shape: `group`/`label`/`order` were removed. */
-function legacyNavFields(
-  nav: NavPresentation | undefined,
-): { group?: string; label?: string; order?: number } {
-  if (nav === undefined) return {};
-  const raw = nav as Record<string, unknown>;
-  return {
-    group: typeof raw.group === "string" ? raw.group : undefined,
-    label: typeof raw.label === "string" ? raw.label : undefined,
-    order: typeof raw.order === "number" ? raw.order : undefined,
-  };
-}
-
-const warnedLegacyNav = new Set<string>();
-
-/**
- * The route's IA placement. A route without `ia` that still declares the
- * removed `nav.group` (a third-party plugin built against the old API) is
- * mapped to the matching IA node for one minor release, with a warning.
- */
+/** The route's IA placement (declared on its `RouteSpec` in `*-common`). */
 function effectiveIa(route: PluginRoute): IaPlacement | undefined {
-  if (route.route.ia !== undefined) return route.route.ia;
-  const legacy = legacyNavFields(route.nav);
-  if (legacy.group === undefined) return undefined;
-  if (!warnedLegacyNav.has(route.route.id)) {
-    warnedLegacyNav.add(route.route.id);
-    console.warn(
-      `⚠️ Route "${route.route.id}" uses the removed nav.group; declare RouteSpec.ia in its *-common routes instead.`,
-    );
-  }
-  return {
-    parent: legacyNavGroupToIaNode(legacy.group),
-    label: legacy.label ?? route.title ?? route.route.id,
-    order: legacy.order ?? 0,
-  };
+  return route.route.ia;
 }
 
 /** Resolve a route registration into the shape the shell renders. */
 export function resolveAppRoute(route: PluginRoute): AppRoute {
   const fullPath = routeFullPath(route.route);
   const ia = effectiveIa(route);
-  const chrome =
-    route.chrome ?? (route.standalone === true ? "none" : "app");
+  const chrome = route.chrome ?? "app";
   const listedIn = isNodePlacement(ia) && ia.listed !== false ? ia : undefined;
   return {
     id: route.route.id,
@@ -145,11 +107,9 @@ export function resolveAppRoute(route: PluginRoute): AppRoute {
     pluginId: route.route.pluginId,
     load: route.load,
     element: route.element,
-    title: route.title,
     accessRule: route.accessRule,
     manageCapability: route.manageCapability,
     chrome,
-    standalone: chrome === "none",
     ia,
     legacy: route.route.legacy,
     scope: {

@@ -54,7 +54,6 @@ export const Flat: Story = {
   name: "Flat (loading / placeholder)",
   render: () => (
     <DetailCard
-      surface="flat"
       className="flex max-w-md items-center justify-center px-3 py-2"
     >
       <LoadingSpinner />

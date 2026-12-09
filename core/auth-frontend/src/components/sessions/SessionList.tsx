@@ -45,9 +45,9 @@ const SessionRow: React.FC<{
             <span className="truncate text-sm font-medium">
               {session.label}
             </span>
-            {session.current && <Badge variant="success">This browser</Badge>}
+            {session.current && <Badge variant="secondary">This browser</Badge>}
             {session.offlineAccess && (
-              <Badge variant="info">Offline access</Badge>
+              <Badge variant="outline">Offline access</Badge>
             )}
           </div>
           <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>

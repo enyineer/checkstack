@@ -4,13 +4,11 @@ import { formatReachTime, routeLabel } from "./findability-report.logic";
 
 describe("routeLabel", () => {
   const routes = [
-    { id: "a.titled", title: "Titled page" },
     { id: "a.ia", ia: { parent: IaNodes.settingsPlatform, label: "From IA" } },
     { id: "a.bare" },
   ];
 
-  it("prefers the title, then the IA label, then the id", () => {
-    expect(routeLabel({ routeId: "a.titled", routes })).toBe("Titled page");
+  it("prefers the IA label, then the id", () => {
     expect(routeLabel({ routeId: "a.ia", routes })).toBe("From IA");
     expect(routeLabel({ routeId: "a.bare", routes })).toBe("a.bare");
     expect(routeLabel({ routeId: "gone.plugin", routes })).toBe("gone.plugin");

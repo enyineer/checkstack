@@ -23,6 +23,7 @@ import {
   CardTitle,
   CardContent,
   Badge,
+  StatusBadge,
   Toggle,
   DataTable,
   DataTableFilterBar,
@@ -278,13 +279,10 @@ const AutomationListContent: React.FC = () => {
                 }
               />
             ) : (
-              <Badge
-                variant={
-                  automation.status === "enabled" ? "success" : "outline"
-                }
-              >
-                {automation.status}
-              </Badge>
+              <StatusBadge
+                status={automation.status === "enabled" ? "up" : "neutral"}
+                label={automation.status}
+              />
             )}
           </div>
         </>
@@ -443,11 +441,10 @@ const AutomationListContent: React.FC = () => {
               }
             />
           ) : (
-            <Badge
-              variant={automation.status === "enabled" ? "success" : "outline"}
-            >
-              {automation.status}
-            </Badge>
+            <StatusBadge
+              status={automation.status === "enabled" ? "up" : "neutral"}
+              label={automation.status}
+            />
           )}
         </div>
       </div>

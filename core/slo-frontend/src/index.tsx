@@ -28,7 +28,6 @@ export default createFrontendPlugin({
         import("./pages/SlosPage").then((m) => ({
           default: m.SlosPage,
         })),
-      title: "SLOs",
       // One index for viewing and managing SLOs. Read-gated; create, edit
       // and delete are gated per action on the contract (team-scoped users
       // with a system or SLO grant see them).
@@ -43,7 +42,6 @@ export default createFrontendPlugin({
         import("./pages/SloDetailPage").then((m) => ({
           default: m.SloDetailPage,
         })),
-      title: "SLO Detail",
       // Read-gated; anonymous holds this by default (isPublic), admin-revocable.
       accessRule: sloAccess.slo.read,
     },

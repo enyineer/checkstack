@@ -4,12 +4,11 @@ import { HOME_ROUTE_ID } from "./findability.logic";
 /** The route fields a label is read from (structural, for tests). */
 export interface LabelledRoute {
   id: string;
-  title?: string;
   ia?: IaPlacement;
 }
 
 /**
- * Human label for a route id in the report: the route's title, else its IA
+ * Human label for a route id in the report: its IA
  * label, else the raw id (a route of a plugin that is no longer installed).
  * Pure.
  */
@@ -24,7 +23,6 @@ export function routeLabel({
   if (routeId === "") return "No matching page";
   const route = routes.find((candidate) => candidate.id === routeId);
   if (!route) return routeId;
-  if (route.title) return route.title;
   if (route.ia && "label" in route.ia && route.ia.label) return route.ia.label;
   return routeId;
 }

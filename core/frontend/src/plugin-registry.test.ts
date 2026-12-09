@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from "bun:test";
 import { pluginRegistry, createSlot } from "@checkstack/frontend-api";
 import { FrontendPlugin } from "@checkstack/frontend-api";
 import { createRoutes, IaNodes } from "@checkstack/common";
-import type { NavPresentation } from "@checkstack/frontend-api";
 import React from "react";
 
 // Create test slots
@@ -271,26 +270,6 @@ describe("PluginRegistry", () => {
       expect(() => pluginRegistry.register(shadow)).toThrow(
         /legacy-shadows-canonical/,
       );
-    });
-
-    it("maps a removed nav.group to an IA node for old plugins", () => {
-      const legacyRoutes = createRoutes("legacy", { home: "/" });
-      const legacyNav = { group: "Response", label: "Old page" };
-      pluginRegistry.register({
-        metadata: { pluginId: "legacy" },
-        routes: [
-          {
-            route: legacyRoutes.routes.home,
-            element: null,
-            // A plugin compiled against the old NavEntry shape.
-            nav: legacyNav as unknown as NavPresentation,
-          },
-        ],
-      });
-      expect(pluginRegistry.getAllRoutes()[0].nav).toMatchObject({
-        group: "incidents",
-        label: "Old page",
-      });
     });
   });
 });

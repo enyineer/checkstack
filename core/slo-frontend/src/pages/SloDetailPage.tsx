@@ -20,7 +20,7 @@ import {
   CardTitle,
   PageLayout,
   LoadingSpinner,
-  Badge,
+  StatusBadge,
   ListEmptyState,
   QueryErrorState,
   formatPercent,
@@ -83,7 +83,7 @@ const SloDetailPageContent: React.FC = () => {
 
   if (isLoading) {
     return (
-      <PageLayout title="SLO Detail" icon={Target}>
+      <PageLayout title="SLO Detail">
         <div className="p-12 flex justify-center">
           <LoadingSpinner />
         </div>
@@ -93,7 +93,7 @@ const SloDetailPageContent: React.FC = () => {
 
   if (isError) {
     return (
-      <PageLayout title="SLO Detail" icon={Target}>
+      <PageLayout title="SLO Detail">
         <QueryErrorState
           error={objectiveQuery.error}
           onRetry={() => void objectiveQuery.refetch()}
@@ -105,7 +105,7 @@ const SloDetailPageContent: React.FC = () => {
 
   if (!data) {
     return (
-      <PageLayout title="SLO Detail" icon={Target}>
+      <PageLayout title="SLO Detail">
         <ListEmptyState
           resource="SLO"
           description="This SLO does not exist or has been deleted. It may have been removed by another user or via GitOps."
@@ -130,7 +130,6 @@ const SloDetailPageContent: React.FC = () => {
     <PageLayout
       title={`${objective.target}% / ${objective.windowDays}d SLO`}
       subtitle={`System: ${systemName}`}
-      icon={Target}
     >
       {/* Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -194,11 +193,11 @@ const SloDetailPageContent: React.FC = () => {
             </div>
             <div className="text-sm text-muted-foreground mt-1">
               {status.isBreaching ? (
-                <Badge variant="destructive">Breaching</Badge>
+                <StatusBadge status="down" label="Breaching" />
               ) : status.hasOpenDowntime ? (
-                <Badge variant="warning">Degraded</Badge>
+                <StatusBadge status="degraded" label="Degraded" />
               ) : (
-                <Badge variant="success">Within budget</Badge>
+                <StatusBadge status="up" label="Within budget" />
               )}
             </div>
           </CardContent>

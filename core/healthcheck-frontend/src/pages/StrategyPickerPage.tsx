@@ -15,7 +15,7 @@ import {
   Input,
   Badge,
 } from "@checkstack/ui";
-import { Search, Zap } from "lucide-react";
+import { Search } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 
@@ -114,7 +114,6 @@ const StrategyPickerPageContent = () => {
     <PageLayout
       title="Create health check"
       subtitle="Choose a strategy to get started"
-      icon={Zap}
       actions={
         <div className="relative w-full max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

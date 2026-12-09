@@ -104,7 +104,6 @@ export default createFrontendPlugin({
         import("./pages/LogStreamListPage").then((m) => ({
           default: m.LogStreamListPage,
         })),
-      title: "Log streams",
       // The list is a READ surface (create/tokens/settings are gated per-action
       // inside the pages via useGatedMutation). Streams are team-scopable, so a
       // team read grant (no global rule) must reveal the route: manageCapability
@@ -121,7 +120,6 @@ export default createFrontendPlugin({
         import("./pages/LogStreamDetailPage").then((m) => ({
           default: m.LogStreamDetailPage,
         })),
-      title: "Log stream",
       accessRule: logstreamAccess.read,
       manageCapability: {
         objectType: logstreamResourceTypes.stream,

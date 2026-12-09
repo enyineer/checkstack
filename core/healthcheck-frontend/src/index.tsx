@@ -71,7 +71,6 @@ export default createFrontendPlugin({
         import("./pages/HealthChecksPage").then((m) => ({
           default: m.HealthChecksPage,
         })),
-      title: "Health checks",
       // The health check index is a READ surface (D16): a `configuration.read`
       // holder opens the list (create/edit/pause/delete are gated per action
       // inside the page). Before, the nav entry showed on read while the route
@@ -99,7 +98,6 @@ export default createFrontendPlugin({
         import("./pages/HealthCheckCreatePage").then((m) => ({
           default: m.HealthCheckCreatePage,
         })),
-      title: "Create health check",
       accessRule: healthCheckAccess.configuration.manage,
       // Team-scoped: a health-check creator, or anyone who manages the target
       // system (the backend authorizes create/assign via a `catalog.system`
@@ -115,7 +113,6 @@ export default createFrontendPlugin({
         import("./pages/HealthCheckIDEPage").then((m) => ({
           default: m.HealthCheckIDEPage,
         })),
-      title: "Edit health check",
       accessRule: healthCheckAccess.configuration.manage,
       // Team-scoped: managing an existing health check via a team grant unlocks
       // its edit route without the global manage rule. `parentType`
@@ -134,7 +131,6 @@ export default createFrontendPlugin({
         import("./pages/HealthChecksPage").then((m) => ({
           default: m.HealthCheckRunsPage,
         })),
-      title: "Health check runs",
       // Detailed run history is a MANAGER surface: global manage, a team
       // grant on a configuration, or manage on a SYSTEM (a system's owning
       // team sees its runs) - matches the page gate and the backend's
@@ -151,7 +147,6 @@ export default createFrontendPlugin({
         import("./pages/HealthCheckHistoryDetailPage").then((m) => ({
           default: m.HealthCheckHistoryDetailPage,
         })),
-      title: "Health check detail",
       // Same manager gate as the history list; the per-configuration data
       // procs authorize the (configuration, system) pair server-side.
       accessRule: healthCheckAccess.configuration.manage,
@@ -166,7 +161,6 @@ export default createFrontendPlugin({
         import("./pages/HealthCheckHistoryDetailPage").then((m) => ({
           default: m.HealthCheckHistoryDetailPage,
         })),
-      title: "Health check run",
       // Same manager gate as the detail route - a team manager can open a run.
       accessRule: healthCheckAccess.configuration.manage,
       manageCapability: {

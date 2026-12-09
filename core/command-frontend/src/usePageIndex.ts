@@ -28,7 +28,7 @@ export function usePageIndex(): PageIndexEntry[] {
     const tree = pluginRegistry.getIaTree();
     const manageableTypes = new Set(types);
     return buildPageIndex({
-      routes: routes.filter((route) => !route.standalone),
+      routes: routes.filter((route) => route.chrome !== "none"),
       isVisible: (indexable) => {
         const route = routes.find((candidate) => candidate.id === indexable.id);
         if (!route) return false;

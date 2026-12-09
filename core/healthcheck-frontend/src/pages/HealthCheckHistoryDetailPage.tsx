@@ -44,7 +44,7 @@ import {
   type DateRange,
 } from "@checkstack/ui";
 import { useParams, useNavigate } from "react-router";
-import { History, MousePointerClick } from "lucide-react";
+import { MousePointerClick } from "lucide-react";
 import { type HealthCheckRunDetailed } from "../components/HealthCheckRunsTable";
 import { RunHistoryList } from "../components/RunHistoryList";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
@@ -297,7 +297,6 @@ const HealthCheckHistoryDetailPageContent = () => {
         0,
         8,
       )}...`}
-      icon={History}
       loading={accessLoading}
       allowed={canManage}
       actions={

@@ -132,7 +132,6 @@ export function AboutPage() {
   return (
     <PageLayout
       title="About Checkstack"
-      icon={Info}
       subtitle="Platform information, license, and version details"
     >
       {/* Hero Section */}

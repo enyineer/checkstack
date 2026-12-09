@@ -34,7 +34,6 @@ export default createFrontendPlugin({
         import("./pages/StatusPagesListPage").then((m) => ({
           default: m.StatusPagesListPage,
         })),
-      title: "Status pages",
       accessRule: statusPageAccess.page.read,
       nav: { icon: MonitorCheck },
     },
@@ -44,7 +43,6 @@ export default createFrontendPlugin({
         import("./pages/StatusPageBuilderPage").then((m) => ({
           default: m.StatusPageBuilderPage,
         })),
-      title: "Status page builder",
       accessRule: statusPageAccess.page.manage,
       // Team-scoped: creating/managing a status page via a team unlocks the
       // builder even without the global manage rule.
@@ -60,7 +58,6 @@ export default createFrontendPlugin({
         import("./pages/PublicStatusPage").then((m) => ({
           default: m.PublicStatusPage,
         })),
-      title: "Status",
       chrome: "none",
     },
     {
@@ -71,7 +68,6 @@ export default createFrontendPlugin({
         import("./pages/PublicEventDetailPage").then((m) => ({
           default: m.PublicIncidentDetailPage,
         })),
-      title: "Incident",
       chrome: "none",
     },
     {
@@ -81,7 +77,6 @@ export default createFrontendPlugin({
         import("./pages/PublicEventDetailPage").then((m) => ({
           default: m.PublicMaintenanceDetailPage,
         })),
-      title: "Maintenance",
       chrome: "none",
     },
   ],

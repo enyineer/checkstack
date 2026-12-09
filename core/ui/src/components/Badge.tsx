@@ -4,10 +4,9 @@ import { cn, focusRing } from "../utils";
 
 /**
  * Porcelain badge: a 4px-radius 12px label. `default`/`secondary` are an inset
- * fill with ink text, `outline` a hairline box. The coloured variants
- * (`success`, `warning`, `destructive`, `info`) are deprecated: they render
- * status TEXT colours with no fill - prefer `StatusBadge` (glyph + word) for
- * anything that is a status.
+ * fill with ink text, `outline` a hairline box and `destructive` a hairline
+ * box with the down text colour. For anything that is a status use
+ * `StatusBadge` (glyph + word), which never reads by colour alone.
  */
 const badgeVariants = cva(
   ["inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium transition-colors", focusRing],
@@ -18,9 +17,6 @@ const badgeVariants = cva(
         secondary: "border-transparent bg-inset text-foreground",
         destructive: "border-border bg-card text-status-down-text",
         outline: "border-border bg-card text-foreground",
-        success: "border-border bg-card text-status-up-text",
-        warning: "border-border bg-card text-status-degraded-text",
-        info: "border-border bg-card text-muted-foreground",
       },
     },
     defaultVariants: {

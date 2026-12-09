@@ -179,7 +179,7 @@ export const NotificationsPage = () => {
   };
 
   return (
-    <PageLayout title="Notifications" icon={Bell}>
+    <PageLayout title="Notifications">
       <div className="space-y-4">
         {/* Number-led summary header: the page's one hero moment. */}
         <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-border bg-card p-[var(--d-pad)]">

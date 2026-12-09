@@ -350,7 +350,7 @@ export const RoleDialog: React.FC<RoleDialogProps> = ({
                                         </div>
                                         {isAssigned && (
                                           <Badge
-                                            variant="success"
+                                            variant="secondary"
                                             className="text-xs"
                                           >
                                             Assigned

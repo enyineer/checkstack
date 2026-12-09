@@ -524,8 +524,8 @@ function AppContent() {
   }, []);
 
   const allRoutes = pluginRegistry.getAllRoutes();
-  const standaloneRoutes = allRoutes.filter((r) => r.standalone);
-  const shellRoutes = allRoutes.filter((r) => !r.standalone);
+  const standaloneRoutes = allRoutes.filter((r) => r.chrome === "none");
+  const shellRoutes = allRoutes.filter((r) => r.chrome !== "none");
   // Old URLs (route `legacy` paths + plugin `redirects`) redirect permanently
   // to their canonical page. react-router ranks every route by specificity, so
   // a canonical page always wins over a redirect pattern of the same shape.
