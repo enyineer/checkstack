@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  SatelliteRunResultSchema,
+  SatelliteRunStatusSchema,
+  SatelliteRunTimingsSchema,
+} from "@checkstack/satellite-common";
 import { StrategyCategorySchema } from "./strategy-category";
 
 // --- API Request/Response Schemas (Zod) ---
@@ -172,11 +177,7 @@ export type UpdateHealthCheckConfiguration = z.infer<
 /**
  * Health check status enum - same as database enum.
  */
-export const HealthCheckStatusSchema = z.enum([
-  "healthy",
-  "unhealthy",
-  "degraded",
-]);
+export const HealthCheckStatusSchema = SatelliteRunStatusSchema;
 
 export type HealthCheckStatus = z.infer<typeof HealthCheckStatusSchema>;
 
@@ -225,14 +226,7 @@ export type SystemHealthStatus = z.infer<typeof SystemHealthStatusSchema>;
  * required to be exact (clock skew, untimed slivers), so the frontend never
  * relies on the sum equalling the total.
  */
-export const RunTimingsSchema = z.object({
-  dnsMs: z.number().optional(),
-  connectMs: z.number().optional(),
-  tlsMs: z.number().optional(),
-  waitMs: z.number().optional(),
-  transferMs: z.number().optional(),
-  processingMs: z.number().optional(),
-});
+export const RunTimingsSchema = SatelliteRunTimingsSchema;
 
 export type RunTimings = z.infer<typeof RunTimingsSchema>;
 
@@ -267,23 +261,7 @@ export const RUN_TIMING_PHASE_LABELS: Record<keyof RunTimings, string> = {
  * Both the local queue-executor and satellite agent MUST produce this shape
  * to ensure the frontend (auto-charts, history detail) renders correctly.
  */
-export const HealthCheckRunResultSchema = z.object({
-  status: HealthCheckStatusSchema,
-  latencyMs: z.number(),
-  message: z.string().optional(),
-  metadata: z.object({
-    connected: z.boolean(),
-    connectionTimeMs: z.number().optional(),
-    /**
-     * Optional structured transport timing breakdown. Absent for old runs and
-     * for strategies that cannot measure sub-phases; the frontend falls back to
-     * the coarse connection/processing view when this is missing.
-     */
-    timings: RunTimingsSchema.optional(),
-    collectors: z.record(z.string(), z.unknown()).optional(),
-    error: z.string().optional(),
-  }),
-});
+export const HealthCheckRunResultSchema = SatelliteRunResultSchema;
 
 export type HealthCheckRunResult = z.infer<typeof HealthCheckRunResultSchema>;
 

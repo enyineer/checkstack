@@ -682,7 +682,6 @@ export default createBackendPlugin({
               logger,
             });
           },
-          reactToSatelliteRun,
         });
         rpc.registerRouter(healthCheckRouter, healthCheckContract);
 

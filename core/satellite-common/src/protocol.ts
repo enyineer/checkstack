@@ -5,13 +5,10 @@ import { sandboxPolicySchema } from "@checkstack/common";
 // RESULT WIRE SHAPES (Satellite → Core)
 // =============================================================================
 //
-// The satellite platform owns its wire protocol and must not import the
-// health-check package (dependencies.md). These schemas describe the check
-// result a satellite reports, structurally identical to the health-check
-// plugin's canonical `HealthCheckRunResult`. Parity is enforced at compile time
-// in BOTH directions: the satellite agent assigns a `HealthCheckRunResult` into
-// this shape, and healthcheck-backend's satellite bridge assigns this shape
-// into `HealthCheckRunResult` (see `satellite-result-parity.test.ts`).
+// The satellite platform owns the shape of a reported check result. The
+// health-check plugin (a domain plugin, so it may depend on satellite-common)
+// reuses these exact schemas as its canonical run status / timings / result, so
+// there is ONE definition and the wire shape can never drift from the stored one.
 
 /** Run status of one reported check result. */
 export const SatelliteRunStatusSchema = z.enum([
@@ -21,7 +18,7 @@ export const SatelliteRunStatusSchema = z.enum([
 ]);
 
 /** Structured per-run transport timing breakdown (ms); every phase optional. */
-const SatelliteRunTimingsSchema = z.object({
+export const SatelliteRunTimingsSchema = z.object({
   dnsMs: z.number().optional(),
   connectMs: z.number().optional(),
   tlsMs: z.number().optional(),

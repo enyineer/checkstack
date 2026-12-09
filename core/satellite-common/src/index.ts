@@ -19,6 +19,7 @@ export {
   SatelliteAssignmentSchema,
   SatelliteEnvironmentSchema,
   SatelliteRunStatusSchema,
+  SatelliteRunTimingsSchema,
   SatelliteRunResultSchema,
   type SatelliteRunResult,
   SatelliteToCoreMessageSchema,

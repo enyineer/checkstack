@@ -54,7 +54,6 @@ import {
 } from "./status-run-access";
 import { runCollectorScriptTest } from "./collector-script-test";
 import { healthCheckHooks } from "./hooks";
-import { ingestSatelliteResult } from "./satellite-ingest";
 import * as schema from "./schema";
 import { toJsonSchemaWithChartMeta } from "./schema-utils";
 import { extractErrorMessage, type InferClient } from "@checkstack/common";
@@ -63,7 +62,6 @@ import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import type { Logger } from "@checkstack/backend-api";
 import type { HealthCheckCache } from "./cache";
-import type { HealthRunReaction } from "./queue-executor";
 import {
   applySystemHealthOverrides,
   type SystemHealthOverrideReader,
@@ -125,17 +123,6 @@ export const createHealthCheckRouter = (opts: {
    * Optional so tests / no-incident deployments simply skip the fold.
    */
   incidentHealthOverrideReader?: SystemHealthOverrideReader;
-  /**
-   * Drives the SHARED core post-run path for an ingested satellite result -
-   * the reactive `health` entity write, cache reconcile, realtime signal,
-   * automation hooks, transition record, and subscriber notification - so a
-   * satellite-detected change reacts exactly like a local run. The host binds
-   * the service dependencies once (via a `persistRunAndReact` closure) and
-   * passes this narrowed reactor, so the local and satellite callers cannot
-   * pass different deps and drift. Optional so tests may omit it, in which case
-   * ingest falls back to an insert-only persist.
-   */
-  reactToSatelliteRun?: (run: HealthRunReaction) => Promise<void>;
 }) => {
   const {
     database,
@@ -150,7 +137,6 @@ export const createHealthCheckRouter = (opts: {
     signalService,
     recomputeSystemRollupHealth,
     incidentHealthOverrideReader,
-    reactToSatelliteRun,
   } = opts;
   // Create service instance once - shared across all handlers
   const service = new HealthCheckService(
@@ -1176,24 +1162,6 @@ export const createHealthCheckRouter = (opts: {
     // ========================================================================
     // SERVICE INTERFACE (S2S — satellite-backend)
     // ========================================================================
-
-    getAssignmentsForSatellite: os.getAssignmentsForSatellite.handler(
-      async ({ input }) => {
-        return service.getAssignmentsForSatellite(input.satelliteId);
-      },
-    ),
-
-    ingestSatelliteResult: os.ingestSatelliteResult.handler(
-      async ({ input }) => {
-        await ingestSatelliteResult({
-          input,
-          service,
-          cache,
-          catalogClient,
-          reactToSatelliteRun,
-        });
-      },
-    ),
 
     getRunsForAnalysis: os.getRunsForAnalysis.handler(
       async ({ input }) => {

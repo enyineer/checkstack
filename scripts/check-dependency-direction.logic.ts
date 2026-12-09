@@ -28,6 +28,7 @@ export const PLATFORM_PLUGINS: readonly string[] = [
   "gitops",
   "secrets",
   "script-packages",
+  "telemetry",
 ];
 
 /** Plugin names that form the domain layer (concrete capabilities). */
@@ -42,6 +43,11 @@ export const DOMAIN_PLUGINS: readonly string[] = [
   "logstream",
   "metricstream",
   "tracestream",
+  "announcement",
+  // Dashboards owns generic widget extension points, but its content is bound to
+  // catalog systems (per-system dashboards, system pickers, the system hub tab),
+  // so it sits in the domain layer until those catalog edges are inverted.
+  "dashboards",
 ];
 
 export interface PackageManifest {

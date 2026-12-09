@@ -1282,6 +1282,7 @@
         "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
+        "@checkstack/satellite-common": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/triage-common": "workspace:*",

@@ -20,6 +20,9 @@
       "path": "../notification-common"
     },
     {
+      "path": "../satellite-common"
+    },
+    {
       "path": "../secrets-common"
     },
     {
