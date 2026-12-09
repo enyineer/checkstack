@@ -310,7 +310,7 @@ export default tseslint.config(
     rules: {
       "checkstack/no-direct-role-membership-writes": [
         "error",
-        { tables: ["role", "roleAccessRule", "userRole"] },
+        { tables: ["role", "roleAccessRule", "roleCapability", "userRole"] },
       ],
     },
   },

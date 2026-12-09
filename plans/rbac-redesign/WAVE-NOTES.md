@@ -24,7 +24,7 @@
 - Seen at boot (unrelated, check later): script-packages "Blob integrity check failed for @types/lodash@4.17.24 ... Refusing to seed" in the dev DB.
 
 ## Wave 2 platform agent: carried forward
-- pluginmanager + api-docs capabilities exist but aren't registered: need `registerCoreCapabilities(pluginId, caps)` in core/backend plugin-manager.ts + two calls next to `registerCoreAccessRules` in core/backend/src/index.ts. The agent's edit was DENIED by the auto-mode classifier; surfaced to the maintainer, not done by the coordinator without their OK.
+- DONE: pluginmanager + api-docs capabilities registered via `registerCoreCapabilities` (maintainer approved the core/backend edit).
 - Regenerate api snapshots (auth.myManageableTypes gained optional input) once typecheck builds.
 - Conformance test failing on dependency (`listDependencies`, `getNodePositions`, `saveNodePositions` lack instanceAccess) - monitoring agent's area, check at wave end.
 - Rule id mapping (for wave 3 migration): auth.users.create.manage -> auth.users.manage; auth.roles.{create,update,delete}.manage -> auth.roles.manage (auth.roles.manage changes meaning: now role CRUD); ai.skill-create.manage -> ai.skill.manage. Merges widen roles holding only one split rule.

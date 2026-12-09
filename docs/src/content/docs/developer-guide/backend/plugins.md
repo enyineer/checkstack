@@ -207,46 +207,42 @@ env.registerAccessRules([
 |-------|------|-------------|
 | `id` | `string` | Unique access rule identifier (auto-prefixed with plugin ID) |
 | `description` | `string?` | Human-readable description |
-| `isDefault` | `boolean?` | If `true`, access rule is auto-assigned to the "users" role |
+| `isDefault` | `boolean?` | Inert since 1.0 (deprecated). Declare a `view` capability instead. |
 
-##### Default Access Rules and the "Users" Role
+##### Roles get access through capabilities
 
-The platform has a built-in **"users"** system role that is automatically assigned to newly registered users. Access rules marked with `isDefault: true` are automatically synced to this role during backend startup.
+Plugins do not assign access rules to roles. A plugin declares **capabilities** (see [Capabilities](/checkstack/developer-guide/backend/capabilities/)) that claim its access rules, and registers them with `env.registerCapabilities(...)`. The built-in preset roles are computed from the capability registry, so a new `view` capability appears in Viewer without anyone editing a role.
 
-**How it works:**
-
-1. On startup, the `auth-backend` collects all access rules from all plugins
-2. Access rules with `isDefault: true` are synced to the "users" role
-3. Administrators can still manually remove default access rules from the "users" role
-4. Removed defaults are tracked in the `disabled_default_access_rule` table
-5. Re-adding a default access rule via the admin UI clears the disabled flag
-
-**Example:**
+The `isDefault` flag on an access rule is **inert** since 1.0: nothing reads it and no "users" role exists any more. It is kept only so existing declarations compile. To make something visible to every new user, declare a `view` capability for it.
 
 ```typescript
-// In your access rules definition
-export const access = {
-  // This access rule will be auto-assigned to all new users
-  itemRead: { 
-    id: "item.read", 
-    description: "Read items",
-    isDefault: true  // ✅ Granted to "users" role
+// In your capabilities definition (the *-common package)
+export const itemCapabilities = defineCapabilities(pluginMetadata, {
+  viewItems: {
+    title: "View items",
+    description: "See items.",
+    level: "view", // part of the Viewer preset
+    rules: [itemAccess.item.read],
   },
-  // This access rule requires manual role assignment
-  itemManage: { 
-    id: "item.manage", 
-    description: "Manage items" 
-    // isDefault: false by default
+  manageItems: {
+    title: "Manage items",
+    description: "Create, change and delete items.",
+    level: "edit", // part of the Editor preset
+    rules: [itemAccess.item.manage],
+    requires: ["viewItems"],
   },
-} as const satisfies Record<string, AccessRule>;
+});
 ```
 
-**System Roles:**
+**System roles:**
 
 | Role | Type | Description |
 |------|------|-------------|
-| `admin` | System | Wildcard access to all access rules. Cannot delete. Access rules not editable. |
-| `users` | System | Auto-assigned to new users. Default access rules synced here. Cannot delete. |
+| `admin` | Preset | Wildcard access to every rule. Cannot be deleted or edited. |
+| `editor`, `responder`, `viewer` | Preset | Cumulative by level (edit, operate, view). Computed live from the capabilities, read-only, cannot be deleted. |
+| `anonymous` | System | Logged-out visitors. Holds only guest-safe (`publicSafe`) capabilities plus the public-rule mechanism. |
+
+New users, admin-created users and first-time external logins get `viewer` (`DEFAULT_ROLE_ID` in `@checkstack/auth-common`).
 
 > **See also:** For resource-level access control (restricting access to specific systems, health checks, etc.), see [Teams and Resource-Level Access Control](/checkstack/developer-guide/backend/teams/).
 

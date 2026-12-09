@@ -26,7 +26,7 @@ import { hasGlobalConfigurationManage } from "./secret-reference-access";
  *
  * Rule: when any destination field changes AND any stored secret is kept, the
  * caller must be a service, hold the global configuration manage rule, or hold
- * `secrets.secret.use.manage` (or `*`). Otherwise the update is FORBIDDEN until
+ * `secrets.secret-reference.operate` (or `*`). Otherwise the update is FORBIDDEN until
  * the secret is re-entered (or cleared). The check spans the WHOLE
  * configuration (strategy config + every collector), because a secret in one
  * scope (e.g. the HTTP strategy's bearer token) is sent to a destination in

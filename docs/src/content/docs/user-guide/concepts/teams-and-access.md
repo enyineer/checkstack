@@ -20,24 +20,51 @@ For everyday access decisions, "real user" and "application" behave identically.
 
 ## Roles
 
-A role is a named bundle of **access rules**. An access rule is a flat string key like `catalog.system.read` or `auth.users.manage` that a plugin registers at startup. A role grants any number of access rules; permissions union when a user holds multiple roles.
+A role is a named bundle of **capabilities**. A capability is a readable unit of access such as "View incidents", "Manage incidents" or "Edit health checks". Each capability sits on a level (view, operate, edit or admin), may require other capabilities (managing incidents needs viewing them, so granting one pulls in the other), and stands for the technical access rules a plugin registers, like `incident.incident.manage`. A user who holds several roles gets the union of their capabilities. Deeper background is in [Capabilities](/checkstack/developer-guide/backend/capabilities/).
 
-Checkstack ships with these built-in roles:
+### Built-in roles
+
+Four presets and the Anonymous role are built in. The presets are computed from the capabilities that exist on your instance, so a new plugin's view capability shows up in Viewer without anyone editing a role. Presets are read-only: to change one, create a custom role that starts from it.
 
 | Role | What it covers |
 |------|----------------|
-| `admin` | Everything. Holds the wildcard `*` rule. Cannot be deleted. |
-| `users` | The default authenticated user. Holds read-level access rules. |
-| `anonymous` | Logged-out users. Holds nothing by default except opening published status pages, public dashboards and wall links. |
+| Admin (`admin`) | Everything. Holds the wildcard `*` rule. |
+| Editor (`editor`) | Everything Responder can do, plus every edit-level capability: configure systems, health checks, automations and similar. |
+| Responder (`responder`) | Everything Viewer can do, plus operate-level capabilities: acknowledge issues, handle incidents, run automations. |
+| Viewer (`viewer`) | Every view-level capability. This is the default for new users, users created by an admin and first-time external logins (SAML, LDAP, GitHub). |
+| Anonymous (`anonymous`) | Logged-out visitors. See [Guest access](#guest-access). |
 
-Guest access is opt-in. A visitor who is not signed in sees no systems, health, incidents, maintenances, SLOs or anomalies until an admin adds those read rules to the `anonymous` role. A guest whose `anonymous` role holds **View issues** (`triage.issues.read`) sees the triage Home view with current issues of public systems (no detail text, owners or acknowledgements), and one that holds **View dependencies** sees the dependency map; a guest without them keeps the sign-in card on Home. The sidebar hides every page the visitor's role cannot open, and live updates reach a guest only for data the `anonymous` role may read.
+> [!NOTE]
+> Older versions had a role named `users`. It was replaced by Viewer when you upgraded to 1.0. If you had customized it, it is kept as a custom role named "Users" with exactly the access it had. See [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/).
 
-You can create additional roles under **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`). Roles you create are deletable and assignable. The built-in `anonymous` role is filtered out of the role-assignment UI so admins do not accidentally hand it to a person.
+### Custom roles
+
+Create more roles under **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`). A custom role has:
+
+- A **base preset**: none, Viewer, Responder or Editor.
+- **Added capabilities** on top of the base, and **removed capabilities** taken away from it.
+- Optional **extra access rules** for the rare rule no capability covers.
+
+You cannot remove a capability that another capability you keep needs; the editor tells you which one, and every problem is listed at once. The preview shows what the role gains and loses and how many users and applications it affects before you save. The assistant can draft the same role for you: ask it to design a role and confirm the proposal on the card.
+
+You can only give out access you hold yourself. A role manager who cannot manage incidents cannot create a role that can. Custom roles are deletable and assignable. The built-in Anonymous role is filtered out of the role-assignment UI so admins do not hand it to a person. You cannot change the access of a role you hold yourself, and the last admin cannot be removed.
 
 > [!TIP]
-> Pick role granularity at the team-coordinator level. "Editor", "Viewer", "On-call manager" works well. Avoid one role per individual capability; that path leads to dozens of nearly-identical roles.
+> Pick role granularity at the team-coordinator level. "On-call responder" or "Status page editor" works well. Avoid one role per individual capability; that path leads to dozens of nearly-identical roles.
 
-Users cannot modify their own role assignments. The backend enforces this even if a UI somewhere tried; it prevents accidental self-lockout or self-elevation.
+### Guest access
+
+Guest access is opt-in. A visitor who is not signed in sees no systems, health, incidents, maintenances, SLOs or anomalies until an admin grants capabilities to the Anonymous role. Only capabilities marked guest-safe can be granted to it, and private systems stay hidden from guests whatever the role holds. Opening published status pages, public dashboards and wall links keeps working with no grant.
+
+Instead of choosing capabilities one by one, apply a guest preset on the Anonymous role:
+
+| Guest preset | What guests see |
+|--------------|-----------------|
+| Published pages only | Published status pages and wall screens shared by link. Nothing else. |
+| Degraded systems | Which systems are degraded and why: systems, health status, dependencies, anomalies and current issues. |
+| Status overview | The full status picture: the above plus incidents, maintenances and SLOs, published status pages, public dashboards and wall screens. |
+
+A guest whose Anonymous role holds **View issues** sees the triage Home view with current issues of public systems (no detail text, owners or acknowledgements), and one that holds **View dependencies** sees the dependency map; a guest without them keeps the sign-in card on Home. The sidebar hides every page the visitor's role cannot open, and live updates reach a guest only for data the Anonymous role may read.
 
 ## Teams
 
@@ -49,7 +76,7 @@ Roles answer "what kinds of things may you do?" Teams answer "which resources ma
 
 A user has access to a resource when at least one of these is true:
 
-1. They hold a role that includes the relevant **global** access rule (for example, `catalog.system.read` or the wildcard `*`).
+1. They hold a role that includes the relevant **global** access (for example the View systems capability, which stands for `catalog.system.read`, or the wildcard `*`).
 2. They are a member of a team that has a grant for that specific resource.
 
 In other words: roles let you cut access "wide" (everyone can read everything), teams let you cut access "narrow" (only the Payments team can manage the Payment API system).
@@ -117,7 +144,7 @@ This means consistency: every plugin that respects team access uses the same eng
 
 A few patterns that show up often:
 
-- **Open read, locked write.** Default: `users` role has `*.read` rules; managing anything requires admin. Everyone sees everything; only admins change it.
+- **Open read, locked write.** Default: new users get Viewer, which can see everything but change nothing; managing anything requires a higher role. Everyone sees everything; only admins and editors change it.
 - **Per-team ownership.** Default users have global read. Manage access is granted via teams that own specific systems (Payments team owns Payment API, etc.).
 - **Tight read scoping.** Some systems are marked team-only. Default users do not see them; only their team does. Useful for compliance-sensitive systems.
 

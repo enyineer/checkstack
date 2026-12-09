@@ -37,7 +37,12 @@ import { TriageApi } from "@checkstack/triage-common";
 export interface CheckstackClient {
   announcement: InferClient<typeof AnnouncementApi>;
   anomaly: InferClient<typeof AnomalyApi>;
-  auth: InferClient<typeof AuthApi>;
+  auth: Omit<InferClient<typeof AuthApi>, "createRole" | "updateRole"> & {
+    /** @deprecated Deprecated since 1.0.0. Use {{tool:auth.createCustomRole}} instead. */
+    createRole: InferClient<typeof AuthApi>["createRole"];
+    /** @deprecated Deprecated since 1.0.0. Use {{tool:auth.updateCustomRole}} instead. */
+    updateRole: InferClient<typeof AuthApi>["updateRole"];
+  };
   automation: InferClient<typeof AutomationApi>;
   cache: InferClient<typeof CacheApi>;
   catalog: InferClient<typeof CatalogApi>;

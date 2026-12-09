@@ -492,7 +492,7 @@ export const createHealthCheckRouter = (opts: {
     createConfiguration: os.createConfiguration.handler(
       async ({ input, context }) => {
         // Newly referenced `${{ secrets.* }}` require global manage or
-        // `secrets.secret.use.manage` (see secret-reference-access.ts).
+        // `secrets.secret-reference.operate` (see secret-reference-access.ts).
         assertConfigSecretReferencesAllowed({
           user: context.user,
           previous: undefined,

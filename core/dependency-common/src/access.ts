@@ -1,4 +1,4 @@
-import { access, accessPair } from "@checkstack/common";
+import { accessPair } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -30,18 +30,6 @@ export const dependencyAccess = {
       pluginId: pluginMetadata.pluginId,
     },
   ),
-
-  /**
-   * DEPRECATED legacy rule, no longer enforced by any procedure or gate. The
-   * dependency map is covered by `dependency.read` ("View dependencies"). The
-   * rule stays registered and is claimed by the same capability so existing
-   * role rows that hold it stay valid until the role migration folds it into
-   * `dependency.dependency.read`.
-   */
-  map: access("map", "read", "View the dependency map (legacy: same as viewing dependencies)", {
-    isDefault: true,
-    pluginId: pluginMetadata.pluginId,
-  }),
 };
 
 /**
@@ -50,5 +38,4 @@ export const dependencyAccess = {
 export const dependencyAccessRules = [
   dependencyAccess.dependency.read,
   dependencyAccess.dependency.manage,
-  dependencyAccess.map,
 ];

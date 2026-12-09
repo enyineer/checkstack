@@ -271,7 +271,9 @@ export interface AccessRule {
   readonly description: string;
 
   /**
-   * Whether this rule is granted by default to authenticated users ("users" role).
+   * @deprecated Inert since 1.0. There is no default "users" role any more: new
+   * users get the Viewer preset, which is computed from capabilities. The flag is
+   * kept so existing rule declarations still compile; nothing reads it.
    */
   readonly isDefault?: boolean;
 

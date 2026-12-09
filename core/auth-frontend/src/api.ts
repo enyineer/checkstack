@@ -26,6 +26,8 @@ export interface Role {
   description?: string | null;
   isSystem?: boolean;
   isAssignable?: boolean; // False for anonymous role - not assignable to users
+  /** `preset` roles are built in and read-only; `custom` and `anonymous` are editable. */
+  kind?: "preset" | "custom" | "anonymous";
   accessRules?: string[];
 }
 

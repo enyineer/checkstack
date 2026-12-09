@@ -310,7 +310,7 @@ describe("associateSystem attaches only configurations the caller can read", () 
   });
 });
 
-describe("secret references need global manage or secrets.secret.use.manage", () => {
+describe("secret references need global manage or secrets.secret-reference.operate", () => {
   it("updateConfiguration rejects a NEWLY added reference from a team-scoped manager", async () => {
     const router = buildRouter();
     const context = createMockRpcContext({

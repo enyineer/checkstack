@@ -203,7 +203,7 @@ export function createAutomationRouter(deps: RouterDeps) {
 
   /**
    * Newly referenced `${{ secrets.* }}` (action configs, script `secretEnv`)
-   * need global automation manage or `secrets.secret.use.manage`. See
+   * need global automation manage or `secrets.secret-reference.operate`. See
    * write-access.ts.
    */
   function assertSecretReferencesAllowed({

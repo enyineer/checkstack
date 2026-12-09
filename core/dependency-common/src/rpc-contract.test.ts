@@ -82,18 +82,6 @@ describe("dependencyContract instanceAccess wiring", () => {
       ]);
     });
 
-    test("no procedure enforces the deprecated map rule any more", () => {
-      const names = Object.keys(dependencyContract) as Array<
-        keyof typeof dependencyContract
-      >;
-      const gated = names.filter((name) =>
-        metaFor(name).access?.some(
-          (rule) => rule.id === dependencyAccess.map.id,
-        ),
-      );
-      expect(gated).toEqual([]);
-    });
-
     test("per-user node positions stay signed-in only", () => {
       expect(metaFor("getNodePositions").userType).toBe("user");
       expect(metaFor("saveNodePositions").userType).toBe("user");

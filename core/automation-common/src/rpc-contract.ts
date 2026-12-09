@@ -168,7 +168,7 @@ export const automationContract = {
         "a more-privileged principal (`isApplicationBindable`). A " +
         "${{ secrets.NAME }} reference in the definition (e.g. a script " +
         "action's secretEnv) requires global automation manage OR " +
-        "secrets.secret.use.manage (write-access.ts).",
+        "secrets.secret-reference.operate (write-access.ts).",
     },
   })
     .input(CreateAutomationInputSchema)
@@ -188,7 +188,7 @@ export const automationContract = {
         "not hold access rules you lack (`isApplicationBindable`), so you cannot " +
         "rewrite what a more-privileged principal runs. A NEWLY added " +
         "${{ secrets.NAME }} reference requires global automation manage OR " +
-        "secrets.secret.use.manage (write-access.ts).",
+        "secrets.secret-reference.operate (write-access.ts).",
     },
   })
     .route({ method: "PATCH" })

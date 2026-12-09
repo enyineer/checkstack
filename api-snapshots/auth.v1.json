@@ -454,6 +454,72 @@
         "type": "object"
       }
     },
+    "createCustomRole": {
+      "input": {
+        "properties": {
+          "addedCapabilities": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "basePreset": {
+            "enum": [
+              "none",
+              "viewer",
+              "responder",
+              "editor"
+            ],
+            "type": "string"
+          },
+          "extraRules": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "removedCapabilities": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
     "createPersonalAccessToken": {
       "input": {
         "properties": {
@@ -540,6 +606,10 @@
       }
     },
     "createRole": {
+      "deprecated": {
+        "since": "1.0.0",
+        "use": "{{tool:auth.createCustomRole}}"
+      },
       "input": {
         "properties": {
           "accessRules": {
@@ -1069,6 +1139,198 @@
         "type": "array"
       }
     },
+    "getCapabilities": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "capabilities": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "key": {
+                        "type": "string"
+                      },
+                      "level": {
+                        "enum": [
+                          "view",
+                          "operate",
+                          "edit",
+                          "admin"
+                        ],
+                        "type": "string"
+                      },
+                      "pluginId": {
+                        "type": "string"
+                      },
+                      "publicSafe": {
+                        "type": "boolean"
+                      },
+                      "requires": {
+                        "items": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "ruleIds": {
+                        "items": {
+                          "maxLength": 300,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "scopedBy": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "via": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "via"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "key",
+                      "pluginId",
+                      "title",
+                      "description",
+                      "level",
+                      "requires",
+                      "publicSafe",
+                      "ruleIds"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "pluginId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "pluginId",
+                "title",
+                "capabilities"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "guestPresets": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "capabilityIds": {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "description",
+                "capabilityIds"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "levels": {
+            "items": {
+              "enum": [
+                "view",
+                "operate",
+                "edit",
+                "admin"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "presets": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "capabilityIds": {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "enum": [
+                    "viewer",
+                    "responder",
+                    "editor",
+                    "admin"
+                  ],
+                  "type": "string"
+                },
+                "level": {
+                  "enum": [
+                    "view",
+                    "operate",
+                    "edit",
+                    "admin"
+                  ],
+                  "type": "string"
+                },
+                "wildcard": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "description",
+                "level",
+                "wildcard",
+                "capabilityIds"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "levels",
+          "groups",
+          "presets",
+          "guestPresets"
+        ],
+        "type": "object"
+      }
+    },
     "getCurrentUserProfile": {
       "input": null,
       "operationType": "query",
@@ -1545,6 +1807,33 @@
         "type": "object"
       }
     },
+    "getReplacedRoles": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fromRoleId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "toRoleId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "fromRoleId",
+            "toRoleId"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
     "getResourceKinds": {
       "input": null,
       "operationType": "query",
@@ -1602,6 +1891,56 @@
               },
               "type": "array"
             },
+            "basePreset": {
+              "enum": [
+                "none",
+                "viewer",
+                "responder",
+                "editor"
+              ],
+              "type": "string"
+            },
+            "capabilities": {
+              "additionalProperties": false,
+              "properties": {
+                "added": {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "effective": {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "removed": {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "added",
+                "removed",
+                "effective"
+              ],
+              "type": "object"
+            },
+            "extraRules": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "id": {
               "maxLength": 255,
               "minLength": 1,
@@ -1613,6 +1952,14 @@
             "isSystem": {
               "type": "boolean"
             },
+            "kind": {
+              "enum": [
+                "preset",
+                "custom",
+                "anonymous"
+              ],
+              "type": "string"
+            },
             "name": {
               "type": "string"
             }
@@ -1620,7 +1967,11 @@
           "required": [
             "id",
             "name",
-            "accessRules"
+            "accessRules",
+            "kind",
+            "basePreset",
+            "capabilities",
+            "extraRules"
           ],
           "type": "object"
         },
@@ -2781,6 +3132,195 @@
         "type": "object"
       }
     },
+    "previewRoleChange": {
+      "input": {
+        "properties": {
+          "addedCapabilities": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "basePreset": {
+            "enum": [
+              "none",
+              "viewer",
+              "responder",
+              "editor"
+            ],
+            "type": "string"
+          },
+          "extraRules": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "removedCapabilities": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "roleId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "affected": {
+            "additionalProperties": false,
+            "properties": {
+              "applications": {
+                "type": "number"
+              },
+              "guests": {
+                "type": "boolean"
+              },
+              "users": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "users",
+              "applications",
+              "guests"
+            ],
+            "type": "object"
+          },
+          "diff": {
+            "additionalProperties": false,
+            "properties": {
+              "adminLevelGained": {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "gainedCapabilities": {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "gainedRules": {
+                "items": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "lostCapabilities": {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "lostRules": {
+                "items": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "gainedCapabilities",
+              "lostCapabilities",
+              "gainedRules",
+              "lostRules",
+              "adminLevelGained"
+            ],
+            "type": "object"
+          },
+          "effectiveCapabilities": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "issues": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "fix": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "path",
+                "message",
+                "fix"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "valid",
+          "issues",
+          "summary",
+          "diff",
+          "effectiveCapabilities",
+          "affected",
+          "warnings"
+        ],
+        "type": "object"
+      }
+    },
     "recordLoginFailure": {
       "input": {
         "properties": {
@@ -3470,7 +4010,69 @@
       "operationType": "mutation",
       "output": {}
     },
+    "updateCustomRole": {
+      "input": {
+        "properties": {
+          "addedCapabilities": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "basePreset": {
+            "enum": [
+              "none",
+              "viewer",
+              "responder",
+              "editor"
+            ],
+            "type": "string"
+          },
+          "extraRules": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          },
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "removedCapabilities": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
     "updateRole": {
+      "deprecated": {
+        "since": "1.0.0",
+        "use": "{{tool:auth.updateCustomRole}}"
+      },
       "input": {
         "properties": {
           "accessRules": {

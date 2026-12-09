@@ -315,6 +315,8 @@
       "version": "0.16.2",
       "dependencies": {
         "@better-auth/mcp": "^1.7.7",
+        "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/ai-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
@@ -334,6 +336,7 @@
       "devDependencies": {
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/node": "^26.2.0",
         "@types/pg": "^8.20.0",

@@ -168,3 +168,44 @@ const responder = presetForLevel({ level: "operate", registry });
 ```
 
 `PRESET_ROLES` carries the ids, levels, titles and descriptions the role editor shows.
+
+## Roles built from capabilities
+
+A role stores capabilities, not a flat rule list. The effective rules of a role are the union of the rules of its capability closure and its raw extra rules (the admin role is the wildcard `*`). They are computed from the in-code registry and cached on the shared auth cache, which every role or capability change invalidates, so every pod answers the same.
+
+| Kind | How it is defined |
+|---|---|
+| Preset (`admin`, `viewer`, `responder`, `editor`) | Computed live from the registry with `presetForLevel`. Built in and read-only. |
+| Custom | `basePreset` (`none`, `viewer`, `responder`, `editor`) plus added and removed capabilities plus optional raw extra rules, then the `requires` closure. |
+| Anonymous | Guest-safe (`publicSafe`) capabilities only, plus the public-rule mechanism. |
+
+Removing a capability that another kept capability requires has no effect (the closure adds it back), so it is rejected as a validation issue at write time. `validateRoleDraft` in `@checkstack/auth-common` returns every issue at once, each with a `path` and a `fix`:
+
+```ts
+import { validateRoleDraft, diffRoleAccess } from "@checkstack/auth-common";
+
+const issues = validateRoleDraft({
+  draft: { kind: "custom", basePreset: "viewer", added: ["incident.manage"], removed: [], extraRules: [] },
+  registry,
+  knownRuleIds,
+});
+// [] when valid; otherwise [{ code, path, message, fix }, ...]
+```
+
+Escalation protection: a caller may only grant capabilities (and raw rules) they hold themselves, and cannot change a role they hold.
+
+### Guest presets
+
+`GUEST_ACCESS_PRESETS` in `@checkstack/auth-common` are named sets of guest-safe capabilities an admin applies to the Anonymous role in one step (Published pages only, Degraded systems, Status overview). They name capabilities by id. `auth-common` is a platform package and cannot import the domain `*-common` packages, so the ids are checked against the real registry by `bun run check:capabilities`:
+
+```ts
+import { GUEST_ACCESS_PRESETS, validateGuestPresets } from "@checkstack/auth-common";
+
+validateGuestPresets({ registry }); // unknown ids, capabilities that are not publicSafe, empty presets
+```
+
+Applying one sets exactly those capabilities (plus their `requires`) on Anonymous. If you add a capability that guests should get with a preset, add its id to the preset.
+
+### Agents and the API
+
+`auth.getCapabilities` returns the registry grouped by feature with the presets and guest presets, `auth.previewRoleChange` is the dry run (issues, capability diff, affected users, warnings), and `auth.proposeRole` is the AI mutate tool that wraps it. `auth.createRole` and `auth.updateRole` (flat rule lists) are deprecated: the rule list is re-expressed as capabilities plus extra rules without changing what it grants.

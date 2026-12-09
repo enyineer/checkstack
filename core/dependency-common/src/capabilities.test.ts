@@ -23,10 +23,7 @@ describe("dependency capabilities", () => {
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());
   });
 
-  test("View dependencies claims both the dependency and the legacy map rule", () => {
-    expect(dependencyCapabilities.viewDependencies.rules).toContain(
-      dependencyAccess.map,
-    );
+  test("View dependencies claims the dependency read rule and is guest-safe", () => {
     expect(dependencyCapabilities.viewDependencies.rules).toContain(
       dependencyAccess.dependency.read,
     );

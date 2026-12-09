@@ -53,8 +53,7 @@ export const secretsAccess = {
    * managing secrets (`secret.manage`) must NOT silently imply using every
    * secret in a script, so the two stay independent grants.
    *
-   * Qualified id: `secrets.secret-reference.operate`. It replaces the old
-   * `secrets.secret.use.manage` (see `LEGACY_SECRET_USE_ACCESS_RULE_ID`).
+   * Qualified id: `secrets.secret-reference.operate`.
    */
   reference: access(
     "secret-reference",

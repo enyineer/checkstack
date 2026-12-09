@@ -1,6 +1,5 @@
 import { describe, it, expect } from "bun:test";
 import {
-  LEGACY_SECRET_USE_ACCESS_RULE_ID,
   SECRET_USE_ACCESS_RULE_ID,
   authorizeSecretReferences,
   collectSecretReferenceNames,
@@ -94,19 +93,6 @@ describe("authorizeSecretReferences", () => {
     }
   });
 
-  it("still honours the pre-redesign secrets.secret.use.manage id until roles migrate", () => {
-    expect(
-      authorizeSecretReferences({
-        principal: {
-          type: "user",
-          accessRules: [LEGACY_SECRET_USE_ACCESS_RULE_ID],
-        },
-        holdsGlobalManage: false,
-        previous: undefined,
-        next,
-      }).allowed,
-    ).toBe(true);
-  });
 
   it("does not let managing secrets imply using them in configuration", () => {
     expect(

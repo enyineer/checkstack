@@ -251,6 +251,20 @@ export class PluginManager {
   }
 
   /**
+   * Register capabilities owned by a core router (not a regular plugin), e.g.
+   * `pluginmanager` and `api-docs`, which have no backend plugin to call
+   * `env.registerCapabilities`. Must run before `loadPlugins` so the auth
+   * plugin's role and preset computation sees them.
+   */
+  registerCoreCapabilities(
+    pluginId: string,
+    capabilities: readonly CapabilityDefinition[],
+  ): void {
+    assertCapabilitiesOwnedBy({ pluginId, capabilities });
+    this.registeredCapabilities.push(...capabilities);
+  }
+
+  /**
    * Register plugin metadata owned by a core router. The /api/:pluginId/*
    * dispatcher in api-router.ts looks up `pluginMetadataRegistry` to build
    * the RpcContext and 500s with "Plugin metadata not found in registry"

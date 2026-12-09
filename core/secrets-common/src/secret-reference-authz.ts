@@ -25,14 +25,6 @@ export const SECRET_USE_ACCESS_RULE_ID = qualifyAccessRuleId(
   secretsAccess.reference,
 );
 
-/**
- * The id this rule had before the access redesign (a verb hidden in the
- * resource name). It is no longer registered; role rows that still carry it are
- * rewritten to {@link SECRET_USE_ACCESS_RULE_ID} by the role migration. Until
- * that has run, a principal holding it is still honoured so nobody loses access.
- */
-export const LEGACY_SECRET_USE_ACCESS_RULE_ID = "secrets.secret.use.manage";
-
 /** Key under which consumers declare a least-privilege secret->env mapping. */
 const SECRET_ENV_KEY = "secretEnv";
 
@@ -101,17 +93,15 @@ export interface SecretReferencePrincipal {
 }
 
 /**
- * Whether a principal holds the `secrets.secret-reference.operate` rule (or
- * `*`), or its pre-redesign id `secrets.secret.use.manage` until roles migrate.
+ * Whether a principal holds the `secrets.secret-reference.operate` rule (or `*`).
  */
 export function holdsSecretUseRule(
   principal: SecretReferencePrincipal | undefined,
 ): boolean {
-  const rules = principal?.accessRules ?? [];
-  return (
-    isRuleGranted({ granted: rules, rule: SECRET_USE_ACCESS_RULE_ID }) ||
-    rules.includes(LEGACY_SECRET_USE_ACCESS_RULE_ID)
-  );
+  return isRuleGranted({
+    granted: principal?.accessRules ?? [],
+    rule: SECRET_USE_ACCESS_RULE_ID,
+  });
 }
 
 export type SecretReferenceAuthorization =

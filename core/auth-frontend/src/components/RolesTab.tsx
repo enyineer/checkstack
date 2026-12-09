@@ -147,7 +147,11 @@ export const RolesTab: React.FC<RolesTabProps> = ({
               </span>
             )}
             <div className="flex gap-2 mt-1">
-              {role.isSystem && <RoleTag>System</RoleTag>}
+              {role.kind === "preset" ? (
+                <RoleTag>Built-in</RoleTag>
+              ) : (
+                role.isSystem && <RoleTag>System</RoleTag>
+              )}
               {isUserRole && <RoleTag accent>Your role</RoleTag>}
             </div>
           </div>
@@ -247,7 +251,11 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                             </p>
                           )}
                           <div className="mt-2 flex flex-wrap gap-2">
-                            {role.isSystem && <RoleTag>System</RoleTag>}
+                            {role.kind === "preset" ? (
+                <RoleTag>Built-in</RoleTag>
+              ) : (
+                role.isSystem && <RoleTag>System</RoleTag>
+              )}
                             {isUserRole && <RoleTag accent>Your role</RoleTag>}
                           </div>
                         </div>
@@ -354,7 +362,9 @@ const RoleActions: React.FC<RoleActionsProps> = ({
       icon={Edit}
       label={`Edit ${role.name}`}
       onClick={() => onEdit(role)}
-      disabled={!canUpdateRoles}
+      // Presets (Viewer, Responder, Editor, Admin) are built in and computed
+      // from capabilities: clone one to get an editable copy.
+      disabled={!canUpdateRoles || role.kind === "preset"}
     />
     {/* Cloning writes a NEW role, so it is gated on create - not update. A
         system role can be cloned even though it cannot be edited: the copy is

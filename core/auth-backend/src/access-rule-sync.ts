@@ -1,17 +1,26 @@
 import { eq } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
+import { PRESET_ROLES } from "@checkstack/common";
 import * as schema from "./schema";
 import type { AuthCache } from "./auth-cache";
 import {
   ADMIN_ROLE_ID,
-  USERS_ROLE_ID,
   ANONYMOUS_ROLE_ID,
   APPLICATIONS_ROLE_ID,
+  isPresetRoleId,
 } from "./role-ids";
+import {
+  loadEffectiveRoleRules,
+  type CapabilityRegistryProvider,
+} from "./role-rules";
 
 /**
- * Idempotently create the built-in system roles (first boot only). Runs during
- * plugin init against a cold cache, so no invalidation is needed.
+ * Idempotently create the built-in system roles: the four presets (Admin,
+ * Viewer, Responder, Editor), the Anonymous (guest) role and the Applications
+ * role. Runs during plugin init against a cold cache, so no invalidation is
+ * needed. The presets are read-only and computed live from the capability
+ * registry; their rows only exist so users and applications can hold them.
+ * (The pre-1.0 "users" role is not created any more: new users get Viewer.)
  */
 export async function seedSystemRoles({
   database,
@@ -21,12 +30,12 @@ export async function seedSystemRoles({
   logger: { debug: (msg: string) => void; info: (msg: string) => void };
 }): Promise<void> {
   const systemRoles = [
-    { id: ADMIN_ROLE_ID, name: "Administrators", description: undefined },
-    {
-      id: USERS_ROLE_ID,
-      name: "Users",
-      description: "Default role for all authenticated users",
-    },
+    ...PRESET_ROLES.map((preset) => ({
+      id: preset.id as string,
+      // The admin role keeps the name existing installs know it by.
+      name: preset.id === ADMIN_ROLE_ID ? "Administrators" : preset.title,
+      description: preset.id === ADMIN_ROLE_ID ? undefined : preset.description,
+    })),
     {
       id: ANONYMOUS_ROLE_ID,
       name: "Anonymous Users",
@@ -45,7 +54,16 @@ export async function seedSystemRoles({
       .select()
       .from(schema.role)
       .where(eq(schema.role.id, role.id));
-    if (existing.length > 0) continue;
+    if (existing.length > 0) {
+      // A preset row must stay a protected built-in whatever it was before.
+      if (isPresetRoleId({ roleId: role.id }) && existing[0]?.isSystem !== true) {
+        await database
+          .update(schema.role)
+          .set({ isSystem: true, basePreset: "none" })
+          .where(eq(schema.role.id, role.id));
+      }
+      continue;
+    }
     await database.insert(schema.role).values({
       id: role.id,
       name: role.name,
@@ -57,28 +75,28 @@ export async function seedSystemRoles({
 }
 
 /**
- * Boot-time (and runtime-registration) seeding of the built-in roles and their
- * default access-rule grants.
+ * Boot-time (and runtime-registration) reconciliation of the access-rule table
+ * and the Anonymous role's public defaults.
  *
  * This module is the ONE sanctioned non-store writer of the `role` /
  * `role_access_rule` tables (see the `no-direct-role-membership-writes` lint
  * rule, which exempts this file):
  *
- * - `seedSystemRoles` creates the built-in roles idempotently (first boot only).
- * - `syncAccessRulesToDb` (fullSync) reconciles the default-rule grants on the
- *   `users` / `anonymous` roles. Its per-plugin hook path (`fullSync: false`)
- *   only ever grants rules to the ADMIN role, which is wildcard-expanded in
- *   `readEnrichedUser` and never read from the role cache.
+ * - `seedSystemRoles` creates the built-in roles idempotently.
+ * - `syncAccessRulesToDb` upserts every registered rule into `access_rule` (the
+ *   FK target of raw role grants). With `fullSync` it also removes orphan rules
+ *   (no longer registered by any plugin) and grants the public default rules to
+ *   the `anonymous` role. The presets (Admin, Viewer, Responder, Editor) hold no
+ *   stored rule rows: they are computed live from the capability registry, so a
+ *   new plugin's capabilities and rules appear in them with no sync.
  *
- * Cache invalidation: the FIRST pod's boot runs against a cold cache, but the
- * auth caches are now SHARED across pods (see `auth-cache.ts`), so a later pod's
- * boot - or a rolling deploy that changes the default-rule set - runs `fullSync`
- * against a cache the running pods already warmed. When a fullSync actually
- * changes a NON-admin role's grants (an orphan cleanup, or a new default granted
- * to `users` / `anonymous`), it must therefore evict the affected shared entries
- * or those pods keep the stale grant until the TTL. Pass `authCache` so it can;
- * the sync is idempotent, so an unchanged fullSync evicts nothing. The
- * admin-only per-plugin hook path needs no eviction (admin is uncached).
+ * Cache invalidation: the auth caches are SHARED across pods (see
+ * `auth-cache.ts`), so a later pod's boot runs `fullSync` against a cache the
+ * running pods already warmed. When a fullSync actually changes a role's grants
+ * (an orphan cleanup, or a new public default granted to `anonymous`) it must
+ * evict the affected shared entries or those pods keep the stale grant until the
+ * TTL. Pass `authCache` so it can; the sync is idempotent, so an unchanged
+ * fullSync evicts nothing.
  *
  * RUNTIME mutations of these tables (role edits, user role changes) go through
  * `RoleMembershipStore`, which welds the write to its cache invalidation.
@@ -89,6 +107,7 @@ export async function syncAccessRulesToDb({
   accessRules,
   fullSync = false,
   authCache,
+  getCapabilities,
 }: {
   database: SafeDatabase<typeof schema>;
   logger: { debug: (msg: string) => void };
@@ -101,57 +120,31 @@ export async function syncAccessRulesToDb({
   fullSync?: boolean;
   /**
    * Shared auth cache. Only used on the `fullSync` path to evict `role -> rules`
-   * / anonymous entries when a default-rule change actually mutates a non-admin
-   * role's grants. Optional so boot-time callers without a cache still work.
+   * / anonymous entries when the sync actually mutates a role's grants.
+   * Optional so boot-time callers without a cache still work.
    */
   authCache?: AuthCache;
+  /** The capability registry, to see what the Anonymous role already holds. */
+  getCapabilities?: CapabilityRegistryProvider;
 }) {
   logger.debug(`🔑 Syncing ${accessRules.length} access rules to database...`);
 
   for (const rule of accessRules) {
-    // Map AccessRule fields to DB fields
-    const dbRecord = {
-      id: rule.id,
-      description: rule.description,
-      isAuthenticatedDefault: rule.isDefault,
-      isPublicDefault: rule.isPublic,
-    };
     const existing = await database
       .select()
       .from(schema.accessRule)
       .where(eq(schema.accessRule.id, rule.id));
 
     if (existing.length === 0) {
-      await database.insert(schema.accessRule).values(dbRecord);
+      await database
+        .insert(schema.accessRule)
+        .values({ id: rule.id, description: rule.description });
       logger.debug(`   -> Created access rule: ${rule.id}`);
     } else {
       await database
         .update(schema.accessRule)
         .set({ description: rule.description })
         .where(eq(schema.accessRule.id, rule.id));
-    }
-  }
-
-  // Assign all access rules to admin role
-  const adminRoleAccessRules = await database
-    .select()
-    .from(schema.roleAccessRule)
-    .where(eq(schema.roleAccessRule.roleId, "admin"));
-
-  for (const rule of accessRules) {
-    const hasAccess = adminRoleAccessRules.some(
-      (rp) => rp.accessRuleId === rule.id,
-    );
-
-    if (!hasAccess) {
-      await database
-        .insert(schema.roleAccessRule)
-        .values({
-          roleId: "admin",
-          accessRuleId: rule.id,
-        })
-        .onConflictDoNothing();
-      logger.debug(`   -> Assigned access rule ${rule.id} to admin role`);
     }
   }
 
@@ -169,9 +162,9 @@ export async function syncAccessRulesToDb({
   );
 
   // An orphan cleanup removes `role_access_rule` rows across ALL roles for the
-  // removed rule, so it may have dropped a grant from `users` / `anonymous` /
-  // a custom role - conservatively treat any orphan removal as a non-admin
-  // (and anonymous) grant change so the shared cache is evicted below.
+  // removed rule, so it may have dropped a grant from `anonymous` / a custom
+  // role - conservatively treat any orphan removal as a grant change so the
+  // shared cache is evicted below.
   const orphansRemoved = orphanAccessRules.length > 0;
 
   if (orphansRemoved) {
@@ -179,10 +172,19 @@ export async function syncAccessRulesToDb({
       `🧹 Removing ${orphanAccessRules.length} orphan access rule(s)...`,
     );
     for (const orphan of orphanAccessRules) {
-      // Delete role_access_rule entries first (FK doesn't cascade)
+      // Delete role_access_rule entries and "admin removed this default"
+      // markers first (FKs don't cascade)
       await database
         .delete(schema.roleAccessRule)
         .where(eq(schema.roleAccessRule.accessRuleId, orphan.id));
+      await database
+        .delete(schema.disabledDefaultAccessRule)
+        .where(eq(schema.disabledDefaultAccessRule.accessRuleId, orphan.id));
+      await database
+        .delete(schema.disabledPublicDefaultAccessRule)
+        .where(
+          eq(schema.disabledPublicDefaultAccessRule.accessRuleId, orphan.id),
+        );
       // Then delete the access rule itself
       await database
         .delete(schema.accessRule)
@@ -191,122 +193,44 @@ export async function syncAccessRulesToDb({
     }
   }
 
-  // Sync authenticated default access rules to users role
-  const usersGrantsChanged = await syncAuthenticatedDefaultAccessRulesToUsersRole(
-    {
-      database,
-      logger,
-      accessRules,
-    },
-  );
-
   // Sync public default access rules to anonymous role
   const anonGrantsChanged = await syncPublicDefaultAccessRulesToAnonymousRole({
     database,
     logger,
     accessRules,
+    getCapabilities: getCapabilities ?? (() => []),
   });
 
-  // Evict the SHARED auth caches only for what actually changed: any orphan
-  // removal or a new `users` grant busts `role -> rules`; any orphan removal or
-  // a new `anonymous` grant busts the anonymous entry. An unchanged idempotent
-  // fullSync (the common later-pod / redeploy case) evicts nothing.
+  // Evict the SHARED auth caches only for what actually changed. An unchanged
+  // idempotent fullSync (the common later-pod / redeploy case) evicts nothing.
   if (authCache) {
-    if (orphansRemoved || usersGrantsChanged) {
+    if (orphansRemoved) {
       await authCache.invalidateRoleAccessRules();
     }
     if (orphansRemoved || anonGrantsChanged) {
+      await authCache.invalidateRoleAccessRules(ANONYMOUS_ROLE_ID);
       await authCache.invalidateAnonymousAccessRules();
     }
   }
 }
 
 /**
- * Sync authenticated default access rules (isAuthenticatedDefault=true) to the
- * "users" role. Respects admin-disabled defaults stored in
- * disabled_default_access_rule table. Returns whether any grant was added (so
- * the caller can evict the shared `role -> rules` cache).
- */
-async function syncAuthenticatedDefaultAccessRulesToUsersRole({
-  database,
-  logger,
-  accessRules,
-}: {
-  database: SafeDatabase<typeof schema>;
-  logger: { debug: (msg: string) => void };
-  accessRules: { id: string; isDefault?: boolean }[];
-}): Promise<boolean> {
-  // Debug: log all access rules with their isDefault status
-  logger.debug(
-    `[DEBUG] All access rules received (${accessRules.length} total):`,
-  );
-  for (const r of accessRules) {
-    logger.debug(`   -> ${r.id}: isDefault=${r.isDefault}`);
-  }
-
-  const defaultRules = accessRules.filter((r) => r.isDefault);
-  logger.debug(
-    `👥 Found ${defaultRules.length} authenticated default access rules to sync to users role`,
-  );
-  if (defaultRules.length === 0) {
-    logger.debug(
-      `   -> No authenticated default access rules found, skipping sync`,
-    );
-    return false;
-  }
-
-  // Get already disabled defaults (admin has removed them)
-  const disabledDefaults = await database
-    .select()
-    .from(schema.disabledDefaultAccessRule);
-  const disabledIds = new Set(disabledDefaults.map((d) => d.accessRuleId));
-
-  // Get current users role access rules
-  const usersRoleAccessRules = await database
-    .select()
-    .from(schema.roleAccessRule)
-    .where(eq(schema.roleAccessRule.roleId, "users"));
-
-  let changed = false;
-  for (const rule of defaultRules) {
-    // Skip if admin has disabled this default
-    if (disabledIds.has(rule.id)) {
-      logger.debug(`   -> Skipping disabled authenticated default: ${rule.id}`);
-      continue;
-    }
-
-    const hasAccess = usersRoleAccessRules.some(
-      (rp) => rp.accessRuleId === rule.id,
-    );
-
-    if (!hasAccess) {
-      await database.insert(schema.roleAccessRule).values({
-        roleId: "users",
-        accessRuleId: rule.id,
-      });
-      changed = true;
-      logger.debug(
-        `   -> Assigned authenticated default access rule ${rule.id} to users role`,
-      );
-    }
-  }
-  return changed;
-}
-
-/**
  * Sync public default access rules (isPublic=true) to the "anonymous" role.
  * Respects admin-disabled defaults stored in disabled_public_default_access_rule
- * table. Returns whether any grant was added (so the caller can evict the shared
- * anonymous-access-rules cache).
+ * table, and skips rules the role already holds through a capability (so a
+ * converted role never gets the same grant twice). Returns whether any grant was
+ * added (so the caller can evict the shared anonymous-access-rules cache).
  */
 async function syncPublicDefaultAccessRulesToAnonymousRole({
   database,
   logger,
   accessRules,
+  getCapabilities,
 }: {
   database: SafeDatabase<typeof schema>;
   logger: { debug: (msg: string) => void };
   accessRules: { id: string; isPublic?: boolean }[];
+  getCapabilities: CapabilityRegistryProvider;
 }): Promise<boolean> {
   const publicDefaults = accessRules.filter((r) => r.isPublic);
   logger.debug(
@@ -323,11 +247,13 @@ async function syncPublicDefaultAccessRulesToAnonymousRole({
     .from(schema.disabledPublicDefaultAccessRule);
   const disabledIds = new Set(disabledDefaults.map((d) => d.accessRuleId));
 
-  // Get current anonymous role access rules
-  const anonymousRoleAccessRules = await database
-    .select()
-    .from(schema.roleAccessRule)
-    .where(eq(schema.roleAccessRule.roleId, "anonymous"));
+  // What the anonymous role already grants (capabilities and raw rules).
+  const heldByRole = await loadEffectiveRoleRules({
+    runner: database,
+    roleIds: [ANONYMOUS_ROLE_ID],
+    registry: getCapabilities(),
+  });
+  const heldSet = new Set(heldByRole.get(ANONYMOUS_ROLE_ID));
 
   let changed = false;
   for (const rule of publicDefaults) {
@@ -337,13 +263,9 @@ async function syncPublicDefaultAccessRulesToAnonymousRole({
       continue;
     }
 
-    const hasAccess = anonymousRoleAccessRules.some(
-      (rp) => rp.accessRuleId === rule.id,
-    );
-
-    if (!hasAccess) {
+    if (!heldSet.has(rule.id)) {
       await database.insert(schema.roleAccessRule).values({
-        roleId: "anonymous",
+        roleId: ANONYMOUS_ROLE_ID,
         accessRuleId: rule.id,
       });
       changed = true;

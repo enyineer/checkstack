@@ -2,7 +2,7 @@ import { describe, it, expect, mock } from "bun:test";
 import { createAuthRouter } from "./router";
 import {
   ADMIN_ROLE_ID,
-  USERS_ROLE_ID,
+  DEFAULT_ROLE_ID,
   ANONYMOUS_ROLE_ID,
   APPLICATIONS_ROLE_ID,
 } from "./role-ids";
@@ -157,7 +157,7 @@ describe("Auth Router", () => {
 
     // Mock user has no admin role
     mockDb.select.mockImplementationOnce(() => ({
-      from: mock(() => createChain([{ roleId: USERS_ROLE_ID }])),
+      from: mock(() => createChain([{ roleId: DEFAULT_ROLE_ID }])),
     }));
 
     // Track which tables had delete called on them
@@ -191,18 +191,29 @@ describe("Auth Router", () => {
   it("getRoles returns all roles with accesss", async () => {
     const context = createMockRpcContext({ user: mockUser });
     mockDb.select.mockImplementationOnce(() => ({
-      from: mock(() => createChain([{ id: "admin", name: "Admin" }])),
+      from: mock(() =>
+        createChain([
+          { id: "admin", name: "Admin", isSystem: true, basePreset: "none" },
+          { id: "ops", name: "Ops", isSystem: false, basePreset: "none" },
+        ]),
+      ),
+    }));
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([])),
     }));
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() =>
-        createChain([{ roleId: "admin", accessRuleId: "users.manage" }]),
+        createChain([{ roleId: "ops", accessRuleId: "users.manage" }]),
       ),
     }));
 
     const result = await call(router.getRoles, undefined, { context });
-    expect(result).toHaveLength(1);
+    expect(result).toHaveLength(2);
     expect(result[0].id).toBe("admin");
-    expect(result[0].accessRules).toContain("users.manage");
+    expect(result[0].kind).toBe("preset");
+    expect(result[1].kind).toBe("custom");
+    expect(result[1].extraRules).toContain("users.manage");
+    expect(result[1].accessRules).toContain("users.manage");
   });
 
   it("updateUserRoles updates user roles", async () => {
@@ -464,7 +475,7 @@ describe("Auth Router", () => {
     // Mock valid roles lookup
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() =>
-        createChain([{ id: USERS_ROLE_ID }, { id: "custom-role" }]),
+        createChain([{ id: DEFAULT_ROLE_ID }, { id: "custom-role" }]),
       ),
     }));
 
@@ -481,7 +492,7 @@ describe("Auth Router", () => {
         providerId: "saml",
         accountId: "samluser",
         password: "hashed-password",
-        syncRoles: [USERS_ROLE_ID, "custom-role", "invalid-role"],
+        syncRoles: [DEFAULT_ROLE_ID, "custom-role", "invalid-role"],
       },
       { context },
     );
@@ -512,7 +523,7 @@ describe("Auth Router", () => {
 
     // Mock current roles lookup (user already has existing role)
     mockDb.select.mockImplementationOnce(() => ({
-      from: mock(() => createChain([{ roleId: USERS_ROLE_ID }])),
+      from: mock(() => createChain([{ roleId: DEFAULT_ROLE_ID }])),
     }));
 
     const result = await call(
@@ -1433,6 +1444,68 @@ describe("Auth Router", () => {
     });
   });
 
+  describe("role model (capabilities, presets, lockout)", () => {
+    it("updateRole refuses a built-in preset", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      selectOnce([{ id: "viewer", name: "Viewer", isSystem: true, basePreset: "none" }]);
+      selectOnce([]);
+      selectOnce([]);
+
+      await expect(
+        call(router.updateRole, { id: "viewer", name: "Hacked", accessRules: [] }, { context }),
+      ).rejects.toThrow("built in");
+    });
+
+    it("updateCustomRole refuses a built-in preset", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      selectOnce([{ id: "editor", name: "Editor", isSystem: true, basePreset: "none" }]);
+      selectOnce([]);
+      selectOnce([]);
+
+      await expect(
+        call(router.updateCustomRole, { id: "editor", name: "x" }, { context }),
+      ).rejects.toThrow("built in");
+    });
+
+    it("createCustomRole rejects an invalid draft listing every issue", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+
+      const error = await call(
+        router.createCustomRole,
+        {
+          name: "Bad",
+          basePreset: "none",
+          addedCapabilities: ["nope.cap"],
+          removedCapabilities: [],
+          extraRules: ["unknown.rule.read"],
+        },
+        { context },
+      ).catch((e: Error) => e);
+      expect(String(error)).toContain("addedCapabilities.0");
+      expect(String(error)).toContain("extraRules.0");
+    });
+
+    it("updateUserRoles refuses to demote the last administrator", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      selectOnce([{ userId: "other-user" }]); // the only user holding admin
+
+      await expect(
+        call(router.updateUserRoles, { userId: "other-user", roles: [DEFAULT_ROLE_ID] }, { context }),
+      ).rejects.toThrow("last administrator");
+    });
+
+    it("updateUserRoles may demote an administrator while another remains", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      selectOnce([{ userId: "other-user" }, { userId: "second-admin" }]);
+
+      await call(
+        router.updateUserRoles,
+        { userId: "other-user", roles: [DEFAULT_ROLE_ID] },
+        { context },
+      );
+    });
+  });
+
   describe("delegation guard (no privilege escalation)", () => {
     // A rule is qualified by the plugin that owns it, here `auth`.
     const testPlugin = pluginMetadata;
@@ -1453,12 +1526,12 @@ describe("Auth Router", () => {
 
     it("updateUserRoles: a delegated user manager cannot assign the admin role", async () => {
       const context = createMockRpcContext({ user: delegate([usersManage]) });
-      selectOnce([{ roleId: USERS_ROLE_ID }]); // target's current roles
+      selectOnce([{ roleId: DEFAULT_ROLE_ID }]); // target's current roles
 
       await expect(
         call(
           router.updateUserRoles,
-          { userId: "other-user", roles: [USERS_ROLE_ID, ADMIN_ROLE_ID] },
+          { userId: "other-user", roles: [DEFAULT_ROLE_ID, ADMIN_ROLE_ID] },
           { context },
         ),
       ).rejects.toThrow("do not hold");
@@ -1467,7 +1540,10 @@ describe("Auth Router", () => {
     it("updateUserRoles: a delegated user manager cannot assign a role with rules they lack", async () => {
       const context = createMockRpcContext({ user: delegate([usersManage]) });
       selectOnce([]); // target's current roles
-      selectOnce([{ accessRuleId: "catalog.system.manage" }]); // role's rules
+      // the role's definition: role row, capabilities, raw rules
+      selectOnce([{ id: "ops", basePreset: "none" }]);
+      selectOnce([]);
+      selectOnce([{ roleId: "ops", accessRuleId: "catalog.system.manage" }]);
 
       await expect(
         call(
@@ -1483,7 +1559,9 @@ describe("Auth Router", () => {
         user: delegate([usersManage, "catalog.system.read"]),
       });
       selectOnce([]);
-      selectOnce([{ accessRuleId: "catalog.system.read" }]);
+      selectOnce([{ id: "viewers", basePreset: "none" }]);
+      selectOnce([]);
+      selectOnce([{ roleId: "viewers", accessRuleId: "catalog.system.read" }]);
 
       await call(
         router.updateUserRoles,
@@ -1494,12 +1572,12 @@ describe("Auth Router", () => {
 
     it("updateUserRoles: a delegated user manager cannot remove admin from an admin", async () => {
       const context = createMockRpcContext({ user: delegate([usersManage]) });
-      selectOnce([{ roleId: ADMIN_ROLE_ID }, { roleId: USERS_ROLE_ID }]);
+      selectOnce([{ roleId: ADMIN_ROLE_ID }, { roleId: DEFAULT_ROLE_ID }]);
 
       await expect(
         call(
           router.updateUserRoles,
-          { userId: "an-admin", roles: [USERS_ROLE_ID] },
+          { userId: "an-admin", roles: [DEFAULT_ROLE_ID] },
           { context },
         ),
       ).rejects.toThrow("admin role");
@@ -1541,8 +1619,10 @@ describe("Auth Router", () => {
 
     it("updateRole: a delegated role editor cannot ADD rules they lack", async () => {
       const context = createMockRpcContext({ user: delegate([rolesUpdate]) });
-      selectOnce([{ id: "ops", name: "Ops" }]); // role exists
-      selectOnce([]); // role currently has no rules
+      // role exists, with no capabilities and no rules
+      selectOnce([{ id: "ops", name: "Ops", isSystem: false, basePreset: "none" }]);
+      selectOnce([]);
+      selectOnce([]);
 
       await expect(
         call(
@@ -1559,8 +1639,9 @@ describe("Auth Router", () => {
 
     it("updateRole: a delegated role editor may keep rules already on the role", async () => {
       const context = createMockRpcContext({ user: delegate([rolesUpdate]) });
-      selectOnce([{ id: "ops", name: "Ops" }]);
-      selectOnce([{ accessRuleId: "auth.users.manage" }]);
+      selectOnce([{ id: "ops", name: "Ops", isSystem: false, basePreset: "none" }]);
+      selectOnce([]);
+      selectOnce([{ roleId: "ops", accessRuleId: "auth.users.manage" }]);
 
       await call(
         router.updateRole,

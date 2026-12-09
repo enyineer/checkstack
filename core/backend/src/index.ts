@@ -55,6 +55,7 @@ import { PluginEventRecorder } from "./services/plugin-event-recorder";
 import { createPluginManagerRouter } from "./services/plugin-manager-router";
 import {
   pluginManagerAccessRules,
+  pluginmanagerCapabilities,
   pluginMetadata as pluginManagerMetadata,
   pluginManagerAccess,
 } from "@checkstack/pluginmanager-common";
@@ -103,6 +104,7 @@ import {
   pluginMetadata as apiDocsMetadata,
   apiDocsAccess,
   apiDocsAccessRules,
+  apiDocsCapabilities,
 } from "@checkstack/api-docs-common";
 
 import { cors } from "hono/cors";
@@ -1174,6 +1176,16 @@ const init = async () => {
   pluginManager.registerCoreAccessRules(
     apiDocsMetadata.pluginId,
     apiDocsAccessRules,
+  );
+  // Their capabilities likewise (roles and presets are built from the
+  // capability registry, which only plugins populate on their own).
+  pluginManager.registerCoreCapabilities(
+    pluginManagerMetadata.pluginId,
+    Object.values(pluginmanagerCapabilities),
+  );
+  pluginManager.registerCoreCapabilities(
+    apiDocsMetadata.pluginId,
+    Object.values(apiDocsCapabilities),
   );
 
   await pluginManager.loadPlugins(app, manualPlugins, {

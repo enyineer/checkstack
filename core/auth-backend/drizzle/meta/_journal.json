@@ -120,6 +120,13 @@
       "when": 1796816666308,
       "tag": "0016_revoke_anonymous_defaults",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796824743342,
+      "tag": "0017_access_model_capabilities",
+      "breakpoints": true
     }
   ]
 }

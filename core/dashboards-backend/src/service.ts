@@ -1,4 +1,4 @@
-import { desc, eq, ilike, inArray } from "drizzle-orm";
+import { desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   DashboardSettingsSchema,
@@ -17,6 +17,19 @@ export const GLOBAL_HOME_SCOPE = "global";
 /** `home_dashboards.scope` of one user's personal home dashboard. */
 export const userHomeScope = (userId: string): string => `user:${userId}`;
 type Row = typeof dashboards.$inferSelect;
+
+/** `ids` with `fromRoleId` replaced by `toRoleId`, without duplicates (pure). */
+export function replaceRoleId({
+  ids,
+  fromRoleId,
+  toRoleId,
+}: {
+  ids: readonly string[];
+  fromRoleId: string;
+  toRoleId: string;
+}): string[] {
+  return [...new Set(ids.map((id) => (id === fromRoleId ? toRoleId : id)))];
+}
 
 export function mapDashboardRow(row: Row): Dashboard {
   return {
@@ -138,6 +151,38 @@ export class DashboardService {
       .where(eq(dashboards.id, id))
       .returning({ id: dashboards.id });
     return rows.length > 0;
+  }
+
+  /**
+   * Point dashboards that list a replaced role (the old "users" role became
+   * Viewer) at its replacement. Idempotent. Returns the number rewritten.
+   */
+  async replaceVisibleRole({
+    fromRoleId,
+    toRoleId,
+  }: {
+    fromRoleId: string;
+    toRoleId: string;
+  }): Promise<number> {
+    const rows = await this.db
+      .select({ id: dashboards.id, visibleRoleIds: dashboards.visibleRoleIds })
+      .from(dashboards)
+      .where(
+        sql`${dashboards.visibleRoleIds} @> ${JSON.stringify([fromRoleId])}::jsonb`,
+      );
+    for (const row of rows) {
+      await this.db
+        .update(dashboards)
+        .set({
+          visibleRoleIds: replaceRoleId({
+            ids: row.visibleRoleIds,
+            fromRoleId,
+            toRoleId,
+          }),
+        })
+        .where(eq(dashboards.id, row.id));
+    }
+    return rows.length;
   }
 
   /** Remove every dashboard of a deleted system. Returns the removed count. */

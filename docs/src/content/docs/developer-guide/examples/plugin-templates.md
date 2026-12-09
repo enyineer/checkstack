@@ -69,7 +69,7 @@ export const myFeatureAccess = {
   ...accessPair("myfeature", {
     readDescription: "View items",
     manageDescription: "Create, update, delete items",
-    isDefault: true, // read is auto-assigned to "users" role
+    isDefault: true, // inert since 1.0: declare a view capability to put read in Viewer
   }),
 };
 

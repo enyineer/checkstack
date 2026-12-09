@@ -92,7 +92,6 @@ export {
 } from "./rpc-contract";
 export {
   SECRET_USE_ACCESS_RULE_ID,
-  LEGACY_SECRET_USE_ACCESS_RULE_ID,
   collectSecretReferenceNames,
   findAddedSecretReferences,
   holdsSecretUseRule,

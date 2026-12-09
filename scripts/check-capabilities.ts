@@ -24,6 +24,7 @@
  * Docs: docs/src/content/docs/developer-guide/backend/capabilities.md
  */
 import { Glob } from "bun";
+import { validateGuestPresets } from "../core/auth-common/src/guest-presets.ts";
 import {
   auditCapabilities,
   collectCapabilities,
@@ -85,10 +86,20 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  const capabilities = collectCapabilities({ modules: capabilityModules });
   const audit = auditCapabilities({
-    capabilities: collectCapabilities({ modules: capabilityModules }),
+    capabilities,
     ruleIds: collectQualifiedRuleIds({ modules: accessModules }),
   });
+  // The guest presets (`GUEST_ACCESS_PRESETS`) must only name real, public-safe capabilities.
+  const guestIssues = validateGuestPresets({ registry: capabilities });
+  if (guestIssues.length > 0) {
+    console.error("Guest access presets are invalid:");
+    for (const issue of guestIssues) {
+      console.error(`   - ${issue.presetId}: ${issue.message}`);
+    }
+    process.exit(1);
+  }
   const code = exitCodeFor({ audit, strict, reportOnly });
   const hasFindings =
     audit.registryIssues.length > 0 ||

@@ -1,4 +1,7 @@
 import { mcp } from "@better-auth/mcp";
+import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
+import { buildAuthGuidance } from "./ai/guidance";
+import { createProposeRoleTool } from "./ai/propose-role-tool";
 import { buildMcpProviderOptions } from "./mcp-provider-options";
 import { betterAuth } from "better-auth";
 import type { BetterAuthPlugin } from "better-auth/types";
@@ -48,7 +51,8 @@ import { createAuthRouter } from "./router";
 import { SESSION_COOKIE_CACHE_MAX_AGE_SECONDS } from "./account-sessions";
 import { resolveLiveBrowserSession } from "./browser-session-guard";
 import { validateStrategySchema } from "./utils/validate-schema";
-import { USERS_ROLE_ID } from "./role-ids";
+import { DEFAULT_ROLE_ID } from "./role-ids";
+import { runRoleModelConversion } from "./role-conversion-runner";
 import { RoleMembershipStore } from "./role-membership-store";
 import { seedSystemRoles, syncAccessRulesToDb } from "./access-rule-sync";
 import { createAuthCache, type AuthCache } from "./auth-cache";
@@ -189,6 +193,10 @@ export default createBackendPlugin({
       getStrategies: () => strategies,
     };
 
+    // The capability registry: identical on every pod for one version. Presets
+    // and capability-based roles resolve their rules against it.
+    const getCapabilities = () => env.pluginManager.getAllCapabilities();
+
     // Access rule registry - gets all access rules from PluginManager, annotated
     // with `anonymousUsable` (whether a `public` procedure actually requires the
     // rule) so the role editor can guard anonymous-role grants.
@@ -203,6 +211,7 @@ export default createBackendPlugin({
         }));
       },
       getResourceKinds: () => env.pluginManager.getResourceKinds(),
+      getCapabilities,
     };
 
     env.registerAccessRules(authAccessRules);
@@ -240,7 +249,7 @@ export default createBackendPlugin({
     // Helper to fetch access rules
     const enrichUserLocal = async (user: User) => {
       if (!db || !authCache) return user;
-      return enrichUser({ user, db, authCache });
+      return enrichUser({ user, db, authCache, getCapabilities });
     };
 
     // 2. Register Authentication Strategy (used by Core AuthService)
@@ -303,6 +312,7 @@ export default createBackendPlugin({
                   const enriched = await enrichApplicationPrincipal(
                     applicationId,
                     db,
+                    getCapabilities,
                   );
                   if (!enriched) return;
 
@@ -353,6 +363,7 @@ export default createBackendPlugin({
             user: owners[0],
             runner: db,
             authCache,
+            getCapabilities,
           });
           return toPersonalAccessTokenPrincipal({ owner, tokenId: row.id });
         }
@@ -396,6 +407,7 @@ export default createBackendPlugin({
               user: userRow[0],
               runner: tx,
               authCache: resolvedAuthCache,
+              getCapabilities,
             });
             const catalogRows = await tx
               .select({ id: schema.accessRule.id })
@@ -442,6 +454,16 @@ export default createBackendPlugin({
       run: stopAuthReconcile,
     });
     env.registerCleanup(stopAuthReconcile);
+
+    // Role design for agents: the propose tool (dry run + apply) and its guide.
+    env.getExtensionPoint(aiToolExtensionPoint).registerTool(
+      createProposeRoleTool(),
+      pluginMetadata,
+    );
+    const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+    for (const section of buildAuthGuidance()) {
+      aiGuidance.contribute(section, pluginMetadata);
+    }
 
     env.registerInit({
       schema,
@@ -873,8 +895,9 @@ export default createBackendPlugin({
                     return { data: user };
                   },
                   after: async (user) => {
-                    // Auto-assign "users" role to new users (via the store; a
-                    // just-created user cannot be cached yet, so no invalidation).
+                    // Auto-assign the default role (Viewer) to new users (via the
+                    // store; a just-created user cannot be cached yet, so no
+                    // invalidation).
                     try {
                       await new RoleMembershipStore(
                         database,
@@ -882,15 +905,15 @@ export default createBackendPlugin({
                       ).grantInitialRoles({
                         runner: database,
                         userId: user.id,
-                        roleIds: [USERS_ROLE_ID],
+                        roleIds: [DEFAULT_ROLE_ID],
                       });
                       logger.debug(
-                        `[auth-backend] Assigned 'users' role to new user: ${user.id}`,
+                        `[auth-backend] Assigned default role to new user: ${user.id}`,
                       );
                     } catch (error) {
                       // Role might not exist yet on first boot, that's okay
                       logger.debug(
-                        `[auth-backend] Could not assign 'users' role to ${user.id}: ${error}`,
+                        `[auth-backend] Could not assign default role to ${user.id}: ${error}`,
                       );
                     }
                   },
@@ -1200,9 +1223,26 @@ export default createBackendPlugin({
             "[auth-backend] authCache not initialized before afterPluginsReady",
           );
         }
-        // Now that all plugins are ready, sync access rules including defaults
-        // This is critical because during init, other plugins haven't registered yet
+        // Now that all plugins are ready, the capability registry is complete.
+        // FIRST convert pre-1.0 role data to the capability model (once per
+        // database, one pod, idempotent): it needs the registry and must run
+        // BEFORE the orphan-rule cleanup below, which would otherwise drop
+        // grants the conversion still has to read.
         const allAccessRules = accessRuleRegistry.getAccessRules();
+        await runRoleModelConversion({
+          store: new RoleMembershipStore(
+            database as SafeDatabase<typeof schema>,
+            resolvedAuthCache,
+          ),
+          registry: {
+            capabilities: getCapabilities(),
+            accessRules: allAccessRules,
+          },
+          logger,
+        });
+
+        // Sync access rules (and the Anonymous role's public defaults).
+        // This is critical because during init, other plugins haven't registered yet
         logger.debug(
           `[auth-backend] afterPluginsReady: syncing ${allAccessRules.length} access rules from all plugins`,
         );
@@ -1211,11 +1251,19 @@ export default createBackendPlugin({
           logger,
           accessRules: allAccessRules,
           fullSync: true,
-          // Shared cache: a later pod's boot / a redeploy runs this against a
-          // warm cluster cache, so evict when a default-rule change actually
-          // mutates a non-admin role's grants (idempotent no-change = no evict).
+          // Shared cache: a later pod's boot runs this against a warm cluster
+          // cache, so evict when the sync actually mutates a role's grants
+          // (idempotent no-change = no evict).
           authCache: resolvedAuthCache,
+          getCapabilities,
         });
+
+        // Preset roles (Viewer, Responder, Editor) and capability-based roles
+        // resolve against the registry of the version that is booting, so a
+        // booting pod drops every cached role -> rules entry (a new version may
+        // have added capabilities). Idempotent and cheap.
+        await resolvedAuthCache.invalidateRoleAccessRules();
+        await resolvedAuthCache.invalidateAnonymousAccessRules();
 
         // Subscribe to access rule registration hook for future registrations
         // This syncs new access rules when other plugins register them dynamically
@@ -1227,6 +1275,9 @@ export default createBackendPlugin({
               logger,
               accessRules,
             });
+            // A runtime-registered plugin adds capabilities to the presets.
+            await resolvedAuthCache.invalidateRoleAccessRules();
+            await resolvedAuthCache.invalidateAnonymousAccessRules();
           },
           {
             mode: "work-queue",
@@ -1261,6 +1312,16 @@ export default createBackendPlugin({
               resolvedAuthCache,
             ).removeAccessRuleMappings({ accessRuleIds });
             for (const perm of pluginAccessRules) {
+              // Also drop the legacy "admin removed this default" markers that
+              // reference the rule (FKs don't cascade).
+              await database
+                .delete(schema.disabledDefaultAccessRule)
+                .where(eq(schema.disabledDefaultAccessRule.accessRuleId, perm.id));
+              await database
+                .delete(schema.disabledPublicDefaultAccessRule)
+                .where(
+                  eq(schema.disabledPublicDefaultAccessRule.accessRuleId, perm.id),
+                );
               await database
                 .delete(schema.accessRule)
                 .where(eq(schema.accessRule.id, perm.id));

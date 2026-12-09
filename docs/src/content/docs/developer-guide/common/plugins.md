@@ -271,7 +271,7 @@ const accessRule = accessPair(
   "read",              // action ("read" | "manage")
   "Read catalog data", // optional description
   {                    // optional options
-    isAuthenticatedDefault: true,  // assign to default "users" role
+    isAuthenticatedDefault: true,  // inert since 1.0; declare a view capability instead
     isPublicDefault: false,        // assign to "anonymous" role
   }
 );
@@ -670,7 +670,7 @@ export const access = {
     "catalog",
     "read",
     "Read catalog entities",
-    { isAuthenticatedDefault: true } // Auto-assigned to "users" role
+    { isAuthenticatedDefault: true } // Inert since 1.0; declare a view capability
   ),
   catalogManage: accessPair(
     "catalog",
@@ -683,7 +683,7 @@ export const access = {
 export const accessRuleList = Object.values(access);
 ```
 
-> **Note**: Access rules with `isDefault: true` are automatically synced to the built-in "users" role on startup. See [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/#default-access-rules-and-the-users-role) for details.
+> **Note**: The `isDefault` flag is inert since 1.0 and no "users" role exists. Roles get access through capabilities. See [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/#roles-get-access-through-capabilities) for details.
 
 ### In Backend Plugin
 

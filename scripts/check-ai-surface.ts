@@ -101,6 +101,9 @@ import { pluginMetadata as triageMetadata } from "../core/triage-common/src/plug
 import { buildTriageGuidance } from "../core/triage-backend/src/guidance.ts";
 import { pluginMetadata as navigationMetadata } from "../core/navigation-common/src/plugin-metadata.ts";
 import { buildNavigationGuidance } from "../core/navigation-backend/src/ai/guidance.ts";
+import { pluginMetadata as authMetadata } from "../core/auth-common/src/plugin-metadata.ts";
+import { buildAuthGuidance } from "../core/auth-backend/src/ai/guidance.ts";
+import { createProposeRoleTool } from "../core/auth-backend/src/ai/propose-role-tool.ts";
 import {
   checkAliases,
   checkApprovalClaims,
@@ -174,6 +177,7 @@ const HAND_AUTHORED_SOURCES = new Set([
   "triage-backend",
   "navigation-backend",
   "anomaly-backend",
+  "auth-backend",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -315,6 +319,10 @@ function registerHandAuthored({
     tools: [createSetPatternMutedTool()],
     metadata: logstreamMetadata,
   });
+  registerTools({
+    tools: [createProposeRoleTool()],
+    metadata: authMetadata,
+  });
   const dashboardBlocks = createBuildingBlocksRegistry();
   registerTools({
     tools: [
@@ -335,6 +343,7 @@ function registerHandAuthored({
     [buildLogstreamGuidance(), logstreamMetadata],
     [buildTriageGuidance(), triageMetadata],
     [buildNavigationGuidance(), navigationMetadata],
+    [buildAuthGuidance(), authMetadata],
     [buildAnomalyGuidance(), anomalyMetadata],
   ] as const) {
     for (const section of sections) {

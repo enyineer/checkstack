@@ -12,6 +12,8 @@ import {
   createMockDb,
 } from "@checkstack/test-utils-backend";
 import { sortPlugins } from "./plugin-manager/dependency-sorter";
+import { apiDocsCapabilities } from "@checkstack/api-docs-common";
+import { pluginmanagerCapabilities } from "@checkstack/pluginmanager-common";
 
 // Note: ./db and ./logger are mocked via test-preload.ts (bunfig.toml preload)
 // This ensures mocks are in place BEFORE any module imports them
@@ -529,6 +531,35 @@ describe("PluginManager", () => {
       );
 
       expect(initOrder).toEqual(["plugin-a", "plugin-b", "plugin-c"]);
+    });
+  });
+
+  describe("registerCoreCapabilities", () => {
+    it("adds core-router capabilities to the registry", () => {
+      pluginManager.registerCoreCapabilities(
+        "pluginmanager",
+        Object.values(pluginmanagerCapabilities),
+      );
+      pluginManager.registerCoreCapabilities(
+        "api-docs",
+        Object.values(apiDocsCapabilities),
+      );
+      const ids = pluginManager.getAllCapabilities().map((c) => c.id);
+      expect(ids).toEqual(
+        expect.arrayContaining([
+          ...Object.values(pluginmanagerCapabilities).map((c) => c.id),
+          ...Object.values(apiDocsCapabilities).map((c) => c.id),
+        ]),
+      );
+    });
+
+    it("refuses capabilities owned by another plugin", () => {
+      expect(() =>
+        pluginManager.registerCoreCapabilities(
+          "pluginmanager",
+          Object.values(apiDocsCapabilities),
+        ),
+      ).toThrow();
     });
   });
 });

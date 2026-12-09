@@ -81,10 +81,50 @@ export const verification = pgTable("verification", {
 
 // --- RBAC Schema ---
 export const role = pgTable("role", {
-  id: text("id").primaryKey(), // 'admin', 'user', 'anonymous'
+  id: text("id").primaryKey(), // 'admin', 'viewer', 'responder', 'editor', 'anonymous', ...
   name: text("name").notNull(),
   description: text("description"),
   isSystem: boolean("is_system").default(false), // Prevent deletion of core roles
+  /**
+   * The preset a custom role starts from: 'none' | 'viewer' | 'responder' |
+   * 'editor'. Preset roles (admin, viewer, responder, editor) compute their
+   * contents live from the capability registry and ignore this column.
+   */
+  basePreset: text("base_preset").notNull().default("none"),
+});
+
+/**
+ * Capabilities a role holds, relative to its base preset: `effect = 'add'`
+ * grants a capability on top of the preset, `effect = 'remove'` takes one of the
+ * preset's capabilities away. The effective set is
+ * `closure(preset(base) + added - removed)`, computed from the in-code
+ * capability registry (identical on every pod for one version), never stored.
+ * `capability_id` is deliberately NOT a foreign key: the registry lives in code
+ * and an id whose plugin is not loaded is ignored, not deleted.
+ */
+export const roleCapability = pgTable(
+  "role_capability",
+  {
+    roleId: text("role_id")
+      .notNull()
+      .references(() => role.id),
+    capabilityId: text("capability_id").notNull(),
+    effect: text("effect").notNull().default("add"),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.roleId, t.capabilityId] }),
+  }),
+);
+
+/**
+ * Durable markers of one-time, boot-time data conversions that need the
+ * in-code registry (so they cannot be plain SQL): a row means "this conversion
+ * ran". Written inside the same transaction as the conversion itself, under an
+ * advisory lock, so exactly one pod converts.
+ */
+export const accessModelMigration = pgTable("access_model_migration", {
+  key: text("key").primaryKey(),
+  appliedAt: timestamp("applied_at").notNull().defaultNow(),
 });
 
 export const accessRule = pgTable("access_rule", {
@@ -123,9 +163,11 @@ export const userRole = pgTable(
 );
 
 /**
- * Tracks authenticated default access rules that have been disabled by admins.
- * When a plugin registers an access rule with isAuthenticatedDefault=true, it gets assigned
- * to the "users" role unless it's in this table.
+ * LEGACY (pre-1.0 "Users" role): authenticated default rules an admin had
+ * removed from the old default role. Nothing writes it any more; the one-time
+ * role conversion reads it to decide whether the old "Users" role was
+ * customized. Kept (not dropped) so a rolling deploy with pods still on the old
+ * release keeps working; a later release can drop it.
  */
 export const disabledDefaultAccessRule = pgTable(
   "disabled_default_access_rule",

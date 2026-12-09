@@ -105,14 +105,14 @@ describe("isRuleGranted - level implication", () => {
   test("does not confuse a dotted resource with its prefix", () => {
     expect(
       isRuleGranted({
-        granted: ["auth.roles.manage"],
-        rule: "auth.roles.create.manage",
+        granted: ["auth.widgets.manage"],
+        rule: "auth.widgets.create.manage",
       }),
     ).toBe(false);
     expect(
       isRuleGranted({
-        granted: ["auth.roles.create.manage"],
-        rule: "auth.roles.create.read",
+        granted: ["auth.widgets.create.manage"],
+        rule: "auth.widgets.create.read",
       }),
     ).toBe(true);
   });

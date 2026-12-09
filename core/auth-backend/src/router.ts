@@ -23,6 +23,7 @@ import {
   isAccessRuleSatisfied,
   isRuleGranted,
   extractErrorMessage,
+  type CapabilityDefinition,
 } from "@checkstack/common";
 import {
   canMintPersonalAccessToken,
@@ -90,10 +91,35 @@ import {
 
 import {
   ADMIN_ROLE_ID,
-  USERS_ROLE_ID,
+  DEFAULT_ROLE_ID,
+  LEGACY_USERS_ROLE_ID,
   ANONYMOUS_ROLE_ID,
   APPLICATIONS_ROLE_ID,
 } from "./role-ids";
+import { ROLE_MODEL_CONVERSION_KEY } from "./role-conversion";
+import { roleKindOf } from "@checkstack/auth-common";
+import {
+  loadEffectiveRoleRules,
+  EMPTY_CAPABILITY_REGISTRY,
+} from "./role-rules";
+import {
+  createRoleRepository,
+  type RoleRepository,
+} from "./role-repository";
+import {
+  assertCallerMayGrant,
+  assertValidDraft,
+  buildCapabilityCatalog,
+  definitionFromLegacyRules,
+  describeRole,
+  draftOfRecord,
+  mergeDraft,
+  previewRoleChange as previewRoleChangeFor,
+  rulesOfDraft,
+  toDefinitionWrite,
+  validateDefinitionDraft,
+  type RoleDefinitionDraft,
+} from "./roles-service";
 
 /**
  * Value for the legacy, now-nullable `account.issuer` column (Better Auth
@@ -104,6 +130,19 @@ import {
 function legacyLocalAccountIssuer(providerId: string): string {
   return `local:${providerId}`;
 }
+
+/** Whether the caller holds the role itself (and is not a platform admin). */
+function callerHoldsRoleWithoutWildcard({
+  caller,
+  roleId,
+}: {
+  caller: AuthUser | undefined;
+  roleId: string;
+}): boolean {
+  const roles = isRealUser(caller) ? caller.roles || [] : [];
+  return roles.includes(roleId) && !isWildcardOrService(caller);
+};
+
 
 /**
  * Creates the auth router using contract-based implementation.
@@ -289,6 +328,12 @@ export const createAuthRouter = (
       /** Whether an anonymous caller can actually use this rule (a public RPC requires it). */
       anonymousUsable?: boolean;
     }[];
+    /**
+     * The capability registry (identical on every pod for one version). Presets
+     * and capability-based roles resolve their rules against it. Optional in
+     * tests (defaults to an empty registry).
+     */
+    getCapabilities?: () => readonly CapabilityDefinition[];
     /** Team-scopable resource kinds for the teams admin UI (optional in tests). */
     getResourceKinds?: () => {
       resourceType: string;
@@ -331,6 +376,8 @@ export const createAuthRouter = (
     accountSessions?: AccountSessionService;
     /** Personal access token store; defaults to the real one on `internalDb`. */
     patStore?: PersonalAccessTokenStore;
+    /** Role reads; defaults to the real one on `internalDb` (a test seam). */
+    roleRepository?: RoleRepository;
   } = {},
 ) => {
   const accountSessions =
@@ -347,23 +394,24 @@ export const createAuthRouter = (
   // `no-direct-role-membership-writes` lint rule).
   const roleMembershipStore = new RoleMembershipStore(internalDb, authCache);
 
+  const getCapabilities = (): readonly CapabilityDefinition[] =>
+    (accessRuleRegistry.getCapabilities ?? EMPTY_CAPABILITY_REGISTRY)();
+  const roleRepository =
+    sessionDeps.roleRepository ?? createRoleRepository({ db: internalDb });
+
   /**
    * Effective access rules granted by a set of roles (the admin role grants
-   * `*`). Used by the delegation guard (a caller may only hand out rules they
-   * hold themselves).
+   * `*`; presets and capability-based roles resolve against the capability
+   * registry). Used by the delegation guard (a caller may only hand out rules
+   * they hold themselves).
    */
   const resolveRoleRules = async (roleIds: readonly string[]) => {
-    const rules = new Set<string>();
-    if (roleIds.includes(ADMIN_ROLE_ID)) rules.add("*");
-    const nonAdminRoleIds = roleIds.filter((r) => r !== ADMIN_ROLE_ID);
-    if (nonAdminRoleIds.length > 0) {
-      const rows = await internalDb
-        .select({ accessRuleId: schema.roleAccessRule.accessRuleId })
-        .from(schema.roleAccessRule)
-        .where(inArray(schema.roleAccessRule.roleId, nonAdminRoleIds));
-      for (const row of rows) rules.add(row.accessRuleId);
-    }
-    return [...rules];
+    const rulesByRole = await loadEffectiveRoleRules({
+      runner: internalDb,
+      roleIds,
+      registry: getCapabilities(),
+    });
+    return [...new Set([...rulesByRole.values()].flat())];
   };
 
   // Public endpoint for enabled strategies (no authentication required)
@@ -396,11 +444,8 @@ export const createAuthRouter = (
   // built from, so the format matches and the frontend's access checks behave
   // identically for guests and users.
   const loadAnonymousAccessRules = async (): Promise<string[]> => {
-    const rolePerms = await internalDb
-      .select()
-      .from(schema.roleAccessRule)
-      .where(eq(schema.roleAccessRule.roleId, ANONYMOUS_ROLE_ID));
-    return rolePerms.map((rp) => rp.accessRuleId);
+    const rules = await resolveRoleRules([ANONYMOUS_ROLE_ID]);
+    return rules.toSorted();
   };
 
   const accessRulesHandler = os.getMyAccessRules.handler(async ({ context }) => {
@@ -556,237 +601,291 @@ export const createAuthRouter = (
   });
 
   const getRoles = os.getRoles.handler(async () => {
-    const roles = await internalDb.select().from(schema.role);
-    const roleAccessRules = await internalDb
-      .select()
-      .from(schema.roleAccessRule);
-
-    return roles.map((role) => ({
-      id: role.id,
-      name: role.name,
-      description: role.description,
-      accessRules: roleAccessRules
-        .filter((rp) => rp.roleId === role.id)
-        .map((rp) => rp.accessRuleId),
-      isSystem: role.isSystem || false,
-      // Anonymous role cannot be assigned to users - it's for unauthenticated access
-      isAssignable: role.id !== ANONYMOUS_ROLE_ID,
-    }));
+    const records = await roleRepository.listRoles();
+    const registry = getCapabilities();
+    const allRuleIds = accessRuleRegistry.getAccessRules().map((rule) => rule.id);
+    return records.map((record) =>
+      describeRole({ record, registry, allRuleIds }),
+    );
   });
+
+  const getCapabilitiesHandler = os.getCapabilities.handler(async () =>
+    buildCapabilityCatalog({ registry: getCapabilities() }),
+  );
+
+  const previewRoleChange = os.previewRoleChange.handler(async ({ input }) =>
+    previewRoleChangeFor({
+      input,
+      repository: roleRepository,
+      registry: getCapabilities(),
+      accessRules: accessRuleRegistry.getAccessRules(),
+    }),
+  );
 
   const getAccessRules = os.getAccessRules.handler(async () => {
     // Return only currently active access rules (registered by loaded plugins)
     return accessRuleRegistry.getAccessRules();
   });
 
-  const createRole = os.createRole.handler(async ({ input, context }) => {
-    const { name, description, accessRules: inputAccessRules } = input;
+  /**
+   * Keep the "admin removed this public default" markers in step with what the
+   * Anonymous role holds: a public default it no longer grants is marked
+   * disabled (so the boot sync does not re-add it), one it holds again is
+   * unmarked.
+   */
+  const syncPublicDefaultMarkers = async ({
+    effectiveRules,
+  }: {
+    effectiveRules: readonly string[];
+  }): Promise<void> => {
+    const held = new Set(effectiveRules);
+    const publicDefaultIds = accessRuleRegistry
+      .getAccessRules()
+      .filter((rule) => rule.isPublic)
+      .map((rule) => rule.id);
+    for (const ruleId of publicDefaultIds.filter((id) => !held.has(id))) {
+      await internalDb
+        .insert(schema.disabledPublicDefaultAccessRule)
+        .values({ accessRuleId: ruleId, disabledAt: new Date() })
+        .onConflictDoNothing();
+    }
+    for (const ruleId of publicDefaultIds.filter((id) => held.has(id))) {
+      await internalDb
+        .delete(schema.disabledPublicDefaultAccessRule)
+        .where(eq(schema.disabledPublicDefaultAccessRule.accessRuleId, ruleId));
+    }
+  };
 
-    // Generate UUID for new role
-    const id = crypto.randomUUID();
-
-    // Get active access rules to filter input
-    const activeAccessRules = new Set(
-      accessRuleRegistry.getAccessRules().map((p) => p.id),
-    );
-
-    // Filter to only include active access rules
-    const validAccessRules = inputAccessRules.filter((p) =>
-      activeAccessRules.has(p),
-    );
-
-    // Delegation guard: a role manager cannot mint a role carrying rules they
-    // do not hold themselves (no privilege escalation).
-    assertCallerHoldsRules({
-      caller: context.user,
-      rules: validAccessRules,
-      action: "create a role with these access rules",
+  const createRoleFromDraft = async ({
+    name,
+    description,
+    draft,
+    caller,
+  }: {
+    name: string;
+    description?: string;
+    draft: RoleDefinitionDraft;
+    caller: AuthUser | undefined;
+  }): Promise<string> => {
+    const registry = getCapabilities();
+    assertValidDraft({
+      issues: validateDefinitionDraft({
+        kind: "custom",
+        draft,
+        registry,
+        accessRules: accessRuleRegistry.getAccessRules(),
+        existingExtraRules: [],
+      }),
     });
-
+    // Escalation guard: a role manager cannot mint a role carrying access they
+    // do not hold themselves.
+    assertCallerMayGrant({
+      caller,
+      before: { basePreset: "none", added: [], removed: [], extraRules: [] },
+      after: draft,
+      registry,
+    });
+    const id = crypto.randomUUID();
     // The store owns the write (+ any cache invalidation). A brand-new role
     // cannot be cached yet, so createRole needs no invalidation.
     await roleMembershipStore.createRole({
       id,
       name,
       description: description || undefined,
-      accessRuleIds: validAccessRules,
+      definition: toDefinitionWrite({ draft, registry }),
     });
-  });
+    return id;
+  };
 
-  const updateRole = os.updateRole.handler(async ({ input, context }) => {
-    const { id, name, description, accessRules: inputAccessRules } = input;
-
-    // Track if user has this role (for access elevation prevention). A platform
-    // admin (wildcard `*`) is exempt: they already hold every access rule, so
-    // editing a role they belong to cannot elevate them - and blocking it would
-    // lock them out of configuring roles they were automatically added to.
-    const userRoles = isRealUser(context.user) ? context.user.roles || [] : [];
-    const isWildcardAdmin =
-      isRealUser(context.user) &&
-      (context.user.accessRules || []).includes("*");
-    const isUserOwnRole = userRoles.includes(id) && !isWildcardAdmin;
-
-    // Check if role exists
-    const existingRole = await internalDb
-      .select()
-      .from(schema.role)
-      .where(eq(schema.role.id, id));
-
-    if (existingRole.length === 0) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Role ${id} not found`,
+  /**
+   * Update a custom (or the Anonymous) role. `draft` undefined leaves the
+   * definition untouched (name/description only).
+   */
+  const updateRoleFromDraft = async ({
+    id,
+    name,
+    description,
+    nextDraft,
+    caller,
+    lenientOwnRole,
+  }: {
+    id: string;
+    name?: string;
+    description?: string;
+    /** Computes the new definition from the stored one (omitted = unchanged). */
+    nextDraft: (current: RoleDefinitionDraft) => RoleDefinitionDraft | undefined;
+    caller: AuthUser | undefined;
+    /**
+     * Legacy API semantics: the definition is the complete flat rule list
+     * (compared by effective rules), and a caller who holds the role silently
+     * keeps its definition instead of getting an error.
+     */
+    lenientOwnRole: boolean;
+  }): Promise<void> => {
+    const record = await roleRepository.getRole({ roleId: id });
+    if (!record) {
+      throw new ORPCError("NOT_FOUND", { message: `Role ${id} not found` });
+    }
+    const kind = roleKindOf({ roleId: id });
+    if (kind === "preset") {
+      // Presets are built in: contents are computed live from the registry.
+      // Name and description stay as they are too.
+      throw new ORPCError("FORBIDDEN", {
+        message:
+          "Preset roles (Admin, Viewer, Responder, Editor) are built in and cannot be changed. Create a custom role that starts from the preset.",
       });
     }
 
-    const isUsersRole = id === USERS_ROLE_ID;
-    const isAdminRole = id === ADMIN_ROLE_ID;
+    const registry = getCapabilities();
+    const current = draftOfRecord({ record });
+    const requested = nextDraft(current);
+    let definition: ReturnType<typeof toDefinitionWrite> | undefined;
+    let effectiveAfter: string[] | undefined;
 
-    // System roles can have name/description edited, but not deleted
-    // Admin role: access rules cannot be changed (wildcard access)
-    // Users role: access rules can be changed with default tracking
-    // User's own role: access rules cannot be changed (prevent access elevation)
-
-    // Get active access rules to filter input
-    const activeAccessRules = new Set(
-      accessRuleRegistry.getAccessRules().map((p) => p.id),
-    );
-
-    // Filter to only include active access rules
-    const validAccessRules = inputAccessRules.filter((p) =>
-      activeAccessRules.has(p),
-    );
-
-    // Track disabled authenticated default access rules for "users" role
-    if (isUsersRole && !isUserOwnRole) {
-      const allPerms = accessRuleRegistry.getAccessRules();
-      const defaultPermIds = allPerms
-        .filter((p) => p.isDefault)
-        .map((p) => p.id);
-
-      // Find authenticated default access rules that are being removed
-      const removedDefaults = defaultPermIds.filter(
-        (defId) => !validAccessRules.includes(defId),
-      );
-
-      // Insert into disabled_default_access_rule table
-      for (const permId of removedDefaults) {
-        await internalDb
-          .insert(schema.disabledDefaultAccessRule)
-          .values({
-            accessRuleId: permId,
-            disabledAt: new Date(),
-          })
-          .onConflictDoNothing();
-      }
-
-      // Remove from disabled table if being re-added
-      const readdedDefaults = validAccessRules.filter((p) =>
-        defaultPermIds.includes(p),
-      );
-      for (const permId of readdedDefaults) {
-        await internalDb
-          .delete(schema.disabledDefaultAccessRule)
-          .where(eq(schema.disabledDefaultAccessRule.accessRuleId, permId));
-      }
-    }
-
-    // Track disabled public default access rules for "anonymous" role
-    const isAnonymousRole = id === ANONYMOUS_ROLE_ID;
-    if (isAnonymousRole) {
-      const allPerms = accessRuleRegistry.getAccessRules();
-
-      // GUARDRAIL: refuse to ADD an access rule to the anonymous role that no
-      // `public` endpoint uses. The auth middleware rejects unauthenticated
-      // callers BEFORE checking access rules, so such a grant is inert and
-      // misleading (the admin would think anonymous users gained a capability
-      // they cannot actually use). Only NEWLY-added inert rules are blocked;
-      // anything already on the role is left untouched so this can never wedge
-      // an existing configuration.
-      const usableIds = new Set(
-        allPerms.filter((p) => p.anonymousUsable).map((p) => p.id),
-      );
-      const currentAnonRows = await internalDb
-        .select()
-        .from(schema.roleAccessRule)
-        .where(eq(schema.roleAccessRule.roleId, ANONYMOUS_ROLE_ID));
-      const currentAnonRules = new Set(
-        currentAnonRows.map((r) => r.accessRuleId),
-      );
-      const inertAdditions = validAccessRules.filter(
-        (p) => !usableIds.has(p) && !currentAnonRules.has(p),
-      );
-      if (inertAdditions.length > 0) {
-        throw new ORPCError("BAD_REQUEST", {
-          message:
-            "These access rules cannot be granted to the anonymous role - no " +
-            "public endpoint uses them, so only authenticated callers could " +
-            `ever exercise them: ${inertAdditions.join(", ")}`,
+    if (requested) {
+      // The legacy API sends the complete flat rule list, which is the role's
+      // EFFECTIVE rules: an unchanged list must not restructure a role that
+      // starts from a preset. The new API compares the definitions.
+      const changed = lenientOwnRole
+        ? JSON.stringify(rulesOfDraft({ draft: requested, registry })) !==
+          JSON.stringify(rulesOfDraft({ draft: current, registry }))
+        : JSON.stringify(toDefinitionWrite({ draft: requested, registry })) !==
+          JSON.stringify(toDefinitionWrite({ draft: current, registry }));
+      if (changed && callerHoldsRoleWithoutWildcard({ caller, roleId: id })) {
+        // Prevent self-elevation: a non-admin cannot change a role they hold.
+        if (!lenientOwnRole) {
+          throw new ORPCError("FORBIDDEN", {
+            message: "You cannot change the access of a role you currently have.",
+          });
+        }
+      } else if (changed) {
+        assertValidDraft({
+          issues: validateDefinitionDraft({
+            kind: kind === "anonymous" ? "anonymous" : "custom",
+            draft: requested,
+            registry,
+            accessRules: accessRuleRegistry.getAccessRules(),
+            existingExtraRules: current.extraRules,
+          }),
+        });
+        // Delegation guard: a non-`*` role manager may only ADD access they
+        // hold themselves. Access already on the role is left alone (so
+        // renaming a role, or removing access, keeps working for delegates).
+        assertCallerMayGrant({
+          caller,
+          before: current,
+          after: requested,
+          registry,
+        });
+        definition = toDefinitionWrite({ draft: requested, registry });
+        effectiveAfter = rulesOfDraft({
+          draft: requested,
+          registry,
         });
       }
-
-      const publicDefaultPermIds = allPerms
-        .filter((p) => p.isPublic)
-        .map((p) => p.id);
-
-      // Find public default access rules that are being removed
-      const removedPublicDefaults = publicDefaultPermIds.filter(
-        (defId) => !validAccessRules.includes(defId),
-      );
-
-      // Insert into disabled_public_default_access_rule table
-      for (const permId of removedPublicDefaults) {
-        await internalDb
-          .insert(schema.disabledPublicDefaultAccessRule)
-          .values({
-            accessRuleId: permId,
-            disabledAt: new Date(),
-          })
-          .onConflictDoNothing();
-      }
-
-      // Remove from disabled table if being re-added
-      const readdedPublicDefaults = validAccessRules.filter((p) =>
-        publicDefaultPermIds.includes(p),
-      );
-      for (const permId of readdedPublicDefaults) {
-        await internalDb
-          .delete(schema.disabledPublicDefaultAccessRule)
-          .where(
-            eq(schema.disabledPublicDefaultAccessRule.accessRuleId, permId),
-          );
-      }
     }
 
-    // Delegation guard: a non-`*` role manager may only ADD rules they hold
-    // themselves. Rules already on the role are left alone (so editing a role's
-    // name/description, or removing rules, keeps working for delegates).
-    const willReplaceRules = !(isAdminRole || isUserOwnRole);
-    if (willReplaceRules && !isWildcardOrService(context.user)) {
-      const currentRows = await internalDb
-        .select({ accessRuleId: schema.roleAccessRule.accessRuleId })
-        .from(schema.roleAccessRule)
-        .where(eq(schema.roleAccessRule.roleId, id));
-      const current = new Set(currentRows.map((r) => r.accessRuleId));
-      assertCallerHoldsRules({
-        caller: context.user,
-        rules: validAccessRules.filter((rule) => !current.has(rule)),
-        action: "add these access rules to the role",
-      });
+    if (kind === "anonymous" && effectiveAfter) {
+      await syncPublicDefaultMarkers({ effectiveRules: effectiveAfter });
     }
 
     // Persist via the store, which owns the write + shared-cache invalidation
-    // (including the separate anonymous-role entry). Access rules are left
-    // untouched for the admin role (wildcard) and the caller's own role
-    // (prevents self-elevation); passing `undefined` skips the rule replace AND
-    // its invalidation, matching the previous early-return.
+    // (including the separate anonymous-role entry).
     await roleMembershipStore.updateRole({
       roleId: id,
       name,
       description,
-      replaceAccessRuleIds:
-        isAdminRole || isUserOwnRole ? undefined : validAccessRules,
+      definition,
+    });
+  };
+
+  const createRole = os.createRole.handler(async ({ input, context }) => {
+    const registry = getCapabilities();
+    const active = new Set(accessRuleRegistry.getAccessRules().map((p) => p.id));
+    // Legacy API: keep only active rules, then express them as capabilities
+    // plus leftover raw rules (exactly the same grants).
+    const draft = definitionFromLegacyRules({
+      rules: input.accessRules.filter((rule) => active.has(rule)),
+      kind: "custom",
+      registry,
+    });
+    await createRoleFromDraft({
+      name: input.name,
+      description: input.description,
+      draft,
+      caller: context.user,
     });
   });
+
+  const createCustomRole = os.createCustomRole.handler(
+    async ({ input, context }) => {
+      const id = await createRoleFromDraft({
+        name: input.name,
+        description: input.description,
+        draft: {
+          basePreset: input.basePreset,
+          added: input.addedCapabilities,
+          removed: input.removedCapabilities,
+          extraRules: input.extraRules,
+        },
+        caller: context.user,
+      });
+      return { id };
+    },
+  );
+
+  const updateRole = os.updateRole.handler(async ({ input, context }) => {
+    const registry = getCapabilities();
+    const active = new Set(accessRuleRegistry.getAccessRules().map((p) => p.id));
+    await updateRoleFromDraft({
+      id: input.id,
+      name: input.name,
+      description: input.description,
+      caller: context.user,
+      lenientOwnRole: true,
+      nextDraft: () => {
+        const kind = roleKindOf({ roleId: input.id });
+        // Legacy API: the complete rule list replaces the definition. Inert
+        // rules the Anonymous role already held are grandfathered, exactly
+        // like before.
+        const rules = input.accessRules.filter((rule) => active.has(rule));
+        return definitionFromLegacyRules({
+          rules,
+          kind: kind === "anonymous" ? "anonymous" : "custom",
+          registry,
+        });
+      },
+    });
+  });
+
+  const updateCustomRole = os.updateCustomRole.handler(
+    async ({ input, context }) => {
+      const touchesDefinition =
+        input.basePreset !== undefined ||
+        input.addedCapabilities !== undefined ||
+        input.removedCapabilities !== undefined ||
+        input.extraRules !== undefined;
+      await updateRoleFromDraft({
+        id: input.id,
+        name: input.name,
+        description: input.description,
+        caller: context.user,
+        lenientOwnRole: false,
+        nextDraft: (current) =>
+          touchesDefinition
+            ? mergeDraft({
+                current,
+                input: {
+                  basePreset: input.basePreset,
+                  addedCapabilities: input.addedCapabilities,
+                  removedCapabilities: input.removedCapabilities,
+                  extraRules: input.extraRules,
+                },
+              })
+            : undefined,
+      });
+    },
+  );
 
   const deleteRole = os.deleteRole.handler(async ({ input: { id }, context }) => {
     // Security check: prevent users from deleting their own roles (access
@@ -868,6 +967,22 @@ export const createAuthRouter = (
           rules: await resolveRoleRules(addedRoleIds),
           action: "assign these roles",
         });
+      }
+
+      // Lockout protection: demoting the LAST administrator would leave the
+      // platform without anyone who can manage it.
+      if (!roles.includes(ADMIN_ROLE_ID)) {
+        const adminRows = await internalDb
+          .select({ userId: schema.userRole.userId })
+          .from(schema.userRole)
+          .where(eq(schema.userRole.roleId, ADMIN_ROLE_ID));
+        const adminIds = adminRows.map((row) => row.userId);
+        if (adminIds.includes(userId) && adminIds.length === 1) {
+          throw new ORPCError("FORBIDDEN", {
+            message:
+              "Cannot remove the admin role from the last administrator. Make another user an administrator first.",
+          });
+        }
       }
 
       // The store replaces the user's roles and busts the cached user -> roles
@@ -1270,30 +1385,60 @@ export const createAuthRouter = (
     loadAnonymousAccessRules(),
   );
 
+  /**
+   * Role ids the 1.0 conversion replaced. The uncustomized "users" role is
+   * removed in favour of Viewer; a customized one is kept and replaces nothing.
+   */
+  const loadReplacedRoles = async (): Promise<
+    { fromRoleId: string; toRoleId: string }[]
+  > => {
+    const [marker] = await internalDb
+      .select({ key: schema.accessModelMigration.key })
+      .from(schema.accessModelMigration)
+      .where(eq(schema.accessModelMigration.key, ROLE_MODEL_CONVERSION_KEY))
+      .limit(1);
+    if (!marker) return [];
+    const stillExists = await roleRepository.getRole({
+      roleId: LEGACY_USERS_ROLE_ID,
+    });
+    return stillExists
+      ? []
+      : [{ fromRoleId: LEGACY_USERS_ROLE_ID, toRoleId: DEFAULT_ROLE_ID }];
+  };
+
+  const getReplacedRoles = os.getReplacedRoles.handler(async () =>
+    loadReplacedRoles(),
+  );
+
   const filterUsersByAccessRule = os.filterUsersByAccessRule.handler(
     async ({ input }) => {
       const { userIds, accessRule } = input;
 
       if (userIds.length === 0) return [];
 
-      // Single efficient query: join user_role with role_access_rule
-      // and filter by both userIds AND the specific access rule
-      const usersWithAccess = await internalDb
-        .select({ userId: schema.userRole.userId })
+      // One query for the users' role ids, then the roles' effective rules
+      // (presets and capability-based roles resolve against the registry; the
+      // level implication applies exactly as in the RPC middleware).
+      const memberships = await internalDb
+        .select({
+          userId: schema.userRole.userId,
+          roleId: schema.userRole.roleId,
+        })
         .from(schema.userRole)
-        .innerJoin(
-          schema.roleAccessRule,
-          eq(schema.userRole.roleId, schema.roleAccessRule.roleId),
-        )
-        .where(
-          and(
-            inArray(schema.userRole.userId, userIds),
-            eq(schema.roleAccessRule.accessRuleId, accessRule),
-          ),
-        )
-        .groupBy(schema.userRole.userId);
-
-      return usersWithAccess.map((row) => row.userId);
+        .where(inArray(schema.userRole.userId, userIds));
+      const rulesByRole = await loadEffectiveRoleRules({
+        runner: internalDb,
+        roleIds: [...new Set(memberships.map((m) => m.roleId))],
+        registry: getCapabilities(),
+      });
+      const allowed = new Set<string>();
+      for (const membership of memberships) {
+        const granted = rulesByRole.get(membership.roleId) ?? [];
+        if (isRuleGranted({ granted, rule: accessRule })) {
+          allowed.add(membership.userId);
+        }
+      }
+      return [...allowed];
     },
   );
 
@@ -1475,15 +1620,32 @@ export const createAuthRouter = (
       // Handle role sync if syncRoles is provided
       // Uses managedRoleIds to determine which roles are controlled by directory
       if (syncRoles) {
-        const syncRoleSet = new Set(syncRoles);
+        // A directory mapping that still names a role the conversion replaced
+        // (the old "users" role) means its replacement.
+        // Only a mapping that names the old role needs the lookup (this runs on
+        // every external login).
+        const namesLegacyRole = [
+          ...syncRoles,
+          ...(managedRoleIds ?? []),
+        ].includes(LEGACY_USERS_ROLE_ID);
+        const replacedRoles = namesLegacyRole ? await loadReplacedRoles() : [];
+        const replaced = new Map(
+          replacedRoles.map((r) => [r.fromRoleId, r.toRoleId]),
+        );
+        const remap = (ids: readonly string[]) => [
+          ...new Set(ids.map((id) => replaced.get(id) ?? id)),
+        ];
+        const syncRoleList = remap(syncRoles);
+        const managedList = managedRoleIds ? remap(managedRoleIds) : undefined;
+        const syncRoleSet = new Set(syncRoleList);
 
         // Validate which sync roles actually exist in the database
         const validSyncRoles =
-          syncRoles.length > 0
+          syncRoleList.length > 0
             ? await internalDb
                 .select({ id: schema.role.id })
                 .from(schema.role)
-                .where(inArray(schema.role.id, syncRoles))
+                .where(inArray(schema.role.id, syncRoleList))
             : [];
         const validSyncRoleIds = new Set(validSyncRoles.map((r) => r.id));
 
@@ -1502,9 +1664,9 @@ export const createAuthRouter = (
         // Remove roles that are managed but user no longer has in directory:
         // currently has + is managed + NOT in sync roles.
         const rolesToRemove =
-          managedRoleIds && managedRoleIds.length > 0
+          managedList && managedList.length > 0
             ? [...currentRoleIds].filter(
-                (id) => managedRoleIds.includes(id) && !syncRoleSet.has(id),
+                (id) => managedList.includes(id) && !syncRoleSet.has(id),
               )
             : [];
 
@@ -1685,12 +1847,12 @@ export const createAuthRouter = (
           updatedAt: now,
         });
 
-        // Assign "users" role to new user (via the store; a just-created user
-        // cannot be cached yet, so no invalidation).
+        // Assign the default role (Viewer) to the new user (via the store; a
+        // just-created user cannot be cached yet, so no invalidation).
         await roleMembershipStore.grantInitialRoles({
           runner: tx,
           userId,
-          roleIds: [USERS_ROLE_ID],
+          roleIds: [DEFAULT_ROLE_ID],
         });
       });
 
@@ -1722,6 +1884,7 @@ export const createAuthRouter = (
     const principal = await resolveApplicationPrincipal(
       applicationId,
       internalDb,
+      getCapabilities,
     );
     assertCallerHoldsRules({
       caller,
@@ -1967,6 +2130,7 @@ export const createAuthRouter = (
         user: row,
         db: internalDb,
         authCache,
+        getCapabilities,
       });
       return {
         id: enriched.id,
@@ -1984,6 +2148,7 @@ export const createAuthRouter = (
       const enriched = await resolveApplicationPrincipal(
         input.applicationId,
         internalDb,
+        getCapabilities,
       );
       return enriched ?? null;
     },
@@ -2020,7 +2185,10 @@ export const createAuthRouter = (
       // Otherwise resolve every application's rules in a fixed number of queries
       // (not one query per app) — needed for the non-admin subset check and/or
       // to return `accessRules` when requested.
-      const rulesByApp = await resolveAllApplicationAccessRules(internalDb);
+      const rulesByApp = await resolveAllApplicationAccessRules(
+        internalDb,
+        getCapabilities,
+      );
 
       const bindable: {
         id: string;
@@ -3346,9 +3514,14 @@ export const createAuthRouter = (
     searchUsers,
     deleteUser,
     getRoles,
+    getCapabilities: getCapabilitiesHandler,
+    previewRoleChange,
     getAccessRules,
+    getReplacedRoles,
     createRole,
+    createCustomRole,
     updateRole,
+    updateCustomRole,
     deleteRole,
     updateUserRoles,
     getStrategies,

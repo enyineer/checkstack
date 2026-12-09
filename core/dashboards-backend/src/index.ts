@@ -9,7 +9,8 @@ import {
 import { entityExtensionPoint } from "@checkstack/automation-backend";
 import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend";
 import { registerSearchProvider } from "@checkstack/command-backend";
-import { qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
+import { AuthApi } from "@checkstack/auth-common";
+import { extractErrorMessage, qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
 import { createCachedScope } from "@checkstack/cache-utils";
 import { filterCatalogIdsForCaller } from "@checkstack/catalog-common";
 import {
@@ -265,10 +266,31 @@ export default createBackendPlugin({
 
         logger.debug("✅ Dashboards backend initialized.");
       },
-      afterPluginsReady: async ({ database, logger }) => {
+      afterPluginsReady: async ({ database, logger, rpcClient }) => {
         const service = new DashboardService(
           database as SafeDatabase<typeof schema>,
         );
+        // The 1.0 role conversion replaced the uncustomized "users" role by
+        // Viewer: dashboards that listed it follow. Idempotent on every boot; a
+        // failed read is retried on the next boot, never fatal.
+        try {
+          const replaced = await rpcClient.forPlugin(AuthApi).getReplacedRoles();
+          for (const { fromRoleId, toRoleId } of replaced) {
+            const rewritten = await service.replaceVisibleRole({
+              fromRoleId,
+              toRoleId,
+            });
+            if (rewritten > 0) {
+              logger.info(
+                `[dashboards] Pointed ${rewritten} dashboard(s) from role "${fromRoleId}" to "${toRoleId}".`,
+              );
+            }
+          }
+        } catch (error) {
+          logger.warn(
+            `[dashboards] Could not read replaced roles: ${extractErrorMessage(error)}`,
+          );
+        }
         // A deleted system takes its dashboards with it. `work-queue` delivery
         // runs the cleanup exactly once per cluster, not once per pod.
         onEntityChanged({

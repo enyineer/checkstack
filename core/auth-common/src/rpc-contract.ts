@@ -13,6 +13,14 @@ import {
 } from "./mcp-oauth-settings";
 import { pluginMetadata } from "./plugin-metadata";
 import {
+  CapabilityCatalogSchema,
+  CustomRoleFieldsSchema,
+  PreviewRoleChangeInputSchema,
+  PreviewRoleChangeOutputSchema,
+  RoleDtoSchema,
+} from "./role-schemas";
+import { RoleBasePresetSchema } from "./role-model";
+import {
   accountSessionListSchema,
   revokeSessionInputSchema,
   revokeSessionOutputSchema,
@@ -34,15 +42,6 @@ const UserDtoSchema = z.object({
   email: z.string(),
   name: z.string(),
   roles: z.array(z.string()),
-});
-
-const RoleDtoSchema = z.object({
-  id: ResourceIdSchema,
-  name: z.string(),
-  description: z.string().optional().nullable(),
-  accessRules: z.array(z.string()),
-  isSystem: z.boolean().optional(),
-  isAssignable: z.boolean().optional(),
 });
 
 const AccessRuleDtoSchema = z.object({
@@ -640,12 +639,36 @@ export const authContract = {
     ai: {
       effect: "read",
       description:
-        "List all roles with their descriptions and the access rules each grants. Use this to find role ids for {{tool:auth.updateUserRoles}} or {{tool:auth.updateRole}}.",
+        "List all roles with their kind (preset, custom or anonymous), base preset, capabilities (added, removed and effective) and the access rules each grants. Presets (Viewer, Responder, Editor, Admin) are built in and read-only. Use this to find role ids for {{tool:auth.updateUserRoles}} or {{tool:auth.updateCustomRole}}.",
     },
     operationType: "query",
     userType: "user",
     access: [authAccess.roles.read],
   }).output(z.array(RoleDtoSchema)),
+
+  getCapabilities: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List every capability on this instance, grouped by feature, with its level (view, operate, edit, admin), what it requires, whether guests may hold it, and the access rules it grants. Also returns the presets (Viewer, Responder, Editor, Admin) with their computed capability ids and the guest presets (for example Status overview). Use the ids to design a role with {{tool:auth.previewRoleChange}} and the role proposal tool.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [authAccess.roles.read],
+  }).output(CapabilityCatalogSchema),
+
+  previewRoleChange: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Dry run of creating or changing a role. Pass roleId (from {{tool:auth.getRoles}}) to change a role, or omit it for a new custom role, plus the draft: basePreset, addedCapabilities, removedCapabilities, extraRules. Returns every validation issue at once (each with a path and a fix), the capabilities and rules gained and lost, how many users and applications are affected, and warnings (admin-level capabilities, guest role). Nothing is saved.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [authAccess.roles.read],
+  })
+    .input(PreviewRoleChangeInputSchema)
+    .output(PreviewRoleChangeOutputSchema),
 
   getAccessRules: proc({
     ai: {
@@ -662,11 +685,15 @@ export const authContract = {
     ai: {
       effect: "mutate",
       description:
-        "Create a role with a name, optional description and a list of access rule ids from {{tool:auth.getAccessRules}}. Callers cannot grant rules they do not hold themselves.",
+        "Deprecated: creates a role from a flat list of access rule ids; the platform re-expresses them as capabilities plus extra rules. Prefer {{tool:auth.createCustomRole}}.",
     },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.roles.manage],
+    deprecated: {
+      since: "1.0.0",
+      use: "{{tool:auth.createCustomRole}}",
+    },
   })
     .input(
       z.object({
@@ -684,11 +711,15 @@ export const authContract = {
     ai: {
       effect: "mutate",
       description:
-        "Change a role's name, description or access rules. The accessRules list replaces the existing set, so read the role first with {{tool:auth.getRoles}}. Callers cannot grant rules they do not hold themselves.",
+        "Deprecated: replaces a role's access rules with a flat list; the platform re-expresses them as capabilities plus extra rules and resets the base preset. Prefer {{tool:auth.updateCustomRole}}.",
     },
     operationType: "mutation",
     userType: "user",
     access: [authAccess.roles.manage],
+    deprecated: {
+      since: "1.0.0",
+      use: "{{tool:auth.updateCustomRole}}",
+    },
   })
     .route({ method: "PATCH" })
     .input(
@@ -700,6 +731,48 @@ export const authContract = {
           .array(z.string().min(1).max(300))
           .max(2000)
           .describe("Complete set of access rule ids; replaces the current set."),
+      }),
+    )
+    .output(z.void()),
+
+  createCustomRole: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a custom role from a base preset (none, viewer, responder, editor) plus added and removed capabilities from {{tool:auth.getCapabilities}}. Callers can only grant capabilities they hold themselves. Check the draft first with {{tool:auth.previewRoleChange}}.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [authAccess.roles.manage],
+  })
+    .input(
+      CustomRoleFieldsSchema.extend({
+        name: z.string().min(1).max(100).describe("Role name."),
+        description: z.string().max(500).optional().describe("What the role is for."),
+      }),
+    )
+    .output(z.object({ id: ResourceIdSchema })),
+
+  updateCustomRole: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change a custom role (or the Anonymous role): name, description, base preset, added and removed capabilities, extra rules. Fields you leave out keep their value; lists you send replace the current list. Presets (Viewer, Responder, Editor, Admin) are read-only. Read the role with {{tool:auth.getRoles}} and check the change with {{tool:auth.previewRoleChange}} first. Callers can only grant capabilities they hold themselves.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [authAccess.roles.manage],
+  })
+    .route({ method: "PATCH" })
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Id of the role, from auth.getRoles."),
+        name: z.string().min(1).max(100).optional().describe("New role name."),
+        description: z.string().max(500).optional().describe("New description."),
+        basePreset: RoleBasePresetSchema.optional(),
+        addedCapabilities: CustomRoleFieldsSchema.shape.addedCapabilities.unwrap().optional(),
+        removedCapabilities: CustomRoleFieldsSchema.shape.removedCapabilities.unwrap().optional(),
+        extraRules: CustomRoleFieldsSchema.shape.extraRules.unwrap().optional(),
       }),
     )
     .output(z.void()),
@@ -965,6 +1038,20 @@ export const authContract = {
       }),
     )
     .output(z.array(z.string())),
+
+  /**
+   * Roles the 1.0 conversion replaced by another role (the uncustomized "users"
+   * role became Viewer). Plugins that store role ids in their own tables (a
+   * dashboard's visible roles) rewrite them with this; empty once nothing was
+   * replaced.
+   */
+  getReplacedRoles: proc({
+    operationType: "query",
+    userType: "service",
+    access: [],
+  }).output(
+    z.array(z.object({ fromRoleId: ResourceIdSchema, toRoleId: ResourceIdSchema })),
+  ),
 
   // ==========================================================================
   // APPLICATION MANAGEMENT (userType: "user" with access)
