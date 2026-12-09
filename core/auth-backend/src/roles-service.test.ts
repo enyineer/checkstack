@@ -59,6 +59,13 @@ describe("buildCapabilityCatalog", () => {
     expect(catalog.presets.map((preset) => preset.id)).toContain("viewer");
     expect(catalog.guestPresets.length).toBeGreaterThan(0);
   });
+
+  it("titles a group with the plugin's display title, never a title-cased plugin id", () => {
+    const catalog = buildCapabilityCatalog({
+      registry: registry.map((c) => ({ ...c, pluginTitle: "Blog posts" })),
+    });
+    expect(catalog.groups[0].title).toBe("Blog posts");
+  });
 });
 
 describe("describeRole", () => {

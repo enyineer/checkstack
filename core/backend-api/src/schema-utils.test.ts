@@ -53,6 +53,22 @@ describe("toJsonSchema x-* metadata", () => {
     expect(json.properties.host?.["x-destination"]).toBe(true);
     expect("x-destination" in (json.properties.label ?? {})).toBe(false);
   });
+
+  test("propagates x-help so the form and AI agents read the same help", () => {
+    const help = {
+      summary: "Where the message goes.",
+      example: "#ops",
+    };
+    const schema = z.object({
+      channel: configString({ "x-help": help }),
+      other: configString({}),
+    });
+    const json = toJsonSchema(schema) as {
+      properties: Record<string, Record<string, unknown>>;
+    };
+    expect(json.properties.channel?.["x-help"]).toEqual(help);
+    expect("x-help" in (json.properties.other ?? {})).toBe(false);
+  });
 });
 
 describe("toJsonSchema unrepresentable types", () => {

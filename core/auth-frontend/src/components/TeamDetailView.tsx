@@ -70,25 +70,28 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
     { resourceType: systemType ?? "", resourceIds: systemIds },
     { enabled: !!systemType && systemIds.length > 0 },
   );
+  const kindByType = useMemo(
+    () => new Map((kinds.data?.kinds ?? []).map((k) => [k.resourceType, k])),
+    [kinds.data],
+  );
   const systems = useMemo(
     () =>
       buildSystemRows({
         grants: split.parents,
         names: names.data?.names ?? {},
+        missing: names.data?.missing ?? [],
+        loaded: names.data !== undefined || systemIds.length === 0,
+        typeLabel: (systemType && kindByType.get(systemType)?.label) || "System",
       }),
-    [split.parents, names.data],
-  );
-  const labelByType = useMemo(
-    () => new Map((kinds.data?.kinds ?? []).map((k) => [k.resourceType, k.label])),
-    [kinds.data],
+    [split.parents, names.data, systemIds.length, systemType, kindByType],
   );
   const coverageItems = useMemo(
     () =>
       buildCoverageItems({
         covers: coverage.data?.covers ?? [],
-        labelFor: (t) => labelByType.get(t),
+        kindOf: (t) => kindByType.get(t),
       }),
-    [coverage.data, labelByType],
+    [coverage.data, kindByType],
   );
 
   const detail = team.data;

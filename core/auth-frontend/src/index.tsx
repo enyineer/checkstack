@@ -195,6 +195,11 @@ export type {
   ResourceOwnership,
 } from "./hooks/useResourcesManagedBy";
 export { ResourceOwnerBadge } from "./components/ResourceOwnerBadge";
+export { ownershipPhrase } from "./lib/ownership-phrase.logic";
+export type {
+  OwnershipPhrase,
+  OwnershipPhraseInput,
+} from "./lib/ownership-phrase.logic";
 export type { ResourceOwnerBadgeProps } from "./components/ResourceOwnerBadge";
 
 // Safe-by-default RLAC picker primitive (see .claude/rules/rlac.md): filter a

@@ -9,6 +9,7 @@ import {
 } from "@checkstack/common";
 import {
   NotificationSchema,
+  NotificationThreadSchema,
   NotificationGroupSchema,
   EnrichedSubscriptionSchema,
   RetentionSettingsSchema,
@@ -34,10 +35,29 @@ const NotificationCollapseKeyInput = z
   .describe(
     "Optional collapse key. Notifications with the same (userId, collapseKey) collapse into one card on the frontend. Convention: '<pluginId>.<entityKind>.<entityId>'.",
   );
+const NotificationFieldsInput = z
+  .array(
+    z.object({
+      name: z.string().min(1).max(100).describe("Field label, e.g. 'Status'."),
+      value: z.string().min(1).max(1000).describe("Field value, e.g. 'Investigating'."),
+      inline: z.boolean().optional().describe("Hint that the field may share a row."),
+    }),
+  )
+  .max(10)
+  .optional()
+  .describe(
+    "Structured facts shown as native fields in external channels (Discord embed fields, Slack fields, Teams facts, email table). In-app notifications ignore them.",
+  );
+const NotificationImageUrlInput = z
+  .string()
+  .url()
+  .max(2000)
+  .optional()
+  .describe("Optional http(s) image or chart URL shown in external channels that support images.");
 const NotificationSubjectsInput = z
   .array(NotificationSubjectSchema)
   .min(1)
-  .max(50)
+  .max(500)
   .describe(
     "Affected entities. Required so every dispatched notification can be cross-referenced with its subscription spec / resource. Renders as chips in-app and as native rich elements per strategy.",
   );
@@ -96,6 +116,20 @@ export const notificationContract = {
     .input(ListNotificationsInputSchema)
     .output(PaginatedResult(NotificationSchema)),
 
+  // Get the current user's inbox as collapsed threads (paginated by thread)
+  getNotificationThreads: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the current user's in-app notification inbox as collapsed threads (related updates such as one incident's timeline grouped together), newest thread first, with the update count and unread count of each thread. Prefer this over {{tool:notification.getNotifications}} to see what needs attention.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+  })
+    .input(ListNotificationsInputSchema)
+    .output(PaginatedResult(NotificationThreadSchema)),
+
   // Get unread count for badge
   getUnreadCount: proc({
     ai: {
@@ -126,6 +160,14 @@ export const notificationContract = {
           .uuid()
           .optional()
           .describe("Notification to mark as read. Omit to mark all as read."),
+        threadKey: z
+          .string()
+          .min(1)
+          .max(300)
+          .optional()
+          .describe(
+            "Mark every notification of one inbox thread as read (the `key` from getNotificationThreads). Ignored when `id` is given.",
+          ),
       })
     )
     .output(z.void()),
@@ -145,6 +187,29 @@ export const notificationContract = {
     .input(
       z.object({
         id: z.string().uuid().describe("Id of the notification to delete."),
+      }),
+    )
+    .output(z.void()),
+
+  // Delete a whole inbox thread
+  deleteNotificationThread: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete every notification of one inbox thread of the current user. Find the thread key with {{tool:notification.getNotificationThreads}}.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+  })
+    .route({ method: "DELETE" })
+    .input(
+      z.object({
+        threadKey: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("The `key` of the thread, from getNotificationThreads."),
       }),
     )
     .output(z.void()),
@@ -560,10 +625,10 @@ export const notificationContract = {
         resourceKeys: z
           .array(z.string().min(1).max(200))
           .min(1)
-          .max(100)
+          .max(1000)
           .describe("Keys of the resources the notification is about."),
         excludeUserIds: z.array(ResourceIdSchema)
-          .max(1000)
+          .max(10_000)
           .optional()
           .describe("Users who must not receive the notification."),
         title: z.string().min(1).max(300).describe("Notification title."),
@@ -578,6 +643,8 @@ export const notificationContract = {
         action: NotificationActionInput,
         collapseKey: NotificationCollapseKeyInput,
         subjects: NotificationSubjectsInput,
+        fields: NotificationFieldsInput,
+        imageUrl: NotificationImageUrlInput,
         originEnvironmentId: ResourceIdSchema
           .optional()
           .describe(

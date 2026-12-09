@@ -228,6 +228,8 @@ export type BackendPluginRegistry = {
     getResourceKinds: () => {
       resourceType: string;
       label: string;
+      /** Plural of `label` ("Health checks"). */
+      labelPlural: string;
       pluginId: string;
       createCapable: boolean;
     }[];

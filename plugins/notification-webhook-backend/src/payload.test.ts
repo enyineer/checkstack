@@ -59,4 +59,53 @@ describe("buildWebhookPayload", () => {
     expect(payload.subjects).toEqual([]);
     expect(() => webhookPayloadSchema.parse(payload)).not.toThrow();
   });
+
+  it("carries the additive rich fields without bumping the version", () => {
+    const payload = buildWebhookPayload({
+      notification: {
+        title: "Incident opened",
+        importance: "warning",
+        type: "notification",
+        source: "Incidents",
+        fields: [
+          { name: "Status", value: "Investigating", inline: true },
+          { name: "Duration", value: "12 min" },
+        ],
+        timestamp: "2026-07-08T09:48:00.000Z",
+        imageUrl: "https://app/chart.png",
+      },
+      now: fixedNow,
+    });
+    expect(payload).toEqual({
+      version: 1,
+      timestamp: "2026-07-08T10:00:00.000Z",
+      type: "notification",
+      title: "Incident opened",
+      body: "",
+      importance: "warning",
+      subjects: [],
+      source: "Incidents",
+      fields: [
+        { name: "Status", value: "Investigating", inline: true },
+        { name: "Duration", value: "12 min" },
+      ],
+      occurredAt: "2026-07-08T09:48:00.000Z",
+      imageUrl: "https://app/chart.png",
+    });
+    expect(() => webhookPayloadSchema.parse(payload)).not.toThrow();
+  });
+
+  it("still validates a v1 payload from before the rich fields existed", () => {
+    expect(() =>
+      webhookPayloadSchema.parse({
+        version: 1,
+        timestamp: "2026-07-08T10:00:00.000Z",
+        type: "t",
+        title: "x",
+        body: "",
+        importance: "info",
+        subjects: [],
+      }),
+    ).not.toThrow();
+  });
 });

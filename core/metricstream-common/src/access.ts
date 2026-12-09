@@ -44,6 +44,7 @@ export const metricstreamAccess = {
     {
       // Owning plugin id - rules are matched only as `{pluginId}.{id}`.
       pluginId: pluginMetadata.pluginId,
+      label: "Metric stream",
     },
   ),
 };

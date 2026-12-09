@@ -6,6 +6,7 @@ import {
   isPrivateObject,
   isRuleGranted,
   teamRolesSatisfying,
+  PRESET_ROLES,
   type CapabilityDefinition,
   type InheritanceKind,
   type ObjectAccessAction,
@@ -84,13 +85,74 @@ export function rolesGrantingRule({
     .map((r) => r.name);
 }
 
+/**
+ * What the explanation knows about a rule, so its advice can speak in
+ * capabilities and guest goals instead of rule ids.
+ */
+export interface RuleContext {
+  /** The rule's own title (its description). */
+  title?: string;
+  /** The capability that includes the rule, when one does. */
+  capability?: {
+    id: string;
+    title: string;
+    level?: string;
+    publicSafe: boolean;
+  };
+  /** Titles of the guest goals (presets) that include the capability. */
+  guestPresets?: string[];
+}
+
+/** The quoted human name of a permission, never a rule id. */
+function permissionName({
+  ruleTitle,
+  ruleContext,
+}: {
+  ruleTitle?: string;
+  ruleContext?: RuleContext;
+}): string {
+  const name = ruleContext?.capability?.title ?? ruleContext?.title ?? ruleTitle;
+  return name ? `"${name}"` : "the required permission";
+}
+
+/** "Guest access does not include ..." / "Alice has no role that includes ...". */
+function lacksText({
+  principal,
+  name,
+}: {
+  principal: ExplainedPrincipal;
+  name: string;
+}): string {
+  switch (principal.type) {
+    case "guest": {
+      return `Guest access does not include ${name}.`;
+    }
+    case "role": {
+      return `${principal.label} does not include ${name}.`;
+    }
+    default: {
+      return `${principal.label} has no role that includes ${name}.`;
+    }
+  }
+}
+
+function presetForCapabilityLevel({
+  level,
+}: {
+  level: string | undefined;
+}): string | undefined {
+  return PRESET_ROLES.find((p) => p.level === level)?.title;
+}
+
 function describeGrantingRoles({
   principal,
   ruleId,
+  name,
 }: {
   principal: ExplainedPrincipal;
   ruleId: string;
-}): { label: string; detail: string } {
+  name: string;
+}): { label: string; detail: string; advanced: string } {
   const names = rolesGrantingRule({ principal, ruleId });
   const wildcard = principal.roles.some(
     (r) => names.includes(r.name) && r.rules.includes("*"),
@@ -99,39 +161,66 @@ function describeGrantingRoles({
   return {
     label,
     detail: wildcard
-      ? `${label} grants every rule, including ${ruleId}.`
-      : `${label} grants ${ruleId}.`,
+      ? `${label} grants every permission, so it includes ${name}.`
+      : `${label} includes ${name}.`,
+    advanced: wildcard
+      ? `Granted by the wildcard rule * (covers ${ruleId}).`
+      : `Rule ${ruleId}.`,
   };
 }
 
 const noMissing = undefined;
 
-/** The grant-the-rule option, with the guest wording when it is the guest. */
+/**
+ * The "make the permission available" option, worded for who the principal
+ * is. Guests cannot hold roles: the fix is to enable the capability on Guest
+ * access (when it is guest-safe) or to name the guest goal that includes it.
+ */
 function globalRuleOption({
   principal,
   ruleId,
   ruleTitle,
+  ruleContext,
 }: {
   principal: ExplainedPrincipal;
   ruleId: string;
   ruleTitle?: string;
-}): { label: string; detail: string } {
-  const what = ruleTitle ? `"${ruleTitle}" (${ruleId})` : ruleId;
+  ruleContext?: RuleContext;
+}): { label: string; detail: string; advanced: string } {
+  const name = permissionName({ ruleTitle, ruleContext });
+  const capability = ruleContext?.capability;
+  const advanced = `Rule ${ruleId}${capability ? ` in capability ${capability.id}` : ""}.`;
   if (principal.type === "guest") {
+    if (capability && !capability.publicSafe) {
+      return {
+        label: "Not available to guests",
+        detail: `${name} is not guest-safe, so it cannot be given to guests. Give the person an account and a role that includes it.`,
+        advanced,
+      };
+    }
+    const presets = ruleContext?.guestPresets ?? [];
+    const via =
+      presets.length > 0
+        ? ` The guest ${presets.length === 1 ? "goal" : "goals"} ${presets.map((p) => `"${p}"`).join(", ")} ${presets.length === 1 ? "includes" : "include"} it.`
+        : "";
     return {
-      label: "Grant it to guests",
-      detail: `Add the capability that includes ${what} to the Anonymous role (only guest-safe capabilities can be granted to guests).`,
+      label: "Enable it for guests",
+      detail: `Turn on ${name} under Settings > Guest access${capability ? " (it is guest-safe)" : " (only guest-safe capabilities can be turned on)"}.${via}`,
+      advanced,
     };
   }
   if (principal.type === "role") {
     return {
       label: "Add it to the role",
-      detail: `Add the capability that includes ${what} to ${principal.label}.`,
+      detail: `Add ${name} to ${principal.label}.`,
+      advanced,
     };
   }
+  const preset = presetForCapabilityLevel({ level: capability?.level });
   return {
-    label: "Grant it through a role",
-    detail: `Give ${principal.label} a role that includes ${what} (add the capability to a custom role, or assign a preset that has it).`,
+    label: "Give a role that includes it",
+    detail: `Give ${principal.label} a role that includes ${name}: add it to a custom role they hold${preset ? `, or assign the ${preset} preset, which includes it` : ""}.`,
+    advanced,
   };
 }
 
@@ -158,6 +247,7 @@ export function explainObjectAccess({
   action,
   ruleId,
   ruleTitle,
+  ruleContext,
   teamNames,
 }: {
   principal: ExplainedPrincipal;
@@ -166,11 +256,14 @@ export function explainObjectAccess({
   /** The object's own global rule for this action (`share` maps to manage). */
   ruleId: string;
   ruleTitle?: string;
+  /** The capability and guest goals behind the rule, for advice wording. */
+  ruleContext?: RuleContext;
   /** Names of teams that appear in tuples (for readable sentences). */
   teamNames: ReadonlyMap<string, string>;
 }): ExplainAccessOutput {
   const teamIds = new Set(principal.teams.map((t) => t.id));
   const teamName = (id: string) => teamNames.get(id) ?? id;
+  const name = permissionName({ ruleTitle, ruleContext });
   const rulesHeld = rolesGrantingRule({ principal, ruleId }).length > 0;
   const inherited = object.inherited
     ? {
@@ -256,14 +349,16 @@ export function explainObjectAccess({
       sources.push({
         kind: "public",
         label: "Guest access",
-        detail: `The Anonymous role grants ${ruleId} and ${object.label} is not private.`,
+        detail: `Guest access includes ${name} and ${object.label} is not private.`,
+        advanced: `Rule ${ruleId}.`,
       });
     } else {
-      const granted = describeGrantingRoles({ principal, ruleId });
+      const granted = describeGrantingRoles({ principal, ruleId, name });
       sources.push({
         kind: "role",
         label: granted.label,
-        detail: `${granted.detail} ${object.label} is not private, so the rule applies to it.`,
+        detail: `${granted.detail} ${object.label} is not private, so it applies to it.`,
+        advanced: granted.advanced,
       });
     }
   }
@@ -275,16 +370,17 @@ export function explainObjectAccess({
       kind: "private",
       label: "Private to its teams",
       detail: ownMarker
-        ? `${object.label} is private: only teams with a role on it can reach it, whatever rules a role grants.`
-        : `${object.label} is attached only to private systems, so it is private to their teams: only teams with a role on one of them can reach it, whatever rules a role grants.`,
+        ? `${object.label} is private: only teams with a role on it can reach it, whatever a role includes.`
+        : `${object.label} is attached only to private systems, so it is private to their teams: only teams with a role on one of them can reach it, whatever a role includes.`,
     });
   }
   if (!allowed) {
     if (!rulesHeld && !isPrivate && principal.type !== "team") {
       blockers.push({
         kind: "missing-rule",
-        label: `Missing ${ruleId}`,
-        detail: `No role of ${principal.label} grants ${ruleId}.`,
+        label: `Missing ${name}`,
+        detail: lacksText({ principal, name }),
+        advanced: `Rule ${ruleId}.`,
       });
     }
     if (principal.type === "team") {
@@ -298,7 +394,10 @@ export function explainObjectAccess({
         blockers.push({
           kind: "no-role",
           label: "Not in a team with a role",
-          detail: `${principal.label} is in no team, so no team role can apply.`,
+          detail:
+            principal.type === "guest" || principal.type === "role"
+              ? `${principal.label} ${principal.type === "guest" ? "are" : "is"} never in a team, so no team role can apply.`
+              : `${principal.label} is in no team, so no team role can apply.`,
         });
       }
     } else {
@@ -312,7 +411,7 @@ export function explainObjectAccess({
 
   const summary = allowed
     ? `${principal.label} can ${action} ${object.label}: ${sources[0]?.detail ?? "allowed."}`
-    : `${principal.label} cannot ${action} ${object.label}: ${blockers[0]?.detail ?? "no role grants it."}`;
+    : `${principal.label} cannot ${action} ${object.label}: ${blockers[0]?.detail ?? "no role includes the permission."}`;
 
   if (allowed) {
     return { allowed, summary, sources, blockers, missing: noMissing };
@@ -320,7 +419,7 @@ export function explainObjectAccess({
 
   // Cheapest fix first: a narrow team role on exactly what is needed, then the
   // broad global rule (which cannot help for a private object).
-  const options: Array<{ label: string; detail: string }> = [];
+  const options: Array<{ label: string; detail: string; advanced?: string }> = [];
   const minRole = ROLE_LABEL[minimumRoleFor({ action })];
   const targetText = (() => {
     const parents = object.inherited?.parents ?? [];
@@ -349,7 +448,15 @@ export function explainObjectAccess({
     });
   }
   if (!rulesHeld && !isPrivate && principal.type !== "team") {
-    options.push(globalRuleOption({ principal, ruleId, ruleTitle }));
+    options.push(
+      globalRuleOption({ principal, ruleId, ruleTitle, ruleContext }),
+    );
+  }
+  if (options.length === 0 && principal.type === "guest") {
+    options.push({
+      label: "Make it not private",
+      detail: `Guests can never reach a private object. Remove its private setting so it is open to everyone who holds ${name}, or sign in with an account in a team that has a role on it.`,
+    });
   }
   if (options.length === 0) {
     options.push({
@@ -371,29 +478,35 @@ export function explainRuleHeld({
   principal,
   ruleId,
   ruleTitle,
+  ruleContext,
 }: {
   principal: ExplainedPrincipal;
   ruleId: string;
   ruleTitle?: string;
+  ruleContext?: RuleContext;
 }): ExplainAccessOutput {
+  const name = permissionName({ ruleTitle, ruleContext });
+  const advanced = `Rule ${ruleId}.`;
   if (principal.type === "team") {
     return {
       allowed: false,
-      summary: `${principal.label} cannot use ${ruleId}: teams hold roles on resources, not rules.`,
+      summary: `${principal.label} cannot use ${name}: teams hold roles on resources, not permissions of their own.`,
       sources: [],
       blockers: [
         {
           kind: "other",
-          label: "Teams hold no global rules",
-          detail: `A team's access is its role on resources (and what is attached to them); ${ruleId} is a global rule granted through a role.`,
+          label: "Teams hold no global permissions",
+          detail: `A team's access is its role on resources (and what is attached to them); ${name} is a global permission granted through a role.`,
+          advanced,
         },
       ],
       missing: {
-        cheapestFix: `Give a role that includes ${ruleId} to the people who need it; team roles cannot grant a global rule.`,
+        cheapestFix: `Give the team's members a role that includes ${name}; a team role cannot grant it.`,
         options: [
           {
-            label: "Grant it through a role",
-            detail: `Give a role that includes ${ruleId} to the team's members.`,
+            label: "Give its members a role that includes it",
+            detail: `Give the team's members a role that includes ${name}.`,
+            advanced,
           },
         ],
       },
@@ -401,30 +514,35 @@ export function explainRuleHeld({
   }
   const held = rolesGrantingRule({ principal, ruleId }).length > 0;
   if (held) {
-    const granted = describeGrantingRoles({ principal, ruleId });
+    const granted = describeGrantingRoles({ principal, ruleId, name });
     return {
       allowed: true,
-      summary: `${principal.label} holds ${ruleId}: ${granted.detail}`,
+      summary:
+        principal.type === "guest"
+          ? `Guests can use ${name}: ${granted.detail}`
+          : `${principal.label} can use ${name}: ${granted.detail}`,
       sources: [
         {
           kind: principal.type === "guest" ? "public" : "role",
           label: granted.label,
           detail: granted.detail,
+          advanced: granted.advanced,
         },
       ],
       blockers: [],
     };
   }
-  const option = globalRuleOption({ principal, ruleId, ruleTitle });
+  const option = globalRuleOption({ principal, ruleId, ruleTitle, ruleContext });
   return {
     allowed: false,
-    summary: `${principal.label} cannot use ${ruleId}: no role grants it.`,
+    summary: `${principal.label} cannot use ${name}: ${lacksText({ principal, name })}`,
     sources: [],
     blockers: [
       {
         kind: "missing-rule",
-        label: `Missing ${ruleId}`,
-        detail: `No role of ${principal.label} grants ${ruleId}.`,
+        label: `Missing ${name}`,
+        detail: lacksText({ principal, name }),
+        advanced,
       },
     ],
     missing: { cheapestFix: option.detail, options: [option] },
@@ -435,10 +553,14 @@ export function explainRuleHeld({
 export function explainCapability({
   principal,
   capability,
+  guestPresets = [],
 }: {
   principal: ExplainedPrincipal;
   capability: CapabilityDefinition;
+  /** Titles of the guest goals that include this capability. */
+  guestPresets?: readonly string[];
 }): ExplainAccessOutput {
+  const ruleIdsAdvanced = `Capability ${capability.id}: ${capability.ruleIds.join(", ")}.`;
   if (principal.type === "team") {
     return {
       allowed: false,
@@ -450,14 +572,16 @@ export function explainCapability({
           label: "Teams hold no capabilities",
           detail:
             "Capabilities are granted through roles. A team's access is its role on resources (and what is attached to them).",
+          advanced: ruleIdsAdvanced,
         },
       ],
       missing: {
         cheapestFix: `Give the team's members a role that includes "${capability.title}".`,
         options: [
           {
-            label: "Grant it through a role",
+            label: "Give its members a role that includes it",
             detail: `Give the team's members a role that includes "${capability.title}".`,
+            advanced: ruleIdsAdvanced,
           },
         ],
       },
@@ -471,7 +595,8 @@ export function explainCapability({
     blockers.push({
       kind: "other",
       label: "Not guest-safe",
-      detail: `"${capability.title}" is not guest-safe, so the Anonymous role cannot hold it.`,
+      detail: `"${capability.title}" is not guest-safe, so guests cannot be given it.`,
+      advanced: ruleIdsAdvanced,
     });
   }
   if (missingRules.length === 0 && blockers.length === 0) {
@@ -482,49 +607,44 @@ export function explainCapability({
     const label = `Role ${[...names].join(", ")}`;
     return {
       allowed: true,
-      summary: `${principal.label} holds "${capability.title}": ${label} grants all of its rules.`,
+      summary:
+        principal.type === "guest"
+          ? `Guests hold "${capability.title}": guest access includes everything it needs.`
+          : `${principal.label} holds "${capability.title}": ${label} includes everything it needs.`,
       sources: [
         {
           kind: principal.type === "guest" ? "public" : "role",
           label,
-          detail: `${label} grants ${capability.ruleIds.join(", ")}.`,
+          detail: `${label} includes "${capability.title}".`,
+          advanced: ruleIdsAdvanced,
         },
       ],
       blockers: [],
     };
   }
   if (missingRules.length > 0) {
+    const name = `"${capability.title}"`;
     blockers.push({
       kind: "missing-rule",
-      label: `Missing ${missingRules.join(", ")}`,
-      detail: `No role of ${principal.label} grants ${missingRules.join(", ")}, which "${capability.title}" includes.`,
+      label: `Missing ${name}`,
+      detail: lacksText({ principal, name }),
+      advanced: `Missing rules: ${missingRules.join(", ")}.`,
     });
   }
-  const options =
-    principal.type === "guest" && !capability.publicSafe
-      ? [
-          {
-            label: "Not available to guests",
-            detail: `"${capability.title}" cannot be granted to guests. Give the person an account and a role that includes it instead.`,
-          },
-        ]
-      : principal.type === "role"
-        ? [
-            {
-              label: "Add it to the role",
-              detail: `Add "${capability.title}" (${capability.id}) to ${principal.label}.`,
-            },
-          ]
-        : [
-            {
-              label: "Add it to a custom role",
-              detail: `Add "${capability.title}" (${capability.id}) to a custom role ${principal.label} holds.`,
-            },
-            {
-              label: "Assign a preset that includes it",
-              detail: `Assign the preset role that covers ${capability.level}-level capabilities (Viewer view, Responder operate, Editor edit, Admin admin).`,
-            },
-          ];
+  const option = globalRuleOption({
+    principal,
+    ruleId: capability.ruleIds[0] ?? capability.id,
+    ruleContext: {
+      capability: {
+        id: capability.id,
+        title: capability.title,
+        level: capability.level,
+        publicSafe: capability.publicSafe === true,
+      },
+      guestPresets: [...guestPresets],
+    },
+  });
+  const options = [{ ...option, advanced: ruleIdsAdvanced }];
   return {
     allowed: false,
     summary: `${principal.label} cannot hold "${capability.title}": ${blockers[0]!.detail}`,
@@ -625,6 +745,8 @@ export interface ExplainLoaders {
   }): Promise<boolean>;
   /** Display title of a rule (its description), when known. */
   ruleTitle(args: { ruleId: string }): string | undefined;
+  /** The capability and guest goals behind a rule, for advice wording. */
+  ruleContext?(args: { ruleId: string }): RuleContext | undefined;
 }
 
 /** The facts of a procedure the explanation needs (derived from its contract metadata). */
@@ -718,6 +840,7 @@ export async function explainProcedure({
       principal,
       ruleId,
       ruleTitle: loaders.ruleTitle({ ruleId }),
+      ruleContext: loaders.ruleContext?.({ ruleId }),
     }),
   );
   const gateRuleTitle = loaders.ruleTitle({ ruleId: gateRuleId });
@@ -743,6 +866,7 @@ export async function explainProcedure({
       action,
       ruleId,
       ruleTitle: loaders.ruleTitle({ ruleId }),
+      ruleContext: loaders.ruleContext?.({ ruleId }),
       teamNames,
     });
   };
@@ -798,6 +922,7 @@ export async function explainProcedure({
         principal,
         ruleId: gateRuleId,
         ruleTitle: gateRuleTitle,
+        ruleContext: loaders.ruleContext?.({ ruleId: gateRuleId }),
       });
       if (rule.allowed) {
         main = rule;
@@ -853,6 +978,7 @@ export async function explainProcedure({
         principal,
         ruleId: gateRuleId,
         ruleTitle: gateRuleTitle,
+        ruleContext: loaders.ruleContext?.({ ruleId: gateRuleId }),
       });
       if (rule.allowed) {
         main = rule;
@@ -884,6 +1010,7 @@ export async function explainProcedure({
         principal,
         ruleId: gateRuleId,
         ruleTitle: gateRuleTitle,
+        ruleContext: loaders.ruleContext?.({ ruleId: gateRuleId }),
       });
     }
   }

@@ -29,7 +29,7 @@ export const automationAccess = {
           "Create, edit, enable, disable, delete and test the scripts of automations",
       },
     },
-    { pluginId: pluginMetadata.pluginId },
+    { pluginId: pluginMetadata.pluginId, label: "Automation" },
   ),
 };
 

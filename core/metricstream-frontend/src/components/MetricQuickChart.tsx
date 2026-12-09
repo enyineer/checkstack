@@ -13,7 +13,7 @@ import {
   SelectItem,
   EmptyState,
   Skeleton,
-  formatNumber,
+  formatMetricUnitValue,
   usePerformance,
   useToast,
   type DateRange,
@@ -143,6 +143,7 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
   );
 
   const hasData = hasMetricSamples(avgSeries.points);
+  const metricUnit = names?.names.find((m) => m.name === metricName)?.unit;
 
   return (
     <ChartCard
@@ -185,7 +186,9 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
               primary={avgSeries}
               secondary={maxSeries}
               ariaLabel={`${metricName} average and max over time`}
-              formatY={(v) => formatNumber(v)}
+              formatY={(value) =>
+                formatMetricUnitValue({ value, unit: metricUnit ?? undefined })
+              }
               // Same 192px footprint as the `chart` Skeleton / EmptyState, so
               // swapping between the three states never shifts the layout.
               height={192}

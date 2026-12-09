@@ -156,6 +156,7 @@ const realAuth: AuthService = {
   async authorizeCreate() {
     return { ownerTeamId: null, isPrivate: false };
   },
+  async deleteObjectRelations() {},
   async setOwner() {},
 };
 

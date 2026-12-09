@@ -10,6 +10,7 @@ import {
   cn,
   focusRing,
   formatNumber,
+  formatMetricUnitValue,
   usePerformance,
   type TimeSeries,
 } from "@checkstack/ui";
@@ -87,7 +88,7 @@ function StreamMetricChart({
             primary={series.avg}
             secondary={series.max}
             ariaLabel={`${metricName} on ${streamName}, average and max over time`}
-            formatY={(value) => formatNumber(value)}
+            formatY={(value) => formatMetricUnitValue({ value })}
             height={192}
           />
           <ExemplarLane

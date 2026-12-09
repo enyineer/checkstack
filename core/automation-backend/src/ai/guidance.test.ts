@@ -35,8 +35,16 @@ describe("automation guidance", () => {
     const sections = guidance.buildGuidanceSections({
       principalTools: [{ name: "automation_propose" }],
     });
-    expect(sections.map((s) => s.title)).toEqual(["Building automations"]);
+    expect(sections.map((s) => s.title)).toEqual([
+      "Building automations",
+      "Automation field reference",
+    ]);
     const body = sections[0]?.body ?? "";
+    const reference = sections[1]?.body ?? "";
+    // The same help text the editor's "i" buttons show.
+    expect(reference).toContain("trigger.filter");
+    expect(reference).toContain("automation_propose");
+    expect(reference).not.toContain("{{tool:");
     expect(body).toContain("automation_listCapabilities");
     expect(body).toContain("automation_getCapabilitySchema");
     expect(body).toContain("automation_listServiceAccounts");

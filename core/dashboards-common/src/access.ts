@@ -21,7 +21,7 @@ export const dashboardsAccess = {
         description: "Create, edit, and delete system dashboards",
       },
     },
-    { pluginId: pluginMetadata.pluginId },
+    { pluginId: pluginMetadata.pluginId, label: "Dashboard" },
   ),
   /**
    * The organization-wide home dashboard (everyone's start page unless they pick

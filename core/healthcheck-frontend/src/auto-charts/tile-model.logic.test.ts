@@ -325,10 +325,17 @@ describe("orderTiles", () => {
 });
 
 describe("formatMetricValue", () => {
-  test("whole numbers plain, fractions one decimal", () => {
+  test("whole numbers plain, fractions proportionate to magnitude", () => {
     expect(formatMetricValue({ value: 150, unit: "ms" })).toBe("150ms");
-    expect(formatMetricValue({ value: 0.9666, unit: "%" })).toBe("1.0%");
+    expect(formatMetricValue({ value: 0.9666, unit: "%" })).toBe("0.97%");
     expect(formatMetricValue({ value: 12.34 })).toBe("12.3");
+  });
+
+  test("scales time and byte units into a readable magnitude", () => {
+    expect(formatMetricValue({ value: 125_000, unit: "ms" })).toBe("2.1min");
+    expect(formatMetricValue({ value: 1500, unit: "ms" })).toBe("1.5s");
+    expect(formatMetricValue({ value: 3_221_225_472, unit: "bytes" })).toBe("3 GB");
+    expect(formatMetricValue({ value: 5, unit: "days" })).toBe("5 days");
   });
 });
 

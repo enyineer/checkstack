@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpLabel } from "../editor/HelpLabel";
 import { findTemplatePlaceholders } from "../editor/template-placeholders";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { History as HistoryIcon, Play, Save } from "lucide-react";
@@ -627,7 +628,7 @@ const AutomationEditContent: React.FC = () => {
               </CardHeader>
               <CardContent className="space-y-3 p-4">
                 <div className="space-y-1">
-                  <Label htmlFor="name">Name</Label>
+                  <HelpLabel helpId="automation.name" htmlFor="name" className="text-sm">Name</HelpLabel>
                   <Input
                     id="name"
                     // Land focus in the first field when opening a fresh editor so
@@ -661,7 +662,7 @@ const AutomationEditContent: React.FC = () => {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="group">Group</Label>
+                  <HelpLabel helpId="automation.group" htmlFor="group" className="text-sm">Group</HelpLabel>
                   <AutomationGroupCombobox
                     id="group"
                     value={group}
@@ -700,7 +701,7 @@ const AutomationEditContent: React.FC = () => {
                   />
                 )}
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="enabled">Enabled</Label>
+                  <HelpLabel helpId="automation.enabled" htmlFor="enabled" className="text-sm">Enabled</HelpLabel>
                   <Toggle
                     checked={statusEnabled}
                     onCheckedChange={(next) => {
@@ -712,7 +713,7 @@ const AutomationEditContent: React.FC = () => {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="mode">Concurrency mode</Label>
+                  <HelpLabel helpId="automation.mode" htmlFor="mode" className="text-sm">Concurrency mode</HelpLabel>
                   <Select
                     value={definition.mode}
                     onValueChange={(value) => {
@@ -728,15 +729,44 @@ const AutomationEditContent: React.FC = () => {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="single">single</SelectItem>
-                      <SelectItem value="parallel">parallel</SelectItem>
-                      <SelectItem value="queued">queued</SelectItem>
-                      <SelectItem value="restart">restart</SelectItem>
+                      <SelectItem value="single">single (skip new runs)</SelectItem>
+                      <SelectItem value="parallel">parallel (run together)</SelectItem>
+                      <SelectItem value="queued">queued (wait in line)</SelectItem>
+                      <SelectItem value="restart">restart (cancel the old run)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="max_runs">Max concurrent runs</Label>
+                  <HelpLabel
+                    helpId="automation.concurrencyScope"
+                    htmlFor="concurrency_scope"
+                    className="text-sm"
+                  >
+                    Concurrency scope
+                  </HelpLabel>
+                  <Select
+                    value={definition.concurrency_scope}
+                    onValueChange={(value) => {
+                      setDefinition({
+                        ...definition,
+                        concurrency_scope:
+                          value === "context_key" ? "context_key" : "automation",
+                      });
+                      markDirty();
+                    }}
+                    disabled={!canManage}
+                  >
+                    <SelectTrigger id="concurrency_scope">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="automation">whole automation</SelectItem>
+                      <SelectItem value="context_key">per system / incident</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <HelpLabel helpId="automation.maxRuns" htmlFor="max_runs" className="text-sm">Max concurrent runs</HelpLabel>
                   <Input
                     id="max_runs"
                     type="number"

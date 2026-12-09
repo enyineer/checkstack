@@ -367,3 +367,22 @@ export default createBackendPlugin({
     });
   },
 });
+
+// Shared channel-neutral rich model + per-format escaping for delivery
+// strategies (Discord embeds, Slack Block Kit, Teams cards, Telegram HTML, ...).
+export {
+  toRichNotification,
+  buildPlainTextMessage,
+  safeHttpUrl,
+  stripUnsafeMarkdownLinks,
+  truncateText,
+  escapeHtml,
+  escapeSlackText,
+  escapeDiscordText,
+  escapeTelegramMarkdownV2,
+  omittedSubjectCount,
+  DISCORD_NO_MENTIONS,
+  RICH_MAX_FIELDS,
+  RICH_MAX_SUBJECTS,
+  type RichNotification,
+} from "./rich-message";

@@ -186,6 +186,36 @@ export interface ProcedureMetadata {
   };
 
   /**
+   * Declares that a successful call PERMANENTLY DELETES objects of a
+   * team-scopable resource type, so the platform drops their team grants
+   * (relation tuples) automatically after the handler succeeds. Without it a
+   * deleted object leaves its grants behind as orphans (a team page then lists
+   * a grant on something that no longer exists). Grants are removed best-effort
+   * after the handler returns; the boot/periodic orphan sweep in auth catches
+   * anything a non-RPC path (a cascade, a GitOps reconcile) leaves behind.
+   *
+   * Name WHERE the deleted ids are:
+   * - `idParam`: input path of the single deleted id (`"id"`), or
+   * - `resultsKey`: output list of per-id outcomes (`{ id, status }`, as the
+   *   `bulkDelete*` procedures return). Ids reported `deleted` or `notFound`
+   *   lose their grants; `error` and `forbidden` ids are left alone.
+   *
+   * `resourceType` is the qualified type the grants are keyed on (the
+   * `*ResourceTypes` constant of the owning plugin's `*-common`).
+   *
+   * @example
+   * ```typescript
+   * deleteIncident: proc({
+   *   operationType: "mutation",
+   *   access: [incidentAccess.incident.manage],
+   *   instanceAccess: { idParam: "id" },
+   *   deletes: { resourceType: incidentResourceTypes.incident, idParam: "id" },
+   * })
+   * ```
+   */
+  deletes?: DeletesDeclaration;
+
+  /**
    * AI exposure of this procedure. Required for `public` / `authenticated` /
    * `user` procedures (CI guard `check:ai-exposure`); `service` and
    * `anonymous` procedures are never exposed and need none.
@@ -201,6 +231,12 @@ export interface ProcedureMetadata {
    */
   deprecated?: ProcedureDeprecation;
 }
+
+/** See {@link ProcedureMetadata.deletes}. */
+export type DeletesDeclaration = {
+  /** Qualified resource type, e.g. `incident.incident`. */
+  resourceType: string;
+} & ({ idParam: string; resultsKey?: undefined } | { resultsKey: string; idParam?: undefined });
 
 export interface ProcedureDeprecation {
   /** Release the deprecation shipped in, e.g. `"1.4.0"`. */

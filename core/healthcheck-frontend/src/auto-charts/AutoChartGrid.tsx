@@ -253,9 +253,11 @@ function CollectorGroup({
 
 /**
  * The 2-up (desktop) / 1-up (mobile) tile grid with single-tile expansion; an
- * expanded tile spans the full row.
+ * expanded tile spans the full row. Purely presentational (tile models in, no
+ * data fetching), which is why Storybook renders it directly for every chart
+ * kind - see `core/healthcheck-frontend/stories`.
  */
-function TileGrid({
+export function TileGrid({
   tiles,
   assertionTiles = [],
   hoverTitlePrefix,

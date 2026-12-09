@@ -26,6 +26,24 @@ type CatalogReadRule =
   | typeof catalogAccess.system.read
   | typeof catalogAccess.group.read;
 
+/** Max `objectIds` auth accepts per `listAccessibleObjectIds` call. */
+export const AUTH_OBJECT_IDS_PER_CALL = 500;
+
+/** Split `ids` into consecutive chunks of at most `size`. */
+export function chunkIds({
+  ids,
+  size,
+}: {
+  ids: readonly string[];
+  size: number;
+}): string[][] {
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += size) {
+    chunks.push(ids.slice(i, i + size));
+  }
+  return chunks;
+}
+
 /** Per notification target: the catalog read rule + the ReBAC object type. */
 function catalogTargetAccess(targetTypeId: string):
   | { readRule: CatalogReadRule; manageRuleId: string; objectType: string }
@@ -83,17 +101,30 @@ export function createCatalogNotificationAccessResolver({
         authClient,
       });
 
+      // auth caps `objectIds` per call (AUTH_OBJECT_IDS_PER_CALL); a catalog
+      // with more systems than that would otherwise be rejected as a whole and
+      // fail closed to "nothing readable", hiding every group past the cap.
+      const chunks = chunkIds({
+        ids: resourceKeys,
+        size: AUTH_OBJECT_IDS_PER_CALL,
+      });
       await Promise.all(
         principals.map(async (principal) => {
-          const ids = await authClient.listAccessibleObjectIds({
-            userId: principal.userId,
-            userType: principal.userType,
-            objectType: access.objectType,
-            objectIds: [...resourceKeys],
-            action: "read",
-            hasGlobalAccess: globalHolders.has(principal.userId),
-          });
-          result.set(principal.userId, new Set(ids));
+          const readable = new Set<string>();
+          const perChunk = await Promise.all(
+            chunks.map((objectIds) =>
+              authClient.listAccessibleObjectIds({
+                userId: principal.userId,
+                userType: principal.userType,
+                objectType: access.objectType,
+                objectIds,
+                action: "read",
+                hasGlobalAccess: globalHolders.has(principal.userId),
+              }),
+            ),
+          );
+          for (const ids of perChunk) for (const id of ids) readable.add(id);
+          result.set(principal.userId, readable);
         }),
       );
       return result;

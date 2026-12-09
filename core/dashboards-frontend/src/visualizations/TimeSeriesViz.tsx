@@ -75,8 +75,13 @@ const Legend: React.FC<LegendProps> = ({
     });
   return (
     <div
+      // The legend scrolls when there are many series: it must be reachable
+      // by keyboard (axe: scrollable-region-focusable).
+      tabIndex={0}
+      role="group"
+      aria-label="Series legend"
       className={cn(
-        "min-h-0 overflow-auto text-xs",
+        "min-h-0 overflow-auto text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         vertical ? "shrink-0 border-l border-border pl-2" : "max-h-24 pt-1",
       )}
       style={vertical ? { width: widthPx } : undefined}
@@ -453,7 +458,7 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
                 key={s.id}
                 dataKey={s.id}
                 name={s.name}
-                type="monotone"
+                type="linear"
                 stroke={color}
                 strokeWidth={options.lineWidth}
                 fill={color}
@@ -471,7 +476,7 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
               key={s.id}
               dataKey={s.id}
               name={s.name}
-              type="monotone"
+              type="linear"
               stroke={color}
               strokeWidth={options.lineWidth}
               connectNulls={options.connectNulls}

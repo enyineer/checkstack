@@ -117,3 +117,14 @@ When the assistant calls `automation.propose`, the dry run catches these failure
 - An unwired `artifacts.<id>...` reference (the producer id does not exist or does not produce an artifact), or a reference whose `<artifactType>` segment does not match what the producing action actually produces (e.g. `artifacts.check-existing.found` when the action produces `issue_search`), is flagged by the definition validator. It walks `{{ }}` spans in configs and variables blocks AND the bare expressions in `choose` `when` clauses and conditions. A bare whole-object `artifacts.<id>` reference, built-in roots, and literal prose are left untouched. A condition wrongly wrapped in `{{ }}` is rejected separately as an expression-syntax error.
 
 All of these merge into the dry-run errors and are raised before apply, so an operator reviewing the confirm card sees them up front. Existing valid automations still pass unchanged.
+
+## Field reference
+
+Alongside the building playbook, the automation plugin contributes a second guidance section, "Automation field reference". It is rendered from `AUTOMATION_FIELD_HELP` in `@checkstack/automation-common`, the same registry behind the **i** buttons in the editor, so an agent explains a trigger filter, a condition or a concurrency mode with the words a user sees in the UI. Add a key to that registry when you add an editor field.
+
+```ts
+import { AUTOMATION_FIELD_HELP } from "@checkstack/automation-common";
+
+AUTOMATION_FIELD_HELP["condition.expression"].example;
+// 'trigger.payload.severity == "high" and trigger.payload.open == true'
+```

@@ -129,3 +129,22 @@ export function groupGrantsByType({
       a.objectType.localeCompare(b.objectType),
   );
 }
+
+/**
+ * What the "Teams" section of the user sheet shows. `membership` holds, per team
+ * the caller can see, whether THIS user belongs to it (member or manager); a
+ * team missing from it has not answered yet. Never an empty heading: no team at
+ * all, or none that the user belongs to, is `empty` (rendered "Not in any
+ * team").
+ */
+export function userTeamsState({
+  teamIds,
+  membership,
+}: {
+  teamIds: readonly string[];
+  membership: Readonly<Record<string, boolean | undefined>>;
+}): "loading" | "empty" | "list" {
+  if (teamIds.length === 0) return "empty";
+  if (teamIds.some((id) => membership[id] === undefined)) return "loading";
+  return teamIds.some((id) => membership[id]) ? "list" : "empty";
+}

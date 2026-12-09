@@ -3,11 +3,11 @@ import {
   type NotificationStrategy,
   Versioned,
   configString,
-  markdownToPlainText,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
-  renderSubjectsAsMarkdown,
+  buildPlainTextMessage,
+  toRichNotification,
   createWebhookFetch,
   validateWebhookUrl,
   type WebhookEgressOptions,
@@ -204,19 +204,14 @@ function createBackstageStrategy({
       }
 
       // Build the notification payload. Backstage's notifications plugin only
-      // accepts a single description string and a single link, so subjects
-      // are appended to the description as a bulleted list — names hyperlink
-      // when URLs are present.
-      let description = notification.body
-        ? markdownToPlainText(notification.body)
-        : undefined;
-      const block = renderSubjectsAsMarkdown({
-        subjects: notification.subjects ?? [],
-        bullet: "-",
+      // accepts a single description string and a single link, so the shared
+      // plain-text rendering (body, facts, affected list, severity / source /
+      // time) becomes the description and the safe action link the `link`.
+      const rich = toRichNotification({ notification });
+      const description = buildPlainTextMessage({
+        notification,
+        includeLink: false,
       });
-      if (block) {
-        description = description ? `${description}\n\n${block}` : block;
-      }
 
       const payload = {
         recipients: {
@@ -225,8 +220,8 @@ function createBackstageStrategy({
         },
         payload: {
           title: notification.title,
-          ...(description && { description }),
-          ...(notification.action?.url && { link: notification.action.url }),
+          description,
+          ...(rich.link && { link: rich.link.url }),
           severity: mapImportanceToSeverity(notification.importance),
           ...(notification.type && { topic: notification.type }),
         },

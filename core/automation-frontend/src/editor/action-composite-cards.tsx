@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpLabel } from "./HelpLabel";
 import { Plus, Trash2 } from "lucide-react";
 import {
   Button,
@@ -75,10 +76,10 @@ export const ChooseActionBody: React.FC<{
         return (
           <Card key={branchIndex} className="border-border/60 bg-muted/30">
             <CardContent className="space-y-2 p-3">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs">
-                  When (branch {branchIndex + 1})
-                </Label>
+              <div className="flex items-center justify-between gap-3">
+                <HelpLabel helpId="action.choose" subject="Branch condition">
+                  {`When (branch ${branchIndex + 1})`}
+                </HelpLabel>
                 <Button
                   type="button"
                   variant="ghost"
@@ -161,7 +162,7 @@ export const ParallelActionBody: React.FC<{
   disabled?: boolean;
 }> = ({ value, onChange, path, disabled }) => (
   <div className="space-y-2">
-    <Label className="text-xs">Branches (run concurrently)</Label>
+    <HelpLabel helpId="action.parallel" subject="Parallel branches">Branches (run concurrently)</HelpLabel>
     <ActionListEditor
       value={value.parallel}
       onChange={(parallel) => onChange({ ...value, parallel })}
@@ -179,7 +180,7 @@ export const SequenceActionBody: React.FC<{
   disabled?: boolean;
 }> = ({ value, onChange, path, disabled }) => (
   <div className="space-y-2">
-    <Label className="text-xs">Steps</Label>
+    <HelpLabel helpId="action.sequence" subject="Steps">Steps</HelpLabel>
     <ActionListEditor
       value={value.sequence}
       onChange={(sequence) => onChange({ ...value, sequence })}
@@ -236,7 +237,7 @@ export const RepeatActionBody: React.FC<{
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <Label className="text-xs">Mode</Label>
+        <HelpLabel helpId="action.repeat" subject="Repeat mode">Mode</HelpLabel>
         <Select
           value={kind}
           onValueChange={(next) => changeKind(next as RepeatModeKind)}

@@ -6,6 +6,7 @@
  */
 
 import { format } from "date-fns";
+import { formatMetricUnitValue } from "@checkstack/ui";
 import type {
   CategoryCell,
   DistributionSlice,
@@ -156,7 +157,11 @@ function valueCounts(values: ReadonlyArray<unknown>): Record<string, number> {
   return counts;
 }
 
-/** Format a numeric metric value: whole numbers plain, fractions 1 decimal. */
+/**
+ * Format a numeric metric value for its `x-chart-unit`: time and byte units
+ * scale into a readable magnitude (125000ms -> 2.1min), decimals follow the
+ * magnitude, and large counts compact (12.5K). See `formatMetricUnitValue`.
+ */
 export function formatMetricValue({
   value,
   unit = "",
@@ -164,8 +169,7 @@ export function formatMetricValue({
   value: number;
   unit?: string;
 }): string {
-  const text = Number.isInteger(value) ? String(value) : value.toFixed(1);
-  return `${text}${unit}`;
+  return formatMetricUnitValue({ value, unit });
 }
 
 function numberTile({

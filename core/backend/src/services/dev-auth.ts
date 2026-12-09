@@ -108,5 +108,8 @@ export function createDevAuthService({
     async setOwner() {
       // No team store in dev mode; ownership is a no-op.
     },
+    async deleteObjectRelations() {
+      // No team store in dev mode; nothing to release.
+    },
   };
 }

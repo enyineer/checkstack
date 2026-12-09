@@ -8,6 +8,7 @@ import {
 import {
   canExplainPrincipal,
   explainCapability,
+  type RuleContext,
   explainObjectAccess,
   explainProcedure,
   explainRuleHeld,
@@ -277,7 +278,7 @@ describe("explainRuleHeld and explainCapability", () => {
       ruleId: "anything.at.all",
     });
     expect(out.allowed).toBe(true);
-    expect(out.sources[0]!.detail).toContain("every rule");
+    expect(out.sources[0]!.detail).toContain("every permission");
   });
 
   it("a higher level grants the lower one", () => {
@@ -540,5 +541,162 @@ describe("canExplainPrincipal (delegation)", () => {
         principal: { type: "user", id: "u9" },
       }),
     ).toBe(false);
+  });
+});
+
+
+describe("advice wording per principal kind (no raw rule ids, no impossible advice)", () => {
+  const RULE = "incident.incident.read";
+  const context: RuleContext = {
+    title: "View incidents",
+    capability: {
+      id: "incident.view",
+      title: "View incidents",
+      level: "view",
+      publicSafe: true,
+    },
+    guestPresets: ["Status overview"],
+  };
+  const guest = principal({ type: "guest", label: "Guests", roles: [] });
+  const object = incidentObject();
+
+  const explain = (p: ExplainedPrincipal, ruleContext: RuleContext = context) =>
+    explainObjectAccess({
+      principal: p,
+      object,
+      action: "read",
+      ruleId: RULE,
+      ruleContext,
+      teamNames,
+    });
+
+  const textOf = (out: ReturnType<typeof explain>) =>
+    [
+      out.summary,
+      ...out.blockers.flatMap((b) => [b.label, b.detail]),
+      ...out.sources.flatMap((x) => [x.label, x.detail]),
+      ...(out.missing?.options.flatMap((o) => [o.label, o.detail]) ?? []),
+      out.missing?.cheapestFix ?? "",
+    ].join("\n");
+
+  it("a guest is told to enable the capability on Guest access, naming the guest goal", () => {
+    const out = explain(guest);
+    expect(out.allowed).toBe(false);
+    const text = textOf(out);
+    expect(out.missing?.cheapestFix).toContain("Guest access");
+    expect(out.missing?.cheapestFix).toContain("View incidents");
+    expect(out.missing?.cheapestFix).toContain("Status overview");
+    expect(text).not.toContain("custom role");
+    expect(text).not.toContain("preset role");
+    expect(text).not.toContain("Assign");
+    expect(text).not.toContain("No role of");
+    expect(text).not.toContain(RULE);
+    expect(out.summary).toContain("Guest access does not include");
+  });
+
+  it("keeps rule ids in the Advanced detail only", () => {
+    const out = explain(guest);
+    const advanced = [
+      ...out.blockers.map((b) => b.advanced),
+      ...(out.missing?.options.map((o) => o.advanced) ?? []),
+    ].join("\n");
+    expect(advanced).toContain(RULE);
+  });
+
+  it("a guest capability that is not guest-safe is declared unavailable", () => {
+    const out = explain(guest, {
+      ...context,
+      capability: { ...context.capability!, publicSafe: false },
+    });
+    expect(out.missing?.options[0]!.label).toBe("Not available to guests");
+    expect(out.missing?.cheapestFix).toContain("not guest-safe");
+  });
+
+  it("a guest on a private object is told it can never reach it", () => {
+    const out = explainObjectAccess({
+      principal: guest,
+      object: incidentObject({ tuples: [PRIVATE] }),
+      action: "read",
+      ruleId: RULE,
+      ruleContext: context,
+      teamNames,
+    });
+    expect(out.allowed).toBe(false);
+    expect(out.missing?.cheapestFix).toContain("private");
+    expect(out.missing?.cheapestFix).not.toContain("Give a team");
+  });
+
+  it("a user is told to give a role that includes the capability and which preset has it", () => {
+    const out = explain(principal());
+    const roleOption = out.missing?.options.find(
+      (o) => o.label === "Give a role that includes it",
+    );
+    expect(roleOption?.detail).toContain("Alice");
+    expect(roleOption?.detail).toContain("Viewer preset");
+    expect(textOf(out)).not.toContain(RULE);
+    expect(out.summary).toContain("has no role that includes");
+  });
+
+  it("an application reads like a user, never like a guest", () => {
+    const out = explain(principal({ type: "application", label: "Application ci" }));
+    expect(textOf(out)).toContain("Application ci");
+    expect(textOf(out)).not.toContain("Guest access");
+  });
+
+  it("a role is told to add the capability to itself", () => {
+    const out = explain(principal({ type: "role", label: "Role Auditor" }));
+    const option = out.missing?.options.find((o) => o.label === "Add it to the role");
+    expect(option?.detail).toBe('Add "View incidents" to Role Auditor.');
+    expect(out.summary).toContain("Role Auditor does not include");
+  });
+
+  it("a team is pointed at team roles, not a global permission", () => {
+    const out = explain(principal({ type: "team", label: "Team Web", teams: [{ id: "t-web", name: "Web" }] }));
+    expect(out.missing?.cheapestFix).toContain("Give team Web");
+    expect(textOf(out)).not.toContain(RULE);
+  });
+
+  it("explainRuleHeld on a team says teams hold no permissions, without a rule id", () => {
+    const out = explainRuleHeld({
+      principal: principal({ type: "team", label: "Team Web" }),
+      ruleId: RULE,
+      ruleContext: context,
+    });
+    expect(textOf(out)).not.toContain(RULE);
+    expect(out.missing?.cheapestFix).toContain("View incidents");
+  });
+
+  it("explainCapability advises a guest to enable a guest-safe capability on Guest access", () => {
+    const out = explainCapability({
+      principal: guest,
+      capability: {
+        id: "incident.view",
+        title: "View incidents",
+        level: "view",
+        ruleIds: [RULE],
+        publicSafe: true,
+      } as unknown as CapabilityDefinition,
+      guestPresets: ["Status overview"],
+    });
+    expect(out.allowed).toBe(false);
+    expect(out.missing?.cheapestFix).toContain("Guest access");
+    expect(out.missing?.cheapestFix).toContain("Status overview");
+    expect(textOf(out)).not.toContain(RULE);
+    expect(out.blockers[0]!.advanced).toContain(RULE);
+  });
+
+  it("explainCapability for a user names the preset at the capability's level", () => {
+    const out = explainCapability({
+      principal: principal(),
+      capability: {
+        id: "incident.respond",
+        title: "Respond to incidents",
+        level: "operate",
+        ruleIds: ["incident.incident.operate"],
+        publicSafe: false,
+      } as unknown as CapabilityDefinition,
+    });
+    expect(out.missing?.cheapestFix).toContain("Responder preset");
+    expect(out.missing?.cheapestFix).not.toContain("incident.incident.operate");
   });
 });

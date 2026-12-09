@@ -681,7 +681,10 @@ export type Action = z.infer<typeof ActionSchema>;
  */
 export const AutomationModeSchema = z
   .enum(["single", "parallel", "queued", "restart"])
-  .default("single");
+  .default("single")
+  .describe(
+    "What to do when a trigger fires during a run: single skips the new event, parallel runs both, queued waits for the current run, restart cancels the current run.",
+  );
 
 export type AutomationMode = z.infer<typeof AutomationModeSchema>;
 
@@ -702,7 +705,10 @@ export type AutomationMode = z.infer<typeof AutomationModeSchema>;
  */
 export const ConcurrencyScopeSchema = z
   .enum(["automation", "context_key"])
-  .default("automation");
+  .default("automation")
+  .describe(
+    "Whether the concurrency mode counts the whole automation (automation) or each system or incident separately (context_key).",
+  );
 
 export type ConcurrencyScope = z.infer<typeof ConcurrencyScopeSchema>;
 
@@ -728,7 +734,15 @@ export const AutomationDefinitionSchema = z.object({
   /** Scope the concurrency mode is evaluated over (per-automation vs per-context-key). */
   concurrency_scope: ConcurrencyScopeSchema,
   /** Max parallel runs (only meaningful in parallel/queued modes). */
-  max_runs: z.number().int().min(1).max(1000).default(10),
+  max_runs: z
+    .number()
+    .int()
+    .min(1)
+    .max(1000)
+    .default(10)
+    .describe(
+      "Most runs allowed at once. Only used by the parallel and queued modes.",
+    ),
   /**
    * Explicit live-state resolution list (sensing layer). By default the
    * engine resolves the state of the system named by the trigger's

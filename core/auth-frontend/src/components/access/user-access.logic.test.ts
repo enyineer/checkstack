@@ -3,6 +3,7 @@ import {
   groupGrantsByType,
   summarizeUserAccess,
   teamRoleLabel,
+  userTeamsState,
 } from "./user-access.logic";
 import { TEST_CATALOG, makeRole } from "./catalog.fixture";
 
@@ -81,5 +82,23 @@ describe("team grants", () => {
     });
     expect(groups.map((g) => g.objectType)).toEqual(["catalog.system", "incident.incident"]);
     expect(groups[0]!.grants).toHaveLength(2);
+  });
+});
+
+describe("userTeamsState", () => {
+  it("is empty with no teams, or when the user is in none of them", () => {
+    expect(userTeamsState({ teamIds: [], membership: {} })).toBe("empty");
+    expect(
+      userTeamsState({ teamIds: ["t1", "t2"], membership: { t1: false, t2: false } }),
+    ).toBe("empty");
+  });
+
+  it("waits until every team has answered, then lists when one matches", () => {
+    expect(userTeamsState({ teamIds: ["t1", "t2"], membership: { t1: false } })).toBe(
+      "loading",
+    );
+    expect(
+      userTeamsState({ teamIds: ["t1", "t2"], membership: { t1: false, t2: true } }),
+    ).toBe("list");
   });
 });

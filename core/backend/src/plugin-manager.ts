@@ -89,6 +89,8 @@ export function collectAnonymousUsableRuleIds(
 export interface ResourceKind {
   resourceType: string;
   label: string;
+  /** Plural of `label` ("Health checks"). */
+  labelPlural: string;
   pluginId: string;
   createCapable: boolean;
 }
@@ -132,10 +134,17 @@ export function collectResourceKinds(
         const existing = kinds.get(resourceType);
         if (existing) {
           existing.createCapable = existing.createCapable || createCapable;
+          if (rule.resourceLabel && existing.label === humanizeResource(rule.resource)) {
+            existing.label = rule.resourceLabel;
+            existing.labelPlural = rule.resourceLabelPlural ?? `${rule.resourceLabel}s`;
+          }
         } else {
           kinds.set(resourceType, {
             resourceType,
-            label: humanizeResource(rule.resource),
+            label: rule.resourceLabel ?? humanizeResource(rule.resource),
+            labelPlural:
+              rule.resourceLabelPlural ??
+              `${rule.resourceLabel ?? humanizeResource(rule.resource)}s`,
             pluginId: rule.pluginId,
             createCapable,
           });

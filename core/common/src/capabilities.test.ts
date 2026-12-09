@@ -14,7 +14,7 @@ const rule = ({ pluginId, resource, level }: { pluginId: string; resource: strin
   access(resource, level, "x", { pluginId });
 
 const catalog = defineCapabilities(
-  { pluginId: "catalog" },
+  { pluginId: "catalog", title: "Catalog" },
   {
     viewSystems: {
       title: "View systems",
@@ -27,7 +27,7 @@ const catalog = defineCapabilities(
 );
 
 const incident = defineCapabilities(
-  { pluginId: "incident" },
+  { pluginId: "incident", title: "Incident" },
   {
     view: {
       title: "View incidents",
@@ -77,7 +77,7 @@ describe("defineCapabilities", () => {
 
   test("qualifies a rule by its own plugin, not the capability's plugin", () => {
     const cross = defineCapabilities(
-      { pluginId: "mine" },
+      { pluginId: "mine", title: "Mine" },
       {
         x: {
           title: "X",
@@ -93,7 +93,7 @@ describe("defineCapabilities", () => {
   test("rejects keys with dots", () => {
     expect(() =>
       defineCapabilities(
-        { pluginId: "p" },
+        { pluginId: "p", title: "P" },
         { "a.b": { title: "t", description: "d", level: "view", rules: [] } },
       ),
     ).toThrow(/Invalid capability key/);
@@ -160,9 +160,27 @@ describe("validateCapabilityRegistry", () => {
     expect(validateCapabilityRegistry({ capabilities: registry })).toEqual([]);
   });
 
+  test("defineCapabilities carries the plugin's display title on every capability", () => {
+    const defined = defineCapabilities(
+      { pluginId: "gitops", title: "GitOps" },
+      { a: { title: "A", description: "A", level: "view", rules: [] } },
+    );
+    expect(defined.a.pluginTitle).toBe("GitOps");
+  });
+
+  test("a plugin without a display title is reported with a fix", () => {
+    const untitled = defineCapabilities(
+      { pluginId: "raw" },
+      { a: { title: "A", description: "A", level: "view", rules: [] } },
+    );
+    const issues = validateCapabilityRegistry({ capabilities: [untitled.a] });
+    expect(issues.map((i) => i.code)).toEqual(["missing-plugin-title"]);
+    expect(issues[0]!.fix).toContain("title");
+  });
+
   test("reports unknown requires, missing text, duplicates", () => {
     const broken = defineCapabilities(
-      { pluginId: "x" },
+      { pluginId: "x", title: "X" },
       {
         a: { title: "", description: "", level: "view", rules: [], requires: [catalog.viewSystems.ref] },
         b: { title: "B", description: "B", level: "view", rules: [], requires: [{ capabilityId: "ghost.cap" }] },
@@ -182,7 +200,7 @@ describe("validateCapabilityRegistry", () => {
 
   test("reports a cycle once", () => {
     const cyc = defineCapabilities(
-      { pluginId: "c" },
+      { pluginId: "c", title: "C" },
       {
         a: { title: "A", description: "A", level: "view", rules: [], requires: ["b"] },
         b: { title: "B", description: "B", level: "view", rules: [], requires: ["a"] },
@@ -197,7 +215,7 @@ describe("validateCapabilityRegistry", () => {
   test("reports a rule claimed by two capabilities", () => {
     const shared = rule({ pluginId: "s", resource: "r", level: "read" });
     const two = defineCapabilities(
-      { pluginId: "s" },
+      { pluginId: "s", title: "S" },
       {
         a: { title: "A", description: "A", level: "view", rules: [shared] },
         b: { title: "B", description: "B", level: "view", rules: [shared] },
@@ -208,7 +226,7 @@ describe("validateCapabilityRegistry", () => {
 
   test("reports a publicSafe capability requiring a non-publicSafe one", () => {
     const mixed = defineCapabilities(
-      { pluginId: "m" },
+      { pluginId: "m", title: "M" },
       {
         base: { title: "Base", description: "Base", level: "view", rules: [] },
         pub: { title: "Pub", description: "Pub", level: "view", rules: [], publicSafe: true, requires: ["base"] },
@@ -219,7 +237,7 @@ describe("validateCapabilityRegistry", () => {
 
   test("reports a requirement on a higher level", () => {
     const up = defineCapabilities(
-      { pluginId: "u" },
+      { pluginId: "u", title: "U" },
       {
         hi: { title: "Hi", description: "Hi", level: "edit", rules: [] },
         lo: { title: "Lo", description: "Lo", level: "view", rules: [], requires: ["hi"] },
@@ -230,7 +248,7 @@ describe("validateCapabilityRegistry", () => {
 
   test("returns every issue at once, each with a fix", () => {
     const bad = defineCapabilities(
-      { pluginId: "z" },
+      { pluginId: "z", title: "Z" },
       {
         a: { title: "", description: "d", level: "view", rules: [], requires: [{ capabilityId: "q.q" }] },
       },

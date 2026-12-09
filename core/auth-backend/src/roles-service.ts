@@ -55,7 +55,12 @@ export interface RoleDefinitionDraft {
   extraRules: string[];
 }
 
-function titleOfPlugin({ pluginId }: { pluginId: string }): string {
+/**
+ * Last-resort heading for a plugin that declares no `title` (the registry
+ * validation and `check:capabilities` reject that; this only keeps the catalog
+ * total). Never the normal path: the title comes from the plugin's metadata.
+ */
+function fallbackTitleOfPlugin({ pluginId }: { pluginId: string }): string {
   const words = pluginId.replaceAll("-", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -76,7 +81,9 @@ export function buildCapabilityCatalog({
     .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([pluginId, capabilities]) => ({
       pluginId,
-      title: titleOfPlugin({ pluginId }),
+      title:
+        capabilities.find((capability) => capability.pluginTitle)?.pluginTitle ??
+        fallbackTitleOfPlugin({ pluginId }),
       capabilities: capabilities.map((capability) => ({
         id: capability.id,
         key: capability.key,

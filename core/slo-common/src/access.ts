@@ -32,6 +32,7 @@ export const sloAccess = {
     },
     {
       pluginId: pluginMetadata.pluginId,
+      label: "SLO",
     },
   ),
 };

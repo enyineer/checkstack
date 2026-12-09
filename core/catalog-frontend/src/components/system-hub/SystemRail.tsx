@@ -15,7 +15,7 @@ import {
   type System,
   type SystemSituation,
 } from "@checkstack/catalog-common";
-import { useResourcesManagedBy } from "@checkstack/auth-frontend";
+import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
   StatusRow,
@@ -39,7 +39,7 @@ const Muted: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p className="text-sm text-muted-foreground">{children}</p>
 );
 
-/** Owner team(s) from the ReBAC owner grant, plus contacts (on-call first). */
+/** The team(s) that look after the system (their real role), plus contacts (on-call first). */
 const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
   const client = usePluginClient(CatalogApi);
   const authApi = useApi(authApiRef);
@@ -49,7 +49,10 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
     resourceType: catalogResourceTypes.system,
     resourceIds,
   });
-  const owners = ownership.getOwnership(system.id)?.teamNames ?? [];
+  const current = ownership.getOwnership(system.id);
+  const phrase = ownershipPhrase({
+    ownership: current && { kind: current.summary.kind, teams: current.teams },
+  });
   // Contacts carry PII and need a signed-in caller.
   const { data: contacts } = client.listSystemContacts.useQuery(
     { systemId: system.id },
@@ -58,10 +61,10 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
   const people = railContacts(contacts ?? []);
   return (
     <RailSection title="Owner and on-call">
-      {owners.length > 0 ? (
-        <p className="text-sm text-foreground">Owned by {owners.join(", ")}</p>
+      {phrase ? (
+        <p className="text-sm text-foreground">{phrase.text}</p>
       ) : (
-        <Muted>No owning team</Muted>
+        <Muted>No team looks after this system</Muted>
       )}
       {people.length > 0 && (
         <ul className="space-y-1">

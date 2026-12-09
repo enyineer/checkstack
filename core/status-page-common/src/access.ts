@@ -36,7 +36,7 @@ export const statusPageAccess = {
         description: "Create, edit, unpublish, and delete status pages",
       },
     },
-    { pluginId: pluginMetadata.pluginId },
+    { pluginId: pluginMetadata.pluginId, label: "Status page" },
   ),
   /**
    * Publishing is its own rule (a noun, not a verb in the page rule): putting a

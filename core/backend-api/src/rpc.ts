@@ -30,6 +30,7 @@ import {
   type PluginMetadata,
 } from "@checkstack/common";
 import type { Hook } from "./hooks";
+import { releaseDeletedGrants } from "./release-grants";
 
 // =============================================================================
 // CONTEXT TYPES
@@ -215,8 +216,26 @@ export function isServiceAllowedByScope({
  * Use this in backend routers: `implement(contract).$context<RpcContext>().use(autoAuthMiddleware)`
  */
 export const autoAuthMiddleware = os.middleware(
-  async ({ next, context, procedure }, input: unknown) => {
+  async ({ next: rawNext, context, procedure }, input: unknown) => {
     const meta = procedure["~orpc"]?.meta as ProcedureMetadata | undefined;
+    // A procedure that declares `deletes` drops the deleted objects' team grants
+    // once its handler has succeeded, on EVERY path through this middleware
+    // (user, application and service callers alike), so each `return next(...)`
+    // below is wrapped once instead of repeated.
+    const deletes = meta?.deletes;
+    const next = deletes
+      ? (async (...args: Parameters<typeof rawNext>) => {
+          const result = await rawNext(...args);
+          await releaseDeletedGrants({
+            deletes,
+            input,
+            output: result.output,
+            auth: context.auth,
+            logger: context.logger,
+          });
+          return result;
+        }) as unknown as typeof rawNext
+      : rawNext;
     const requiredUserType = meta?.userType || "authenticated";
     const accessRules = meta?.access || [];
     // Contract-level instanceAccess override (used for bulk endpoints)

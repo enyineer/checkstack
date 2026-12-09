@@ -26,7 +26,7 @@ import {
 } from "@checkstack/catalog-common";
 import { TriageApi, triageAccess } from "@checkstack/triage-common";
 import { useProvenanceLock } from "@checkstack/gitops-frontend";
-import { useResourcesManagedBy } from "@checkstack/auth-frontend";
+import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import {
   AccessDenied,
   Button,
@@ -59,7 +59,7 @@ import { SystemSettingsTab } from "./SystemSettingsTab";
 /** The Assistant panel id the shell keeps in `?panel=` (ai-frontend). */
 const ASSISTANT_PANEL_ID = "assistant";
 
-/** "Owned by Payments · production ◆ down · staging ■ up". */
+/** "Looked after by Payments (Editor) · production ◆ down · staging ■ up". */
 const MetaLine: React.FC<{
   system: System;
   situation: SystemSituation | undefined;
@@ -69,12 +69,15 @@ const MetaLine: React.FC<{
     resourceType: catalogResourceTypes.system,
     resourceIds,
   });
-  const owners = ownership.getOwnership(system.id)?.teamNames ?? [];
+  const current = ownership.getOwnership(system.id);
+  const phrase = ownershipPhrase({
+    ownership: current && { kind: current.summary.kind, teams: current.teams },
+  });
   const environments = situation?.environments ?? [];
-  if (owners.length === 0 && environments.length === 0) return null;
+  if (!phrase && environments.length === 0) return null;
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      {owners.length > 0 && <span>Owned by {owners.join(", ")}</span>}
+      {phrase && <span>{phrase.text}</span>}
       {environments.map((environment) => (
         <span key={environment.environmentId} className="inline-flex items-center gap-1.5">
           {environment.name}

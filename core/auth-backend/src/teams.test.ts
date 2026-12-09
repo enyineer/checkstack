@@ -82,6 +82,7 @@ describe("Teams and Resource Access Control", () => {
       limit: mock(() => chain),
       offset: mock(() => chain),
       orderBy: mock(() => chain),
+      groupBy: mock(() => chain),
       onConflictDoUpdate: mock(() => Promise.resolve()),
       onConflictDoNothing: mock(() => Promise.resolve()),
       then: (resolve: (value: T[]) => void) => Promise.resolve(resolve(data)),
@@ -174,6 +175,63 @@ describe("Teams and Resource Access Control", () => {
       expect(result).toHaveLength(0);
     });
 
+    it("counts the systems each team looks after in ONE grouped query", async () => {
+      const mockDb = createMockDb();
+      const selectMock = mockDb.select as ReturnType<typeof mock>;
+      const queue: unknown[][] = [
+        // teams
+        [
+          { id: "team-1", name: "Platform", description: null },
+          { id: "team-2", name: "API", description: null },
+          { id: "team-3", name: "Empty", description: null },
+        ],
+        // member counts
+        [{ teamId: "team-1" }],
+        // managers
+        [],
+        // systems per team: the single grouped count (team-3 has none)
+        [
+          { teamId: "team-1", count: "3" },
+          { teamId: "team-2", count: 1 },
+        ],
+      ];
+      for (const rows of queue) {
+        selectMock.mockImplementationOnce(() => ({
+          from: mock(() => createChain(rows)),
+        }));
+      }
+      const router = createAuthRouter(
+        mockDb,
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined,
+        undefined,
+        {
+          get: () => undefined,
+          inheritance: {
+            onLinksChanged: () => {},
+            list: () => [
+              { parentType: "catalog.system", childType: "incident.incident" },
+              { parentType: "catalog.system", childType: "slo.slo" },
+            ],
+          },
+        } as never,
+      );
+
+      const context = createMockRpcContext({ user: mockAdminUser });
+      const result = await call(router.getTeams, undefined, { context });
+
+      expect(result.map((t) => [t.id, t.systemCount])).toEqual([
+        ["team-1", 3],
+        ["team-2", 1],
+        ["team-3", 0],
+      ]);
+      // teams, members, managers and ONE count query: never one per team.
+      expect(selectMock).toHaveBeenCalledTimes(4);
+    });
+
     it("returns teams with member counts", async () => {
       const mockDb = createMockDb();
 
@@ -228,6 +286,7 @@ describe("Teams and Resource Access Control", () => {
         description: "Core platform team",
         memberCount: 2,
         isManager: true,
+        systemCount: 0,
       });
       expect(result[1]).toEqual({
         id: "team-2",
@@ -235,6 +294,7 @@ describe("Teams and Resource Access Control", () => {
         description: null,
         memberCount: 1,
         isManager: false,
+        systemCount: 0,
       });
     });
 
@@ -295,6 +355,7 @@ describe("Teams and Resource Access Control", () => {
         description: "First team",
         memberCount: 1,
         isManager: false,
+        systemCount: 0,
       });
       expect(result[1]).toEqual({
         id: "team-beta",
@@ -302,6 +363,7 @@ describe("Teams and Resource Access Control", () => {
         description: "Second team",
         memberCount: 2,
         isManager: false,
+        systemCount: 0,
       });
     });
 
@@ -426,6 +488,7 @@ describe("Teams and Resource Access Control", () => {
         description: null,
         memberCount: 1,
         isManager: true,
+        systemCount: 0,
       });
     });
 
@@ -1638,6 +1701,7 @@ describe("Teams and Resource Access Control", () => {
         {
           resourceType: "catalog.system",
           label: "System",
+          labelPlural: "Systems",
           pluginId: "catalog",
           createCapable: false,
         },

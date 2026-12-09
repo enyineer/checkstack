@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Badge,
   Sheet,
@@ -15,7 +15,9 @@ import {
   groupGrantsByType,
   summarizeUserAccess,
   teamRoleLabel,
+  userTeamsState,
 } from "./user-access.logic";
+import { grantName } from "../../lib/grant-label.logic";
 import { CapabilityPicker } from "./CapabilityPicker";
 
 export interface AccessSheetUser {
@@ -204,31 +206,59 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
 const UserTeamsSection: React.FC<{ userId: string }> = ({ userId }) => {
   const authClient = usePluginClient(AuthApi);
   const { data: teams, isLoading } = authClient.getTeams.useQuery({});
+  // Each row learns whether the user belongs to its team and reports it here, so
+  // the section can say "Not in any team" instead of an empty heading.
+  const [membership, setMembership] = useState<Record<string, boolean>>({});
+  const report = useCallback(
+    ({ teamId, isMember }: { teamId: string; isMember: boolean }) =>
+      setMembership((previous) =>
+        previous[teamId] === isMember
+          ? previous
+          : { ...previous, [teamId]: isMember },
+      ),
+    [],
+  );
+  const teamIds = (teams ?? []).map((team) => team.id);
+  const state = isLoading
+    ? "loading"
+    : userTeamsState({ teamIds, membership });
   return (
     <section aria-label="Teams">
       <h3 className="mb-2 text-sm font-semibold text-foreground">Teams</h3>
-      {isLoading ? (
+      {state === "loading" && (
         <p className="text-sm text-muted-foreground">Loading...</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {(teams ?? []).map((team) => (
-            <UserTeamRow key={team.id} teamId={team.id} userId={userId} />
-          ))}
-        </ul>
       )}
+      {state === "empty" && (
+        <p className="text-sm text-muted-foreground">Not in any team.</p>
+      )}
+      {/* Rows stay mounted while loading: they are what resolves membership. */}
+      <ul className={state === "list" ? "flex flex-col gap-2" : "hidden"}>
+        {(teams ?? []).map((team) => (
+          <UserTeamRow
+            key={team.id}
+            teamId={team.id}
+            userId={userId}
+            onMembership={report}
+          />
+        ))}
+      </ul>
     </section>
   );
 };
 
 /** One team: rendered only when the user is a member or manager of it. */
-const UserTeamRow: React.FC<{ teamId: string; userId: string }> = ({
-  teamId,
-  userId,
-}) => {
+const UserTeamRow: React.FC<{
+  teamId: string;
+  userId: string;
+  onMembership: (args: { teamId: string; isMember: boolean }) => void;
+}> = ({ teamId, userId, onMembership }) => {
   const authClient = usePluginClient(AuthApi);
   const { data: team } = authClient.getTeam.useQuery({ teamId });
   const member = team?.members.some((m) => m.id === userId) ?? false;
   const manager = team?.managers.some((m) => m.id === userId) ?? false;
+  useEffect(() => {
+    if (team) onMembership({ teamId, isMember: member || manager });
+  }, [team, teamId, member, manager, onMembership]);
   const { data: relations } = authClient.listSubjectRelations.useQuery(
     { teamId },
     { enabled: member || manager },
@@ -269,11 +299,15 @@ const GrantGroupRows: React.FC<{
     resourceType,
     resourceIds: grants.map((g) => g.objectId),
   });
+  const { data: kinds } = authClient.getResourceKinds.useQuery({});
+  const kind = kinds?.kinds.find((k) => k.resourceType === resourceType);
+  const typeLabel = kind?.label ?? "Resource";
   const names = data?.names ?? {};
+  const missing = new Set(data?.missing);
   return (
     <div>
       <p className="text-xs font-medium text-muted-foreground">
-        {resourceType === "catalog.system" ? "Systems" : resourceType}
+        {kind ? (kind.labelPlural ?? `${kind.label}s`) : "Other resources"}
       </p>
       <ul>
         {grants.map((grant) => (
@@ -282,7 +316,15 @@ const GrantGroupRows: React.FC<{
             className="flex items-center justify-between gap-2 text-sm"
           >
             <span className="truncate text-foreground">
-              {names[grant.objectId] ?? grant.objectId}
+              {
+                grantName({
+                  objectId: grant.objectId,
+                  names,
+                  missing,
+                  loaded: data !== undefined,
+                  typeLabel,
+                }).text
+              }
             </span>
             <span className="text-xs text-muted-foreground">
               {teamRoleLabel({ relation: grant.relation })}

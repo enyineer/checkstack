@@ -3,7 +3,7 @@ import { createClientDefinition, proc,
 } from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
-import { secretsAccess } from "./access";
+import { secretsAccess, secretsResourceTypes } from "./access";
 import { secretNameSchema } from "./secret-field";
 import { secretListItemSchema } from "./metadata";
 import { rotateEveryDaysSchema } from "./rotation";
@@ -217,6 +217,7 @@ export const secretsContract = {
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
     instanceAccess: { idParam: "name" },
+    deletes: { resourceType: secretsResourceTypes.secret, idParam: "name" },
   })
     .route({ method: "DELETE" })
     .input(

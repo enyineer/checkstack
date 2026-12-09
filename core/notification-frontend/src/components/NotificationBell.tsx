@@ -24,10 +24,11 @@ import { resolveRoute } from "@checkstack/common";
 import {
   NotificationApi,
   notificationRoutes,
+  type NotificationThread,
 } from "@checkstack/notification-common";
 import { NotificationSubjects } from "./NotificationSubjects";
-import { groupByCollapseKey, type CollapsedNotification } from "./collapse";
 import { CollapsedGroupTimeline } from "./CollapsedGroupTimeline";
+import { isThreadCollapsed, timelineTruncationNote } from "./threads.logic";
 import { presentImportance } from "./notificationDisplay.logic";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { authApiRef } from "@checkstack/auth-frontend/api";
@@ -66,7 +67,9 @@ export const NotificationBell = () => {
     });
 
   const { data: notificationsData, isLoading: notificationsLoading } =
-    notificationClient.getNotifications.useQuery(
+    notificationClient.getNotificationThreads.useQuery(
+      // Threads, not raw rows: five related updates are ONE card, so the
+      // badge (counted per thread) and this list always agree.
       { limit: 5, offset: 0, unreadOnly: true },
       {
         enabled: !!session && isOpen,
@@ -77,7 +80,8 @@ export const NotificationBell = () => {
   const markAsReadMutation = notificationClient.markAsRead.useMutation();
 
   const unreadCount = unreadData?.count ?? 0;
-  const recentNotifications = notificationsData?.items ?? [];
+  const recentThreads = notificationsData?.items ?? [];
+  const totalUnreadThreads = notificationsData?.total ?? 0;
 
   const handleMarkAllAsRead = async () => {
     try {
@@ -95,9 +99,10 @@ export const NotificationBell = () => {
     return;
   }
 
-  const loading = unreadLoading || notificationsLoading;
-
-  if (loading) {
+  // Only the badge query gates the trigger. Gating on the list query too would
+  // swap the trigger for a bare button the moment the popover opens (the list
+  // query only starts then), unmounting the popover that was just opened.
+  if (unreadLoading) {
     return (
       <Button variant="ghost" size="icon" className="relative" disabled>
         <Bell className="h-5 w-5" />
@@ -106,7 +111,16 @@ export const NotificationBell = () => {
   }
 
   const trigger = (
-    <Button variant="ghost" size="icon" className="relative group">
+    <Button
+      variant="ghost"
+      size="icon"
+      className="relative group"
+      aria-label={
+        unreadCount > 0
+          ? `Notifications, ${unreadCount} unread`
+          : "Notifications"
+      }
+    >
       <Bell
         className={cn(
           "h-5 w-5",
@@ -141,8 +155,9 @@ export const NotificationBell = () => {
       </Button>
     ) : undefined;
 
-  const renderItem = (group: CollapsedNotification): ReactNode => {
+  const renderItem = (group: NotificationThread): ReactNode => {
     const notification = group.representative;
+    const collapsed = isThreadCollapsed({ thread: group });
     const isExpanded = expandedGroups.has(group.key);
     const importance = presentImportance({
       importance: notification.importance,
@@ -166,7 +181,7 @@ export const NotificationBell = () => {
           <div className="font-medium text-sm flex-1 truncate text-foreground">
             {notification.title}
           </div>
-          {group.collapsed && (
+          {collapsed && (
             <button
               type="button"
               className="inline-flex items-center gap-0.5 shrink-0"
@@ -213,23 +228,37 @@ export const NotificationBell = () => {
             </Link>
           </div>
         )}
-        {group.collapsed && isExpanded && (
-          <CollapsedGroupTimeline notifications={group.notifications} />
+        {collapsed && isExpanded && (
+          <CollapsedGroupTimeline
+            notifications={group.notifications}
+            truncationNote={timelineTruncationNote({ thread: group })}
+          />
         )}
       </div>
     );
   };
 
-  const collapsedGroups = groupByCollapseKey(recentNotifications);
-
-  const list =
-    collapsedGroups.length === 0 ? (
-      <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-        No unread notifications
-      </div>
-    ) : (
-      <>{collapsedGroups.map((g) => renderItem(g))}</>
-    );
+  const list = notificationsLoading ? (
+    <div
+      className="px-3 py-6 text-center text-sm text-muted-foreground"
+      role="status"
+    >
+      Loading notifications...
+    </div>
+  ) : recentThreads.length === 0 ? (
+    <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+      No unread notifications
+    </div>
+  ) : (
+    <>
+      {recentThreads.map((g) => renderItem(g))}
+      {totalUnreadThreads > recentThreads.length && (
+        <div className="px-3 py-2 text-center text-xs text-muted-foreground">
+          {totalUnreadThreads - recentThreads.length} more unread
+        </div>
+      )}
+    </>
+  );
 
   const footer = (
     <Link

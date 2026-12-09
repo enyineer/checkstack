@@ -25,6 +25,8 @@ export interface ResourceOwnership {
    * listed teams for a "private" one; empty for "open"/"readonly-grants".
    */
   teamNames: string[];
+  /** Every team with a grant and the role it holds (for "Owned by" vs "Looked after by"). */
+  teams: Array<{ teamName: string; relation: string }>;
 }
 
 export interface UseResourcesManagedByResult {
@@ -88,7 +90,14 @@ export function useResourcesManagedBy({
           : summary.kind === "private"
             ? summary.teams
             : [];
-      map.set(obj.objectId, { summary, teamNames });
+      map.set(obj.objectId, {
+        summary,
+        teamNames,
+        teams: obj.teams.map((t) => ({
+          teamName: t.teamName,
+          relation: t.relation,
+        })),
+      });
     }
     return map;
   }, [data]);

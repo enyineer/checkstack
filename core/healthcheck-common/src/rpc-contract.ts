@@ -2,7 +2,7 @@ import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/comm
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { projectRunHistoryForModel } from "./ai-projections";
-import { healthCheckAccess } from "./access";
+import { healthCheckAccess, healthCheckResourceTypes } from "./access";
 import {
   HealthCheckStrategyDtoSchema,
   CollectorDtoSchema,
@@ -417,6 +417,7 @@ export const healthCheckContract = {
     // Scoped by the configuration's own id. Input reshaped from a bare
     // `z.string()` to `{ id }` so the middleware can read `input.id`.
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: healthCheckResourceTypes.configuration, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: ResourceIdSchema }))

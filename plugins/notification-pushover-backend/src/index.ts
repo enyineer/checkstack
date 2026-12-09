@@ -6,13 +6,12 @@ import {
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
-  markdownToPlainText,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
   postJson,
-  renderSubjectsAsHtml,
 } from "@checkstack/notification-backend";
+import { buildPushoverParams,  } from "./request";
 import { pluginMetadata } from "./plugin-metadata";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -70,25 +69,6 @@ const userInstructions = `
 
 > **Tip**: Make sure you have the Pushover app installed on your device to receive notifications.
 `.trim();
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Priority Mapping
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-/**
- * Maps notification importance to Pushover priority.
- * Pushover priorities: -2=lowest, -1=low, 0=normal, 1=high, 2=emergency
- */
-function mapImportanceToPriority(
-  importance: "info" | "warning" | "critical",
-): number {
-  const priorityMap: Record<string, number> = {
-    info: 0, // Normal
-    warning: 1, // High (bypasses quiet hours)
-    critical: 2, // Emergency (requires acknowledgment)
-  };
-  return priorityMap[importance];
-}
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Pushover API Constants
@@ -151,36 +131,15 @@ const pushoverStrategy: NotificationStrategy<
       };
     }
 
-    const priority = mapImportanceToPriority(notification.importance);
-
-    // Build message body. Pushover supports a constrained HTML subset, so
-    // subjects render as an HTML list with anchor tags when URLs exist. The
-    // shared helper single-sources the markup (and HTML-escapes names/urls).
-    let message = notification.body
-      ? markdownToPlainText(notification.body)
-      : notification.title;
-    const subjectsHtml = renderSubjectsAsHtml({
-      subjects: notification.subjects ?? [],
-    });
-    if (subjectsHtml) {
-      message += `\n\n${subjectsHtml}`;
-    }
+    const params = buildPushoverParams({ notification });
+    const priority = params.priority;
 
     // Build request body
     const body: Record<string, string | number> = {
       token: strategyConfig.apiToken,
       user: userConfig.userKey,
-      title: notification.title,
-      message,
-      priority,
-      html: 1, // Enable HTML formatting
+      ...params,
     };
-
-    // Add action URL if present
-    if (notification.action?.url) {
-      body.url = notification.action.url;
-      body.url_title = notification.action.label;
-    }
 
     // Emergency priority requires retry and expire parameters
     if (priority === 2) {
@@ -246,10 +205,12 @@ export default createBackendPlugin({
 export {
   pushoverConfigSchemaV1,
   pushoverUserConfigSchema,
-  mapImportanceToPriority,
+  
   PUSHOVER_API_URL,
   EMERGENCY_RETRY_SECONDS,
   EMERGENCY_EXPIRE_SECONDS,
 };
 /** @internal */
 export type { PushoverConfig, PushoverUserConfig };
+
+export {mapImportanceToPriority} from "./request";

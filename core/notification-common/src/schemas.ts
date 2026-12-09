@@ -88,6 +88,33 @@ export const NotificationSchema = z.object({
 });
 export type Notification = z.infer<typeof NotificationSchema>;
 
+/**
+ * One collapsed card of the inbox: every notification that shares a
+ * `collapseKey` (or a lone notification without one). The inbox is paginated
+ * over THESE, so a card's "+N updates" count and timeline are always complete
+ * (paginating raw rows and grouping them client-side split a card across pages).
+ */
+export const NotificationThreadSchema = z.object({
+  /** Collapse key, or the notification id when the notification has none. Pass it as `threadKey`. */
+  key: z.string(),
+  /** Newest notification of the thread; drives the card's title, body and action. */
+  representative: NotificationSchema,
+  /** Every notification in the thread (matching the unread filter when set). */
+  count: z.number().int().min(1),
+  /** How many of them are unread. */
+  unreadCount: z.number().int().min(0),
+  /**
+   * The newest members, newest first, capped at `THREAD_MEMBER_LIMIT`.
+   * `count` is always the full size; compare it to `notifications.length`
+   * to tell the timeline is partial.
+   */
+  notifications: z.array(NotificationSchema),
+});
+export type NotificationThread = z.infer<typeof NotificationThreadSchema>;
+
+/** Most members returned per thread by `getNotificationThreads`. */
+export const THREAD_MEMBER_LIMIT = 25;
+
 // Notification group schema (namespaced: "pluginId.groupName")
 export const NotificationGroupSchema = z.object({
   id: z.string(),

@@ -40,6 +40,7 @@ export const healthCheckAccess = {
   status: access("healthcheck.status", "read", "View Health Check Status", {
     isDefault: true,
     pluginId: pluginMetadata.pluginId,
+    label: "Health check",
   }),
 
   /**

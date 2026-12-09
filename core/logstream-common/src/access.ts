@@ -49,6 +49,7 @@ export const logstreamAccess = {
     {
       // Owning plugin id - rules are matched only as `{pluginId}.{id}`.
       pluginId: pluginMetadata.pluginId,
+      label: "Log stream",
     },
   ),
 };

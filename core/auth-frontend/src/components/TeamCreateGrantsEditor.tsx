@@ -125,10 +125,7 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
                 className="flex items-center justify-between gap-2 text-sm"
               >
                 <span className="min-w-0">
-                  {kind.label}{" "}
-                  <span className="text-xs text-muted-foreground">
-                    ({kind.pluginId})
-                  </span>
+                  {kind.label}
                 </span>
                 <Toggle
                   checked={granted}

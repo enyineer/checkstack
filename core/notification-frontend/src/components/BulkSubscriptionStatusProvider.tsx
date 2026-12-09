@@ -1,7 +1,10 @@
 import React from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { usePluginClient, useQuery } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
-import { unionPrimaryGroupIds } from "./bulkSubscriptionStatus.logic";
+import {
+  fetchSubscriptionStatusChunked,
+  unionPrimaryGroupIds,
+} from "./bulkSubscriptionStatus.logic";
 
 /**
  * Shared subscription-status lookup for the catalog browse view. The provider
@@ -81,11 +84,23 @@ export function BulkSubscriptionStatusProvider({
     [unionGroupIds],
   );
 
-  const { data: statusMap = {} } =
-    notificationClient.getMySubscriptionStatus.useQuery(
-      { groupIds: unionGroupIds },
-      { enabled: unionGroupIds.length > 0, staleTime: 30_000 },
-    );
+  // Chunked: one oversized request would be rejected by the contract's cap
+  // and silently show every bell as unsubscribed. The key starts with the
+  // procedure key so plugin mutations (subscribe/unsubscribe) invalidate it.
+  const { data: statusMap = {} } = useQuery({
+    queryKey: [
+      ["notification", "getMySubscriptionStatus"],
+      { type: "bulk-chunked", input: { groupIds: unionGroupIds } },
+    ],
+    queryFn: () =>
+      fetchSubscriptionStatusChunked({
+        groupIds: unionGroupIds,
+        fetchChunk: (groupIds) =>
+          notificationClient.getMySubscriptionStatus.call({ groupIds }),
+      }),
+    enabled: unionGroupIds.length > 0,
+    staleTime: 30_000,
+  });
 
   const value = React.useMemo<BulkSubscriptionStatusContextValue>(
     () => ({

@@ -6,7 +6,7 @@ import {
   proc,
   ResourceIdSchema,
 } from "@checkstack/common";
-import { incidentAccess } from "./access";
+import { incidentAccess, incidentResourceTypes } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   IncidentWithSystemsSchema,
@@ -442,6 +442,7 @@ export const incidentContract = {
     // Object-scoped: gate on the incident's OWN grant via the `id` input.
     // Overrides the rule's `idParam: "systemId"` (G9 bug — no `systemId` here).
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: incidentResourceTypes.incident, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: ResourceIdSchema }))
@@ -466,6 +467,7 @@ export const incidentContract = {
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
     instanceAccess: { bulkManage: { idsParam: "ids" } },
+    deletes: { resourceType: incidentResourceTypes.incident, resultsKey: "results" },
   })
     .route({ method: "POST" })
     .input(BulkIncidentIdsInputSchema)

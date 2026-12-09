@@ -84,6 +84,95 @@ describe("UserAccessSheet", () => {
     expectPresent(screen().getByRole("region", { name: "Explain" }));
   });
 
+  it("says Not in any team when the user belongs to no team, instead of an empty heading", () => {
+    harness.setQueryData({
+      "auth.getCapabilities": TEST_CATALOG,
+      "auth.getTeams": [{ id: "t1", name: "Payments", memberCount: 1, isManager: false }],
+      "auth.getTeam": {
+        id: "t1",
+        name: "Payments",
+        members: [{ id: "someone-else", name: "Bo", email: "bo@example.com" }],
+        managers: [],
+      },
+    });
+    render(
+      <UserAccessSheet user={user} roles={roles} canReadRoles canReadTeams onClose={() => {}} />,
+    );
+    const teams = within(screen().getByRole("region", { name: "Teams" }));
+    expectPresent(teams.getByText("Not in any team."));
+    expect(teams.queryByText("Payments")).toBeNull();
+  });
+
+  it("says Not in any team when no team exists at all", () => {
+    harness.setQueryData({ "auth.getCapabilities": TEST_CATALOG, "auth.getTeams": [] });
+    render(
+      <UserAccessSheet user={user} roles={roles} canReadRoles canReadTeams onClose={() => {}} />,
+    );
+    expectPresent(
+      within(screen().getByRole("region", { name: "Teams" })).getByText("Not in any team."),
+    );
+  });
+
+  it("says so when the user holds no roles", () => {
+    harness.setQueryData({ "auth.getCapabilities": TEST_CATALOG, "auth.getTeams": [] });
+    render(
+      <UserAccessSheet
+        user={{ ...user, roles: [] }}
+        roles={roles}
+        canReadRoles
+        canReadTeams
+        onClose={() => {}}
+      />,
+    );
+    expectPresent(
+      within(screen().getByRole("region", { name: "Roles" })).getByText(/^No roles\./),
+    );
+  });
+
+  it("shows a grant on a deleted object by type, never as a raw id", () => {
+    harness.setQueryData({
+      "auth.getCapabilities": TEST_CATALOG,
+      "auth.getTeams": [{ id: "t1", name: "Payments", memberCount: 1, isManager: false }],
+      "auth.getTeam": {
+        id: "t1",
+        name: "Payments",
+        members: [{ id: "u1", name: "Ana", email: "ana@example.com" }],
+        managers: [],
+      },
+      "auth.listSubjectRelations": {
+        grants: [
+          {
+            objectType: "incident.incident",
+            objectId: "23f227d4-240e-4c4c-ac80-7c3c96ecfe92",
+            relation: "editor",
+          },
+        ],
+      },
+      "auth.resolveResourceNames": {
+        names: {},
+        missing: ["23f227d4-240e-4c4c-ac80-7c3c96ecfe92"],
+      },
+      "auth.getResourceKinds": {
+        kinds: [
+          {
+            resourceType: "incident.incident",
+            label: "Incident",
+            labelPlural: "Incidents",
+            pluginId: "incident",
+            createCapable: true,
+          },
+        ],
+      },
+    });
+    render(
+      <UserAccessSheet user={user} roles={roles} canReadRoles canReadTeams onClose={() => {}} />,
+    );
+    const teams = within(screen().getByRole("region", { name: "Teams" }));
+    expectPresent(teams.getByText("Deleted incident"));
+    expectPresent(teams.getByText("Incidents"));
+    expect(screen().queryByText(/23f227d4/)).toBeNull();
+  });
+
   it("skips teams and capabilities the caller may not read", () => {
     render(
       <UserAccessSheet

@@ -193,7 +193,13 @@ const answer = await client.explainAccess({
 ```
 
 The verdict inside is the same `evaluateAccess`; the explanation only adds the
-trace. A user may explain themselves; explaining anyone else needs
+trace. The text is written for people: it names capabilities, never raw rule
+ids, and the advice depends on who is asked about. A guest cannot hold roles, so
+the fix is "turn the capability on under Guest access" (and which guest goal
+includes it) or "not available to guests" when the capability is not
+guest-safe; a role is told to add the capability to itself; a user or
+application is told to give a role that includes it. The rule ids sit in an
+`advanced` field on each source, blocker and option, shown under Advanced. A user may explain themselves; explaining anyone else needs
 `auth.roles.read` plus `auth.users.read` (user, application) or
 `auth.teams.read` (team). The delegation rule is pure (`canExplainPrincipal`) and
 pinned by tests.
@@ -241,6 +247,7 @@ Lists all teams with member count and manager status for the current user.
   description: string | null;
   memberCount: number;
   isManager: boolean;  // Current user is a manager of this team
+  systemCount: number; // Systems the team looks after, counted in one grouped query
 }[]
 ```
 
@@ -618,13 +625,47 @@ Record ownership of a freshly-created object: the team gets `owner`, and
 ```
 
 ##### `deleteObjectRelations`
-Drop every tuple for a deleted object. Call this from your delete handler so
-grants do not outlive the resource.
+Drop every tuple for a deleted object.
 
 ```typescript
 // Input
 { objectType: string; objectId: string }
 ```
+
+You normally do not call it. A delete procedure declares what it deletes in its
+contract and the RPC middleware releases the grants after the handler succeeds,
+for every caller (users, applications and other plugins) and for bulk deletes:
+
+```ts
+deleteIncident: proc({
+  userType: "user",
+  access: [incidentAccess.incident.manage],
+  instanceAccess: { idParam: "id" },
+  deletes: { resourceType: incidentResourceTypes.incident, idParam: "id" },
+});
+
+// Bulk: release the ids the output reports as deleted or notFound.
+bulkDeleteIncidents: proc({
+  // ...
+  deletes: { resourceType: incidentResourceTypes.incident, resultsKey: "results" },
+});
+```
+
+A test in `instance-access-contract-conformance.test.ts` fails when a delete
+procedure of a team-scoped type forgets the declaration.
+
+##### Orphan grant sweep
+Deletes that never pass through an RPC (a cascade, a GitOps reconcile, data
+from an older release) can leave grants on objects that no longer exist. The
+auth plugin sweeps them at boot and every six hours, under an advisory lock so
+one pod runs it. The sweep is deliberately cautious: it only checks object types
+that have a registered resource resolver, asks the owning plugin (in pages, one
+`resolveNames` call per page) which ids it still knows, deletes only the ids it
+did not return, never touches type-level `*` grants, skips tuples younger than
+ten minutes, and skips a type whose resolver throws. A second run finds nothing.
+The team page shows a grant it cannot resolve as "Deleted <type>" with a remove
+button, never as a raw id (`resolveResourceNames` returns the unknown ids in
+`missing`).
 
 ## Resource-Level Access Control
 

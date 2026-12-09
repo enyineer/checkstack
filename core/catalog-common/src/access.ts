@@ -46,6 +46,7 @@ export const catalogAccess = {
     },
     {
       pluginId: pluginMetadata.pluginId,
+      label: "System",
     },
   ),
 
@@ -67,6 +68,7 @@ export const catalogAccess = {
     },
     {
       pluginId: pluginMetadata.pluginId,
+      label: "Group",
     },
   ),
 
@@ -90,6 +92,7 @@ export const catalogAccess = {
     },
     {
       pluginId: pluginMetadata.pluginId,
+      label: "Environment",
     },
   ),
 

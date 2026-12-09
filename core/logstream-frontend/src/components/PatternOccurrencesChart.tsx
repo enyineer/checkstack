@@ -5,6 +5,7 @@ import {
   TimeSeriesChart,
   EmptyState,
   Skeleton,
+  formatMetricUnitValue,
   type TimeSeries,
 } from "@checkstack/ui";
 import { LogstreamApi } from "@checkstack/logstream-common";
@@ -83,7 +84,8 @@ export const PatternOccurrencesChart = memo(function PatternOccurrencesChart({
         <TimeSeriesChart
           primary={series}
           ariaLabel="Pattern occurrences over time"
-          formatY={(v) => String(Math.round(v))}
+          integerTicks
+          formatY={(value) => formatMetricUnitValue({ value })}
           height={192}
         />
       ) : (

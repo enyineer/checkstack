@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
-import { sloAccess } from "./access";
+import { sloAccess, sloResourceTypes } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   SloObjectiveSchema,
@@ -210,6 +210,7 @@ export const sloContract = {
     userType: "authenticated",
     access: [sloAccess.slo.manage],
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: sloResourceTypes.slo, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: ResourceIdSchema }))

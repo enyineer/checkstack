@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { StackedTimeline } from "../../src/components/charts";
-import { stackedStatusBuckets } from "./sample-data";
+import { dailyStatusBuckets, stackedStatusBuckets } from "./sample-data";
+import { LowPowerScope } from "./LowPowerScope";
 
 const meta: Meta<typeof StackedTimeline> = {
   title: "Charts/StackedTimeline",
@@ -93,5 +94,105 @@ export const LightAndDark: Story = {
         </div>
       ))}
     </div>
+  ),
+};
+
+/** One bucket only: a single bar and no tick-label collisions. */
+export const SingleBucket: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <StackedTimeline
+        buckets={stackedStatusBuckets({ buckets: 1 })}
+        ariaLabel="A single bucket"
+      />
+    </div>
+  ),
+};
+
+/** Buckets that all report zero runs read as "No data", not an empty axis. */
+export const AllZero: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <StackedTimeline
+        buckets={stackedStatusBuckets({ buckets: 12 }).map((b) => ({
+          ...b,
+          counts: { ok: 0, warn: 0, down: 0 },
+        }))}
+        ariaLabel="No runs"
+      />
+    </div>
+  ),
+};
+
+/** One bar per day: tick labels are dates and the tooltip title is the date. */
+export const DailyBuckets: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <StackedTimeline
+        buckets={dailyStatusBuckets()}
+        ariaLabel="Daily run status over the last 30 days"
+      />
+    </div>
+  ),
+};
+
+/** Very large counts (millions per bucket) still scale to the busiest bar. */
+export const VeryLargeCounts: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <StackedTimeline
+        buckets={stackedStatusBuckets({ buckets: 48, incidentAt: 20 }).map((b) => ({
+          ...b,
+          counts: {
+            ok: (b.counts.ok ?? 0) * 90_000,
+            warn: (b.counts.warn ?? 0) * 90_000,
+            down: (b.counts.down ?? 0) * 90_000,
+          },
+        }))}
+        ariaLabel="Millions of runs per bucket"
+      />
+    </div>
+  ),
+};
+
+/** A tiny bucket next to a huge one keeps a visible sliver. */
+export const TinyNextToHuge: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <StackedTimeline
+        buckets={[
+          { start: 0, end: 3_600_000, counts: { ok: 10_000 } },
+          { start: 3_600_000, end: 7_200_000, counts: { ok: 1 } },
+          { start: 7_200_000, end: 10_800_000, counts: { ok: 9000, down: 1 } },
+        ]}
+        ariaLabel="Uneven volume"
+      />
+    </div>
+  ),
+};
+
+/** All four layers present, with custom wording (log severity instead of health). */
+export const AllLayersCustomLabels: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <StackedTimeline
+        buckets={stackedStatusBuckets({ buckets: 40, incidentAt: 18 }).map((b, i) => ({
+          ...b,
+          counts: { ...b.counts, unknown: i % 5 === 0 ? 3 : 0 },
+        }))}
+        toneLabels={{ ok: "Info", warn: "Warnings", down: "Errors", unknown: "Unclassified" }}
+        ariaLabel="Log severity"
+      />
+    </div>
+  ),
+};
+
+export const LowPower: Story = {
+  render: () => (
+    <LowPowerScope>
+      <div className="max-w-2xl">
+        <StackedTimeline buckets={roughDay} ariaLabel="Run status (reduced motion)" />
+      </div>
+    </LowPowerScope>
   ),
 };

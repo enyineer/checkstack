@@ -1,7 +1,7 @@
 import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
-import { statusPageAccess } from "./access";
+import { statusPageAccess, statusPageResourceTypes } from "./access";
 import {
   StatusPageSchema,
   StatusPageSummarySchema,
@@ -185,6 +185,7 @@ export const statusPageContract = {
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: statusPageResourceTypes.page, idParam: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),

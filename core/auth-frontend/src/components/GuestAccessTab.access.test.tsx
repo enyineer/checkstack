@@ -99,7 +99,7 @@ describe("GuestAccessTab", () => {
 
   it("says so when guests see nothing", () => {
     renderTab({ rules: [MANAGE_ROLES], effective: [] });
-    expectPresent(screen().getByText(/Nothing beyond published status pages/));
+    expectPresent(screen().getByText(/Guests who open Checkstack land on the sign-in page/));
     expectDisabled(screen().getByRole("button", { name: "In use: No guest access" }));
   });
 

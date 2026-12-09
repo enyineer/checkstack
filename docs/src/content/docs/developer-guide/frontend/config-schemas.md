@@ -190,6 +190,27 @@ const schema = z.object({
 > [!IMPORTANT]
 > Because a templatable field's stored value can contain `{{ }}`, schema validation that inspects the concrete value (e.g. `z.string().url()`, `.min(1)`) cannot run at store time. Store the field as a plain `configString`, then re-validate the **rendered** value where it is consumed: a collector re-validates in `execute()` and returns a `CollectorResult` with a populated `error` (the HTTP collector re-parses its rendered `url` and returns "Rendered URL is invalid"); a strategy re-validates its rendered connection fields (host, database, user, base URL) in `createClient()` and THROWS on an empty / invalid render. Both map to a transport failure, so an empty render never reads as healthy. Optional fields (SNI, DNS nameserver) are marked templatable but left un-guarded, since an empty render is a legitimate "unset".
 
+### `{ "x-help": { ... } }` - Rich field help
+
+Use when one `.describe()` sentence is not enough to explain a field. The config form renders an **i** button (`FieldHelp` from `@checkstack/ui`) next to the label that opens a short popover with a summary, details, an example and an optional docs link. The object is part of the served JSON Schema, so AI agents read the same text.
+
+```typescript
+import { configString } from "@checkstack/backend-api";
+
+const schema = z.object({
+  channel: configString({
+    "x-help": {
+      summary: "The Slack channel the message is posted to.",
+      details: "The bot must be a member of the channel.",
+      example: "#ops-alerts",
+      docsPath: "/user-guide/guides/wire-up-slack/",
+    },
+  }).describe("Slack channel."),
+});
+```
+
+Keep `summary` to one sentence and `example` to a value an author could paste. `docsPath` is relative to the docs root. The automation editor's own fields (triggers, conditions, templating, run as, concurrency) take their help from `AUTOMATION_FIELD_HELP` in `@checkstack/automation-common`, which is also rendered into the automation AI guidance section "Automation field reference".
+
 ### `{ "x-destination": true }` - Destination fields
 
 Mark every field that defines where a probe connects or sends credentials (host, URL, base URL, port, proxy URL) in a strategy or collector config schema that also has `x-secret` fields. The marker is pure metadata and combines with any other key, including `x-templatable`:

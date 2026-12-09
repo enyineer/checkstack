@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpButton } from "./HelpLabel";
 import {
   ActionCard,
   type ActionCardMenuItem,
@@ -40,13 +41,16 @@ export const ConditionsEditor: React.FC<{
 }> = ({ value, onChange, variableNodes, completionProvider, disabled }) => (
   <Card>
     <CardHeader className="border-b">
-      <CardTitle className="text-base">Conditions</CardTitle>
+      <CardTitle className="flex items-center gap-1 text-base">
+        Conditions (if)
+        <HelpButton helpId="condition.kind" subject="Conditions" />
+      </CardTitle>
     </CardHeader>
     <CardContent className="space-y-2 p-3">
       {value.length === 0 && (
         <p className="text-xs italic text-muted-foreground">
-          No pre-run gating. Add a condition to require it before the
-          actions run.
+          Step 2, "If" (optional): add a condition to run the actions only when
+          it holds, for example only for critical severity or only at night.
         </p>
       )}
       {value.map((condition, index) => (

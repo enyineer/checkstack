@@ -6,8 +6,7 @@ import {
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
-  type NotificationSubject,
-  markdownToPlainText,
+  type NotificationPayload,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
@@ -15,8 +14,13 @@ import {
   createWebhookFetch,
   validateWebhookUrl,
   type WebhookEgressOptions,
-  IMPORTANCE_EMOJI,
-  renderSubjectsAsMarkdown,
+  SUBJECT_STATUS_EMOJI,
+  DISCORD_NO_MENTIONS,
+  escapeDiscordText,
+  omittedSubjectCount,
+  toRichNotification,
+  truncateText,
+  type RichNotification,
 } from "@checkstack/notification-backend";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -73,69 +77,209 @@ const userInstructions = `
 // Discord Embed Builder
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-interface DiscordEmbedOptions {
-  title: string;
-  body?: string;
-  importance: "info" | "warning" | "critical";
-  action?: { label: string; url: string };
-  subjects?: NotificationSubject[];
+interface DiscordEmbedField {
+  name: string;
+  value: string;
+  inline?: boolean;
 }
 
 interface DiscordEmbed {
   title: string;
+  url?: string;
   description?: string;
   color: number;
-  fields?: Array<{ name: string; value: string; inline?: boolean }>;
-  timestamp?: string;
+  fields?: DiscordEmbedField[];
+  footer?: { text: string };
+  image?: { url: string };
+  timestamp: string;
 }
 
-function buildDiscordEmbed(options: DiscordEmbedOptions): DiscordEmbed {
-  const { title, body, importance, action, subjects } = options;
+/** The JSON body POSTed to a Discord webhook. */
+interface DiscordWebhookMessage {
+  embeds: DiscordEmbed[];
+  /** Makes every `@everyone` / `@here` / user / role mention in the embed inert. */
+  allowed_mentions: { parse: string[] };
+}
 
-  // Discord colors are decimal values
-  const importanceColors: Record<string, number> = {
-    info: 0x3B_82_F6, // Blue
-    warning: 0xF5_9E_0B, // Amber
-    critical: 0xEF_44_44, // Red
-  };
+/** Discord's documented embed limits. */
+const DISCORD_LIMITS = {
+  title: 256,
+  description: 4096,
+  fieldName: 256,
+  fieldValue: 1024,
+  fields: 25,
+  footer: 2048,
+  /** Sum of title, description, field names/values and footer. */
+  total: 6000,
+} as const;
+
+// Discord colors are decimal values
+const SEVERITY_COLORS = {
+  info: 0x3B_82_F6, // Blue
+  warning: 0xF5_9E_0B, // Amber
+  critical: 0xEF_44_44, // Red
+} as const;
+
+/** Room kept for the body when user fields have to be dropped. */
+const MIN_DESCRIPTION_BUDGET = 400;
+
+/** Break mention syntax in markdown that Discord renders as-is (the body). */
+function neutralizeMentions({ text }: { text: string }): string {
+  // `@everyone`, `@here`, `<@id>` and `<@&role>` all start with `@`; a
+  // zero-width space after it stops Discord recognising them (the message's
+  // `allowed_mentions` already suppresses pings, this keeps the text inert too).
+  return text.replaceAll("@", "@\u200B");
+}
+
+function subjectLines({
+  subjects,
+  omitted,
+}: {
+  subjects: RichNotification["subjects"];
+  omitted: number;
+}): string {
+  const lines: string[] = [];
+  let used = 0;
+  let shown = 0;
+  for (const subject of subjects) {
+    const emoji = subject.status ? SUBJECT_STATUS_EMOJI[subject.status] : "•";
+    const name = escapeDiscordText({ text: subject.name });
+    const line = subject.url
+      ? `${emoji} [${name}](${subject.url})`
+      : `${emoji} ${name}`;
+    // +1 for the newline, and keep room for the "+N more" line.
+    if (used + line.length + 1 > DISCORD_LIMITS.fieldValue - 20) break;
+    lines.push(line);
+    used += line.length + 1;
+    shown += 1;
+  }
+  const hidden = subjects.length - shown + omitted;
+  if (hidden > 0) lines.push(`+${hidden} more`);
+  return lines.join("\n");
+}
+
+/**
+ * Build the Discord embed for a notification: severity colour, a title that
+ * links to the item, structured fields, an "Affected" list, a source footer and
+ * the event timestamp. Every user-controlled string is escaped, and every
+ * documented Discord length limit is enforced (the API rejects the whole
+ * message when one is exceeded, so an over-long incident title must never be
+ * able to drop a notification).
+ */
+function buildDiscordEmbed({
+  notification,
+  now,
+}: {
+  notification: NotificationPayload;
+  now?: Date;
+}): DiscordEmbed {
+  const rich = toRichNotification({ notification, now });
 
   const embed: DiscordEmbed = {
-    title: `${IMPORTANCE_EMOJI[importance]} ${title}`,
-    color: importanceColors[importance],
-    timestamp: new Date().toISOString(),
+    title: truncateText({
+      text: `${rich.emoji} ${escapeDiscordText({ text: rich.title })}`,
+      max: DISCORD_LIMITS.title,
+    }),
+    color: SEVERITY_COLORS[rich.severity],
+    timestamp: rich.timestamp.toISOString(),
   };
+  if (rich.link) embed.url = rich.link.url;
+  if (rich.imageUrl) embed.image = { url: rich.imageUrl };
 
-  if (body) {
-    // Convert markdown to plain text for better Discord compatibility
-    embed.description = markdownToPlainText(body);
+  const userFields: DiscordEmbedField[] = [];
+  for (const field of rich.fields) {
+    userFields.push({
+      name: truncateText({
+        text: escapeDiscordText({ text: field.name }),
+        max: DISCORD_LIMITS.fieldName,
+      }),
+      value: truncateText({
+        text: escapeDiscordText({ text: field.value }),
+        max: DISCORD_LIMITS.fieldValue,
+      }),
+      inline: field.inline,
+    });
   }
-
-  const fields: NonNullable<DiscordEmbed["fields"]> = [];
-
-  if (subjects && subjects.length > 0) {
-    // One field summarizing every affected subject as a markdown bullet
-    // list. Discord renders [name](url) in field values, and prefixes
-    // status with a colored circle when present.
-    fields.push({
+  const trailingFields: DiscordEmbedField[] = [];
+  if (rich.subjects.length > 0) {
+    trailingFields.push({
       name: "Affected",
-      value: renderSubjectsAsMarkdown({ subjects, heading: null }),
+      value: subjectLines({
+        subjects: rich.subjects,
+        omitted: omittedSubjectCount({ notification }),
+      }),
       inline: false,
     });
   }
-
-  if (action?.url) {
-    fields.push({
-      name: action.label,
-      value: `[Click here](${action.url})`,
+  if (rich.link) {
+    trailingFields.push({
+      name: "Link",
+      value: truncateText({
+        text: `[${escapeDiscordText({ text: rich.link.label })}](${rich.link.url})`,
+        max: DISCORD_LIMITS.fieldValue,
+      }),
       inline: false,
     });
   }
+  const footerText = truncateText({
+    text: rich.source ? `Checkstack · ${rich.source}` : "Checkstack",
+    max: DISCORD_LIMITS.footer,
+  });
+  // Discord rejects the whole message above 6000 characters, so user-supplied
+  // fields give way (last first) until the structure leaves room for a body.
+  const fieldLength = (f: DiscordEmbedField) => f.name.length + f.value.length;
+  const sumLength = (list: DiscordEmbedField[]) =>
+    list.reduce((n, f) => n + fieldLength(f), 0);
+  while (
+    userFields.length > 0 &&
+    embed.title.length +
+      footerText.length +
+      sumLength(userFields) +
+      sumLength(trailingFields) >
+      DISCORD_LIMITS.total - MIN_DESCRIPTION_BUDGET
+  ) {
+    userFields.pop();
+  }
+  const fields = [...userFields, ...trailingFields].slice(
+    0,
+    DISCORD_LIMITS.fields,
+  );
+  if (fields.length > 0) embed.fields = fields;
 
-  if (fields.length > 0) {
-    embed.fields = fields;
+  embed.footer = { text: footerText };
+
+  // The body is the only part that can eat the shared 6000-character budget,
+  // so it receives whatever the rest leaves over.
+  const fixedLength =
+    embed.title.length +
+    (embed.footer?.text.length ?? 0) +
+    (embed.fields ?? []).reduce((n, f) => n + f.name.length + f.value.length, 0);
+  const descriptionBudget = Math.min(
+    DISCORD_LIMITS.description,
+    DISCORD_LIMITS.total - fixedLength,
+  );
+  if (rich.body && descriptionBudget > 0) {
+    embed.description = truncateText({
+      text: neutralizeMentions({ text: rich.body }),
+      max: descriptionBudget,
+    });
   }
 
   return embed;
+}
+
+/** The full webhook body: the embed plus the mention guard. */
+function buildDiscordMessage({
+  notification,
+  now,
+}: {
+  notification: NotificationPayload;
+  now?: Date;
+}): DiscordWebhookMessage {
+  return {
+    embeds: [buildDiscordEmbed({ notification, now })],
+    allowed_mentions: DISCORD_NO_MENTIONS,
+  };
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -201,19 +345,12 @@ function createDiscordStrategy({
         return { success: false, error: validation.error };
       }
 
-      // Build the embed
-      const embed = buildDiscordEmbed({
-        title: notification.title,
-        body: notification.body,
-        importance: notification.importance,
-        action: notification.action,
-        subjects: notification.subjects,
-      });
+      const message = buildDiscordMessage({ notification });
 
       // Send to Discord webhook
       const result = await postJson({
         url: userConfig.webhookUrl,
-        body: { embeds: [embed] },
+        body: message,
         // Pinned to the validated IP (no DNS-rebind window) and fails closed on
         // any 3xx, so a receiver cannot redirect us at an internal host.
         fetchImpl: createWebhookFetch({ logger, ...egress }),
@@ -256,8 +393,10 @@ export {
   discordConfigSchemaV1,
   discordUserConfigSchema,
   buildDiscordEmbed,
+  buildDiscordMessage,
+  DISCORD_LIMITS,
   discordStrategy,
   createDiscordStrategy,
 };
 /** @internal */
-export type { DiscordConfig, DiscordUserConfig, DiscordEmbedOptions };
+export type { DiscordConfig, DiscordUserConfig, DiscordEmbed, DiscordWebhookMessage };

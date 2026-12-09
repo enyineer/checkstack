@@ -1,4 +1,5 @@
 import { highestTeamRole, teamRoleRank } from "./team-roles.logic";
+import { grantName, lowerLabel } from "./grant-label.logic";
 
 /** One grant a team holds, as `auth.listSubjectRelations` returns it. */
 export interface TeamGrantRow {
@@ -13,6 +14,8 @@ export interface TeamSystemRow {
   objectId: string;
   name: string;
   role: string;
+  /** The system no longer exists; the grant can only be removed. */
+  deleted: boolean;
 }
 
 /** Direct grants on one non-system resource type. */
@@ -35,56 +38,45 @@ interface Noun {
   plural: string;
 }
 
-/**
- * Plural nouns for the kinds that follow a system, in the order the page lists
- * them. Keyed by the qualified resource type the inheritance edges register.
- */
-const COVERAGE_NOUNS: ReadonlyArray<readonly [string, Noun]> = [
-  ["incident.incident", { singular: "incident", plural: "incidents" }],
-  [
-    "maintenance.maintenance",
-    { singular: "maintenance", plural: "maintenances" },
-  ],
-  [
-    "healthcheck.healthcheck",
-    { singular: "health check", plural: "health checks" },
-  ],
-  ["slo.slo", { singular: "SLO", plural: "SLOs" }],
-  ["logstream.stream", { singular: "log stream", plural: "log streams" }],
-  [
-    "metricstream.stream",
-    { singular: "metric stream", plural: "metric streams" },
-  ],
-  [
-    "tracestream.stream",
-    { singular: "trace stream", plural: "trace streams" },
-  ],
-  ["dashboards.dashboard", { singular: "dashboard", plural: "dashboards" }],
-  [
-    "statuspage.page",
-    { singular: "status page", plural: "status pages" },
-  ],
-  [
-    "dependency.dependency",
-    { singular: "dependency", plural: "dependencies" },
-  ],
-];
+/** What `auth.getResourceKinds` says about a resource type's name. */
+export interface KindNames {
+  label: string;
+  labelPlural?: string;
+}
 
-const NOUN_BY_TYPE = new Map(COVERAGE_NOUNS);
-const ORDER_BY_TYPE = new Map(
-  COVERAGE_NOUNS.map(([type], index) => [type, index]),
-);
+/**
+ * The order the "Also covers" list shows kinds in (incidents first). Only an
+ * ORDER: the names come from the resource kinds the owning plugins declare, so
+ * a new kind needs no entry here (it sorts after these, by type).
+ */
+const COVERAGE_ORDER: readonly string[] = [
+  "incident.incident",
+  "maintenance.maintenance",
+  "healthcheck.healthcheck",
+  "slo.slo",
+  "logstream.stream",
+  "metricstream.stream",
+  "tracestream.stream",
+  "dashboards.dashboard",
+  "statuspage.page",
+  "dependency.dependency",
+];
+const ORDER_BY_TYPE = new Map(COVERAGE_ORDER.map((type, index) => [type, index]));
 
 function nounFor({
   resourceType,
-  fallbackLabel,
+  kind,
 }: {
   resourceType: string;
-  fallbackLabel?: string;
+  kind?: KindNames;
 }): Noun {
-  const known = NOUN_BY_TYPE.get(resourceType);
-  if (known) return known;
-  const base = (fallbackLabel ?? resourceType.split(".").at(-1) ?? resourceType)
+  if (kind) {
+    return {
+      singular: lowerLabel({ label: kind.label }),
+      plural: lowerLabel({ label: kind.labelPlural ?? `${kind.label}s` }),
+    };
+  }
+  const base = (resourceType.split(".").at(-1) ?? resourceType)
     .toLowerCase()
     .replaceAll("-", " ");
   return { singular: base, plural: `${base}s` };
@@ -115,17 +107,37 @@ export function splitTeamGrants({
 export function buildSystemRows({
   grants,
   names,
+  missing = [],
+  loaded = true,
+  typeLabel = "System",
 }: {
   grants: readonly TeamGrantRow[];
   names: Readonly<Record<string, string>>;
+  /** Ids the owning plugin confirmed no longer exist. */
+  missing?: readonly string[];
+  /** The name lookup has answered. */
+  loaded?: boolean;
+  /** Singular label of the parent type, from `auth.getResourceKinds`. */
+  typeLabel?: string;
 }): TeamSystemRow[] {
+  const missingSet = new Set(missing);
   return grants
-    .map((g) => ({
-      objectType: g.objectType,
-      objectId: g.objectId,
-      name: names[g.objectId] ?? g.objectId,
-      role: g.relation,
-    }))
+    .map((g) => {
+      const named = grantName({
+        objectId: g.objectId,
+        names,
+        missing: missingSet,
+        loaded,
+        typeLabel,
+      });
+      return {
+        objectType: g.objectType,
+        objectId: g.objectId,
+        name: named.text,
+        role: g.relation,
+        deleted: named.deleted,
+      };
+    })
     .toSorted(
       (a, b) =>
         teamRoleRank({ role: b.role }) - teamRoleRank({ role: a.role }) ||
@@ -137,10 +149,13 @@ export function buildSystemRows({
 export function buildOtherGroups({
   grants,
   namesByType,
+  missingByType = {},
   labelFor,
 }: {
   grants: readonly TeamGrantRow[];
   namesByType: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /** Ids the owning plugin confirmed no longer exist, by type. */
+  missingByType?: Readonly<Record<string, readonly string[]>>;
   labelFor: (resourceType: string) => string;
 }): TeamOtherGroup[] {
   const byType = new Map<string, TeamOtherGroup>();
@@ -152,7 +167,13 @@ export function buildOtherGroups({
     };
     group.grants.push({
       objectId: grant.objectId,
-      name: namesByType[grant.objectType]?.[grant.objectId] ?? grant.objectId,
+      name: grantName({
+        objectId: grant.objectId,
+        names: namesByType[grant.objectType] ?? {},
+        missing: new Set(missingByType[grant.objectType]),
+        loaded: true,
+        typeLabel: labelFor(grant.objectType),
+      }).text,
       role: grant.relation,
     });
     byType.set(grant.objectType, group);
@@ -168,17 +189,17 @@ export function buildOtherGroups({
 /** "Also covers" entries in the fixed order (incidents first), with counts. */
 export function buildCoverageItems({
   covers,
-  labelFor,
+  kindOf,
 }: {
   covers: ReadonlyArray<{ resourceType: string; count: number }>;
-  labelFor?: (resourceType: string) => string | undefined;
+  kindOf?: (resourceType: string) => KindNames | undefined;
 }): CoverageItem[] {
   return covers
     .filter((c) => c.count > 0)
     .map((c) => {
       const noun = nounFor({
         resourceType: c.resourceType,
-        fallbackLabel: labelFor?.(c.resourceType),
+        kind: kindOf?.(c.resourceType),
       });
       return {
         resourceType: c.resourceType,

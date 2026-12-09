@@ -6,7 +6,7 @@ import {
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
-  type NotificationSubject,
+  type NotificationPayload,
   markdownToSlackMrkdwn,
 } from "@checkstack/backend-api";
 import {
@@ -15,8 +15,13 @@ import {
   createWebhookFetch,
   validateWebhookUrl,
   type WebhookEgressOptions,
-  IMPORTANCE_EMOJI,
-  renderSubjectsAsMarkdown,
+  SUBJECT_STATUS_EMOJI,
+  escapeSlackText,
+  omittedSubjectCount,
+  stripUnsafeMarkdownLinks,
+  toRichNotification,
+  truncateText,
+  type RichNotification,
 } from "@checkstack/notification-backend";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -73,71 +78,172 @@ const userInstructions = `
 // Slack Block Kit Builder
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-interface SlackBlockOptions {
-  title: string;
-  body?: string;
-  importance: "info" | "warning" | "critical";
-  action?: { label: string; url: string };
-  subjects?: NotificationSubject[];
-}
+type SlackBlock = Record<string, unknown>;
 
 interface SlackPayload {
-  text: string; // Fallback text for notifications
-  blocks: Array<Record<string, unknown>>;
-  attachments?: Array<{ color: string }>;
+  /** Fallback text for push notifications and clients without Block Kit. */
+  text: string;
+  /**
+   * The message lives in ONE attachment so its colour bar (severity) wraps the
+   * Block Kit content; top-level blocks cannot be coloured.
+   */
+  attachments: Array<{ color: string; blocks: SlackBlock[] }>;
 }
 
-function buildSlackPayload(options: SlackBlockOptions): SlackPayload {
-  const { title, body, importance, action, subjects } = options;
+/** Slack's documented Block Kit limits. */
+const SLACK_LIMITS = {
+  header: 150,
+  sectionText: 3000,
+  fieldText: 2000,
+  fieldsPerSection: 10,
+  buttonText: 75,
+  buttonUrl: 3000,
+  blocks: 50,
+  fallbackText: 3000,
+} as const;
 
+// Attachment colors for importance-based accent: the Porcelain status
+// hexes. Info is neutral grey (Porcelain never colours info).
+const SEVERITY_COLORS = {
+  info: "#575C64", // neutral (muted ink)
+  warning: "#B56A00", // degraded
+  critical: "#C42A1C", // down
+} as const;
 
-  // Attachment colors for importance-based accent: the Porcelain status
-  // hexes. Info is neutral grey (Porcelain never colours info).
-  const importanceColors: Record<string, string> = {
-    info: "#575C64", // neutral (muted ink)
-    warning: "#B56A00", // degraded
-    critical: "#C42A1C", // down
-  };
+/** Markdown body to Slack mrkdwn with mentions, links and entities neutralized. */
+function bodyToMrkdwn({ markdown }: { markdown: string }): string {
+  // 1. Non-web links become plain labels. 2. `& < >` become entities, so an
+  // authored `<!channel>` / `<@U123>` is literal text. 3. Only THEN convert
+  // markdown, whose `[t](u)` -> `<u|t>` is the one place real angle brackets
+  // are allowed to appear.
+  return markdownToSlackMrkdwn(
+    escapeSlackText({ text: stripUnsafeMarkdownLinks({ markdown }) }),
+  );
+}
 
-  const blocks: Array<Record<string, unknown>> = [
-    // Header section with title
+function subjectsMrkdwn({
+  subjects,
+  omitted,
+}: {
+  subjects: RichNotification["subjects"];
+  omitted: number;
+}): string {
+  const lines: string[] = [];
+  let used = 0;
+  let shown = 0;
+  for (const subject of subjects) {
+    const emoji = subject.status ? SUBJECT_STATUS_EMOJI[subject.status] : "•";
+    const name = escapeSlackText({ text: subject.name });
+    const line = subject.url
+      ? `${emoji} <${subject.url}|${name}>`
+      : `${emoji} ${name}`;
+    if (used + line.length + 1 > SLACK_LIMITS.sectionText - 40) break;
+    lines.push(line);
+    used += line.length + 1;
+    shown += 1;
+  }
+  const hidden = subjects.length - shown + omitted;
+  if (hidden > 0) lines.push(`_+${hidden} more_`);
+  return `*Affected*\n${lines.join("\n")}`;
+}
+
+/**
+ * Build the Slack Block Kit message: a header, the body, key/value fields, the
+ * affected list, an image, a context line (severity, source, event time) and a
+ * link button, wrapped in a severity-coloured attachment, with a plain
+ * fallback `text`. Untrusted text is entity-escaped so it can never ping a
+ * channel or forge a link, and Slack's block limits are enforced.
+ */
+function buildSlackPayload({
+  notification,
+  now,
+}: {
+  notification: NotificationPayload;
+  now?: Date;
+}): SlackPayload {
+  const rich = toRichNotification({ notification, now });
+  const blocks: SlackBlock[] = [
     {
-      type: "section",
+      type: "header",
       text: {
-        type: "mrkdwn",
-        text: `${IMPORTANCE_EMOJI[importance]} *${title}*`,
+        type: "plain_text",
+        text: truncateText({
+          text: `${rich.emoji} ${rich.title}`,
+          max: SLACK_LIMITS.header,
+        }),
+        emoji: true,
       },
     },
   ];
 
-  // Body section (if provided)
-  if (body) {
-    const mrkdwnBody = markdownToSlackMrkdwn(body);
+  if (rich.body) {
     blocks.push({
       type: "section",
       text: {
         type: "mrkdwn",
-        text: mrkdwnBody,
+        text: truncateText({
+          text: bodyToMrkdwn({ markdown: rich.body }),
+          max: SLACK_LIMITS.sectionText,
+        }),
       },
     });
   }
 
-  // Subjects section (if provided)
-  if (subjects && subjects.length > 0) {
+  for (
+    let i = 0;
+    i < rich.fields.length;
+    i += SLACK_LIMITS.fieldsPerSection
+  ) {
+    blocks.push({
+      type: "section",
+      fields: rich.fields.slice(i, i + SLACK_LIMITS.fieldsPerSection).map((f) => ({
+        type: "mrkdwn",
+        text: truncateText({
+          text: `*${escapeSlackText({ text: f.name })}*\n${escapeSlackText({ text: f.value })}`,
+          max: SLACK_LIMITS.fieldText,
+        }),
+      })),
+    });
+  }
+
+  if (rich.subjects.length > 0) {
     blocks.push(
       { type: "divider" },
       {
         type: "section",
         text: {
           type: "mrkdwn",
-          text: renderSubjectsAsMarkdown({ subjects, linkStyle: "slack" }),
+          text: subjectsMrkdwn({
+            subjects: rich.subjects,
+            omitted: omittedSubjectCount({ notification }),
+          }),
         },
       },
     );
   }
 
-  // Action button (if provided)
-  if (action?.url) {
+  if (rich.imageUrl) {
+    blocks.push({
+      type: "image",
+      image_url: rich.imageUrl,
+      alt_text: truncateText({ text: rich.title, max: 2000 }),
+    });
+  }
+
+  // Context line: severity, source and the event time as a Slack date token
+  // (rendered in each reader's own timezone; the text after `|` is the fallback).
+  const unix = Math.floor(rich.timestamp.getTime() / 1000);
+  const contextParts = [
+    rich.severityLabel,
+    ...(rich.source ? [escapeSlackText({ text: rich.source })] : []),
+    `<!date^${unix}^{date_short_pretty} {time}|${rich.timestamp.toISOString()}>`,
+  ];
+  blocks.push({
+    type: "context",
+    elements: [{ type: "mrkdwn", text: contextParts.join(" · ") }],
+  });
+
+  if (rich.link && rich.link.url.length <= SLACK_LIMITS.buttonUrl) {
     blocks.push({
       type: "actions",
       elements: [
@@ -145,20 +251,31 @@ function buildSlackPayload(options: SlackBlockOptions): SlackPayload {
           type: "button",
           text: {
             type: "plain_text",
-            text: action.label,
+            text: truncateText({
+              text: rich.link.label,
+              max: SLACK_LIMITS.buttonText,
+            }),
             emoji: true,
           },
-          url: action.url,
+          url: rich.link.url,
           action_id: "notification_action",
+          ...(rich.severity === "critical" ? { style: "danger" } : {}),
         },
       ],
     });
   }
 
   return {
-    text: `${IMPORTANCE_EMOJI[importance]} ${title}`, // Fallback for notifications
-    blocks,
-    attachments: [{ color: importanceColors[importance] }],
+    text: truncateText({
+      text: escapeSlackText({ text: `${rich.emoji} ${rich.title}` }),
+      max: SLACK_LIMITS.fallbackText,
+    }),
+    attachments: [
+      {
+        color: SEVERITY_COLORS[rich.severity],
+        blocks: blocks.slice(0, SLACK_LIMITS.blocks),
+      },
+    ],
   };
 }
 
@@ -226,13 +343,7 @@ function createSlackStrategy({
       }
 
       // Build the Slack payload
-      const payload = buildSlackPayload({
-        title: notification.title,
-        body: notification.body,
-        importance: notification.importance,
-        action: notification.action,
-        subjects: notification.subjects,
-      });
+      const payload = buildSlackPayload({ notification });
 
       // Send to Slack webhook
       const result = await postJson({
@@ -280,8 +391,9 @@ export {
   slackConfigSchemaV1,
   slackUserConfigSchema,
   buildSlackPayload,
+  SLACK_LIMITS,
   slackStrategy,
   createSlackStrategy,
 };
 /** @internal */
-export type { SlackConfig, SlackUserConfig, SlackBlockOptions, SlackPayload };
+export type { SlackConfig, SlackUserConfig, SlackPayload };

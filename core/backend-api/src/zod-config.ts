@@ -97,6 +97,19 @@ export interface ConfigMeta {
    * every destination-defining field of a schema that also has secret fields.
    */
   "x-destination"?: boolean;
+  /**
+   * Rich help shown behind an "i" button next to the field's label in the
+   * config form: what the field does, how it works, an example and a docs
+   * path (below the docs root). Prefer it over a long `.describe()` when the
+   * explanation needs more than one sentence. The same object reaches AI
+   * agents through the served JSON Schema.
+   */
+  "x-help"?: {
+    summary: string;
+    details?: string;
+    example?: string;
+    docsPath?: string;
+  };
 }
 
 /**

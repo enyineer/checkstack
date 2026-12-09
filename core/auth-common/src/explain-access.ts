@@ -82,6 +82,12 @@ export const ExplainSourceSchema = z.object({
     .string()
     .describe("Short name, for example 'Role Responder' or 'Team Payments'."),
   detail: z.string().describe("One sentence saying exactly what grants it."),
+  advanced: z
+    .string()
+    .optional()
+    .describe(
+      "Technical detail for admins: the raw access rule ids involved. The summary and detail never contain them.",
+    ),
 });
 export type ExplainSource = z.infer<typeof ExplainSourceSchema>;
 
@@ -94,6 +100,12 @@ export const ExplainBlockerSchema = z.object({
     ),
   label: z.string(),
   detail: z.string(),
+  advanced: z
+    .string()
+    .optional()
+    .describe(
+      "Technical detail for admins: the raw access rule ids involved. The summary and detail never contain them.",
+    ),
 });
 export type ExplainBlocker = z.infer<typeof ExplainBlockerSchema>;
 
@@ -115,7 +127,16 @@ export const ExplainAccessOutputSchema = z.object({
         .string()
         .describe("The smallest change that would allow it."),
       options: z
-        .array(z.object({ label: z.string(), detail: z.string() }))
+        .array(
+          z.object({
+            label: z.string(),
+            detail: z.string(),
+            advanced: z
+              .string()
+              .optional()
+              .describe("Raw rule ids behind this option, for admins."),
+          }),
+        )
         .describe("Every way to allow it, cheapest first."),
     })
     .optional()

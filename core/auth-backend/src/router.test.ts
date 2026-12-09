@@ -1731,6 +1731,54 @@ describe("Auth Router", () => {
       expect(result.names).toEqual({ a: "name-a", b: "name-b" });
     });
 
+    it("reports ids the owning plugin no longer knows as missing", async () => {
+      const knowing = createAuthRouter(
+        mockDb,
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined,
+        undefined,
+        {
+          get: () =>
+            ({
+              resolveNames: async (ids: string[]) =>
+                new Map(ids.filter((id) => id === "a").map((id) => [id, "A"])),
+              search: async () => [],
+            }) as any,
+        },
+      );
+      const context = createMockRpcContext({ user: mockUser });
+      const result = await call(
+        knowing.resolveResourceNames,
+        { resourceType: "incident.incident", resourceIds: ["a", "gone"] },
+        { context },
+      );
+      expect(result.names).toEqual({ a: "A" });
+      expect(result.missing).toEqual(["gone"]);
+    });
+
+    it("says nothing about missing ids when no resolver is registered", async () => {
+      const blind = createAuthRouter(
+        mockDb,
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined,
+        undefined,
+        { get: () => undefined },
+      );
+      const context = createMockRpcContext({ user: mockUser });
+      const result = await call(
+        blind.resolveResourceNames,
+        { resourceType: "mystery.thing", resourceIds: ["a"] },
+        { context },
+      );
+      expect(result.missing).toBeUndefined();
+    });
+
     it("a user in no team resolves nothing", async () => {
       const context = createMockRpcContext({
         user: { type: "user", id: "u", accessRules: [], roles: [] } as any,

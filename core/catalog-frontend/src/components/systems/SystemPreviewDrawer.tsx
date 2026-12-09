@@ -16,7 +16,7 @@ import {
   type System,
   type SystemTabStateInput,
 } from "@checkstack/catalog-common";
-import { useResourcesManagedBy } from "@checkstack/auth-frontend";
+import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import {
   Button,
   CountPill,
@@ -52,7 +52,13 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
     resourceType: catalogResourceTypes.system,
     resourceIds,
   });
-  const owners = ownership.getOwnership(system.id)?.teamNames ?? [];
+  const currentOwnership = ownership.getOwnership(system.id);
+  const phrase = ownershipPhrase({
+    ownership: currentOwnership && {
+      kind: currentOwnership.summary.kind,
+      teams: currentOwnership.teams,
+    },
+  });
   const { canAccess, loading: manageLoading } = accessApi.useResourceAccess({
     accessRule: catalogAccess.system.manage,
     objectType: catalogResourceTypes.system,
@@ -145,9 +151,7 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
         </section>
       )}
 
-      {owners.length > 0 && (
-        <p className="text-sm text-foreground">Owned by {owners.join(", ")}</p>
-      )}
+      {phrase && <p className="text-sm text-foreground">{phrase.text}</p>}
 
       <nav aria-label="System tabs" className="flex flex-wrap gap-2">
         {tabs.items

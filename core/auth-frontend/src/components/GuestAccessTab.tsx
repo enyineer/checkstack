@@ -168,8 +168,10 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
           <p className="max-w-prose text-sm text-muted-foreground">
             Guests are visitors who are not signed in. Pick a goal and the
             matching capabilities are set for you. Private systems stay hidden
-            from guests whatever you choose, and published status pages and
-            wall screens shared by link keep working either way.
+            from guests whatever you choose. Published status pages and wall
+            screens shared by link only open for guests while their capability
+            is on: &ldquo;Published pages only&rdquo; and &ldquo;Status
+            overview&rdquo; include them, the other goals do not.
           </p>
 
           <ul className="grid gap-3 md:grid-cols-2">
@@ -177,7 +179,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
               <GuestChoiceCard
                 id="none"
                 title="No guest access"
-                description="Guests see nothing except published status pages and wall screens shared by link."
+                description="Guests see nothing. Published status pages and wall screens shared by link stop opening for people who are not signed in."
                 current={state.kind === "none"}
                 disabled={!canUpdate.allowed || state.kind === "none"}
                 onApply={() => apply({ presetId: undefined })}
@@ -219,8 +221,9 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
         <CardContent className="flex flex-col gap-4">
           {areas.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Nothing beyond published status pages and wall screens. Guests
-              who open Checkstack land on the sign-in page.
+              Nothing. Guests who open Checkstack land on the sign-in page, and
+              published status pages and wall screens shared by link do not
+              open for them.
             </p>
           ) : (
             <ul className="grid gap-3 sm:grid-cols-2">

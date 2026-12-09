@@ -26,7 +26,7 @@ import {
   ListServicesAcrossStreamsSchema,
   ListServicesAcrossStreamsResultSchema,
 } from "./multi-stream-schemas";
-import { tracestreamAccess } from "./access";
+import { tracestreamAccess, tracestreamResourceTypes } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import { TraceStreamIdSchema } from "./ids";
 import {
@@ -110,6 +110,7 @@ export const tracestreamContract = {
     userType: "authenticated",
     access: [tracestreamAccess.manage],
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: tracestreamResourceTypes.stream, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: TraceStreamIdSchema }))

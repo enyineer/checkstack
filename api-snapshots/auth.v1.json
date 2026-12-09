@@ -1080,6 +1080,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "advanced": {
+                  "type": "string"
+                },
                 "detail": {
                   "type": "string"
                 },
@@ -1116,6 +1119,9 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "advanced": {
+                      "type": "string"
+                    },
                     "detail": {
                       "type": "string"
                     },
@@ -1142,6 +1148,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "advanced": {
+                  "type": "string"
+                },
                 "detail": {
                   "type": "string"
                 },
@@ -2070,6 +2079,9 @@
                 "label": {
                   "type": "string"
                 },
+                "labelPlural": {
+                  "type": "string"
+                },
                 "pluginId": {
                   "maxLength": 255,
                   "minLength": 1,
@@ -2415,13 +2427,17 @@
             },
             "name": {
               "type": "string"
+            },
+            "systemCount": {
+              "type": "number"
             }
           },
           "required": [
             "id",
             "name",
             "memberCount",
-            "isManager"
+            "isManager",
+            "systemCount"
           ],
           "type": "object"
         },
@@ -3791,6 +3807,12 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "names": {
             "additionalProperties": {
               "type": "string"

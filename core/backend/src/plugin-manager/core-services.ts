@@ -408,6 +408,13 @@ export function registerCoreServices({
         const authClient = rpcClient.forPlugin(AuthApi);
         await authClient.setOwner(params);
       },
+
+      deleteObjectRelations: async (params) => {
+        const rpcClient = await registry.get(coreServices.rpcClient, {
+          pluginId: "core",
+        });
+        await rpcClient.forPlugin(AuthApi).deleteObjectRelations(params);
+      },
     };
     return authService;
   });

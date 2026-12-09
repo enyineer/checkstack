@@ -254,6 +254,19 @@ export interface AccessRule {
   readonly resource: string;
 
   /**
+   * Singular, sentence-case name of the resource TYPE people see in the UI and
+   * AI output ("Health check", "Status page", "SLO"). Declare it once on the
+   * team-scopable rule pair (`accessPair(..., { pluginId, label })`); the
+   * Teams UI, the grant lists and the orphan-grant labels all read it through
+   * `auth.getResourceKinds`. Without it the kind falls back to a humanized
+   * resource noun.
+   */
+  readonly resourceLabel?: string;
+
+  /** Plural of {@link resourceLabel}; defaults to the label plus "s". */
+  readonly resourceLabelPlural?: string;
+
+  /**
    * The id of the plugin that OWNS this rule. REQUIRED: granted access-rule ids
    * are stored fully-qualified as `{pluginId}.{id}` (e.g. `incident.incident.read`)
    * so the same short id from two plugins never collides, and access checks ONLY
@@ -487,6 +500,10 @@ export function access(
   options: {
     /** Owning plugin id (REQUIRED) - rules are matched only as `{pluginId}.{id}`. */
     pluginId: string;
+    /** Singular sentence-case name of the resource type (see `AccessRule.resourceLabel`). */
+    label?: string;
+    /** Plural of `label`; defaults to the label plus "s". */
+    labelPlural?: string;
     isDefault?: boolean;
     isPublic?: boolean;
   },
@@ -501,6 +518,8 @@ export function access(
   return {
     id: `${resource}.${level}`,
     resource,
+    resourceLabel: options.label,
+    resourceLabelPlural: options.labelPlural,
     level,
     description,
     pluginId: options.pluginId,
@@ -561,6 +580,10 @@ export function accessPair(
   options: {
     /** Owning plugin id (REQUIRED) - rules are matched only as `{pluginId}.{id}`. */
     pluginId: string;
+    /** Singular sentence-case name of the resource type, e.g. "Health check". */
+    label?: string;
+    /** Plural of `label`; defaults to the label plus "s". */
+    labelPlural?: string;
   },
 ): { read: AccessRule; manage: AccessRule };
 /**
@@ -578,6 +601,10 @@ export function accessPair(
   options: {
     /** Owning plugin id (REQUIRED) - rules are matched only as `{pluginId}.{id}`. */
     pluginId: string;
+    /** Singular sentence-case name of the resource type, e.g. "Health check". */
+    label?: string;
+    /** Plural of `label`; defaults to the label plus "s". */
+    labelPlural?: string;
   },
 ): { read: AccessRule; operate: AccessRule; manage: AccessRule };
 export function accessPair(
@@ -587,13 +614,15 @@ export function accessPair(
     operate?: AccessLevelConfig;
     manage: AccessLevelConfig;
   },
-  options: { pluginId: string },
+  options: { pluginId: string; label?: string; labelPlural?: string },
 ): { read: AccessRule; operate?: AccessRule; manage: AccessRule } {
   const make = (level: AccessLevel, config: AccessLevelConfig) =>
     access(resource, level, config.description, {
       isDefault: config.isDefault,
       isPublic: config.isPublic,
       pluginId: options.pluginId,
+      label: options.label,
+      labelPlural: options.labelPlural,
     });
   return {
     read: make("read", levels.read),

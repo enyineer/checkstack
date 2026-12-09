@@ -1,0 +1,53 @@
+import "@checkstack/test-utils-frontend/setup";
+import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { render, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { createGateHarness } from "@checkstack/test-utils-frontend";
+import * as realFrontendApi from "@checkstack/frontend-api";
+import { ToastProvider } from "@checkstack/ui";
+import { expectPresent } from "./access/test-dom";
+
+const realFrontendApiModule = { ...realFrontendApi };
+const harness = createGateHarness();
+
+mock.module("@checkstack/frontend-api", () => ({
+  ...realFrontendApiModule,
+  useApi: harness.useApi,
+  usePluginClient: harness.usePluginClient,
+}));
+
+afterAll(() => {
+  mock.module("@checkstack/frontend-api", () => realFrontendApiModule);
+});
+
+const { TeamsTab } = await import("./TeamsTab");
+
+const screen = () => within(document.body);
+
+describe("TeamsTab", () => {
+  beforeEach(() => harness.reset());
+
+  it("shows how many systems each team looks after, next to its members", () => {
+    harness.setQueryData({
+      "auth.getTeams": [
+        { id: "t1", name: "Payments", memberCount: 4, systemCount: 3, isManager: false },
+        { id: "t2", name: "Web", memberCount: 1, systemCount: 1, isManager: false },
+        { id: "t3", name: "Newcomers", memberCount: 2, systemCount: 0, isManager: false },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <TeamsTab canReadTeams canManageTeams={false} onDataChange={async () => {}} />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    expect(screen().getAllByText("Systems").length).toBeGreaterThan(0);
+    // Counts with the right plural, in the table (and its mobile twin).
+    expect(screen().getAllByText("3").length).toBeGreaterThan(0);
+    expect(screen().getAllByText("systems").length).toBeGreaterThan(0);
+    expect(screen().getAllByText("system").length).toBeGreaterThan(0);
+    expectPresent(screen().getAllByText("Newcomers")[0]!);
+    expect(screen().getAllByText("0").length).toBeGreaterThan(0);
+  });
+});

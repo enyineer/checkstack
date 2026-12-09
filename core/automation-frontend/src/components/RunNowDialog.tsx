@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpLabel } from "../editor/HelpLabel";
 import { Play } from "lucide-react";
 import {
   Button,
@@ -117,7 +118,9 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
             </div>
           )}
           <div className="space-y-1">
-            <Label htmlFor="run-now-payload">Event payload (JSON)</Label>
+            <HelpLabel helpId="test.runNow" htmlFor="run-now-payload" className="text-sm" subject="Run now">
+              Event payload (JSON)
+            </HelpLabel>
             <p className="text-xs text-muted-foreground">
               {source === "last-run"
                 ? "Pre-filled from this trigger's most recent run."

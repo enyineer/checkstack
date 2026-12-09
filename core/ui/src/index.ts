@@ -32,6 +32,8 @@ export * from "./components/Page";
 export * from "./components/Textarea";
 export * from "./components/TightText";
 export * from "./components/Tooltip";
+export * from "./components/FieldHelp";
+export * from "./components/FieldHelp.logic";
 export * from "./components/Toggle";
 export * from "./components/Checkbox";
 export * from "./components/Alert";

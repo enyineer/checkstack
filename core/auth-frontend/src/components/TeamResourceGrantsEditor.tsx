@@ -17,6 +17,7 @@ import { AuthApi } from "@checkstack/auth-common";
 import type { TeamRole } from "@checkstack/common";
 import { Badge } from "@checkstack/ui";
 import { teamRoleLabel } from "../lib/team-roles.logic";
+import { grantName } from "../lib/grant-label.logic";
 import { ResourcePickerCombobox } from "./ResourcePickerCombobox";
 import { TeamRolePicker } from "./TeamRolePicker";
 
@@ -24,6 +25,11 @@ interface Grant {
   resourceType: string;
   resourceId: string;
   role: string;
+}
+
+function humanizeType({ resourceType }: { resourceType: string }): string {
+  const noun = (resourceType.split(".").at(-1) ?? resourceType).replaceAll(/[-_]/g, " ");
+  return noun.charAt(0).toUpperCase() + noun.slice(1);
 }
 
 export interface TeamResourceGrantsEditorProps {
@@ -59,6 +65,7 @@ const GrantTypeGroup: React.FC<{
     resourceIds: grants.map((g) => g.resourceId),
   });
   const names = nameData?.names ?? {};
+  const missing = new Set(nameData?.missing);
 
   const setAccess = authClient.writeRelation.useMutation({
     onSuccess: onChanged,
@@ -69,7 +76,15 @@ const GrantTypeGroup: React.FC<{
     onError: (e) => toastError(toast, "Failed to revoke", e),
   });
 
-  const nameFor = (id: string) => names[id] ?? id;
+  const nameFor = (id: string) =>
+    grantName({
+      objectId: id,
+      names,
+      missing,
+      loaded: nameData !== undefined,
+      // The group heading is the type's singular label, e.g. "Incident".
+      typeLabel: label,
+    }).text;
 
   return (
     <div className="space-y-1">
@@ -197,7 +212,11 @@ export const TeamResourceGrantsEditor: React.FC<
     }));
   const kinds = kindsData?.kinds ?? [];
   const labelByType = new Map(kinds.map((k) => [k.resourceType, k.label]));
-  const labelFor = (t: string) => labelByType.get(t) ?? t;
+  // Never a raw type id: a type no plugin declares a kind for is named by its
+  // last segment ("widget-thing" -> "Widget thing").
+  const labelFor = (t: string) =>
+    labelByType.get(t) ??
+    humanizeType({ resourceType: t });
 
   const groups = new Map<string, Grant[]>();
   for (const g of grants) {

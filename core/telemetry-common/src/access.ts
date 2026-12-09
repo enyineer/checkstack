@@ -54,6 +54,7 @@ export const telemetryAccess = {
     {
       // Owning plugin id - rules are matched only as `{pluginId}.{id}`.
       pluginId: pluginMetadata.pluginId,
+      label: "Telemetry source",
     },
   ),
   credential: {

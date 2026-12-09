@@ -25,7 +25,7 @@ The chart kit is exported from `@checkstack/ui`. Build any custom diagram on the
 
 | Primitive | Use for |
 |-----------|---------|
-| `TimeSeriesChart` | A numeric metric over time, with an optional healthy band, reference line, and a hover tooltip (`useBandHover` + `ChartTooltip`). |
+| `TimeSeriesChart` | A numeric metric over time: round y ticks, a local-time x axis, an optional secondary line (with a legend), healthy band, reference line, and a hover tooltip (`useBandHover` + `ChartTooltip`). |
 | `Sparkline` | A word-sized inline trend, with a `tone`. |
 | `GraduatedScale` | A single 0-100 value (rates, percentages) as a flat graduated ruler with a bar in the status colour. |
 | `StackedTimeline` | Stacked status counts per bucket (healthy/degraded/unhealthy), status-triad tokens. |
@@ -38,6 +38,23 @@ The chart kit is exported from `@checkstack/ui`. Build any custom diagram on the
 | `ChartTooltip` | The single shared chart tooltip. |
 
 All are presentational and framework-free at the math layer (the `chart-math` helpers are exported too, handy when you shape your own data).
+
+### Axes, units and edge cases
+
+`TimeSeriesChart` picks round tick values (0 / 100 / 200 / 300, never 147 / 221 / 285) and labels the time axis on round local times; the tick count follows the measured width. Pass `formatY` to format both the axis and the tooltip, `formatTooltipY` when the tooltip needs more precision than the axis, `integerTicks` for counts, and `zeroFloor={false}` for values that live far from zero (an availability percentage). Straight segments are the only mode, a lone sample between gaps draws as a dot, and the chart has no animation, so there is no low-power variant to maintain.
+
+Format values for a unit with `formatMetricUnitValue({ value, unit })` from `@checkstack/ui`. It scales `ms` and `s` into readable magnitudes (125000 ms is 2.1min), `bytes` in 1024 steps, keeps two decimals for percentages near 100 (99.95% is never shown as 100%), spaces word units ("5 days") and compacts large counts (12.5K). The health-check tiles and the metric, log and SLO charts all use it.
+
+```tsx
+import { TimeSeriesChart, formatMetricUnitValue } from "@checkstack/ui";
+
+<TimeSeriesChart
+  primary={{ id: "latency", label: "Latency", points }}
+  formatY={(value) => formatMetricUnitValue({ value, unit: "ms" })}
+/>;
+```
+
+`StackedTimeline` shows a legend of the layers present (turn it off with `showLegend={false}`) and titles day-long buckets with dates only.
 
 ### Example: a distribution over buckets
 
@@ -163,6 +180,10 @@ function MyVisualization({ systemId, configurationId, strategyId, dateRange }) {
   return <MyChart buckets={context.buckets} />;
 }
 ```
+
+## Seeing every chart in Storybook
+
+Every primitive has stories with edge cases (empty, a single point, all zero, gaps, very large and very small values, many categories, long labels, light and dark, reduced motion) under **Charts** and **Status** in the `@checkstack/ui` Storybook. The automatic tile kinds (one tile per `x-chart-type`, built from a real result schema through `buildTileModels`) are under **Health checks / Auto chart tiles**. Storybook also loads `core/*-frontend/stories/**/*.stories.tsx`, so a feature package can ship stories for charts that depend on its own models.
 
 ## Assertion tiles
 

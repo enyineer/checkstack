@@ -1,5 +1,9 @@
 import { describe, it, expect } from "bun:test";
-import { unionPrimaryGroupIds } from "./bulkSubscriptionStatus.logic";
+import {
+  fetchSubscriptionStatusChunked,
+  SUBSCRIPTION_STATUS_CHUNK_SIZE,
+  unionPrimaryGroupIds,
+} from "./bulkSubscriptionStatus.logic";
 
 const SYSTEM_TYPE = "catalog.system";
 const GROUP_TYPE = "catalog.group";
@@ -79,5 +83,40 @@ describe("unionPrimaryGroupIds", () => {
         resources: [{ targetTypeId: SYSTEM_TYPE, resourceKey: "sys-1" }],
       }),
     ).toEqual([]);
+  });
+});
+
+describe("fetchSubscriptionStatusChunked", () => {
+  it("answers for every one of 1250 groups without exceeding the per-call cap", async () => {
+    const groupIds = Array.from({ length: 1250 }, (_, i) => `g-${i}`);
+    const sizes: number[] = [];
+    const result = await fetchSubscriptionStatusChunked({
+      groupIds,
+      fetchChunk: async (chunk) => {
+        sizes.push(chunk.length);
+        // Mirrors the contract's groupIds.max(500) rejection.
+        if (chunk.length > SUBSCRIPTION_STATUS_CHUNK_SIZE) {
+          throw new Error("too many group ids");
+        }
+        return Object.fromEntries(chunk.map((id) => [id, id === "g-1100"]));
+      },
+    });
+    expect(Object.keys(result)).toHaveLength(1250);
+    expect(result["g-1100"]).toBe(true);
+    expect(result["g-0"]).toBe(false);
+    expect(sizes).toEqual([500, 500, 250]);
+  });
+
+  it("makes no request for an empty list", async () => {
+    let calls = 0;
+    const result = await fetchSubscriptionStatusChunked({
+      groupIds: [],
+      fetchChunk: async () => {
+        calls++;
+        return {};
+      },
+    });
+    expect(result).toEqual({});
+    expect(calls).toBe(0);
   });
 });

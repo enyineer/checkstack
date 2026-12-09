@@ -10,6 +10,7 @@ import {
   sparkValues,
   stackedStatusBuckets,
 } from "./sample-data";
+import { LowPowerScope } from "./LowPowerScope";
 
 const meta: Meta<typeof StatTile> = {
   title: "Charts/StatTile",
@@ -151,5 +152,52 @@ export const LightAndDark: Story = {
         </div>
       ))}
     </div>
+  ),
+};
+
+/** A long label truncates (with the full text on hover); a huge value wraps rather than overflowing. */
+export const LongLabelAndHugeValue: Story = {
+  render: () => (
+    <div className="w-60">
+      <StatTile
+        label="checkout-service.orders.line-items.p99.responseTimeMilliseconds"
+        value="12,345,678,901 ms"
+        hoverTitle="the full metric id"
+        sparkline={{ values: spark, ariaLabel: "trend" }}
+      />
+    </div>
+  ),
+};
+
+/** No data yet: the sparkline is simply absent and the value reads as a dash. */
+export const NoDataYet: Story = {
+  args: { label: "Response time", value: "–", tone: "unknown" },
+};
+
+/** A sparkline with a single sample draws a dot, an all-zero one a flat line. */
+export const SingleSampleAndAllZero: Story = {
+  render: () => (
+    <div className="grid max-w-md gap-3 sm:grid-cols-2">
+      <StatTile
+        label="Errors (1 sample)"
+        value="0"
+        sparkline={{ values: [0], ariaLabel: "one sample" }}
+      />
+      <StatTile
+        label="Errors (all zero)"
+        value="0"
+        tone="ok"
+        sparkline={{ values: [0, 0, 0, 0, 0], tone: "ok", ariaLabel: "all zero" }}
+      />
+    </div>
+  ),
+};
+
+/** Reduced motion: no chevron rotation, no expand animation. */
+export const LowPower: Story = {
+  render: () => (
+    <LowPowerScope>
+      <ExpandableDemo />
+    </LowPowerScope>
   ),
 };

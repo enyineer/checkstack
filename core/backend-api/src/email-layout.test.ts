@@ -114,3 +114,48 @@ describe("wrapInEmailLayout Porcelain chrome", () => {
     );
   });
 });
+
+describe("wrapInEmailLayout rich content", () => {
+  const base = { title: "Incident opened", bodyHtml: "<p>body</p>", importance: "critical" as const };
+
+  it("renders fields, the source / time meta line and an image", () => {
+    const html = wrapInEmailLayout({
+      ...base,
+      fields: [
+        { name: "Status", value: "Investigating" },
+        { name: "Duration", value: "12 min" },
+      ],
+      source: "Incidents",
+      timestamp: new Date("2026-05-01T09:48:00.000Z"),
+      imageUrl: "https://app.test/chart.png",
+    });
+    expect(html).toContain("Status");
+    expect(html).toContain("Investigating");
+    expect(html).toContain("Incidents · 2026-05-01 09:48 UTC");
+    expect(html).toContain('src="https://app.test/chart.png"');
+  });
+
+  it("escapes field text and omits the sections when empty", () => {
+    const html = wrapInEmailLayout({
+      ...base,
+      fields: [{ name: "<b>n</b>", value: '"v" & <i>' }],
+    });
+    expect(html).toContain("&lt;b&gt;n&lt;/b&gt;");
+    expect(html).toContain("&quot;v&quot; &amp; &lt;i&gt;");
+    const plain = wrapInEmailLayout(base);
+    expect(plain).not.toContain("UTC");
+    expect(plain).not.toContain("<img src=");
+  });
+
+  it("never emits a non-web link as an href (action, subject or image)", () => {
+    const html = wrapInEmailLayout({
+      ...base,
+      action: { label: "Open", url: "javascript:alert(1)" },
+      imageUrl: "data:image/svg+xml,<svg/>",
+      subjects: [{ kind: "catalog.system", id: "1", name: "S", url: "javascript:alert(2)" }],
+    });
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("data:image");
+    expect(html).not.toContain('class="button"');
+  });
+});

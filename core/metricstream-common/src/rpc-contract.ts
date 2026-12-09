@@ -20,7 +20,7 @@ import {
   ListMetricNamesAcrossStreamsSchema,
   ListMetricNamesAcrossStreamsResultSchema,
 } from "./multi-stream-schemas";
-import { metricstreamAccess } from "./access";
+import { metricstreamAccess, metricstreamResourceTypes } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import { MetricStreamIdSchema } from "./ids";
 import {
@@ -101,6 +101,7 @@ export const metricstreamContract = {
     userType: "authenticated",
     access: [metricstreamAccess.manage],
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: metricstreamResourceTypes.stream, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: MetricStreamIdSchema }))

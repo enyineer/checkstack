@@ -49,9 +49,28 @@ describe("team page model", () => {
     expect(topSystemRole({ systems: rows })).toBe("owner");
   });
 
-  it("falls back to the id when a name did not resolve", () => {
+  it("never shows a raw id: unresolved is unnamed, confirmed-missing is deleted", () => {
     const rows = buildSystemRows({ grants: [grants[0]!], names: {} });
-    expect(rows[0]!.name).toBe("s1");
+    expect(rows[0]!.name).toBe("Unnamed system");
+    expect(rows[0]!.deleted).toBe(false);
+    const gone = buildSystemRows({
+      grants: [grants[0]!],
+      names: {},
+      missing: ["s1"],
+    });
+    expect(gone[0]).toMatchObject({ name: "Deleted system", deleted: true });
+  });
+
+  it("names a deleted direct grant by its type", () => {
+    const groups = buildOtherGroups({
+      grants: [
+        { objectType: "incident.incident", objectId: "i1", relation: "owner" },
+      ],
+      namesByType: {},
+      missingByType: { "incident.incident": ["i1"] },
+      labelFor: () => "Incident",
+    });
+    expect(groups[0]!.grants[0]!.name).toBe("Deleted incident");
   });
 
   it("groups direct grants by type with names", () => {
@@ -74,6 +93,12 @@ describe("team page model", () => {
   });
 
   it("counts what the team also covers, in the fixed kind order", () => {
+    const kinds: Record<string, { label: string; labelPlural?: string }> = {
+      "incident.incident": { label: "Incident" },
+      "healthcheck.healthcheck": { label: "Health check" },
+      "dashboards.dashboard": { label: "Dashboard" },
+      "dependency.dependency": { label: "Dependency", labelPlural: "Dependencies" },
+    };
     const items = buildCoverageItems({
       covers: [
         { resourceType: "dashboards.dashboard", count: 1 },
@@ -82,6 +107,7 @@ describe("team page model", () => {
         { resourceType: "dependency.dependency", count: 2 },
         { resourceType: "slo.slo", count: 0 },
       ],
+      kindOf: (type) => kinds[type],
     });
     expect(items.map((i) => i.text)).toEqual([
       "12 incidents",
@@ -94,7 +120,7 @@ describe("team page model", () => {
   it("names an unknown kind from its label", () => {
     const items = buildCoverageItems({
       covers: [{ resourceType: "plugin.widget-thing", count: 3 }],
-      labelFor: () => "Widget-thing",
+      kindOf: () => ({ label: "Widget thing" }),
     });
     expect(items[0]!.text).toBe("3 widget things");
   });

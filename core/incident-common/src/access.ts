@@ -42,6 +42,7 @@ export const incidentAccess = {
     },
     {
       pluginId: pluginMetadata.pluginId,
+      label: "Incident",
     },
   ),
   /**

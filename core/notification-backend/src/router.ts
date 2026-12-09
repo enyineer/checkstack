@@ -19,8 +19,10 @@ import {
   notificationContract,
   NOTIFICATION_RECEIVED,
   NOTIFICATION_READ,
+  notificationRoutes,
   qualifyNotificationUrls,
 } from "@checkstack/notification-common";
+import { resolveRoute } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { NotificationCache } from "./cache";
@@ -28,6 +30,8 @@ import { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import {
   getUserNotifications,
+  getUserNotificationThreads,
+  deleteNotificationThread,
   getUnreadCount,
   markAsRead,
   deleteNotification,
@@ -211,6 +215,25 @@ export interface NotificationRouterDeps {
   ) => NotificationResourceAccessResolver | undefined;
 }
 
+function toThreadNotification(
+  n: Awaited<
+    ReturnType<typeof getUserNotificationThreads>
+  >["threads"][number]["members"][number],
+) {
+  return {
+    id: n.id,
+    userId: n.userId,
+    title: n.title,
+    body: n.body,
+    action: n.action ?? undefined,
+    importance: n.importance as "info" | "warning" | "critical",
+    isRead: n.isRead,
+    collapseKey: n.collapseKey ?? undefined,
+    subjects: n.subjects ?? undefined,
+    createdAt: n.createdAt,
+  };
+}
+
 export const createNotificationRouter = ({
   database,
   configService,
@@ -362,6 +385,7 @@ export const createNotificationRouter = ({
     preparedConfigs,
     qualifiedAction,
     qualifiedSubjects,
+    rich,
   }: {
     userId: string;
     notificationId: string;
@@ -373,6 +397,11 @@ export const createNotificationRouter = ({
     preparedConfigs: Map<string, PreparedStrategyConfig>;
     qualifiedAction: NotificationPayload["action"];
     qualifiedSubjects: NotificationPayload["subjects"];
+    /** Channel-neutral extras (origin, facts, image, event time). */
+    rich?: Pick<
+      NotificationPayload,
+      "source" | "fields" | "imageUrl" | "timestamp"
+    >;
   }): Promise<void> => {
     const authClient = rpcApi.forPlugin(AuthApi);
 
@@ -441,6 +470,7 @@ export const createNotificationRouter = ({
             | "critical",
           action: qualifiedAction,
           subjects: qualifiedSubjects,
+          ...rich,
           type: "notification",
         };
 
@@ -593,6 +623,38 @@ export const createNotificationRouter = ({
       }
     ),
 
+    getNotificationThreads: os.getNotificationThreads.handler(
+      async ({ input, context }) => {
+        const userId = (context.user as RealUser).id;
+        return cache.wrapNotifications(
+          userId,
+          { kind: "threads", ...input },
+          async () => {
+            const result = await getUserNotificationThreads(database, userId, {
+              limit: input.limit,
+              offset: input.offset,
+              unreadOnly: input.unreadOnly,
+            });
+            return {
+              items: result.threads.map((t) => {
+                const notifications = t.members.map((m) => toThreadNotification(m));
+                return {
+                  key: t.key,
+                  representative: notifications[0]!,
+                  count: t.count,
+                  unreadCount: t.unreadCount,
+                  notifications,
+                };
+              }),
+              total: result.total,
+              limit: input.limit,
+              offset: input.offset,
+            };
+          },
+        );
+      },
+    ),
+
     getUnreadCount: os.getUnreadCount.handler(async ({ context }) => {
       const userId = (context.user as RealUser).id;
       return cache.wrapUnread(userId, async () => {
@@ -603,7 +665,7 @@ export const createNotificationRouter = ({
 
     markAsRead: os.markAsRead.handler(async ({ input, context }) => {
       const userId = (context.user as RealUser).id;
-      await markAsRead(database, userId, input.id);
+      await markAsRead(database, userId, input.id, input.threadKey);
 
       // Mutation invariant: db.write → cache.invalidate (await) → signal.
       await cache.invalidateForUser(userId);
@@ -620,6 +682,15 @@ export const createNotificationRouter = ({
         await deleteNotification(database, userId, input.id);
         await cache.invalidateForUser(userId);
       }
+    ),
+
+    deleteNotificationThread: os.deleteNotificationThread.handler(
+      async ({ input, context }) => {
+        const userId = (context.user as RealUser).id;
+        await deleteNotificationThread(database, userId, input.threadKey);
+        await cache.invalidateForUser(userId);
+        void signalService.sendToUser(NOTIFICATION_READ, userId, {});
+      },
     ),
 
     // ==========================================================================
@@ -1430,8 +1501,17 @@ export const createNotificationRouter = ({
           return { notifiedCount: 0 };
         }
 
-        const { title, body, importance, action, collapseKey, subjects } =
-          input;
+        const {
+          title,
+          body,
+          importance,
+          action,
+          collapseKey,
+          subjects,
+          fields,
+          imageUrl,
+        } = input;
+        const dispatchedAt = new Date();
         const notificationValues = recipients.map((userId) => ({
           userId,
           title,
@@ -1516,6 +1596,12 @@ export const createNotificationRouter = ({
               preparedConfigs,
               qualifiedAction,
               qualifiedSubjects,
+              rich: {
+                source: spec.displayTitle,
+                fields,
+                imageUrl,
+                timestamp: dispatchedAt.toISOString(),
+              },
             });
           }
         }
@@ -1617,6 +1703,7 @@ export const createNotificationRouter = ({
           body: notification.body,
           importance: notification.importance ?? "info",
           action: notification.action,
+          timestamp: new Date().toISOString(),
           type: "transactional",
         };
 
@@ -1981,7 +2068,7 @@ export const createNotificationRouter = ({
         // Build the OAuth authorization URL
         const baseUrl = process.env.BASE_URL ?? "http://localhost:3000";
         const callbackUrl = `${baseUrl}/api/notification/oauth/${strategyId}/callback`;
-        const defaultReturnUrl = "/notification/settings";
+        const defaultReturnUrl = resolveRoute(notificationRoutes.routes.settings);
 
         // Signed, expiring state bound to this user + strategy (CSRF and
         // account-linking protection). The callback verifies the signature,
@@ -2086,36 +2173,28 @@ export const createNotificationRouter = ({
 
         const layoutConfig = await strategyService.getLayoutConfig(strategyId);
 
-        // Build test notification with markdown and action
+        // Build test notification that exercises the rich surface of the
+        // channel (title, markdown, fields, source, link button, timestamp).
+        const baseUrl = process.env.BASE_URL;
+        const settingsPath = resolveRoute(notificationRoutes.routes.settings);
         const testNotification: NotificationPayload = {
           title: "🧪 Test Notification",
           body: `This is a **test notification** from Checkstack!\n\nIf you're seeing this, your *${strategy.displayName}* channel is working correctly.\n\n✅ Markdown formatting\n✅ Emoji support\n✅ Action buttons (below)`,
           importance: "info",
           action: {
             label: "Open notification settings",
-            url: "/notification/settings",
+            url: baseUrl
+              ? `${baseUrl.replace(/\/$/, "")}${settingsPath}`
+              : settingsPath,
           },
+          fields: [
+            { name: "Channel", value: strategy.displayName, inline: true },
+            { name: "Status", value: "Working", inline: true },
+          ],
+          source: "Test notification",
+          timestamp: new Date().toISOString(),
           type: "notification",
         };
-
-        // Get base URL for action
-        const baseUrl = process.env.BASE_URL;
-        if (baseUrl && testNotification.action) {
-          // For localhost, use a demo URL to show action buttons work
-          // (Telegram rejects localhost URLs in action buttons)
-          const isLocalhost =
-            baseUrl.includes("localhost") || baseUrl.includes("127.0.0.1");
-          if (isLocalhost) {
-            testNotification.action.url =
-              "https://example.com/notification/settings";
-            testNotification.body +=
-              "\n\n_Note: Action button links to example\\.com in development since Telegram blocks localhost URLs\\._";
-          } else {
-            testNotification.action.url = `${baseUrl.replace(/\/$/, "")}${
-              testNotification.action.url
-            }`;
-          }
-        }
 
         // Migrate-then-validate the stored per-strategy userConfig against the
         // strategy's own schema before handing it to send().

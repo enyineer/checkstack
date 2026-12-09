@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpButton, HelpLabel } from "./HelpLabel";
 import {
   ActionCard,
   type ActionCardMenuItem,
@@ -75,12 +76,16 @@ export const TriggersEditor: React.FC<TriggersEditorProps> = ({
   return (
     <Card>
       <CardHeader className="border-b">
-        <CardTitle className="text-base">Triggers</CardTitle>
+        <CardTitle className="flex items-center gap-1 text-base">
+          Triggers (when)
+          <HelpButton helpId="trigger.event" subject="Triggers" />
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 p-3">
         {value.length === 0 && (
           <p className="text-xs italic text-muted-foreground">
-            An automation needs at least one trigger.
+            Step 1, "When": add what should start this automation, such as an
+            incident being created or a schedule. It needs at least one trigger.
           </p>
         )}
         {value.map((trigger, index) => (
@@ -216,7 +221,8 @@ const TriggerCard: React.FC<{
             <Badge variant="outline" className="text-[10px]">
               {selected.ownerPluginId}
             </Badge>
-            {selected.description}
+            <span className="min-w-0">{selected.description}</span>
+            <HelpButton helpId="trigger.event" subject="Triggers" />
           </div>
         )}
         {selected?.configSchema && (
@@ -233,9 +239,9 @@ const TriggerCard: React.FC<{
         <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label className="text-xs" htmlFor={`trigger-id-${index}`}>
+              <HelpLabel helpId="trigger.id" htmlFor={`trigger-id-${index}`}>
                 ID
-              </Label>
+              </HelpLabel>
               <Input
                 id={`trigger-id-${index}`}
                 value={value.id ?? ""}
@@ -280,9 +286,9 @@ const TriggerCard: React.FC<{
                 }
                 disabled={disabled}
               />
-              <Label className="text-xs">
+              <HelpLabel helpId="trigger.dwell" subject="Dwell">
                 Dwell: fire only if the matched state still holds after
-              </Label>
+              </HelpLabel>
             </div>
             {value.for !== undefined && (
               <DurationInput
@@ -311,9 +317,9 @@ const TriggerCard: React.FC<{
                 }
                 disabled={disabled}
               />
-              <Label className="text-xs">
+              <HelpLabel helpId="trigger.window" subject="Rate">
                 Rate: fire only after N occurrences within a window
-              </Label>
+              </HelpLabel>
             </div>
             {value.window !== undefined && (
               <WindowInput
@@ -366,7 +372,7 @@ const WindowInput: React.FC<{
     : "per automation";
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div className="space-y-1">
           <Label className="text-xs">Count</Label>
           <Input
@@ -421,7 +427,7 @@ const WindowInput: React.FC<{
       </div>
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <Label className="text-xs">Partition by</Label>
+          <HelpLabel helpId="trigger.partitionBy">Partition by</HelpLabel>
           {!disabled && (
             <VariablePicker
               scope={variableNodes}

@@ -1,5 +1,9 @@
 import { useMemo } from "react";
-import { TimeSeriesChart, type SeriesPoint } from "@checkstack/ui";
+import {
+  TimeSeriesChart,
+  formatMetricUnitValue,
+  type SeriesPoint,
+} from "@checkstack/ui";
 import type { HealthCheckDiagramSlotContext } from "../slots";
 
 import type { AnomalyBaselineDto } from "@checkstack/anomaly-common";
@@ -126,7 +130,7 @@ export const HealthCheckLatencyChart: React.FC<
             ? { value: band.to, label: "Expected max", tone: "warn" }
             : undefined
         }
-        formatY={(v) => `${Math.round(v)}ms`}
+        formatY={(value) => formatMetricUnitValue({ value, unit: "ms" })}
         ariaLabel={`Health check latency, average ${avgLatency.toFixed(0)} milliseconds${
           p95Points ? " with p95 envelope" : ""
         }`}

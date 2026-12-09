@@ -332,6 +332,7 @@ export const catalogContract = {
     userType: "authenticated",
     access: [catalogAccess.system.manage],
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: catalogResourceTypes.system, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: ResourceIdSchema.describe("Id of the system to delete.") }))
@@ -561,6 +562,7 @@ export const catalogContract = {
     userType: "authenticated",
     access: [catalogAccess.group.manage],
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: catalogResourceTypes.group, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: ResourceIdSchema.describe("Id of the group to delete.") }))
@@ -742,6 +744,7 @@ export const catalogContract = {
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
     instanceAccess: { idParam: "environmentId" },
+    deletes: { resourceType: catalogResourceTypes.environment, idParam: "environmentId" },
   })
     .route({ method: "DELETE" })
     .input(EnvironmentIdInputSchema)

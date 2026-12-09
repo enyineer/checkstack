@@ -1,11 +1,11 @@
 import React from "react";
+import { HelpLabel } from "../editor/HelpLabel";
 import { Link } from "react-router";
 import { ExternalLink, KeyRound, ShieldCheck } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute, APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import {
-  Label,
   Select,
   SelectContent,
   SelectItem,
@@ -72,7 +72,7 @@ export const RunAsServiceAccountPicker: React.FC<
   return (
     <div className="space-y-2">
       <div className="space-y-1">
-        <Label htmlFor="runAs">Run as (service account)</Label>
+        <HelpLabel helpId="automation.runAs" htmlFor="runAs" className="text-sm" subject="Run as">Run as (service account)</HelpLabel>
         <Select
           value={value || undefined}
           onValueChange={onValueChange}

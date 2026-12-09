@@ -7,11 +7,8 @@ import {
   type NotificationSendContext,
   type NotificationDeliveryResult,
 } from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-  IMPORTANCE_EMOJI,
-  renderSubjectsAsMarkdown,
-} from "@checkstack/notification-backend";
+import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend";
+import { buildWebexMarkdown } from "./message";
 import { pluginMetadata } from "./plugin-metadata";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -131,26 +128,7 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
     }
 
     try {
-      // Build message with markdown formatting
-      let markdown = `${IMPORTANCE_EMOJI[notification.importance]} **${
-        notification.title
-      }**`;
-
-      if (notification.body) {
-        markdown += `\n\n${notification.body}`;
-      }
-
-      const subjectsMarkdown = renderSubjectsAsMarkdown({
-        subjects: notification.subjects ?? [],
-        bullet: "-",
-      });
-      if (subjectsMarkdown) {
-        markdown += `\n\n${subjectsMarkdown}`;
-      }
-
-      if (notification.action?.url) {
-        markdown += `\n\n[${notification.action.label}](${notification.action.url})`;
-      }
+      const markdown = buildWebexMarkdown({ notification });
 
       // Send message via Webex API
       const response = await fetch(`${WEBEX_API_BASE}/messages`, {

@@ -174,6 +174,15 @@ export interface AuthService {
     teamId: string;
     isPrivate?: boolean;
   }): Promise<void>;
+  /**
+   * Remove every team grant (and the privacy marker) of a deleted object. Run
+   * by `autoAuthMiddleware` for procedures that declare `deletes`; best-effort,
+   * never throws into the already-completed delete.
+   */
+  deleteObjectRelations(params: {
+    objectType: string;
+    objectId: string;
+  }): Promise<void>;
 }
 
 /**

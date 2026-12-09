@@ -37,6 +37,16 @@ export interface PluginMetadata {
   pluginId: string;
 
   /**
+   * The product name people see for this plugin, in sentence case ("Health
+   * checks", "Status pages", "GitOps"). The ONE place the display name lives:
+   * capability groups, the role matrix, the access checker and AI tool output
+   * all read it (served by `auth.getCapabilities`). Required for every plugin
+   * that defines capabilities (`bun run check:capabilities` enforces it); never
+   * derive a label from `pluginId`.
+   */
+  title?: string;
+
+  /**
    * Previous plugin IDs that this plugin was known by.
    * Used during schema migrations to rename old schemas to the new name.
    * Only needed when renaming a plugin that has already been deployed.

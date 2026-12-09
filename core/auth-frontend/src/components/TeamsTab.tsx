@@ -35,6 +35,8 @@ interface Team {
   name: string;
   description?: string | null;
   memberCount: number;
+  /** Systems the team looks after. */
+  systemCount: number;
   isManager: boolean;
 }
 
@@ -222,6 +224,23 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
       ),
     },
     {
+      id: "systems",
+      header: "Systems",
+      headClassName: "text-right",
+      cellClassName: "text-right",
+      sortValue: (team) => team.systemCount,
+      cell: (team) => (
+        <>
+          <span className="text-sm font-semibold tabular-nums text-foreground">
+            {team.systemCount}
+          </span>{" "}
+          <span className="text-xs text-muted-foreground">
+            system{team.systemCount === 1 ? "" : "s"}
+          </span>
+        </>
+      ),
+    },
+    {
       id: "actions",
       header: "Actions",
       headClassName: "text-right",
@@ -300,6 +319,10 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
                           </div>
                           <p className="mt-2 truncate text-sm font-semibold text-foreground">
                             {team.name}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {team.systemCount} system
+                            {team.systemCount === 1 ? "" : "s"}
                           </p>
                           {team.description && (
                             <p className="truncate text-xs text-muted-foreground">

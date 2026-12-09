@@ -1015,6 +1015,39 @@ export class RelationTupleStore {
     return rows;
   }
 
+  /**
+   * How many parent objects (the platform's "systems") each team looks after:
+   * distinct concrete objects of any parent type on which the team holds a role.
+   * ONE grouped query for all `teamIds`, so a list of teams never costs a query
+   * per row. Teams with none are absent from the map (read it with `?? 0`).
+   */
+  async countParentObjectsByTeam({
+    teamIds,
+    parentTypes,
+  }: {
+    teamIds: readonly string[];
+    parentTypes: readonly string[];
+  }): Promise<Map<string, number>> {
+    if (teamIds.length === 0 || parentTypes.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        teamId: schema.relationTuple.subjectId,
+        count: sql<number>`count(distinct ${schema.relationTuple.objectType} || ':' || ${schema.relationTuple.objectId})`,
+      })
+      .from(schema.relationTuple)
+      .where(
+        and(
+          eq(schema.relationTuple.subjectType, "team"),
+          inArray(schema.relationTuple.subjectId, [...teamIds]),
+          inArray(schema.relationTuple.objectType, [...parentTypes]),
+          ne(schema.relationTuple.objectId, TYPE_OBJECT_ID),
+          inArray(schema.relationTuple.relation, [...READ_RELATIONS]),
+        ),
+      )
+      .groupBy(schema.relationTuple.subjectId);
+    return new Map(rows.map((row) => [row.teamId, Number(row.count)]));
+  }
+
   /** Resource types a team may create (creator tuples). */
   async listCreateGrants({ teamId }: { teamId: string }): Promise<string[]> {
     const rows = await this.db

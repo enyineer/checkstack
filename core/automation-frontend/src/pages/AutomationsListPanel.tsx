@@ -1,8 +1,9 @@
 import React from "react";
+import { AutomationsEmptyState } from "../components/AutomationsEmptyState";
 import { useRunNames } from "./use-run-names";
 import { RunStatusPill } from "./run-status-pill";
 import { useNavigate, useSearchParams } from "react-router";
-import { Workflow, Trash2, History } from "lucide-react";
+import { Trash2, History } from "lucide-react";
 import {
   usePluginClient,
   accessApiRef,
@@ -35,7 +36,6 @@ import {
   RowAction,
   LoadingSpinner,
   QueryErrorState,
-  EmptyState,
   ConfirmationModal,
   Accordion,
   AccordionItem,
@@ -555,20 +555,9 @@ const AutomationListContent: React.FC = () => {
               onRetry={() => query.refetch()}
             />
           ) : isEmpty ? (
-            <EmptyState
-              icon={<Workflow className="h-8 w-8 text-muted-foreground" />}
-              title={
-                systemFilter
-                  ? "No automations ran for this system"
-                  : "No automations yet"
-              }
-              description={
-                systemFilter
-                  ? "Automations show up here once one has run for the system."
-                  : canCreate
-                  ? 'Click "New automation" to wire your first trigger.'
-                  : "Once an admin creates an automation it will appear here."
-              }
+            <AutomationsEmptyState
+              systemFilter={Boolean(systemFilter)}
+              canCreate={canCreate}
             />
           ) : (
             <Accordion

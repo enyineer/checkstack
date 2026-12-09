@@ -201,6 +201,14 @@ With `concurrency_scope: context_key` the mode applies per context (per system, 
 
 **Start from a template.** **New automation** on the Automations page opens the **Templates** tab (`/automations/templates`), a gallery of ready-made automations (for example *Mirror Jira issues as incidents* or *Page on-call on sustained degradation*). Picking one opens it in the editor with placeholders to fill in. Nothing is saved until you click **Save**. **Start blank** opens an empty editor.
 
+**Start from the empty state.** With no automations yet, the list offers three ways in: **Start from a template**, **Describe it to the assistant** (for example *When a critical incident is created, open a Jira issue and notify the on-call channel*), or **Start blank**. The editor reads top to bottom as the sentence it builds: **Triggers (when)**, **Conditions (if)**, **Actions (then)**.
+
+**Use the "i" buttons.** Most fields have a small **i** button next to the label. Click it (or press Enter or Space while it is focused) for a short explanation: what the field does, how it works, an example, and a link to these docs. Press Escape to close it. The same explanations are given to the AI assistant, so it describes fields the way the editor does. Fields that come from an integration can carry the same help.
+
+**Pick fields instead of typing paths.** In a trigger filter, press the field box to open the list of fields the event really carries. Each field shows its type and an **Example** value, so `trigger.payload.status` reads as `"open"` rather than a bare path. In a free-form condition, the **fx** button opens the same variables as a tree.
+
+**Check a filter before you save.** Under a trigger filter, **Test with a sample event** shows an example payload built from the event's fields. Edit it and the editor tells you at once whether the trigger would fire. Nothing runs and nothing is sent. Conditions are bare expressions, so if you paste `{{ }}` into one the field says so and offers **Remove them for me**.
+
 **Edit visually or as YAML.** The editor has a **Visual** builder and a **YAML** tab that edit the same definition. Problems show as a red badge on the affected card and as **issues blocking** next to **Save**.
 
 **Ask the assistant.** The chat [assistant](/checkstack/user-guide/) can propose an automation for you. It looks up real service accounts, connections, and integration fields before drafting, and validates the result, so you review a working automation on a confirm card.

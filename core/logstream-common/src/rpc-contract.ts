@@ -25,7 +25,7 @@ import {
   ListPatternAlertsResultSchema,
   ListPatternAlertsSchema,
 } from "./pattern-alerts";
-import { logstreamAccess } from "./access";
+import { logstreamAccess, logstreamResourceTypes } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import { LogStreamIdSchema } from "./ids";
 import {
@@ -126,6 +126,7 @@ export const logstreamContract = {
     userType: "authenticated",
     access: [logstreamAccess.manage],
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: logstreamResourceTypes.stream, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: LogStreamIdSchema }))

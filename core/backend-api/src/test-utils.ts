@@ -73,6 +73,7 @@ export function createMockRpcContext(
         isPrivate: false,
       }),
       setOwner: mock(() => Promise.resolve()),
+      deleteObjectRelations: mock(() => Promise.resolve()),
     },
     healthCheckRegistry: {
       register: mock(),

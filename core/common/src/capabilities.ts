@@ -87,6 +87,12 @@ export interface CapabilityDefinition {
   /** `<pluginId>.<key>` */
   readonly id: CapabilityId;
   readonly pluginId: string;
+  /**
+   * The owning plugin's display name (`pluginMetadata.title`), the heading its
+   * capabilities are grouped under. Undefined only when the plugin forgot to
+   * declare one (`validateCapabilityRegistry` reports it).
+   */
+  readonly pluginTitle?: string;
   readonly key: string;
   readonly title: string;
   readonly description: string;
@@ -134,7 +140,7 @@ const CAPABILITY_KEY_PATTERN = /^[a-z][a-zA-Z0-9-]*$/;
  * ```
  */
 export function defineCapabilities<LocalKey extends string>(
-  pluginMetadata: Pick<PluginMetadata, "pluginId">,
+  pluginMetadata: Pick<PluginMetadata, "pluginId" | "title">,
   definitions: Record<LocalKey, CapabilityInput<LocalKey>>,
 ): Record<LocalKey, CapabilityDefinition> {
   const { pluginId } = pluginMetadata;
@@ -155,6 +161,7 @@ export function defineCapabilities<LocalKey extends string>(
     result[key] = {
       id,
       pluginId,
+      pluginTitle: pluginMetadata.title,
       key,
       title: input.title,
       description: input.description,
@@ -247,6 +254,7 @@ export function rulesForCapabilities({
 export type CapabilityIssueCode =
   | "duplicate-id"
   | "missing-title"
+  | "missing-plugin-title"
   | "missing-description"
   | "unknown-requires"
   | "requires-cycle"
@@ -299,6 +307,14 @@ export function validateCapabilityRegistry({
         capabilityId: capability.id,
         message: `Capability "${capability.id}" has no title.`,
         fix: "Add a short sentence-case title, e.g. \"Respond to incidents\".",
+      });
+    }
+    if ((capability.pluginTitle ?? "").trim() === "") {
+      issues.push({
+        code: "missing-plugin-title",
+        capabilityId: capability.id,
+        message: `Plugin "${capability.pluginId}" (capability "${capability.id}") has no display title.`,
+        fix: "Add a sentence-case `title` (e.g. \"Health checks\") to the plugin's definePluginMetadata call.",
       });
     }
     if (capability.description.trim() === "") {
@@ -420,28 +436,29 @@ export const PRESET_ROLES: readonly PresetRole[] = [
     id: "viewer",
     level: "view",
     title: "Viewer",
-    description: "Can see everything but cannot change anything.",
+    description:
+      "Can see systems and what runs on them: health, incidents, maintenance, SLOs, dashboards, status pages, logs, metrics and traces. Cannot change anything, and cannot see users, roles, teams or platform settings.",
   },
   {
     id: "responder",
     level: "operate",
     title: "Responder",
     description:
-      "Everything a Viewer can do, plus acting on existing things: acknowledge, respond to incidents, run and pause checks, mute anomalies.",
+      "Everything a Viewer can do, plus acting on existing things: acknowledge issues, respond to incidents and maintenances, pause and resume health checks, run automations, mute anomalies and log patterns.",
   },
   {
     id: "editor",
     level: "edit",
     title: "Editor",
     description:
-      "Everything a Responder can do, plus creating and changing configuration such as checks, SLOs, dashboards and automations.",
+      "Everything a Responder can do, plus creating and changing configuration: systems, health checks, SLOs, dashboards, automations, streams and status pages. Cannot publish status pages, manage users, roles or secrets, or change platform settings.",
   },
   {
     id: "admin",
     level: "admin",
     title: "Admin",
     description:
-      "Full access to everything, including deleting, publishing, granting access and changing settings.",
+      "Full access to everything: users, roles and teams, secrets, publishing status pages, integrations, GitOps, notifications and platform settings.",
   },
 ];
 

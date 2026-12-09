@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
-import { dependencyAccess } from "./access";
+import { dependencyAccess, dependencyResourceTypes } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   DependencySchema,
@@ -181,6 +181,7 @@ export const dependencyContract = {
     // OR a team Editor/Owner role on EVERY system it connects (source AND
     // target). The edge inherits through both systems (configuration kind).
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: dependencyResourceTypes.dependency, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(

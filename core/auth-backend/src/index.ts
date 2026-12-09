@@ -108,6 +108,7 @@ import {
 import { createEmailSignInThrottlePlugin } from "./email-sign-in-throttle";
 import { pruneExpiredOneTimeIds } from "./one-time-id-store";
 import { authHooks } from "./hooks";
+import { createOrphanSweepStore, sweepOrphanGrants } from "./orphan-grants";
 import { selfServiceUserCreationRefusal } from "./user-create-guard";
 
 // Periodic prune of expired `better_auth_rate_limit` rows. The limiter's
@@ -130,6 +131,16 @@ const RATE_LIMIT_PRUNE_JOB_ID = "auth-rate-limit-prune-sweep";
 const RATE_LIMIT_PRUNE_WORKER_GROUP = "auth-rate-limit-prune-worker";
 /** Run the prune sweep hourly (cron at minute 0). */
 const RATE_LIMIT_PRUNE_CRON = "0 * * * *";
+
+// Orphan grant sweep: removes team grants on objects their owning plugin says no
+// longer exist (see `orphan-grants.ts`). Runs once at boot and then every six
+// hours, on one pod at a time (advisory lock), so a delete that bypassed the
+// RPC (a cascade, a GitOps reconcile) never leaves grants behind for long.
+const ORPHAN_SWEEP_QUEUE = "auth-orphan-grant-sweep";
+const ORPHAN_SWEEP_JOB_ID = "auth-orphan-grant-sweep-job";
+const ORPHAN_SWEEP_WORKER_GROUP = "auth-orphan-grant-sweep-worker";
+const ORPHAN_SWEEP_CRON = "23 */6 * * *";
+const ORPHAN_SWEEP_LOCK_KEY = "auth.orphan-grant-sweep";
 
 /**
  * Safety-net interval for converging this pod's better-auth instance with the
@@ -181,6 +192,8 @@ export default createBackendPlugin({
     // Set during init once the CacheManager is available; the `validate` closure
     // and the RoleMembershipStore instances read it from here.
     let authCache: AuthCache | undefined;
+    /** Runs the orphan grant sweep on at most one pod (set in `init`). */
+    let runOrphanGrantSweep: (() => Promise<void>) | undefined;
 
     const strategies: AuthStrategy<unknown>[] = [];
 
@@ -482,6 +495,7 @@ export default createBackendPlugin({
         queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
         contractRegistry: coreServices.contractRegistry,
+        advisoryLock: coreServices.advisoryLock,
       },
       init: async ({
         database,
@@ -494,6 +508,7 @@ export default createBackendPlugin({
         queueManager,
         cacheManager,
         contractRegistry,
+        advisoryLock,
       }) => {
         usageMetrics.registerSizeMetric(
           {
@@ -1213,6 +1228,49 @@ export default createBackendPlugin({
           },
         );
 
+        // Orphan grant sweep (see `orphan-grants.ts`): one pod at a time.
+        const orphanSweepStore = createOrphanSweepStore({
+          db: database as SafeDatabase<typeof schema>,
+        });
+        runOrphanGrantSweep = async () => {
+          const lock = await advisoryLock.tryAcquire(ORPHAN_SWEEP_LOCK_KEY);
+          if (!lock) {
+            logger.debug(
+              "[auth-backend] Orphan grant sweep already running on another pod, skipping.",
+            );
+            return;
+          }
+          try {
+            await sweepOrphanGrants({
+              store: orphanSweepStore,
+              resolverFor: (objectType) =>
+                resourceResolverRegistry.get(objectType),
+              logger,
+              onTypeChanged: async (objectType) => {
+                await authCache?.invalidatePrivateObjectIds(objectType);
+              },
+            });
+          } finally {
+            await lock.release();
+          }
+        };
+        const orphanSweepQueue = queueManager.getQueue<Record<string, never>>(
+          ORPHAN_SWEEP_QUEUE,
+        );
+        await orphanSweepQueue.consume(
+          async () => {
+            await runOrphanGrantSweep?.();
+          },
+          {
+            consumerGroup: ORPHAN_SWEEP_WORKER_GROUP,
+            maxRetries: 0, // Idempotent; the next tick retries anyway.
+          },
+        );
+        await orphanSweepQueue.scheduleRecurring(
+          {},
+          { jobId: ORPHAN_SWEEP_JOB_ID, cronPattern: ORPHAN_SWEEP_CRON },
+        );
+
         logger.debug("✅ Auth Backend initialized.");
       },
       // Phase 3: After all plugins are ready - sync all access rules including defaults
@@ -1356,6 +1414,15 @@ export default createBackendPlugin({
         // platform CacheManager, so a mutation's `invalidate` (a `delete` on the
         // shared backend) is visible to every pod immediately with a distributed
         // provider. The prior per-pod caches + broadcast hooks were removed.
+
+        // Every plugin has registered its resolver by now: clean up grants left
+        // on objects that no longer exist. Background and best-effort - a failed
+        // sweep retries on the recurring schedule.
+        void runOrphanGrantSweep?.().catch((error: unknown) => {
+          logger.warn(
+            `[auth-backend] Orphan grant sweep failed: ${String(error)}`,
+          );
+        });
 
         logger.debug("✅ Auth Backend afterPluginsReady complete.");
       },

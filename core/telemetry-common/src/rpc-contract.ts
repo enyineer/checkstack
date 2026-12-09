@@ -5,7 +5,7 @@ import {
 } from "@checkstack/common";
 import { z } from "zod";
 import { projectCreatedSourceForModel } from "./ai-projections";
-import { telemetryAccess } from "./access";
+import { telemetryAccess, telemetryResourceTypes } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   TelemetrySourceSchema,
@@ -117,6 +117,7 @@ export const telemetryContract = {
     userType: "authenticated",
     access: [telemetryAccess.manage],
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: telemetryResourceTypes.source, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: SourceIdSchema }))

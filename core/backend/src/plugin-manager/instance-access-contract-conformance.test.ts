@@ -42,7 +42,8 @@ interface InstanceAccess {
 }
 interface ProcMeta {
   access?: Array<{ resource: string; pluginId: string }>;
-  instanceAccess?: InstanceAccess;
+  instanceAccess?: InstanceAccess & { bulkManage?: { idsParam?: string } };
+  deletes?: { resourceType: string; idParam?: string; resultsKey?: string };
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -157,5 +158,100 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
     // A dangling parent/sibling type means the grant check keys on a type no
     // contract team-scopes, so it fails closed forever. Print the offenders.
     expect(danglers).toEqual([]);
+  });
+
+  // Deleting a team-scoped object must drop its team grants (the platform does
+  // it from the `deletes` declaration), otherwise the team page keeps listing a
+  // grant on an object that no longer exists. Per type: each delete procedure
+  // below declares the qualified type its grants are keyed on.
+  const DELETE_PROCS: Array<{ plugin: string; proc: string; type: string; id: string }> = [
+    { plugin: "catalog", proc: "deleteSystem", type: "catalog.system", id: "id" },
+    { plugin: "catalog", proc: "deleteGroup", type: "catalog.group", id: "id" },
+    { plugin: "catalog", proc: "deleteEnvironment", type: "catalog.environment", id: "environmentId" },
+    { plugin: "incident", proc: "deleteIncident", type: "incident.incident", id: "id" },
+    { plugin: "maintenance", proc: "deleteMaintenance", type: "maintenance.maintenance", id: "id" },
+    { plugin: "healthcheck", proc: "deleteConfiguration", type: "healthcheck.healthcheck", id: "id" },
+    { plugin: "slo", proc: "deleteObjective", type: "slo.slo", id: "id" },
+    { plugin: "dependency", proc: "deleteDependency", type: "dependency.dependency", id: "id" },
+    { plugin: "dashboards", proc: "deleteDashboard", type: "dashboards.dashboard", id: "id" },
+    { plugin: "status-page", proc: "deleteStatusPage", type: "statuspage.page", id: "id" },
+    { plugin: "automation", proc: "deleteAutomation", type: "automation.automation", id: "id" },
+    { plugin: "telemetry", proc: "deleteSource", type: "telemetry.source", id: "id" },
+    { plugin: "tracestream", proc: "deleteStream", type: "tracestream.stream", id: "id" },
+    { plugin: "logstream", proc: "deleteStream", type: "logstream.stream", id: "id" },
+    { plugin: "metricstream", proc: "deleteStream", type: "metricstream.stream", id: "id" },
+    { plugin: "secrets", proc: "deleteSecret", type: "secrets.secret", id: "name" },
+  ];
+
+  const metaOf = ({ plugin, proc }: { plugin: string; proc: string }) => {
+    const entry = contracts.find(
+      (c) =>
+        c.file.includes(`/${plugin}-common/`) &&
+        procMeta(c.contract[proc]) !== undefined,
+    );
+    return entry ? procMeta(entry.contract[proc]) : undefined;
+  };
+
+  for (const expected of DELETE_PROCS) {
+    it(`${expected.plugin}.${expected.proc} releases the grants of ${expected.type}`, () => {
+      const meta = metaOf(expected);
+      expect(meta).toBeDefined();
+      expect(meta?.deletes?.resourceType).toBe(expected.type);
+      expect(meta?.deletes?.idParam).toBe(expected.id);
+      // The id released is the id the caller was authorized against.
+      expect(meta?.instanceAccess?.idParam).toBe(expected.id);
+      expect(teamScopableTypes.has(expected.type)).toBe(true);
+    });
+  }
+
+  it("bulk deletes release the ids that went, keyed on the same type", () => {
+    for (const { plugin, proc, type } of [
+      { plugin: "incident", proc: "bulkDeleteIncidents", type: "incident.incident" },
+      { plugin: "maintenance", proc: "bulkDeleteMaintenances", type: "maintenance.maintenance" },
+    ]) {
+      const meta = metaOf({ plugin, proc });
+      expect(meta?.deletes?.resourceType).toBe(type);
+      expect(meta?.deletes?.resultsKey).toBeDefined();
+      expect(meta?.instanceAccess?.bulkManage).toBeDefined();
+    }
+  });
+
+  it("no team-scoped delete procedure forgets to declare `deletes`", () => {
+    // Deleting a CHILD of an object (an update, a log pattern) keeps the
+    // parent's grants: those procedures key on the parent id and are listed.
+    const CHILD_DELETES = new Set(["deleteUpdate", "deletePattern"]);
+    const missing: string[] = [];
+    for (const { file, contract } of contracts) {
+      for (const [name, proc] of Object.entries(contract)) {
+        if (!/^(delete|bulkDelete)[A-Z]/.test(name) || CHILD_DELETES.has(name)) {
+          continue;
+        }
+        const meta = procMeta(proc);
+        const ia = meta?.instanceAccess;
+        const scoped = ia?.idParam !== undefined || ia?.bulkManage !== undefined;
+        const rule = meta?.access?.[0];
+        if (!scoped || !rule) continue;
+        if (!teamScopableTypes.has(`${rule.pluginId}.${rule.resource}`)) continue;
+        if (!meta?.deletes) missing.push(`${file} :: ${name}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("every declared `deletes` type is team-scoped and every id path is an input", () => {
+    const bad: string[] = [];
+    for (const { file, contract } of contracts) {
+      for (const [name, proc] of Object.entries(contract)) {
+        const deletes = procMeta(proc)?.deletes;
+        if (!deletes) continue;
+        if (!teamScopableTypes.has(deletes.resourceType)) {
+          bad.push(`${file} :: ${name} -> ${deletes.resourceType} is not team-scoped`);
+        }
+        if (!deletes.idParam && !deletes.resultsKey) {
+          bad.push(`${file} :: ${name} declares neither idParam nor resultsKey`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
   });
 });

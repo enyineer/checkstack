@@ -124,6 +124,41 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
           <ul className="space-y-1.5" aria-label="Systems and team roles">
             {systems.map((row) => {
               const editable = canShare(row.objectId);
+              if (row.deleted) {
+                // The system no longer exists: only the leftover grant can go.
+                return (
+                  <li
+                    key={row.objectId}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-inset p-2"
+                  >
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-muted-foreground">
+                      {row.name}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary">
+                        {teamRoleLabel({ role: row.role })}
+                      </Badge>
+                      {isAdmin && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            removeRole.mutate({
+                              objectType: parentType,
+                              objectId: row.objectId,
+                              teamId,
+                            })
+                          }
+                          aria-label="Remove the grant on a deleted system"
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
+                    </div>
+                  </li>
+                );
+              }
               return (
                 <li
                   key={row.objectId}

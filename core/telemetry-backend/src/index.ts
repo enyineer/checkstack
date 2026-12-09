@@ -18,7 +18,9 @@ import {
   telemetryCapabilities,
   pluginMetadata,
   telemetrySettingsPage,
+  telemetryResourceTypes,
 } from "@checkstack/telemetry-common";
+import { ilike, inArray } from "drizzle-orm";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import * as schema from "./schema";
 import {
@@ -203,6 +205,28 @@ export default createBackendPlugin({
         // The runtime injects the plugin's schema-scoped db typed generically;
         // narrow it to this plugin's schema (established repo pattern).
         const db = database as SafeDatabase<typeof schema>;
+
+        // Team grants on a source are stored as opaque `telemetry.source:<id>`
+        // rows. The resolver lets the Teams admin UI render them by name AND
+        // lets auth's orphan sweep tell which sources still exist.
+        resourceResolverRegistry.register(telemetryResourceTypes.source, {
+          resolveNames: async (ids) => {
+            if (ids.length === 0) return new Map();
+            const rows = await db
+              .select({ id: schema.telemetrySources.id, name: schema.telemetrySources.name })
+              .from(schema.telemetrySources)
+              .where(inArray(schema.telemetrySources.id, ids));
+            return new Map(rows.map((row) => [row.id, row.name]));
+          },
+          search: async (query, limit) => {
+            const rows = await db
+              .select({ id: schema.telemetrySources.id, name: schema.telemetrySources.name })
+              .from(schema.telemetrySources)
+              .where(ilike(schema.telemetrySources.name, `%${query}%`))
+              .limit(limit);
+            return rows;
+          },
+        });
 
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).contribute(

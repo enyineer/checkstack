@@ -353,6 +353,8 @@ export const createAuthRouter = (
     getResourceKinds?: () => {
       resourceType: string;
       label: string;
+      /** Plural of `label` ("Health checks"). */
+      labelPlural: string;
       pluginId: string;
       createCapable: boolean;
     }[];
@@ -2327,12 +2329,26 @@ export const createAuthRouter = (
       ? teams
       : teams.filter((t) => scope!.has(t.id));
 
+    // Systems per team: ONE grouped query for the whole visible list.
+    const parentTypes = [
+      ...new Set(
+        (resourceResolverRegistry?.inheritance?.list() ?? []).map(
+          (edge) => edge.parentType,
+        ),
+      ),
+    ];
+    const systemCounts = await tupleStore.countParentObjectsByTeam({
+      teamIds: visibleTeams.map((t) => t.id),
+      parentTypes,
+    });
+
     return visibleTeams.map((t) => ({
       id: t.id,
       name: t.name,
       description: t.description,
       memberCount: memberCounts.filter((m) => m.teamId === t.id).length,
       isManager: managedTeamIds.has(t.id),
+      systemCount: systemCounts.get(t.id) ?? 0,
     }));
   });
 
@@ -2876,7 +2892,11 @@ export const createAuthRouter = (
       if (allowedIds.length === 0) return { names: {} };
       try {
         const map = await resolver.resolveNames(allowedIds);
-        return { names: Object.fromEntries(map) };
+        return {
+          names: Object.fromEntries(map),
+          // The owning plugin answered, so an id it did not return is gone.
+          missing: allowedIds.filter((id) => !map.has(id)),
+        };
       } catch (error) {
         logger.error(
           `resolveResourceNames failed for ${input.resourceType}: ${String(error)}`,

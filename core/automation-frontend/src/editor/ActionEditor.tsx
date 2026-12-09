@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpButton } from "./HelpLabel";
 import {
   Accordion,
   AccordionContent,
@@ -15,6 +16,7 @@ import type {
   ActionInput,
   ActionPath,
   AutomationDefinition,
+  AutomationFieldHelpId,
   ChooseInput,
   ConditionGuardInput,
   DelayInput,
@@ -76,15 +78,19 @@ export interface ActionEditorProps {
 const MetaField: React.FC<{
   label: string;
   htmlFor?: string;
+  helpId?: AutomationFieldHelpId;
   children: React.ReactNode;
-}> = ({ label, htmlFor, children }) => (
+}> = ({ label, htmlFor, helpId, children }) => (
   <div className="space-y-1.5">
-    <label
-      htmlFor={htmlFor}
-      className="block text-xs font-medium text-muted-foreground"
-    >
-      {label}
-    </label>
+    <span className="flex items-center gap-1">
+      <label
+        htmlFor={htmlFor}
+        className="block text-xs font-medium text-muted-foreground"
+      >
+        {label}
+      </label>
+      {helpId && <HelpButton helpId={helpId} subject={label} />}
+    </span>
     {children}
   </div>
 );
@@ -238,7 +244,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             <AccordionContent className="pb-0">
               <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-3">
                 <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                  <MetaField label="Id" htmlFor={`${stableId}-id`}>
+                  <MetaField label="Id" htmlFor={`${stableId}-id`} helpId="action.id">
                     <Input
                       id={`${stableId}-id`}
                       value={value.id ?? ""}
@@ -283,7 +289,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                   </MetaField>
                 </div>
 
-                <MetaField label="On failure">
+                <MetaField label="On failure" helpId="action.continueOnError">
                   <div
                     className={cn(
                       "flex h-8 items-center gap-2 select-none",

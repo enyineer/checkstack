@@ -8,6 +8,7 @@ import {
   type ObjectTuple,
   type ProcedureWithMeta,
 } from "@checkstack/common";
+import { GUEST_ACCESS_PRESETS } from "@checkstack/auth-common";
 import type {
   AuthUser,
   ResourceResolverRegistry,
@@ -26,12 +27,24 @@ import {
   explainCapability,
   explainObjectAccess,
   explainProcedure,
+  type RuleContext,
   type ExplainedPrincipal,
   type ExplainLoaders,
   type ExplainObject,
   type ExplainProcedureFacts,
 } from "./explain-access";
 import { ANONYMOUS_ROLE_ID } from "./role-ids";
+
+/** Titles of the guest goals (presets) that include a capability. */
+function guestPresetTitlesFor({
+  capabilityId,
+}: {
+  capabilityId: string;
+}): string[] {
+  return GUEST_ACCESS_PRESETS.filter((p) =>
+    p.capabilityIds.includes(capabilityId),
+  ).map((p) => p.title);
+}
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -223,6 +236,25 @@ export function createExplainAccess({
     }
   };
 
+  /** The capability (and guest goals) that include a rule, for advice wording. */
+  const ruleContextFor = ({ ruleId }: { ruleId: string }): RuleContext => {
+    const capability = getCapabilities().find((c) =>
+      c.ruleIds.includes(ruleId),
+    );
+    return {
+      title: getAccessRuleTitle(ruleId),
+      capability: capability && {
+        id: capability.id,
+        title: capability.title,
+        level: capability.level,
+        publicSafe: capability.publicSafe === true,
+      },
+      guestPresets: capability
+        ? guestPresetTitlesFor({ capabilityId: capability.id })
+        : [],
+    };
+  };
+
   const makeLoaders = ({
     principal,
   }: {
@@ -231,6 +263,7 @@ export function createExplainAccess({
     const teamIds = principal.teams.map((t) => t.id);
     return {
       ruleTitle: ({ ruleId }) => getAccessRuleTitle(ruleId),
+      ruleContext: ruleContextFor,
       hasAnyTypeGrant: async ({ objectType, action, includeCreator }) => {
         if (teamIds.length === 0) return false;
         return tupleStore.hasAnyTypeGrant({
@@ -394,7 +427,11 @@ export function createExplainAccess({
           message: `Unknown capability "${target.capabilityId}". List them with auth.getCapabilities.`,
         });
       }
-      return explainCapability({ principal, capability });
+      return explainCapability({
+        principal,
+        capability,
+        guestPresets: guestPresetTitlesFor({ capabilityId: capability.id }),
+      });
     }
 
     const loaders = makeLoaders({ principal });
@@ -426,6 +463,7 @@ export function createExplainAccess({
       action: target.action,
       ruleId,
       ruleTitle: getAccessRuleTitle(ruleId),
+      ruleContext: ruleContextFor({ ruleId }),
       teamNames,
     });
   };

@@ -503,7 +503,8 @@ export const authContract = {
       summary:
         "a global `auth.teams.read` holder resolves any id; anyone else only " +
         "gets names for resources granted to a team they are a member or " +
-        "manager of (other ids are omitted).",
+        "manager of (other ids are omitted). `missing` lists only ids in that " +
+        "same scope that the owning plugin confirmed no longer exist.",
     },
   })
     .input(
@@ -518,7 +519,17 @@ export const authContract = {
           .describe("Ids of the resources."),
       }),
     )
-    .output(z.object({ names: z.record(z.string(), z.string()) })),
+    .output(
+      z.object({
+        names: z.record(z.string(), z.string()),
+        missing: z
+          .array(z.string())
+          .optional()
+          .describe(
+            "Requested ids the owning plugin confirmed no longer exist (a grant left on a deleted object). Absent when the type has no resolver or it failed.",
+          ),
+      }),
+    ),
 
   // Search an owning plugin's resources of a type, for the "grant a team access
   // to a resource" picker on the Teams page. Gated on teams.manage — granting a
@@ -1348,7 +1359,7 @@ export const authContract = {
     ai: {
       effect: "read",
       description:
-        "List the teams the caller can see with member counts and whether the caller manages each. Use this to find team ids.",
+        "List the teams the caller can see with member counts, how many systems each looks after and whether the caller manages each. Use this to find team ids.",
       core: true,
     },
     operationType: "query",
@@ -1367,6 +1378,11 @@ export const authContract = {
         description: z.string().optional().nullable(),
         memberCount: z.number(),
         isManager: z.boolean(),
+        systemCount: z
+          .number()
+          .describe(
+            "How many systems the team looks after (holds a role on).",
+          ),
       }),
     ),
   ),
@@ -1894,7 +1910,13 @@ export const authContract = {
       kinds: z.array(
         z.object({
           resourceType: ResourceIdSchema,
-          label: z.string(),
+          label: z
+            .string()
+            .describe("Singular sentence-case name, e.g. \"Health check\"."),
+          labelPlural: z
+            .string()
+            .optional()
+            .describe("Plural of the label, e.g. \"Health checks\"."),
           pluginId: ResourceIdSchema,
           createCapable: z.boolean(),
         }),

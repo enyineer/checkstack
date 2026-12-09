@@ -40,6 +40,14 @@ export interface EmailLayoutOptions {
    * subjects are the recipient's only navigation.
    */
   subjects?: EmailLayoutSubject[];
+  /** Structured facts rendered as a name/value table under the body. */
+  fields?: Array<{ name: string; value: string }>;
+  /** Origin of the notification (e.g. "Incidents"), shown in the header meta line. */
+  source?: string;
+  /** When the event happened; shown in the header meta line (UTC). */
+  timestamp?: Date;
+  /** Optional http(s) image or chart URL shown under the body. */
+  imageUrl?: string;
 
   // Admin-customizable options (via layoutConfig)
   /** Logo URL (max ~200px wide recommended). Rendered in the ink header. */
@@ -119,6 +127,21 @@ const CHECKSTACK_URL = "https://checkstack.dev";
 /**
  * HTML escaping for security.
  */
+/**
+ * Keep a URL only when it is a plain `http(s)` link (mail clients would happily
+ * follow `javascript:` / `data:` hrefs produced from untrusted notification
+ * text). Anything else is rendered as no link at all.
+ */
+function safeHref(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "http:" || protocol === "https:" ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
@@ -172,17 +195,52 @@ export function wrapInEmailLayout(options: EmailLayoutOptions): string {
     title,
     bodyHtml,
     importance,
-    action,
     subjects,
+    fields,
+    source,
+    timestamp,
     logoUrl,
     primaryColor,
     footerText = "This is an automated notification from Checkstack.",
     footerLinks = [],
   } = options;
 
+  // Only http(s) links may become hrefs; a `javascript:` action is dropped.
+  const action =
+    options.action && safeHref(options.action.url) ? options.action : undefined;
+  const imageUrl = safeHref(options.imageUrl);
+  const metaLine = [
+    source,
+    timestamp
+      ? `${timestamp.toISOString().slice(0, 16).replace("T", " ")} UTC`
+      : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   const buttonColor = options.accentColor ?? primaryColor ?? EMAIL_COLORS.ink;
   const badge = EMAIL_IMPORTANCE_BADGES[importance];
   const C = EMAIL_COLORS;
+
+  const fieldsHtml =
+    fields && fields.length > 0
+      ? `
+              <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-top: 20px; border-top: 1px solid ${C.border};">
+                ${fields
+                  .map(
+                    (field) => `<tr>
+                  <td style="padding: 8px 12px 8px 0; border-bottom: 1px solid ${C.border}; color: ${C.muted}; font-size: 13px; font-weight: 700; width: 35%; vertical-align: top;">${escapeHtml(field.name)}</td>
+                  <td style="padding: 8px 0; border-bottom: 1px solid ${C.border}; color: ${C.ink}; font-size: 14px; vertical-align: top;">${escapeHtml(field.value)}</td>
+                </tr>`,
+                  )
+                  .join("")}
+              </table>
+              `
+      : "";
+
+  const imageHtml = imageUrl
+    ? `<img src="${escapeHtml(imageUrl)}" alt="" style="display: block; max-width: 100%; height: auto; margin-top: 20px; border: 1px solid ${C.border}; border-radius: 6px;">`
+    : "";
 
   const subjectsHtml =
     subjects && subjects.length > 0
@@ -204,11 +262,12 @@ export function wrapInEmailLayout(options: EmailLayoutOptions): string {
                         const word = status
                           ? `<span style="color:${status.color};font-size:12px;font-weight:500;margin-left:8px;vertical-align:middle;">${status.word}</span>`
                           : "";
-                        const nameStyle = subject.url
+                        const href = safeHref(subject.url);
+                        const nameStyle = href
                           ? `color:${C.link};text-decoration:underline;`
                           : `color:${C.ink};`;
-                        const name = subject.url
-                          ? `<a href="${escapeHtml(subject.url)}" style="${nameStyle}font-size:14px;font-weight:500;vertical-align:middle;">${escapeHtml(subject.name)}</a>`
+                        const name = href
+                          ? `<a href="${escapeHtml(href)}" style="${nameStyle}font-size:14px;font-weight:500;vertical-align:middle;">${escapeHtml(subject.name)}</a>`
                           : `<span style="${nameStyle}font-size:14px;font-weight:500;vertical-align:middle;">${escapeHtml(subject.name)}</span>`;
                         return `<div style="padding:6px 0;border-bottom:1px solid ${C.border};">${glyph}${name}${word}</div>`;
                       })
@@ -311,6 +370,11 @@ export function wrapInEmailLayout(options: EmailLayoutOptions): string {
                     <h1 style="margin: 0; color: ${C.inkContrast}; font-size: 20px; font-weight: 700; line-height: 1.3;">
                       ${escapeHtml(title)}
                     </h1>
+                    ${
+                      metaLine
+                        ? `<p style="margin: 8px 0 0 0; color: ${C.headerMuted}; font-size: 12px; line-height: 1.4;">${escapeHtml(metaLine)}</p>`
+                        : ""
+                    }
                   </td>
                 </tr>
               </table>
@@ -322,6 +386,8 @@ export function wrapInEmailLayout(options: EmailLayoutOptions): string {
               <div style="color: ${C.ink}; font-size: 15px; line-height: 1.6;">
                 ${bodyHtml}
               </div>
+              ${fieldsHtml}
+              ${imageHtml}
               ${subjectsHtml}
               ${
                 action

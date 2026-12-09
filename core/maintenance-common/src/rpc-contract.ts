@@ -6,7 +6,7 @@ import {
   proc,
   ResourceIdSchema,
 } from "@checkstack/common";
-import { maintenanceAccess } from "./access";
+import { maintenanceAccess, maintenanceResourceTypes } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   MaintenanceWithSystemsSchema,
@@ -458,6 +458,7 @@ export const maintenanceContract = {
     access: [maintenanceAccess.maintenance.manage],
     // OBJECT-scoped: `id` is the maintenance's own id (G9 fix).
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: maintenanceResourceTypes.maintenance, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: ResourceIdSchema }))
@@ -480,6 +481,7 @@ export const maintenanceContract = {
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
     instanceAccess: { bulkManage: { idsParam: "ids" } },
+    deletes: { resourceType: maintenanceResourceTypes.maintenance, resultsKey: "results" },
   })
     .route({ method: "POST" })
     .input(BulkMaintenanceIdsInputSchema)

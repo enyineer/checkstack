@@ -22,6 +22,8 @@ import {
   DurationInput,
   type DurationValue,
   ConfirmationModal,
+  LabelWithHelp,
+  parseFieldHelp,
 } from "../../index";
 
 import type { FormFieldProps, JsonSchemaProperty } from "./types";
@@ -76,6 +78,8 @@ export const FormField: React.FC<FormFieldProps> = ({
   onChange,
 }) => {
   const description = propSchema.description || "";
+  // Optional rich help (`x-help`) shown behind an "i" button next to the label.
+  const fieldHelp = parseFieldHelp(propSchema["x-help"]);
   const describedBy = invalid && errorId ? errorId : undefined;
 
   // Const field handling - must be before any early returns (rules-of-hooks)
@@ -157,7 +161,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     return (
       <div className="space-y-2">
         <div>
-          <Label htmlFor={id} required={isRequired}>{label}</Label>
+          <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
           {cleanDesc && (
             <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
           )}
@@ -177,7 +181,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     return (
       <div className="space-y-2">
         <div>
-          <Label htmlFor={id} required={isRequired}>{label}</Label>
+          <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
           {cleanDesc && (
             <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
           )}
@@ -285,7 +289,7 @@ export const FormField: React.FC<FormFieldProps> = ({
       return (
         <div className="space-y-2">
           <div>
-            <Label htmlFor={id} required={isRequired}>{label}</Label>
+            <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
             {cleanDesc && (
               <p className="text-sm text-muted-foreground mt-0.5">
                 {cleanDesc}
@@ -330,7 +334,7 @@ export const FormField: React.FC<FormFieldProps> = ({
       return (
         <div className="space-y-2">
           <div>
-            <Label htmlFor={id} required={isRequired}>{label}</Label>
+            <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
             {cleanDesc && (
               <p className="text-sm text-muted-foreground mt-0.5">
                 {cleanDesc}
@@ -370,7 +374,7 @@ export const FormField: React.FC<FormFieldProps> = ({
       <div className="space-y-2">
         <div>
           <div className="flex items-center gap-2">
-            <Label htmlFor={id} required={isRequired}>{label}</Label>
+            <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
             {isTemplatable && <TemplatableBadge />}
           </div>
           {cleanDesc && (
@@ -411,7 +415,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     return (
       <div className="space-y-2">
         <div>
-          <Label htmlFor={id} required={isRequired}>{label}</Label>
+          <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
           {cleanDesc && (
             <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
           )}
@@ -475,7 +479,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     return (
       <div className="space-y-2">
         <div>
-          <Label htmlFor={id} required={isRequired}>{label}</Label>
+          <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
           {cleanDesc && (
             <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
           )}

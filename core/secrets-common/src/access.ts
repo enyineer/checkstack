@@ -37,6 +37,7 @@ export const secretsAccess = {
     },
     {
       pluginId: pluginMetadata.pluginId,
+      label: "Secret",
     },
   ),
   /**

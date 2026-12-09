@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpButton, HelpLabel } from "./HelpLabel";
 import { Plus, Trash2 } from "lucide-react";
 import {
   Button,
@@ -131,6 +132,7 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
               </SelectContent>
             </Select>
           )}
+          {kind === "expr" && <HelpButton helpId="condition.expression" subject="Expression" />}
           {kind === "expr" && (
             <VariablePicker
               scope={variableNodes}
@@ -240,7 +242,9 @@ const NumericStateBody: React.FC<{
   return (
     <div className="space-y-2 border-l border-border pl-3">
       <div className="space-y-1">
-        <Label className="text-xs">Value (path or template)</Label>
+        <HelpLabel helpId="condition.numericState" subject="Numeric condition">
+          Value (path or template)
+        </HelpLabel>
         <div className="flex items-center gap-2">
           <div className="flex-1">
             <TemplateValueInput
@@ -257,7 +261,7 @@ const NumericStateBody: React.FC<{
           />
         </div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Select
           value={op}
           onValueChange={(next) => {
@@ -349,7 +353,9 @@ const TimeBody: React.FC<{
     <div className="space-y-3 border-l border-border pl-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
-          <Label className="text-xs">After</Label>
+          <HelpLabel helpId="condition.time" subject="Time condition">
+            After
+          </HelpLabel>
           <TimeOfDayInput
             value={t.after}
             onChange={(next) => patch({ after: next })}
@@ -414,7 +420,9 @@ const StateBody: React.FC<{
     <div className="space-y-2 border-l border-border pl-3">
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
-          <Label className="text-xs">System (entity)</Label>
+          <HelpLabel helpId="condition.state" subject="System state condition">
+            System (entity)
+          </HelpLabel>
           <SystemEntityPicker
             value={s.entity}
             onChange={(next) => patch({ entity: next })}
@@ -469,7 +477,7 @@ const CombinatorList: React.FC<{
   <div className="space-y-2 border-l border-border pl-3">
     {items.map((child, index) => (
       <div key={index} className="flex items-start gap-2">
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <ConditionEditor
             value={child}
             onChange={(next) => {

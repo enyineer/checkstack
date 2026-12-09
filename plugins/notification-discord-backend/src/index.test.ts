@@ -1,10 +1,15 @@
 import { describe, it, expect, spyOn, mock } from "bun:test";
 import type { Logger } from "@checkstack/backend-api";
-import type { NotificationSendContext } from "@checkstack/backend-api";
+import type {
+  NotificationPayload,
+  NotificationSendContext,
+} from "@checkstack/backend-api";
 import {
   discordConfigSchemaV1,
   discordUserConfigSchema,
   buildDiscordEmbed,
+  buildDiscordMessage,
+  DISCORD_LIMITS,
   discordStrategy,
   createDiscordStrategy,
 } from "./index";
@@ -87,68 +92,165 @@ describe("Discord Notification Strategy", () => {
   // ─────────────────────────────────────────────────────────────────────────
 
   describe("embed builder", () => {
-    it("builds embed with title only", () => {
-      const embed = buildDiscordEmbed({
-        title: "Test Alert",
-        importance: "info",
-      });
-
-      expect(embed.title).toContain("Test Alert");
-      expect(embed.title).toContain("ℹ️");
-      expect(embed.color).toBe(0x3b_82_f6); // Blue
-      expect(embed.timestamp).toBeDefined();
-    });
-
-    it("builds embed with title and body", () => {
-      const embed = buildDiscordEmbed({
-        title: "System Alert",
-        body: "The system has recovered.",
-        importance: "warning",
-      });
-
-      expect(embed.title).toContain("⚠️");
-      expect(embed.title).toContain("System Alert");
-      expect(embed.description).toBe("The system has recovered.");
-      expect(embed.color).toBe(0xf5_9e_0b); // Amber
-    });
-
-    it("builds embed with action button as field", () => {
-      const embed = buildDiscordEmbed({
-        title: "Incident created",
-        body: "A new incident requires attention.",
-        importance: "critical",
-        action: {
-          label: "View Incident",
-          url: "https://example.com/incident/123",
+    const NOW = new Date("2026-05-01T10:00:00.000Z");
+    const embedOf = (notification: Partial<NotificationPayload>) =>
+      buildDiscordEmbed({
+        notification: {
+          title: "Test Alert",
+          importance: "info",
+          type: "notification",
+          ...notification,
         },
+        now: NOW,
       });
 
-      expect(embed.title).toContain("🚨");
-      expect(embed.color).toBe(0xef_44_44); // Red
-      expect(embed.fields).toHaveLength(1);
-      expect(embed.fields![0].name).toBe("View Incident");
-      expect(embed.fields![0].value).toContain(
-        "https://example.com/incident/123",
-      );
+    it("builds a minimal embed with severity colour, footer and timestamp", () => {
+      const embed = embedOf({});
+      expect(embed.title).toBe("ℹ️ Test Alert");
+      expect(embed.color).toBe(0x3b_82_f6);
+      expect(embed.timestamp).toBe("2026-05-01T10:00:00.000Z");
+      expect(embed.footer).toEqual({ text: "Checkstack" });
+      expect(embed.fields).toBeUndefined();
+      expect(embed.description).toBeUndefined();
+      expect(embed.url).toBeUndefined();
     });
 
-    it("uses correct colors for importance levels", () => {
-      const infoEmbed = buildDiscordEmbed({
-        title: "Info",
-        importance: "info",
-      });
-      const warningEmbed = buildDiscordEmbed({
-        title: "Warning",
-        importance: "warning",
-      });
-      const criticalEmbed = buildDiscordEmbed({
-        title: "Critical",
-        importance: "critical",
-      });
+    it("uses the severity colours", () => {
+      expect(embedOf({ importance: "warning" }).color).toBe(0xf5_9e_0b);
+      expect(embedOf({ importance: "critical" }).color).toBe(0xef_44_44);
+    });
 
-      expect(infoEmbed.color).toBe(0x3b_82_f6);
-      expect(warningEmbed.color).toBe(0xf5_9e_0b);
-      expect(criticalEmbed.color).toBe(0xef_44_44);
+    it("renders the full structured payload (snapshot)", () => {
+      const message = buildDiscordMessage({
+        notification: {
+          title: "Incident opened: Checkout",
+          body: "Checkout is **down** since 10:00.",
+          importance: "critical",
+          action: { label: "View incident", url: "https://app.test/incidents/1" },
+          subjects: [
+            {
+              kind: "catalog.system",
+              id: "s1",
+              name: "Checkout API",
+              url: "https://app.test/systems/s1",
+              status: "unhealthy",
+            },
+          ],
+          fields: [
+            { name: "Status", value: "Investigating", inline: true },
+            { name: "Duration", value: "12 min", inline: true },
+          ],
+          source: "Incidents",
+          timestamp: "2026-05-01T09:48:00.000Z",
+          imageUrl: "https://app.test/chart.png",
+          type: "notification",
+        },
+        now: NOW,
+      });
+      expect(message).toEqual({
+        embeds: [
+          {
+            title: "🚨 Incident opened: Checkout",
+            url: "https://app.test/incidents/1",
+            description: "Checkout is **down** since 10:00.",
+            color: 0xef_44_44,
+            image: { url: "https://app.test/chart.png" },
+            fields: [
+              { name: "Status", value: "Investigating", inline: true },
+              { name: "Duration", value: "12 min", inline: true },
+              {
+                name: "Affected",
+                value: "🔴 [Checkout API](https://app.test/systems/s1)",
+                inline: false,
+              },
+              {
+                name: "Link",
+                value: "[View incident](https://app.test/incidents/1)",
+                inline: false,
+              },
+            ],
+            footer: { text: "Checkstack · Incidents" },
+            timestamp: "2026-05-01T09:48:00.000Z",
+          },
+        ],
+        allowed_mentions: { parse: [] },
+      });
+    });
+
+    it("suppresses mentions: allowed_mentions is empty and @everyone is broken in every text", () => {
+      const message = buildDiscordMessage({
+        notification: {
+          title: "@everyone wake up",
+          body: "ping @here and <@123456> and <@&999>",
+          importance: "info",
+          fields: [{ name: "@everyone", value: "<@1>" }],
+          subjects: [{ kind: "catalog.system", id: "x", name: "@everyone sys" }],
+          type: "notification",
+        },
+        now: NOW,
+      });
+      expect(message.allowed_mentions).toEqual({ parse: [] });
+      const json = JSON.stringify(message);
+      expect(json).not.toContain("@everyone");
+      expect(json).not.toContain("@here");
+      expect(json).not.toContain("<@1");
+      expect(json).not.toContain("<@&");
+    });
+
+    it("escapes markdown in untrusted titles, field values and subject names", () => {
+      const embed = embedOf({
+        title: "**bold** [phish](http://evil.test)",
+        fields: [{ name: "n", value: "_x_ `y`" }],
+        subjects: [{ kind: "catalog.system", id: "1", name: "[a](http://evil.test)" }],
+      });
+      expect(embed.title).toContain(String.raw`\*\*bold\*\*`);
+      expect(embed.title).toContain(String.raw`\[phish\]`);
+      expect(embed.fields![0]!.value).toBe(String.raw`\_x\_ \`y\``);
+      expect(embed.fields![1]!.value).not.toContain("[a](");
+    });
+
+    it("drops javascript: links instead of rendering a link", () => {
+      const embed = embedOf({
+        action: { label: "Open", url: "javascript:alert(1)" },
+        imageUrl: "data:text/html,x",
+      });
+      expect(embed.url).toBeUndefined();
+      expect(embed.image).toBeUndefined();
+      expect(embed.fields).toBeUndefined();
+    });
+
+    it("enforces Discord's length limits so an oversized notification is still deliverable", () => {
+      const embed = embedOf({
+        title: "T".repeat(1000),
+        body: "B".repeat(20_000),
+        fields: Array.from({ length: 10 }, (_, i) => ({
+          name: "N".repeat(500),
+          value: `${i}`.repeat(3000),
+        })),
+        subjects: Array.from({ length: 200 }, (_, i) => ({
+          kind: "catalog.system",
+          id: String(i),
+          name: `System number ${i}`,
+          url: `https://app.test/systems/${i}`,
+        })),
+        action: { label: "L".repeat(500), url: "https://app.test/x" },
+        source: "S".repeat(5000),
+      });
+      expect(embed.title.length).toBeLessThanOrEqual(DISCORD_LIMITS.title);
+      expect(embed.footer!.text.length).toBeLessThanOrEqual(DISCORD_LIMITS.footer);
+      expect(embed.fields!.length).toBeLessThanOrEqual(DISCORD_LIMITS.fields);
+      for (const f of embed.fields!) {
+        expect(f.name.length).toBeLessThanOrEqual(DISCORD_LIMITS.fieldName);
+        expect(f.value.length).toBeLessThanOrEqual(DISCORD_LIMITS.fieldValue);
+      }
+      const total =
+        embed.title.length +
+        (embed.description?.length ?? 0) +
+        embed.footer!.text.length +
+        embed.fields!.reduce((n, f) => n + f.name.length + f.value.length, 0);
+      expect(total).toBeLessThanOrEqual(DISCORD_LIMITS.total);
+      const affected = embed.fields!.find((f) => f.name === "Affected")!;
+      expect(affected.value).toMatch(/\+\d+ more$/);
     });
   });
 
@@ -173,8 +275,7 @@ describe("Discord Notification Strategy", () => {
       try {
         const webhookUrl = "https://discord.com/api/webhooks/123/abc";
         const embed = buildDiscordEmbed({
-          title: "Test",
-          importance: "info",
+          notification: { title: "Test", importance: "info", type: "test" },
         });
 
         await fetch(webhookUrl, {

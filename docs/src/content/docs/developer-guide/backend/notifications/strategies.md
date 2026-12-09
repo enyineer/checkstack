@@ -312,12 +312,12 @@ The single-system `notifySystemSubscribers` and the lower-level `notifyUsers` / 
 | Strategy | Native rendering |
 |----------|------------------|
 | SMTP (`wrapInEmailLayout`) | Card section under the body, one row per subject with a status glyph shape, the linked name and the status word |
-| Slack | Divider + `section` block with markdown bullet list (status emoji + linked names) |
-| Discord | Embed `field` named "Affected" with a markdown bullet list |
-| Teams | `FactSet` adaptive-card element below the body |
-| Telegram | Markdown bullet list block, status emoji prefix when present |
-| Pushover | HTML `<ul>` (Pushover's `html: 1` flag) |
-| Gotify / Webex / Backstage | Plain-text or markdown bullet list appended to the body |
+| Slack | Block Kit attachment: header block, body, field sections, an "Affected" section with status emoji and linked names, a context line and an action button |
+| Discord | Embed with a severity colour, the title linking to the action, "Affected" and fact fields, a footer and a timestamp |
+| Teams | Adaptive Card: severity-styled header, body, `FactSet`, "Affected" bullet list and an `Action.OpenUrl` button |
+| Telegram | HTML message: bold title, severity emoji, bullet list with status emoji, inline-keyboard link button |
+| Pushover | HTML subset (`html: 1`): bold labels, linked subject names, italic footer |
+| Gotify / Webex / Backstage | Plain text (Gotify, Backstage) or markdown (Webex) with the same sections |
 
 The fallback for text-only channels is `Affected:\n• Name (url)\n…` - never silent omission.
 
@@ -384,11 +384,50 @@ registerSubjectKind(`${pluginMetadata.pluginId}.group`, {
 
 Unknown kinds (e.g., emitted by a plugin not loaded in the current bundle) fall back to a generic chip with the subject's `name` - they never break rendering.
 
+### Rich content: fields, source, time and image
+
+Besides `title`, `body`, `action` and `subjects`, a `NotificationPayload` can carry
+optional structured content. Every field is optional, so existing senders keep working.
+
+| Field | Meaning |
+|-------|---------|
+| `fields` | Up to 10 `{ name, value, inline? }` facts, shown as a table / fact list |
+| `source` | Where the notification came from (for example `Incidents`), shown in the footer |
+| `timestamp` | ISO time of the event; defaults to the dispatch time |
+| `imageUrl` | An http(s) image or chart, rendered inline where the channel supports it |
+
+`notifyForSubscription` accepts `fields` and `imageUrl` and fills `source` and `timestamp`
+itself. Strategies do not parse these by hand: call `toRichNotification` from
+`@checkstack/notification-backend`, which validates and bounds everything once
+(only http(s) links survive, subjects and fields are capped, severity and emoji are
+resolved) and exports per-format escaping helpers.
+
+```ts
+import { toRichNotification, truncateText } from "@checkstack/notification-backend";
+
+const rich = toRichNotification({ notification });
+// rich.severity, rich.emoji, rich.link, rich.subjects, rich.fields, rich.source, rich.timestamp
+```
+
+Rules every renderer follows: escape untrusted text for the target syntax (Slack `<!channel>`,
+Discord and Webex mentions, Telegram HTML, email HTML), never put a non-http(s) URL in a
+link, stay within the channel's documented length limits by shrinking the body first, and
+keep a plain-text fallback. Each renderer is a pure function with payload-snapshot,
+escaping and truncation tests, so no test calls an external API.
+
 ### Collapse + expand on the frontend
 
-`NotificationBell` and `NotificationsPage` group rendered notifications by `collapseKey`, pick the newest entry as the representative, and show a `+N updates` chevron when more than one notification shares the key. Clicking the chevron toggles a `<CollapsedGroupTimeline>` showing every older entry (relative time + title + body excerpt) in chronological order. "Mark as read" / "Delete" actions on a collapsed group apply to every notification in the group.
+The inbox is grouped on the server. `getNotificationThreads` returns pages of threads,
+one per `collapseKey` (a notification without a key is its own thread), newest first, each
+with the representative notification, the total `count`, the `unreadCount` and up to 25
+members. Paging is over threads, so a thread is never split across pages and the counts are
+exact. `NotificationBell` and `NotificationsPage` render the representative with a `+N updates`
+chevron that expands `<CollapsedGroupTimeline>` (a note appears when a thread has more than
+25 members).
 
-Notifications without a `collapseKey` render as singletons (their `id` doubles as the group key internally).
+"Mark as read" and "Delete" on a thread call `markAsRead({ threadKey })` and
+`deleteNotificationThread({ threadKey })`, which act on every notification in the thread in a
+single statement.
 
 ## Semantic Notification Body
 

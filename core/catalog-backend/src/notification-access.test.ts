@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import {
+  AUTH_OBJECT_IDS_PER_CALL,
   createCatalogNotificationAccessResolver,
   type CatalogNotificationAuthClient,
 } from "./notification-access";
@@ -106,5 +107,33 @@ describe("catalog notification access resolver", () => {
     expect(auth.listAccessibleObjectIds).toHaveBeenCalledWith(
       expect.objectContaining({ objectType: "catalog.group", hasGlobalAccess: true }),
     );
+  });
+
+  it("never sends more than the auth cap per call, so 1200 systems are all reachable", async () => {
+    const calls: number[] = [];
+    const auth = {
+      filterUsersByAccessRule: mock(async () => ["u1"]),
+      listAccessibleObjectIds: mock(
+        async ({ objectIds }: { objectIds: string[] }) => {
+          calls.push(objectIds.length);
+          // Mirrors auth's `objectIds.max(500)` validation.
+          if (objectIds.length > AUTH_OBJECT_IDS_PER_CALL) {
+            throw new Error("objectIds too long");
+          }
+          return objectIds;
+        },
+      ),
+    };
+    const resolver = createCatalogNotificationAccessResolver({
+      authClient: auth as unknown as CatalogNotificationAuthClient,
+    });
+    const resourceKeys = Array.from({ length: 1200 }, (_, i) => `sys-${i}`);
+    const result = await resolver.filterReadable({
+      targetTypeId: "catalog.system",
+      principals: [{ userId: "u1", userType: "user" }],
+      resourceKeys,
+    });
+    expect(result.get("u1")?.size).toBe(1200);
+    expect(calls.toSorted((a, b) => b - a)).toEqual([500, 500, 200]);
   });
 });

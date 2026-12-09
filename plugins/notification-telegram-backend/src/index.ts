@@ -8,11 +8,8 @@ import {
   type NotificationSendContext,
   type NotificationDeliveryResult,
 } from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-  IMPORTANCE_EMOJI,
-  renderSubjectsAsMarkdown,
-} from "@checkstack/notification-backend";
+import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend";
+import { buildTelegramMessage, type TelegramMessage } from "./message";
 import { pluginMetadata } from "./plugin-metadata";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -70,142 +67,103 @@ const userInstructions = `
 // Telegram Strategy Implementation
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const telegramifyMarkdown = require("telegramify-markdown") as (
-  markdown: string,
-  unsupportedTagsStrategy?: "escape" | "remove" | "keep",
-) => string;
+/** The slice of grammY's `Bot` the strategy uses (a test seam). */
+export interface TelegramBotLike {
+  api: {
+    sendMessage: (
+      chatId: string,
+      text: string,
+      options: {
+        parse_mode: "HTML";
+        reply_markup?: TelegramMessage["replyMarkup"];
+        link_preview_options: TelegramMessage["linkPreviewOptions"];
+        disable_notification: boolean;
+      },
+    ) => Promise<{ message_id: number }>;
+  };
+}
 
 /**
- * Telegram notification strategy using grammY.
+ * Telegram notification strategy using grammY. `createBot` is a test seam:
+ * production builds a real `Bot`; tests inject a stub so nothing hits the
+ * network.
  */
-const telegramStrategy: NotificationStrategy<
-  TelegramConfig,
-  TelegramUserConfig
-> = {
-  id: "telegram",
-  displayName: "Telegram",
-  description: "Send notifications via Telegram bot messages",
-  icon: "Send",
+function createTelegramStrategy({
+  createBot = (token: string) => new Bot(token) as unknown as TelegramBotLike,
+}: {
+  createBot?: (token: string) => TelegramBotLike;
+} = {}): NotificationStrategy<TelegramConfig, TelegramUserConfig> {
+  return {
+    id: "telegram",
+    displayName: "Telegram",
+    description: "Send notifications via Telegram bot messages",
+    icon: "Send",
 
-  config: new Versioned({
-    version: 1,
-    schema: telegramConfigSchemaV1,
-  }),
+    config: new Versioned({
+      version: 1,
+      schema: telegramConfigSchemaV1,
+    }),
 
-  // User-config resolution - users enter their chat ID manually
-  contactResolution: { type: "user-config", field: "chatId" },
+    // User-config resolution - users enter their chat ID manually
+    contactResolution: { type: "user-config", field: "chatId" },
 
-  userConfig: new Versioned({
-    version: 1,
-    schema: telegramUserConfigSchema,
-  }),
+    userConfig: new Versioned({
+      version: 1,
+      schema: telegramUserConfigSchema,
+    }),
 
-  adminInstructions,
-  userInstructions,
+    adminInstructions,
+    userInstructions,
 
-  async send(
-    context: NotificationSendContext<TelegramConfig, TelegramUserConfig>,
-  ): Promise<NotificationDeliveryResult> {
-    const { userConfig, notification, strategyConfig } = context;
+    async send(
+      context: NotificationSendContext<TelegramConfig, TelegramUserConfig>,
+    ): Promise<NotificationDeliveryResult> {
+      const { userConfig, notification, strategyConfig } = context;
 
-    if (!strategyConfig.botToken) {
-      return {
-        success: false,
-        error: "Telegram bot token not configured",
-      };
-    }
-
-    if (!userConfig?.chatId) {
-      return {
-        success: false,
-        error: "User has not configured their Telegram chat ID",
-      };
-    }
-
-    try {
-      // Create bot instance
-      const bot = new Bot(strategyConfig.botToken);
-
-      // Build message body using telegramify-markdown for proper escaping and conversion
-      let messageBody = "";
-      if (notification.body) {
-        messageBody = telegramifyMarkdown(notification.body, "escape");
+      if (!strategyConfig.botToken) {
+        return {
+          success: false,
+          error: "Telegram bot token not configured",
+        };
       }
 
-      // Build title (bold) with proper escaping
-      const messageTitle = telegramifyMarkdown(
-        `**${notification.title}**`,
-        "escape",
-      );
-
-      // Add importance indicator
-      let messageText = `${
-        IMPORTANCE_EMOJI[notification.importance]
-      } ${messageTitle}`;
-      if (messageBody) {
-        messageText += `\n\n${messageBody}`;
+      if (!userConfig?.chatId) {
+        return {
+          success: false,
+          error: "User has not configured their Telegram chat ID",
+        };
       }
 
-      // Append the affected subjects as a markdown bullet list. Telegram
-      // renders [name](url) when subjects have URLs; status maps to a
-      // colored circle prefix (via the shared renderer).
-      const subjectsMarkdown = renderSubjectsAsMarkdown({
-        subjects: notification.subjects ?? [],
-      });
-      if (subjectsMarkdown) {
-        const subjectsBlock = telegramifyMarkdown(subjectsMarkdown, "escape");
-        messageText += `\n\n${subjectsBlock}`;
+      try {
+        const bot = createBot(strategyConfig.botToken);
+        const message = buildTelegramMessage({ notification });
+        const result = await bot.api.sendMessage(
+          userConfig.chatId,
+          message.text,
+          {
+            parse_mode: "HTML",
+            reply_markup: message.replyMarkup,
+            link_preview_options: message.linkPreviewOptions,
+            disable_notification: message.disableNotification,
+          },
+        );
+
+        return {
+          success: true,
+          externalId: String(result.message_id),
+        };
+      } catch (error) {
+        const message = extractErrorMessage(error, "Unknown Telegram API error");
+        return {
+          success: false,
+          error: `Failed to send Telegram message: ${message}`,
+        };
       }
+    },
+  };
+}
 
-      // Build inline keyboard for action button
-      const actionUrl = notification.action?.url;
-
-      // Don't show action button for localhost URLs (Telegram rejects them)
-      // Instead, add as inline link in the message
-      const isLocalhost =
-        actionUrl?.includes("localhost") || actionUrl?.includes("127.0.0.1");
-
-      if (notification.action && actionUrl && isLocalhost) {
-        // Add action as plain text (Telegram won't make localhost links clickable anyway)
-        // This makes it easier to copy the URL for debugging
-        const plainTextAction = `📎 ${notification.action.label}:\n${actionUrl}\n\n_Note: Telegram blocks localhost URLs, so no inline button is shown._`;
-        messageText += `\n\n${telegramifyMarkdown(plainTextAction, "escape")}`;
-      }
-
-      const inlineKeyboard =
-        notification.action && actionUrl && !isLocalhost
-          ? {
-              inline_keyboard: [
-                [
-                  {
-                    text: notification.action.label,
-                    url: actionUrl,
-                  },
-                ],
-              ],
-            }
-          : undefined;
-
-      // Send the message
-      const result = await bot.api.sendMessage(userConfig.chatId, messageText, {
-        parse_mode: "MarkdownV2",
-        reply_markup: inlineKeyboard,
-      });
-
-      return {
-        success: true,
-        externalId: String(result.message_id),
-      };
-    } catch (error) {
-      const message = extractErrorMessage(error, "Unknown Telegram API error");
-      return {
-        success: false,
-        error: `Failed to send Telegram message: ${message}`,
-      };
-    }
-  },
-};
+const telegramStrategy = createTelegramStrategy();
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
@@ -225,4 +183,9 @@ export default createBackendPlugin({
   },
 });
 
-export { telegramConfigSchemaV1, telegramUserConfigSchema };
+export {
+  telegramConfigSchemaV1,
+  telegramUserConfigSchema,
+  telegramStrategy,
+  createTelegramStrategy,
+};

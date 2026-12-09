@@ -13,7 +13,7 @@ const manage = access("widget", "manage", "Change", { pluginId: "w" });
 const orphan = access("gadget", "read", "See", { pluginId: "w" });
 
 const caps = defineCapabilities(
-  { pluginId: "w" },
+  { pluginId: "w", title: "W" },
   {
     view: { title: "View widgets", description: "See.", level: "view", rules: [read] },
     admin: {
@@ -72,7 +72,7 @@ describe("auditCapabilities and exit codes", () => {
 
   test("registry issues and unknown rules fail by default, never in report-only", () => {
     const broken = defineCapabilities(
-      { pluginId: "b" },
+      { pluginId: "b", title: "B" },
       { x: { title: "", description: "d", level: "view", rules: [read] } },
     );
     const audit = auditCapabilities({

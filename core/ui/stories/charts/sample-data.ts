@@ -139,3 +139,66 @@ export function uptimeCells({
     return { id: `day-${i}`, status, label: `Day ${i + 1}` };
   });
 }
+
+/** Constant series (every value equal): a flat, centered line. */
+export function flatSeries({
+  points = 24,
+  value = 120,
+}: {
+  points?: number;
+  value?: number;
+} = {}): SeriesPoint[] {
+  return Array.from({ length: points }, (_, i) => ({
+    x: BASE + i * (HOUR / 2),
+    y: value,
+  }));
+}
+
+/** Dense series (e.g. a 1 s raw feed): proves the chart stays smooth with thousands of points. */
+export function denseSeries({ points = 2000 }: { points?: number } = {}): SeriesPoint[] {
+  const rand = seededRandom(21);
+  return Array.from({ length: points }, (_, i) => ({
+    x: BASE + i * 30_000,
+    y: Math.round(180 + Math.sin(i / 60) * 60 + (rand() - 0.5) * 50),
+  }));
+}
+
+/** Hourly series spanning several days (exercises the date-labelled time axis). */
+export function multiDaySeries({
+  days = 7,
+  base = 140,
+}: {
+  days?: number;
+  base?: number;
+} = {}): SeriesPoint[] {
+  const rand = seededRandom(33);
+  return Array.from({ length: days * 24 }, (_, i) => ({
+    x: BASE + i * HOUR,
+    y: Math.round(base + Math.sin((i / 24) * Math.PI * 2) * 40 + (rand() - 0.5) * 30),
+  }));
+}
+
+/** Daily availability percentages hovering just under 100 (zero-floor off). */
+export function availabilitySeries({ days = 30 }: { days?: number } = {}): SeriesPoint[] {
+  const rand = seededRandom(9);
+  return Array.from({ length: days }, (_, i) => ({
+    x: BASE + i * 24 * HOUR,
+    y: Math.min(100, Math.round((99.6 + rand() * 0.45 - (i === 17 ? 0.9 : 0)) * 1000) / 1000),
+  }));
+}
+
+/** Daily status buckets (one bar per day), for the day-granularity tooltip + axis. */
+export function dailyStatusBuckets({ days = 30 }: { days?: number } = {}): StackedBucket[] {
+  const rand = seededRandom(14);
+  const day = 24 * HOUR;
+  return Array.from({ length: days }, (_, i) => {
+    const total = 1400 + Math.round(rand() * 80);
+    const warn = i === 12 ? 90 : Math.round(rand() * 6);
+    const down = i === 12 ? 40 : 0;
+    return {
+      start: BASE + i * day,
+      end: BASE + (i + 1) * day,
+      counts: { ok: total - warn - down, warn, down },
+    };
+  });
+}

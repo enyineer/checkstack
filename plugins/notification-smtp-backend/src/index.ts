@@ -3,9 +3,6 @@ import {
   type NotificationStrategy,
   Versioned,
   configString,
-  markdownToHtml,
-  markdownToPlainText,
-  wrapInEmailLayout,
   configNumber,
   configBoolean,
 } from "@checkstack/backend-api";
@@ -14,6 +11,7 @@ import { z } from "zod";
 import { createTransport, type Transporter } from "nodemailer";
 import { pluginMetadata } from "./plugin-metadata";
 import { DEFAULT_PRIMARY_COLOR, resolvePrimaryColor } from "./layout-colors";
+import { buildEmailMessage, buildFromHeader } from "./message";
 import { extractErrorMessage } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -142,41 +140,31 @@ Configure your SMTP server to enable email notifications:
         : undefined,
     });
 
-    // Construct sender field
-    const from = strategyConfig.fromName
-      ? `"${strategyConfig.fromName}" <${strategyConfig.fromAddress}>`
-      : strategyConfig.fromAddress;
+    const from = buildFromHeader({
+      fromAddress: strategyConfig.fromAddress,
+      fromName: strategyConfig.fromName,
+    });
 
-    // Convert markdown body to HTML (if provided)
-    const bodyHtml = notification.body ? markdownToHtml(notification.body) : "";
-
-    // Generate plain text fallback
-    const plainText = notification.body
-      ? markdownToPlainText(notification.body)
-      : notification.title;
-
-    // Wrap content in the email layout with admin customizations
-    const html = wrapInEmailLayout({
-      title: notification.title,
-      bodyHtml,
-      importance: notification.importance,
-      action: notification.action,
-      subjects: notification.subjects,
-      logoUrl: layoutConfig?.logoUrl,
-      primaryColor: resolvePrimaryColor({
-        primaryColor: layoutConfig?.primaryColor,
-      }),
-      accentColor: layoutConfig?.accentColor,
-      footerText: layoutConfig?.footerText,
+    // Subject, plain-text part and HTML (admin layout) from one rich model.
+    const message = buildEmailMessage({
+      notification,
+      layout: {
+        logoUrl: layoutConfig?.logoUrl,
+        primaryColor: resolvePrimaryColor({
+          primaryColor: layoutConfig?.primaryColor,
+        }),
+        accentColor: layoutConfig?.accentColor,
+        footerText: layoutConfig?.footerText,
+      },
     });
 
     try {
       const result = await transporter.sendMail({
         from,
         to: contact,
-        subject: notification.title,
-        text: plainText,
-        html,
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
       });
 
       return {

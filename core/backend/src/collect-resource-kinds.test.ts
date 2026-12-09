@@ -7,7 +7,12 @@ import { collectResourceKinds } from "./plugin-manager";
  */
 
 function proc(meta: {
-  access?: Array<{ pluginId: string; resource: string }>;
+  access?: Array<{
+    pluginId: string;
+    resource: string;
+    resourceLabel?: string;
+    resourceLabelPlural?: string;
+  }>;
   instanceAccess?: Record<string, unknown>;
 }) {
   return { ["~orpc"]: { meta } };
@@ -32,6 +37,7 @@ describe("collectResourceKinds", () => {
       {
         resourceType: "healthcheck.configuration",
         label: "Configuration",
+        labelPlural: "Configurations",
         pluginId: "healthcheck",
         createCapable: false,
       },
@@ -107,6 +113,47 @@ describe("collectResourceKinds", () => {
       resourceType: "healthcheck.healthcheck",
       createCapable: true,
     });
+  });
+
+  it("uses the access rule's declared label and plural over the humanized noun", () => {
+    const contract = {
+      get: proc({
+        access: [
+          {
+            pluginId: "healthcheck",
+            resource: "healthcheck",
+            resourceLabel: "Health check",
+          },
+        ],
+        instanceAccess: { idParam: "id" },
+      }),
+      list: proc({
+        access: [
+          {
+            pluginId: "dependency",
+            resource: "dependency",
+            resourceLabel: "Dependency",
+            resourceLabelPlural: "Dependencies",
+          },
+        ],
+        instanceAccess: { idParam: "id" },
+      }),
+    };
+    const kinds = collectResourceKinds([contract]);
+    expect(kinds).toContainEqual(
+      expect.objectContaining({
+        resourceType: "healthcheck.healthcheck",
+        label: "Health check",
+        labelPlural: "Health checks",
+      }),
+    );
+    expect(kinds).toContainEqual(
+      expect.objectContaining({
+        resourceType: "dependency.dependency",
+        label: "Dependency",
+        labelPlural: "Dependencies",
+      }),
+    );
   });
 
   it("dedupes across contracts and sorts by resource type", () => {

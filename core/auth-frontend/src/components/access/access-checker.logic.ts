@@ -138,6 +138,8 @@ export interface CheckerResultModel {
   cheapestFix?: string;
   /** Every other way to allow it. */
   otherOptions: { label: string; detail: string }[];
+  /** Technical lines (raw rule ids) for the collapsed Advanced section. */
+  advanced: string[];
 }
 
 /** The verdict as the panel shows it. */
@@ -157,6 +159,15 @@ export function buildCheckerResultModel({
     cheapestFix: cheapest,
     // The first option is the cheapest fix again; list only the others.
     otherOptions: options.length > 1 ? options.slice(1) : [],
+    advanced: [
+      ...new Set(
+        [
+          ...output.sources.map((x) => x.advanced),
+          ...output.blockers.map((x) => x.advanced),
+          ...options.map((x) => x.advanced),
+        ].filter((line): line is string => line !== undefined && line !== ""),
+      ),
+    ],
   };
 }
 

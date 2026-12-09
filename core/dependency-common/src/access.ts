@@ -41,6 +41,8 @@ export const dependencyAccess = {
     },
     {
       pluginId: pluginMetadata.pluginId,
+      label: "Dependency",
+      labelPlural: "Dependencies",
     },
   ),
 };

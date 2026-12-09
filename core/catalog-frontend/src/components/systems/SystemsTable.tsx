@@ -7,7 +7,7 @@ import {
   catalogRoutes,
   SystemStateBadgesSlot,
 } from "@checkstack/catalog-common";
-import { useResourcesManagedBy } from "@checkstack/auth-frontend";
+import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import {
   Button,
   StatusBadge,
@@ -22,7 +22,7 @@ import type { SystemsTableRow } from "./systemsTable.logic";
 
 /**
  * The Systems table: status glyph and word, name (links to the hub), groups,
- * owner team and the plugin state badges (`SystemStateBadgesSlot`, fed by the
+ * team (with its role) and the plugin state badges (`SystemStateBadgesSlot`, fed by the
  * bulk providers of `CatalogBrowseDataBoundarySlot`, so rows issue no
  * per-row request). "Preview" opens the drawer without leaving the list.
  */
@@ -38,6 +38,13 @@ export const SystemsTable: React.FC<{
     resourceType: catalogResourceTypes.system,
     resourceIds,
   });
+  // The teams with their real role ("Test (Editor)"), never a bare "owner".
+  const teamsOf = (systemId: string): string | undefined => {
+    const current = ownership.getOwnership(systemId);
+    return ownershipPhrase({
+      ownership: current && { kind: current.summary.kind, teams: current.teams },
+    })?.teamsText;
+  };
 
   return (
     <div className="overflow-x-auto rounded-md border border-border bg-card">
@@ -47,7 +54,7 @@ export const SystemsTable: React.FC<{
             {showStatus && <TableHead className="w-32">Status</TableHead>}
             <TableHead>Name</TableHead>
             <TableHead>Groups</TableHead>
-            {ownership.canReadTeams && <TableHead>Owner</TableHead>}
+            {ownership.canReadTeams && <TableHead>Team</TableHead>}
             <TableHead>Signals</TableHead>
             <TableHead className="w-24">
               <span className="sr-only">Preview</span>
@@ -82,7 +89,7 @@ export const SystemsTable: React.FC<{
               </TableCell>
               {ownership.canReadTeams && (
                 <TableCell className="text-sm text-muted-foreground">
-                  {ownership.getOwnership(system.id)?.teamNames.join(", ") || "-"}
+                  {teamsOf(system.id) || "-"}
                 </TableCell>
               )}
               <TableCell>

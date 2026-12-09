@@ -35,6 +35,14 @@ export interface NotificationSubject {
   status?: "healthy" | "unhealthy" | "degraded" | "unknown";
 }
 
+/** One structured fact of a notification (see {@link NotificationPayload.fields}). */
+export interface NotificationField {
+  name: string;
+  value: string;
+  /** Hint that the field may share a row with its neighbours. */
+  inline?: boolean;
+}
+
 /**
  * The notification content to send via external channel.
  */
@@ -66,6 +74,19 @@ export interface NotificationPayload {
    * the recipient's only navigation paths.
    */
   subjects?: NotificationSubject[];
+  /**
+   * Structured facts shown next to the body as native key/value fields
+   * (Discord embed fields, Slack section fields, Teams FactSet, email table),
+   * e.g. `Status: Investigating`, `Duration: 12 min`. Strategies without a
+   * field concept render them as `Name: value` lines.
+   */
+  fields?: NotificationField[];
+  /** Human-readable origin of the notification, e.g. "Incidents". Shown as a footer / context line. */
+  source?: string;
+  /** When the event happened (ISO 8601). Defaults to the dispatch time. */
+  timestamp?: string;
+  /** Optional image or chart URL (http/https). Rendered inline where the channel supports images, otherwise as a link. */
+  imageUrl?: string;
   /**
    * Source type identifier for filtering and templates.
    * Examples: "password-reset", "healthcheck.alert", "maintenance.reminder"

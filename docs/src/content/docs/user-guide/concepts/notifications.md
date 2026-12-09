@@ -77,6 +77,21 @@ External strategies are notification plugins that deliver the message outside Ch
 - Gotify.
 - Backstage.
 
+Each channel uses its native format, so a notification looks right wherever it lands:
+
+| Channel | What you see |
+|---------|--------------|
+| Slack | A card with a header, the message, key facts, the affected systems, a timestamp and an **Open** button |
+| Discord | An embed coloured by severity, the title linking to Checkstack, facts, affected systems and a footer |
+| Microsoft Teams | An Adaptive Card with a severity-coloured header, facts, affected systems and a button |
+| Telegram | A formatted message with a bold title, severity icon, affected systems and a link button |
+| Email | The branded HTML email with facts, affected systems, a button, and a full plain-text version |
+| Pushover, Gotify, Webex, Backstage | The same content as formatted or plain text, with the link attached |
+
+Messages never ping @everyone or @channel from user-written text, and links are limited to
+web addresses. Very long messages are shortened to fit each service's limit, keeping the
+title, facts and link.
+
 Each user configures the strategies they want to receive via, under their notification preferences. Authentication details (Slack OAuth tokens, SMTP passwords, ...) are encrypted at rest. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
 
 External delivery is per-attempt. Each `send()` call writes a row to a delivery attempt log with success/failure status, duration, and an error message if the send failed. Admins can audit failures from the UI to spot a misconfigured webhook or a dead channel.
@@ -131,7 +146,7 @@ Silencing checks happen before subscriber resolution; if a system is silenced, t
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Bell icon** (top bar) | Read in-app notifications, dismiss, jump to subjects. |
+| **Bell icon** (top bar) | Read in-app notifications, dismiss, jump to subjects. Updates about the same thing are grouped into one thread with a `+N updates` toggle; the count shows the unread number. |
 | **Settings > Personal > Notifications** (`/settings/notifications`, or **Notification preferences** in the account menu) | Link your delivery channels (Slack, email, ...) and manage what you are subscribed to. |
 | **Settings > Personal > Notifications > Subscriptions** (`/settings/notifications/subscriptions`) | Subscribe to systems, groups, and event families. |
 | **Systems page, Grouped view -> bell** | Subscribe directly from the Systems page (`/systems?view=grouped`): a bell on each group header covers every system in the group, and a bell on each system row subscribes to that one system (showing when it is already inherited from a group). |

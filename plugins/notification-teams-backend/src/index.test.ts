@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, mock, spyOn } from "bun:test";
-import { teamsConfigSchemaV1, buildAdaptiveCard } from "./index";
-import type { AdaptiveCardOptions } from "./index";
+import type { NotificationPayload } from "@checkstack/backend-api";
+import { teamsConfigSchemaV1, buildAdaptiveCard, TEAMS_LIMITS } from "./index";
 
 /**
  * Unit tests for the Microsoft Teams Notification Strategy.
@@ -50,80 +50,175 @@ describe("Microsoft Teams Notification Strategy", () => {
   // ─────────────────────────────────────────────────────────────────────────
 
   describe("adaptive card builder", () => {
-    it("builds card with title only", () => {
-      const card = buildAdaptiveCard({
-        title: "Test Alert",
-        importance: "info",
+    const NOW = new Date("2026-05-01T10:00:00.000Z");
+    const cardOf = (notification: Partial<NotificationPayload>) =>
+      buildAdaptiveCard({
+        notification: {
+          title: "Test Alert",
+          importance: "info",
+          type: "notification",
+          ...notification,
+        },
+        now: NOW,
       }) as Record<string, unknown>;
+    const header = (card: Record<string, unknown>) =>
+      (card.body as Array<Record<string, unknown>>)[0] as {
+        style: string;
+        items: Array<Record<string, unknown>>;
+      };
 
+    it("builds a minimal card: header container with title and meta line", () => {
+      const card = cardOf({});
       expect(card.type).toBe("AdaptiveCard");
       expect(card.version).toBe("1.4");
-      expect(card.$schema).toBe(
-        "http://adaptivecards.io/schemas/adaptive-card.json",
+      expect(card.$schema).toBe("http://adaptivecards.io/schemas/adaptive-card.json");
+      expect(card.fallbackText).toBe("ℹ️ Test Alert");
+      expect(card.actions).toBeUndefined();
+      expect((card.body as unknown[]).length).toBe(1);
+      expect(header(card).items[0]!.text).toBe("ℹ️ Test Alert");
+    });
+
+    it("maps severity to the container style and title colour", () => {
+      for (const [importance, style] of [
+        ["info", "accent"],
+        ["warning", "warning"],
+        ["critical", "attention"],
+      ] as const) {
+        const h = header(cardOf({ importance }));
+        expect(h.style).toBe(style);
+        expect(h.items[0]!.color).toBe(style);
+      }
+    });
+
+    it("renders the full structured payload (snapshot)", () => {
+      const card = cardOf({
+        title: "Incident opened: Checkout",
+        body: "Checkout is **down**. [runbook](https://wiki.test/rb)",
+        importance: "critical",
+        action: { label: "View incident", url: "https://app.test/incidents/1" },
+        subjects: [
+          {
+            kind: "catalog.system",
+            id: "s1",
+            name: "Checkout API",
+            url: "https://app.test/systems/s1",
+            status: "unhealthy",
+          },
+        ],
+        fields: [
+          { name: "Status", value: "Investigating" },
+          { name: "Duration", value: "12 min" },
+        ],
+        source: "Incidents",
+        timestamp: "2026-05-01T09:48:00.000Z",
+        imageUrl: "https://app.test/chart.png",
+      });
+      expect(card).toEqual({
+        type: "AdaptiveCard",
+        $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
+        version: "1.4",
+        fallbackText: "🚨 Incident opened: Checkout",
+        msteams: { width: "Full" },
+        body: [
+          {
+            type: "Container",
+            style: "attention",
+            bleed: true,
+            items: [
+              {
+                type: "TextBlock",
+                text: "🚨 Incident opened: Checkout",
+                weight: "bolder",
+                size: "large",
+                wrap: true,
+                color: "attention",
+              },
+              {
+                type: "TextBlock",
+                text: "Critical · Incidents · {{DATE(2026-05-01T09:48:00.000Z,SHORT)}} {{TIME(2026-05-01T09:48:00.000Z)}}",
+                isSubtle: true,
+                spacing: "none",
+                size: "small",
+                wrap: true,
+              },
+            ],
+          },
+          {
+            type: "TextBlock",
+            text: "Checkout is **down**. [runbook](https://wiki.test/rb)",
+            wrap: true,
+          },
+          {
+            type: "FactSet",
+            facts: [
+              { title: "Status", value: "Investigating" },
+              { title: "Duration", value: "12 min" },
+            ],
+          },
+          { type: "TextBlock", text: "Affected", weight: "bolder", spacing: "medium", wrap: true },
+          {
+            type: "TextBlock",
+            text: "- 🔴 [Checkout API](https://app.test/systems/s1)",
+            wrap: true,
+            spacing: "small",
+          },
+          {
+            type: "Image",
+            url: "https://app.test/chart.png",
+            altText: "Incident opened: Checkout",
+            size: "stretch",
+          },
+        ],
+        actions: [
+          {
+            type: "Action.OpenUrl",
+            title: "View incident",
+            url: "https://app.test/incidents/1",
+            style: "destructive",
+          },
+        ],
+      });
+    });
+
+    it("escapes markdown in untrusted titles, fields and subject names; strips non-web body links", () => {
+      const card = cardOf({
+        title: "**x** [y](http://e.test)",
+        body: "[bad](javascript:alert(1))",
+        fields: [{ name: "_n_", value: "[v](http://e.test)" }],
+        subjects: [{ kind: "catalog.system", id: "1", name: "[a](http://evil.test)" }],
+      });
+      const json = JSON.stringify(card);
+      expect(json).not.toContain("[a](http://evil.test)");
+      expect(json).not.toContain("javascript:");
+      expect(header(card).items[0]!.text).toContain(
+        String.raw`\*\*x\*\* \[y\]\(http://e\.test\)`,
       );
-
-      const body = card.body as Array<Record<string, unknown>>;
-      expect(body).toHaveLength(1);
-      expect(body[0].text).toContain("Test Alert");
-      expect(body[0].text).toContain("ℹ️");
     });
 
-    it("builds card with title and body", () => {
-      const card = buildAdaptiveCard({
-        title: "System Alert",
-        body: "The system has recovered from an outage.",
-        importance: "warning",
-      }) as Record<string, unknown>;
-
-      const body = card.body as Array<Record<string, unknown>>;
-      expect(body).toHaveLength(2);
-      expect(body[0].text).toContain("⚠️");
-      expect(body[0].text).toContain("System Alert");
-      expect(body[1].text).toBe("The system has recovered from an outage.");
+    it("drops a non-web action link", () => {
+      expect(cardOf({ action: { label: "Open", url: "javascript:alert(1)" } }).actions).toBeUndefined();
     });
 
-    it("builds card with action button", () => {
-      const card = buildAdaptiveCard({
-        title: "Incident created",
-        body: "A new incident requires your attention.",
-        importance: "critical",
-        action: {
-          label: "View Incident",
-          url: "https://example.com/incident/123",
-        },
-      }) as Record<string, unknown>;
-
+    it("keeps oversized content within the card limits", () => {
+      const card = cardOf({
+        title: "T".repeat(2000),
+        body: "B".repeat(50_000),
+        fields: Array.from({ length: 10 }, () => ({ name: "N".repeat(400), value: "V".repeat(4000) })),
+        subjects: Array.from({ length: 300 }, (_, i) => ({
+          kind: "catalog.system",
+          id: String(i),
+          name: `System ${i}`,
+          url: `https://app.test/systems/${i}`,
+        })),
+        action: { label: "L".repeat(500), url: "https://app.test/x" },
+      });
+      expect(JSON.stringify(card).length).toBeLessThan(28_000);
       const body = card.body as Array<Record<string, unknown>>;
-      expect(body[0].text).toContain("🚨");
-
-      const actions = card.actions as Array<Record<string, unknown>>;
-      expect(actions).toHaveLength(1);
-      expect(actions[0].type).toBe("Action.OpenUrl");
-      expect(actions[0].title).toBe("View Incident");
-      expect(actions[0].url).toBe("https://example.com/incident/123");
-    });
-
-    it("uses correct colors for importance levels", () => {
-      const infoCard = buildAdaptiveCard({
-        title: "Info",
-        importance: "info",
-      }) as Record<string, unknown>;
-      const warningCard = buildAdaptiveCard({
-        title: "Warning",
-        importance: "warning",
-      }) as Record<string, unknown>;
-      const criticalCard = buildAdaptiveCard({
-        title: "Critical",
-        importance: "critical",
-      }) as Record<string, unknown>;
-
-      const infoBody = infoCard.body as Array<Record<string, unknown>>;
-      const warningBody = warningCard.body as Array<Record<string, unknown>>;
-      const criticalBody = criticalCard.body as Array<Record<string, unknown>>;
-
-      expect(infoBody[0].color).toBe("accent");
-      expect(warningBody[0].color).toBe("warning");
-      expect(criticalBody[0].color).toBe("attention");
+      expect((header(card).items[0]!.text as string).length).toBeLessThanOrEqual(TEAMS_LIMITS.title);
+      const subjectsBlock = body.find((b) => String(b.text).startsWith("- "))!;
+      expect(String(subjectsBlock.text)).toMatch(/_\+\d+ more_$/);
+      const action = (card.actions as Array<{ title: string }>)[0]!;
+      expect(action.title.length).toBeLessThanOrEqual(TEAMS_LIMITS.actionTitle);
     });
   });
 
@@ -197,8 +292,7 @@ describe("Microsoft Teams Notification Strategy", () => {
       try {
         const chatId = "chat-123";
         const adaptiveCard = buildAdaptiveCard({
-          title: "Test",
-          importance: "info",
+          notification: { title: "Test", importance: "info", type: "test" },
         });
 
         await fetch(

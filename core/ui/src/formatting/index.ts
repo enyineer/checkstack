@@ -23,3 +23,8 @@ export {
 } from "./number";
 export { formatDuration } from "./duration";
 export { tightenSpaces, THIN_SPACE } from "./spacing";
+export {
+  formatMetricUnitValue,
+  NO_VALUE,
+  type FormatMetricUnitValueOptions,
+} from "./metric-unit";

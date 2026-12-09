@@ -30,3 +30,17 @@ export const GenericWithMarker: Story = {
     </div>
   ),
 };
+
+/** Out-of-range input clamps to the ruler (no bar sticking out of the track). */
+export const GraduatedScaleEdges: Story = {
+  render: () => (
+    <div className="w-[320px] space-y-3">
+      <GraduatedScale percent={0} status="down" ariaLabel="Empty: 0%" />
+      <GraduatedScale percent={100} status="up" ariaLabel="Full: 100%" />
+      <GraduatedScale percent={140} status="up" ariaLabel="Over range, clamped to 100%" />
+      <GraduatedScale percent={-20} status="down" ariaLabel="Under range, clamped to 0%" />
+      <GraduatedScale percent={null} status="nodata" ariaLabel="No data" />
+      <GraduatedScale percent={99.95} status="up" marker={99.9} ariaLabel="99.95% against a 99.9% target" />
+    </div>
+  ),
+};

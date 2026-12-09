@@ -42,7 +42,11 @@ contract: fields are only ever added, and a breaking change bumps `version`.
       "status": "unhealthy"
     },
     { "kind": "healthcheck.healthcheck", "id": "cfg-9", "name": "HTTP probe" }
-  ]
+  ],
+  "source": "Healthchecks",
+  "fields": [{ "name": "Status", "value": "Failing" }],
+  "occurredAt": "2026-07-08T09:59:30.000Z",
+  "imageUrl": "https://app/chart.png"
 }
 ```
 
@@ -50,6 +54,10 @@ contract: fields are only ever added, and a breaking change bumps `version`.
 - `importance` - one of `info`, `warning`, `critical`.
 - `action` - optional deep link back into Checkstack.
 - `subjects` - the affected entities; `url` and `status` are optional per entry.
+- `source`, `fields`, `occurredAt`, `imageUrl` - optional additive fields (the version stays 1).
+  `fields` is a list of `{ name, value, inline? }` facts, `occurredAt` is when the event
+  happened (`timestamp` is when it was delivered) and `imageUrl` is an http(s) image. Ignore
+  fields you do not know.
 
 ## Request signing
 

@@ -41,6 +41,7 @@ export const maintenanceAccess = {
     },
     {
       pluginId: pluginMetadata.pluginId,
+      label: "Maintenance",
     },
   ),
   /**

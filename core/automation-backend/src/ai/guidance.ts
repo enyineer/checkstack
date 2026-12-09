@@ -1,4 +1,5 @@
 import type { AiGuidanceSection } from "@checkstack/ai-backend";
+import { renderFieldHelpMarkdown } from "@checkstack/automation-common";
 
 /**
  * How to build a working automation instead of a plausible-looking one.
@@ -58,6 +59,18 @@ export const AUTOMATION_BUILDING_INSTRUCTION =
   "Test any script with {{tool:automation.testScript}} before calling " +
   "{{tool:automation.propose}}.";
 
+/**
+ * The same per-field explanations the editor shows behind its "i" buttons,
+ * rendered from the shared registry in `automation-common` so an agent and a
+ * user read identical rules (conditions take bare expressions, templates use
+ * {{ }}, what each concurrency mode does, and so on).
+ */
+export const AUTOMATION_FIELD_REFERENCE_BODY =
+  "What each automation field means and how to fill it in. Use it to explain " +
+  "a field to the operator and to check a draft before " +
+  "{{tool:automation.propose}}.\n\n" +
+  renderFieldHelpMarkdown();
+
 /** The automation tools whose availability makes the playbook relevant. */
 export const AUTOMATION_BUILDING_TOOLS = [
   "automation.propose",
@@ -73,6 +86,12 @@ export function buildAutomationGuidance(): AiGuidanceSection[] {
       id: "building",
       title: "Building automations",
       body: AUTOMATION_BUILDING_INSTRUCTION,
+      tools: AUTOMATION_BUILDING_TOOLS,
+    },
+    {
+      id: "field-reference",
+      title: "Automation field reference",
+      body: AUTOMATION_FIELD_REFERENCE_BODY,
       tools: AUTOMATION_BUILDING_TOOLS,
     },
   ];

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
-import { dashboardsAccess } from "./access";
+import { dashboardsAccess, dashboardsResourceTypes } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   CreateDashboardInputSchema,
@@ -210,6 +210,7 @@ export const dashboardsContract = {
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: dashboardsResourceTypes.dashboard, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: ResourceIdSchema.describe("Id of the dashboard.") }))

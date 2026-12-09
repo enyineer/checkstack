@@ -1,12 +1,14 @@
 import { describe, it, expect, spyOn, mock } from "bun:test";
 import type {
   Logger,
+  NotificationPayload,
   NotificationSendContext,
 } from "@checkstack/backend-api";
 import {
   slackConfigSchemaV1,
   slackUserConfigSchema,
   buildSlackPayload,
+  SLACK_LIMITS,
   slackStrategy,
   createSlackStrategy,
 } from "./index";
@@ -89,72 +91,189 @@ describe("Slack Notification Strategy", () => {
   // ─────────────────────────────────────────────────────────────────────────
 
   describe("payload builder", () => {
-    it("builds payload with title only", () => {
-      const payload = buildSlackPayload({
-        title: "Test Alert",
-        importance: "info",
-      });
-
-      expect(payload.text).toContain("Test Alert");
-      expect(payload.text).toContain("ℹ️");
-      expect(payload.blocks).toHaveLength(1);
-      expect(payload.blocks[0].type).toBe("section");
-      expect(payload.attachments).toHaveLength(1);
-      expect(payload.attachments![0].color).toBe("#575C64");
-    });
-
-    it("builds payload with title and body", () => {
-      const payload = buildSlackPayload({
-        title: "System Alert",
-        body: "The system has recovered.",
-        importance: "warning",
-      });
-
-      expect(payload.text).toContain("⚠️");
-      expect(payload.blocks).toHaveLength(2);
-      expect(payload.attachments![0].color).toBe("#B56A00");
-    });
-
-    it("builds payload with action button", () => {
-      const payload = buildSlackPayload({
-        title: "Incident created",
-        body: "A new incident requires attention.",
-        importance: "critical",
-        action: {
-          label: "View Incident",
-          url: "https://example.com/incident/123",
+    const NOW = new Date("2026-05-01T10:00:00.000Z");
+    const payloadOf = (notification: Partial<NotificationPayload>) =>
+      buildSlackPayload({
+        notification: {
+          title: "Test Alert",
+          importance: "info",
+          type: "notification",
+          ...notification,
         },
+        now: NOW,
       });
+    const blocksOf = (payload: ReturnType<typeof payloadOf>) =>
+      payload.attachments[0]!.blocks;
 
-      expect(payload.text).toContain("🚨");
-      expect(payload.blocks).toHaveLength(3); // header + body + actions
-
-      const actionsBlock = payload.blocks[2];
-      expect(actionsBlock.type).toBe("actions");
-
-      const elements = actionsBlock.elements as Array<Record<string, unknown>>;
-      expect(elements).toHaveLength(1);
-      expect(elements[0].type).toBe("button");
-      expect(elements[0].url).toBe("https://example.com/incident/123");
+    it("builds header + context for a title-only notification", () => {
+      const payload = payloadOf({});
+      expect(payload.text).toBe("ℹ️ Test Alert");
+      const blocks = blocksOf(payload);
+      expect(blocks.map((b) => b.type)).toEqual(["header", "context"]);
+      expect(payload.attachments[0]!.color).toBe("#575C64");
     });
 
-    it("uses correct colors for importance levels", () => {
-      const infoPayload = buildSlackPayload({
-        title: "Info",
-        importance: "info",
-      });
-      const warningPayload = buildSlackPayload({
-        title: "Warning",
-        importance: "warning",
-      });
-      const criticalPayload = buildSlackPayload({
-        title: "Critical",
-        importance: "critical",
-      });
+    it("uses the severity colours", () => {
+      expect(payloadOf({ importance: "warning" }).attachments[0]!.color).toBe("#B56A00");
+      expect(payloadOf({ importance: "critical" }).attachments[0]!.color).toBe("#C42A1C");
+    });
 
-      expect(infoPayload.attachments![0].color).toBe("#575C64");
-      expect(warningPayload.attachments![0].color).toBe("#B56A00");
-      expect(criticalPayload.attachments![0].color).toBe("#C42A1C");
+    it("renders the full structured payload (snapshot)", () => {
+      const payload = payloadOf({
+        title: "Incident opened: Checkout",
+        body: "Checkout is **down**. See [runbook](https://wiki.test/rb?a=1&b=2).",
+        importance: "critical",
+        action: { label: "View incident", url: "https://app.test/incidents/1" },
+        subjects: [
+          {
+            kind: "catalog.system",
+            id: "s1",
+            name: "Checkout API",
+            url: "https://app.test/systems/s1",
+            status: "unhealthy",
+          },
+        ],
+        fields: [
+          { name: "Status", value: "Investigating", inline: true },
+          { name: "Duration", value: "12 min", inline: true },
+        ],
+        source: "Incidents",
+        timestamp: "2026-05-01T09:48:00.000Z",
+        imageUrl: "https://app.test/chart.png",
+      });
+      expect(payload).toEqual({
+        text: "🚨 Incident opened: Checkout",
+        attachments: [
+          {
+            color: "#C42A1C",
+            blocks: [
+              {
+                type: "header",
+                text: { type: "plain_text", text: "🚨 Incident opened: Checkout", emoji: true },
+              },
+              {
+                type: "section",
+                text: {
+                  type: "mrkdwn",
+                  text: "Checkout is *down*. See <https://wiki.test/rb?a=1&amp;b=2|runbook>.",
+                },
+              },
+              {
+                type: "section",
+                fields: [
+                  { type: "mrkdwn", text: "*Status*\nInvestigating" },
+                  { type: "mrkdwn", text: "*Duration*\n12 min" },
+                ],
+              },
+              { type: "divider" },
+              {
+                type: "section",
+                text: {
+                  type: "mrkdwn",
+                  text: "*Affected*\n🔴 <https://app.test/systems/s1|Checkout API>",
+                },
+              },
+              {
+                type: "image",
+                image_url: "https://app.test/chart.png",
+                alt_text: "Incident opened: Checkout",
+              },
+              {
+                type: "context",
+                elements: [
+                  {
+                    type: "mrkdwn",
+                    text: "Critical · Incidents · <!date^1777628880^{date_short_pretty} {time}|2026-05-01T09:48:00.000Z>",
+                  },
+                ],
+              },
+              {
+                type: "actions",
+                elements: [
+                  {
+                    type: "button",
+                    text: { type: "plain_text", text: "View incident", emoji: true },
+                    url: "https://app.test/incidents/1",
+                    action_id: "notification_action",
+                    style: "danger",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+    });
+
+    it("cannot be made to ping a channel or forge a link through untrusted text", () => {
+      const payload = payloadOf({
+        title: "<!channel> deploy",
+        body: "hey <!here> <@U123> <https://evil.test|click> [x](javascript:alert(1))",
+        fields: [{ name: "<!everyone>", value: "<@U9>" }],
+        subjects: [{ kind: "catalog.system", id: "1", name: "<!channel>" }],
+        source: "<!channel>",
+      });
+      // The header is `plain_text`, which Slack never parses for mentions, so
+      // only the mrkdwn-bearing parts are checked.
+      const header = blocksOf(payload)[0] as { text: { type: string } };
+      expect(header.text.type).toBe("plain_text");
+      const json = JSON.stringify({
+        text: payload.text,
+        blocks: blocksOf(payload).slice(1),
+      });
+      expect(json).not.toContain("<!channel>");
+      expect(json).not.toContain("<!here>");
+      expect(json).not.toContain("<@U");
+      expect(json).not.toContain("<https://evil.test");
+      expect(json).not.toContain("javascript:");
+      expect(payload.text).toContain("&lt;!channel&gt;");
+    });
+
+    it("drops a non-web action link instead of rendering a button", () => {
+      const types = blocksOf(
+        payloadOf({ action: { label: "Open", url: "javascript:alert(1)" } }),
+      ).map((b) => b.type);
+      expect(types).not.toContain("actions");
+    });
+
+    it("enforces Slack's block limits", () => {
+      const payload = payloadOf({
+        title: "T".repeat(500),
+        body: "B".repeat(10_000),
+        fields: Array.from({ length: 10 }, (_, i) => ({
+          name: "N".repeat(50),
+          value: `${i}`.repeat(5000),
+        })),
+        subjects: Array.from({ length: 200 }, (_, i) => ({
+          kind: "catalog.system",
+          id: String(i),
+          name: `System number ${i}`,
+          url: `https://app.test/systems/${i}`,
+        })),
+        action: { label: "L".repeat(300), url: "https://app.test/x" },
+      });
+      const blocks = blocksOf(payload);
+      expect(blocks.length).toBeLessThanOrEqual(SLACK_LIMITS.blocks);
+      const header = blocks[0] as { text: { text: string } };
+      expect(header.text.text.length).toBeLessThanOrEqual(SLACK_LIMITS.header);
+      for (const b of blocks) {
+        const text = (b as { text?: { text?: string } }).text?.text;
+        if (b.type === "section" && text) {
+          expect(text.length).toBeLessThanOrEqual(SLACK_LIMITS.sectionText);
+        }
+      }
+      const section = blocks.find((b) => Array.isArray((b as { fields?: unknown }).fields)) as {
+        fields: Array<{ text: string }>;
+      };
+      for (const f of section.fields) {
+        expect(f.text.length).toBeLessThanOrEqual(SLACK_LIMITS.fieldText);
+      }
+      const actions = blocks.at(-1) as { elements: Array<{ text: { text: string } }> };
+      expect(actions.elements[0]!.text.text.length).toBeLessThanOrEqual(SLACK_LIMITS.buttonText);
+      const affected = blocks.find(
+        (b) => (b as { text?: { text?: string } }).text?.text?.startsWith("*Affected*"),
+      ) as { text: { text: string } };
+      expect(affected.text.text).toMatch(/_\+\d+ more_$/);
     });
   });
 
@@ -179,8 +298,7 @@ describe("Slack Notification Strategy", () => {
       try {
         const webhookUrl = "https://hooks.slack.com/services/T00/B00/XXX";
         const payload = buildSlackPayload({
-          title: "Test",
-          importance: "info",
+          notification: { title: "Test", importance: "info", type: "test" },
         });
 
         await fetch(webhookUrl, {
@@ -192,7 +310,7 @@ describe("Slack Notification Strategy", () => {
         expect(capturedUrl).toBe(webhookUrl);
 
         const parsedBody = JSON.parse(capturedBody!);
-        expect(parsedBody.blocks).toBeDefined();
+        expect(parsedBody.attachments[0].blocks).toBeDefined();
         expect(parsedBody.text).toContain("Test");
       } finally {
         mockFetch.mockRestore();

@@ -17,6 +17,7 @@ import type {
   JsonSchemaPropertyCore,
   JsonSchemaBase,
 } from "@checkstack/common";
+import type { FieldHelpContent } from "../FieldHelp.logic";
 import type { FieldErrorMap } from "./validation.logic";
 
 /**
@@ -37,6 +38,7 @@ export interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaPro
   "x-duration"?: boolean; // Render a DurationInput (single-unit duration object)
   "x-script-testable"?: boolean; // Field is an inline script that can be tested in-UI
   "x-secret-env"?: boolean; // Record field is a secret -> env mapping (SecretEnvEditor)
+  "x-help"?: FieldHelpContent; // Rich help (summary, details, example, docsPath) shown behind an "i" button next to the label
   "x-templatable"?: boolean; // String value is rendered through the template engine at run time
 }
 

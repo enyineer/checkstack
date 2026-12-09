@@ -86,3 +86,16 @@ export const AppMarks: Story = {
     </div>
   ),
 };
+
+/** Edge cases: huge numbers, long units, zero and a dash for "no data". */
+export const KpiValueEdges: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-baseline gap-6">
+      <KpiValue size="kpi" value="0" unit="ms" />
+      <KpiValue size="kpi" value="–" />
+      <KpiValue size="kpi" value="12,345,678,901" unit="req" />
+      <KpiValue size="card" value="99.987" unit="%" status="up" />
+      <KpiValue size="card" value="0.004" unit="s" status="degraded" />
+    </div>
+  ),
+};

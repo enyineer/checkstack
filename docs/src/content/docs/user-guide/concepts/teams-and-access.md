@@ -28,10 +28,10 @@ Four presets and the Anonymous role are built in. The presets are computed from 
 
 | Role | What it covers |
 |------|----------------|
-| Admin (`admin`) | Everything. Holds the wildcard `*` rule. |
-| Editor (`editor`) | Everything Responder can do, plus every edit-level capability: configure systems, health checks, automations and similar. |
-| Responder (`responder`) | Everything Viewer can do, plus operate-level capabilities: acknowledge issues, handle incidents, run automations. |
-| Viewer (`viewer`) | Every view-level capability. This is the default for new users, users created by an admin and first-time external logins (SAML, LDAP, GitHub). |
+| Admin (`admin`) | Everything: users, roles and teams, secrets, publishing status pages, integrations, GitOps, notifications and platform settings. Holds the wildcard `*` rule. |
+| Editor (`editor`) | Everything Responder can do, plus creating and changing configuration: systems, health checks, SLOs, dashboards, automations, streams and status pages. Cannot publish status pages, manage users, roles or secrets, or change platform settings. |
+| Responder (`responder`) | Everything Viewer can do, plus acting on existing things: acknowledge issues, respond to incidents and maintenances, pause and resume health checks, run automations, mute anomalies and log patterns. |
+| Viewer (`viewer`) | Can see systems and what runs on them: health, incidents, maintenance, SLOs, dashboards, status pages, logs, metrics and traces. Cannot change anything, and cannot see users, roles, teams or platform settings. This is the default for new users, users created by an admin and first-time external logins (SAML, LDAP, GitHub). |
 | Anonymous (`anonymous`) | Logged-out visitors. See [Guest access](#guest-access). |
 
 > [!NOTE]
@@ -56,13 +56,13 @@ You can only give out access you hold yourself. A capability you do not hold is 
 
 ### Guest access
 
-Guest access is opt-in. A visitor who is not signed in sees no systems, health, incidents, maintenances, SLOs or anomalies until an admin grants capabilities to the Anonymous role. Only capabilities marked guest-safe can be granted to it, and private systems stay hidden from guests whatever the role holds. Opening published status pages, public dashboards and wall links keeps working with no grant.
+Guest access is opt-in. A visitor who is not signed in sees no systems, health, incidents, maintenances, SLOs or anomalies until an admin grants capabilities to the Anonymous role. Only capabilities marked guest-safe can be granted to it, and private systems stay hidden from guests whatever the role holds. Published status pages, public dashboards and wall links open for guests only while the Anonymous role holds the matching capability (View published status pages, View public dashboards, View wall screens); the **No guest access** goal switches them off too.
 
 Manage it under **Settings > Organization > Teams and access > Guest access** (`/settings/access/guests`). Instead of choosing capabilities one by one, apply a guest preset on the Anonymous role. Applying a preset goes through the same diff review as a custom role, so you see what guests gain and lose before it takes effect.
 
 | Guest preset | What guests see |
 |--------------|-----------------|
-| No guest access | Nothing beyond what a status page link shows. |
+| No guest access | Nothing. Published status pages and wall links stop opening for people who are not signed in. |
 | Published pages only | Published status pages and wall screens shared by link. Nothing else. |
 | Degraded systems | Which systems are degraded and why: systems, health status, dependencies, anomalies and current issues. |
 | Status overview | The full status picture: the above plus incidents, maintenances and SLOs, published status pages, public dashboards and wall screens. |
@@ -185,7 +185,7 @@ Every plugin that respects team access uses the same engine. If you make a team 
 
 ## Why can or can't someone do this?
 
-Open **Settings > Organization > Teams and access > Access checker** (`/settings/access/checker`), ask the assistant, or call `auth.explainAccess`. Pick who (a user, application, team, role or guest) and what they want to do (a capability, or an action on an object). The answer says allowed or denied, which role or team role grants it (and through which system), what blocks it (a private marker, a missing rule, a missing role on every system), and the cheapest fix. The checker offers only the kinds of principal you may ask about, and links can prefill the question.
+Open **Settings > Organization > Teams and access > Access checker** (`/settings/access/checker`), ask the assistant, or call `auth.explainAccess`. Pick who (a user, application, team, role or guest) and what they want to do (a capability, or an action on an object). The answer says allowed or denied, which role or team role grants it (and through which system), what blocks it (a private marker, a missing permission, a missing role on every system), and the cheapest fix, worded for who you asked about: for guests it says to turn the capability on under Guest access (or that it cannot be given to guests), for a role to add it to the role, for a person to give a role that includes it. Technical rule ids appear only under **Advanced**. The checker offers only the kinds of principal you may ask about, and links can prefill the question.
 
 You can always explain your own access: where a page says you are missing access, a **Why can't I?** link opens the same answer for you. Explaining someone else needs permission to read roles and users or teams. On the Users tab, **What can this person do?** opens a summary of one user's roles, teams with their roles on systems, and effective capabilities by feature, with an Explain box for a specific capability.
 
@@ -206,7 +206,7 @@ A few patterns that show up often:
 | **Settings > Teams and access > Roles** (`/settings/access/roles`) | Duplicate presets, create and edit custom roles with the capability matrix and a diff review. (Admin.) |
 | **Settings > Teams and access > Guest access** (`/settings/access/guests`) | Apply a guest preset or choose guest-safe capabilities, with a diff review. (Admin.) |
 | **Settings > Teams and access > Access checker** (`/settings/access/checker`) | Ask why a user, application, team, role or guest can or cannot do something. |
-| **Settings > Teams and access > Teams** (`/settings/access/teams`) | The first tab of Teams and access, shown to `auth.teams.read` holders and to anyone who is a member or manager of at least one team: it lists the teams you can see - every team with `auth.teams.read`, otherwise just the ones you belong to or manage. Create teams (admin) and open one to see its page (see [The team page](#the-team-page)). |
+| **Settings > Teams and access > Teams** (`/settings/access/teams`) | The first tab of Teams and access, shown to `auth.teams.read` holders and to anyone who is a member or manager of at least one team: it lists the teams you can see - every team with `auth.teams.read`, otherwise just the ones you belong to or manage - with the number of members and of systems each one looks after (sortable). Create teams (admin) and open one to see its page (see [The team page](#the-team-page)). |
 | **Settings > Teams and access > Applications** (`/settings/access/applications`) | Issue API keys, assign them roles and team memberships. (Admin.) |
 | **A system's page -> Settings -> Access** | See which teams look after the system and their roles, add or remove teams, change a role and mark the system private. Owners of the system and admins can edit; everyone else sees the grants and who to ask. |
 | **A resource's page -> Who can change this** | See who can change a resource (and the people by name), and (with the Owner role or admin) grant a team access to it. The same editor appears on health-check configurations, incidents and maintenances. |
@@ -218,7 +218,7 @@ Open a team from the list (the address becomes `/settings/access/teams?team=<id>
 1. **Systems this team looks after.** Each system with the team's role on it (Viewer, Responder, Editor or Owner). If you may share a system (you are an admin, hold the system manage permission or your own team is its Owner) you can change the role, remove the system, or add another system with a role. Systems you cannot share show the role as a badge. Lowering or removing your own team's last Owner or Editor role asks for confirmation first, because you could not undo it yourself.
 2. **Also covers.** Counts of what the team reaches through those systems: incidents, health checks, SLOs, streams, dashboards, status pages and dependencies. Nothing to configure here; it shows what the roles above already imply.
 3. **Members and managers.** The people and applications on the team, and its managers.
-4. **Direct access and creation rights.** Roles granted straight on one incident, one check or any other non-system object, plus which resource types the team may create.
+4. **Direct access and creation rights.** Roles granted straight on one incident, one check or any other non-system object, plus which resource types the team may create. A grant on something that has since been deleted reads "Deleted incident" (or the matching type) with a remove button for administrators, never a raw id. Checkstack also removes such leftovers by itself: deleting an object releases its grants, and a safe background sweep at startup and every six hours clears the rest.
 
 ```text
 /settings/access/teams?team=3f2a9c1e-0000-4000-8000-000000000000
@@ -226,7 +226,7 @@ Open a team from the list (the address becomes `/settings/access/teams?team=<id>
 
 ## A system's Access section
 
-Open a system, then **Settings > Access**. It lists the teams that look after the system with their roles, marks whether the system is **Private**, and explains that attached things (incidents, checks, SLOs, streams, dashboards, status pages) follow these teams using the any and every rules above. Owners and admins can add or remove teams, change roles and toggle Private. If you can view the system but not edit it, the section says so and names who to ask, for example: "You can view this system but not edit it (needs the Editor role): ask an Owner of team Payments."
+Open a system, then **Settings > Access**. It lists the teams that look after the system with their roles (the system header says "Looked after by Payments (Editor)", and "Owned by" only for a team that holds the Owner role), marks whether the system is **Private**, and explains that attached things (incidents, checks, SLOs, streams, dashboards, status pages) follow these teams using the any and every rules above. Owners and admins can add or remove teams, change roles and toggle Private. If you can view the system but not edit it, the section says so and names who to ask, for example: "You can view this system but not edit it (needs the Editor role): ask an Owner of team Payments."
 
 ## Managed by, on attached things
 

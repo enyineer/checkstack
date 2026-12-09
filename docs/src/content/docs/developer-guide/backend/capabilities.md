@@ -50,9 +50,22 @@ export interface CapabilityInput<LocalKey extends string = string> {
 }
 
 export function defineCapabilities<LocalKey extends string>(
-  pluginMetadata: Pick<PluginMetadata, "pluginId">,
+  pluginMetadata: Pick<PluginMetadata, "pluginId" | "title">,
   definitions: Record<LocalKey, CapabilityInput<LocalKey>>,
 ): Record<LocalKey, CapabilityDefinition>;
+```
+
+### Display names come from plugin metadata
+
+The group heading of a capability in the role editor, the Guest access page, the Access checker and every AI answer is the plugin's display name. Declare it once, in sentence case, as `title` on `definePluginMetadata` (for example `title: "Health checks"`, never a title-cased plugin id like "Healthcheck"). `defineCapabilities` copies it onto each capability as `pluginTitle` and `auth.getCapabilities` serves it, so the frontend keeps no label map. `bun run check:capabilities` reports a plugin whose capabilities have no title.
+
+Resource types follow the same rule: give the access rule pair a `label` (and a `labelPlural` when the plural is irregular) and `auth.getResourceKinds` returns both, so a team page reads "Health checks" instead of a raw `healthcheck` id.
+
+```ts
+accessPair("healthcheck", { read: {...}, manage: {...} }, {
+  pluginId,
+  label: "Health check",
+});
 ```
 
 A capability id is `<pluginId>.<key>` (for example `incident.respond`). The key may use letters, digits and hyphens and never contains a dot. Capability ids live in their own namespace and are never compared with rule ids (`<pluginId>.<resource>.<level>`).

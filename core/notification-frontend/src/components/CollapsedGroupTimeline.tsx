@@ -9,6 +9,8 @@ interface CollapsedGroupTimelineProps {
    */
   notifications: Notification[];
   variant?: "bell" | "page";
+  /** Shown under the list when the server capped the members it returned. */
+  truncationNote?: string;
 }
 
 /**
@@ -20,6 +22,7 @@ interface CollapsedGroupTimelineProps {
 export function CollapsedGroupTimeline({
   notifications,
   variant = "bell",
+  truncationNote,
 }: CollapsedGroupTimelineProps) {
   const older = notifications.slice(1);
   if (older.length === 0) return <></>;
@@ -43,6 +46,9 @@ export function CollapsedGroupTimeline({
           )}
         </div>
       ))}
+      {truncationNote && (
+        <p className="text-muted-foreground italic">{truncationNote}</p>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpButton } from "./HelpLabel";
 import { Card, CardContent, CardHeader, CardTitle } from "@checkstack/ui";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import {
@@ -120,7 +121,10 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
 
       <Card>
         <CardHeader className="border-b">
-          <CardTitle className="text-base">Actions</CardTitle>
+          <CardTitle className="flex items-center gap-1 text-base">
+            Actions (then)
+            <HelpButton helpId="template.syntax" subject="Actions and templates" />
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 p-3">
           <ActionListEditor

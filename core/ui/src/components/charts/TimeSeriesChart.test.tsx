@@ -116,4 +116,100 @@ describe("TimeSeriesChart", () => {
     expect(getByText(/no data/i)).toBeTruthy();
     expect(container.querySelector("svg")).toBeNull();
   });
+
+  it("draws round y ticks and a time axis", () => {
+    mockContainerWidth(600);
+    const hour = 3_600_000;
+    const start = new Date(2026, 5, 15, 8, 20).getTime();
+    const series: TimeSeries = {
+      id: "p50",
+      label: "p50",
+      points: [
+        { x: start, y: 12 },
+        { x: start + 3 * hour, y: 147 },
+        { x: start + 6 * hour, y: 285 },
+      ],
+    };
+    const { container } = render(
+      <TimeSeriesChart primary={series} height={192} ariaLabel="axis" />,
+    );
+    const labels = [...container.querySelectorAll("text")].map(
+      (t) => t.textContent,
+    );
+    // y ticks are round numbers, not 147 / 221 / 285.
+    expect(labels).toContain("0");
+    expect(labels).toContain("100");
+    expect(labels).toContain("300");
+    // x ticks sit on round local times.
+    expect(labels.some((l) => /^\d\d:00$/.test(l ?? ""))).toBe(true);
+  });
+
+  it("draws a lone point as a dot instead of nothing", () => {
+    mockContainerWidth(600);
+    const { container } = render(
+      <TimeSeriesChart
+        primary={{ id: "p50", label: "p50", points: [{ x: 1000, y: 5 }] }}
+        height={192}
+        ariaLabel="single"
+      />,
+    );
+    expect(container.querySelectorAll("polyline").length).toBe(1);
+    expect(container.querySelectorAll("circle").length).toBe(1);
+  });
+
+  it("draws a point isolated by gaps as a dot", () => {
+    mockContainerWidth(600);
+    const { container } = render(
+      <TimeSeriesChart
+        primary={{
+          id: "p50",
+          label: "p50",
+          points: [
+            { x: 1000, y: 5 },
+            { x: 2000, y: null },
+            { x: 3000, y: 7 },
+            { x: 4000, y: 8 },
+          ],
+        }}
+        height={192}
+        ariaLabel="gaps"
+      />,
+    );
+    expect(container.querySelectorAll("circle").length).toBe(1);
+  });
+
+  it("shows a legend only when there is more than one series", () => {
+    mockContainerWidth(600);
+    const one = render(
+      <TimeSeriesChart primary={primary} height={192} ariaLabel="one" />,
+    );
+    expect(one.container.querySelector("ul")).toBeNull();
+    const two = render(
+      <TimeSeriesChart
+        primary={primary}
+        secondary={{ ...primary, id: "p95", label: "p95 latency" }}
+        height={192}
+        ariaLabel="two"
+      />,
+    );
+    expect(two.container.querySelector("ul")?.textContent).toContain(
+      "p95 latency",
+    );
+  });
+
+  it("uses the caller's formatter for tick labels", () => {
+    mockContainerWidth(600);
+    const { container } = render(
+      <TimeSeriesChart
+        primary={primary}
+        height={192}
+        ariaLabel="fmt"
+        formatY={(v) => `${v}ms`}
+      />,
+    );
+    const labels = [...container.querySelectorAll("text")].map(
+      (t) => t.textContent,
+    );
+    expect(labels.some((l) => l?.endsWith("ms"))).toBe(true);
+  });
 });

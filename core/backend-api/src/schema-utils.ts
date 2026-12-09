@@ -31,6 +31,9 @@ function applyConfigMeta(
     if (meta["x-destination"]) {
       jsonField["x-destination"] = true;
     }
+    if (meta["x-help"]) {
+      jsonField["x-help"] = meta["x-help"];
+    }
     if (meta["x-hidden-when"]) {
       jsonField["x-hidden-when"] = meta["x-hidden-when"];
     }

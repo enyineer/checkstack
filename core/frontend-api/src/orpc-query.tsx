@@ -14,7 +14,7 @@ import {
   type UseMutationOptions,
 } from "@tanstack/react-query";
 
-export { useQueryClient } from "@tanstack/react-query";
+export { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./api-context";
 import { rpcApiRef, accessApiRef } from "./core-apis";

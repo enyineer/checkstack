@@ -140,6 +140,27 @@ describe("buildCheckerResultModel", () => {
     expect(model.cheapestFix).toBe("Give Ana Responder.");
     expect(model.otherOptions).toEqual([{ label: "Make her team Responder.", detail: "Team." }]);
   });
+
+  it("collects the raw rule ids once, for the collapsed Advanced section only", () => {
+    const model = buildCheckerResultModel({
+      output: {
+        allowed: false,
+        summary: "Guests cannot.",
+        sources: [],
+        blockers: [
+          { kind: "missing-rule", label: "Missing", detail: "Human words.", advanced: "Rule incident.incident.read." },
+        ],
+        missing: {
+          cheapestFix: "Enable it.",
+          options: [
+            { label: "Enable", detail: "Enable it.", advanced: "Rule incident.incident.read." },
+          ],
+        },
+      },
+    });
+    expect(model.advanced).toEqual(["Rule incident.incident.read."]);
+    expect(model.summary).not.toContain("incident.incident.read");
+  });
 });
 
 describe("describeTarget and prefill", () => {

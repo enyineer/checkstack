@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpLabel } from "./HelpLabel";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { integrationRoutes } from "@checkstack/integration-common";
@@ -228,7 +229,7 @@ export const VariablesActionBody: React.FC<{
 
   return (
     <div className="space-y-1">
-      <Label className="text-xs">Variables</Label>
+      <HelpLabel helpId="action.variables">Variables</HelpLabel>
       <KeyValueEditor
         id="vars"
         value={pairs}
@@ -257,7 +258,7 @@ export const StopActionBody: React.FC<{
 }> = ({ value, onChange, disabled }) => (
   <div className="space-y-3">
     <div className="space-y-1">
-      <Label className="text-xs">Reason</Label>
+      <HelpLabel helpId="action.stop">Reason</HelpLabel>
       <Input
         value={value.stop.reason ?? ""}
         onChange={(event) =>
@@ -270,7 +271,7 @@ export const StopActionBody: React.FC<{
         disabled={disabled}
       />
     </div>
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-3">
       <Label className="text-xs">Mark run as failed</Label>
       <Toggle
         checked={value.stop.error === true}
@@ -293,8 +294,8 @@ export const DelayActionBody: React.FC<{
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <Label className="text-xs">Source</Label>
+      <div className="flex items-center justify-between gap-3">
+        <HelpLabel helpId="action.delay" subject="Delay">Source</HelpLabel>
         <Select
           value={useTemplate ? "template" : "seconds"}
           onValueChange={(next) => {
@@ -370,7 +371,9 @@ export const WaitForTriggerActionBody: React.FC<{
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <Label className="text-xs">Event to wait for</Label>
+        <HelpLabel helpId="action.waitForTrigger" subject="Wait for event">
+          Event to wait for
+        </HelpLabel>
         <ItemPicker
           items={pickerItems}
           value={value.wait_for_trigger.event}
@@ -452,7 +455,7 @@ export const ConditionGuardActionBody: React.FC<{
   disabled?: boolean;
 }> = ({ value, onChange, variableNodes, completionProvider }) => (
   <div className="space-y-1">
-    <Label className="text-xs">Condition</Label>
+    <HelpLabel helpId="action.condition">Condition</HelpLabel>
     <ConditionEditor
       value={value.condition}
       onChange={(next: ConditionInput) =>
@@ -486,7 +489,7 @@ export const WaitUntilActionBody: React.FC<{
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <Label className="text-xs">Wait until condition</Label>
+        <HelpLabel helpId="action.waitUntil">Wait until condition</HelpLabel>
         <ConditionEditor
           value={wu.condition}
           onChange={(next: ConditionInput) => patch({ condition: next })}
@@ -512,7 +515,7 @@ export const WaitUntilActionBody: React.FC<{
           placeholder="No timeout"
         />
       </div>
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <Label className="text-xs">
           Continue on timeout (off = fail the run on timeout)
         </Label>

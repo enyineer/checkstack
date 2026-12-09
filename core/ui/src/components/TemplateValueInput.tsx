@@ -205,12 +205,54 @@ export function containsTemplateDelimiters(value: string): boolean {
   return TEMPLATE_DELIMITER_RE.test(value);
 }
 
+/**
+ * The fix for {@link containsTemplateDelimiters}: drop `{{` / `}}` (and the
+ * spaces just inside them) so `{{ trigger.payload.x }} == 1` becomes
+ * `trigger.payload.x == 1`.
+ */
+export function stripTemplateDelimiters(value: string): string {
+  return value
+    .replaceAll(/\{\{\s*/g, "")
+    .replaceAll(/\s*\}\}/g, "")
+    .trim();
+}
+
 /** Inline error shown when an expression field wrongly contains `{{ }}`. */
 export const EXPRESSION_DELIMITER_ERROR =
   "Expressions reference fields directly. Remove the {{ }} template delimiters (e.g. artifacts.find.issue_search.found != true).";
 
 /** Muted hint shown on focus so authors know an expression takes no `{{ }}`. */
-const EXPRESSION_HINT = "Reference fields directly, without {{ }}.";
+export const EXPRESSION_HINT = "Type a field path, no {{ }}.";
+
+/** The literal delimiter pair kept together when a caption wraps. */
+const DELIMITER_PAIR = "{{ }}";
+
+/**
+ * Render caption text so the `{{ }}` pair is one unbreakable `<code>` chunk.
+ * Without it a narrow column wraps between `{{` and `}}`, which reads as two
+ * unrelated fragments.
+ */
+export function CaptionWithDelimiters({
+  text,
+}: {
+  text: string;
+}): React.ReactElement {
+  const parts = text.split(DELIMITER_PAIR);
+  return (
+    <>
+      {parts.map((part, index) => (
+        <React.Fragment key={index}>
+          {index > 0 && (
+            <code className="whitespace-nowrap rounded bg-muted px-1 font-mono">
+              {DELIMITER_PAIR}
+            </code>
+          )}
+          {part}
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
 
 export interface TemplateValueInputProps {
   /** DOM id forwarded to the underlying input. */
@@ -467,7 +509,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
   const showHint = mode === "expression" && focused && !syntaxError;
 
   return (
-    <div className={`relative flex-1 ${className ?? ""}`.trim()}>
+    <div className={`relative w-full min-w-0 flex-1 ${className ?? ""}`.trim()}>
       <Input
         ref={inputRef}
         id={id}
@@ -552,12 +594,21 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
       )}
       {syntaxError ? (
         <p id={captionId} role="alert" className="mt-1 text-xs text-destructive">
-          {syntaxError}
+          <CaptionWithDelimiters text={syntaxError} />{" "}
+          {!disabled && (
+            <button
+              type="button"
+              className="font-medium underline underline-offset-2 hover:no-underline"
+              onClick={() => onChange(stripTemplateDelimiters(value))}
+            >
+              Remove them for me
+            </button>
+          )}
         </p>
       ) : (
         showHint && (
           <p id={captionId} className="mt-1 text-xs text-muted-foreground">
-            {EXPRESSION_HINT}
+            <CaptionWithDelimiters text={EXPRESSION_HINT} />
           </p>
         )
       )}

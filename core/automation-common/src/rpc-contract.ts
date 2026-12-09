@@ -202,6 +202,7 @@ export const automationContract = {
     access: [automationAccess.manage],
     // Single-resource pre-check: grants are keyed per-automation id.
     instanceAccess: { idParam: "id" },
+    deletes: { resourceType: automationResourceTypes.automation, idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(
