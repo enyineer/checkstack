@@ -1,9 +1,50 @@
 import { z } from "zod";
-import {
-  HealthCheckStatusSchema,
-  HealthCheckRunResultSchema,
-} from "@checkstack/healthcheck-common";
 import { sandboxPolicySchema } from "@checkstack/common";
+
+// =============================================================================
+// RESULT WIRE SHAPES (Satellite → Core)
+// =============================================================================
+//
+// The satellite platform owns its wire protocol and must not import the
+// health-check package (dependencies.md). These schemas describe the check
+// result a satellite reports, structurally identical to the health-check
+// plugin's canonical `HealthCheckRunResult`. Parity is enforced at compile time
+// in BOTH directions: the satellite agent assigns a `HealthCheckRunResult` into
+// this shape, and healthcheck-backend's satellite bridge assigns this shape
+// into `HealthCheckRunResult` (see `satellite-result-parity.test.ts`).
+
+/** Run status of one reported check result. */
+export const SatelliteRunStatusSchema = z.enum([
+  "healthy",
+  "unhealthy",
+  "degraded",
+]);
+
+/** Structured per-run transport timing breakdown (ms); every phase optional. */
+const SatelliteRunTimingsSchema = z.object({
+  dnsMs: z.number().optional(),
+  connectMs: z.number().optional(),
+  tlsMs: z.number().optional(),
+  waitMs: z.number().optional(),
+  transferMs: z.number().optional(),
+  processingMs: z.number().optional(),
+});
+
+/** The structured result of one check run executed by a satellite. */
+export const SatelliteRunResultSchema = z.object({
+  status: SatelliteRunStatusSchema,
+  latencyMs: z.number(),
+  message: z.string().optional(),
+  metadata: z.object({
+    connected: z.boolean(),
+    connectionTimeMs: z.number().optional(),
+    timings: SatelliteRunTimingsSchema.optional(),
+    collectors: z.record(z.string(), z.unknown()).optional(),
+    error: z.string().optional(),
+  }),
+});
+
+export type SatelliteRunResult = z.infer<typeof SatelliteRunResultSchema>;
 
 // =============================================================================
 // SATELLITE ASSIGNMENT (Core → Satellite configuration payload)
@@ -189,10 +230,10 @@ const ResultMessageSchema = z.object({
   type: z.literal("result"),
   configId: z.string(),
   systemId: z.string(),
-  status: HealthCheckStatusSchema,
+  status: SatelliteRunStatusSchema,
   latencyMs: z.number().optional(),
   /** Structured run result — typed to enforce parity with the local executor */
-  result: HealthCheckRunResultSchema.optional(),
+  result: SatelliteRunResultSchema.optional(),
   executedAt: z.string(),
   /**
    * The environment this run executed for, or `null`/absent for an env-less
