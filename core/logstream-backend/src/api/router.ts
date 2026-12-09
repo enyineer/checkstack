@@ -12,6 +12,7 @@ import {
 } from "@checkstack/telemetry-common";
 import type { LogstreamService } from "./service";
 import type { SystemLinkAuthorizer } from "./system-links-auth";
+import type { CallerPatternAlertFinder } from "../health/pattern-alerts";
 
 /**
  * The logstream oRPC router. Deliberately thin: every handler passes straight
@@ -28,9 +29,12 @@ import type { SystemLinkAuthorizer } from "./system-links-auth";
 export function createLogstreamRouter({
   service,
   authorizeSystemLinks,
+  findPatternAlerts,
 }: {
   service: LogstreamService;
   authorizeSystemLinks: SystemLinkAuthorizer;
+  /** Reads a pattern's existing alerts AS the caller (their health-check access). */
+  findPatternAlerts: CallerPatternAlertFinder;
 }) {
   const os = implement(logstreamContract)
     .$context<RpcContext>()
@@ -176,6 +180,16 @@ export function createLogstreamRouter({
 
     getStreamOverview: os.getStreamOverview.handler(async ({ input }) =>
       service.getStreamOverview({ streamId: input.streamId }),
+    ),
+
+    listPatternAlerts: os.listPatternAlerts.handler(
+      async ({ input, context }) => ({
+        alerts: await findPatternAlerts({
+          streamId: input.streamId,
+          patternId: input.patternId,
+          requestHeaders: context.requestHeaders,
+        }),
+      }),
     ),
 
     // ── System links (explicit stream -> catalog-system mapping) ─────────

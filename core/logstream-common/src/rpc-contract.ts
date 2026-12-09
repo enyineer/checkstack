@@ -17,6 +17,10 @@ import {
   MULTI_STREAM_ACCESS_NOTE,
   STREAM_SCOPE_LIST_KEY,
 } from "@checkstack/telemetry-common";
+import {
+  ListPatternAlertsResultSchema,
+  ListPatternAlertsSchema,
+} from "./pattern-alerts";
 import { logstreamAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -378,6 +382,29 @@ export const logstreamContract = {
   })
     .input(ListPatternsSchema)
     .output(z.array(LogPatternSchema)),
+
+  /**
+   * The health checks that already alert on one pattern ("Alert when this
+   * pattern appears"). Server-side lookup through the CALLER's own health-check
+   * read access, so only checks the caller may open are returned.
+   */
+  listPatternAlerts: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the health checks that already alert on one log pattern of a stream (a logstream check with a pattern-occurrence collector on that pattern). Use it before proposing a log-pattern alert so you do not create a duplicate. Find the ids with {{tool:logstream.listStreams}} and {{tool:logstream.listPatterns}}.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [logstreamAccess.read],
+    instanceAccess: { idParam: "streamId" },
+    accessNote: {
+      summary:
+        "only health checks the caller may read are listed: the lookup runs as the caller against health-check read access.",
+    },
+  })
+    .input(ListPatternAlertsSchema)
+    .output(ListPatternAlertsResultSchema),
 
   // ==========================================================================
   // MULTI-STREAM READS (the Signals explorer). Handler-enforced authorization:

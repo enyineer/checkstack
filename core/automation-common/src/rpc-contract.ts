@@ -57,7 +57,7 @@ export const automationContract = {
     ai: {
       effect: "read",
       description:
-        "List automations with their status, group, trigger summary and most recent run. Filter by status or group, or pass query to match name or description text. Use this to find an automation id, or to see which automations are failing.",
+        "List automations with their status, group, trigger summary and most recent run. Filter by status, group or system (automations that ran for it), or pass query to match name or description text. Use this to find an automation id, or to see which automations are failing.",
       core: true,
       projectResult: projectAutomationListForModel,
     },
@@ -75,6 +75,8 @@ export const automationContract = {
         group: AutomationGroupSchema.optional(),
         /** Case-insensitive substring match on the automation name or description. */
         query: z.string().trim().min(1).max(200).optional(),
+        /** Only automations that have run for this system (a system UUID). */
+        systemId: z.string().min(1).optional(),
       }),
     )
     .output(PaginatedResult(AutomationListItemSchema)),

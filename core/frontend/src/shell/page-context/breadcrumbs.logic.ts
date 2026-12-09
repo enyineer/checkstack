@@ -22,6 +22,8 @@ export interface ShellCrumb {
   label: string;
   /** Link target; absent for the current page and for unlinkable crumbs. */
   to?: string;
+  /** Further targets this crumb stands for; the shell renders a "+N" menu. */
+  more?: Array<{ label: string; to: string }>;
 }
 
 function trimSlash(path: string): string {
@@ -54,7 +56,7 @@ export function buildBreadcrumbs({
   params: Record<string, string>;
   /** Runtime labels by route id. */
   labels: Record<string, string>;
-  /** Crumbs a page inserts before the current page (e.g. a system's group). */
+  /** Crumbs a page inserts right after the root crumb (e.g. a system's group). */
   inserted?: readonly ShellCrumb[];
   /** Called with each route id dropped because it has no label. */
   onMissingLabel?: (routeId: string) => void;
@@ -90,10 +92,6 @@ export function buildBreadcrumbs({
     });
     return filled.includes("/:") ? { label } : { label, to: filled };
   });
-  // Page-inserted crumbs sit between the trail and the current page.
-  if (inserted.length > 0 && crumbs.length > 0) {
-    crumbs.splice(-1, 0, ...inserted);
-  }
   // The current page is never a link.
   const last = crumbs.at(-1);
   if (last) crumbs[crumbs.length - 1] = { label: last.label };
@@ -106,6 +104,11 @@ export function buildBreadcrumbs({
     trimSlash(crumbs[0].to) === trimSlash(crumbs[1].to ?? pathname)
   ) {
     crumbs.shift();
+  }
+  // Page-inserted crumbs sit right after the root crumb ("Systems"), so on a
+  // deeper route the group still reads Systems > group > system > page.
+  if (inserted.length > 0 && crumbs.length > 1) {
+    crumbs.splice(1, 0, ...inserted);
   }
   return crumbs;
 }

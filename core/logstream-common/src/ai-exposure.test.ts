@@ -44,7 +44,7 @@ describe("logstream-common AI exposure", () => {
 describe("logstream-common AI exposure completeness", () => {
   const keys = Object.keys(logstreamContract);
   const EXCLUDED: string[] = [];
-  const EFFECTS: Record<string, string> = { createStream: "mutate", deleteStream: "destructive", deletePattern: "destructive", setPatternHidden: "mutate", getStreamOverview: "read", testPattern: "read", listPatterns: "read", setSystemLinks: "mutate" };
+  const EFFECTS: Record<string, string> = { createStream: "mutate", deleteStream: "destructive", deletePattern: "destructive", setPatternHidden: "mutate", getStreamOverview: "read", testPattern: "read", listPatterns: "read", listPatternAlerts: "read", setSystemLinks: "mutate" };
 
   it("declares ai on every procedure", () => {
     for (const key of keys) {

@@ -41,6 +41,9 @@
       "path": "../telemetry-frontend"
     },
     {
+      "path": "../test-utils-frontend"
+    },
+    {
       "path": "../tracestream-common"
     },
     {

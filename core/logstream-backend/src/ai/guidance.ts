@@ -34,7 +34,10 @@ export const LOG_PATTERN_ALERT_INSTRUCTION =
   "expected for a message that has not happened, while a large count means " +
   "the template is too broad. 3) Create it with " +
   "{{tool:logstream.createPattern}} and use the returned id as patternId. " +
-  "4) Propose the check with {{tool:healthcheck.propose}}. An assertion is " +
+  "4) First check that the pattern has no alert yet with " +
+  "{{tool:logstream.listPatternAlerts}}: one alert per pattern is allowed, " +
+  "and a second one is rejected as a duplicate (edit the existing check " +
+  "instead). Then propose the check with {{tool:healthcheck.propose}}. An assertion is " +
   "a health condition (the run turns unhealthy when it fails), so to alert " +
   "when the message appears assert occurrenceCount equals 0; to alert when " +
   "an expected heartbeat goes quiet assert minutesSinceLastSeen lessThan " +
@@ -46,6 +49,7 @@ export const LOG_PATTERN_ALERT_INSTRUCTION =
 /** The tools whose availability makes the log-pattern alert playbook relevant. */
 export const LOG_PATTERN_ALERT_TOOLS = [
   "logstream.createPattern",
+  "logstream.listPatternAlerts",
   "healthcheck.propose",
 ];
 

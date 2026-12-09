@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   ChartCard,
@@ -47,6 +46,7 @@ import {
 import { LogEventRow } from "../LogEventRow";
 import { LinkedToPatternPanel } from "./LinkedToPatternPanel";
 import { CreatePatternAlertDialog } from "./CreatePatternAlertDialog";
+import { useCanCreatePatternAlert } from "../../hooks/usePatternAlertAccess";
 import { PatternTemplate } from "../PatternTemplate";
 
 const PAGE_LIMIT = 100;
@@ -70,11 +70,9 @@ export function LogsSignalsTab({
 }: SignalsExplorerTabContext) {
   const client = usePluginClient(LogstreamApi);
   const catalogClient = usePluginClient(CatalogApi);
-  // One coarse verdict for the whole tab (never per row): may the caller create
-  // a health check at all? The dialog narrows to systems they can manage.
-  const { allowed: canCreateAlert } = useApi(accessApiRef).useSurfaceAccess(
-    HealthCheckApi.contract.createConfiguration,
-  );
+  // One verdict for the whole tab (never per row): may the caller create a
+  // health check AND manage at least one system to attach it to?
+  const canCreateAlert = useCanCreatePatternAlert();
   const [alertPattern, setAlertPattern] = useState<LogPattern | null>(null);
 
   const scope = useMemo(() => toStreamScope({ filters }), [filters]);

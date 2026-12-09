@@ -58,3 +58,40 @@ export function resolveAutomationTab({
 export function isAutomationTab(value: string): value is AutomationTab {
   return (AUTOMATION_TABS as readonly string[]).includes(value);
 }
+
+/**
+ * The system an Automations link narrows the list to. `?system=` is the
+ * canonical param (same as the incident, maintenance and SLO indexes);
+ * `?systemId=` is accepted as an alias.
+ */
+export function systemFilterFromSearch({
+  searchParams,
+}: {
+  searchParams: URLSearchParams;
+}): string | undefined {
+  const value = searchParams.get("system") ?? searchParams.get("systemId");
+  return value && value.length > 0 ? value : undefined;
+}
+
+/** The query string without the system filter (both spellings). */
+export function withoutSystemFilter({
+  searchParams,
+}: {
+  searchParams: URLSearchParams;
+}): URLSearchParams {
+  const next = new URLSearchParams(searchParams);
+  next.delete("system");
+  next.delete("systemId");
+  return next;
+}
+
+/** The Automations list narrowed to the automations that ran for one system. */
+export function automationsForSystemHref({
+  listPath,
+  systemId,
+}: {
+  listPath: string;
+  systemId: string;
+}): string {
+  return `${listPath}?system=${encodeURIComponent(systemId)}`;
+}

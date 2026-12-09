@@ -34,8 +34,8 @@ import {
   BellOff,
   BellPlus,
 } from "lucide-react";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { CreatePatternAlertDialog } from "../signals/CreatePatternAlertDialog";
+import { useCanCreatePatternAlert } from "../../hooks/usePatternAlertAccess";
 import { severityBandLabel } from "../../lib/severity-tone";
 import { PatternTemplate } from "../PatternTemplate";
 import { PatternBuilderDialog } from "../PatternBuilderDialog";
@@ -80,11 +80,9 @@ export function PatternsTab({
     { streamId },
   );
 
-  // One coarse verdict for the tab (not per row); the dialog narrows to the
-  // systems the caller may attach a check to.
-  const { allowed: canCreateAlert } = accessApi.useSurfaceAccess(
-    HealthCheckApi.contract.createConfiguration,
-  );
+  // One verdict for the tab (not per row): may the caller create a health check
+  // AND manage at least one system to attach it to? Otherwise no bell.
+  const canCreateAlert = useCanCreatePatternAlert();
   const [alertTarget, setAlertTarget] = useState<LogPattern | null>(null);
 
   const deleteMutation = client.deletePattern.useGatedMutation({

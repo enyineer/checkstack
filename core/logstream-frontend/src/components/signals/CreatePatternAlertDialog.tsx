@@ -1,13 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { useManageableResources } from "@checkstack/auth-frontend";
-import {
-  catalogAccess,
-  CatalogApi,
-  catalogResourceTypes,
-} from "@checkstack/catalog-common";
+import { usePluginClient, useQueryClient } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
   healthcheckRoutes,
@@ -34,6 +28,7 @@ import {
   useToast,
 } from "@checkstack/ui";
 import { LogstreamApi } from "@checkstack/logstream-common";
+import { useManageableSystems } from "../../hooks/usePatternAlertAccess";
 import {
   MAX_WINDOW_MINUTES,
   buildPatternAlertDraft,
@@ -60,6 +55,10 @@ type Issue = { path: Array<string | number>; message: string };
  * `healthcheck.propose`, the draft is first validated against the live
  * registries (`validateConfiguration`, nothing is written) and summarised for
  * the user to confirm; only then is it created with `createAndAssign`.
+ *
+ * One alert per pattern: when one already watches the pattern (a server-side
+ * lookup as the caller), the dialog shows it and links to it instead of
+ * offering to create another. The server refuses a duplicate create too.
  */
 export function CreatePatternAlertDialog({
   pattern,
@@ -92,8 +91,8 @@ function PatternAlertForm({
   onClose: () => void;
 }) {
   const logClient = usePluginClient(LogstreamApi);
-  const catalogClient = usePluginClient(CatalogApi);
   const healthClient = usePluginClient(HealthCheckApi);
+  const queryClient = useQueryClient();
   const toast = useToast();
 
   const defaults = useMemo(
@@ -113,15 +112,15 @@ function PatternAlertForm({
   const links = logClient.listSystemLinks.useQuery({
     streamId: pattern.streamId,
   });
-  const systemsQuery = catalogClient.getSystems.useQuery({});
+  // Alerts that already watch this pattern, as the caller may see them.
+  const existingAlerts = logClient.listPatternAlerts.useQuery({
+    streamId: pattern.streamId,
+    patternId: pattern.id,
+  });
   // Offer only systems the caller may attach a check to (RLAC lock-step with
   // createAndAssign's parentScope on catalog.system manage).
-  const { manageable, loading: accessLoading } = useManageableResources({
-    items: systemsQuery.data?.systems ?? [],
-    getId: (system) => system.id,
-    accessRule: catalogAccess.system.manage,
-    objectType: catalogResourceTypes.system,
-  });
+  const { systems: manageable, loading: systemsLoading } =
+    useManageableSystems();
   const linkedIds = useMemo(() => links.data?.systemIds ?? [], [links.data]);
   const sortedSystems = useMemo(
     () =>
@@ -145,14 +144,21 @@ function PatternAlertForm({
   const valid = Object.keys(errors).length === 0;
 
   const validateMutation = healthClient.validateConfiguration.useMutation();
+  // The alert shows up in the pattern's alert lists (a logstream query).
+  const refreshAlerts = () =>
+    queryClient.invalidateQueries({ queryKey: [["logstream"]] });
   const createMutation = healthClient.createAndAssign.useGatedMutation({
     gateInput: { systemId: effectiveSystemId },
     onSuccess: (configuration) => {
+      void refreshAlerts();
       setCreated(configuration);
       setStep("done");
     },
-    onError: (error) =>
-      toastError(toast, "Could not create the alert", error),
+    onError: (error) => {
+      // A refused duplicate means the list above was stale.
+      void refreshAlerts();
+      toastError(toast, "Could not create the alert", error);
+    },
   });
 
   const draft = () =>
@@ -177,6 +183,43 @@ function PatternAlertForm({
   const systemName = sortedSystems.find(
     (system) => system.id === effectiveSystemId,
   )?.name;
+
+  const alertsList = existingAlerts.data?.alerts ?? [];
+  if (step !== "done" && alertsList.length > 0) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>This pattern already has an alert</DialogTitle>
+          <DialogDescription>
+            One alert per pattern keeps notifications from doubling up. Open
+            the existing alert to change its threshold or window.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 py-2">
+          <div className="rounded-md border border-border bg-surface-inset px-3 py-2">
+            <PatternTemplate template={pattern.template} />
+          </div>
+          <ul className="space-y-1 text-sm" data-testid="existing-pattern-alerts">
+            {alertsList.map((alert) => (
+              <li key={alert.id}>
+                <Link
+                  to={resolveRoute(healthcheckRoutes.routes.edit, {
+                    configId: alert.id,
+                  })}
+                  className="text-primary hover:underline"
+                >
+                  {alert.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <DialogFooter>
+          <Button onClick={onClose}>Close</Button>
+        </DialogFooter>
+      </>
+    );
+  }
 
   if (step === "done" && created) {
     return (
@@ -262,7 +305,7 @@ function PatternAlertForm({
                 <SelectTrigger id="pattern-alert-system">
                   <SelectValue
                     placeholder={
-                      systemsQuery.isLoading || accessLoading
+                      systemsLoading
                         ? "Loading systems..."
                         : "Select a system"
                     }
@@ -277,9 +320,7 @@ function PatternAlertForm({
                   ))}
                 </SelectContent>
               </Select>
-              {!systemsQuery.isLoading &&
-                !accessLoading &&
-                sortedSystems.length === 0 && (
+              {!systemsLoading && sortedSystems.length === 0 && (
                   <p className="text-sm text-muted-foreground">
                     You cannot manage any system, so you cannot attach an alert.
                   </p>
@@ -334,7 +375,11 @@ function PatternAlertForm({
             </Button>
             <Button
               onClick={() => void review()}
-              disabled={!valid || validateMutation.isPending}
+              disabled={
+                !valid ||
+                validateMutation.isPending ||
+                existingAlerts.isLoading
+              }
             >
               {validateMutation.isPending ? "Checking..." : "Review alert"}
             </Button>

@@ -196,6 +196,7 @@ const buildRouter = (
   createLogstreamRouter({
     service: stubService(overrides),
     authorizeSystemLinks,
+    findPatternAlerts: async () => [],
   });
 
 /** A team-scoped principal holding only the grants an override resolves. */

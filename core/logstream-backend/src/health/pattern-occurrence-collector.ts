@@ -26,6 +26,7 @@ import {
   type CollectorResult,
   type CollectorStrategy,
   type CollectorRunContext,
+  type CollectorConfigIssue,
   type InferAggregatedResult,
 } from "@checkstack/backend-api";
 import {
@@ -40,6 +41,7 @@ import {
   PATTERN_OCCURRENCE_COLLECTOR_ID,
 } from "@checkstack/logstream-common";
 import type { LogStreamHealthClient } from "./strategy";
+import type { PatternAlertCounter } from "./pattern-alerts";
 import { buildPatternOccurrence } from "./window";
 
 export { PATTERN_OCCURRENCE_COLLECTOR_ID } from "@checkstack/logstream-common";
@@ -176,7 +178,45 @@ export class PatternOccurrenceCollector
     fields: patternOccurrenceAggregatedFields,
   });
 
-  constructor(private readonly now: () => Date = () => new Date()) {}
+  /**
+   * @param now - injectable clock.
+   * @param countAlerts - counts the health checks already alerting on a
+   *   pattern; without it the duplicate guard is off (tests, no RPC client).
+   */
+  constructor(
+    private readonly now: () => Date = () => new Date(),
+    private readonly countAlerts?: PatternAlertCounter,
+  ) {}
+
+  /**
+   * One alert per pattern: a second `pattern-occurrence` check on the same
+   * pattern of the same stream is a duplicate. Reported by
+   * `validateConfiguration` and enforced on create.
+   */
+  async checkDuplicate({
+    config,
+    strategyConfig,
+    existingConfigurationId,
+  }: {
+    config: PatternOccurrenceConfig;
+    strategyConfig: Record<string, unknown>;
+    existingConfigurationId?: string;
+  }): Promise<CollectorConfigIssue | undefined> {
+    const streamId = strategyConfig.streamId;
+    if (!this.countAlerts || typeof streamId !== "string") return undefined;
+    const existing = await this.countAlerts({
+      streamId,
+      patternId: config.patternId,
+      excludeConfigurationId: existingConfigurationId,
+    });
+    return existing > 0
+      ? {
+          path: ["patternId"],
+          message:
+            "An alert for this pattern already exists. Open it from the pattern's Alerts list instead of creating another.",
+        }
+      : undefined;
+  }
 
   async execute({
     config,

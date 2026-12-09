@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   DependencyApi,
@@ -7,6 +7,7 @@ import {
   type Dependency,
   type ImpactType,
 } from "@checkstack/dependency-common";
+import { wantsAddForm } from "../system-hub.logic";
 import { DependencyEdgeForm } from "./DependencyEdgeForm";
 import type { ScopeCell } from "./HealthCheckRulesEditor";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -65,7 +66,19 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   });
   const { getLock: getSystemLock } = useProvenanceLocks();
 
-  const [isAdding, setIsAdding] = useState(false);
+  // The empty-state call to action deep-links here with `?action=add`.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [isAdding, setIsAddingState] = useState(() =>
+    wantsAddForm({ searchParams }),
+  );
+  const setIsAdding = (open: boolean) => {
+    setIsAddingState(open);
+    if (!open && searchParams.has("action")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("action");
+      setSearchParams(next, { replace: true });
+    }
+  };
   const [selectedTargetId, setSelectedTargetId] = useState("");
   const [selectedImpactType, setSelectedImpactType] =
     useState<ImpactType>("degraded");

@@ -14,7 +14,7 @@ A log alert in Checkstack is a [health check](/checkstack/user-guide/concepts/he
 5. Choose **Review alert**. Checkstack validates the check against the live health-check registries without saving anything and shows what it would create.
 6. Choose **Create alert**. The dialog links to the new health check.
 
-The bell icons only appear when you may create health checks. The panel also lists the alerts that already watch the selected pattern, so you can open one instead of creating a duplicate.
+The bell icons only appear when you may create health checks and manage at least one system. A pattern gets one alert: when it already has one, the dialog shows and links to it instead of the form, and the panel lists the alerts that watch the selected pattern. Checkstack also refuses to create a second one, so the same holds for the assistant.
 
 ## What gets created
 
@@ -43,7 +43,7 @@ A threshold of 1 asserts `occurrenceCount equals 0`; a higher threshold N assert
 
 ## The same thing from the AI assistant
 
-The assistant and MCP clients build the same check with the `logstream.log-pattern-alerts` guidance: `logstream.listPatterns` finds the pattern (or `logstream.maskLine`, `logstream.testPattern` and `logstream.createPattern` define one that has not happened yet) and `healthcheck.propose` validates and proposes the check for you to confirm.
+The assistant and MCP clients build the same check with the `logstream.log-pattern-alerts` guidance: `logstream.listPatterns` finds the pattern, `logstream.listPatternAlerts` shows whether it already has an alert (or `logstream.maskLine`, `logstream.testPattern` and `logstream.createPattern` define one that has not happened yet) and `healthcheck.propose` validates and proposes the check for you to confirm.
 
 > [!TIP]
 > To alert on a message that has never occurred, first define the pattern on the stream's **Patterns** tab with **New pattern**. It then appears in the tables and can be alerted on like any other.

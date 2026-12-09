@@ -1,7 +1,7 @@
 import React from "react";
 import { useRunNames } from "./use-run-names";
 import { RunStatusPill } from "./run-status-pill";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Workflow, Trash2, History } from "lucide-react";
 import {
   usePluginClient,
@@ -9,6 +9,7 @@ import {
   useApi,
   useQueryClient,
 } from "@checkstack/frontend-api";
+import { CatalogApi } from "@checkstack/catalog-common";
 import {
   AutomationApi,
   automationAccess,
@@ -43,9 +44,14 @@ import {
   useToast,
   toastError,
   cn,
+  Button,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
+import {
+  systemFilterFromSearch,
+  withoutSystemFilter,
+} from "./automations-index.logic";
 import {
   filterAutomationsByQuery,
   groupAutomations,
@@ -118,6 +124,15 @@ const AutomationListContent: React.FC = () => {
     facetId: AUTOMATION_STATUS_FACET.id,
     schema: AutomationStatusSchema,
   });
+  // `?system=` (alias `?systemId=`) narrows the list to the automations that
+  // ran for that system; the system page's "View all" link sends it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const systemFilter = systemFilterFromSearch({ searchParams });
+  const catalogClient = usePluginClient(CatalogApi);
+  const { data: filteredSystem } = catalogClient.getSystem.useQuery(
+    { systemId: systemFilter ?? "" },
+    { enabled: systemFilter !== undefined },
+  );
   const [deleteId, setDeleteId] = React.useState<string | undefined>();
 
   // The loader input depends on the status filter, so the cache key changes
@@ -129,8 +144,9 @@ const AutomationListContent: React.FC = () => {
       limit: 100,
       offset: 0,
       ...(statusFilter === undefined ? {} : { status: statusFilter }),
+      ...(systemFilter === undefined ? {} : { systemId: systemFilter }),
     }),
-    [statusFilter],
+    [statusFilter, systemFilter],
   );
 
   const automationsQueryKey = React.useMemo(
@@ -511,6 +527,27 @@ const AutomationListContent: React.FC = () => {
             />
           </div>
         </CardHeader>
+        {systemFilter && (
+          <div className="flex items-center gap-2 border-b border-border px-4 py-2 text-sm">
+            <span className="text-muted-foreground">
+              Automations that ran for
+            </span>
+            <span className="font-medium">
+              {filteredSystem?.name ?? systemFilter}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                setSearchParams(withoutSystemFilter({ searchParams }), {
+                  replace: true,
+                })
+              }
+            >
+              Show all automations
+            </Button>
+          </div>
+        )}
         <CardContent className="p-0">
           {query.isLoading ? (
             <div className="p-6">
@@ -524,9 +561,15 @@ const AutomationListContent: React.FC = () => {
           ) : isEmpty ? (
             <EmptyState
               icon={<Workflow className="h-8 w-8 text-muted-foreground" />}
-              title="No automations yet"
+              title={
+                systemFilter
+                  ? "No automations ran for this system"
+                  : "No automations yet"
+              }
               description={
-                canCreate
+                systemFilter
+                  ? "Automations show up here once one has run for the system."
+                  : canCreate
                   ? 'Click "New automation" to wire your first trigger.'
                   : "Once an admin creates an automation it will appear here."
               }
