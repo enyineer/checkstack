@@ -1,4 +1,5 @@
 import { createSlot } from "@checkstack/frontend-api";
+import type { StatusKind } from "@checkstack/common";
 import type { System } from "./types";
 
 /**

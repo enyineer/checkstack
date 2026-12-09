@@ -27,6 +27,7 @@
     "generate:release-version:check": "bun run scripts/generate-release-version.ts --check",
     "check:manage-capabilities": "bun run scripts/check-manage-capabilities.ts",
     "check:ia": "bun run scripts/check-ia-placement.ts",
+    "check:dependency-direction": "bun run scripts/check-dependency-direction.ts",
     "check:ai-exposure": "bun run scripts/check-ai-exposure.ts",
     "check:ai-surface": "bun run scripts/check-ai-surface.ts",
     "check:docs-ui-paths": "bun run scripts/check-docs-ui-paths.ts",

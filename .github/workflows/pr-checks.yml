@@ -82,6 +82,14 @@ jobs:
       - name: Check IA placement of every route
         run: bun run check:ia
 
+      # Dependency-direction guard: a platform package (auth, automation, ai,
+      # integration, command, status-page, triage, satellite, notification, ...)
+      # must never depend on a domain package (catalog, healthcheck, incident,
+      # ...). Invert it with an extension point / slot. See
+      # .claude/rules/dependencies.md.
+      - name: Check platform packages do not depend on domain packages
+        run: bun run check:dependency-direction
+
       # AI exposure guard: every `public` / `authenticated` / `user` contract
       # procedure MUST declare `meta.ai` (a tool description + effect, an
       # `exclude` reason, or `coveredBy`), so the AI/MCP tool surface cannot

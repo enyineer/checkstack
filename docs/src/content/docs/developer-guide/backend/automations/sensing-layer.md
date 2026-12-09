@@ -40,7 +40,15 @@ conditions:
 ```
 
 > [!NOTE]
-> Resolution is fail-open. A missing health-check client or a provider error yields an empty `health` namespace and a warning, so a healthcheck outage never wedges unrelated automations. The resolved set is bounded; truncation is logged, never silent.
+> Resolution is fail-open. A missing health-state provider or a provider error yields an empty `health` namespace and a warning, so a healthcheck outage never wedges unrelated automations. The resolved set is bounded; truncation is logged, never silent.
+
+Live state comes from whichever plugin supplies `automationHealthStateExtensionPoint` (owned by automation-backend; healthcheck-backend registers the provider), so the automation platform imports no health-check package:
+
+```ts
+env
+  .getExtensionPoint(automationHealthStateExtensionPoint)
+  .registerHealthStateProvider(provider, pluginMetadata);
+```
 
 ## Trigger `for:` dwell
 

@@ -24,9 +24,6 @@
     },
     {
       "path": "../sdk"
-    },
-    {
-      "path": "../triage-common"
     }
   ]
 }

@@ -11,7 +11,6 @@ import type {
 } from "@checkstack/automation-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { FilterRegistry } from "@checkstack/template-engine";
-import type { InferClient } from "@checkstack/common";
 import type { AutomationHealthStateProvider } from "../health-state-provider";
 
 import type { ActionRegistry } from "../action-registry";
