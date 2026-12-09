@@ -40,8 +40,9 @@ deprecated), `DetailCard` (flat), `Alert` (flat, status border, no stripe),
 BREAKING CHANGES:
 
 - `StatusBadge` has a new API (`{ status, label?, size?, bordered? }`). The
-  old icon-chip component (`{ tone, icon, label }`) is renamed to
-  `StatusIconChip`.
+  old icon-chip component (`{ tone, icon, label }`) is gone: it was renamed
+  to `StatusIconChip` during the redesign, which was removed again before 1.0.
+  Use `StatusGlyph`, `StatusBadge` or `CountPill`.
 - Removed `StatusCard`, `MetricTile`, `AnimatedNumber`, `HealthBadge` (use
   `StatusBadge` with `healthStatusToKind`), `RadialGauge` (use `KpiValue` +
   `GraduatedScale` / `SloScale`) and `UptimeRibbon` (use `HeartbeatStrip`).

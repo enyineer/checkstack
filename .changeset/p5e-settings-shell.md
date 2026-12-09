@@ -18,4 +18,4 @@ Settings shell: every settings page is registered through a settings descriptor.
 - `command-backend` registers the descriptors of host-owned pages without a backend plugin (Developer tools, Plugins).
 - `RESERVED_MOUNTS["/settings"]` drops `infrastructure` and adds `queue`, `logstream`, `metricstream` and `tracestream`.
 
-BREAKING CHANGES: settings pages are expected to use `SettingsPageLayout`; `RESERVED_MOUNTS` changed as listed above.
+Not breaking relative to 0.x: `SettingsPageLayout`, the settings descriptors and `RESERVED_MOUNTS` are new in 1.0; the `/settings` list above is the final state.
