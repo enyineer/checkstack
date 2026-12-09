@@ -19,6 +19,7 @@ import {
   type StreamTraceSummary,
 } from "@checkstack/tracestream-common";
 import {
+  filterStreamsByEnvironment,
   mergeStreamOptions,
   needsFilterOptions,
   type SignalsExplorerTabContext,
@@ -56,6 +57,7 @@ function mergeTraces(
 export function TracesSignalsTab({
   filters,
   setFilters,
+  environmentId,
   from,
   to,
   pickerKey,
@@ -65,10 +67,17 @@ export function TracesSignalsTab({
   const client = usePluginClient(TracestreamApi);
   const catalogClient = usePluginClient(CatalogApi);
 
-  const scope = useMemo(() => toTraceStreamScope({ filters }), [filters]);
+  const scope = useMemo(() => toTraceStreamScope({ filters, environmentId }),
+    [filters, environmentId],);
   const searchInput = useMemo(
-    () => toTraceSearchInput({ filters, from, to, limit: PAGE_LIMIT }),
-    [filters, from, to],
+    () => toTraceSearchInput({
+        filters,
+        environmentId,
+        from,
+        to,
+        limit: PAGE_LIMIT,
+      }),
+    [filters, environmentId, from, to],
   );
   const search = client.searchTracesAcrossStreams.useQuery(searchInput, {
     placeholderData: (previous) => previous,
@@ -94,10 +103,22 @@ export function TracesSignalsTab({
       }),
     },
   );
+  // The stream picker offers the streams of the selected environment plus
+  // the streams with no environment.
+  const listedStreams = useMemo(
+    () =>
+      streamList
+        ? filterStreamsByEnvironment({
+            streams: streamList.streams,
+            environmentId,
+          })
+        : undefined,
+    [streamList, environmentId],
+  );
   const options = useMemo<SignalsFilterOptions>(
     () => ({
       stream: mergeStreamOptions({
-        listed: streamList?.streams,
+        listed: listedStreams,
         covered: search.data?.streams,
       }),
       system: (systemList?.systems ?? []).map((system) => ({
@@ -109,7 +130,7 @@ export function TracesSignalsTab({
         label: service.serviceName,
       })),
     }),
-    [streamList, search.data, systemList, services.data],
+    [listedStreams, search.data, systemList, services.data],
   );
   useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
 

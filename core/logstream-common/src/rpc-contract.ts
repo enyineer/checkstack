@@ -14,7 +14,10 @@ import {
   ListSystemLinksResultSchema,
   ListSystemLinksSchema,
   SetSystemLinksSchema,
+  CountAcrossStreamsResultSchema,
+  CountAcrossStreamsSchema,
   MULTI_STREAM_ACCESS_NOTE,
+  MULTI_STREAM_COUNT_ACCESS_NOTE,
   STREAM_SCOPE_LIST_KEY,
 } from "@checkstack/telemetry-common";
 import { logstreamAccess } from "./access";
@@ -82,7 +85,7 @@ export const logstreamContract = {
     ai: {
       effect: "mutate",
       description:
-        "Create a log stream (a named container that log lines are ingested into). Give it a name and optional description and retention settings. Add an ingestion source for it with {{tool:telemetry.createSource}}.",
+        "Create a log stream (a named container that log lines are ingested into). Give it a name and optional description, retention settings and an environmentId (a catalog environment; omit it to show the stream in every environment). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -96,7 +99,7 @@ export const logstreamContract = {
     ai: {
       effect: "mutate",
       description:
-        "Update a log stream's name, description or settings by id. Find the stream id with {{tool:logstream.listStreams}}.",
+        "Update a log stream's name, description, environment (environmentId, null clears it) or settings by id. Find the stream id with {{tool:logstream.listStreams}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -419,6 +422,22 @@ export const logstreamContract = {
   })
     .input(SeverityBucketsAcrossStreamsSchema)
     .output(SeverityBucketsAcrossStreamsResultSchema),
+
+  countLogsAcrossStreams: proc({
+    ai: {
+      effect: "read",
+      name: "logstream.countLogsAcrossStreams",
+      description:
+        "Count the log lines received over a from/to window across several log streams in one call (the number on the Signals Logs tab): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total, how many were error or fatal lines (problems) and the per-stream totals. Cheap: read it before searching raw lines with {{tool:logstream.searchLogsAcrossStreams}}.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [logstreamAccess.read],
+    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    accessNote: MULTI_STREAM_COUNT_ACCESS_NOTE,
+  })
+    .input(CountAcrossStreamsSchema)
+    .output(CountAcrossStreamsResultSchema),
 
   listPatternsAcrossStreams: proc({
     ai: {

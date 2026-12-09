@@ -211,6 +211,12 @@ export {
   type StreamSystemLinksSettingsCardProps,
 } from "./components/StreamSystemLinksSettingsCard";
 
+// Shared environment field of the log, metric and trace stream editors.
+export {
+  StreamEnvironmentField,
+  type StreamEnvironmentFieldProps,
+} from "./components/StreamEnvironmentField";
+
 // Shared presentational card listing a system's linked streams for one signal,
 // used by each stream plugin's Signals-tab section on the system hub so the
 // Logs/Metrics/Traces cards share identical chrome.

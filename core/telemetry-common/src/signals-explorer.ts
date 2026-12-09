@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createSlot } from "@checkstack/frontend-api";
 import type { AccessRule, ResourceType } from "@checkstack/common";
+import type { StreamScopeInput } from "./multi-stream";
 
 /**
  * The Signals explorer (`/signals/:kind`): one page under Explore that reads
@@ -317,18 +318,93 @@ export interface SignalsExplorerTabMetadata {
    */
   access: { accessRule: AccessRule; objectType: ResourceType };
   /**
-   * Optional hook returning the count shown on the tab (`total`, plus
-   * `problems` for the red "1/4" look). It must be ONE cheap read (e.g. the
-   * plugin's stream summaries) because the shell mounts it for every visible
-   * tab, not only the active one. Return `undefined` while loading.
+   * Optional hook returning the count shown on the tab: what the tab shows in
+   * the selected time range (`total`, plus `problems` for the red "1/4" look).
+   * It must be ONE cheap, set-based read over the covered streams (a plugin's
+   * `count*AcrossStreams`). The shell mounts it for the active tab and, once
+   * that count is in, for the others; it passes `enabled: false` for a tab it
+   * does not want counted yet, so the hook MUST forward that to its query.
+   * Return `undefined` while loading or disabled.
    */
-  useTabCount?: () => SignalsTabCount | undefined;
+  useTabCount?: (args: SignalsTabCountArgs) => SignalsTabCount | undefined;
+}
+
+/** What the shell hands a tab's `useTabCount` hook. */
+export interface SignalsTabCountArgs {
+  /** The stream / system chips and the other URL filters. */
+  filters: SignalsFilters;
+  /** ISO start of the selected time range. */
+  from: string;
+  /** ISO end of the selected time range. */
+  to: string;
+  /** The top-bar environment; streams without an environment always count. */
+  environmentId: string | undefined;
+  /** False until the shell wants this tab's count (lazy per tab). */
+  enabled: boolean;
 }
 
 /** The count a tab shows after its label. */
 export interface SignalsTabCount {
   total: number;
   problems?: number;
+}
+
+/**
+ * The stream scope of a tab's multi-stream reads: explicit streams and the
+ * streams linked to systems from the URL chips, narrowed to the selected
+ * environment (streams without an environment are always in scope).
+ */
+export function buildSignalsStreamScope({
+  filters,
+  environmentId,
+}: {
+  filters: Pick<SignalsFilters, "system" | "stream">;
+  environmentId?: string | undefined;
+}): StreamScopeInput {
+  const scope: StreamScopeInput = {};
+  if (filters.stream.length > 0) scope.streamIds = filters.stream;
+  if (filters.system.length > 0) scope.systemIds = filters.system;
+  if (environmentId) scope.environmentId = environmentId;
+  return scope;
+}
+
+/**
+ * The tab count a count read reports: the total, the red part when the kind
+ * has one, and `undefined` while the read is loading.
+ */
+export function toSignalsTabCount({
+  result,
+}: {
+  result: { total: number; problems?: number | undefined } | undefined;
+}): SignalsTabCount | undefined {
+  if (!result) return undefined;
+  return result.problems === undefined
+    ? { total: result.total }
+    : { total: result.total, problems: result.problems };
+}
+
+/**
+ * Which tabs the shell counts now (lazy per tab): the active tab always, the
+ * others only once the active tab's count is in and the device is not
+ * low-power. A low-power device counts the active tab only.
+ */
+export function tabsToCount({
+  tabIds,
+  activeId,
+  activeCounted,
+  isLowPower,
+}: {
+  tabIds: readonly string[];
+  activeId: string | undefined;
+  activeCounted: boolean;
+  isLowPower: boolean;
+}): Set<string> {
+  const enabled = new Set<string>();
+  if (activeId !== undefined) enabled.add(activeId);
+  if (!isLowPower && activeCounted) {
+    for (const id of tabIds) enabled.add(id);
+  }
+  return enabled;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
+import { StreamEnvironmentField } from "@checkstack/catalog-frontend";
 import {
   Input,
   Label,
@@ -22,6 +23,7 @@ import { describeSamplingPolicy } from "../lib/sampling-copy";
 interface FormState {
   name: string;
   description: string;
+  environmentId: string | null;
   config: TraceStreamConfig;
 }
 
@@ -36,6 +38,7 @@ function fromStream(stream: TraceStream): FormState {
   return {
     name: stream.name,
     description: stream.description ?? "",
+    environmentId: stream.environmentId,
     config: stream.config,
   };
 }
@@ -86,6 +89,7 @@ export function StreamSettingsForm({
       body: {
         name: form.name.trim(),
         description: form.description.trim() || null,
+        environmentId: form.environmentId,
         config: form.config,
       },
     });
@@ -144,6 +148,13 @@ export function StreamSettingsForm({
               }
             />
           </div>
+          <StreamEnvironmentField
+            value={form.environmentId}
+            disabled={disabled}
+            onChange={(environmentId) =>
+              setForm((f) => ({ ...f, environmentId }))
+            }
+          />
         </div>
       </SettingsSection>
 

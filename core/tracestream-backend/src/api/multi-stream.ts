@@ -31,6 +31,16 @@ export interface TraceMultiStreamReads {
   listServicesInStreams(input: {
     streamIds: string[];
   }): Promise<ScopedTraceService[]>;
+  /** Traces started over the window in the given streams, and how many errored. */
+  countTracesInStreams(input: {
+    streamIds: string[];
+    from: Date;
+    to: Date;
+  }): Promise<{
+    total: number;
+    problems: number;
+    byStream: { streamId: string; count: number }[];
+  }>;
 }
 
 /**
@@ -77,7 +87,7 @@ export function createTraceMultiStreamReads({
 }): TraceMultiStreamReads {
   return {
     async resolveStreamScope(scope) {
-      const streams = await storage.streams.listForPicker();
+      const streams = await storage.streams.listForScope();
       const systemIds = scope.systemIds ?? [];
       // At most MAX_SCOPE_IDS systems; usually one (a system chip).
       const perSystem = await Promise.all(
@@ -90,13 +100,24 @@ export function createTraceMultiStreamReads({
       );
       return resolveStreamScopeCandidates({
         scope,
-        streams: streams.map((s) => ({ id: s.id, name: s.name })),
+        streams: streams.toSorted((a, b) => a.name.localeCompare(b.name)),
         links: perSystem.flat(),
       });
     },
 
     async searchTracesInStreams(input) {
       return storage.summaries.searchSummariesInStreams(input);
+    },
+
+    async countTracesInStreams(input) {
+      const rows = await storage.summaries.countSummariesInStreams(input);
+      return {
+        total: rows.reduce((sum, row) => sum + row.total, 0),
+        problems: rows.reduce((sum, row) => sum + row.errors, 0),
+        byStream: rows
+          .filter((row) => row.total > 0)
+          .map((row) => ({ streamId: row.streamId, count: row.total })),
+      };
     },
 
     async listServicesInStreams({ streamIds }) {

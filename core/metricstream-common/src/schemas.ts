@@ -104,6 +104,8 @@ export const MetricStreamSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().nullable(),
+  /** Catalog environment the stream belongs to; `null` = every environment. */
+  environmentId: z.string().nullable(),
   config: MetricStreamConfigSchema,
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -113,6 +115,13 @@ export type MetricStream = z.infer<typeof MetricStreamSchema>;
 export const CreateMetricStreamSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().max(2000).optional(),
+  environmentId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Catalog environment of the stream. Omit for a stream shown in every environment. Use the id of a catalog environment.",
+    ),
   config: MetricStreamConfigInputSchema.optional(),
 });
 export type CreateMetricStream = z.infer<typeof CreateMetricStreamSchema>;
@@ -120,6 +129,14 @@ export type CreateMetricStream = z.infer<typeof CreateMetricStreamSchema>;
 export const UpdateMetricStreamSchema = z.object({
   name: z.string().min(1).max(255).optional(),
   description: z.string().max(2000).nullable().optional(),
+  environmentId: z
+    .string()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe(
+      "Catalog environment of the stream; null clears it (shown in every environment). Omit to keep it.",
+    ),
   config: MetricStreamConfigInputSchema.optional(),
 });
 export type UpdateMetricStream = z.infer<typeof UpdateMetricStreamSchema>;

@@ -7,6 +7,7 @@ import {
 import { tracestreamContract } from "@checkstack/tracestream-common";
 import {
   authorizeStreamScope,
+  MAX_COUNTED_STREAMS,
   scopeResult,
 } from "@checkstack/telemetry-common";
 import type { TracestreamService } from "./service";
@@ -89,10 +90,10 @@ export function createTracestreamRouter({
     // BEFORE anything is queried.
     searchTracesAcrossStreams: os.searchTracesAcrossStreams.handler(
       async ({ input, context }) => {
-        const { streamIds, systemIds, ...query } = input;
+        const { streamIds, systemIds, environmentId, ...query } = input;
         const scope = await authorizeStreamScope({
           context,
-          scope: { streamIds, systemIds },
+          scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
         });
         const page = await service.searchTracesInStreams({
@@ -100,6 +101,24 @@ export function createTracestreamRouter({
           streamIds: scope.streamIds,
         });
         return { ...scopeResult(scope), ...page };
+      },
+    ),
+
+    countTracesAcrossStreams: os.countTracesAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, environmentId, from, to } = input;
+        const scope = await authorizeStreamScope({
+          context,
+          scope: { streamIds, systemIds, environmentId },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+          max: MAX_COUNTED_STREAMS,
+        });
+        const counts = await service.countTracesInStreams({
+          streamIds: scope.streamIds,
+          from,
+          to,
+        });
+        return { ...scopeResult(scope), ...counts };
       },
     ),
 

@@ -21,6 +21,12 @@ import { z } from "zod";
 /** Max streams one multi-stream read covers. Wider scopes are truncated. */
 export const MAX_SCOPED_STREAMS = 20;
 
+/**
+ * Max streams a COUNT read covers. Counts are one set-based query over every
+ * readable stream, so they take far more streams than a row read.
+ */
+export const MAX_COUNTED_STREAMS = 500;
+
 /** Max ids a caller may name in `streamIds` / `systemIds`. */
 export const MAX_SCOPE_IDS = 50;
 
@@ -41,6 +47,13 @@ export const StreamScopeInputSchema = z.object({
     .describe(
       "Only streams linked to these catalog systems (combined with streamIds when both are set).",
     ),
+  environmentId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Only streams of this catalog environment, plus streams with no environment (those are always included). Omit for every environment.",
+    ),
 });
 export type StreamScopeInput = z.infer<typeof StreamScopeInputSchema>;
 
@@ -50,6 +63,54 @@ export const ScopedStreamSchema = z.object({
   name: z.string(),
 });
 export type ScopedStream = z.infer<typeof ScopedStreamSchema>;
+
+/**
+ * A stream a scope can resolve to: the display fields plus the environment the
+ * stream belongs to (`null`/absent = no environment, shown in every one).
+ */
+export interface ScopeCandidateStream extends ScopedStream {
+  environmentId?: string | null;
+}
+
+/**
+ * Whether a stream is visible under the selected environment: every stream when
+ * none is selected, otherwise the streams of that environment plus the streams
+ * with no environment (they are never hidden by the environment filter).
+ */
+export function streamMatchesEnvironment({
+  streamEnvironmentId,
+  selectedEnvironmentId,
+}: {
+  streamEnvironmentId: string | null | undefined;
+  selectedEnvironmentId: string | undefined;
+}): boolean {
+  if (selectedEnvironmentId === undefined) return true;
+  if (streamEnvironmentId === null || streamEnvironmentId === undefined) {
+    return true;
+  }
+  return streamEnvironmentId === selectedEnvironmentId;
+}
+
+/**
+ * The streams visible under the selected environment (see
+ * {@link streamMatchesEnvironment}); every stream when none is selected.
+ */
+export function filterStreamsByEnvironment<
+  T extends { environmentId?: string | null | undefined },
+>({
+  streams,
+  environmentId,
+}: {
+  streams: readonly T[];
+  environmentId: string | undefined;
+}): T[] {
+  return streams.filter((stream) =>
+    streamMatchesEnvironment({
+      streamEnvironmentId: stream.environmentId,
+      selectedEnvironmentId: environmentId,
+    }),
+  );
+}
 
 /** The scope part of every multi-stream result. */
 export const StreamScopeResultSchema = z.object({
@@ -61,6 +122,38 @@ export const StreamScopeResultSchema = z.object({
   truncated: z.boolean(),
 });
 export type StreamScopeResult = z.infer<typeof StreamScopeResultSchema>;
+
+/** One stream's share of a count read. */
+export const StreamCountEntrySchema = z.object({
+  streamId: z.string(),
+  count: z.number(),
+});
+export type StreamCountEntry = z.infer<typeof StreamCountEntrySchema>;
+
+/**
+ * Input of every `count*AcrossStreams` read: the shared scope plus the time
+ * range the Signals tab shows.
+ */
+export const CountAcrossStreamsSchema = StreamScopeInputSchema.extend({
+  from: z.coerce.date(),
+  to: z.coerce.date(),
+});
+export type CountAcrossStreams = z.infer<typeof CountAcrossStreamsSchema>;
+
+/**
+ * Result of a count read. `total` is what the tab shows (log lines, metric
+ * series or traces, see each plugin); `problems` is the subset worth a red
+ * badge (error lines, error traces) and absent for kinds with no such notion.
+ */
+export const CountAcrossStreamsResultSchema = StreamScopeResultSchema.extend({
+  total: z.number(),
+  problems: z.number().optional(),
+  /** Per-stream totals of the covered streams (zero-count streams omitted). */
+  byStream: z.array(StreamCountEntrySchema),
+});
+export type CountAcrossStreamsResult = z.infer<
+  typeof CountAcrossStreamsResultSchema
+>;
 
 /** Who is reading, as far as the stream-scope decision is concerned. */
 export type StreamReadPrincipal =
@@ -163,7 +256,7 @@ export function resolveStreamScopeCandidates({
 }: {
   scope: StreamScopeInput;
   /** Every existing stream, in display order. */
-  streams: readonly ScopedStream[];
+  streams: readonly ScopeCandidateStream[];
   /** Stream -> system links for the requested systems (may hold others). */
   links: readonly { streamId: string; systemId: string }[];
 }): ScopedStream[] {
@@ -178,11 +271,17 @@ export function resolveStreamScopeCandidates({
       links.filter((l) => systems.has(l.systemId)).map((l) => l.streamId),
     );
   }
-  return streams.filter(
-    (s) =>
-      (wantedStreams === undefined || wantedStreams.has(s.id)) &&
-      (linked === undefined || linked.has(s.id)),
-  );
+  return streams
+    .filter(
+      (s) =>
+        (wantedStreams === undefined || wantedStreams.has(s.id)) &&
+        (linked === undefined || linked.has(s.id)) &&
+        streamMatchesEnvironment({
+          streamEnvironmentId: s.environmentId,
+          selectedEnvironmentId: scope.environmentId,
+        }),
+    )
+    .map((s) => ({ id: s.id, name: s.name }));
 }
 
 /**
@@ -196,7 +295,19 @@ export const MULTI_STREAM_ACCESS_NOTE = {
     "(the global read rule covers every stream, a team grant covers the " +
     "granted streams, neither covers none) before querying; explicitly " +
     "requested streams you cannot read are returned in deniedStreamIds, " +
-    "and at most 20 streams are read per call.",
+    "and at most 20 streams are read per call. With environmentId set, only " +
+    "streams of that environment or with no environment are considered.",
+} as const;
+
+/** Note of the count reads: same narrowing, but up to 500 streams are counted. */
+export const MULTI_STREAM_COUNT_ACCESS_NOTE = {
+  summary:
+    "the handler narrows the requested scope to the streams you can READ " +
+    "(the global read rule covers every stream, a team grant covers the " +
+    "granted streams, neither covers none) before counting; explicitly " +
+    "requested streams you cannot read are returned in deniedStreamIds, " +
+    "and at most 500 streams are counted per call. With environmentId set, " +
+    "only streams of that environment or with no environment are counted.",
 } as const;
 
 /** The authorized scope a multi-stream handler queries, plus its result part. */
@@ -214,9 +325,12 @@ export async function authorizeStreamScope({
   context,
   scope,
   loadCandidates,
+  max,
 }: {
   context: StreamReadContext;
   scope: StreamScopeInput;
+  /** Streams one read covers; defaults to {@link MAX_SCOPED_STREAMS}. */
+  max?: number;
   /** Existing streams the scope resolves to, in display order. */
   loadCandidates: (scope: StreamScopeInput) => Promise<ScopedStream[]>;
 }): Promise<AuthorizedStreamScope> {
@@ -225,6 +339,7 @@ export async function authorizeStreamScope({
     principal: streamReadPrincipalFromContext({ context }),
     candidateIds: candidates.map((c) => c.id),
     explicitIds: scope.streamIds ?? [],
+    ...(max === undefined ? {} : { max }),
   });
   const byId = new Map(candidates.map((c) => [c.id, c]));
   return {

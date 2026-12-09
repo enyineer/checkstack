@@ -16,7 +16,7 @@ import {
   logPatternHourly,
   logPatterns,
 } from "../schema";
-import { chunk, STORAGE_CHUNK_SIZE } from "./time";
+import { chunk, floorToHour, STORAGE_CHUNK_SIZE } from "./time";
 
 type Runner = ScopedQueryRunner<typeof schema>;
 
@@ -320,4 +320,82 @@ export async function sumSeverityBands({
     }
   }
   return totals;
+}
+
+/** Log lines of one stream over a window: all lines and the error/fatal ones. */
+export interface StreamLineCount {
+  streamId: string;
+  total: number;
+  problems: number;
+}
+
+/**
+ * Count the log lines of MANY streams over `[from, to)` from the severity
+ * buckets: ONE grouped query per tier (`stream_id = ANY(...)`, grouped by
+ * stream), never one per stream. The retention job rolls minute rows into the
+ * hourly tier and deletes them, so a line lives in exactly one tier and the two
+ * sums never double count. The hourly tier is read from the hour containing
+ * `from`, so the first partial hour of a long window counts whole (the window
+ * edge is hour-granular once minute rows have rolled up).
+ */
+export async function countLinesForStreams({
+  runner,
+  streamIds,
+  from,
+  to,
+}: {
+  runner: Runner;
+  streamIds: string[];
+  from: Date;
+  to: Date;
+}): Promise<StreamLineCount[]> {
+  if (streamIds.length === 0) return [];
+  const read = async (grain: BucketGrain) => {
+    const table = severityTable(grain);
+    const rows = await runner
+      .select({
+        streamId: table.streamId,
+        total: sql<string>`sum(${table.count})`,
+        problems: sql<string>`coalesce(sum(${table.count}) filter (where ${table.band} in ('error', 'fatal')), 0)`,
+      })
+      .from(table)
+      .where(
+        and(
+          inArray(table.streamId, streamIds),
+          gte(table.bucketStart, grain === "hour" ? floorToHour(from) : from),
+          lt(table.bucketStart, to),
+        ),
+      )
+      .groupBy(table.streamId);
+    return rows.map((row) => ({
+      streamId: row.streamId,
+      total: Number(row.total ?? 0),
+      problems: Number(row.problems ?? 0),
+    }));
+  };
+  // Sequential: one pg client per transaction / runner.
+  const minute = await read("minute");
+  const hour = await read("hour");
+  return mergeLineCounts([minute, hour]);
+}
+
+/** Sum per-tier line counts into one entry per stream (stable stream order). */
+export function mergeLineCounts(
+  parts: readonly (readonly StreamLineCount[])[],
+): StreamLineCount[] {
+  const merged = new Map<string, StreamLineCount>();
+  for (const part of parts) {
+    for (const entry of part) {
+      const existing = merged.get(entry.streamId);
+      if (existing) {
+        existing.total += entry.total;
+        existing.problems += entry.problems;
+      } else {
+        merged.set(entry.streamId, { ...entry });
+      }
+    }
+  }
+  return [...merged.values()].toSorted((a, b) =>
+    a.streamId.localeCompare(b.streamId),
+  );
 }

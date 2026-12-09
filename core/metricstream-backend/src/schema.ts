@@ -24,6 +24,9 @@ export const metricStreams = pgTable("metric_streams", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
+  // Catalog environment the stream belongs to (a bare id: environments live in
+  // the catalog plugin's schema, so no FK). NULL = every environment.
+  environmentId: text("environment_id"),
   config: jsonb("config").$type<MetricStreamConfig>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()

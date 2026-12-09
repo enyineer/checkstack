@@ -1,4 +1,4 @@
-import { and, asc, ilike, inArray } from "drizzle-orm";
+import { and, asc, gte, ilike, inArray, lt, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { StreamMetricName } from "@checkstack/metricstream-common";
 import {
@@ -7,7 +7,12 @@ import {
   type StreamScopeInput,
 } from "@checkstack/telemetry-common";
 import type * as schema from "../schema";
-import { metricNames, metricStreams, metricStreamSystemLinks } from "../schema";
+import {
+  metricNames,
+  metricSeries,
+  metricStreams,
+  metricStreamSystemLinks,
+} from "../schema";
 
 /**
  * Multi-stream reads behind the Signals explorer's Metrics tab. Authorization
@@ -23,6 +28,18 @@ export interface MetricMultiStreamReads {
     query?: string;
     limit: number;
   }): Promise<StreamMetricName[]>;
+  /**
+   * Series seen over the window (first seen before its end, last seen after its
+   * start), counted in the given streams.
+   */
+  countSeriesInStreams(input: {
+    streamIds: string[];
+    from: Date;
+    to: Date;
+  }): Promise<{
+    total: number;
+    byStream: { streamId: string; count: number }[];
+  }>;
 }
 
 /** Escape LIKE metacharacters so a name filter matches literally. */
@@ -38,7 +55,11 @@ export function createMetricMultiStreamReads({
   return {
     async resolveStreamScope(scope) {
       const streams = await db
-        .select({ id: metricStreams.id, name: metricStreams.name })
+        .select({
+          id: metricStreams.id,
+          name: metricStreams.name,
+          environmentId: metricStreams.environmentId,
+        })
         .from(metricStreams)
         .orderBy(metricStreams.name);
       const links =
@@ -52,6 +73,34 @@ export function createMetricMultiStreamReads({
               .where(inArray(metricStreamSystemLinks.systemId, scope.systemIds))
           : [];
       return resolveStreamScopeCandidates({ scope, streams, links });
+    },
+
+    async countSeriesInStreams({ streamIds, from, to }) {
+      if (streamIds.length === 0) return { total: 0, byStream: [] };
+      // ONE grouped query on `metric_series_stream_last_seen_idx`
+      // (stream_id, last_seen_at desc): `stream_id = ANY(...)` plus the
+      // last-seen lower bound; the first-seen upper bound filters the tail.
+      const rows = await db
+        .select({
+          streamId: metricSeries.streamId,
+          count: sql<string>`count(*)`,
+        })
+        .from(metricSeries)
+        .where(
+          and(
+            inArray(metricSeries.streamId, streamIds),
+            gte(metricSeries.lastSeenAt, from),
+            lt(metricSeries.firstSeenAt, to),
+          ),
+        )
+        .groupBy(metricSeries.streamId);
+      const byStream = rows
+        .map((row) => ({ streamId: row.streamId, count: Number(row.count) }))
+        .toSorted((a, b) => a.streamId.localeCompare(b.streamId));
+      return {
+        total: byStream.reduce((sum, row) => sum + row.count, 0),
+        byStream,
+      };
     },
 
     async listMetricNamesInStreams({ streamIds, query, limit }) {

@@ -11,18 +11,27 @@ import {
   useSlotExtensions,
   type SlotExtensionEntry,
 } from "@checkstack/frontend-api";
-import { Button, EmptyState, PageLayout, Skeleton, Tabs } from "@checkstack/ui";
+import {
+  Button,
+  EmptyState,
+  PageLayout,
+  Skeleton,
+  Tabs,
+  usePerformance,
+} from "@checkstack/ui";
 import {
   applySignalsFiltersPatch,
   buildSignalsHref,
   readSignalsFilters,
   resolveSignalsTab,
   SignalsExplorerTabSlot,
+  tabsToCount,
   writeSignalsFilters,
   type SignalsExplorerTabContext,
   type SignalsFilterKey,
   type SignalsFilterOptions,
   type SignalsTabCount,
+  type SignalsTabCountArgs,
   type SignalsFiltersPatch,
   type SignalsOpenAsQuery,
 } from "@checkstack/telemetry-common";
@@ -50,23 +59,30 @@ function TabAccessProbe({
   return null;
 }
 
-function useNoTabCount(): SignalsTabCount | undefined {
+function useNoTabCount(
+  // The hook contract takes the args; a tab without a count ignores them.
+  _args: SignalsTabCountArgs,
+): SignalsTabCount | undefined {
   return undefined;
 }
 
 /**
- * Mounts one tab's count hook (a single cheap read the stream plugin owns) and
- * reports it up. Rendered only for tabs that declare `useTabCount`.
+ * Mounts one tab's count hook (a single set-based read the stream plugin owns)
+ * and reports it up. Rendered only for tabs that declare `useTabCount`; the
+ * hook's own `enabled` flag keeps a tab the shell does not want counted yet
+ * from reading anything.
  */
 function TabCountProbe({
   entry,
+  args,
   onResult,
 }: {
   entry: TabEntry;
+  args: SignalsTabCountArgs;
   onResult: (args: { id: string; count: SignalsTabCount | undefined }) => void;
 }): null {
   const useTabCount = entry.metadata.useTabCount ?? useNoTabCount;
-  const count = useTabCount();
+  const count = useTabCount(args);
   const total = count?.total;
   const problems = count?.problems;
   useEffect(() => {
@@ -92,6 +108,7 @@ export function SignalsPage(): React.ReactElement {
   const scope = useGlobalScope();
   const crossAreaLink = useCrossAreaLink();
   const entries = useSlotExtensions(SignalsExplorerTabSlot);
+  const { isLowPower } = usePerformance();
 
   const [access, setAccess] = useState<
     Record<string, { loading: boolean; allowed: boolean }>
@@ -188,6 +205,19 @@ export function SignalsPage(): React.ReactElement {
   const from = scope.resolved.start.toISOString();
   const to = scope.resolved.end.toISOString();
   const live = scope.paused === undefined && scope.refreshSeconds > 0;
+  // Counts load lazily per tab: the active tab first, the others once it is in
+  // (and never on a low-power device).
+  const countedTabs = useMemo(
+    () =>
+      tabsToCount({
+        tabIds: visible.map((tab) => tab.entry.id),
+        activeId: active?.entry.id,
+        activeCounted:
+          active !== undefined && counts[active.entry.id] !== undefined,
+        isLowPower,
+      }),
+    [visible, active, counts, isLowPower],
+  );
   const context = useMemo<SignalsExplorerTabContext | undefined>(
     () =>
       activeKind === undefined
@@ -248,7 +278,18 @@ export function SignalsPage(): React.ReactElement {
       {visible
         .filter((tab) => tab.useTabCount !== undefined)
         .map((tab) => (
-          <TabCountProbe key={tab.entry.id} entry={tab.entry} onResult={onCount} />
+          <TabCountProbe
+            key={tab.entry.id}
+            entry={tab.entry}
+            args={{
+              filters,
+              from,
+              to,
+              environmentId: scope.environmentId,
+              enabled: countedTabs.has(tab.entry.id),
+            }}
+            onResult={onCount}
+          />
         ))}
       {active === undefined ? (
         accessLoading ? (

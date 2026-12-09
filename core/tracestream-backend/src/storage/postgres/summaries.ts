@@ -315,6 +315,32 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
       };
     },
 
+    async countSummariesInStreams({ streamIds, from, to }) {
+      if (streamIds.length === 0) return [];
+      const rows = await runner
+        .select({
+          streamId: traceSummaries.streamId,
+          total: sql<string>`count(*)`,
+          errors: sql<string>`count(*) filter (where ${traceSummaries.hasError})`,
+        })
+        .from(traceSummaries)
+        .where(
+          and(
+            inArray(traceSummaries.streamId, streamIds),
+            gte(traceSummaries.startTs, from),
+            lt(traceSummaries.startTs, to),
+          ),
+        )
+        .groupBy(traceSummaries.streamId);
+      return rows
+        .map((row) => ({
+          streamId: row.streamId,
+          total: Number(row.total),
+          errors: Number(row.errors),
+        }))
+        .toSorted((a, b) => a.streamId.localeCompare(b.streamId));
+    },
+
     async getSummary({ streamId, traceId }) {
       const [row] = await runner
         .select()

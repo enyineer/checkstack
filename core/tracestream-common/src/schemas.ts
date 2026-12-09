@@ -111,6 +111,8 @@ export const TraceStreamSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().nullable(),
+  /** Catalog environment the stream belongs to; `null` = every environment. */
+  environmentId: z.string().nullable(),
   config: TraceStreamConfigSchema,
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -120,6 +122,13 @@ export type TraceStream = z.infer<typeof TraceStreamSchema>;
 export const CreateTraceStreamSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().max(2000).optional(),
+  environmentId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Catalog environment of the stream. Omit for a stream shown in every environment. Use the id of a catalog environment.",
+    ),
   config: TraceStreamConfigInputSchema.optional(),
 });
 export type CreateTraceStream = z.infer<typeof CreateTraceStreamSchema>;
@@ -127,6 +136,14 @@ export type CreateTraceStream = z.infer<typeof CreateTraceStreamSchema>;
 export const UpdateTraceStreamSchema = z.object({
   name: z.string().min(1).max(255).optional(),
   description: z.string().max(2000).nullable().optional(),
+  environmentId: z
+    .string()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe(
+      "Catalog environment of the stream; null clears it (shown in every environment). Omit to keep it.",
+    ),
   config: TraceStreamConfigInputSchema.optional(),
 });
 export type UpdateTraceStream = z.infer<typeof UpdateTraceStreamSchema>;

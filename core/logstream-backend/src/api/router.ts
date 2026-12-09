@@ -8,6 +8,7 @@ import {
 import { logstreamContract } from "@checkstack/logstream-common";
 import {
   authorizeStreamScope,
+  MAX_COUNTED_STREAMS,
   scopeResult,
 } from "@checkstack/telemetry-common";
 import type { LogstreamService } from "./service";
@@ -97,10 +98,10 @@ export function createLogstreamRouter({
     // BEFORE anything is queried.
     searchEventsAcrossStreams: os.searchEventsAcrossStreams.handler(
       async ({ input, context }) => {
-        const { streamIds, systemIds, ...query } = input;
+        const { streamIds, systemIds, environmentId, ...query } = input;
         const scope = await authorizeStreamScope({
           context,
-          scope: { streamIds, systemIds },
+          scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
         });
         const page = await service.searchEventsInStreams({
@@ -113,10 +114,10 @@ export function createLogstreamRouter({
 
     getSeverityBucketsAcrossStreams: os.getSeverityBucketsAcrossStreams.handler(
       async ({ input, context }) => {
-        const { streamIds, systemIds, ...query } = input;
+        const { streamIds, systemIds, environmentId, ...query } = input;
         const scope = await authorizeStreamScope({
           context,
-          scope: { streamIds, systemIds },
+          scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
         });
         const buckets = await service.getSeverityBucketsInStreams({
@@ -127,12 +128,30 @@ export function createLogstreamRouter({
       },
     ),
 
-    listPatternsAcrossStreams: os.listPatternsAcrossStreams.handler(
+    countLogsAcrossStreams: os.countLogsAcrossStreams.handler(
       async ({ input, context }) => {
-        const { streamIds, systemIds, ...query } = input;
+        const { streamIds, systemIds, environmentId, from, to } = input;
         const scope = await authorizeStreamScope({
           context,
-          scope: { streamIds, systemIds },
+          scope: { streamIds, systemIds, environmentId },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+          max: MAX_COUNTED_STREAMS,
+        });
+        const counts = await service.countLogsInStreams({
+          streamIds: scope.streamIds,
+          from,
+          to,
+        });
+        return { ...scopeResult(scope), ...counts };
+      },
+    ),
+
+    listPatternsAcrossStreams: os.listPatternsAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, environmentId, ...query } = input;
+        const scope = await authorizeStreamScope({
+          context,
+          scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
         });
         const patterns = await service.listPatternsInStreams({

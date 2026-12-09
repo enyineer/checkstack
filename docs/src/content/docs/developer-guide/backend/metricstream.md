@@ -32,7 +32,7 @@ Minute buckets per series carry `count/sum/min/max/last/lastTs/deltaSum`. Counte
 
 ## Multi-stream reads
 
-`listMetricNamesAcrossStreams` lists metric names across a stream scope (explicit streams, streams linked to systems, or every readable stream) for the Signals explorer's Metrics tab. It is authorized in the handler with `authorizeStreamScope` from `@checkstack/telemetry-common` and documented with `accessNote: MULTI_STREAM_ACCESS_NOTE`; see [Signals explorer tabs](/checkstack/developer-guide/frontend/signals-explorer/).
+`listMetricNamesAcrossStreams` lists metric names across a stream scope (explicit streams, streams linked to systems, or every readable stream) for the Signals explorer's Metrics tab. It is authorized in the handler with `authorizeStreamScope` from `@checkstack/telemetry-common` and documented with `accessNote: MULTI_STREAM_ACCESS_NOTE`; see [Signals explorer tabs](/checkstack/developer-guide/frontend/signals-explorer/). `countSeriesAcrossStreams` backs the tab count (one grouped count over `metric_series`). A metric stream has a nullable `environmentId` (`metric_streams.environment_id`, a bare catalog environment id with no foreign key, set on `createStream` and `updateStream`, where `null` clears it); the scope's `environmentId` keeps the streams of that environment plus the streams with none.
 
 ## Health integration
 

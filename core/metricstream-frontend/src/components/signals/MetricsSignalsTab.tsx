@@ -16,6 +16,7 @@ import {
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import {
+  filterStreamsByEnvironment,
   mergeStreamOptions,
   needsFilterOptions,
   type SignalsExplorerTabContext,
@@ -115,6 +116,7 @@ function StreamMetricChart({
  */
 export function MetricsSignalsTab({
   filters,
+  environmentId,
   from,
   to,
   pickerKey,
@@ -124,7 +126,8 @@ export function MetricsSignalsTab({
 }: SignalsExplorerTabContext) {
   const client = usePluginClient(MetricstreamApi);
   const catalogClient = usePluginClient(CatalogApi);
-  const scope = useMemo(() => toMetricStreamScope({ filters }), [filters]);
+  const scope = useMemo(() => toMetricStreamScope({ filters, environmentId }),
+    [filters, environmentId],);
 
   const names = client.listMetricNamesAcrossStreams.useQuery(
     { ...scope, ...(filters.q ? { query: filters.q } : {}) },
@@ -153,10 +156,22 @@ export function MetricsSignalsTab({
       }),
     },
   );
+  // The stream picker offers the streams of the selected environment plus
+  // the streams with no environment.
+  const listedStreams = useMemo(
+    () =>
+      streamList
+        ? filterStreamsByEnvironment({
+            streams: streamList.streams,
+            environmentId,
+          })
+        : undefined,
+    [streamList, environmentId],
+  );
   const options = useMemo<SignalsFilterOptions>(
     () => ({
       stream: mergeStreamOptions({
-        listed: streamList?.streams,
+        listed: listedStreams,
         covered: names.data?.streams,
       }),
       system: (systemList?.systems ?? []).map((system) => ({
@@ -165,7 +180,7 @@ export function MetricsSignalsTab({
       })),
       metric: groups.map((group) => ({ value: group.name, label: group.name })),
     }),
-    [streamList, names.data, systemList, groups],
+    [listedStreams, names.data, systemList, groups],
   );
   useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
 

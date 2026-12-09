@@ -24,6 +24,7 @@ import {
   type LogPattern,
 } from "@checkstack/logstream-common";
 import {
+  filterStreamsByEnvironment,
   mergeStreamOptions,
   needsFilterOptions,
   type SignalsExplorerTabContext,
@@ -61,6 +62,7 @@ type PatternRow = { pattern: LogPattern; share: number };
 export function LogsSignalsTab({
   filters,
   setFilters,
+  environmentId,
   from,
   to,
   pickerKey,
@@ -77,10 +79,17 @@ export function LogsSignalsTab({
   );
   const [alertPattern, setAlertPattern] = useState<LogPattern | null>(null);
 
-  const scope = useMemo(() => toStreamScope({ filters }), [filters]);
+  const scope = useMemo(() => toStreamScope({ filters, environmentId }),
+    [filters, environmentId],);
   const searchInput = useMemo(
-    () => toLogSearchInput({ filters, from, to, limit: PAGE_LIMIT }),
-    [filters, from, to],
+    () => toLogSearchInput({
+        filters,
+        environmentId,
+        from,
+        to,
+        limit: PAGE_LIMIT,
+      }),
+    [filters, environmentId, from, to],
   );
 
   const buckets = client.getSeverityBucketsAcrossStreams.useQuery(
@@ -113,10 +122,22 @@ export function LogsSignalsTab({
       }),
     },
   );
+  // The stream picker offers the streams of the selected environment plus
+  // the streams with no environment.
+  const listedStreams = useMemo(
+    () =>
+      streamList
+        ? filterStreamsByEnvironment({
+            streams: streamList.streams,
+            environmentId,
+          })
+        : undefined,
+    [streamList, environmentId],
+  );
   const options = useMemo<SignalsFilterOptions>(
     () => ({
       stream: mergeStreamOptions({
-        listed: streamList?.streams,
+        listed: listedStreams,
         covered: search.data?.streams,
       }),
       system: (systemList?.systems ?? []).map((system) => ({
@@ -128,7 +149,7 @@ export function LogsSignalsTab({
         label: pattern.template,
       })),
     }),
-    [streamList, search.data, systemList, patterns.data],
+    [listedStreams, search.data, systemList, patterns.data],
   );
   useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
 

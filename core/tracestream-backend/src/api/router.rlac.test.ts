@@ -26,6 +26,7 @@ const stream = (id: string, name: string): TraceStream => ({
   id,
   name,
   description: null,
+  environmentId: null,
   config: DEFAULT_TRACE_STREAM_CONFIG,
   createdAt: new Date("2026-01-01T00:00:00Z"),
   updatedAt: new Date("2026-01-01T00:00:00Z"),
@@ -79,6 +80,11 @@ function stubService(
       ],
     }),
     getStream: async ({ id }) => stream(id, "Some stream"),
+    countTracesInStreams: async ({ streamIds }) => ({
+      total: streamIds.length * 10,
+      problems: streamIds.length,
+      byStream: streamIds.map((streamId) => ({ streamId, count: 10 })),
+    }),
     listStreamsForPicker: async () => [
       { id: STREAM_1.id, name: STREAM_1.name },
       { id: STREAM_2.id, name: STREAM_2.name },
@@ -618,5 +624,69 @@ describe("searchTracesAcrossStreams (handler-enforced scope)", () => {
       { context },
     );
     expect(result.services[0]?.streamIds).toEqual(["stream-1", "stream-2"]);
+  });
+});
+
+describe("countTracesAcrossStreams (handler-enforced scope)", () => {
+  const WINDOW = {
+    from: new Date("2026-01-01T00:00:00Z"),
+    to: new Date("2026-01-01T01:00:00Z"),
+  };
+
+  it("a global read-rule holder counts every stream in scope", async () => {
+    const context = createMockRpcContext({
+      user: { type: "user", id: "admin", accessRules: [READ_RULE] },
+    });
+    const result = await call(buildRouter().countTracesAcrossStreams, WINDOW, { context });
+    expect(result.total).toBe(20);
+    expect(result.problems).toBe(2);
+    expect(result.byStream.map((b) => b.streamId)).toEqual([
+      "stream-1",
+      "stream-2",
+    ]);
+  });
+
+  it("a team-grant holder counts only granted streams; named others are denied", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-2"]),
+    });
+    const result = await call(
+      buildRouter().countTracesAcrossStreams,
+      { ...WINDOW, streamIds: ["stream-1", "stream-2"] },
+      { context },
+    );
+    expect(result.total).toBe(10);
+    expect(result.byStream.map((b) => b.streamId)).toEqual(["stream-2"]);
+    expect(result.deniedStreamIds).toEqual(["stream-1"]);
+  });
+
+  it("a caller with neither a rule nor a grant is denied before any count", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth([]),
+    });
+    await expect(
+      call(buildRouter().countTracesAcrossStreams, WINDOW, { context }),
+    ).rejects.toThrow(/FORBIDDEN|Access denied|Not authorized/i);
+  });
+
+  it("passes the environment to the scope resolution", async () => {
+    const seen: (string | undefined)[] = [];
+    const context = createMockRpcContext({
+      user: { type: "user", id: "admin", accessRules: [READ_RULE] },
+    });
+    const result = await call(
+      buildRouter({
+        resolveStreamScope: async (scope) => {
+          seen.push(scope.environmentId);
+          return [{ id: STREAM_1.id, name: STREAM_1.name }];
+        },
+      }).countTracesAcrossStreams,
+      { ...WINDOW, environmentId: "env-prod" },
+      { context },
+    );
+    expect(seen).toEqual(["env-prod"]);
+    expect(result.total).toBe(10);
   });
 });

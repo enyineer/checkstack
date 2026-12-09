@@ -13,7 +13,10 @@ import {
   ListSystemLinksResultSchema,
   ListSystemLinksSchema,
   SetSystemLinksSchema,
+  CountAcrossStreamsResultSchema,
+  CountAcrossStreamsSchema,
   MULTI_STREAM_ACCESS_NOTE,
+  MULTI_STREAM_COUNT_ACCESS_NOTE,
   STREAM_SCOPE_LIST_KEY,
 } from "@checkstack/telemetry-common";
 import {
@@ -70,7 +73,7 @@ export const tracestreamContract = {
     ai: {
       effect: "mutate",
       description:
-        "Create a trace stream (a named container that spans are ingested into). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
+        "Create a trace stream (a named container that spans are ingested into), optionally for one catalog environment (environmentId; omit it to show the stream in every environment). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -84,7 +87,7 @@ export const tracestreamContract = {
     ai: {
       effect: "mutate",
       description:
-        "Update a trace stream's name, description or settings by id. Find the stream id with {{tool:tracestream.listStreams}}.",
+        "Update a trace stream's name, description, environment (environmentId, null clears it) or settings by id. Find the stream id with {{tool:tracestream.listStreams}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -352,6 +355,22 @@ export const tracestreamContract = {
   })
     .input(SearchTracesAcrossStreamsSchema)
     .output(SearchTracesAcrossStreamsResultSchema),
+
+  countTracesAcrossStreams: proc({
+    ai: {
+      effect: "read",
+      name: "tracestream.countTracesAcrossStreams",
+      description:
+        "Count the traces that started over a from/to window across several trace streams in one call (the number on the Signals Traces tab): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total, how many contain an error (problems) and the per-stream totals. Cheap: read it before searching with {{tool:tracestream.searchTracesAcrossStreams}}.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [tracestreamAccess.read],
+    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    accessNote: MULTI_STREAM_COUNT_ACCESS_NOTE,
+  })
+    .input(CountAcrossStreamsSchema)
+    .output(CountAcrossStreamsResultSchema),
 
   listServicesAcrossStreams: proc({
     ai: {

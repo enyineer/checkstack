@@ -9,7 +9,6 @@ import {
   groupMetricNames,
   metricsOpenAsQueryHref,
   toMetricStreamScope,
-  metricsTabCount,
 } from "./signals-tab.logic";
 
 function entry(
@@ -80,14 +79,22 @@ describe("metricsOpenAsQueryHref", () => {
   });
 });
 
-describe("metricsTabCount", () => {
-  it("counts readable streams and those with problems", () => {
-    expect(metricsTabCount({ summaries: [{ droppedSeriesCount: 0 }, { droppedSeriesCount: 5 }] })).toEqual(
-      { total: 2, problems: 1 },
-    );
+describe("toMetricStreamScope environment", () => {
+  const filters = applySignalsFiltersPatch({
+    filters: emptySignalsFilters(),
+    patch: { stream: ["s1"] },
   });
 
-  it("is zero without streams", () => {
-    expect(metricsTabCount({ summaries: [] })).toEqual({ total: 0, problems: 0 });
+  it("adds the selected environment next to the chips", () => {
+    expect(toMetricStreamScope({ filters, environmentId: "env-prod" })).toEqual({
+      streamIds: ["s1"],
+      environmentId: "env-prod",
+    });
+  });
+
+  it("adds nothing while the environment picker is unset", () => {
+    expect(toMetricStreamScope({ filters, environmentId: undefined })).toEqual({
+      streamIds: ["s1"],
+    });
   });
 });
