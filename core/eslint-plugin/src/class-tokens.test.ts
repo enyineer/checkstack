@@ -75,7 +75,9 @@ describe("classifyClassToken", () => {
     expect(family("drop-shadow-md")).toBe("shadow");
     expect(family("shadow-float")).toBeUndefined();
     expect(
-      classifyClassToken("shadow-lg", { allowedShadows: new Set(["shadow-lg"]) }),
+      classifyClassToken("shadow-lg", {
+        allowedShadows: new Set(["shadow-lg"]),
+      }),
     ).toBeUndefined();
   });
 
@@ -149,7 +151,9 @@ describe("classifyClassToken", () => {
 
   it("honours allowedClasses for the full token or its base", () => {
     const allowedClasses = new Set(["rounded-full"]);
-    expect(classifyClassToken("rounded-full", { allowedClasses })).toBeUndefined();
+    expect(
+      classifyClassToken("rounded-full", { allowedClasses }),
+    ).toBeUndefined();
     expect(
       classifyClassToken("md:rounded-full", { allowedClasses }),
     ).toBeUndefined();
@@ -179,18 +183,24 @@ describe("looksLikeClassString", () => {
     expect(looksLikeClassString("flex items-center gap-2")).toBe(true);
     expect(looksLikeClassString("hover:bg-surface md:p-4")).toBe(true);
     expect(looksLikeClassString("rounded-xl")).toBe(true);
-    expect(looksLikeClassString("bg-gradient-to-r from-violet-500 to-fuchsia-500")).toBe(true);
+    expect(
+      looksLikeClassString("bg-gradient-to-r from-violet-500 to-fuchsia-500"),
+    ).toBe(true);
   });
 
   it("rejects prose, URLs, ids and plain words", () => {
     expect(looksLikeClassString("Move to-do items from the list")).toBe(false);
-    expect(looksLikeClassString("https://example.com/text-sm bg-red-500")).toBe(false);
+    expect(looksLikeClassString("https://example.com/text-sm bg-red-500")).toBe(
+      false,
+    );
     expect(looksLikeClassString("/health-checks/text-sm")).toBe(false);
     expect(looksLikeClassString("blur")).toBe(false);
     expect(looksLikeClassString("uppercase")).toBe(false);
     expect(looksLikeClassString("from-here to-there")).toBe(false);
     expect(looksLikeClassString("health-check-runs")).toBe(false);
-    expect(looksLikeClassString("Text size: text-sm is the default.")).toBe(false);
+    expect(looksLikeClassString("Text size: text-sm is the default.")).toBe(
+      false,
+    );
   });
 });
 
@@ -227,7 +237,9 @@ describe("findEmoji", () => {
   });
 
   it("ignores typographic symbols", () => {
-    expect(findEmoji("a \u2192 b \u2022 c \u2713 \u00A9 \u2014 ...")).toBeUndefined();
+    expect(
+      findEmoji("a \u2192 b \u2022 c \u2713 \u00A9 \u2014 ..."),
+    ).toBeUndefined();
   });
 });
 
@@ -258,5 +270,30 @@ describe("new token families", () => {
     expect(classifyClassToken("bg-primary")).toBeUndefined();
     expect(classifyClassToken("hover:bg-primary/90")).toBeUndefined();
     expect(classifyClassToken("text-primary/80")).toBeUndefined();
+  });
+});
+
+describe("linear-time scans (no polynomial backtracking)", () => {
+  it("classifies a pathological variant chain quickly and correctly", () => {
+    const hostile = `${":data-[".repeat(20_000)}bg-primary/10`;
+    const started = performance.now();
+    classifyClassToken(hostile);
+    expect(performance.now() - started).toBeLessThan(200);
+    expect(
+      classifyClassToken("data-[state=open]:bg-primary/10"),
+    ).toBeUndefined();
+    expect(classifyClassToken("group-hover/row:bg-primary/10")).toBeUndefined();
+    expect(classifyClassToken("md:bg-primary/10")?.family).toBe("primaryFill");
+  });
+
+  it("finds a hex in a style string quickly and keeps the snippet shape", () => {
+    const hostile = "fill".repeat(50_000);
+    const started = performance.now();
+    expect(findHardcodedColor(hostile)).toBeUndefined();
+    expect(performance.now() - started).toBeLessThan(200);
+    expect(findHardcodedColor("padding: 4px; --brand-color: #7c3aed")).toBe(
+      "lor: #7c3aed",
+    );
+    expect(findHardcodedColor("margin: #fff")).toBeUndefined();
   });
 });
