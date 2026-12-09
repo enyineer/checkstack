@@ -13,8 +13,8 @@ Checkstack never talks to the raw container socket. The container socket (`/var/
 
 The check ships two collectors, both of which only issue read (GET) requests so they work against a read-only proxy:
 
-- **Container Status** - `exists`, `running`, `state` (`running`, `exited`, ...), `health` (`healthy`, `unhealthy`, `starting`, `none`), `exitCode`, `restartCount`, `oomKilled`.
-- **Container Stats** - `cpuPercent`, `memoryPercent`, `memoryUsageBytes`, `memoryLimitBytes`.
+- **Container status** - `exists`, `running`, `state` (`running`, `exited`, ...), `health` (`healthy`, `unhealthy`, `starting`, `none`), `exitCode`, `restartCount`, `oomKilled`.
+- **Container stats** - `cpuPercent`, `memoryPercent`, `memoryUsageBytes`, `memoryLimitBytes`.
 
 A stopped or missing container is a **successful** collection, not a transport failure: the metrics are recorded and your assertions decide the health state (for example, assert `running isTrue`). Only an unreachable runtime endpoint fails the check outright.
 
@@ -92,7 +92,7 @@ Then either point the check straight at that socket (`unix:///run/user/<uid>/pod
 2. Set:
    - **Endpoint** - `http://socket-proxy:2375` (the default), or your Podman socket path.
    - **Container** - the container name or ID to watch.
-3. Add the **Container Status** and/or **Container Stats** collectors and any assertions (for example `running isTrue`, or `cpuPercent lessThan 90`).
+3. Add the **Container status** and/or **Container stats** collectors and any assertions (for example `running isTrue`, or `cpuPercent lessThan 90`).
 4. Choose where it runs: leave **Run locally** on to execute on core, and/or assign it to a satellite on the target host.
 
 > [!IMPORTANT]

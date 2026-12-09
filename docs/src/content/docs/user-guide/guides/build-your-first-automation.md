@@ -20,7 +20,7 @@ In this walkthrough you build a complete automation in the visual editor: when a
 
 ## 2. Add the "degraded" trigger
 
-1. Under **Triggers**, click **Add trigger**, search for `degraded`, and pick **System Health Degraded**.
+1. Under **Triggers**, click **Add trigger**, search for `degraded`, and pick **System health degraded**.
 2. Click the new trigger card to open its panel.
 3. Set **ID** to `degraded`. The steps use this ID to tell the two triggers apart.
 4. Turn on **Dwell: fire only if the matched state still holds after** and set it to `10` `minutes`. A short blip that recovers within 10 minutes now never opens an incident.
@@ -28,7 +28,7 @@ In this walkthrough you build a complete automation in the visual editor: when a
 
 ## 3. Add the "recovered" trigger
 
-1. Click **Add trigger** again, search for `restored`, and pick **System Health Restored** (event `healthcheck.system_healthy`).
+1. Click **Add trigger** again, search for `restored`, and pick **System health restored** (event `healthcheck.system_healthy`).
 2. Open it and set **ID** to `recovered`.
 
 Both cards now show their ID first, for example **id: degraded · healthcheck.system_degraded · with dwell**.
@@ -44,19 +44,19 @@ Both cards now show their ID first, for example **id: degraded · healthcheck.sy
 
 ## 5. Open the incident
 
-1. In branch 1, click **Add step**, and on the **Actions** tab pick **Create Incident**.
+1. In branch 1, click **Add step**, and on the **Actions** tab pick **Create incident**.
 2. Fill in:
    - **Title**: `{{ trigger.payload.systemName }} is degraded`. Inside `{{ }}`, start typing `systemName` and pick the suggestion.
    - **Severity**: `major`.
    - **Affected systems**: click **Add Item**. The row is a system picker. Click **Use a template** on it and enter `{{ trigger.payload.systemId }}`, so the incident is attached to whichever system degraded. (To always use one fixed system, pick it from the list instead.)
 3. Open **Advanced** and set the step's **Id** to `open_incident`.
 
-The card now reads **Create Incident · create → artifacts.open_incident**. That is where the incident this step creates can be read from, in this run and in later runs for the same system.
+The card now reads **Create incident · create → artifacts.open_incident**. That is where the incident this step creates can be read from, in this run and in later runs for the same system.
 
 ## 6. Resolve the same incident
 
-1. In branch 2, click **Add step** and pick **Resolve Incident**.
-2. The **Incident** field is a picker of open incidents. Click **Use a template**, type `{{ incidentId` and pick `artifacts.open_incident.incident.incidentId`. Below the suggestion the editor explains where it comes from: *From step "Create Incident" in an earlier run for the same system*.
+1. In branch 2, click **Add step** and pick **Resolve incident**.
+2. The **Incident** field is a picker of open incidents. Click **Use a template**, type `{{ incidentId` and pick `artifacts.open_incident.incident.incidentId`. Below the suggestion the editor explains where it comes from: *From step "Create incident" in an earlier run for the same system*.
 3. Set **Message** to `{{ trigger.payload.systemName }} recovered.`
 
 Why this works: the run for "recovered" is a different run from the one that opened the incident. Both runs are about the same system (their **context**), so the second run starts with the first run's `open_incident` artifact already available. A recovery of a *different* system never sees it.
@@ -103,7 +103,7 @@ When a system degrades for more than 10 minutes:
 
 1. An incident titled `<system> is degraded` appears under **Incidents**.
 2. The **Automations** list shows the automation's **Last run** (status and time), so a failing automation stands out.
-3. On the automation, click **Runs**. Each run is labelled with its trigger and what it was about, for example *System Health Degraded · Payments API*. A run's page shows the trigger payload, each step by name and position (*Create Incident · Step 1 › branch 1 › step 1*), and the incident artifact it produced.
+3. On the automation, click **Runs**. Each run is labelled with its trigger and what it was about, for example *System health degraded · Payments API*. A run's page shows the trigger payload, each step by name and position (*Create incident · Step 1 › branch 1 › step 1*), and the incident artifact it produced.
 
 When the system recovers, a second run appears and the incident is resolved with your message.
 

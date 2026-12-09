@@ -151,7 +151,7 @@ describe("HealthCheck Router", () => {
       qualifiedId: "collector-hardware.cpu",
       collector: {
         id: "cpu",
-        displayName: "CPU Metrics",
+        displayName: "CPU metrics",
         description: "Collect CPU stats",
         supportedPlugins: [{ pluginId: "healthcheck-ssh" }],
         allowMultiple: false,
@@ -183,7 +183,7 @@ describe("HealthCheck Router", () => {
     );
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe("collector-hardware.cpu");
-    expect(result[0].displayName).toBe("CPU Metrics");
+    expect(result[0].displayName).toBe("CPU metrics");
     expect(result[0].allowMultiple).toBe(false);
   });
 

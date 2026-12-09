@@ -63,7 +63,7 @@ const pingResultSchema = healthResultSchema({
   // chartable; opt in if a probe count genuinely varies.
   packetsSent: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Packets Sent",
+    "x-chart-label": "Packets sent",
     "x-chart-priority": 90,
     "x-anomaly-enabled": false,
   }),
@@ -72,7 +72,7 @@ const pingResultSchema = healthResultSchema({
   // default to avoid duplicate, drift-prone alerts.
   packetsReceived: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Packets Received",
+    "x-chart-label": "Packets received",
     "x-chart-priority": 90,
     "x-anomaly-enabled": false,
   }),
@@ -81,7 +81,7 @@ const pingResultSchema = healthResultSchema({
   // jitter from alerting.
   packetLoss: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Packet Loss",
+    "x-chart-label": "Packet loss",
     "x-chart-unit": "%",
     "x-chart-priority": 20,
     "x-anomaly-enabled": true,
@@ -94,7 +94,7 @@ const pingResultSchema = healthResultSchema({
   // three latency stats, so it is off by default. avgLatency is the kept signal.
   minLatency: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Min Latency",
+    "x-chart-label": "Min latency",
     "x-chart-unit": "ms",
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": false,
@@ -103,7 +103,7 @@ const pingResultSchema = healthResultSchema({
   // both floors so fast endpoints do not alert on small jitter.
   avgLatency: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Latency",
+    "x-chart-label": "Avg latency",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     "x-anomaly-enabled": true,
@@ -117,7 +117,7 @@ const pingResultSchema = healthResultSchema({
   // it) and is a frequent false-positive source, so it is off by default.
   maxLatency: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Max Latency",
+    "x-chart-label": "Max latency",
     "x-chart-unit": "ms",
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": false,
@@ -135,7 +135,7 @@ type PingResult = z.infer<typeof pingResultSchema>;
 const pingAggregatedFields = {
   avgPacketLoss: aggregatedAverage({
     "x-chart-type": "gauge",
-    "x-chart-label": "Avg Packet Loss",
+    "x-chart-label": "Avg packet loss",
     "x-chart-unit": "%",
     "x-chart-priority": 20,
     "x-anomaly-enabled": true,
@@ -146,7 +146,7 @@ const pingAggregatedFields = {
   }),
   avgLatency: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Latency",
+    "x-chart-label": "Avg latency",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     "x-anomaly-enabled": true,
@@ -160,7 +160,7 @@ const pingAggregatedFields = {
   // off by default to avoid alert fatigue. Still chartable.
   maxLatency: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Latency",
+    "x-chart-label": "Max latency",
     "x-chart-unit": "ms",
     "x-chart-priority": 30,
     "x-chart-good-direction": "down",
@@ -194,7 +194,7 @@ export class PingHealthCheckStrategy implements HealthCheckStrategy<
   typeof pingAggregatedFields
 > {
   id = "ping";
-  displayName = "Ping Health Check";
+  displayName = "Ping health check";
   description = "ICMP ping check for network reachability and latency";
   category = StrategyCategory.NETWORKING;
 

@@ -80,7 +80,7 @@ const jenkinsResultSchema = healthResultSchema({
   }),
   responseTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Response Time",
+    "x-chart-label": "Response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -103,7 +103,7 @@ type JenkinsResult = z.infer<typeof jenkinsResultSchema>;
 const jenkinsAggregatedFields = {
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -114,7 +114,7 @@ const jenkinsAggregatedFields = {
   }),
   avgResponseTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Response Time",
+    "x-chart-label": "Avg response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -150,7 +150,7 @@ export class JenkinsHealthCheckStrategy implements HealthCheckStrategy<
   typeof jenkinsAggregatedFields
 > {
   id = "jenkins";
-  displayName = "Jenkins Health Check";
+  displayName = "Jenkins health check";
   description = "Monitor Jenkins CI/CD server health and job status";
   category = StrategyCategory.INTEGRATION;
 

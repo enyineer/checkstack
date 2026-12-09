@@ -38,7 +38,7 @@ export type LogConfig = z.infer<typeof logConfigSchema>;
 
 export const logAction: ActionDefinition<LogConfig, undefined> = {
   id: "log",
-  displayName: "Log Message",
+  displayName: "Log message",
   description: "Write a single line to the automation run's log",
   category: "Built-in",
   icon: "FileText",
@@ -85,7 +85,7 @@ export type NotifyUserArtifact = z.infer<typeof notifyUserArtifactSchema>;
 
 export const notifyUserArtifactType = {
   id: "notify_user_result",
-  displayName: "Notify User Result",
+  displayName: "Notify user result",
   description:
     "Per-strategy outcome from a built-in `notify_user` automation action",
   schema: notifyUserArtifactSchema,
@@ -104,7 +104,7 @@ export const notifyUserAction: ActionDefinition<
   NotifyUserArtifact
 > = {
   id: "notify_user",
-  displayName: "Notify User",
+  displayName: "Notify user",
   description: "Send a transactional notification to a specific user",
   category: "Built-in",
   icon: "BellRing",

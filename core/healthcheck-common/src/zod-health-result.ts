@@ -75,7 +75,7 @@ export type HealthResultShape = Record<string, HealthResultFieldType>;
  * ```typescript
  * // ✅ Valid - all fields use factory functions
  * const schema = healthResultSchema({
- *   responseTime: healthResultNumber({ "x-chart-type": "line", "x-chart-label": "Response Time" }),
+ *   responseTime: healthResultNumber({ "x-chart-type": "line", "x-chart-label": "Response time" }),
  *   error: healthResultString({ "x-chart-type": "status" }).optional(),
  * });
  *

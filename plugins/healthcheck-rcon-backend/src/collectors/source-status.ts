@@ -48,7 +48,7 @@ const sourceStatusResultSchema = z.object({
   }).optional(),
   humanPlayers: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Human Players",
+    "x-chart-label": "Human players",
     // Player population swings widely run to run with no stable baseline and
     // no good or bad direction. Chart only, do not alert.
     "x-anomaly-enabled": false,
@@ -56,7 +56,7 @@ const sourceStatusResultSchema = z.object({
   }),
   botPlayers: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Bot Players",
+    "x-chart-label": "Bot players",
     // Bot count is a near-constant echo of server configuration. A baseline
     // over a constant is meaningless. Chart only.
     "x-anomaly-enabled": false,
@@ -64,7 +64,7 @@ const sourceStatusResultSchema = z.object({
   }),
   maxPlayers: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Max Players",
+    "x-chart-label": "Max players",
     // Slot limit is a static config echo, not a health signal. Chart only.
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
@@ -77,7 +77,7 @@ export type SourceStatusResult = z.infer<typeof sourceStatusResultSchema>;
 const sourceStatusAggregatedFields = {
   avgHumanPlayers: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Human Players",
+    "x-chart-label": "Avg human players",
     // Volatile player population, see the per-run human players field. Chart
     // only, do not alert.
     "x-anomaly-enabled": false,
@@ -85,7 +85,7 @@ const sourceStatusAggregatedFields = {
   }),
   maxHumanPlayers: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Human Players",
+    "x-chart-label": "Max human players",
     "x-anomaly-enabled": false,
     "x-chart-priority": 30,
   }),
@@ -117,7 +117,7 @@ export class SourceStatusCollector implements CollectorStrategy<
   SourceStatusAggregatedResult
 > {
   id = "source-status";
-  displayName = "Source Server Status";
+  displayName = "Source server status";
   description =
     "Get server status from Source engine games (CS:GO, CS2, etc.) via RCON";
 

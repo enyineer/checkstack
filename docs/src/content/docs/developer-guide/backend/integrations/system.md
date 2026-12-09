@@ -106,7 +106,7 @@ export default createBackendPlugin({
     integrationEvents.registerEvent(
       {
         hook: myPluginHooks.incidentCreated,
-        displayName: "Incident Created",
+        displayName: "Incident created",
         description: "Fires when a new incident is created",
         category: "Incidents",
         payloadSchema: incidentCreatedPayload,

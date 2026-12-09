@@ -82,7 +82,7 @@ export const incidentCreatedTrigger: TriggerDefinition<
   z.infer<typeof incidentCreatedPayloadSchema>
 > = {
   id: "created",
-  displayName: "Incident Created",
+  displayName: "Incident created",
   description: "Fires when a new incident is created",
   category: "Incidents",
   icon: "CircleAlert",
@@ -97,7 +97,7 @@ export const incidentUpdatedTrigger: TriggerDefinition<
   z.infer<typeof incidentUpdatedPayloadSchema>
 > = {
   id: "updated",
-  displayName: "Incident Updated",
+  displayName: "Incident updated",
   description:
     "Fires when an incident's reactive state changes (status, severity, or affected systems). A comment-only update does not fire this trigger.",
   category: "Incidents",
@@ -113,7 +113,7 @@ export const incidentResolvedTrigger: TriggerDefinition<
   z.infer<typeof incidentResolvedPayloadSchema>
 > = {
   id: "resolved",
-  displayName: "Incident Resolved",
+  displayName: "Incident resolved",
   description: "Fires when an incident is marked as resolved",
   category: "Incidents",
   icon: "CircleCheck",
@@ -311,7 +311,7 @@ export function createIncidentActions(
     IncidentArtifact
   > = {
     id: "create",
-    displayName: "Create Incident",
+    displayName: "Create incident",
     description: "Open a new incident affecting one or more systems",
     category: "Incidents",
     icon: "CircleAlert",
@@ -442,7 +442,7 @@ export function createIncidentActions(
     IncidentArtifact
   > = {
     id: "resolve",
-    displayName: "Resolve Incident",
+    displayName: "Resolve incident",
     description: "Mark an existing incident as resolved",
     category: "Incidents",
     icon: "CircleCheck",
@@ -531,7 +531,7 @@ export function createIncidentActions(
     IncidentUpdateArtifact
   > = {
     id: "add_update",
-    displayName: "Add Incident Update",
+    displayName: "Add incident update",
     description: "Post a status update to an existing incident",
     category: "Incidents",
     icon: "MessageSquare",
@@ -617,7 +617,7 @@ export function createIncidentActions(
     IncidentUpdateArtifact
   > = {
     id: "update_status",
-    displayName: "Update Incident Status",
+    displayName: "Update incident status",
     description: "Change an incident's status and post an audit update",
     category: "Incidents",
     icon: "Activity",

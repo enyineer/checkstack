@@ -79,13 +79,13 @@ function readNameserver(data: unknown): string | undefined {
 const dnsResultSchema = healthResultSchema({
   resolvedValues: healthResultArray({
     "x-chart-type": "text",
-    "x-chart-label": "Resolved Values",
+    "x-chart-label": "Resolved values",
     "x-chart-priority": 50,
     "x-anomaly-enabled": false,
   }),
   recordCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Record Count",
+    "x-chart-label": "Record count",
     "x-chart-priority": 90,
     // Off by default: the number of records a name returns legitimately
     // varies run to run (round-robin A sets, CDN rotation, MX/NS changes),
@@ -96,7 +96,7 @@ const dnsResultSchema = healthResultSchema({
   }),
   resolutionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Resolution Time",
+    "x-chart-label": "Resolution time",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     // Latency is a stable, baseline-able signal. Err wider and debounce so a
@@ -122,7 +122,7 @@ type DnsResult = z.infer<typeof dnsResultSchema>;
 const dnsAggregatedFields = {
   avgResolutionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Resolution Time",
+    "x-chart-label": "Avg resolution time",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     // Bucket-averaged latency. Wider band plus debounce keeps a single slow
@@ -193,7 +193,7 @@ export class DnsHealthCheckStrategy implements HealthCheckStrategy<
   typeof dnsAggregatedFields
 > {
   id = "dns";
-  displayName = "DNS Health Check";
+  displayName = "DNS health check";
   description = "DNS record resolution with response validation";
   category = StrategyCategory.NETWORKING;
 

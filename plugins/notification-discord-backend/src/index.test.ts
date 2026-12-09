@@ -114,7 +114,7 @@ describe("Discord Notification Strategy", () => {
 
     it("builds embed with action button as field", () => {
       const embed = buildDiscordEmbed({
-        title: "Incident Created",
+        title: "Incident created",
         body: "A new incident requires attention.",
         importance: "critical",
         action: {

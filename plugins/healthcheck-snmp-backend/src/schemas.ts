@@ -119,7 +119,7 @@ export const snmpResultSchema = healthResultSchema({
   // deviation from the learned baseline rather than a monotonic trend.
   value: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "OID Value",
+    "x-chart-label": "OID value",
     "x-chart-priority": 10,
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "deviation",
@@ -131,19 +131,19 @@ export const snmpResultSchema = healthResultSchema({
   // values). Assertable text; not a meaningful anomaly baseline.
   valueString: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "OID Value (raw)",
+    "x-chart-label": "OID value (raw)",
     "x-anomaly-enabled": false,
   }).optional(),
   // The SNMP type name or exception sentinel (noSuchObject / noSuchInstance /
   // endOfMibView). A completed response - assertable, not a failure.
   valueType: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "SNMP Type",
+    "x-chart-label": "SNMP type",
     "x-anomaly-enabled": false,
   }),
   responseTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Response Time",
+    "x-chart-label": "Response time",
     "x-chart-unit": "ms",
     "x-chart-good-direction": "down",
     "x-chart-priority": 20,
@@ -170,7 +170,7 @@ export type SnmpResult = z.infer<typeof snmpResultSchema>;
 export const snmpAggregatedFields = {
   avgValue: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg OID Value",
+    "x-chart-label": "Avg OID value",
     "x-chart-priority": 10,
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "deviation",
@@ -179,7 +179,7 @@ export const snmpAggregatedFields = {
   }),
   avgResponseTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Response Time",
+    "x-chart-label": "Avg response time",
     "x-chart-unit": "ms",
     "x-chart-priority": 20,
     "x-anomaly-enabled": true,

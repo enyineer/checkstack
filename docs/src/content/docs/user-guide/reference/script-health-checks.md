@@ -9,10 +9,10 @@ description: "Run shell scripts and inline TypeScript/JavaScript modules as heal
 The Script health check plugin exposes two collectors that run on whatever
 satellite the check is bound to:
 
-- **Shell Script** - your text is fed to `sh -c`, so pipes, redirects,
+- **Shell script** - your text is fed to `sh -c`, so pipes, redirects,
   variable expansion, `if`/`for`/`while`, command substitution, etc.
   behave exactly like they do in a terminal.
-- **Inline Script** - your text is executed as a real ES module by a
+- **Inline script** - your text is executed as a real ES module by a
   freshly-spawned Bun subprocess, so you can `import` from `node:os`,
   `node:fs/promises`, `node:child_process` and so on, use top-level
   `await`, and return your result via `export default`.

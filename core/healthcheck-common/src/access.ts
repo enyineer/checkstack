@@ -54,7 +54,7 @@ export const healthCheckAccess = {
   configuration: accessPair(
     "healthcheck",
     {
-      read: { description: "Read Health Check Configurations" },
+      read: { description: "Read health check configurations" },
       manage: {
         description:
           "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check strategy)",

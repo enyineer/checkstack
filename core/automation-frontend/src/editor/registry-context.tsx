@@ -128,7 +128,7 @@ export function useVariableScope(args: {
   expressionCompletion: TemplateCompletionProvider;
   /**
    * Monaco `addExtraLib` declarations for inline-script action editors
-   * (`Run Script (TypeScript)`). Types `context.trigger.payload` as a
+   * (`Run script (TypeScript)`). Types `context.trigger.payload` as a
    * discriminated union over the automation's subscribed triggers, plus
    * `context.artifacts` / `context.var` / `context.repeat` in scope at
    * this action position — so the script editor autocompletes the real

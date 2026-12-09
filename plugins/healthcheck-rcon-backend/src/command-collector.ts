@@ -56,7 +56,7 @@ const commandResultSchema = healthResultSchema({
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -76,7 +76,7 @@ export type CommandResult = z.infer<typeof commandResultSchema>;
 const commandAggregatedFields = {
   avgExecutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -110,7 +110,7 @@ export class CommandCollector implements CollectorStrategy<
   CommandAggregatedResult
 > {
   id = "command";
-  displayName = "RCON Command";
+  displayName = "RCON command";
   description = "Execute an arbitrary RCON command and check the result";
 
   supportedPlugins = [pluginMetadata];

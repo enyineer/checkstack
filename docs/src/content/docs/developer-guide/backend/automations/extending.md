@@ -18,7 +18,7 @@ const triggers = env.getExtensionPoint(automationTriggerExtensionPoint);
 triggers.registerTrigger(
   {
     id: "incident_created",
-    displayName: "Incident Created",
+    displayName: "Incident created",
     category: "Incidents",
     payloadSchema: z.object({ incidentId: z.string(), severity: z.string() }),
     hook: incidentHooks.incidentCreated, // hook-backed
@@ -36,7 +36,7 @@ A hook-backed trigger can carry an optional `evaluateConfig(payload, config)` pr
 triggers.registerTrigger(
   {
     id: "numeric_state",
-    displayName: "Numeric Threshold",
+    displayName: "Numeric threshold",
     payloadSchema: numericStatePayloadSchema,
     config: new Versioned({
       version: 1,
@@ -59,7 +59,7 @@ A hook-backed trigger can also declare `projectPayload(payload, config)`. It run
 triggers.registerTrigger(
   {
     id: "issue_lifecycle",
-    displayName: "Jira Issue Lifecycle",
+    displayName: "Jira issue lifecycle",
     payloadSchema: issueLifecyclePayloadSchema, // adds `lifecycle`
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     hook: issueChangedHook,
@@ -122,7 +122,7 @@ A trigger whose config picks a connection and cascading provider options (a proj
 triggers.registerTrigger(
   {
     id: "issue_created",
-    displayName: "Jira Issue Created",
+    displayName: "Jira issue created",
     payloadSchema: issueChangedPayloadSchema,
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     hook: issueChangedHook,
@@ -172,7 +172,7 @@ const actions = env.getExtensionPoint(automationActionExtensionPoint);
 actions.registerAction(
   {
     id: "create_issue",
-    displayName: "Create Jira Issue",
+    displayName: "Create Jira issue",
     category: "Jira",
     config: new Versioned({
       version: 1,
@@ -255,7 +255,7 @@ const artifactTypes = env.getExtensionPoint(automationArtifactTypeExtensionPoint
 artifactTypes.registerArtifactType(
   {
     id: "issue",
-    displayName: "Jira Issue",
+    displayName: "Jira issue",
     schema: z.object({ issueKey: z.string(), issueUrl: z.string().url() }),
   },
   pluginMetadata,

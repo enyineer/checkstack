@@ -225,7 +225,7 @@ type SamlConfig = z.infer<typeof samlConfigV3>;
 const samlStrategy: AuthStrategy<SamlConfig> = {
   id: "saml",
   displayName: "SAML SSO",
-  description: "Enterprise Single Sign-On via SAML 2.0",
+  description: "Enterprise single sign-on via SAML 2.0",
   icon: "KeyRound",
   configVersion: 3,
   configSchema: samlConfigV3,

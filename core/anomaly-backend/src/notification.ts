@@ -106,7 +106,7 @@ export async function dispatchAnomalyNotification({
       title,
       body: message,
       importance,
-      action: { label: "View System", url: actionUrl },
+      action: { label: "View system", url: actionUrl },
       // Env-qualify the collapse key so two failing environments of the same
       // (system, field) stay independent cards. The env-less slice keeps the
       // pre-feature two-segment key so its notifications are unchanged.

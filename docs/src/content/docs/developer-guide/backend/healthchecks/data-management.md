@@ -24,7 +24,7 @@ Data flows through three distinct tiers, each optimized for different use cases:
 The platform automatically calculates these metrics for each bucket:
 
 - **Run Counts**: `runCount`, `healthyCount`, `degradedCount`, `unhealthyCount`
-- **Success Rate**: Calculated as `healthyCount / runCount`
+- **Success rate**: Calculated as `healthyCount / runCount`
 - **Latency Statistics**: `avgLatencyMs`, `minLatencyMs`, `maxLatencyMs`, `p95LatencyMs`
 
 ### Strategy-Specific Aggregation

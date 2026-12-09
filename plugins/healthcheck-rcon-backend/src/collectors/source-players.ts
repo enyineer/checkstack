@@ -33,7 +33,7 @@ export type SourcePlayersConfig = z.infer<typeof sourcePlayersConfigSchema>;
 const sourcePlayersResultSchema = z.object({
   playerCount: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Player Count",
+    "x-chart-label": "Player count",
     // Player population swings widely run to run (empty off peak, full at
     // peak) with no stable baseline and no good or bad direction. Charting it
     // is useful, but baseline anomaly detection here is pure alert fatigue.
@@ -55,7 +55,7 @@ export type SourcePlayersResult = z.infer<typeof sourcePlayersResultSchema>;
 const sourcePlayersAggregatedFields = {
   avgPlayerCount: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Player Count",
+    "x-chart-label": "Avg player count",
     // Same volatile population signal as the per-run player count. No stable
     // baseline, no good or bad direction: chart only, do not alert.
     "x-anomaly-enabled": false,
@@ -63,7 +63,7 @@ const sourcePlayersAggregatedFields = {
   }),
   maxPlayerCount: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Player Count",
+    "x-chart-label": "Max player count",
     "x-anomaly-enabled": false,
     "x-chart-priority": 30,
   }),
@@ -93,7 +93,7 @@ export class SourcePlayersCollector implements CollectorStrategy<
   SourcePlayersAggregatedResult
 > {
   id = "source-players";
-  displayName = "Source Player List";
+  displayName = "Source player list";
   description =
     "Get player list from Source engine games (CS:GO, CS2, etc.) via RCON status";
 

@@ -1,5 +1,5 @@
 /**
- * The "AI Analysis" automation action.
+ * The "AI analysis" automation action.
  *
  * Runs a bounded AI agent on the automation's run context (trigger payload +
  * upstream artifacts). The agent can investigate and act through the SAME tools
@@ -131,7 +131,7 @@ export type AiAnalysisArtifact = z.infer<typeof aiAnalysisArtifactSchema>;
 
 export const aiAnalysisArtifactType = {
   id: "analysis",
-  displayName: "AI Analysis",
+  displayName: "AI analysis",
   description:
     "Result of an `ai_analyze` action: a summary plus the author-defined structured fields and the tools the agent used",
   schema: aiAnalysisArtifactSchema,
@@ -239,7 +239,7 @@ export const aiAnalyzeAction: ActionDefinition<
   AiAnalysisArtifact
 > = {
   id: "ai_analyze",
-  displayName: "AI Analysis",
+  displayName: "AI analysis",
   description:
     "Run an AI agent on the automation context. It can investigate and act through tools as the automation's service account, and optionally produce structured output for later actions.",
   category: "AI",

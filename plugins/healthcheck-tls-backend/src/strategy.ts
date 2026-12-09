@@ -125,7 +125,7 @@ const tlsResultSchema = healthResultSchema({
   // Off by default; remains chartable.
   daysUntilExpiry: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Days Until Expiry",
+    "x-chart-label": "Days until expiry",
     "x-chart-unit": "days",
     "x-chart-priority": 10,
     "x-chart-good-direction": "up",
@@ -147,7 +147,7 @@ const tlsAggregatedFields = {
   // expiry is governed by the static minDaysUntilExpiry threshold.
   avgDaysUntilExpiry: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Days Until Expiry",
+    "x-chart-label": "Avg days until expiry",
     "x-chart-unit": "days",
     "x-chart-priority": 10,
     "x-chart-good-direction": "up",
@@ -157,7 +157,7 @@ const tlsAggregatedFields = {
   // baseline does not apply. Off by default, still chartable.
   minDaysUntilExpiry: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Min Days Until Expiry",
+    "x-chart-label": "Min days until expiry",
     "x-chart-unit": "days",
     "x-chart-priority": 20,
     "x-chart-good-direction": "up",
@@ -167,7 +167,7 @@ const tlsAggregatedFields = {
   // problem. Debounce so a single bucket blip does not alert.
   invalidCount: aggregatedCounter({
     "x-chart-type": "counter",
-    "x-chart-label": "Invalid Certificates",
+    "x-chart-label": "Invalid certificates",
     "x-chart-priority": 30,
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",

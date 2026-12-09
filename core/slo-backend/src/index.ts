@@ -206,7 +206,7 @@ export default createBackendPlugin({
     automationTriggers.registerTrigger(
       {
         id: "achievement.unlocked",
-        displayName: "SLO Achievement Unlocked",
+        displayName: "SLO achievement unlocked",
         description:
           "Fired when a system unlocks a new reliability achievement",
         category: "SLO",
@@ -220,7 +220,7 @@ export default createBackendPlugin({
     automationTriggers.registerTrigger(
       {
         id: "weekly.digest",
-        displayName: "SLO Weekly Digest",
+        displayName: "SLO weekly digest",
         description:
           "Weekly summary of SLO performance across all systems (Monday 09:00 UTC)",
         category: "SLO",

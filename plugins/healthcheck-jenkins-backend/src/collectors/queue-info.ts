@@ -30,7 +30,7 @@ export type QueueInfoConfig = z.infer<typeof queueInfoConfigSchema>;
 const queueInfoResultSchema = z.object({
   queueLength: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Queue Length",
+    "x-chart-label": "Queue length",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
     "x-anomaly-sensitivity": 2,
@@ -44,25 +44,25 @@ const queueInfoResultSchema = z.object({
   // queue depth and wait times carry the saturation signal.
   blockedCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Blocked Items",
+    "x-chart-label": "Blocked items",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
   buildableCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Buildable Items",
+    "x-chart-label": "Buildable items",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
   stuckCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Stuck Items",
+    "x-chart-label": "Stuck items",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
   oldestWaitingMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Oldest Wait Time",
+    "x-chart-label": "Oldest wait time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -74,7 +74,7 @@ const queueInfoResultSchema = z.object({
   }),
   avgWaitingMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Wait Time",
+    "x-chart-label": "Avg wait time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -92,7 +92,7 @@ export type QueueInfoResult = z.infer<typeof queueInfoResultSchema>;
 const queueInfoAggregatedFields = {
   avgQueueLength: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Queue Length",
+    "x-chart-label": "Avg queue length",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
     "x-anomaly-sensitivity": 2,
@@ -106,14 +106,14 @@ const queueInfoAggregatedFields = {
   // the stable saturation signal.
   maxQueueLength: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Queue Length",
+    "x-chart-label": "Max queue length",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
     "x-chart-good-direction": "down",
   }),
   avgWaitTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Wait Time",
+    "x-chart-label": "Avg wait time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -145,7 +145,7 @@ export class QueueInfoCollector implements CollectorStrategy<
   QueueInfoAggregatedResult
 > {
   id = "queue-info";
-  displayName = "Queue Info";
+  displayName = "Queue info";
   description = "Monitor Jenkins build queue length and wait times";
 
   supportedPlugins = [pluginMetadata];

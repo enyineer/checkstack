@@ -6,7 +6,7 @@ import { filterByAccessRules } from "./index";
  *
  * The regression this pins: commands were filtered against the caller's GLOBAL
  * access rules only, so a team-scoped user holding a create-capability grant
- * (and no global `*.manage` rule) never saw "Create Incident" / "Create
+ * (and no global `*.manage` rule) never saw "Create incident" / "Create
  * Maintenance" - the palette hid the actions from exactly the people allowed to
  * run them. `manageCapability` + `manageableTypes` is the team-grant arm.
  */

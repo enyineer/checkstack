@@ -171,7 +171,7 @@ describe("CommandCollector", () => {
       const collector = new CommandCollector();
 
       expect(collector.id).toBe("command");
-      expect(collector.displayName).toBe("Shell Command");
+      expect(collector.displayName).toBe("Shell command");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

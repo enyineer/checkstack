@@ -109,7 +109,7 @@ You do not configure this split. It follows automatically from the per-environme
 
 ### Health automations and `environmentId`
 
-The health triggers (`System Health Degraded`, `System Health Restored`, `System Health Changed`) fire for **both** the per-environment changes and the system rollup change:
+The health triggers (`System health degraded`, `System health restored`, `System health changed`) fire for **both** the per-environment changes and the system rollup change:
 
 - An automation that scopes on the system (reading `trigger.payload.systemId`, or partitioning by system) keeps firing off the rollup exactly as before. The rollup payload carries the bare `systemId` and **no** `environmentId`.
 - A per-environment change additionally carries the optional `trigger.payload.environmentId`. Filter on it to react to a specific environment, for example "open an incident only when `production` is unhealthy":

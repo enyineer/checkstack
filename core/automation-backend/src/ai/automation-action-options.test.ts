@@ -7,7 +7,7 @@ const tool = createAutomationResolveOptionsTool();
 
 const CREATE_ISSUE_ACTION = {
   qualifiedId: "integration-jira.create_issue",
-  displayName: "Create Jira Issue",
+  displayName: "Create Jira issue",
   category: "Jira",
   ownerPluginId: "integration-jira",
   consumes: [],

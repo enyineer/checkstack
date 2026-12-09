@@ -165,7 +165,7 @@ export type ShellResultArtifact = z.infer<typeof shellResultDataSchema>;
 
 export const shellResultArtifactType = {
   id: "shell_result",
-  displayName: "Shell Script Result",
+  displayName: "Shell script result",
   description: "Exit code + stdout + stderr from a `sh -c` run",
   schema: shellResultDataSchema,
 } as const;
@@ -185,7 +185,7 @@ export function createShellRunAction(
   const runner = deps.runner ?? defaultShellScriptRunner;
   return {
     id: "run_shell",
-    displayName: "Run Shell Script",
+    displayName: "Run shell script",
     description: "Execute a bash script and capture its output",
     category: "Script",
     icon: "Terminal",
@@ -336,7 +336,7 @@ export type ScriptResultArtifact = z.infer<typeof scriptResultDataSchema>;
 
 export const scriptResultArtifactType = {
   id: "script_result",
-  displayName: "Script Result",
+  displayName: "Script result",
   description:
     "Return value + stdout + stderr from a Bun-subprocess ESM script run",
   schema: scriptResultDataSchema,
@@ -423,7 +423,7 @@ export function createScriptRunAction(
   const runner = deps.runner ?? defaultEsmScriptRunner;
   return {
     id: "run_script",
-    displayName: "Run Script (TypeScript)",
+    displayName: "Run script (TypeScript)",
     description:
       "Execute a TypeScript/JavaScript module in a sandboxed Bun subprocess",
     category: "Script",

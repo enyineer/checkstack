@@ -47,12 +47,12 @@ const certificateResultSchema = healthResultSchema({
   }),
   validFrom: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Valid From",
+    "x-chart-label": "Valid from",
     "x-anomaly-enabled": false,
   }),
   validTo: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Valid To",
+    "x-chart-label": "Valid to",
     "x-anomaly-enabled": false,
   }),
   // Certificate days-remaining decreases by exactly one per day - a
@@ -63,7 +63,7 @@ const certificateResultSchema = healthResultSchema({
   // baseline-driven noise; expiry is enforced by the static threshold instead.
   daysRemaining: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Days Remaining",
+    "x-chart-label": "Days remaining",
     "x-chart-unit": "days",
     "x-chart-priority": 10,
     "x-chart-good-direction": "up",
@@ -94,7 +94,7 @@ const certificateAggregatedFields = {
   // default; expiry is governed by the static minDaysUntilExpiry threshold.
   avgDaysRemaining: aggregatedAverage({
     "x-chart-type": "gauge",
-    "x-chart-label": "Avg Days Remaining",
+    "x-chart-label": "Avg days remaining",
     "x-chart-unit": "days",
     "x-chart-priority": 10,
     "x-chart-good-direction": "up",
@@ -105,7 +105,7 @@ const certificateAggregatedFields = {
   // (a few percent) before alerting so small sampling jitter stays quiet.
   validRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Valid Rate",
+    "x-chart-label": "Valid rate",
     "x-chart-unit": "%",
     "x-chart-priority": 20,
     "x-anomaly-enabled": true,
@@ -135,7 +135,7 @@ export class CertificateCollector implements CollectorStrategy<
   CertificateAggregatedResult
 > {
   id = "certificate";
-  displayName = "TLS Certificate";
+  displayName = "TLS certificate";
   description = "Check TLS certificate validity and expiration";
 
   supportedPlugins = [pluginMetadata];

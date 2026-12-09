@@ -74,12 +74,12 @@ async function expandCatalogGroups(page: Page): Promise<void> {
  * Open the collector config in the health-check IDE. The editor is a tree +
  * panel (no tabs): clicking the collector's tree node swaps the right panel to
  * its Configuration + Assertions form. The node label is the raw collector id
- * until the async collectors query resolves, then becomes "HTTP Request" - so
+ * until the async collectors query resolves, then becomes "HTTP request" - so
  * waiting for that human label guarantees the panel will populate (a click
  * before it resolves leaves an empty pane).
  */
 async function openCollectorConfig(page: Page): Promise<void> {
-  const node = page.getByRole("button", { name: "HTTP Request", exact: true });
+  const node = page.getByRole("button", { name: "HTTP request", exact: true });
   await node.waitFor({ timeout: 10_000 }).catch(() => {});
   await node.click().catch(() => {});
   await page

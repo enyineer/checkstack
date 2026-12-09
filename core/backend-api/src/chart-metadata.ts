@@ -11,7 +11,7 @@
  * const aggregatedSchema = z.object({
  *   avgResponseTime: z.number().meta({
  *     "x-chart-type": "line",
- *     "x-chart-label": "Avg Response Time",
+ *     "x-chart-label": "Avg response time",
  *     "x-chart-unit": "ms"
  *   }),
  *   statusCodeCounts: z.record(z.string(), z.number()).meta({

@@ -49,7 +49,7 @@ const webexMessageDataSchema = z.object({
 
 export const webexMessageArtifactType = {
   id: "message",
-  displayName: "Webex Message",
+  displayName: "Webex message",
   description: "A message posted to a Webex room",
   schema: webexMessageDataSchema,
 } as const;
@@ -110,7 +110,7 @@ export function createWebexActions(): ActionDefinition<unknown, unknown>[] {
     z.infer<typeof webexMessageDataSchema>
   > = {
     id: "post_message",
-    displayName: "Post Webex Message",
+    displayName: "Post Webex message",
     description: "Send a markdown message to a Webex space",
     category: "Webex",
     icon: "MessageSquare",

@@ -194,7 +194,7 @@ For numeric metrics inside a check's result (latency, error rate, queue depth, .
 Anomalies generate their own notifications and show up on the system page's **Anomalies** tab and under **Monitors > Anomalies**, but they do not change a system's health state. They are designed to surface "this is weird, look at it" signals before they become outright failures.
 
 > [!NOTE]
-> Anomaly detection is enabled per check assignment. You will see an Anomaly Detection card on the health-check configuration page if the strategy exposes metrics that support it.
+> Anomaly detection is enabled per check assignment. You will see an Anomaly detection card on the health-check configuration page if the strategy exposes metrics that support it.
 
 ## Assertion analytics
 

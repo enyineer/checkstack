@@ -151,8 +151,8 @@ test.describe("auth profile, password & strategies", () => {
       page.getByRole("tab", { name: "Sign-in strategies" }),
     ).toHaveAttribute("aria-selected", "true");
 
-    // The built-in credential strategy ("Email & Password") must be listed.
-    await expect(page.getByText("Email & Password")).toBeVisible();
+    // The built-in credential strategy ("Email & password") must be listed.
+    await expect(page.getByText("Email & password")).toBeVisible();
 
     // The reload control confirms we landed on the strategies section.
     await expect(

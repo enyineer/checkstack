@@ -104,7 +104,7 @@ const postgresResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -127,7 +127,7 @@ type PostgresResult = z.infer<typeof postgresResultSchema>;
 const postgresAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -141,7 +141,7 @@ const postgresAggregatedFields = {
   }),
   maxConnectionTime: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Connection Time",
+    "x-chart-label": "Max connection time",
     "x-chart-unit": "ms",
     // The per-bucket maximum is inherently spiky: one slow handshake (GC pause,
     // transient network blip) moves it sharply, so baselining it produces noisy
@@ -152,7 +152,7 @@ const postgresAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -250,7 +250,7 @@ export class PostgresHealthCheckStrategy implements HealthCheckStrategy<
   typeof postgresAggregatedFields
 > {
   id = "postgres";
-  displayName = "PostgreSQL Health Check";
+  displayName = "PostgreSQL health check";
   description = "PostgreSQL database connectivity and query health check";
   category = StrategyCategory.DATABASE;
 

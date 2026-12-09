@@ -57,7 +57,7 @@ const buildHistoryResultSchema = z.object({
   // success rate carries the real signal.
   totalBuilds: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Total Builds",
+    "x-chart-label": "Total builds",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
@@ -92,7 +92,7 @@ const buildHistoryResultSchema = z.object({
   // floor so small jitter near a noisy baseline does not alert.
   successRate: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -103,7 +103,7 @@ const buildHistoryResultSchema = z.object({
   }),
   avgDurationMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Duration",
+    "x-chart-label": "Avg duration",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -117,7 +117,7 @@ const buildHistoryResultSchema = z.object({
   // stable baseline. Average duration carries the latency signal.
   minDurationMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Min Duration",
+    "x-chart-label": "Min duration",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": false,
     "x-chart-priority": 30,
@@ -125,7 +125,7 @@ const buildHistoryResultSchema = z.object({
   }),
   maxDurationMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Max Duration",
+    "x-chart-label": "Max duration",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": false,
     "x-chart-priority": 40,
@@ -149,7 +149,7 @@ export type BuildHistoryResult = z.infer<typeof buildHistoryResultSchema>;
 const buildHistoryAggregatedFields = {
   avgSuccessRate: aggregatedAverage({
     "x-chart-type": "gauge",
-    "x-chart-label": "Avg Success Rate",
+    "x-chart-label": "Avg success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -160,7 +160,7 @@ const buildHistoryAggregatedFields = {
   }),
   avgBuildDuration: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Build Duration",
+    "x-chart-label": "Avg build duration",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -192,7 +192,7 @@ export class BuildHistoryCollector implements CollectorStrategy<
   BuildHistoryAggregatedResult
 > {
   id = "build-history";
-  displayName = "Build History";
+  displayName = "Build history";
   description = "Analyze recent build trends for a Jenkins job";
 
   supportedPlugins = [pluginMetadata];

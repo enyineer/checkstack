@@ -13,8 +13,8 @@ The Jira integration can do more than file tickets: it can also watch a Jira pro
 ## Quick start: the "Mirror Jira issues as incidents" template
 
 1. Open **Automations**, click **New automation**, and pick **Mirror Jira issues as incidents** from the template gallery.
-2. Open the single **Jira Issue Lifecycle** trigger and choose your Jira connection and project. Adjust the label (`checkstack` by default) and, optionally, pick components. You set the filter once; the whole lifecycle uses it.
-3. On **Create Incident**, pick the affected systems and the severity.
+2. Open the single **Jira issue lifecycle** trigger and choose your Jira connection and project. Adjust the label (`checkstack` by default) and, optionally, pick components. You set the filter once; the whole lifecycle uses it.
+3. On **Create incident**, pick the affected systems and the severity.
 4. Choose the service account and save.
 
 From then on, each matching Jira issue gets exactly one incident:
@@ -30,7 +30,7 @@ From then on, each matching Jira issue gets exactly one incident:
 
 Here is one ticket's life with the template running (project `OPS`, label `checkstack`, **Exclude Done** on):
 
-1. Someone creates **OPS-42** "Checkout returns 502" with the label `checkstack`. Within a minute, Checkstack sees the new issue. The **Jira Issue Lifecycle** trigger fires with `trigger.payload.lifecycle` = `opened`. The run takes the `opened` branch, and the step `open_incident` creates the incident "OPS-42: Checkout returns 502".
+1. Someone creates **OPS-42** "Checkout returns 502" with the label `checkstack`. Within a minute, Checkstack sees the new issue. The **Jira issue lifecycle** trigger fires with `trigger.payload.lifecycle` = `opened`. The run takes the `opened` branch, and the step `open_incident` creates the incident "OPS-42: Checkout returns 502".
 2. Someone moves OPS-42 to **In progress** and edits the summary. The next poll sees the change. The trigger fires with `lifecycle` = `updated`, and `trigger.payload.changes.fields` lists `status, summary`. The run takes the `updated` branch. `artifacts.open_incident.incident.incidentId` is the incident from step 1, so the update lands on it.
 3. Someone adds a comment. Comments are not a tracked field, so nothing happens.
 4. Someone closes OPS-42. With **Exclude Done**, a closed issue no longer matches, so the trigger fires with `lifecycle` = `closed`. The run resolves the incident from step 1.
@@ -71,7 +71,7 @@ All triggers live in the **Jira** category of the trigger picker and share the s
 | `integration-jira.issue_deleted` | A matching issue was deleted. |
 
 > [!TIP]
-> **Started Matching**, **Updated** and **Stopped Matching** never fire for the same change. The edit that adds the label opens the incident; it does not also post an "updated" message. **Jira Issue Lifecycle** combines the three into one trigger, which is the easiest way to model an issue's lifecycle.
+> **Started Matching**, **Updated** and **Stopped Matching** never fire for the same change. The edit that adds the label opens the incident; it does not also post an "updated" message. **Jira issue lifecycle** combines the three into one trigger, which is the easiest way to model an issue's lifecycle.
 
 ## Reference the incident an earlier run created
 
@@ -83,7 +83,7 @@ incidentId: "{{ artifacts.open_incident.incident.incidentId }}"
 
 Read it as "the `incident` that step `open_incident` produced". You don't search for the incident or store its id anywhere, and issues never see each other's incidents. The editor helps at every point:
 
-- A producing step's card shows where its output lives, for example **Create Incident · create → artifacts.open_incident**.
+- A producing step's card shows where its output lives, for example **Create incident · create → artifacts.open_incident**.
 - Type a field name such as `incidentId` in any field or condition and the autocomplete offers `artifacts.open_incident.incident.incidentId`. Below the list it says where the value comes from: *From step "Create incident" in an earlier run for the same issue (empty until that step has run for it).*
 - The **fx** variable picker shows the same note on every artifact field.
 
@@ -154,7 +154,7 @@ Use these fields in templates (`{{ trigger.payload.issueKey }}`) and conditions 
 | Field | Description |
 |-------|-------------|
 | `event` | `created`, `updated` or `deleted`. |
-| `lifecycle` | Only on **Jira Issue Lifecycle**: `opened`, `updated` or `closed` for this automation's filter. |
+| `lifecycle` | Only on **Jira issue lifecycle**: `opened`, `updated` or `closed` for this automation's filter. |
 | `issueKey`, `issueUrl`, `projectKey`, `summary`, `status` | The issue at a glance. |
 | `issue` | The full current state: `labels`, `components`, `status`, `statusCategory`, `issueType`, `priority`, `assignee`, `createdAt`, `updatedAt`. For a deleted issue, its last known state. |
 | `previous` | The same shape as of the previous poll, or `null` for a new issue. |

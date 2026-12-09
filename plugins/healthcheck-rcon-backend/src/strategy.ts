@@ -81,7 +81,7 @@ const rconResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -104,7 +104,7 @@ type RconResult = z.infer<typeof rconResultSchema>;
 const rconAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -117,7 +117,7 @@ const rconAggregatedFields = {
   }),
   maxConnectionTime: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Connection Time",
+    "x-chart-label": "Max connection time",
     "x-chart-unit": "ms",
     // The per-bucket maximum is dominated by single slow outliers and is far
     // noisier than the average twin, which we keep enabled. Disable to avoid
@@ -128,7 +128,7 @@ const rconAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     // Availability percent: a sustained drop is a real problem.
     "x-anomaly-enabled": true,
@@ -204,7 +204,7 @@ export class RconHealthCheckStrategy implements HealthCheckStrategy<
   typeof rconAggregatedFields
 > {
   id = "rcon";
-  displayName = "RCON Health Check";
+  displayName = "RCON health check";
   description =
     "Game server connectivity via RCON protocol (Minecraft, CS:GO, etc.)";
   category = StrategyCategory.GAMING;

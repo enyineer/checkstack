@@ -271,7 +271,7 @@ describe("Webex Notification Strategy", () => {
     });
 
     it("builds markdown with action link", () => {
-      const title = "Incident Created";
+      const title = "Incident created";
       const body = "A new incident has been reported.";
       const action = {
         label: "View Incident",
@@ -284,7 +284,7 @@ describe("Webex Notification Strategy", () => {
       markdown += `\n\n${body}`;
       markdown += `\n\n[${action.label}](${action.url})`;
 
-      expect(markdown).toContain("🚨 **Incident Created**");
+      expect(markdown).toContain("🚨 **Incident created**");
       expect(markdown).toContain("A new incident has been reported.");
       expect(markdown).toContain(
         "[View Incident](https://example.com/incident/123)",

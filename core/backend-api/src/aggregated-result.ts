@@ -127,7 +127,7 @@ export type InferAggregatedResult<T extends AggregatedResultShape> = {
  * const fields = {
  *   avgResponseTimeMs: aggregatedAverage({
  *     "x-chart-type": "line",
- *     "x-chart-label": "Avg Response Time",
+ *     "x-chart-label": "Avg response time",
  *     "x-chart-unit": "ms",
  *   }),
  * };
@@ -167,7 +167,7 @@ export function aggregatedAverage(meta: ChartMeta): AggregatedAverageField {
  * const fields = {
  *   successRate: aggregatedRate({
  *     "x-chart-type": "gauge",
- *     "x-chart-label": "Success Rate",
+ *     "x-chart-label": "Success rate",
  *     "x-chart-unit": "%",
  *   }),
  * };

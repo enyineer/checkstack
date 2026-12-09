@@ -32,7 +32,7 @@ export interface ActionCardMenuItem {
 export interface ActionCardProps {
   /** Stable identifier used for drag-reorder + React key. */
   id: string;
-  /** Bold header label, e.g. "Notify User". */
+  /** Bold header label, e.g. "Notify user". */
   title: string;
   /** Operator-supplied description (the action's `id`/`description` field). */
   description?: string;

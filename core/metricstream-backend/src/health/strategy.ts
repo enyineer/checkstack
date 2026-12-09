@@ -87,7 +87,7 @@ type MetricStreamResult = z.infer<typeof metricStreamResultSchema>;
 const metricStreamAggregatedFields = {
   errorCount: aggregatedCounter({
     "x-chart-type": "counter",
-    "x-chart-label": "Config Errors",
+    "x-chart-label": "Config errors",
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": false,
   }),

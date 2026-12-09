@@ -281,7 +281,7 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
   const created: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.created,
-    displayName: "Jira Issue Created",
+    displayName: "Jira issue created",
     description:
       "Fires when a new issue is created in the Jira project and matches the optional component / label filter.",
     icon: "FilePlus",
@@ -292,7 +292,7 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
   const updated: TriggerDefinition<IssueChangedPayload, UpdatedConfig> = {
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.updated,
-    displayName: "Jira Issue Updated",
+    displayName: "Jira issue updated",
     description:
       "Fires when a tracked field (labels, components, status, summary, priority, assignee, type) changes on an issue that matched the filter before and still does. A change that makes it start or stop matching fires 'Started / Stopped Matching' instead.",
     icon: "FilePen",
@@ -303,7 +303,7 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
   const matched: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.matched,
-    displayName: "Jira Issue Started Matching",
+    displayName: "Jira issue started matching",
     description:
       "Fires when an issue starts matching the filter: it was created matching, or a label / component was added (or it was reopened, with 'exclude Done'). Pair with 'Stopped Matching' to build a lifecycle.",
     icon: "LogIn",
@@ -314,7 +314,7 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
   const unmatched: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.unmatched,
-    displayName: "Jira Issue Stopped Matching",
+    displayName: "Jira issue stopped matching",
     description:
       "Fires when an issue that matched the filter no longer does: a label / component was removed, it was closed (with 'exclude Done'), moved to another project, or deleted.",
     icon: "LogOut",
@@ -325,7 +325,7 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
   const statusChanged: TriggerDefinition<IssueChangedPayload, StatusChangedConfig> = {
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.statusChanged,
-    displayName: "Jira Issue Status Changed",
+    displayName: "Jira issue status changed",
     description:
       "Fires when a matching issue transitions to another status, optionally only into a given status or status category (e.g. Done).",
     icon: "ArrowRightLeft",
@@ -336,7 +336,7 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
   const deleted: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.deleted,
-    displayName: "Jira Issue Deleted",
+    displayName: "Jira issue deleted",
     description:
       "Fires when an issue that matched the filter was deleted (or the connection's account can no longer see it). Detected within about 10 minutes.",
     icon: "Trash2",
@@ -347,7 +347,7 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
   const lifecycle: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.lifecycle,
-    displayName: "Jira Issue Lifecycle",
+    displayName: "Jira issue lifecycle",
     description:
       "One trigger for an issue's whole lifecycle in this filter: fires when it starts matching (opened), changes while matching (updated) and stops matching (closed - incl. closed in Jira with 'exclude Done', moved or deleted). Branch on trigger.payload.lifecycle.",
     icon: "RefreshCw",

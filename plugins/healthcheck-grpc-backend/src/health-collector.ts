@@ -68,7 +68,7 @@ const grpcHealthResultSchema = healthResultSchema({
   }),
   responseTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Response Time",
+    "x-chart-label": "Response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -86,7 +86,7 @@ export type HealthResult = z.infer<typeof grpcHealthResultSchema>;
 const healthAggregatedFields = {
   avgResponseTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Response Time",
+    "x-chart-label": "Avg response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -98,7 +98,7 @@ const healthAggregatedFields = {
   }),
   servingRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Serving Rate",
+    "x-chart-label": "Serving rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",

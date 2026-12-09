@@ -58,7 +58,7 @@ export const ProviderActionBody: React.FC<{
   completionProvider: TemplateCompletionProvider;
   /**
    * Monaco `declare const context: …` lib for inline-script action
-   * editors (`Run Script (TypeScript)`), so `context.trigger.payload`
+   * editors (`Run script (TypeScript)`), so `context.trigger.payload`
    * is typed as the automation's trigger union instead of an untyped
    * default.
    */

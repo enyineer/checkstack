@@ -94,7 +94,7 @@ const sshResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -117,7 +117,7 @@ type SshResult = z.infer<typeof sshResultSchema>;
 const sshAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -131,7 +131,7 @@ const sshAggregatedFields = {
   }),
   maxConnectionTime: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Connection Time",
+    "x-chart-label": "Max connection time",
     "x-chart-unit": "ms",
     // A per-bucket max is the most outlier-sensitive aggregate: a single slow
     // run drives it, so baselining it produces noisy alerts. The average twin
@@ -143,7 +143,7 @@ const sshAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -187,7 +187,7 @@ export class SshHealthCheckStrategy implements HealthCheckStrategy<
   typeof sshAggregatedFields
 > {
   id = "ssh";
-  displayName = "SSH Health Check";
+  displayName = "SSH health check";
   description = "SSH server connectivity and command execution health check";
   category = StrategyCategory.INFRASTRUCTURE;
 

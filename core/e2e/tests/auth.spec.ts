@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
  * `profile.spec.ts` / `permissions.spec.ts` do NOT touch.
  *
  * `profile.spec.ts` already covers: the profile page, the change-password
- * flow + validation, the "Auth Strategies" tab listing "Email & Password" +
+ * flow + validation, the "Auth Strategies" tab listing "Email & password" +
  * the "Reload authentication" control, and logout. `permissions.spec.ts`
  * covers the Access-Denied gate for a non-admin. This file therefore exercises
  * the remaining high-value admin flows on Settings > Teams and access and

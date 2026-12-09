@@ -317,7 +317,7 @@ const sshResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
   }),
   error: healthResultString({
@@ -348,12 +348,12 @@ For bucket-level summaries during retention processing:
 const sshAggregatedSchema = healthResultSchema({
   avgConnectionTime: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
   }),
   successRate: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
   }),
   errorCount: healthResultNumber({
@@ -417,7 +417,7 @@ const sshResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
   }),
   error: healthResultString({
@@ -432,12 +432,12 @@ type SshResult = z.infer<typeof sshResultSchema>;
 const sshAggregatedDisplaySchema = healthResultSchema({
   avgConnectionTime: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
   }),
   successRate: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
   }),
   errorCount: healthResultNumber({
@@ -461,7 +461,7 @@ export class SshHealthCheckStrategy
   implements HealthCheckStrategy<SshConfig, SshTransportClient, SshResult, SshAggregatedResult>
 {
   id = "ssh";
-  displayName = "SSH Health Check";
+  displayName = "SSH health check";
   description = "SSH server connectivity";
 
   config = new Versioned({ version: 1, schema: sshConfigSchema });
