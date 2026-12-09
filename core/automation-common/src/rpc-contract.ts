@@ -74,9 +74,20 @@ export const automationContract = {
         status: AutomationStatusSchema.optional(),
         group: AutomationGroupSchema.optional(),
         /** Case-insensitive substring match on the automation name or description. */
-        query: z.string().trim().min(1).max(200).optional(),
+        query: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe("Match text in the name or description."),
         /** Only automations that have run for this system (a system UUID). */
-        systemId: z.string().min(1).optional(),
+        systemId: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe("Only automations that ran for this system."),
       }),
     )
     .output(PaginatedResult(AutomationListItemSchema)),
@@ -113,7 +124,11 @@ export const automationContract = {
     // Single-resource pre-check: grants are keyed per-automation id.
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the automation."),
+      }),
+    )
     .output(AutomationSchema),
 
   /**
@@ -191,7 +206,11 @@ export const automationContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the automation to delete."),
+      }),
+    )
     .output(z.object({ success: z.boolean() })),
 
   toggleAutomation: proc({
@@ -206,7 +225,12 @@ export const automationContract = {
     // Single-resource pre-check: grants are keyed per-automation id.
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string(), enabled: z.boolean() }))
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the automation."),
+        enabled: z.boolean().describe("true enables the automation, false disables it."),
+      }),
+    )
     .output(AutomationSchema),
 
   // ─── Definition validation ─────────────────────────────────────────────
@@ -309,7 +333,16 @@ export const automationContract = {
       },
     },
   })
-    .input(z.object({ id: z.string(), automationId: z.string() }))
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the run."),
+        automationId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Id of the automation that owns the run."),
+      }),
+    )
     .output(
       z.object({
         run: AutomationRunSchema,
@@ -339,7 +372,16 @@ export const automationContract = {
       },
     },
   })
-    .input(z.object({ id: z.string(), automationId: z.string() }))
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the run."),
+        automationId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Id of the automation that owns the run."),
+      }),
+    )
     .output(z.object({ success: z.boolean() })),
 
   // ─── Registry introspection ────────────────────────────────────────────
@@ -423,7 +465,11 @@ export const automationContract = {
     // input.id is a migration-failure record id, not an automation id.
     instanceAccess: { global: true },
   })
-    .input(z.object({ id: z.string() }))
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the migration failure."),
+      }),
+    )
     .output(z.object({ success: z.boolean() })),
 
   // ─── Inline script testing ─────────────────────────────────────────────
@@ -504,9 +550,18 @@ export const automationContract = {
   })
     .input(
       z.object({
-        template: z.string(),
-        context: z.record(z.string(), z.unknown()).default({}),
-        mode: z.enum(["template", "condition"]).default("template"),
+        template: z
+          .string()
+          .max(100_000)
+          .describe("Template string or condition expression to evaluate."),
+        context: z
+          .record(z.string(), z.unknown())
+          .default({})
+          .describe("Sample context the template is rendered against."),
+        mode: z
+          .enum(["template", "condition"])
+          .default("template")
+          .describe("template renders text; condition evaluates a boolean."),
       }),
     )
     .output(

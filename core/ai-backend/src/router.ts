@@ -4,7 +4,10 @@ import {
   correlationMiddleware,
   type RpcContext,
 } from "@checkstack/backend-api";
-import { aiContract } from "@checkstack/ai-common";
+import {
+  aiContract,
+  DEFAULT_CONVERSATION_LIST_LIMIT,
+} from "@checkstack/ai-common";
 import type { AiToolResolver } from "./resolver";
 import { serializeTools } from "./serializer";
 import {
@@ -246,13 +249,14 @@ export function createAiRouter({
       },
     ),
 
-    listConversations: os.listConversations.handler(async ({ context }) => {
+    listConversations: os.listConversations.handler(async ({ context, input }) => {
       const principal = context.user;
       if (!principal || principal.type !== "user") {
         throw new ORPCError("UNAUTHORIZED", { message: "Not authenticated" });
       }
       const rows = await conversations.listConversations({
         userId: principal.id,
+        limit: input?.limit ?? DEFAULT_CONVERSATION_LIST_LIMIT,
       });
       return { conversations: rows.map((r) => toConversationDto(r)) };
     }),

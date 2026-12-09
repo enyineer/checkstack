@@ -7,8 +7,6 @@ import {
 } from "@checkstack/api-docs-common";
 import { FileCode2 } from "lucide-react";
 
-/** @deprecated Import `apiDocsRoutes` from `@checkstack/api-docs-common`. */
-export { apiDocsRoutes } from "@checkstack/api-docs-common";
 
 const loadApiDocsPage = () =>
   import("./ApiDocsPage").then((m) => ({ default: m.ApiDocsPage }));

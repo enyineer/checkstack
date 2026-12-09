@@ -53,7 +53,11 @@ export type PackageSpec = z.infer<typeof PackageSpecSchema>;
 
 /** Input for `searchPackages`: a partial package-name query. */
 export const SearchPackagesInputSchema = z.object({
-  text: z.string().min(1).max(214),
+  text: z
+    .string()
+    .min(1)
+    .max(214)
+    .describe("Partial package name to search the registry for."),
 });
 export type SearchPackagesInput = z.infer<typeof SearchPackagesInputSchema>;
 
@@ -77,7 +81,7 @@ export type SearchPackagesOutput = z.infer<typeof SearchPackagesOutputSchema>;
 
 /** Input for `getPackageVersions`: an exact (optionally scoped) package name. */
 export const GetPackageVersionsInputSchema = z.object({
-  name: PackageNameSchema,
+  name: PackageNameSchema.describe("Exact (optionally scoped) package name."),
 });
 export type GetPackageVersionsInput = z.infer<
   typeof GetPackageVersionsInputSchema
@@ -124,14 +128,29 @@ export type RegistryConfig = z.infer<typeof RegistryConfigSchema>;
 
 /** Input for `setRegistryConfig`. The token is write-only. */
 export const SetRegistryConfigInputSchema = z.object({
-  registryUrl: z.string().url(),
-  scopedRegistries: z.array(ScopedRegistrySchema).default([]),
-  ignoreScripts: z.boolean().default(true),
+  registryUrl: z
+    .string()
+    .url()
+    .max(2000)
+    .describe("URL of the npm registry packages are installed from."),
+  scopedRegistries: z
+    .array(ScopedRegistrySchema)
+    .max(50)
+    .default([])
+    .describe("Per-scope registry overrides, for example @acme."),
+  ignoreScripts: z
+    .boolean()
+    .default(true)
+    .describe("Skip package install scripts. Keep true unless a package needs them."),
   /**
    * New auth token. Omit to leave the existing secret untouched; pass an
    * empty string to clear it. Never echoed back.
    */
-  authToken: z.string().optional(),
+  authToken: z
+    .string()
+    .max(4096)
+    .optional()
+    .describe("Registry auth token, write-only. Empty string clears it."),
 });
 export type SetRegistryConfigInput = z.infer<
   typeof SetRegistryConfigInputSchema
@@ -270,12 +289,14 @@ export const SizeCapConfigSchema = z.object({
     .number()
     .int()
     .positive()
-    .default(150 * 1024 * 1024),
+    .default(150 * 1024 * 1024)
+    .describe("Installed size in bytes above which a warning is shown."),
   blockBytes: z
     .number()
     .int()
     .positive()
-    .default(300 * 1024 * 1024),
+    .default(300 * 1024 * 1024)
+    .describe("Installed size in bytes above which an install is refused."),
 });
 export type SizeCapConfig = z.infer<typeof SizeCapConfigSchema>;
 

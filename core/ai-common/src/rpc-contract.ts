@@ -98,6 +98,9 @@ export const AiMessageSchema = z.object({
 });
 export type AiMessage = z.infer<typeof AiMessageSchema>;
 
+/** Default (and fallback) number of conversations `listConversations` returns. */
+export const DEFAULT_CONVERSATION_LIST_LIMIT = 100;
+
 export const aiContract = {
   listTools: proc({
     ai: {
@@ -125,8 +128,8 @@ export const aiContract = {
   })
     .input(
       z.object({
-        toolName: z.string(),
-        input: z.unknown(),
+        toolName: z.string().min(1).max(200).describe("Name of the tool to propose."),
+        input: z.unknown().describe("Input the tool should be called with."),
       }),
     )
     .output(AiProposalSchema),
@@ -144,7 +147,15 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.chatUse],
   })
-    .input(z.object({ token: z.string() }))
+    .input(
+      z.object({
+        token: z
+          .string()
+          .min(1)
+          .max(500)
+          .describe("Proposal token returned by proposeTool."),
+      }),
+    )
     .output(z.object({ toolCallId: z.string(), result: z.unknown() })),
 
   // ─── Phase 4: chat conversation management ──────────────────────────────
@@ -175,7 +186,21 @@ export const aiContract = {
     operationType: "query",
     userType: "authenticated",
     access: [aiAccess.chatUse],
-  }).output(z.object({ conversations: z.array(AiConversationSchema) })),
+  })
+    .input(
+      z
+        .object({
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(200)
+            .default(DEFAULT_CONVERSATION_LIST_LIMIT)
+            .describe("Maximum number of conversations, most recently updated first."),
+        })
+        .optional(),
+    )
+    .output(z.object({ conversations: z.array(AiConversationSchema) })),
 
   createConversation: proc({
     ai: {
@@ -189,8 +214,8 @@ export const aiContract = {
     .input(
       z.object({
         title: z.string().max(200).optional(),
-        integrationId: z.string().optional(),
-        model: z.string().optional(),
+        integrationId: z.string().min(1).max(200).optional(),
+        model: z.string().min(1).max(200).optional(),
         permissionMode: AiPermissionModeSchema.optional(),
       }),
     )
@@ -205,7 +230,7 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.chatUse],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().min(1).max(200) }))
     .output(
       z.object({
         conversation: AiConversationSchema,
@@ -224,9 +249,9 @@ export const aiContract = {
   })
     .input(
       z.object({
-        id: z.string(),
+        id: z.string().min(1).max(200),
         title: z.string().max(200).optional(),
-        model: z.string().optional(),
+        model: z.string().min(1).max(200).optional(),
         permissionMode: AiPermissionModeSchema.optional(),
       }),
     )
@@ -247,7 +272,7 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.chatUse],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().min(1).max(200) }))
     .output(z.object({ archived: z.boolean() })),
 
   deleteConversation: proc({
@@ -259,7 +284,7 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.chatUse],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().min(1).max(200) }))
     .output(z.object({ deleted: z.boolean() })),
 
   /**
@@ -278,7 +303,18 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.memoryRead],
   })
-    .input(z.object({ systemId: z.string().optional() }).optional())
+    .input(
+      z
+        .object({
+          systemId: z
+            .string()
+            .min(1)
+            .max(200)
+            .optional()
+            .describe("Only memories about this system."),
+        })
+        .optional(),
+    )
     .output(z.object({ memories: z.array(AiMemorySchema) })),
 
   /**
@@ -291,7 +327,7 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.memoryManage],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().min(1).max(200) }))
     .output(z.object({ deleted: z.boolean() })),
 
   /**
@@ -309,7 +345,14 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.memoryManage],
   })
-    .input(z.object({ id: z.string(), alwaysInject: z.boolean() }))
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the memory."),
+        alwaysInject: z
+          .boolean()
+          .describe("true injects the memory into every prompt."),
+      }),
+    )
     .output(z.object({ updated: z.boolean() })),
 
   // ─── Skills (reusable prompt templates) ─────────────────────────────────
@@ -371,7 +414,7 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.skillManage],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().min(1).max(200) }))
     .output(z.object({ deleted: z.boolean() })),
 };
 

@@ -18,10 +18,20 @@ import {
 // confirmation modal pattern used in the install/uninstall UI.
 const installConfirmTokenSchema = z
   .string()
-  .min(1, "Typed confirmation is required");
+  .min(1, "Typed confirmation is required")
+  .max(200)
+  .describe("The typed confirmation phrase the user entered.");
 const uninstallConfirmTokenSchema = z
   .string()
-  .min(1, "Typed confirmation is required");
+  .min(1, "Typed confirmation is required")
+  .max(200)
+  .describe("The typed confirmation phrase the user entered.");
+
+const pluginNameSchema = z
+  .string()
+  .min(1)
+  .max(214)
+  .describe("Package name of the plugin, as listed by pluginmanager.list.");
 
 export const pluginManagerContract = {
   /**
@@ -101,7 +111,7 @@ export const pluginManagerContract = {
     userType: "user",
     access: [pluginManagerAccess.manage],
   })
-    .input(z.object({ pluginName: z.string().min(1) }))
+    .input(z.object({ pluginName: pluginNameSchema }))
     .output(uninstallPreviewSchema),
 
   /**
@@ -120,10 +130,16 @@ export const pluginManagerContract = {
   })
     .input(
       z.object({
-        pluginName: z.string().min(1),
-        deleteSchema: z.boolean(),
-        deleteConfigs: z.boolean(),
-        cascade: z.boolean(),
+        pluginName: pluginNameSchema,
+        deleteSchema: z
+          .boolean()
+          .describe("Also drop the plugin's database schema. Cannot be undone."),
+        deleteConfigs: z
+          .boolean()
+          .describe("Also delete the plugin's stored configuration."),
+        cascade: z
+          .boolean()
+          .describe("Also uninstall plugins that depend on this one."),
         confirm: uninstallConfirmTokenSchema,
       }),
     )
@@ -139,7 +155,7 @@ export const pluginManagerContract = {
    * failures (originator died mid-install, instance failed in-process load,
    * etc.) for manual remediation.
    */
-  events: proc({
+  listEvents: proc({
     ai: {
       effect: "read",
       description:
@@ -151,8 +167,14 @@ export const pluginManagerContract = {
   })
     .input(
       z.object({
-        pluginName: z.string().optional(),
-        limit: z.number().int().positive().max(500).default(100),
+        pluginName: pluginNameSchema.optional(),
+        limit: z
+          .number()
+          .int()
+          .positive()
+          .max(500)
+          .default(100)
+          .describe("Maximum number of events to return, newest first."),
       }),
     )
     .output(z.object({ events: z.array(installEventSchema) })),

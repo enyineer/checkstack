@@ -125,7 +125,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
 
   const handleDeleteRole = () => {
     if (!roleToDelete) return;
-    deleteRoleMutation.mutate(roleToDelete);
+    deleteRoleMutation.mutate({ id: roleToDelete });
   };
 
   const columns: DataTableColumn<Role>[] = [

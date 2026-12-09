@@ -70,19 +70,33 @@ export type BackendConfigDto = z.infer<typeof backendConfigDtoSchema>;
  * update to keep the existing one.
  */
 export const setBackendConfigInputSchema = z.object({
-  activeBackend: z.string().min(1),
+  activeBackend: z
+    .string()
+    .min(1)
+    .max(100)
+    .describe("Id of the secrets backend to activate, for example `local` or `vault`."),
   vault: z
     .object({
-      address: z.string().url(),
-      mount: z.string().min(1).default("secret"),
+      address: z.string().url().max(2000).describe("Vault server URL."),
+      mount: z
+        .string()
+        .min(1)
+        .max(200)
+        .default("secret")
+        .describe("KV v2 mount path."),
       authMethod: vaultAuthMethodSchema,
-      role: z.string().optional(),
-      authMount: z.string().optional(),
-      namespace: z.string().optional(),
+      role: z.string().max(200).optional().describe("Vault role for role-based auth."),
+      authMount: z.string().max(200).optional().describe("Auth method mount path."),
+      namespace: z.string().max(200).optional().describe("Vault Enterprise namespace."),
       /** Write-only auth credential (token / secret_id / OIDC JWT). */
-      credential: z.string().optional(),
+      credential: z
+        .string()
+        .max(20_000)
+        .optional()
+        .describe("Write-only auth credential. Omit to keep the stored one."),
     })
-    .optional(),
+    .optional()
+    .describe("Vault connection settings, required when activeBackend is `vault`."),
 });
 export type SetBackendConfigInput = z.infer<typeof setBackendConfigInputSchema>;
 

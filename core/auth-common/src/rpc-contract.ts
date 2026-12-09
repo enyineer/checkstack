@@ -72,7 +72,6 @@ const EnabledStrategyDtoSchema = z.object({
   id: z.string(),
   displayName: z.string(),
   description: z.string().optional(),
-  type: z.enum(["credential", "social", "ldap", "saml"]), // Kept for backward compatibility, but we should use clientFlow
   icon: lucideIconSchema.optional(),
   requiresManualRegistration: z.boolean(),
   clientFlow: z
@@ -143,9 +142,9 @@ const CreateSessionInputSchema = z.object({
 });
 
 const CreateCredentialUserInputSchema = z.object({
-  email: z.string().email(),
-  name: z.string().min(1),
-  password: z.string(),
+  email: z.string().email().max(320).describe("Email address, used to sign in."),
+  name: z.string().min(1).max(200).describe("Display name."),
+  password: z.string().min(1).max(1024).describe("Initial password."),
 });
 
 const CreateCredentialUserOutputSchema = z.object({
@@ -183,9 +182,9 @@ export const authContract = {
   })
     .input(
       z.object({
-        name: z.string().min(1),
-        email: z.string().email(),
-        password: z.string(),
+        name: z.string().min(1).max(200).describe("Display name of the first admin."),
+        email: z.string().email().max(320).describe("Email address of the first admin."),
+        password: z.string().min(1).max(1024).describe("Password of the first admin."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -211,7 +210,7 @@ export const authContract = {
   // "anonymous" role's grants), not an empty set. The frontend gates nav/links
   // on these, so an anonymous visitor must see exactly what the anonymous role
   // is allowed - which an admin can change.
-  accessRules: proc({
+  getMyAccessRules: proc({
     ai: {
       effect: "read",
       description:
@@ -261,8 +260,8 @@ export const authContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        name: z.string().min(1).optional(),
-        email: z.string().email().optional(),
+        name: z.string().min(1).max(200).optional().describe("New display name."),
+        email: z.string().email().max(320).optional().describe("New email address."),
       }),
     )
     .output(z.void()),
@@ -415,9 +414,19 @@ export const authContract = {
       z
         .object({
           /** Case-insensitive substring match on name or email. */
-          query: z.string().optional(),
+          query: z
+            .string()
+            .max(200)
+            .optional()
+            .describe("Case-insensitive match on name or email."),
           /** Maximum users to return (default: all). */
-          limit: z.number().int().min(1).max(500).optional(),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(500)
+            .optional()
+            .describe("Maximum users to return. Omit for all users."),
         })
         .optional(),
     )
@@ -443,7 +452,14 @@ export const authContract = {
         "reachable only by team administrators).",
     },
   })
-    .input(z.object({ query: z.string() }))
+    .input(
+      z.object({
+        query: z
+          .string()
+          .max(200)
+          .describe("Name or email fragment to search for."),
+      }),
+    )
     .output(
       z.array(
         z.object({
@@ -475,8 +491,15 @@ export const authContract = {
   })
     .input(
       z.object({
-        resourceType: z.string(),
-        resourceIds: z.array(z.string()),
+        resourceType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        resourceIds: z
+          .array(z.string().min(1).max(200))
+          .max(500)
+          .describe("Ids of the resources."),
       }),
     )
     .output(z.object({ names: z.record(z.string(), z.string()) })),
@@ -497,8 +520,14 @@ export const authContract = {
     .input(
       z.object({
         resourceType: z.string(),
-        query: z.string(),
-        limit: z.number().int().min(1).max(50).optional(),
+        query: z.string().max(200).describe("Name fragment to search for."),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe("Maximum results to return."),
       }),
     )
     .output(
@@ -518,7 +547,11 @@ export const authContract = {
     access: [authAccess.users.manage],
   })
     .route({ method: "DELETE" })
-    .input(z.string())
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the user to delete, from auth.getUsers."),
+      }),
+    )
     .output(z.void()),
 
   createCredentialUser: proc({
@@ -544,7 +577,19 @@ export const authContract = {
     access: [authAccess.users.manage],
   })
     .route({ method: "PATCH" })
-    .input(z.object({ userId: z.string(), roles: z.array(z.string()) }))
+    .input(
+      z.object({
+        userId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Id of the user, from auth.getUsers."),
+        roles: z
+          .array(z.string().min(1).max(200))
+          .max(200)
+          .describe("Every role id the user should have afterwards."),
+      }),
+    )
     .output(z.void()),
 
   /**
@@ -628,9 +673,12 @@ export const authContract = {
   })
     .input(
       z.object({
-        name: z.string(),
-        description: z.string().optional(),
-        accessRules: z.array(z.string()),
+        name: z.string().min(1).max(100).describe("Role name."),
+        description: z.string().max(500).optional().describe("What the role is for."),
+        accessRules: z
+          .array(z.string().min(1).max(300))
+          .max(2000)
+          .describe("Access rule ids from auth.getAccessRules."),
       }),
     )
     .output(z.void()),
@@ -648,10 +696,13 @@ export const authContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
-        name: z.string().optional(),
-        description: z.string().optional(),
-        accessRules: z.array(z.string()),
+        id: z.string().min(1).max(200).describe("Id of the role, from auth.getRoles."),
+        name: z.string().min(1).max(100).optional().describe("New role name."),
+        description: z.string().max(500).optional().describe("New description."),
+        accessRules: z
+          .array(z.string().min(1).max(300))
+          .max(2000)
+          .describe("Complete set of access rule ids; replaces the current set."),
       }),
     )
     .output(z.void()),
@@ -667,7 +718,11 @@ export const authContract = {
     access: [authAccess.roles.delete],
   })
     .route({ method: "DELETE" })
-    .input(z.string())
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the role to delete, from auth.getRoles."),
+      }),
+    )
     .output(z.void()),
 
   // ==========================================================================
@@ -698,9 +753,12 @@ export const authContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
-        enabled: z.boolean(),
-        config: z.record(z.string(), z.unknown()).optional(),
+        id: z.string().min(1).max(200).describe("Strategy id, from auth.getStrategies."),
+        enabled: z.boolean().describe("Whether users can sign in with the strategy."),
+        config: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe("Replacement configuration, shaped by the strategy's config schema."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -887,7 +945,7 @@ export const authContract = {
       "notification",
     ],
   })
-    .input(z.object({ userId: z.string() }))
+    .input(z.object({ userId: z.string().min(1).max(200).describe("User id, from auth.searchUsers.") }))
     .output(
       z
         .object({
@@ -951,8 +1009,8 @@ export const authContract = {
   })
     .input(
       z.object({
-        name: z.string().min(1).max(100),
-        description: z.string().max(500).optional(),
+        name: z.string().min(1).max(100).describe("Application name."),
+        description: z.string().max(500).optional().describe("What the application is for."),
       }),
     )
     .output(
@@ -982,10 +1040,14 @@ export const authContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
-        name: z.string().optional(),
-        description: z.string().optional().nullable(),
-        roles: z.array(z.string()).optional(),
+        id: z.string().min(1).max(200).describe("Application id, from auth.getApplications."),
+        name: z.string().min(1).max(100).optional().describe("New name."),
+        description: z.string().max(500).optional().nullable().describe("New description; null clears it."),
+        roles: z
+          .array(z.string().min(1).max(200))
+          .max(200)
+          .optional()
+          .describe("Complete set of role ids; replaces the current set."),
       }),
     )
     .output(z.void()),
@@ -1001,7 +1063,11 @@ export const authContract = {
     access: [authAccess.applications],
   })
     .route({ method: "DELETE" })
-    .input(z.string())
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the application to delete, from auth.getApplications."),
+      }),
+    )
     .output(z.void()),
 
   regenerateApplicationSecret: proc({
@@ -1013,7 +1079,11 @@ export const authContract = {
     userType: "user",
     access: [authAccess.applications],
   })
-    .input(z.string())
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the application whose secret is regenerated."),
+      }),
+    )
     .output(z.object({ secret: z.string() })),
 
   /**
@@ -1027,7 +1097,7 @@ export const authContract = {
     userType: "service",
     access: [],
   })
-    .input(z.object({ userId: z.string() }))
+    .input(z.object({ userId: z.string().min(1).max(200).describe("User id, from auth.searchUsers.") }))
     .output(
       z
         .object({
@@ -1157,7 +1227,7 @@ export const authContract = {
         "existence leak).",
     },
   })
-    .input(z.object({ teamId: z.string() }))
+    .input(z.object({ teamId: z.string().min(1).max(200).describe("Team id, from auth.getTeams.") }))
     .output(
       z
         .object({
@@ -1186,8 +1256,8 @@ export const authContract = {
   })
     .input(
       z.object({
-        name: z.string().min(1).max(100),
-        description: z.string().max(500).optional(),
+        name: z.string().min(1).max(100).describe("Team name."),
+        description: z.string().max(500).optional().describe("What the team is for."),
       }),
     )
     .output(z.object({ id: z.string() })),
@@ -1210,9 +1280,9 @@ export const authContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
-        name: z.string().optional(),
-        description: z.string().optional().nullable(),
+        id: z.string().min(1).max(200).describe("Team id, from auth.getTeams."),
+        name: z.string().min(1).max(100).optional().describe("New team name."),
+        description: z.string().max(500).optional().nullable().describe("New description; null clears it."),
       }),
     )
     .output(z.void()),
@@ -1228,7 +1298,11 @@ export const authContract = {
     access: [authAccess.teams.manage],
   })
     .route({ method: "DELETE" })
-    .input(z.string())
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("Id of the team to delete, from auth.getTeams."),
+      }),
+    )
     .output(z.void()),
 
   // Membership & manager mutations are gated at `teams.read` (NOT
@@ -1253,7 +1327,11 @@ export const authContract = {
         "in `teamId`. Enforced by `assertTeamManagementAccess`.",
     },
   })
-    .input(z.object({ teamId: z.string(), userId: z.string() }))
+    .input(z.object({ teamId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Team id, from auth.getTeams."), userId: z.string().min(1).max(200).describe("User id, from auth.searchUsers.") }))
     .output(z.void()),
 
   removeUserFromTeam: proc({
@@ -1272,7 +1350,11 @@ export const authContract = {
     },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ teamId: z.string(), userId: z.string() }))
+    .input(z.object({ teamId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Team id, from auth.getTeams."), userId: z.string().min(1).max(200).describe("User id, from auth.searchUsers.") }))
     .output(z.void()),
 
   addTeamManager: proc({
@@ -1290,7 +1372,11 @@ export const authContract = {
         "in `teamId`. Enforced by `assertTeamManagementAccess`.",
     },
   })
-    .input(z.object({ teamId: z.string(), userId: z.string() }))
+    .input(z.object({ teamId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Team id, from auth.getTeams."), userId: z.string().min(1).max(200).describe("User id, from auth.searchUsers.") }))
     .output(z.void()),
 
   removeTeamManager: proc({
@@ -1309,7 +1395,11 @@ export const authContract = {
     },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ teamId: z.string(), userId: z.string() }))
+    .input(z.object({ teamId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Team id, from auth.getTeams."), userId: z.string().min(1).max(200).describe("User id, from auth.searchUsers.") }))
     .output(z.void()),
 
   // --- Generic relation-tuple API (Target B) ---------------------------------
@@ -1338,12 +1428,20 @@ export const authContract = {
         "returned.",
     },
   })
-    .input(z.object({ objectType: z.string(), objectId: z.string() }))
+    .input(z.object({ objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."), objectId: z.string() }))
     .output(
       z.object({
         teams: z.array(
           z.object({
-            teamId: z.string(),
+            teamId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Team id, from auth.getTeams."),
             teamName: z.string(),
             relation: z.enum(["viewer", "editor", "owner"]),
           }),
@@ -1374,18 +1472,33 @@ export const authContract = {
   })
     .input(
       z.object({
-        objectType: z.string(),
-        objectIds: z.array(z.string()),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectIds: z
+          .array(z.string().min(1).max(200))
+          .max(500)
+          .describe("Ids of the resources."),
       }),
     )
     .output(
       z.object({
         objects: z.array(
           z.object({
-            objectId: z.string(),
+            objectId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Id of the resource, from the owning plugin's list tool."),
             teams: z.array(
               z.object({
-                teamId: z.string(),
+                teamId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Team id, from auth.getTeams."),
                 teamName: z.string(),
                 relation: z.enum(["viewer", "editor", "owner"]),
               }),
@@ -1423,10 +1536,24 @@ export const authContract = {
   })
     .input(
       z.object({
-        objectType: z.string(),
-        objectId: z.string(),
-        teamId: z.string(),
-        relation: z.enum(["viewer", "editor"]),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Id of the resource, from the owning plugin's list tool."),
+        teamId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Team id, from auth.getTeams."),
+        relation: z
+          .enum(["viewer", "editor"])
+          .describe("viewer can read; editor can read and manage."),
       }),
     )
     .output(z.void()),
@@ -1453,9 +1580,21 @@ export const authContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        objectType: z.string(),
-        objectId: z.string(),
-        teamId: z.string(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Id of the resource, from the owning plugin's list tool."),
+        teamId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Team id, from auth.getTeams."),
       }),
     )
     .output(z.void()),
@@ -1481,9 +1620,19 @@ export const authContract = {
   })
     .input(
       z.object({
-        objectType: z.string(),
-        objectId: z.string(),
-        isPublic: z.boolean(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Id of the resource, from the owning plugin's list tool."),
+        isPublic: z
+          .boolean()
+          .describe("true makes the resource visible by global permissions; false limits it to teams with a grant."),
       }),
     )
     .output(z.void()),
@@ -1502,7 +1651,11 @@ export const authContract = {
     userType: "authenticated",
     access: [],
   })
-    .input(z.object({ objectType: z.string(), objectId: z.string() }))
+    .input(z.object({ objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."), objectId: z.string() }))
     .output(z.object({ allowed: z.boolean() })),
 
   // The teams the CALLER belongs to. No access rule: a caller may always read
@@ -1539,13 +1692,21 @@ export const authContract = {
         "the team in `teamId`; otherwise forbidden.",
     },
   })
-    .input(z.object({ teamId: z.string() }))
+    .input(z.object({ teamId: z.string().min(1).max(200).describe("Team id, from auth.getTeams.") }))
     .output(
       z.object({
         grants: z.array(
           z.object({
-            objectType: z.string(),
-            objectId: z.string(),
+            objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+            objectId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Id of the resource, from the owning plugin's list tool."),
             relation: z.enum(["viewer", "editor", "owner"]),
           }),
         ),
@@ -1592,8 +1753,15 @@ export const authContract = {
   })
     .input(
       z.object({
-        resourceType: z.string(),
-        resourceIds: z.array(z.string()),
+        resourceType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        resourceIds: z
+          .array(z.string().min(1).max(200))
+          .max(500)
+          .describe("Ids of the resources."),
       }),
     )
     .output(z.object({ teamIds: z.array(z.string()) })),
@@ -1618,9 +1786,17 @@ export const authContract = {
   })
     .input(
       z.object({
-        objectType: z.string(),
-        teamId: z.string(),
-        allowed: z.boolean(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        teamId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Team id, from auth.getTeams."),
+        allowed: z.boolean().describe("true grants the create capability, false revokes it."),
       }),
     )
     .output(z.void()),
@@ -1642,7 +1818,7 @@ export const authContract = {
         "the team in `teamId`; otherwise forbidden.",
     },
   })
-    .input(z.object({ teamId: z.string() }))
+    .input(z.object({ teamId: z.string().min(1).max(200).describe("Team id, from auth.getTeams.") }))
     .output(z.object({ resourceTypes: z.array(z.string()) })),
 
   // Can the CURRENT caller create an object of `objectType` via a TEAM grant?
@@ -1670,13 +1846,26 @@ export const authContract = {
   })
     .input(
       z.object({
-        objectType: z.string(),
-        parentType: z.string().optional(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        parentType: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe("Resource type of the parent the object is created under."),
         // Sibling self-service: also allow when the caller holds a `creator`
         // grant on any of these types (mirrors the backend
         // `instanceAccess.create.alsoAcceptCreatorOf`). Supplied by the caller
         // from the plugin's own contract so auth stays domain-agnostic.
-        alsoAcceptCreatorOf: z.array(z.string()).optional(),
+        alsoAcceptCreatorOf: z
+          .array(z.string().min(1).max(200))
+          .max(50)
+          .optional()
+          .describe("Sibling resource types whose create capability also counts."),
       }),
     )
     .output(z.object({ allowed: z.boolean() })),
@@ -1718,9 +1907,16 @@ export const authContract = {
   })
     .input(
       z.object({
-        objectType: z.string(),
-        resourceIds: z.array(z.string()),
-        action: z.enum(["read", "manage"]),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        resourceIds: z
+          .array(z.string().min(1).max(200))
+          .max(500)
+          .describe("Ids of the resources."),
+        action: z.enum(["read", "manage"]).describe("Access level to check."),
       }),
     )
     .output(z.object({ accessibleIds: z.array(z.string()) })),
@@ -1738,8 +1934,16 @@ export const authContract = {
       z.object({
         userId: z.string(),
         userType: z.enum(["user", "application"]),
-        objectType: z.string(),
-        objectId: z.string(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Id of the resource, from the owning plugin's list tool."),
         action: z.enum(["read", "manage"]),
         hasGlobalAccess: z.boolean(),
       }),
@@ -1755,8 +1959,15 @@ export const authContract = {
       z.object({
         userId: z.string(),
         userType: z.enum(["user", "application"]),
-        objectType: z.string(),
-        objectIds: z.array(z.string()),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectIds: z
+          .array(z.string().min(1).max(200))
+          .max(500)
+          .describe("Ids of the resources."),
         action: z.enum(["read", "manage"]),
         hasGlobalAccess: z.boolean(),
       }),
@@ -1775,7 +1986,11 @@ export const authContract = {
   })
     .input(
       z.object({
-        objectType: z.string(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
         teamIds: z.array(z.string()).max(500),
         relations: z.array(z.enum(["viewer", "editor", "owner"])).min(1),
       }),
@@ -1792,7 +2007,11 @@ export const authContract = {
   })
     .input(
       z.object({
-        objectType: z.string(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
         objectIds: z.array(z.string()).max(2000),
       }),
     )
@@ -1800,8 +2019,16 @@ export const authContract = {
       z.object({
         owners: z.array(
           z.object({
-            objectId: z.string(),
-            teamId: z.string(),
+            objectId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Id of the resource, from the owning plugin's list tool."),
+            teamId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Team id, from auth.getTeams."),
             teamName: z.string(),
           }),
         ),
@@ -1829,7 +2056,11 @@ export const authContract = {
     access: [],
   })
     .route({ method: "DELETE" })
-    .input(z.object({ objectType: z.string(), objectId: z.string() }))
+    .input(z.object({ objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."), objectId: z.string() }))
     .output(z.void()),
 
   // Does the caller hold ANY team grant of the given level on a concrete object
@@ -1844,7 +2075,11 @@ export const authContract = {
       z.object({
         userId: z.string(),
         userType: z.enum(["user", "application"]),
-        objectType: z.string(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
         action: z.enum(["read", "manage"]),
         /**
          * Also count a type-level `creator` grant (for the `typeScoped` gate, so
@@ -1874,7 +2109,11 @@ export const authContract = {
       z.object({
         userId: z.string(),
         userType: z.enum(["user", "application"]),
-        objectType: z.string(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
         requestedTeamId: z.string().optional(),
         hasGlobalManage: z.boolean(),
         // When the caller was already authorized to create by another gate
@@ -1906,7 +2145,11 @@ export const authContract = {
       z.object({
         userId: z.string(),
         userType: z.enum(["user", "application"]),
-        objectType: z.string(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
       }),
     )
     .output(z.object({ hasCapability: z.boolean() })),
@@ -1921,9 +2164,21 @@ export const authContract = {
   })
     .input(
       z.object({
-        objectType: z.string(),
-        objectId: z.string(),
-        teamId: z.string(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Id of the resource, from the owning plugin's list tool."),
+        teamId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Team id, from auth.getTeams."),
         isPrivate: z.boolean().optional(),
       }),
     )

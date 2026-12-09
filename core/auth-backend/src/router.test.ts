@@ -99,7 +99,7 @@ describe("Auth Router", () => {
 
   it("getAccessRules returns current user access rules", async () => {
     const context = createMockRpcContext({ user: mockUser });
-    const result = await call(router.accessRules, undefined, { context });
+    const result = await call(router.getMyAccessRules, undefined, { context });
     expect(result.accessRules).toContain("*");
   });
 
@@ -147,7 +147,7 @@ describe("Auth Router", () => {
     }));
 
     await expect(
-      call(router.deleteUser, "admin-user-id", { context }),
+      call(router.deleteUser, { id: "admin-user-id" }, { context }),
     ).rejects.toThrow("admin role");
   });
 
@@ -175,7 +175,7 @@ describe("Auth Router", () => {
       cb(mockTx),
     );
 
-    await call(router.deleteUser, userId, { context });
+    await call(router.deleteUser, { id: userId }, { context });
 
     // Verify transaction was used
     expect(mockDb.transaction).toHaveBeenCalled();
@@ -1129,7 +1129,7 @@ describe("Auth Router", () => {
       from: mock(() => createChain([{ id: ADMIN_ROLE_ID, isSystem: true }])),
     }));
 
-    expect(call(router.deleteRole, ADMIN_ROLE_ID, { context })).rejects.toThrow(
+    expect(call(router.deleteRole, { id: ADMIN_ROLE_ID }, { context })).rejects.toThrow(
       "system role",
     );
   });
@@ -1145,7 +1145,7 @@ describe("Auth Router", () => {
     } as ReturnType<typeof createMockRpcContext>["user"];
     const context = createMockRpcContext({ user: nonAdminWithRole });
 
-    expect(call(router.deleteRole, "custom-role", { context })).rejects.toThrow(
+    expect(call(router.deleteRole, { id: "custom-role" }, { context })).rejects.toThrow(
       "currently have",
     );
   });
@@ -1160,7 +1160,7 @@ describe("Auth Router", () => {
       from: mock(() => createChain([{ id: "custom-role", isSystem: false }])),
     }));
 
-    await call(router.deleteRole, "custom-role", { context });
+    await call(router.deleteRole, { id: "custom-role" }, { context });
     expect(mockDb.transaction).toHaveBeenCalled();
   });
 
@@ -1239,7 +1239,7 @@ describe("Auth Router", () => {
     }));
 
     await expect(
-      call(router.deleteApplication, "non-existent-id", { context }),
+      call(router.deleteApplication, { id: "non-existent-id" }, { context }),
     ).rejects.toThrow("not found");
   });
 
@@ -1256,7 +1256,7 @@ describe("Auth Router", () => {
       })),
     }));
 
-    const result = await call(router.regenerateApplicationSecret, "app-1", {
+    const result = await call(router.regenerateApplicationSecret, { id: "app-1" }, {
       context,
     });
 
@@ -1585,7 +1585,7 @@ describe("Auth Router", () => {
       selectOnce([]); // teams
 
       await expect(
-        call(router.regenerateApplicationSecret, "app-1", { context }),
+        call(router.regenerateApplicationSecret, { id: "app-1" }, { context }),
       ).rejects.toThrow("do not hold");
     });
 

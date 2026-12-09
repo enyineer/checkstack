@@ -301,7 +301,7 @@ A one-time, idempotent, parity-verified, REVERSIBLE migration (run in `afterPlug
 
 The legacy GitOps `secrets` table is promoted into the local backend's table without loss: a guarded, idempotent migration copies existing rows (skipping name conflicts) and leaves the gitops table in place. GitOps switches to resolving and managing secrets through the platform's service refs, so there is a single source of truth.
 
-The GitOps secret procedures (`gitops.listSecrets`, `createSecret`, `rotateSecret`, `deleteSecret`, `getSecretUsage`) are deprecated proxies. They are excluded from AI exposure; agents and new code use the `secrets.*` procedures. A one-time auth migration copies every role grant of `gitops.secret.read` / `gitops.secret.manage` to `secrets.secret.read` / `secrets.secret.manage`, so nobody loses access when the Secrets page moves to Settings > Organization > Secrets.
+The GitOps secret procedures (`gitops.listSecrets`, `createSecret`, `rotateSecret`, `deleteSecret`, `getSecretUsage`) and the `gitops.secret` access pair were removed. Use the `secrets.*` procedures. A one-time auth migration copied every role grant of `gitops.secret.read` / `gitops.secret.manage` to `secrets.secret.read` / `secrets.secret.manage`, so nobody lost access when the Secrets page moved to Settings > Organization > Secrets. GitOps listens to the `secretsChangedHook` and clears the `lastSyncHash` of every provenance row that references a changed secret, so a rotated secret re-syncs its entities.
 
 ## Team ownership
 
@@ -380,4 +380,3 @@ const rows = await db
 
 New contributors storing references in a JSON column should follow the same pattern with a generated migration.
 
-`gitops.getSecretUsage` keeps its own implementation. The dependency direction would allow delegating to `secrets.getSecretUsage`, but the aggregator folds repository and file path into one `fieldPath` string and filters by the caller's provider read access, while the legacy GitOps endpoint returns structured rows to anyone holding `gitops.secret.read`. Delegating would change its contract for an endpoint that is being retired.

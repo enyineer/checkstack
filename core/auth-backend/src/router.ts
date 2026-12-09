@@ -375,21 +375,10 @@ export const createAuthRouter = (
         // Get enabled state from meta config
         const enabled = await getStrategyEnabled(strategy.id, configService);
 
-        // Determine strategy type (backward compatibility)
-        let type: "credential" | "social" | "ldap" | "saml" = "social";
-        if (strategy.id === "credential") {
-          type = "credential";
-        } else if (strategy.clientFlow?.type === "form") {
-          type = "ldap"; // Map generic 'form' to 'ldap' for frontend compat
-        } else if (strategy.clientFlow?.type === "redirect") {
-          type = "saml"; // Map generic 'redirect' to 'saml' for frontend compat
-        }
-
         return {
           id: strategy.id,
           displayName: strategy.displayName,
           description: strategy.description,
-          type,
           enabled,
           icon: strategy.icon,
           requiresManualRegistration: strategy.requiresManualRegistration,
@@ -414,7 +403,7 @@ export const createAuthRouter = (
     return rolePerms.map((rp) => rp.accessRuleId);
   };
 
-  const accessRulesHandler = os.accessRules.handler(async ({ context }) => {
+  const accessRulesHandler = os.getMyAccessRules.handler(async ({ context }) => {
     const user = context.user;
     // Anonymous callers get the anonymous role's effective rules (NOT empty), so
     // the UI can gate on what a guest may actually do.
@@ -529,7 +518,7 @@ export const createAuthRouter = (
     return rows;
   });
 
-  const deleteUser = os.deleteUser.handler(async ({ input: id, context }) => {
+  const deleteUser = os.deleteUser.handler(async ({ input: { id }, context }) => {
     // Check if user has admin role - prevent deletion to avoid lockout
     const userRoles = await internalDb
       .select({ roleId: schema.userRole.roleId })
@@ -800,7 +789,7 @@ export const createAuthRouter = (
     });
   });
 
-  const deleteRole = os.deleteRole.handler(async ({ input: id, context }) => {
+  const deleteRole = os.deleteRole.handler(async ({ input: { id }, context }) => {
     // Security check: prevent users from deleting their own roles (access
     // elevation / self-lockout). A platform admin (wildcard `*`) is exempt -
     // they hold every rule regardless of role membership, and blocking this
@@ -1904,7 +1893,7 @@ export const createAuthRouter = (
   );
 
   const deleteApplication = os.deleteApplication.handler(
-    async ({ input: id, context }) => {
+    async ({ input: { id }, context }) => {
       // Check if application exists
       const existing = await internalDb
         .select()
@@ -1929,7 +1918,7 @@ export const createAuthRouter = (
   );
 
   const regenerateApplicationSecret = os.regenerateApplicationSecret.handler(
-    async ({ input: id, context }) => {
+    async ({ input: { id }, context }) => {
       // Check if application exists
       const existing = await internalDb
         .select()
@@ -2250,7 +2239,7 @@ export const createAuthRouter = (
     context.logger.info(`[auth-backend] Updated team: ${id}`);
   });
 
-  const deleteTeam = os.deleteTeam.handler(async ({ input: id, context }) => {
+  const deleteTeam = os.deleteTeam.handler(async ({ input: { id }, context }) => {
     await assertTeamManagementAccess({
       user: context.user,
       teamId: id,
@@ -3333,7 +3322,7 @@ export const createAuthRouter = (
     listOAuthClients: listOAuthClientsHandler,
     deleteOAuthClient: deleteOAuthClientHandler,
     getEnabledStrategies,
-    accessRules: accessRulesHandler,
+    getMyAccessRules: accessRulesHandler,
     getUsers,
     searchUsers,
     deleteUser,

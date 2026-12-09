@@ -186,7 +186,7 @@ export const ProviderConnectionsPage = () => {
     onSuccess: (result, variables) => {
       setTestResults((prev) => ({
         ...prev,
-        [variables.connectionId]: result,
+        [variables.id]: result,
       }));
       if (result.success) {
         toast.success(result.message ?? "Connection test successful");
@@ -198,7 +198,7 @@ export const ProviderConnectionsPage = () => {
     onError: (error, variables) => {
       setTestResults((prev) => ({
         ...prev,
-        [variables.connectionId]: { success: false, message: "Test failed" },
+        [variables.id]: { success: false, message: "Test failed" },
       }));
       toastError(toast, "Connection test failed", error);
       setTestingId(undefined);
@@ -246,7 +246,7 @@ export const ProviderConnectionsPage = () => {
       keepExistingSecretFields,
     });
     updateMutation.mutate({
-      connectionId: selectedConnection.id,
+      id: selectedConnection.id,
       updates: {
         name: formName.trim() || selectedConnection.name,
         config,
@@ -256,12 +256,12 @@ export const ProviderConnectionsPage = () => {
 
   const handleDelete = () => {
     if (!selectedConnection) return;
-    deleteMutation.mutate({ connectionId: selectedConnection.id });
+    deleteMutation.mutate({ id: selectedConnection.id });
   };
 
   const handleTest = (connectionId: string) => {
     setTestingId(connectionId);
-    testMutation.mutate({ connectionId });
+    testMutation.mutate({ id: connectionId });
   };
 
   const openEditDialog = (connection: ProviderConnectionRedacted) => {

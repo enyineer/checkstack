@@ -210,7 +210,7 @@ export function createPluginManagerRouter({
       return { success: true, uninstalledPackages: result.uninstalledPackages };
     }),
 
-    events: impl.events.handler(async ({ input }) => {
+    listEvents: impl.listEvents.handler(async ({ input }) => {
       const events = await eventRecorder.list({
         pluginName: input.pluginName,
         limit: input.limit,

@@ -32,7 +32,10 @@ export const announcementContract = {
       z
         .object({
           /** If true, include dismissed announcements in the result. */
-          includeDismissed: z.boolean().optional(),
+          includeDismissed: z
+            .boolean()
+            .optional()
+            .describe("Also return announcements the caller already dismissed."),
         })
         .optional(),
     )
@@ -56,7 +59,11 @@ export const announcementContract = {
     userType: "user",
     access: [],
   })
-    .input(z.object({ announcementId: z.string() }))
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("ID of the announcement to dismiss."),
+      }),
+    )
     .output(z.void()),
 
   // ---------------------------------------------------------------------------
@@ -116,7 +123,11 @@ export const announcementContract = {
     access: [announcementAccess.manage],
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(
+      z.object({
+        id: z.string().min(1).max(200).describe("ID of the announcement to delete."),
+      }),
+    )
     .output(z.object({ success: z.boolean() })),
 
   /**
@@ -134,7 +145,15 @@ export const announcementContract = {
     userType: "authenticated",
     access: [announcementAccess.manage],
   })
-    .input(z.object({ orderedIds: z.array(z.string()).min(1) }))
+    .input(
+      z.object({
+        orderedIds: z
+          .array(z.string().min(1).max(200))
+          .min(1)
+          .max(500)
+          .describe("Every announcement id, in the desired display order."),
+      }),
+    )
     .output(z.object({ success: z.boolean() })),
 };
 

@@ -92,8 +92,12 @@ export const RegisterPage = () => {
     }
   };
 
-  const credentialStrategy = strategies.find((s) => s.type === "credential");
-  const socialStrategies = strategies.filter((s) => s.type === "social");
+  const credentialStrategy = strategies.find(
+    (s) => s.id === "credential" || s.clientFlow?.type === "credential",
+  );
+  const socialStrategies = strategies.filter(
+    (s) => !s.clientFlow || s.clientFlow.type === "oauth",
+  );
   const hasCredential = !!credentialStrategy;
   const hasSocial = socialStrategies.length > 0;
 

@@ -6,9 +6,6 @@
   "references": [
     {
       "path": "../common"
-    },
-    {
-      "path": "../secrets-common"
     }
   ]
 }

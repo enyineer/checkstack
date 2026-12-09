@@ -84,7 +84,7 @@ describe("M4 — testConnection masks provider errors that echo credentials", ()
     const router = buildRouter();
     const result = await call(
       router.testConnection,
-      { connectionId: "conn-1" },
+      { id: "conn-1" },
       { context: createMockRpcContext() },
     );
 

@@ -27,10 +27,14 @@ export type QueueConfigurationDto = z.infer<typeof QueueConfigurationDtoSchema>;
  * Schema for updating queue configuration
  */
 export const UpdateQueueConfigurationSchema = z.object({
-  pluginId: z.string().describe("ID of the queue plugin to use"),
+  pluginId: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe("ID of the queue plugin to use, from queue.getPlugins."),
   config: z
     .record(z.string(), z.unknown())
-    .describe("Plugin-specific configuration"),
+    .describe("Plugin-specific configuration, shaped by the plugin's config schema."),
 });
 
 export type UpdateQueueConfiguration = z.infer<
@@ -50,10 +54,10 @@ export type StatsScope = z.infer<typeof StatsScopeSchema>;
  * when in-memory backends are running with horizontal scaling.
  */
 export const QueueStatsDtoSchema = z.object({
-  pending: z.number(),
-  processing: z.number(),
-  completed: z.number(),
-  failed: z.number(),
+  pending: z.number().int().nonnegative(),
+  processing: z.number().int().nonnegative(),
+  completed: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
   scope: StatsScopeSchema,
 });
 
@@ -85,9 +89,21 @@ export const JobSummaryDtoSchema = z.object({
 export type JobSummaryDto = z.infer<typeof JobSummaryDtoSchema>;
 
 export const ListJobsInputSchema = z.object({
-  state: JobStateSchema,
-  offset: z.number().int().nonnegative().default(0),
-  limit: z.number().int().min(1).max(200),
+  state: JobStateSchema.describe("Only list jobs in this state."),
+  offset: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(1_000_000)
+    .default(0)
+    .describe("Number of jobs to skip."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(200)
+    .default(50)
+    .describe("Maximum number of jobs to return."),
 });
 
 export type ListJobsInput = z.infer<typeof ListJobsInputSchema>;
@@ -112,12 +128,16 @@ export type LagSeverity = z.infer<typeof LagSeveritySchema>;
 export const QueueLagThresholdsSchema = z.object({
   warningThreshold: z
     .number()
+    .int()
     .min(1)
+    .max(10_000_000)
     .default(100)
     .describe("Pending job count to trigger warning"),
   criticalThreshold: z
     .number()
+    .int()
     .min(1)
+    .max(10_000_000)
     .default(500)
     .describe("Pending job count to trigger critical alert"),
 });
@@ -128,7 +148,7 @@ export type QueueLagThresholds = z.infer<typeof QueueLagThresholdsSchema>;
  * Queue lag status response
  */
 export const QueueLagStatusSchema = z.object({
-  pending: z.number(),
+  pending: z.number().int().nonnegative(),
   severity: LagSeveritySchema,
   thresholds: QueueLagThresholdsSchema,
 });

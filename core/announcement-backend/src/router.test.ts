@@ -221,7 +221,7 @@ describe("Announcement Router", () => {
 
       await call(
         router.dismissAnnouncement,
-        { announcementId: "ann-1" },
+        { id: "ann-1" },
         { context },
       );
 
@@ -234,7 +234,7 @@ describe("Announcement Router", () => {
       await expect(
         call(
           router.dismissAnnouncement,
-          { announcementId: "ann-1" },
+          { id: "ann-1" },
           { context },
         ),
       ).rejects.toThrow("Authentication required");
@@ -257,7 +257,7 @@ describe("Announcement Router", () => {
       await expect(
         call(
           router.dismissAnnouncement,
-          { announcementId: "nonexistent" },
+          { id: "nonexistent" },
           { context },
         ),
       ).rejects.toThrow("Announcement not found");

@@ -784,77 +784,9 @@ export const createNotificationRouter = ({
     }),
 
     // ==========================================================================
-    // BACKEND-TO-BACKEND GROUP MANAGEMENT
+    // BACKEND-TO-BACKEND TARGETS, RESOURCES AND SUBSCRIPTION SPECS
     // Contract meta: userType: "service"
     // ==========================================================================
-
-    createGroup: os.createGroup.handler(async ({ input }) => {
-      // Service-only - no user context needed
-      const namespacedId = `${input.ownerPlugin}.${input.groupId}`;
-
-      await database
-        .insert(schema.notificationGroups)
-        .values({
-          id: namespacedId,
-          name: input.name,
-          description: input.description,
-          ownerPlugin: input.ownerPlugin,
-        })
-        .onConflictDoUpdate({
-          target: [schema.notificationGroups.id],
-          set: {
-            name: input.name,
-            description: input.description,
-          },
-        });
-
-      return { id: namespacedId };
-    }),
-
-    deleteGroup: os.deleteGroup.handler(async ({ input }) => {
-      const { eq, and } = await import("drizzle-orm");
-
-      const result = await database
-        .delete(schema.notificationGroups)
-        .where(
-          and(
-            eq(schema.notificationGroups.id, input.groupId),
-            eq(schema.notificationGroups.ownerPlugin, input.ownerPlugin)
-          )
-        );
-
-      return { success: (result.rowCount ?? 0) > 0 };
-    }),
-
-    getGroupSubscribers: os.getGroupSubscribers.handler(async ({ input }) => {
-      const { eq } = await import("drizzle-orm");
-
-      const subscribers = await database
-        .select({ userId: schema.notificationSubscriptions.userId })
-        .from(schema.notificationSubscriptions)
-        .where(eq(schema.notificationSubscriptions.groupId, input.groupId));
-
-      return { userIds: subscribers.map((s) => s.userId) };
-    }),
-
-    bulkSubscribe: os.bulkSubscribe.handler(async ({ input }) => {
-      if (input.userIds.length === 0) {
-        return { subscribedCount: 0 };
-      }
-
-      const inserted = await database
-        .insert(schema.notificationSubscriptions)
-        .values(
-          input.userIds.map((userId) => ({
-            userId,
-            groupId: input.groupId,
-          })),
-        )
-        .onConflictDoNothing()
-        .returning({ userId: schema.notificationSubscriptions.userId });
-
-      return { subscribedCount: inserted.length };
-    }),
 
     registerNotificationTarget: os.registerNotificationTarget.handler(
       async ({ input, context }) => {
