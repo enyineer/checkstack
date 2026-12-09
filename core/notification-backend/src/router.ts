@@ -603,21 +603,21 @@ export const createNotificationRouter = ({
 
     markAsRead: os.markAsRead.handler(async ({ input, context }) => {
       const userId = (context.user as RealUser).id;
-      await markAsRead(database, userId, input.notificationId);
+      await markAsRead(database, userId, input.id);
 
       // Mutation invariant: db.write → cache.invalidate (await) → signal.
       await cache.invalidateForUser(userId);
 
       // Send signal to update NotificationBell in realtime
       void signalService.sendToUser(NOTIFICATION_READ, userId, {
-        notificationId: input.notificationId,
+        notificationId: input.id,
       });
     }),
 
     deleteNotification: os.deleteNotification.handler(
       async ({ input, context }) => {
         const userId = (context.user as RealUser).id;
-        await deleteNotification(database, userId, input.notificationId);
+        await deleteNotification(database, userId, input.id);
         await cache.invalidateForUser(userId);
       }
     ),

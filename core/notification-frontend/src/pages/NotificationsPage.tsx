@@ -114,7 +114,7 @@ export const NotificationsPage = () => {
   //    with server truth on both branches.
   // 4. No success toast — the row fades; that IS the feedback.
   const markAsReadMutation = notificationClient.markAsRead.useMutation({
-    onMutate: async ({ notificationId }) => {
+    onMutate: async ({ id }) => {
       await queryClient.cancelQueries({ queryKey: notificationsQueryKey });
       const previous =
         queryClient.getQueryData<NotificationsQueryData>(notificationsQueryKey);
@@ -124,7 +124,7 @@ export const NotificationsPage = () => {
           {
             ...previous,
             items: previous.items.map((n) =>
-              notificationId === undefined || n.id === notificationId
+              id === undefined || n.id === id
                 ? { ...n, isRead: true }
                 : n,
             ),
@@ -167,11 +167,11 @@ export const NotificationsPage = () => {
   });
 
   const handleMarkAsRead = (notificationId: string) => {
-    markAsReadMutation.mutate({ notificationId });
+    markAsReadMutation.mutate({ id: notificationId });
   };
 
   const handleDelete = (notificationId: string) => {
-    deleteMutation.mutate({ notificationId });
+    deleteMutation.mutate({ id: notificationId });
   };
 
   const handleMarkAllAsRead = () => {

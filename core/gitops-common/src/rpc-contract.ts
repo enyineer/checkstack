@@ -1,4 +1,10 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import {
+  createClientDefinition,
+  idSchema,
+  PaginatedResult,
+  PaginationInput,
+  proc,
+} from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { gitopsAccess } from "./access";
 import {
@@ -8,6 +14,12 @@ import {
   deletionPolicySchema,
 } from "./provenance-types";
 import { z } from "zod";
+
+const kindSchema = z
+  .string()
+  .min(1)
+  .max(100)
+  .describe("Entity kind, for example System.");
 
 export const gitopsContract = {
   // ═══════════════════════════════════════════════════════════════════════════
@@ -28,16 +40,25 @@ export const gitopsContract = {
     // which admin-gates the GitOps page.
     access: [gitopsAccess.provenance.read],
   })
-    .input(z.object({
-      kind: z.string(),
-      /** Look up by envelope entity name. */
-      entityName: z.string().optional(),
-      /** Look up by plugin-specific entity ID (e.g., catalog system UUID). */
-      entityId: z.string().optional(),
-    }))
+    .input(
+      z.object({
+        kind: kindSchema,
+        /** Look up by envelope entity name. */
+        entityName: z
+          .string()
+          .min(1)
+          .max(255)
+          .optional()
+          .describe("Entity name from the manifest."),
+        /** Look up by plugin-specific entity ID (e.g., catalog system UUID). */
+        entityId: idSchema
+          .optional()
+          .describe("Platform entity id, for example a catalog system id."),
+      }),
+    )
     .output(provenanceSchema.nullable()),
 
-  /** List all provenance entries, optionally filtered by status. */
+  /** List provenance entries (paginated), optionally filtered by status, provider or kind. */
   listProvenance: proc({
     ai: {
       effect: "read",
@@ -50,14 +71,47 @@ export const gitopsContract = {
     access: [gitopsAccess.provenance.read],
   })
     .input(
-      z
-        .object({
-          status: provenanceStatusSchema.optional(),
-          providerId: z.string().optional(),
-        })
-        .optional(),
+      PaginationInput.extend({
+        status: provenanceStatusSchema
+          .optional()
+          .describe("Only entries with this sync status."),
+        providerId: idSchema
+          .optional()
+          .describe("Only entries of this provider, from gitops.listProviders."),
+        kind: kindSchema.optional().describe("Only entries of this entity kind."),
+      }),
     )
-    .output(z.array(provenanceSchema)),
+    .output(PaginatedResult(provenanceSchema)),
+
+  /**
+   * Every entity currently synced from a repository (the ones whose editors
+   * are locked), for the lock indicators of list pages. Capped; `truncated`
+   * says whether more exist than were returned.
+   */
+  listSyncedProvenance: proc({
+    ai: {
+      exclude:
+        "Bulk lookup that powers editor lock indicators; agents page through {{tool:gitops.listProvenance}} instead.",
+    },
+    operationType: "query",
+    userType: "public",
+    access: [gitopsAccess.provenance.read],
+  })
+    .input(
+      z.object({
+        kind: kindSchema
+          .optional()
+          .describe("Only entries of this entity kind."),
+      }),
+    )
+    .output(
+      z.object({
+        items: z.array(provenanceSchema),
+        truncated: z
+          .boolean()
+          .describe("true when more synced entries exist than were returned."),
+      }),
+    ),
 
   /**
    * Sync history of one GitOps-managed entity, newest first. Backs the system
@@ -77,10 +131,10 @@ export const gitopsContract = {
   })
     .input(
       z.object({
-        kind: z.string(),
+        kind: kindSchema,
         /** One or more plugin-specific entity ids of that kind. */
-        entityIds: z.array(z.string()).min(1).max(100),
-        limit: z.number().int().min(1).max(100).default(20),
+        entityIds: z.array(idSchema).min(1).max(100),
+        limit: z.number().int().min(1).max(100).default(20).describe("Maximum events to return."),
         /** Only events strictly older than this (paging backwards). */
         before: z.coerce.date().optional(),
       }),
@@ -104,15 +158,15 @@ export const gitopsContract = {
   }).output(
     z.array(
       z.object({
-        id: z.string(),
-        type: z.enum(["github", "gitlab"]),
-        target: z.string(),
-        pathPattern: z.string(),
-        baseUrl: z.string().nullable(),
-        syncInterval: z.number(),
+        id: z.string().max(255).describe("Provider id."),
+        type: z.enum(["github", "gitlab"]).describe("Repository host type."),
+        target: z.string().max(500).describe("Repository, owner/name or project path."),
+        pathPattern: z.string().max(1000).describe("Glob of the manifest files to sync."),
+        baseUrl: z.string().max(2000).nullable().describe("API base URL for self-hosted instances."),
+        syncInterval: z.number().int().describe("Seconds between syncs."),
         deletionPolicy: deletionPolicySchema,
         lastSyncAt: z.date().nullable(),
-        lastSyncError: z.string().nullable(),
+        lastSyncError: z.string().max(10_000).nullable(),
         createdAt: z.date(),
       }),
     ),
@@ -131,13 +185,38 @@ export const gitopsContract = {
   })
     .input(
       z.object({
-        type: z.enum(["github", "gitlab"]),
-        target: z.string().min(1),
-        pathPattern: z.string().min(1),
-        baseUrl: z.string().optional(),
-        authToken: z.string().optional(),
-        syncInterval: z.number().int().min(60).optional(),
-        deletionPolicy: deletionPolicySchema.optional(),
+        type: z.enum(["github", "gitlab"]).describe("Repository host type."),
+        target: z
+          .string()
+          .min(1)
+          .max(500)
+          .describe("Repository, owner/name for GitHub or project path for GitLab."),
+        pathPattern: z
+          .string()
+          .min(1)
+          .max(1000)
+          .describe("Glob of the manifest files to sync, for example checkstack/**/*.yaml."),
+        baseUrl: z
+          .string()
+          .url()
+          .max(2000)
+          .optional()
+          .describe("API base URL; only for self-hosted GitHub Enterprise or GitLab."),
+        authToken: z
+          .string()
+          .max(4096)
+          .optional()
+          .describe("Access token for the repository. Stored encrypted, never returned."),
+        syncInterval: z
+          .number()
+          .int()
+          .min(60)
+          .max(86_400)
+          .optional()
+          .describe("Seconds between syncs (60 to 86400, default 300)."),
+        deletionPolicy: deletionPolicySchema
+          .optional()
+          .describe("What happens to entities whose file disappears: orphan keeps them, auto deletes them."),
       }),
     )
     .output(z.object({ id: z.string() })),
@@ -156,13 +235,13 @@ export const gitopsContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
+        id: idSchema.describe("Provider id, from gitops.listProviders."),
         data: z.object({
-          target: z.string().min(1).optional(),
-          pathPattern: z.string().min(1).optional(),
-          baseUrl: z.string().nullable().optional(),
-          authToken: z.string().nullable().optional(),
-          syncInterval: z.number().int().min(60).optional(),
+          target: z.string().min(1).max(500).optional().describe("New repository."),
+          pathPattern: z.string().min(1).max(1000).optional().describe("New manifest glob."),
+          baseUrl: z.string().url().max(2000).nullable().optional().describe("New API base URL; null clears it."),
+          authToken: z.string().max(4096).nullable().optional().describe("New access token; null clears it."),
+          syncInterval: z.number().int().min(60).max(86_400).optional().describe("New seconds between syncs."),
           deletionPolicy: deletionPolicySchema.optional(),
         }),
       }),
@@ -181,7 +260,7 @@ export const gitopsContract = {
     access: [gitopsAccess.provider.manage],
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: idSchema.describe("Provider id, from gitops.listProviders.") }))
     .output(z.object({ success: z.boolean() })),
 
   /** Trigger a manual sync for a provider. */
@@ -195,7 +274,7 @@ export const gitopsContract = {
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
   })
-    .input(z.object({ providerId: z.string() }))
+    .input(z.object({ providerId: idSchema.describe("Provider id, from gitops.listProviders.") }))
     .output(z.object({ success: z.boolean() })),
 
   /** Confirm deletion of an orphaned entity. */
@@ -209,7 +288,7 @@ export const gitopsContract = {
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
   })
-    .input(z.object({ provenanceId: z.string() }))
+    .input(z.object({ provenanceId: idSchema.describe("Provenance id, from gitops.listProvenance.") }))
     .output(z.object({ success: z.boolean() })),
 
   /** Dismiss orphan status (keep entity, remove provenance tracking). */
@@ -223,7 +302,7 @@ export const gitopsContract = {
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
   })
-    .input(z.object({ provenanceId: z.string() }))
+    .input(z.object({ provenanceId: idSchema.describe("Provenance id, from gitops.listProvenance.") }))
     .output(z.object({ success: z.boolean() })),
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -236,7 +315,7 @@ export const gitopsContract = {
     userType: "service",
     access: [],
   })
-    .input(z.object({ name: z.string() }))
+    .input(z.object({ name: idSchema.describe("Secret name.") }))
     .output(z.object({ value: z.string() })),
 
   // ═══════════════════════════════════════════════════════════════════════════

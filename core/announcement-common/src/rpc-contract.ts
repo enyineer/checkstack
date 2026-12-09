@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc,
+  idSchema,
+} from "@checkstack/common";
 import { announcementAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -61,7 +63,7 @@ export const announcementContract = {
   })
     .input(
       z.object({
-        id: z.string().min(1).max(200).describe("ID of the announcement to dismiss."),
+        id: idSchema.describe("ID of the announcement to dismiss."),
       }),
     )
     .output(z.void()),
@@ -125,7 +127,7 @@ export const announcementContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        id: z.string().min(1).max(200).describe("ID of the announcement to delete."),
+        id: idSchema.describe("ID of the announcement to delete."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -147,8 +149,7 @@ export const announcementContract = {
   })
     .input(
       z.object({
-        orderedIds: z
-          .array(z.string().min(1).max(200))
+        orderedIds: z.array(idSchema)
           .min(1)
           .max(500)
           .describe("Every announcement id, in the desired display order."),

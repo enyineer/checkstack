@@ -3,6 +3,7 @@ export * from "./logger";
 export * from "./migration";
 export * from "./actor";
 export * from "./pagination";
+export * from "./ids";
 export * from "./routes";
 export * from "./ia";
 export * from "./plugin-metadata";

@@ -95,7 +95,7 @@ const notificationsKey = [
 
 const markAsRead = notificationClient.markAsRead.useMutation({
   // 1. Cancel + snapshot + patch.
-  onMutate: async ({ notificationId }) => {
+  onMutate: async ({ id }) => {
     await queryClient.cancelQueries({ queryKey: notificationsKey });
     const previous = queryClient.getQueryData<NotificationsPage>(
       notificationsKey,
@@ -104,7 +104,7 @@ const markAsRead = notificationClient.markAsRead.useMutation({
       queryClient.setQueryData<NotificationsPage>(notificationsKey, {
         ...previous,
         notifications: previous.notifications.map((n) =>
-          n.id === notificationId ? { ...n, isRead: true } : n,
+          n.id === id ? { ...n, isRead: true } : n,
         ),
       });
     }

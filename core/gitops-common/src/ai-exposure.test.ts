@@ -17,7 +17,7 @@ const EXPECTED_EFFECTS: Record<string, "read" | "mutate" | "destructive"> = {
   "triggerSync": "mutate",
   "confirmOrphanDeletion": "destructive"
 };
-const EXPECTED_EXCLUDED: string[] = [];
+const EXPECTED_EXCLUDED: string[] = ["listSyncedProvenance"];
 
 const exposableKeys = Object.keys(procedures).filter((key) =>
   isAiExposureRequired({ userType: procedures[key]["~orpc"].meta.userType }),

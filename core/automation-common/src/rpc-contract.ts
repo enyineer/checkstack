@@ -4,6 +4,7 @@ import {
   PaginatedResult,
   PaginationInput,
   proc,
+  idSchema,
 } from "@checkstack/common";
 import { automationAccess, automationResourceTypes } from "./access";
 import {
@@ -82,10 +83,7 @@ export const automationContract = {
           .optional()
           .describe("Match text in the name or description."),
         /** Only automations that have run for this system (a system UUID). */
-        systemId: z
-          .string()
-          .min(1)
-          .max(200)
+        systemId: idSchema
           .optional()
           .describe("Only automations that ran for this system."),
       }),
@@ -126,7 +124,7 @@ export const automationContract = {
   })
     .input(
       z.object({
-        id: z.string().min(1).max(200).describe("Id of the automation."),
+        id: idSchema.describe("Id of the automation."),
       }),
     )
     .output(AutomationSchema),
@@ -208,7 +206,7 @@ export const automationContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        id: z.string().min(1).max(200).describe("Id of the automation to delete."),
+        id: idSchema.describe("Id of the automation to delete."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -227,7 +225,7 @@ export const automationContract = {
   })
     .input(
       z.object({
-        id: z.string().min(1).max(200).describe("Id of the automation."),
+        id: idSchema.describe("Id of the automation."),
         enabled: z.boolean().describe("true enables the automation, false disables it."),
       }),
     )
@@ -335,11 +333,8 @@ export const automationContract = {
   })
     .input(
       z.object({
-        id: z.string().min(1).max(200).describe("Id of the run."),
-        automationId: z
-          .string()
-          .min(1)
-          .max(200)
+        id: idSchema.describe("Id of the run."),
+        automationId: idSchema
           .describe("Id of the automation that owns the run."),
       }),
     )
@@ -374,11 +369,8 @@ export const automationContract = {
   })
     .input(
       z.object({
-        id: z.string().min(1).max(200).describe("Id of the run."),
-        automationId: z
-          .string()
-          .min(1)
-          .max(200)
+        id: idSchema.describe("Id of the run."),
+        automationId: idSchema
           .describe("Id of the automation that owns the run."),
       }),
     )
@@ -439,11 +431,11 @@ export const automationContract = {
     z.object({
       items: z.array(
         z.object({
-          id: z.string(),
-          subscriptionId: z.string(),
+          id: idSchema,
+          subscriptionId: idSchema,
           subscriptionName: z.string(),
-          providerId: z.string(),
-          eventId: z.string(),
+          providerId: idSchema,
+          eventId: idSchema,
           reason: z.string(),
           detail: z.string().optional(),
           providerConfig: z.record(z.string(), z.unknown()),
@@ -467,7 +459,7 @@ export const automationContract = {
   })
     .input(
       z.object({
-        id: z.string().min(1).max(200).describe("Id of the migration failure."),
+        id: idSchema.describe("Id of the migration failure."),
       }),
     )
     .output(z.object({ success: z.boolean() })),

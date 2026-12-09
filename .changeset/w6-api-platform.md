@@ -23,6 +23,9 @@
 "@checkstack/script-packages-common": minor
 "@checkstack/api-docs-frontend": minor
 "@checkstack/backend": minor
+"@checkstack/common": minor
+"@checkstack/gitops-frontend": minor
+"@checkstack/notification-frontend": minor
 ---
 
 1.0.0 API sweep of the platform packages (auth, secrets, gitops, integration, notification, automation, ai, announcement, queue, cache, script-packages, plugin manager, api-docs).
@@ -44,3 +47,8 @@ BREAKING CHANGES:
 - ai: `listConversations` takes an optional `{ limit }` (default and max 100/200) and is now bounded.
 - cache: `listEntries` default limit 50 (max 200); queue: `listJobs` default limit 50.
 - api-docs-frontend: removed the deprecated `apiDocsRoutes` re-export; import it from `@checkstack/api-docs-common`.
+- gitops: `listProvenance` is paginated (`limit` 1-100 default 20, `offset`) and returns `{ items, total, limit, offset }` instead of an array; it gained a `kind` filter, and its input is no longer optional. A new `listSyncedProvenance` (not AI-exposed) returns the synced entries for editor lock indicators, capped at 5000 with a `truncated` flag.
+- gitops: provider and provenance string fields are bounded (target 500, path pattern 1000, base URL a URL up to 2000, token 4096, sync interval 60-86400 seconds).
+- integration: `updateConnection` validates the merged config against the provider schema (BAD_REQUEST with per-field issues) and only maps a genuine missing connection to NOT_FOUND; other errors are no longer reported as NOT_FOUND.
+- notification: `markAsRead` and `deleteNotification` take `id` instead of `notificationId`.
+- common: new shared `idSchema` (`z.string().min(1).max(255)`); every id input in the platform contracts now uses it, so ids longer than 255 characters or empty are rejected.

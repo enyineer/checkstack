@@ -10,7 +10,7 @@ import { triggerSyncForProvider, scheduleSyncForProvider, cancelSyncForProvider 
 import * as schema from "./schema";
 import { recordDeletion } from "./sync/reconciler";
 import { listProvenanceEvents } from "./sync/provenance-events";
-import { eq, and } from "drizzle-orm";
+import { eq, and, asc, count } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -90,18 +90,58 @@ export const createGitOpsRouter = ({
     return decorateProvenance(row, providers);
   });
 
-  const listProvenance = os.listProvenance.handler(async ({ input }) => {
-    const rawRows = await db.select().from(schema.provenance);
-    const providers = await buildProviderLookup();
-    const rows = rawRows.map((row) => decorateProvenance(row, providers));
-    if (!input) return rows;
+  /** Hard cap on the bulk lock lookup, see `listSyncedProvenance`. */
+  const SYNCED_PROVENANCE_CAP = 5000;
 
-    return rows.filter((row) => {
-      if (input.status && row.status !== input.status) return false;
-      if (input.providerId && row.providerId !== input.providerId) return false;
-      return true;
-    });
+  const listProvenance = os.listProvenance.handler(async ({ input }) => {
+    const { limit, offset, status, providerId, kind } = input;
+    const conditions = [
+      status ? eq(schema.provenance.status, status) : undefined,
+      providerId ? eq(schema.provenance.providerId, providerId) : undefined,
+      kind ? eq(schema.provenance.kind, kind) : undefined,
+    ].filter((c): c is NonNullable<typeof c> => c !== undefined);
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [countRow] = await db
+      .select({ total: count() })
+      .from(schema.provenance)
+      .where(where);
+    const rawRows = await db
+      .select()
+      .from(schema.provenance)
+      .where(where)
+      .orderBy(asc(schema.provenance.createdAt), asc(schema.provenance.id))
+      .limit(limit)
+      .offset(offset);
+    const providers = await buildProviderLookup();
+    return {
+      items: rawRows.map((row) => decorateProvenance(row, providers)),
+      total: countRow?.total ?? 0,
+      limit,
+      offset,
+    };
   });
+
+  const listSyncedProvenance = os.listSyncedProvenance.handler(
+    async ({ input }) => {
+      const conditions = [eq(schema.provenance.status, "synced")];
+      if (input.kind) conditions.push(eq(schema.provenance.kind, input.kind));
+      const rawRows = await db
+        .select()
+        .from(schema.provenance)
+        .where(and(...conditions))
+        .orderBy(asc(schema.provenance.createdAt), asc(schema.provenance.id))
+        .limit(SYNCED_PROVENANCE_CAP + 1);
+      const providers = await buildProviderLookup();
+      const truncated = rawRows.length > SYNCED_PROVENANCE_CAP;
+      return {
+        items: rawRows
+          .slice(0, SYNCED_PROVENANCE_CAP)
+          .map((row) => decorateProvenance(row, providers)),
+        truncated,
+      };
+    },
+  );
 
   // ─── Provider Management ─────────────────────────────────────────────
 
@@ -350,6 +390,7 @@ export const createGitOpsRouter = ({
   return os.router({
     getProvenance,
     listProvenance,
+    listSyncedProvenance,
     listProviders,
     createProvider,
     updateProvider,
