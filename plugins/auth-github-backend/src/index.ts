@@ -23,9 +23,11 @@ const _githubConfigV1 = z.object({
 
 const githubConfigV2 = z.object({
   clientId: configString({ "x-secret": true })
+    .max(512)
     .describe("GitHub OAuth App Client ID")
     .optional(),
   clientSecret: configString({ "x-secret": true })
+    .max(1024)
     .describe("GitHub OAuth App Client Secret")
     .optional(),
 });
@@ -69,3 +71,5 @@ export default createBackendPlugin({
     extensionPoint.addStrategy(githubStrategy);
   },
 });
+
+export { githubConfigV2 };

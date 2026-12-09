@@ -24,9 +24,9 @@ import { extractErrorMessage } from "@checkstack/common";
  * Admin configuration for Telegram strategy.
  */
 const telegramConfigSchemaV1 = z.object({
-  botToken: configString({ "x-secret": true }).describe(
-    "Telegram Bot API Token from @BotFather",
-  ),
+  botToken: configString({ "x-secret": true })
+    .max(512)
+    .describe("Telegram bot API token from @BotFather"),
 });
 
 type TelegramConfig = z.infer<typeof telegramConfigSchemaV1>;
@@ -35,7 +35,7 @@ type TelegramConfig = z.infer<typeof telegramConfigSchemaV1>;
  * User configuration for Telegram - users provide their own chat ID.
  */
 const telegramUserConfigSchema = z.object({
-  chatId: z.string().describe("Your Telegram Chat ID"),
+  chatId: z.string().min(1).max(128).describe("Your Telegram chat ID"),
 });
 
 type TelegramUserConfig = z.infer<typeof telegramUserConfigSchema>;
@@ -224,3 +224,5 @@ export default createBackendPlugin({
     extensionPoint.addStrategy(telegramStrategy, pluginMetadata);
   },
 });
+
+export { telegramConfigSchemaV1, telegramUserConfigSchema };

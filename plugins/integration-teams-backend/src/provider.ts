@@ -39,11 +39,18 @@ export const TEAMS_RESOLVERS = {
 // ─── Connection schema ──────────────────────────────────────────────────
 
 export const TeamsConnectionSchema = z.object({
-  tenantId: configString({}).describe("Azure AD Tenant ID"),
-  clientId: configString({}).describe("Azure AD Application (Client) ID"),
-  clientSecret: configSecret({ id: "clientSecret" }).describe(
-    "Azure AD Client Secret",
-  ),
+  tenantId: configString({})
+    .min(1)
+    .max(255)
+    .regex(/^[A-Za-z0-9._-]+$/, "Must be a tenant GUID or domain name")
+    .describe("Azure AD tenant ID (GUID or domain)"),
+  clientId: configString({})
+    .min(1)
+    .max(255)
+    .describe("Azure AD application (client) ID"),
+  clientSecret: configSecret({ id: "clientSecret" })
+    .max(4096)
+    .describe("Azure AD client secret"),
 });
 
 export type TeamsConnectionConfig = z.infer<typeof TeamsConnectionSchema>;

@@ -38,9 +38,9 @@ export const WEBEX_RESOLVERS = {
 // ─── Connection schema ──────────────────────────────────────────────────
 
 export const WebexConnectionSchema = z.object({
-  botToken: configSecret({ id: "botToken" }).describe(
-    "Webex Bot Access Token from developer.webex.com",
-  ),
+  botToken: configSecret({ id: "botToken" })
+    .max(4096)
+    .describe("Webex bot access token from developer.webex.com"),
 });
 
 export type WebexConnectionConfig = z.infer<typeof WebexConnectionSchema>;

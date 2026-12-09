@@ -36,7 +36,10 @@ type SlackConfig = z.infer<typeof slackConfigSchemaV1>;
  * User configuration for Slack - users provide their webhook URL.
  */
 const slackUserConfigSchema = z.object({
-  webhookUrl: configString({}).url().describe("Slack Incoming Webhook URL"),
+  webhookUrl: configString({})
+    .url()
+    .max(2048)
+    .describe("Slack incoming webhook URL"),
 });
 
 type SlackUserConfig = z.infer<typeof slackUserConfigSchema>;

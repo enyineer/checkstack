@@ -167,38 +167,48 @@ const _ldapConfigV2 = z.object({
 const ldapConfigV3 = z.object({
   url: configString({})
     .url()
+    .max(2048)
     .default("ldaps://ldap.example.com:636")
     .describe("LDAP server URL (e.g., ldaps://ldap.example.com:636)"),
   bindDN: configString({})
+    .max(1024)
     .optional()
     .describe(
       "Service account DN for searching (e.g., cn=admin,dc=example,dc=com)",
     ),
   bindPassword: configString({ "x-secret": true })
+    .max(4096)
     .describe("Service account password")
     .optional(),
   baseDN: configString({})
+    .max(1024)
     .default("ou=users,dc=example,dc=com")
     .describe("Base DN for user searches (e.g., ou=users,dc=example,dc=com)"),
   searchFilter: configString({})
+    .max(1024)
     .default("(uid={0})")
     .describe("LDAP search filter, {0} will be replaced with username"),
   usernameAttribute: configString({})
+    .max(128)
     .default("uid")
     .describe("LDAP attribute to match against login username"),
   attributeMapping: z
     .object({
       email: configString({})
+        .max(128)
         .default("mail")
         .describe("LDAP attribute for email address"),
       name: configString({})
+        .max(128)
         .default("displayName")
         .describe("LDAP attribute for display name"),
       firstName: configString({})
+        .max(128)
         .default("givenName")
         .describe("LDAP attribute for first name")
         .optional(),
       lastName: configString({})
+        .max(128)
         .default("sn")
         .describe("LDAP attribute for last name")
         .optional(),
@@ -215,24 +225,33 @@ const ldapConfigV3 = z.object({
         .default(false)
         .describe("Enable group-to-role mapping"),
       memberOfAttribute: configString({})
+        .max(128)
         .default("memberOf")
         .describe("LDAP attribute containing group memberships"),
       mappings: z
         .array(
           z.object({
-            directoryGroup: configString({}).describe(
-              "Directory group DN (e.g., cn=developers,ou=groups,dc=example,dc=com)",
-            ),
+            directoryGroup: configString({})
+              .min(1)
+              .max(1024)
+              .describe(
+                "Directory group DN (e.g., cn=developers,ou=groups,dc=example,dc=com)",
+              ),
             checkstackRole: configString({
               "x-options-resolver": "roleOptions",
-            }).describe("Checkstack role ID to assign"),
+            })
+              .min(1)
+              .max(128)
+              .describe("Checkstack role ID to assign"),
           }),
         )
+        .max(500)
         .default([])
         .describe("Map directory groups to Checkstack roles"),
       defaultRole: configString({
         "x-options-resolver": "roleOptions",
       })
+        .max(128)
         .optional()
         .describe("Default role assigned to all LDAP users (optional)"),
     })
@@ -248,12 +267,16 @@ const ldapConfigV3 = z.object({
         .default(true)
         .describe("Reject unauthorized SSL certificates"),
       ca: configString({ "x-secret": true })
+        .max(65_536)
         .describe("[textarea] Custom CA certificate (PEM format)")
         .optional(),
     })
     .default({ rejectUnauthorized: true })
     .describe("TLS/SSL configuration"),
   timeout: configNumber({})
+    .int()
+    .min(100)
+    .max(120_000)
     .default(5000)
     .describe("Connection timeout in milliseconds"),
   autoCreateUsers: configBoolean({})
@@ -740,3 +763,5 @@ export default createBackendPlugin({
     });
   },
 });
+
+export { ldapConfigV4 };

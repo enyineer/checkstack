@@ -59,23 +59,34 @@ export const teamsMessageArtifactType = {
   schema: teamsMessageDataSchema,
 } as const;
 
-const teamsPostMessageConfigSchema = z.object({
+export const teamsPostMessageConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": TEAMS_RESOLVERS.CONNECTION_OPTIONS,
-  }).describe("Teams connection"),
+  })
+    .min(1)
+    .max(128)
+    .describe("Teams connection"),
   teamId: configString({
     "x-options-resolver": TEAMS_RESOLVERS.TEAM_OPTIONS,
     "x-depends-on": ["connectionId"],
-  }).describe("Target Team"),
+  })
+    .min(1)
+    .max(512)
+    .describe("Target team"),
   channelId: configString({
     "x-options-resolver": TEAMS_RESOLVERS.CHANNEL_OPTIONS,
     "x-depends-on": ["connectionId", "teamId"],
-  }).describe("Target Channel"),
+  })
+    .min(1)
+    .max(512)
+    .describe("Target channel"),
   title: configString({ "x-editor-types": ["raw"] })
+    .max(512)
     .optional()
     .describe("Card title (optional)"),
   body: configString({ "x-editor-types": ["raw"] })
     .min(1)
+    .max(28_000)
     .describe("Message body — supports markdown"),
 });
 

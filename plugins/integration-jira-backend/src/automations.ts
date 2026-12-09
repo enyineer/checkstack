@@ -89,9 +89,8 @@ export const jiraIssueSearchArtifactType: ArtifactTypeDefinition<
 
 /**
  * Per-row schema for the additional-field mappings the operator can
- * attach to a `jira.create_issue` action. Mirrors the legacy
- * `DynamicJiraFieldMappingSchema` from the subscription editor — the
- * editor still pops the field-options dropdown driven by
+ * attach to a `jira.create_issue` action. The
+ * editor pops the field-options dropdown driven by
  * `JIRA_RESOLVERS.FIELD_OPTIONS` (which depends on `projectKey` +
  * `issueTypeId`).
  *
@@ -103,42 +102,59 @@ const jiraFieldMappingSchema = z.object({
     "x-options-resolver": JIRA_RESOLVERS.FIELD_OPTIONS,
     "x-depends-on": ["connectionId", "projectKey", "issueTypeId"],
     "x-searchable": true,
-  }).describe("Jira field"),
-  value: configString({ "x-editor-types": ["raw"] }).describe("Field value"),
+  })
+    .min(1)
+    .max(255)
+    .describe("Jira field"),
+  value: configString({ "x-editor-types": ["raw"] })
+    .max(32_768)
+    .describe("Field value"),
 });
 
-const jiraCreateIssueConfigSchema = z.object({
+export const jiraCreateIssueConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
-  }).describe("Jira connection"),
+  })
+    .min(1)
+    .max(128)
+    .describe("Jira connection"),
   projectKey: configString({
     "x-options-resolver": JIRA_RESOLVERS.PROJECT_OPTIONS,
     "x-depends-on": ["connectionId"],
-  }).describe("Project key"),
+  })
+    .min(1)
+    .max(255)
+    .describe("Project key"),
   issueTypeId: configString({
     "x-options-resolver": JIRA_RESOLVERS.ISSUE_TYPE_OPTIONS,
     "x-depends-on": ["connectionId", "projectKey"],
-  }).describe("Issue type"),
+  })
+    .min(1)
+    .max(128)
+    .describe("Issue type"),
   summary: configString({ "x-editor-types": ["raw"] })
     .min(1)
+    .max(255)
     .describe("Issue summary"),
   description: configString({ "x-editor-types": ["raw"] })
+    .max(32_767)
     .optional()
     .describe("Issue description"),
   priorityId: configString({
     "x-options-resolver": JIRA_RESOLVERS.PRIORITY_OPTIONS,
     "x-depends-on": ["connectionId"],
   })
+    .max(128)
     .optional()
     .describe("Priority"),
   /**
-   * Optional additional field mappings — replaces the legacy
-   * `fieldMappings` from `JiraSubscriptionConfigSchema`. The operator
+   * Optional additional field mappings. The operator
    * picks a Jira field from the cascading dropdown and provides a
    * template value (rendered before this action runs).
    */
   fieldMappings: z
     .array(jiraFieldMappingSchema)
+    .max(100)
     .optional()
     .describe("Additional Jira field mappings"),
 });
@@ -146,19 +162,27 @@ const jiraCreateIssueConfigSchema = z.object({
 const jiraTransitionIssueConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
-  }).describe("Jira connection"),
+  })
+    .min(1)
+    .max(128)
+    .describe("Jira connection"),
   /**
    * Explicit issue key. When omitted, the dispatch engine resolves it
    * from the upstream `jira.issue` artifact in the current run scope.
    */
   issueKey: configString({ "x-editor-types": ["raw"] })
+    .max(255)
     .optional()
     .describe("Jira issue key (defaults to upstream jira.issue)"),
   transitionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.TRANSITION_OPTIONS,
     "x-depends-on": ["connectionId", "issueKey"],
-  }).describe("Transition to apply"),
+  })
+    .min(1)
+    .max(128)
+    .describe("Transition to apply"),
   comment: configString({ "x-editor-types": ["raw"] })
+    .max(32_767)
     .optional()
     .describe("Optional comment posted with the transition"),
 });
@@ -166,12 +190,17 @@ const jiraTransitionIssueConfigSchema = z.object({
 const jiraAddCommentConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
-  }).describe("Jira connection"),
+  })
+    .min(1)
+    .max(128)
+    .describe("Jira connection"),
   issueKey: configString({ "x-editor-types": ["raw"] })
+    .max(255)
     .optional()
     .describe("Jira issue key (defaults to upstream jira.issue)"),
   body: configString({ "x-editor-types": ["raw"] })
     .min(1)
+    .max(32_767)
     .describe("Comment body"),
 });
 
@@ -180,18 +209,23 @@ const jiraAddCommentConfigSchema = z.object({
  * a structured query (project / status / summary contains) and/or a raw
  * JQL string; the action ANDs them and queries Jira's search endpoint.
  */
-const jiraSearchIssuesConfigSchema = z
+export const jiraSearchIssuesConfigSchema = z
   .object({
     connectionId: configString({
       "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
-    }).describe("Jira connection"),
+    })
+    .min(1)
+    .max(128)
+    .describe("Jira connection"),
     projectKey: configString({
       "x-options-resolver": JIRA_RESOLVERS.PROJECT_OPTIONS,
       "x-depends-on": ["connectionId"],
     })
+      .max(255)
       .optional()
       .describe("Restrict to a project"),
     status: configString({ "x-editor-types": ["raw"] })
+      .max(255)
       .optional()
       .describe('Match an exact status name (e.g. "Open")'),
     statusCategory: z
@@ -201,16 +235,19 @@ const jiraSearchIssuesConfigSchema = z
         "Match a status category: new = To Do, indeterminate = In Progress, done = Done",
       ),
     labels: configString({ "x-editor-types": ["raw"] })
+      .max(1024)
       .optional()
       .describe(
         "Match issues carrying ALL of these labels. Space- or comma-separated; the most reliable way to find the ticket for a specific system (tag it with a stable label on create, e.g. checkstack-sys-<systemId>).",
       ),
     summaryContains: configString({ "x-editor-types": ["raw"] })
+      .max(1024)
       .optional()
       .describe(
         "Match issues whose summary contains this text. Jira's text match is fuzzy/word-stemmed, so this OVER-matches unrelated tickets — prefer `labels` to correlate to a specific entity.",
       ),
     jql: configString({ "x-editor-types": ["raw"] })
+      .max(8192)
       .optional()
       .describe("Raw JQL, ANDed with the structured filters above"),
   })

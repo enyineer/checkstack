@@ -54,16 +54,23 @@ export const webexMessageArtifactType = {
   schema: webexMessageDataSchema,
 } as const;
 
-const webexPostMessageConfigSchema = z.object({
+export const webexPostMessageConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": WEBEX_RESOLVERS.CONNECTION_OPTIONS,
-  }).describe("Webex connection"),
+  })
+    .min(1)
+    .max(128)
+    .describe("Webex connection"),
   roomId: configString({
     "x-options-resolver": WEBEX_RESOLVERS.ROOM_OPTIONS,
     "x-depends-on": ["connectionId"],
-  }).describe("Target Webex space"),
+  })
+    .min(1)
+    .max(512)
+    .describe("Target Webex space"),
   markdown: configString({ "x-editor-types": ["raw"] })
     .min(1)
+    .max(7439)
     .describe("Markdown message body"),
 });
 

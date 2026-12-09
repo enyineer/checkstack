@@ -61,16 +61,20 @@ export const JiraConnectionConfigSchema = z
       .enum(JIRA_AUTH_MODES)
       .default("cloud")
       .describe("Authentication mode"),
-    baseUrl: configString({}).url().describe("Jira base URL"),
+    baseUrl: configString({})
+      .url()
+      .max(2048)
+      .describe("Jira base URL"),
     email: configString({
       "x-hidden-when": { authMode: ["datacenter"] },
     })
       .email()
+      .max(320)
       .optional()
       .describe("Jira user email"),
-    apiToken: configSecret({ id: "apiToken" }).describe(
-      "API token or Personal Access Token",
-    ),
+    apiToken: configSecret({ id: "apiToken" })
+      .max(4096)
+      .describe("API token or Personal Access Token"),
   })
   .superRefine((data, ctx) => {
     if (data.authMode === "cloud" && !data.email) {

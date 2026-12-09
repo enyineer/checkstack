@@ -110,8 +110,8 @@ export const jiraPlugin = createBackendPlugin({
       init: async ({ logger }) => {
         logger.debug("🔌 Registering Jira Integration Provider...");
 
-        // Legacy integration provider (still wired for the existing
-        // subscription-based delivery path until Phase 6/8).
+        // Integration provider: connection test and option resolvers for
+        // the automation actions registered below.
         const jiraProvider = createJiraProvider();
         const integrationExt = env.getExtensionPoint(
           integrationProviderExtensionPoint,

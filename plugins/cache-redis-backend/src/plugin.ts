@@ -1,19 +1,21 @@
 import type { CachePlugin, CacheProvider } from "@checkstack/cache-api";
 import type { Logger } from "@checkstack/backend-api";
 import { z } from "zod";
+import { configString } from "@checkstack/backend-api";
 import { RedisCache } from "./redis-cache";
 
 const configSchema = z.object({
-  host: z.string().min(1).default("localhost").describe("Redis host"),
+  host: z.string().min(1).max(253).default("localhost").describe("Redis host"),
   port: z.number().int().min(1).max(65_535).default(6379).describe("Redis port"),
-  password: z
-    .string()
+  password: configString({ "x-secret": true })
+    .max(4096)
     .optional()
     .describe("Redis password (omit for an unauthenticated instance)"),
   db: z
     .number()
     .int()
     .min(0)
+    .max(255)
     .default(0)
     .describe("Redis logical database index"),
 });

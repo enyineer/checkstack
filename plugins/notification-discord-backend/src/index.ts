@@ -36,7 +36,10 @@ type DiscordConfig = z.infer<typeof discordConfigSchemaV1>;
  * User configuration for Discord - users provide their webhook URL.
  */
 const discordUserConfigSchema = z.object({
-  webhookUrl: configString({}).url().describe("Discord Webhook URL"),
+  webhookUrl: configString({})
+    .url()
+    .max(2048)
+    .describe("Discord webhook URL"),
 });
 
 type DiscordUserConfig = z.infer<typeof discordUserConfigSchema>;
