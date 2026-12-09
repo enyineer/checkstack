@@ -38,6 +38,7 @@ import {
   fleetSize,
   problemsFromGroups,
 } from "../logic/triageProblems";
+import { sectionAccess } from "../logic/sectionAccess";
 
 /** Headline for the problem list when an active severity filter has no matches. */
 const filterEmptyTitle = (tone: SystemSignalTone): string => {
@@ -110,8 +111,16 @@ export const DashboardSystemHealthSection: React.FC = () => {
   const healthyCount = Math.max(systemsCount - problems.length, 0);
   const catalogHref = resolveRoute(catalogRoutes.routes.home);
 
+  const access = sectionAccess({
+    allowed: canViewIssues,
+    loading: issuesAccessLoading,
+  });
+  // A visitor who may not see triage issues (e.g. an anonymous visitor) gets
+  // no section at all rather than a "System health" header over nothing.
+  if (access === "hidden") return null;
+
   const renderOverview = () => {
-    if (issuesAccessLoading || (canViewIssues && isLoading)) {
+    if (access === "checking" || isLoading) {
       return (
         <div className="space-y-[var(--d-gap)]">
           <Skeleton variant="chart" />
@@ -123,8 +132,6 @@ export const DashboardSystemHealthSection: React.FC = () => {
         </div>
       );
     }
-
-    if (!canViewIssues) return null;
 
     if (isError) {
       return (

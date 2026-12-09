@@ -7,6 +7,7 @@ import {
   catalogConfigureHref,
 } from "@checkstack/catalog-common";
 import { TipBanner } from "@checkstack/tips-frontend";
+import { useAccessRules } from "@checkstack/auth-frontend";
 import { pluginMetadata as dashboardTipMetadata } from "../pluginMetadata";
 import { QueueLagAlert } from "@checkstack/queue-frontend";
 import { GettingStartedChecklist } from "./GettingStartedChecklist";
@@ -24,6 +25,9 @@ export const DashboardWelcomeSection: React.FC = () => {
   const navigate = useNavigate();
   const accessApi = useApi(accessApiRef);
   const catalogClient = usePluginClient(CatalogApi);
+  // The welcome tip talks to someone setting Checkstack up ("add a system in
+  // the Catalog"); an anonymous visitor cannot act on it.
+  const { isAuthenticated } = useAccessRules();
 
   const { allowed: canManageCatalog } = accessApi.useAccess(
     catalogAccess.system.manage,
@@ -40,6 +44,7 @@ export const DashboardWelcomeSection: React.FC = () => {
     <>
       <QueueLagAlert />
 
+      {isAuthenticated && (
       <TipBanner
         plugin={dashboardTipMetadata}
         id="welcome"
@@ -72,6 +77,7 @@ export const DashboardWelcomeSection: React.FC = () => {
           </span>
         }
       />
+      )}
 
       {/*
         Fresh-install next steps. Gated on the entities query having resolved

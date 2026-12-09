@@ -1,11 +1,15 @@
 import React, { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { SectionHeader, TerminalFeed, type TerminalEntry } from "@checkstack/ui";
 import { Terminal } from "lucide-react";
-import { HEALTH_CHECK_RUN_COMPLETED } from "@checkstack/healthcheck-common";
+import {
+  HEALTH_CHECK_RUN_COMPLETED,
+  healthCheckAccess,
+} from "@checkstack/healthcheck-common";
 import { useSignal } from "@checkstack/signal-frontend";
 import { buildRunActivityContent } from "../logic/recentActivity";
+import { sectionAccess } from "../logic/sectionAccess";
 
 const MAX_TERMINAL_ENTRIES = 8;
 
@@ -38,6 +42,10 @@ const statusToVariant = (
  */
 export const DashboardRecentActivitySection: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
+  const accessApi = useApi(accessApiRef);
+  // The feed shows health-check results: hidden from a visitor (e.g. an
+  // anonymous one) whose role lacks the health check status rule.
+  const statusAccess = accessApi.useAccess(healthCheckAccess.status);
   const [terminalEntries, setTerminalEntries] = useState<TerminalEntry[]>([]);
 
   const { data: entitiesData } = catalogClient.getEntities.useQuery(
@@ -76,6 +84,7 @@ export const DashboardRecentActivitySection: React.FC = () => {
     },
   );
 
+  if (sectionAccess(statusAccess) !== "shown") return null;
   if (systemsCount === 0) return null;
 
   return (
