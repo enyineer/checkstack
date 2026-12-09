@@ -38,9 +38,6 @@
       "path": "../gitops-common"
     },
     {
-      "path": "../healthcheck-common"
-    },
-    {
       "path": "../integration-backend"
     },
     {

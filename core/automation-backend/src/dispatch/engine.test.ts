@@ -1226,7 +1226,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
         }
         return { states };
       },
-    } as unknown as ReturnType<typeof makeDispatchDeps>["deps"]["healthCheckClient"];
+    } as unknown as ReturnType<typeof makeDispatchDeps>["deps"]["healthStateProvider"];
   }
 
   it("makes health.system.* readable in an action config template", async () => {
@@ -1237,7 +1237,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
     const since = new Date("2026-05-30T11:00:00.000Z");
     const { deps } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: healthClient("unhealthy", since),
+      healthStateProvider: healthClient("unhealthy", since),
     });
 
     const result = await dispatchTrigger(deps, {
@@ -1266,7 +1266,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
     const since = new Date(Date.now() - 45 * 60_000);
     const { deps } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: healthClient("unhealthy", since),
+      healthStateProvider: healthClient("unhealthy", since),
     });
 
     const result = await dispatchTrigger(deps, {
@@ -1319,7 +1319,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
     const since = new Date("2026-05-30T11:00:00.000Z");
     const { deps } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: healthClient("unhealthy", since, 4),
+      healthStateProvider: healthClient("unhealthy", since, 4),
     });
 
     // Flapping rule: a numeric_state condition over the windowed count.
@@ -1353,7 +1353,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
     const since = new Date("2026-05-30T11:00:00.000Z");
     const { deps } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: healthClient("unhealthy", since, 1),
+      healthStateProvider: healthClient("unhealthy", since, 1),
     });
 
     // 1 transition is NOT above 2 → the condition guard halts the run.

@@ -67,6 +67,8 @@ import type { QueueManager } from "@checkstack/queue-api";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
+  automationHealthStateExtensionPoint,
+  type AutomationHealthStateProvider,
   automationTriggerExtensionPoint,
   entityExtensionPoint,
   type EntityHandle,
@@ -107,6 +109,7 @@ import {
   type SatelliteCheckBridge,
 } from "@checkstack/satellite-backend";
 import { createSatelliteCheckBridge } from "./satellite-bridge";
+import { createAutomationHealthStateProvider } from "./automation-health-state";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
@@ -218,6 +221,28 @@ export default createBackendPlugin({
       reason: "raw-sample",
       note: "High-frequency individual check executions. The per-system aggregate is the `health` entity; raw runs stay a numeric_state wake source only.",
     });
+
+    // ─── Automation health state ───────────────────────────────────────
+    // automation-backend OWNS the sensing-layer health-state contract; healthcheck
+    // supplies it (automation imports no health-check package). Bound lazily:
+    // automations only evaluate after init, when `automationHealthState` is set.
+    let automationHealthState: AutomationHealthStateProvider | undefined;
+    const requireHealthState = (): AutomationHealthStateProvider => {
+      if (!automationHealthState) {
+        throw new Error("Automation health state used before init");
+      }
+      return automationHealthState;
+    };
+    env
+      .getExtensionPoint(automationHealthStateExtensionPoint)
+      .registerHealthStateProvider(
+        {
+          getHealthState: (input) => requireHealthState().getHealthState(input),
+          getBulkHealthState: (input) =>
+            requireHealthState().getBulkHealthState(input),
+        },
+        pluginMetadata,
+      );
 
     // ─── Satellite check bridge ────────────────────────────────────────
     // satellite-backend OWNS the bridge contract (assignments out, results in,
@@ -661,23 +686,34 @@ export default createBackendPlugin({
         });
         rpc.registerRouter(healthCheckRouter, healthCheckContract);
 
-        // Contribute the satellite check bridge (same service wiring as the
-        // router so config secrets and the post-run path behave identically).
+        // One service wired exactly like the router's (config secrets, catalog),
+        // shared by the contributions below so they behave identically to the
+        // RPCs they replace.
+        const wiredService = new HealthCheckService(
+          database as SafeDatabase<typeof schema>,
+          healthCheckRegistry,
+          collectorRegistry,
+          config,
+          catalogClient,
+          configSecrets,
+        );
+
+        // Contribute the satellite check bridge.
         satelliteBridge = createSatelliteCheckBridge({
-          service: new HealthCheckService(
-            database as SafeDatabase<typeof schema>,
-            healthCheckRegistry,
-            collectorRegistry,
-            config,
-            catalogClient,
-            configSecrets,
-          ),
+          service: wiredService,
           cache,
           catalogClient,
           reactToSatelliteRun,
           registry: healthCheckRegistry,
           collectorRegistry,
           secretDeps: { internalSecrets, secretResolver },
+        });
+
+        // Contribute live health state to the automation sensing layer.
+        automationHealthState = createAutomationHealthStateProvider({
+          service: wiredService,
+          maintenanceClient,
+          logger,
         });
 
         // Register command palette commands

@@ -12,7 +12,7 @@ import type {
 import type { QueueManager } from "@checkstack/queue-api";
 import type { FilterRegistry } from "@checkstack/template-engine";
 import type { InferClient } from "@checkstack/common";
-import type { HealthCheckApi } from "@checkstack/healthcheck-common";
+import type { AutomationHealthStateProvider } from "../health-state-provider";
 
 import type { ActionRegistry } from "../action-registry";
 import type { ArtifactTypeRegistry } from "../artifact-type-registry";
@@ -72,7 +72,7 @@ export interface DispatchDeps {
    * omit it — enrichment then fails open to an empty `health` namespace,
    * and a dwell with no client re-confirms without a status gate.
    */
-  healthCheckClient?: InferClient<typeof HealthCheckApi>;
+  healthStateProvider?: AutomationHealthStateProvider;
   /**
    * Kind-agnostic entity resolver for reactive `wait_until` wake re-eval
    * (reactive automation engine §3.6, §8). On wake, the engine re-enriches
@@ -82,7 +82,7 @@ export interface DispatchDeps {
    * enrichment then leaves that kind unresolved, fail-open). Optional so test
    * harnesses / minimal installs without the entity store omit it — non-health
    * waits then can't re-resolve their state (health waits still work via
-   * `healthCheckClient`).
+   * `healthStateProvider`).
    */
   entityResolverFor?: (kind: string) => EntityKindResolver | undefined;
   /** Persistence backend for pre-run `for:` dwell timers. */

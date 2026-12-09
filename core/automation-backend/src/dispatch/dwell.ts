@@ -116,9 +116,9 @@ async function resolveArmedStatus(args: {
   contextKey: string | null;
 }): Promise<string | null> {
   const { deps, contextKey } = args;
-  if (!deps.healthCheckClient || !contextKey) return null;
+  if (!deps.healthStateProvider || !contextKey) return null;
   try {
-    const state = await deps.healthCheckClient.getHealthState({
+    const state = await deps.healthStateProvider.getHealthState({
       systemId: contextKey,
     });
     return state.status;
@@ -236,9 +236,9 @@ async function reconfirmStatus(args: {
   // No status was captured at arm time (no client / unresolvable system):
   // proceed without a gate — the pre-run conditions still apply downstream.
   if (dwell.armedStatus === null) return true;
-  if (!deps.healthCheckClient || !dwell.contextKey) return true;
+  if (!deps.healthStateProvider || !dwell.contextKey) return true;
   try {
-    const state = await deps.healthCheckClient.getHealthState({
+    const state = await deps.healthStateProvider.getHealthState({
       systemId: dwell.contextKey,
     });
     return state.status === dwell.armedStatus;

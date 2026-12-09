@@ -244,7 +244,7 @@ async function cancelStaleDwells(
   args: HandleTriggerFiringArgs,
   matches: LoadedAutomation[],
 ): Promise<void> {
-  const client = args.deps.healthCheckClient;
+  const client = args.deps.healthStateProvider;
   if (!client || args.contextKey === null) return;
 
   let currentStatus: string | undefined;
@@ -301,7 +301,7 @@ async function wakeWaitingRuns(args: HandleTriggerFiringArgs): Promise<void> {
         });
         await enrichScopeWithState({
           scope: ctx,
-          client: args.deps.healthCheckClient,
+          client: args.deps.healthStateProvider,
           logger: args.deps.logger,
           contextKey: args.contextKey,
         });
@@ -425,7 +425,7 @@ async function maybeStartRun(input: MaybeStartRunArgs): Promise<void> {
     });
     await enrichScopeWithState({
       scope: filterScope,
-      client: args.deps.healthCheckClient,
+      client: args.deps.healthStateProvider,
       logger: args.deps.logger,
       contextKey: args.contextKey,
       usesState: args.automation.definition.uses_state,
@@ -538,7 +538,7 @@ export const startRunRespectingMode: StartRunFromDwell = async (args) => {
     });
     await enrichScopeWithState({
       scope: gateScope,
-      client: args.deps.healthCheckClient,
+      client: args.deps.healthStateProvider,
       logger: args.deps.logger,
       contextKey: args.contextKey,
       usesState: args.automation.definition.uses_state,
@@ -717,7 +717,7 @@ async function resolvePartitionKey(
     });
     await enrichScopeWithState({
       scope,
-      client: args.deps.healthCheckClient,
+      client: args.deps.healthStateProvider,
       logger: args.deps.logger,
       contextKey: args.contextKey,
       usesState: args.automation.definition.uses_state,

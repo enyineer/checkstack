@@ -21,7 +21,10 @@ import {
   createDefaultFilterRegistry,
   type FilterRegistry,
 } from "@checkstack/template-engine";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import {
+  AutomationHealthStateRegistry,
+  automationHealthStateExtensionPoint,
+} from "./health-state-provider";
 import { AuthApi } from "@checkstack/auth-common";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import {
@@ -293,6 +296,15 @@ export default createBackendPlugin({
       },
     });
 
+    // Live health state for the sensing layer is CONTRIBUTED by the plugin that
+    // owns health checks (automation imports no health-check package). Buffered
+    // here; `current()` is undefined on installs without one (fail-open).
+    const healthStateRegistry = new AutomationHealthStateRegistry();
+    env.registerExtensionPoint(
+      automationHealthStateExtensionPoint,
+      healthStateRegistry,
+    );
+
     // GitOps `Automation` kind. The DB isn't available until init(), so a
     // mutable ref is populated there and read by the reconcile closures
     // (only invoked during sync, well after init) — mirrors catalog-backend.
@@ -533,7 +545,7 @@ export default createBackendPlugin({
           // for TRIGGER/CONDITION evaluation (event delivery), NOT for action
           // execution - actions run as the automation's `runAs` service
           // account via `rpcClientForApplication` below.
-          healthCheckClient: rpcClient.forPlugin(HealthCheckApi),
+          healthStateProvider: healthStateRegistry.current(),
           // Per-run application-scoped client factory: the engine builds the
           // run's client from the automation's `runAs` and threads it into
           // every action's `context.rpcClient`, so ALL action data access
@@ -871,6 +883,11 @@ export {
   automationTriggerConfigsRef,
   automationTemplateExtensionPoint,
 } from "./extension-points";
+export {
+  automationHealthStateExtensionPoint,
+  type AutomationHealthState,
+  type AutomationHealthStateProvider,
+} from "./health-state-provider";
 
 // Entity state machine — the typed path to reactive state. The internal
 // ENTITY_CHANGED hook is intentionally NOT re-exported (§6.1).

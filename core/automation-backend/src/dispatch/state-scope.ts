@@ -17,10 +17,8 @@
  * logged, never silent.
  */
 import type { Logger } from "@checkstack/backend-api";
-import { extractErrorMessage, type InferClient } from "@checkstack/common";
-import type { HealthCheckApi } from "@checkstack/healthcheck-common";
-
-type HealthCheckClient = InferClient<typeof HealthCheckApi>;
+import { extractErrorMessage } from "@checkstack/common";
+import type { AutomationHealthStateProvider as HealthStateProvider } from "../health-state-provider";
 
 /**
  * Hard cap on systems resolved per evaluation. `uses_state` is already
@@ -98,7 +96,7 @@ function toScopeState(state: {
 export interface EnrichScopeArgs {
   /** The mutable scope to fold `health` into. Returned for convenience. */
   scope: Record<string, unknown>;
-  client: HealthCheckClient | undefined;
+  client: HealthStateProvider | undefined;
   logger: Logger;
   /** Resolved trigger context key — treated as the implicit system id. */
   contextKey: string | null;
