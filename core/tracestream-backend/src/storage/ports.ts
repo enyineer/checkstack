@@ -513,6 +513,25 @@ export interface SystemLinkStore {
    */
   listStreamsForSystem(args: { systemId: string }): Promise<LinkedStream[]>;
   /**
+   * The systems each stream is linked to (ONE set-based query): the `parentsOf`
+   * half of the team-access inheritance edge. Unlinked streams are absent.
+   */
+  listSystemIdsByStreams(args: {
+    streamIds: string[];
+  }): Promise<Map<string, string[]>>;
+  /**
+   * The streams linked to each system (ONE set-based query): the `childrenOf`
+   * half of the inheritance edge. Systems without a stream are absent.
+   */
+  listStreamIdsBySystems(args: {
+    systemIds: string[];
+  }): Promise<Map<string, string[]>>;
+  /**
+   * Drop every link to a deleted catalog system, so a stream is not left
+   * inheriting through a system that no longer exists. Returns the rows removed.
+   */
+  removeLinksForSystem(args: { systemId: string }): Promise<number>;
+  /**
    * Bulk signal-state lookup for the dashboard: for every stream linked to ANY
    * of `systemIds`, its name, the subset of the requested systems it links to,
    * and its newest important event at/after `since` (the 24h window) if any.

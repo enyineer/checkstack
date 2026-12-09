@@ -128,11 +128,11 @@ export const dependencyContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [dependencyAccess.dependency.manage],
-    // A dependency edge is authorized by MANAGE on its SOURCE system (the target
-    // is not access-checked). Scope on the `catalog.system` parent so a team
-    // that manages the source system may edit its dependencies without the
-    // global `dependency.manage` rule. (An `idParam` here would wrongly look for
-    // a `dependency` grant keyed by the system id, which never exists.)
+    // Creating an edge needs MANAGE on its SOURCE system here (the edge has no
+    // id yet) and on its TARGET system in the handler: an edge inherits through
+    // BOTH systems (configuration), so the creator must be able to change it
+    // afterwards. (An `idParam` would wrongly look for a `dependency` grant
+    // keyed by the system id, which never exists.)
     instanceAccess: {
       parentScope: {
         resourceType: "catalog.system",
@@ -142,7 +142,7 @@ export const dependencyContract = {
     },
     accessNote: {
       summary:
-        "the caller must also be able to READ the target catalog system (NOT_FOUND otherwise).",
+        "the caller must also be able to MANAGE the target catalog system (NOT_FOUND when it cannot be read, FORBIDDEN when it is readable but not manageable), because the edge inherits access through both of its systems.",
     },
   })
     .input(CreateDependencyInputSchema)
@@ -158,18 +158,10 @@ export const dependencyContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [dependencyAccess.dependency.manage],
-    // Authorized by MANAGE on the source system (`systemId`).
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "manage",
-        idParam: "systemId",
-      },
-    },
-    accessNote: {
-      summary:
-        "the dependency must have `systemId` as its SOURCE system (NOT_FOUND otherwise), so a manager of one system cannot act on another system's edges.",
-    },
+    // The edge is authorized by its own id: the global `dependency.manage` rule
+    // OR a team Editor/Owner role on EVERY system it connects (source AND
+    // target). The edge inherits through both systems (configuration kind).
+    instanceAccess: { idParam: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateDependencyInputSchema)
@@ -185,18 +177,10 @@ export const dependencyContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [dependencyAccess.dependency.manage],
-    // Authorized by MANAGE on the source system (`systemId`).
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "manage",
-        idParam: "systemId",
-      },
-    },
-    accessNote: {
-      summary:
-        "the dependency must have `systemId` as its SOURCE system (NOT_FOUND otherwise), so a manager of one system cannot act on another system's edges.",
-    },
+    // The edge is authorized by its own id: the global `dependency.manage` rule
+    // OR a team Editor/Owner role on EVERY system it connects (source AND
+    // target). The edge inherits through both systems (configuration kind).
+    instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(

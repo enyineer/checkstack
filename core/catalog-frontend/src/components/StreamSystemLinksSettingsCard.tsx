@@ -40,6 +40,11 @@ export interface StreamSystemLinksSettingsCardProps {
   canManage: boolean;
   /** Observed `service.name` values feeding the editor's suggestion chips. */
   suggestions?: StreamSystemSuggestions;
+  /**
+   * The caller holds the stream plugin's global manage rule (may link any
+   * readable system); otherwise the picker offers only manageable systems.
+   */
+  allowAnyReadable?: boolean;
   /** Card title. Defaults to "Linked systems". */
   title?: string;
   /** Card description copy (plugin-specific wording for what the links mean). */
@@ -64,6 +69,7 @@ export function StreamSystemLinksSettingsCard({
   saving,
   canManage,
   suggestions,
+  allowAnyReadable,
   title = "Linked systems",
   description,
 }: StreamSystemLinksSettingsCardProps) {
@@ -85,6 +91,7 @@ export function StreamSystemLinksSettingsCard({
           onChange={setDraft}
           disabled={disabled}
           suggestions={suggestions}
+          allowAnyReadable={allowAnyReadable}
         />
       </CardContent>
       {canManage && (

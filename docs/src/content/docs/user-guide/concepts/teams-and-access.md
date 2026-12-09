@@ -93,7 +93,7 @@ Making a team the owner of a resource moves the previous owner down to Editor.
 
 Some things hang off a system: incidents and maintenances (operational records), and health-check assignments, SLOs, log, metric and trace streams, automations and dashboards (configuration). A team's role on the system applies to them:
 
-| What you do | Incidents and maintenances | Health checks, SLOs, streams, automations |
+| What you do | Incidents and maintenances | Health checks, SLOs, dependencies, dashboards, streams, status pages |
 |-------------|----------------------------|--------------------------------------------|
 | See it | Role on **any** linked system | Role on **any** linked system |
 | Act on it (operate) | Responder or higher on **any** linked system | Responder or higher on **every** linked system |
@@ -104,7 +104,7 @@ The rule behind the table: records people work during an incident are shared by 
 A thing with no linked system gets only the roles granted directly on it. You can still grant a team a role on one incident or one check; that works alongside what it inherits.
 
 > [!NOTE]
-> Inheritance is rolling out type by type. Incidents follow their systems today. Other attached things follow in later releases and keep their existing per-resource grants until then.
+> Inheritance is rolling out type by type. Incidents, maintenances, health checks and SLOs follow their systems today. Dependencies, system dashboards, log, metric and trace streams and status pages follow their systems too. Automations are not linked to a system, so they keep their per-automation grants. Anomalies and triage issues have no grants of their own: a team Responder on a system acknowledges and suppresses its anomalies and issues, a Viewer only sees them.
 
 ### Who can access a resource
 

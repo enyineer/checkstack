@@ -52,6 +52,10 @@ Home has a second view, **Dashboard** (`/?view=dashboard`), which shows your hom
 
 You can make any dashboard your own home dashboard. See [your home dashboard](/checkstack/user-guide/concepts/system-dashboards/#your-home-dashboard).
 
+## Who can see and change a dependency
+
+A dependency connects two systems, and both ends count. A team with any role on **either** system sees the dependency. Creating, editing or deleting one needs the Editor role on **both** systems (or the global dependency manage permission), because the edge changes what both systems depend on. The target picker when you connect two systems only offers systems you can change, and an edge you cannot change on both ends is shown read-only. If both systems are **Private**, the dependency is hidden from everyone without a team role on one of them. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
+
 ## Where to go next
 
 - [Home](/checkstack/user-guide/concepts/home/) for acknowledging, snoozing and scope.

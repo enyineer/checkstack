@@ -1,4 +1,9 @@
 import { describe, expect, it } from "bun:test";
+import {
+  createInheritanceWorld,
+  PRIVATE_MARKER,
+  teamRole,
+} from "@checkstack/test-utils-backend";
 import type { DashboardVisibility } from "@checkstack/dashboards-common";
 import {
   canViewDashboard,
@@ -92,28 +97,38 @@ describe("canViewDashboard", () => {
   });
 });
 
-/** Fake auth: `granted` = dashboard ids with a team grant, `systems` = readable system ids. */
+/**
+ * The platform decision comes from the shared inheritance world: `granted` =
+ * dashboard ids with a direct team grant, `privateSystems` = systems carrying
+ * the privacy marker (their dashboards inherit it).
+ */
 function makeAuth({
   granted = [] as string[],
-  systems = [] as string[],
+  privateSystems = ["s-priv"] as string[],
   anonymousRules = ["dashboards.published.read"],
 } = {}) {
+  const world = createInheritanceWorld({
+    childType: "dashboards.dashboard",
+    kind: "configuration",
+  });
+  world.setTeams({ userId: "t", teamIds: ["team"] });
+  for (const row of rows) {
+    if (row.systemId) {
+      world.setLinks({ childId: row.id, systemIds: [row.systemId] });
+    }
+    if (granted.includes(row.id)) {
+      world.setChildTuples({
+        childId: row.id,
+        tuples: [teamRole({ teamId: "team", role: "viewer" })],
+      });
+    }
+  }
+  for (const systemId of privateSystems) {
+    world.setSystemTuples({ systemId, tuples: [PRIVATE_MARKER] });
+  }
   return {
+    ...world.auth,
     getAnonymousAccessRules: async () => anonymousRules,
-    filterPublicObjectIds: async ({ objectIds }: { objectIds: string[] }) =>
-      objectIds.filter((id) => systems.includes(id)),
-    listAccessibleObjectIds: async ({
-      objectType,
-      objectIds,
-      hasGlobalAccess,
-    }: {
-      objectType: string;
-      objectIds: string[];
-      hasGlobalAccess: boolean;
-    }) =>
-      objectType === "catalog.system"
-        ? objectIds.filter((id) => hasGlobalAccess && systems.includes(id))
-        : objectIds.filter((id) => granted.includes(id)),
   };
 }
 
@@ -132,37 +147,67 @@ const run = (
 const globalReader = {
   type: "user" as const,
   id: "g",
-  accessRules: ["catalog.system.read", "dashboards.dashboard.read"],
+  accessRules: ["dashboards.dashboard.read"],
 };
+/** Same rules, but on the team that holds the direct grants. */
+const teamReader = { ...globalReader, id: "t" };
 
 describe("filterDashboardsForCaller", () => {
-  it("a reader sees non-team dashboards on readable systems and global ones", async () => {
-    expect(await run(globalReader, makeAuth({ systems: ["s-pub"] }))).toEqual(["d-auth", "g-public"]);
+  it("a reader sees non-team dashboards on public systems and global ones", async () => {
+    expect(await run(globalReader, makeAuth())).toEqual(["d-auth", "g-public"]);
   });
 
-  it("a team grant reveals a team-only dashboard, but never on an unreadable system", async () => {
-    const auth = makeAuth({ systems: ["s-pub"], granted: ["d-team", "d-priv-system"] });
-    expect(await run(globalReader, auth)).toEqual(["d-auth", "d-team", "g-public"]);
+  it("a team grant reveals a team-only dashboard, but a private system still hides it from a non-member", async () => {
+    // `g` is not on the team: the grant does not apply to them.
+    expect(await run(globalReader, makeAuth({ granted: ["d-team"] }))).toEqual([
+      "d-auth",
+      "g-public",
+    ]);
+    // A member of the granting team sees the team-only dashboard.
+    expect(await run(teamReader, makeAuth({ granted: ["d-team"] }))).toEqual([
+      "d-auth",
+      "d-team",
+      "g-public",
+    ]);
+  });
+
+  it("a team role on the private system reveals its dashboards", async () => {
+    const auth = makeAuth({ granted: ["d-priv-system"] });
+    expect(await run(teamReader, auth)).toContain("d-priv-system");
+    expect(await run(globalReader, auth)).not.toContain("d-priv-system");
   });
 
   it("a team viewer with NO global rule sees exactly the dashboards their grants allow", async () => {
-    // No dashboards rule at all (only the system read a viewer has): the
-    // middleware lets them in through the team grant (typeScoped), and the
-    // handler narrows to the granted dashboards plus nothing else (the
-    // signed-in/public visibility needs the read rule).
-    const teamOnly = {
-      type: "user" as const,
-      id: "t",
-      accessRules: ["catalog.system.read"],
-    };
-    const auth = makeAuth({ systems: ["s-pub"], granted: ["d-team"] });
-    expect(await run(teamOnly, auth)).toEqual(["d-team"]);
-    expect(await run(teamOnly, makeAuth({ systems: ["s-pub"] }))).toEqual([]);
+    // No dashboards rule at all: the middleware lets them in through the team
+    // grant (typeScoped), and the handler narrows to the granted dashboards
+    // plus nothing else (the signed-in/public visibility needs the read rule).
+    const teamOnly = { type: "user" as const, id: "t", accessRules: [] };
+    expect(await run(teamOnly, makeAuth({ granted: ["d-team"] }))).toEqual(["d-team"]);
+    expect(await run(teamOnly, makeAuth())).toEqual([]);
   });
 
   it("anonymous visitors only see public dashboards", async () => {
-    expect(await run(undefined, makeAuth({ systems: ["s-pub"] }))).toEqual(["g-public"]);
+    expect(await run(undefined, makeAuth())).toEqual(["g-public"]);
     expect(await run(undefined, makeAuth({ anonymousRules: [] }))).toEqual([]);
+  });
+
+  it("anonymous visitors never see a public dashboard of a private system", async () => {
+    const privatePublic = [
+      { id: "p", systemId: "s-priv", visibility: "public" as const, visibleRoleIds: [] },
+    ];
+    const world = createInheritanceWorld({
+      childType: "dashboards.dashboard",
+      kind: "configuration",
+    });
+    world.setLinks({ childId: "p", systemIds: ["s-priv"] });
+    world.setSystemTuples({ systemId: "s-priv", tuples: [PRIVATE_MARKER] });
+    const auth = {
+      ...world.auth,
+      getAnonymousAccessRules: async () => ["dashboards.published.read"],
+    };
+    expect(
+      await filterDashboardsForCaller({ user: undefined, auth, rows: privatePublic }),
+    ).toEqual([]);
   });
 
   it("service: everything", async () => {

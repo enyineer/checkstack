@@ -3,6 +3,7 @@ import {
   coreServices,
   createServiceRef,
   runOnce,
+  type ResourceInheritanceRegistry,
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import {
@@ -162,6 +163,8 @@ export default createBackendPlugin({
     // Captured in init() so afterPluginsReady() can run the initial reconcile
     // once every plugin's source types / sinks are registered.
     let telemetry: TelemetryTeardown | null = null;
+    // Captured in init() for the one-shot grant backfill in afterPluginsReady().
+    let inheritance: ResourceInheritanceRegistry | undefined;
 
     env.registerInit({
       schema,
@@ -174,6 +177,7 @@ export default createBackendPlugin({
         queueManager: coreServices.queueManager,
         instanceRuntime: coreServices.instanceRuntime,
         advisoryLock: coreServices.advisoryLock,
+        resourceResolverRegistry: coreServices.resourceResolverRegistry,
         internalSecrets: internalSecretsRef,
         secretResolver: secretResolverRef,
       },
@@ -188,7 +192,9 @@ export default createBackendPlugin({
         instanceRuntime,
         internalSecrets,
         secretResolver,
+        resourceResolverRegistry,
       }) => {
+        inheritance = resourceResolverRegistry.inheritance;
         // Settings > Organization > Telemetry (palette, findSettings).
         registerSearchProvider({
           pluginMetadata,
@@ -282,6 +288,7 @@ export default createBackendPlugin({
             internalSecrets,
             advisoryLock,
             logger,
+            inheritance,
           });
         } catch (error) {
           logger.warn(

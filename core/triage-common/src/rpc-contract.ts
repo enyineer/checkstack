@@ -132,7 +132,8 @@ export const triageContract = {
     // OPERATE rule (`triage.issues.operate`, "Acknowledge issues"). The
     // per-system decision is READ on the system (`parentScope`): a Responder
     // acknowledges what they can see. The middleware enforces the own operate
-    // rule globally or via a team grant on the system at the manage level.
+    // rule globally or via the Responder role (or higher) of a team on the
+    // system.
     // Snooze is personal and stays on the read rule.
     access: [triageAccess.acknowledge],
     instanceAccess: {

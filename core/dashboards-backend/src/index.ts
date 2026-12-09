@@ -12,7 +12,10 @@ import { registerSearchProvider } from "@checkstack/command-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import { extractErrorMessage, qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
 import { createCachedScope } from "@checkstack/cache-utils";
-import { filterCatalogIdsForCaller } from "@checkstack/catalog-common";
+import {
+  catalogResourceTypes,
+  filterCatalogIdsForCaller,
+} from "@checkstack/catalog-common";
 import {
   createSystemAccessResolver,
   filterAccessibleIds,
@@ -175,9 +178,26 @@ export default createBackendPlugin({
           },
           pluginMetadata,
         );
+        const announceLinksChanged = () =>
+          resourceResolverRegistry.inheritance.linksChanged({
+            childType: dashboardsResourceTypes.dashboard,
+          });
         const service = new DashboardService(
           database as SafeDatabase<typeof schema>,
+          { onLinksChanged: announceLinksChanged },
         );
+        // Team access inheritance: a dashboard follows its system. Read needs a
+        // role on the system; editing it needs the Editor role on the system; a
+        // dashboard of a private system is hidden from global readers who have
+        // no team role. A global dashboard (no system) uses direct grants only.
+        resourceResolverRegistry.inheritance.register({
+          childType: dashboardsResourceTypes.dashboard,
+          parentType: catalogResourceTypes.system,
+          kind: "configuration",
+          parentsOf: ({ childIds }) => service.listSystemIdsByDashboard(childIds),
+          childrenOf: ({ parentIds }) =>
+            service.listDashboardIdsBySystems(parentIds),
+        });
         rpc.registerRouter(
           createRouter({
             service,
@@ -266,9 +286,20 @@ export default createBackendPlugin({
 
         logger.debug("✅ Dashboards backend initialized.");
       },
-      afterPluginsReady: async ({ database, logger, rpcClient }) => {
+      afterPluginsReady: async ({
+        database,
+        logger,
+        rpcClient,
+        resourceResolverRegistry,
+      }) => {
         const service = new DashboardService(
           database as SafeDatabase<typeof schema>,
+          {
+            onLinksChanged: () =>
+              resourceResolverRegistry.inheritance.linksChanged({
+                childType: dashboardsResourceTypes.dashboard,
+              }),
+          },
         );
         // The 1.0 role conversion replaced the uncustomized "users" role by
         // Viewer: dashboards that listed it follow. Idempotent on every boot; a

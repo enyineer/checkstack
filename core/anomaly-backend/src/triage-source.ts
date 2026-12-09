@@ -5,6 +5,7 @@ import {
   ANOMALY_SIGNAL_SOURCE_ID,
   type AnomalySignalRow,
 } from "@checkstack/anomaly-common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   healthCheckAccess,
   healthcheckRoutes,
@@ -74,8 +75,10 @@ export function deriveAnomalyTriageDrafts({
 
 /**
  * The anomaly triage source: every active, unsuppressed anomaly row from the
- * shared Postgres table. Triage gates it on `anomaly_feed.read` (global rule or
- * a team grant on the system).
+ * shared Postgres table. Triage gates it on `anomaly_feed.read` (global rule) or,
+ * for a caller without it, on READ access to the anomaly's SYSTEM: anomalies
+ * have no grants of their own, so a team role on a system (which covers its
+ * anomalies) is what a team-only member's gate resolves.
  */
 export function createAnomalyTriageSource({
   service,
@@ -89,6 +92,7 @@ export function createAnomalyTriageSource({
     title: "Anomalies",
     kind: "anomaly",
     accessRule: anomalyAccess.feed.read,
+    resourceType: catalogResourceTypes.system,
     readAll: async () =>
       deriveAnomalyTriageDrafts({
         rows: await service.getActiveSignalAnomalies(),

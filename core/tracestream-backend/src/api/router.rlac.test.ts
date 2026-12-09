@@ -436,7 +436,7 @@ describe("listSystemLinks / setSystemLinks (idParam streamId)", () => {
     const authorize = mock<SystemLinkAuthorizer>(async () => {});
     const context = createMockRpcContext({
       user: teamUser,
-      ...grantAuth(["stream-1"]),
+      ...grantAuth(["stream-1", "sys-2"]),
     });
     // Persisted = [sys-1] (default stub); request keeps sys-1, adds sys-2.
     await call(

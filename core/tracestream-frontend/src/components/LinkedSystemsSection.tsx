@@ -1,8 +1,8 @@
 import { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { useToast, toastError } from "@checkstack/ui";
 import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
-import { TracestreamApi } from "@checkstack/tracestream-common";
+import { TracestreamApi, tracestreamAccess } from "@checkstack/tracestream-common";
 
 export interface LinkedSystemsSectionProps {
   streamId: string;
@@ -19,6 +19,10 @@ export interface LinkedSystemsSectionProps {
  */
 export function LinkedSystemsSection({ streamId }: LinkedSystemsSectionProps) {
   const client = usePluginClient(TracestreamApi);
+  const accessApi = useApi(accessApiRef);
+  // The global stream manage rule may link any readable system; a team editor
+  // may only add systems they can manage (the stream inherits through each).
+  const { allowed: allowAnyReadable } = accessApi.useAccess(tracestreamAccess.manage);
   const toast = useToast();
 
   const { data: linksData } = client.listSystemLinks.useQuery(
@@ -55,6 +59,7 @@ export function LinkedSystemsSection({ streamId }: LinkedSystemsSectionProps) {
       onSave={(systemIds) => saveMutation.mutate({ streamId, systemIds })}
       saving={saveMutation.isPending}
       canManage={saveMutation.allowed}
+      allowAnyReadable={allowAnyReadable}
       suggestions={suggestions}
       description="Link this trace stream to the catalog systems it reports for. Linked systems surface this stream on their detail page and in the dashboard."
     />

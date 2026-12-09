@@ -351,7 +351,7 @@ describe("system links: setSystemLinks (manage idParam) + readable gate wiring",
     });
     const context = createMockRpcContext({
       user: teamUser,
-      ...grantAuth(["stream-1"]),
+      ...grantAuth(["stream-1", "sys-a", "sys-b"]),
     });
     await call(
       buildRouter({ setSystemLinks: setLinks }, assertReadable)
@@ -364,6 +364,27 @@ describe("system links: setSystemLinks (manage idParam) + readable gate wiring",
       "sys-a",
       "sys-b",
     ]);
+  });
+
+  it("refuses to ADD a system the caller cannot manage (a stream inherits through every linked system)", async () => {
+    let persisted = false;
+    const setLinks = mock(async (input: SetLinksInput) => {
+      await input.assertAddedReadable(input.systemIds);
+      persisted = true;
+    });
+    // Manages the stream and may read, but holds no manage grant on sys-a.
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-1"]),
+    });
+    await expect(
+      call(
+        buildRouter({ setSystemLinks: setLinks }).setSystemLinks,
+        { streamId: "stream-1", systemIds: ["sys-a"] },
+        { context },
+      ),
+    ).rejects.toThrow(/Editor role on every system/);
+    expect(persisted).toBe(false);
   });
 
   it("propagates a FORBIDDEN from the added-gate callback (never persists)", async () => {

@@ -115,8 +115,8 @@ Add teams under **Team access** in the same section. Admins can switch off publi
 
 ## Access
 
-- Viewing a dashboard follows its **Who can view** setting, and a system dashboard also needs read access to its system. Dashboards of systems you cannot see are hidden.
-- Creating a dashboard needs manage access to the system, either through the global dashboard manage permission or a team that manages the system. Pick the owning team when you create it.
+- Viewing a dashboard follows its **Who can view** setting. A system dashboard follows its system: a team with any role on the system sees it, and a dashboard of a **Private** system is hidden from everyone without a team role on that system, whatever their global permissions. Holding the global system read permission is no longer required on top of the dashboard permissions.
+- Creating a dashboard needs manage access to the system, either through the global dashboard manage permission or a team that manages the system. Choosing an owning team is optional for a system dashboard, because the system's teams already have access.
 - Editing or deleting a dashboard needs manage access to that dashboard.
 
 Panels fetch their data with your own permissions, so two people looking at the same dashboard may see different data if their access differs.

@@ -60,6 +60,10 @@ When an anomaly is noisy or expected, you can quiet it without retuning:
 
 The **Monitors** landing page shows how many anomalies are open.
 
+## Who can act on anomalies
+
+Anomalies belong to a system, so a team's role on the system decides. A Viewer sees them, and a Responder (or higher) can suppress and unsuppress them and acknowledge the system's issues in triage. Changing detection settings follows the health check: it needs the Editor role on every system the check is assigned to. Anomalies of a **Private** system are hidden from callers without a team role on it. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
+
 ## Notifications and the assistant
 
 Confirmed anomalies notify at warning importance and recoveries at info importance, delivered to the system's anomaly subscribers through your configured [notification](/checkstack/user-guide/concepts/notifications/) channels (subject to any mutes). The assistant can list anomalies, filtered by system, state, or kind, when you ask what is behaving unusually.

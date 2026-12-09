@@ -109,6 +109,28 @@ export default createBackendPlugin({
           // "Which status pages show system X" index on the SHARED cache,
           // invalidated by every page write (see system-references.ts).
           systemRefsCache: createSystemReferenceCache({ cacheManager, logger }),
+          // A page's linked systems come from its widget configs: drop the
+          // team-access inheritance edge's derived data after every page write.
+          onLinksChanged: () =>
+            resourceResolverRegistry.inheritance.linksChanged({
+              childType: STATUS_PAGE_RESOURCE_TYPE,
+            }),
+        });
+
+        // Team access inheritance: a status page follows the systems its
+        // widgets show. Configuration kind: a role on ANY shown system reads the
+        // page, changing it needs the Editor role on EVERY shown system, a page
+        // that only shows private systems is hidden from global readers without
+        // a team role. `catalog.system` is a literal: this platform package must
+        // not import the catalog (dependencies.md).
+        resourceResolverRegistry.inheritance.register({
+          childType: STATUS_PAGE_RESOURCE_TYPE,
+          parentType: "catalog.system",
+          kind: "configuration",
+          parentsOf: ({ childIds }) =>
+            service.listSystemIdsByPages({ pageIds: childIds }),
+          childrenOf: ({ parentIds }) =>
+            service.listPageIdsBySystems({ systemIds: parentIds }),
         });
         const internalUrl =
           process.env.INTERNAL_URL || "http://localhost:3000";

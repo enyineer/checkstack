@@ -52,6 +52,50 @@ export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
       });
     },
 
+    async listSystemIdsByStreams({ streamIds }) {
+      const byStream = new Map<string, string[]>();
+      if (streamIds.length === 0) return byStream;
+      const rows = await db
+        .select({
+          streamId: traceStreamSystemLinks.streamId,
+          systemId: traceStreamSystemLinks.systemId,
+        })
+        .from(traceStreamSystemLinks)
+        .where(inArray(traceStreamSystemLinks.streamId, [...new Set(streamIds)]));
+      for (const row of rows) {
+        const list = byStream.get(row.streamId);
+        if (list) list.push(row.systemId);
+        else byStream.set(row.streamId, [row.systemId]);
+      }
+      return byStream;
+    },
+
+    async listStreamIdsBySystems({ systemIds }) {
+      const bySystem = new Map<string, string[]>();
+      if (systemIds.length === 0) return bySystem;
+      const rows = await db
+        .select({
+          streamId: traceStreamSystemLinks.streamId,
+          systemId: traceStreamSystemLinks.systemId,
+        })
+        .from(traceStreamSystemLinks)
+        .where(inArray(traceStreamSystemLinks.systemId, [...new Set(systemIds)]));
+      for (const row of rows) {
+        const list = bySystem.get(row.systemId);
+        if (list) list.push(row.streamId);
+        else bySystem.set(row.systemId, [row.streamId]);
+      }
+      return bySystem;
+    },
+
+    async removeLinksForSystem({ systemId }) {
+      const removed = await db
+        .delete(traceStreamSystemLinks)
+        .where(eq(traceStreamSystemLinks.systemId, systemId))
+        .returning({ streamId: traceStreamSystemLinks.streamId });
+      return removed.length;
+    },
+
     async listStreamsForSystem({ systemId }) {
       const rows = await db
         .select({ id: traceStreams.id, name: traceStreams.name })

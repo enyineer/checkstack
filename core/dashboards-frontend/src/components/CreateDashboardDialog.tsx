@@ -262,7 +262,9 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
               setTeamId(id);
               setTeamError(null);
             }}
-            allowGlobal={allowGlobal}
+            // A dashboard for a system follows the creator's team role on that
+            // system, so naming an owning team is optional then.
+            allowGlobal={allowGlobal || (!!systemId && !isGlobal)}
             error={teamError}
             parentResourceType={catalogResourceTypes.system}
             parentResourceIds={systemId && !isGlobal ? [systemId] : []}

@@ -27,6 +27,10 @@ Metric types matter for what you assert:
 - A **counter** only goes up (requests served, errors). Its raw value is rarely useful; Checkstack computes its **rate** and **increase** over the window at read time, detecting counter resets (a restarted process) so they don't produce nonsense spikes.
 - **Histograms** are ingested as their sum and count, so the average (for example, mean request duration) is assertable. Percentile assertions are not supported yet.
 
+## Who can see and change a stream
+
+A metric stream follows the systems it is linked to. A team with any role on a linked system sees the stream, and changing the stream or its links needs the Editor role on **every** linked system (or the global metric stream manage permission). The system picker only offers systems you can change. A stream linked only to **Private** systems is hidden from everyone without a team role on one of them, and a stream with no linked system uses only the grants given on it directly. Trace streams work the same way. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
+
 ## Bounded by design
 
 Metric label combinations can explode (a `user_id` label mints one series per user). Each stream therefore has a **series cap**: existing series always keep updating, but new series beyond the cap are dropped, counted, and surfaced as an important event and in the stream's overview, so you can fix the offending labels. Aggregates roll from minute grain to hourly grain as they age, and each tier has its own retention - growth stays bounded no matter the volume.

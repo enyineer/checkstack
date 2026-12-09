@@ -1,3 +1,4 @@
+import { setLinksChangedHook } from "./links-changed";
 import {
   dashboardBuildingBlocksExtensionPoint,
   dashboardSnapshotExtensionPoint,
@@ -507,6 +508,31 @@ export default createBackendPlugin({
           collectorRegistry,
         );
         healthEntityService = service;
+
+        // Team access inheritance: a configuration follows the system(s) it is
+        // assigned to. `configuration` kind: a Viewer on ANY assigned system
+        // reads it; operating (pause/resume) and managing (edit, delete) need
+        // the matching role on EVERY assigned system, so one team can never
+        // change what also runs on another team's system. An unassigned
+        // configuration inherits nothing (direct grants and global rules only);
+        // one assigned only to private systems is hidden from global readers
+        // without a team role.
+        resourceResolverRegistry.inheritance.register({
+          childType: healthCheckResourceTypes.configuration,
+          parentType: "catalog.system",
+          kind: "configuration",
+          parentsOf: ({ childIds }) =>
+            service.listSystemIdsByConfiguration(childIds),
+          childrenOf: ({ parentIds }) =>
+            service.listConfigurationIdsBySystems(parentIds),
+        });
+        // Every service instance (router, GitOps, automation actions, system
+        // deletion) announces its committed link changes through this hook.
+        setLinksChangedHook(() =>
+          resourceResolverRegistry.inheritance.linksChanged({
+            childType: healthCheckResourceTypes.configuration,
+          }),
+        );
 
         // Register this plugin's AI tools (propose/update/delete) into the AI
         // registry via the extension point - owned here, not in ai-backend.

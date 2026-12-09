@@ -48,4 +48,11 @@ describe("deriveAnomalyTriageDrafts", () => {
     expect(source.sourceId).toBe("anomaly");
     expect(await source.readAll()).toHaveLength(1);
   });
+
+  test("a caller without the feed rule is gated on READ access to the system (anomalies have no grants of their own)", () => {
+    const source = createAnomalyTriageSource({
+      service: { getActiveSignalAnomalies: async () => [] },
+    });
+    expect(source.resourceType).toBe("catalog.system");
+  });
 });

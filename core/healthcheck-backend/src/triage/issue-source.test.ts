@@ -147,6 +147,14 @@ describe("createHealthcheckTriageSource", () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it("gates a caller without the status rule on READ access to the system", () => {
+    const source = createHealthcheckTriageSource({
+      candidateSource: { getUnhealthyCandidateSystemIds: async () => [] },
+      cache: { readBulk: async () => ({}) },
+    });
+    expect(source.resourceType).toBe("catalog.system");
+  });
+
   it("skips the cache read when no system has checks", async () => {
     const readBulk = mock(async () => ({}));
     const source = createHealthcheckTriageSource({

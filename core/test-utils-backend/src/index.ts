@@ -23,3 +23,9 @@ export {
   type TestDb,
   type WithTestDbOptions,
 } from "./with-test-db";
+export {
+  createInheritanceWorld,
+  PRIVATE_MARKER,
+  teamRole,
+  type InheritanceWorld,
+} from "./inheritance-world";

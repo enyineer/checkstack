@@ -92,7 +92,7 @@ These changes affect plugin authors regardless of which plugin they extend.
   - The Anonymous role is converted exactly. Rules no public endpoint uses (granting them never had an effect) are dropped, and only guest-safe capabilities can be granted to it from now on. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#guest-access) for the guest presets.
   - Seven access rules were merged or renamed, and grants are rewritten in place (see the plugin sections): `auth.users.create.manage` to `auth.users.manage`; `auth.roles.create.manage`, `auth.roles.update.manage` and `auth.roles.delete.manage` to `auth.roles.manage`; `ai.skill-create.manage` to `ai.skill.manage`; `triage.acknowledgement.manage` to `triage.issues.operate`; `dependency.map.read` to `dependency.dependency.read`; `secrets.secret.use.manage` to `secrets.secret-reference.operate`; and `notification.notification.send.manage` to `notification.notification.operate`.
 - **Ops** Where the access-rule merges widen access: a role that held only ONE of `auth.roles.create.manage`, `auth.roles.update.manage` or `auth.roles.delete.manage` now holds `auth.roles.manage` and can do all three. A role that held `dependency.map.read` (and not `dependency.dependency.read`) can now also read dependencies, because the map and the list are one view. A role that held `notification.notification.send.manage` now holds `notification.notification.operate`, which sits on the Responder level. Check these roles under Settings > Organization > Teams and access > Roles after the upgrade.
-- **Ops** Teams own systems and attached things follow. A team's role on a system now applies to what is attached to it, starting with incidents (maintenances, health checks, SLOs, streams and automations follow in later releases). This is additive: nobody loses a grant. A team that is Viewer, Responder or Editor of a system can now also read, operate or change the incidents linked to it without a grant on each incident. Creating an incident for a system no longer asks for an owning team when the creator's team already has a role on the system.
+- **Ops** Teams own systems and attached things follow. A team's role on a system now applies to what is attached to it, for incidents, maintenances, health checks and SLOs (dependencies, system dashboards, streams and status pages follow too; automations are not attached to a system and keep their own grants). This is additive: nobody loses a grant. A team that is Viewer, Responder or Editor of a system can now also read, operate or change the incidents, maintenances, health check assignments and SLOs linked to it without a grant on each one. Maintenances follow the "any linked system" rule like incidents; health checks and SLOs follow the "every linked system" rule for changes. Creating an incident, maintenance or SLO no longer asks for an owning team when the creator's team already has a role on the system. Existing per-resource grants keep working next to what is inherited.
 - **Ops** Team roles are now four: Viewer, Responder, Editor and Owner. Responder is new (read and operate: acknowledge, post updates, resolve, run) and sits between Viewer and Editor. Existing Viewer, Editor and Owner grants keep their meaning. Sharing a resource with other teams (the Team access editor, Scope to team) now needs the **Owner** role on it (or the global manage rule or `auth.teams.manage`); an Editor team can no longer add or remove other teams. Check which team owns the resources you delegate. The operate level of a rule used to be treated as manage for team grants; it now maps to Responder, so a team Editor still passes and a team Viewer does not.
 - **Ops** A private system now hides everything attached to it, not just the system. An incident whose linked systems are all private is hidden from a caller who holds the global incident read rule but has no team role on any of those systems. An incident that also touches a system that is not private stays visible. If an operator reported "I can no longer see incident X", check whether its systems are private.
 - **Ops** Role changes are checked against what the person making them holds: you can only grant capabilities you hold yourself, you cannot change the access of a role you hold, and the last admin cannot be removed or demoted.
@@ -112,6 +112,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 ### anomaly
 
 - **Access** Suppressing, unsuppressing and muting need the new `anomaly.anomaly_feed.operate` rule and read access to the system (manage on the system is no longer required). Muting your own notifications is personal and needs only sign-in. `getAnomalyConfig` and `getAnomalyAssignmentConfig` need health check configuration read (`healthcheck.healthcheck.read`).
+- **Access** Team roles now reach anomalies through their system: a team Responder on a system can suppress and unsuppress its anomalies, a Viewer can only read them. Editing detection settings follows the health check, so it needs the Editor role on every system the check is assigned to. Anomalies and triage issues of a private system are hidden from callers without a team role on it.
 - **API** `listAnomaliesPage`: input fields `from` / `to` are renamed `startDate` / `endDate`; `states` accepts at most 10 entries and `cursor` at most 500 characters. `getAnomalies.limit` is an integer 1 to 500 (default 50).
 
 ### announcement
@@ -144,6 +145,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### automation
 
+- **Ops** Automations are not attached to a system, so team roles on a system do not reach them. They keep the global rules and direct team grants.
 - **Access** New `automation.automation.operate` rule: `manualRun` (Run now) and `cancelRun` no longer need manage. Per-automation run history opens with a team grant on the automation.
 - **Plugin** The automation dispatch dependency `healthCheckClient` is now `healthStateProvider` (filled through `automationHealthStateExtensionPoint`).
 - **Plugin** `automationRoutes.routes.create` moved from `/automations/new` to `/automations/templates` (the old URL redirects). `playground` is a child page of the Automations page, and `allRuns` is new.
@@ -176,6 +178,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### dashboards
 
+- **Access** System dashboards follow their system. A team role on the system reads its dashboards, and a dashboard of a private system is hidden from callers without a team role on it. Holding the global system read permission is no longer required to see a system dashboard (the dashboard permissions decide), and an owning team is optional when you create one.
 - **Access** The organization-wide home dashboard needs the new `dashboards.home.manage` rule instead of `dashboards.dashboard.manage`. Choosing your own home needs only sign-in. `listDashboards` and `getDashboard` answer team-grant-only callers. New `getPublicAccessGaps` and a warning in the editor when a public dashboard has a data source guests cannot use.
 - **Plugin** `@checkstack/dashboards-common` removed its re-exports of the time grammar (`resolveTimeExpression`, `resolveTimeRange`, `isRelativeTimeRange`, `TIME_RANGE_PRESETS`, `REFRESH_INTERVALS`, `describeTimeRange`, `pickGrain`, `zoomOutTimeRange`, `ResolvedTimeRange`, `TimeRangePreset`, `TimeExpressionSchema`, `TimeRangeSchema`, `RefreshIntervalSchema`, `TimeRange`). Import them from `@checkstack/common`.
 - **API** Dashboard, system and team ids in inputs are limited to 255 characters.
@@ -184,6 +187,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### dependency
 
+- **Access** Dependencies follow both of their systems. Reading needs a role on either system; creating, editing or deleting an edge needs the Editor role on BOTH systems (or the global manage rule). Before, only the source system was checked. The edge editor and the dependency map only offer systems you can change, and an edge you cannot change on both ends is read-only. An edge whose systems are all private is hidden from callers without a team role.
 - **Access** `listDependencies` is public: the dependency map is part of "View dependencies" and works for guests whose Anonymous role holds it. `dependency.map.read` is deprecated and no longer enforced; use `dependency.dependency.read`.
 - **API** Renamed procedures: `getDependencies` to `listSystemDependencies` (input `{ systemId, direction }` unchanged), `getAllDependencies` to `listDependencies` (AI tool `dependency.list` unchanged), `getWarnings` to `getBulkWarnings` (`systemIds` at most 500).
 - **API** Inputs are bounded: ids 1 to 255 characters, `label` at most 500, `healthCheckRules` at most 100 cells, `saveNodePositions.positions` at most 5000 with finite `x` and `y`.
@@ -203,6 +207,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 ### healthcheck
 
 - **Access** New `healthcheck.healthcheck.operate` rule: pause, resume and run now no longer need manage or manage on the system. Opening a check's configuration needs configuration read, which is an operate-level capability (Viewers see status only). `getSystemAssociations` and `getBulkAssignedHealthCheckCounts` need only the health status rule.
+- **Access** Health checks follow their systems. A team's role on a system covers the checks assigned to it: Viewer reads the check and its assignments, Responder pauses, resumes and runs it, Editor changes it. A check assigned to several systems needs the role on every one of them for changes, and any one for reading. A check assigned only to private systems is hidden from callers without a team role. The assignment list shows a Viewer only the rows of systems they can read.
 - **API** Input field `configId` is renamed `configurationId` on `getConfigurationAssignments`, `resolveEnqueueEnvironments` and `disassociateSystem`.
 - **API** `getBulkSystemHeartbeat`: input fields `from` / `to` are renamed `startDate` / `endDate`.
 - **API** `getHistory` and `getDetailedHistory` require `limit` to be an integer 1 to 100 (default 10) and `offset` an integer 0 or more; `getRunsForAnalysis.limitPerAssignment` must be an integer 1 to 1000; `maxBuckets` and `targetPoints` must be integers; the bulk reads (`getBulkAssignedHealthCheckCounts`, `getBulkRunStats`, `getBulkSystemHealthStatus`, `getBulkSystemHealthMatrix`, `getBulkHealthState`) accept at most 1000 system ids (`MAX_BULK_SYSTEM_IDS`).
@@ -236,6 +241,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 ### logstream, metricstream and tracestream
 
 - **Access** New `logstream.stream.operate` rule for muting and unmuting log patterns.
+- **Access** Streams follow the systems they are linked to. A team role on a linked system reads the stream, changing it or its links needs the Editor role on every linked system, and a stream linked only to private systems is hidden from callers without a team role. `setSystemLinks` now also requires that a caller without the global stream manage rule can manage each system they ADD (before, read access was enough). Links to a deleted system are removed.
 - **API** Request ids (`id`, `streamId`, `patternId`, `sourceId`, `systemId`, `systemIds`, `satelliteId`, `teamId`) are bounded to 1 to 255 characters (trace ids up to 128); the log search `text` to 1024 characters; `severityBands` / `bands` to the six bands; trace `serviceName` / `spanName` filters to 256 / 1024 characters. A request that used to pass with an oversized value now fails with `BAD_REQUEST`.
 - **API** Streams have an optional `environmentId`; `LogStream`, `MetricStream` and `TraceStream` outputs carry a required `environmentId` (`string | null`), so hand-built stream objects must set it.
 - **Plugin** `@checkstack/metricstream-common` removed `MAX_SCRAPE_INTERVAL_SECONDS` and `METRICSTREAM_TOKEN_DISPLAY_PREFIX_LENGTH`. `LogstreamService`, `MetricstreamService` and `TracestreamService` gain multi-stream and count methods and the trace storage port gains `searchSummariesInStreams` and `listForScope`; custom implementations and test doubles must add them. `PatternsTab` takes a required `streamName` prop.
@@ -243,7 +249,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### maintenance
 
-- **Access** New `maintenance.maintenance.operate` rule (capability "Respond to maintenance"): close windows and post updates without scheduling or deleting. Internal updates need `maintenance-internal.read` (or manage). Windows linked only to private systems are hidden from callers who cannot read any linked system.
+- **Access** New `maintenance.maintenance.operate` rule (capability "Respond to maintenance"): close windows and post updates without scheduling or deleting. Internal updates need `maintenance-internal.read` (or manage). Maintenances follow a team's role on their systems: a Responder on any linked system closes the window and posts updates, an Editor on any linked system edits or deletes it, and a window linked only to private systems is hidden from callers with no team role on any of them. Creating a maintenance no longer needs an owning team.
 - **API** `listMaintenances` uses the platform pagination shape. The input is `{ limit (1 to 100, default 20), offset, status, systemId, includeCompleted, query }` and the output is `{ items, total, limit, offset }` instead of `{ maintenances }` (latest start first). Page through with `collectAllPages` (backend) or `useAllPagesQuery` (frontend). Create, update and bulk inputs bound `title` (200), `description` and `message` (10000), `systemIds` and `ids` (200).
 - **Plugin** `maintenanceRoutes.routes.config` and `systemHistory` are removed (use `overview` and the system page's Incidents tab). `/maintenance/config` and the per-system history URLs redirect.
 - **Plugin** `getMaintenanceToneAccentClass` is removed; use the status model (`getMaintenanceStatusKind` returns a `StatusOrNeutral`).
@@ -287,16 +293,19 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### slo
 
+- **Access** SLOs follow their system: any role on the system reads its objectives, and creating, editing or deleting needs the Editor role on it (or the global SLO rule). The owning team is optional. An SLO of a private system is hidden from callers without a team role on it.
 - **API** `SloDowntimeEvent.source` is always present (was optional). `getDowntimeEvents.limit` is 1 to 500, `getRecentMilestones.limit` 1 to 100, `getBulkObjectivesForSystems.systemIds` at most 1000, `getDailySnapshots` rejects a range longer than 3650 days and `excludedDependencyIds` accepts at most 200 ids.
 - **Plugin** Removed the signals `SLO_STREAK_UPDATED` and `SLO_ACHIEVEMENT_UNLOCKED`. `sloRoutes.routes.config` and `configDetail` are removed (use `overview` and `detail`); `/slo`, `/slo/config` and `/slos/config` redirect to `/slos`.
 
 ### status-page
 
+- **Access** Status pages follow the systems their widgets show. Reading needs a role on any shown system, editing needs the Editor role on every shown system, and a page showing only private systems is hidden from callers without a team role. Saving a layout that adds a system you cannot manage is refused unless you hold the global page manage rule.
 - **Access** Publishing a page, custom domains and the subscriber list move to the new global `statuspage.publication.manage` rule ("Publish status pages"). Editing and unpublishing stay with `statuspage.page.manage`.
 - **API** Public reads bound `slug` (200) and subscription tokens (500); `publishedEnvironmentIds`, subscription `categories` and `systemIds` are capped (200 / 20 / 500).
 
 ### telemetry
 
+- **Access** The one-time grant backfill for migrated sources now also copies the roles a bound stream inherits from its systems, so a team whose access to the stream is only inherited keeps access to the migrated source.
 - **Access** New `telemetry.source.operate` rule (test a connection). Rotating an ingest token or webhook secret needs the new admin rule `telemetry.source-credential.manage`; a team grant on a source alone no longer rotates its credential.
 - **Plugin** `@checkstack/telemetry-backend`: `TelemetrySinkContribution.streamResourceType` is required (declare the qualified ReBAC type of your streams). `@checkstack/telemetry-common` removed `WIRE_RECORD_SCHEMAS` and `WireRecordMap`. `@checkstack/telemetry-frontend` removed `useLinkedStreamSignals`. `@checkstack/ingest-utils` no longer re-exports `@checkstack/otlp-wire`; import the OTLP wire codec (for example `encodeExportServiceResponse`) from `@checkstack/otlp-wire`.
 - **API** `intervalSeconds` on telemetry sources is limited to 1 to 86400; the Kubernetes events `namespace` to 253 and selectors and `apiServerUrl` to 2048 characters.

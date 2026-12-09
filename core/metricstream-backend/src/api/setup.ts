@@ -17,6 +17,8 @@ import type { Storage } from "../storage";
 import { createMetricstreamService } from "./service";
 import { createMetricstreamRouter } from "./router";
 import { createSystemLinksReadableAuthorizer } from "./system-links-auth";
+import { createSystemLinkOperations } from "./system-links";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { createCatalogEnvironmentValidator } from "./environment-check";
 
 /**
@@ -50,7 +52,14 @@ export function registerApi({
   sourceLifecycle?: TelemetrySourceLifecycle;
   /** Internal base URL for the caller-scoped system-links readability gate. */
   internalUrl: string;
-}): void {
+}): {
+  /** Drop every link to a deleted catalog system (and announce it). */
+  removeSystemLinks(args: { systemId: string }): Promise<number>;
+} {
+  const onLinksChanged = () =>
+    resourceResolverRegistry.inheritance.linksChanged({
+      childType: metricstreamResourceTypes.stream,
+    });
   const service = createMetricstreamService({
     db,
     storage,
@@ -58,6 +67,22 @@ export function registerApi({
     rpcClient,
     sourceLifecycle,
     validateEnvironment: createCatalogEnvironmentValidator({ rpcClient }),
+    onLinksChanged,
+  });
+
+  // Team access inheritance: a stream follows the system(s) it is linked to.
+  // Configuration kind: a role on ANY linked system reads it; changing it (and
+  // its links) needs the Editor role on EVERY linked system; a stream linked
+  // only to private systems is hidden from global readers without a team role.
+  const links = createSystemLinkOperations({ db, onLinksChanged });
+  resourceResolverRegistry.inheritance.register({
+    childType: metricstreamResourceTypes.stream,
+    parentType: catalogResourceTypes.system,
+    kind: "configuration",
+    parentsOf: ({ childIds }) =>
+      links.listSystemIdsByStreams({ streamIds: childIds }),
+    childrenOf: ({ parentIds }) =>
+      links.listStreamIdsBySystems({ systemIds: parentIds }),
   });
 
   rpc.registerRouter(
@@ -91,4 +116,8 @@ export function registerApi({
       return rows;
     },
   });
+
+  return {
+    removeSystemLinks: ({ systemId }) => links.removeLinksForSystem({ systemId }),
+  };
 }

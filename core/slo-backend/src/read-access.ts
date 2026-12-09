@@ -105,29 +105,3 @@ export async function filterSloRowsForCaller<T>({
       (!objectives || !getObjectiveId || objectives.has(getObjectiveId(row))),
   );
 }
-
-/**
- * Whether the caller may read the SYSTEM an objective belongs to. The
- * per-objective reads (`getObjective`, `getDowntimeEvents`, `getDailySnapshots`)
- * are scoped by the objective's own grant, which a team-private system does not
- * imply, so the handler also requires system read: private systems propagate to
- * their SLOs. An SLO has exactly one system, so "any linked system" is that one.
- * Fails closed.
- */
-export async function canReadObjectiveSystem({
-  user,
-  auth,
-  systemId,
-}: {
-  user: CatalogAccessCaller;
-  auth: CatalogAccessAuth;
-  systemId: string;
-}): Promise<boolean> {
-  const readable = await filterCatalogIdsForCaller({
-    user,
-    auth,
-    kind: "system",
-    ids: [systemId],
-  });
-  return readable.has(systemId);
-}

@@ -178,6 +178,10 @@ Every automation runs as a **service account**: an application identity with its
 
 If more than one service account qualifies, you choose which to use. See [API keys and service accounts](/checkstack/user-guide/reference/api-keys/) for creating and granting them.
 
+## Who can see and change an automation
+
+An automation is not attached to a system, so it does not follow a team's role on a system. Access is the global automation permissions plus direct grants: a team that owns or is granted an automation sees, runs or changes it according to its role on that automation. Pick an owning team when you create one. What the automation can touch is limited separately by the service account it runs as.
+
 ## The AI analyze action
 
 The `ai_analyze` action runs a bounded AI agent on the automation's context (the trigger payload and any artifacts from earlier steps). It investigates and acts through the same tools the chat assistant uses, but as the automation's service account, so it can never exceed that identity's permissions. It can emit a structured field (for example a `severity`) that a following `choose` branches on, keeping the decision visible in the automation rather than hidden in a prompt.

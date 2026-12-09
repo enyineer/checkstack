@@ -122,6 +122,7 @@ export function createMetricstreamService({
   rpcClient,
   sourceLifecycle,
   validateEnvironment = acceptAnyEnvironment,
+  onLinksChanged,
   now = () => new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
@@ -144,12 +145,18 @@ export function createMetricstreamService({
    * is then accepted); `registerApi` wires the catalog-backed validator.
    */
   validateEnvironment?: EnvironmentValidator;
+  /**
+   * Announces a committed change to the stream -> system links (system links
+   * edited, a stream deleted) to the team-access inheritance edge.
+   */
+  onLinksChanged?: () => Promise<void>;
   /** Injectable clock for deterministic tests. */
   now?: () => Date;
 }): MetricstreamService {
   const systemLinkOps: SystemLinkOperations = createSystemLinkOperations({
     db,
     now,
+    onLinksChanged,
   });
 
   async function getStreamRowOrThrow(id: string) {
@@ -289,6 +296,14 @@ export function createMetricstreamService({
           .where(eq(metricStreamActivity.streamId, id));
         await tx.delete(metricStreams).where(eq(metricStreams.id, id));
       });
+
+      // The stream's links went with it: announce so the inheritance edge drops
+      // what it derived from them (best-effort, never fails the delete).
+      try {
+        await onLinksChanged?.();
+      } catch (error) {
+        logger.warn(`metricstream: link-change announcement failed: ${String(error)}`);
+      }
 
       // Clean up the stream's ReBAC team grants (best-effort).
       await deleteStreamGrants({ rpcClient, streamId: id, logger });

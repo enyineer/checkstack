@@ -485,7 +485,8 @@ export const anomalyContract = {
     // OPERATE: suppressing is acting on an existing anomaly, not changing
     // detection settings. The anomaly feed type has no grants of its own, so
     // the per-system decision is READ on the anomaly's system; the own operate
-    // rule is held globally, or via a team editor/owner grant on the system.
+    // rule is held globally, or satisfied by the Responder role (or higher) of
+    // a team on the system.
     access: [anomalyAccess.feed.operate],
     instanceAccess: {
       parentScope: {
@@ -519,7 +520,8 @@ export const anomalyContract = {
     // OPERATE: suppressing is acting on an existing anomaly, not changing
     // detection settings. The anomaly feed type has no grants of its own, so
     // the per-system decision is READ on the anomaly's system; the own operate
-    // rule is held globally, or via a team editor/owner grant on the system.
+    // rule is held globally, or satisfied by the Responder role (or higher) of
+    // a team on the system.
     access: [anomalyAccess.feed.operate],
     instanceAccess: {
       parentScope: {

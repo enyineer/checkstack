@@ -20,7 +20,6 @@ import type { MaintenanceService } from "./service";
 import {
   CatalogApi,
   callerHasGlobalRule,
-  filterIdsBySystemVisibility,
   findUnattachableSystems,
 } from "@checkstack/catalog-common";
 import { qualifyAccessRuleId } from "@checkstack/common";
@@ -244,26 +243,6 @@ export function createRouter({
     .use(correlationMiddleware)
     .use(autoAuthMiddleware);
 
-  /**
-   * Private systems propagate: a maintenance attached ONLY to systems the
-   * caller cannot read (team-private) is hidden, whatever its own grants say.
-   * A multi-system maintenance is visible when ANY linked system is readable.
-   */
-  const visibleBySystem = async ({
-    context,
-    ids,
-  }: {
-    context: Pick<RpcContext, "user" | "auth">;
-    ids: string[];
-  }): Promise<Set<string>> =>
-    filterIdsBySystemVisibility({
-      user: context.user,
-      auth: context.auth,
-      ids,
-      loadSystemIds: (maintenanceIds) =>
-        service.listSystemIdsByMaintenance(maintenanceIds),
-    });
-
   return os.router({
     listMaintenances: os.listMaintenances.handler(async ({ input: rawInput, context }) => {
       // The contract defaults only apply when an input object is sent.
@@ -288,13 +267,11 @@ export function createRouter({
         listOrderedIds,
         // Absent only if the contract drops `listKey`; then every row is
         // readable and the platform post-filter is the sole gate.
-        filterReadableIds: async ({ ids }) => {
-          const readableIds = readable
-            ? await readable.filterReadableIds({ ids })
-            : ids;
-          const visible = await visibleBySystem({ context, ids: readableIds });
-          return readableIds.filter((id) => visible.has(id));
-        },
+        // Private systems propagate in the platform's access decision
+        // (`filterReadableIds` already hides maintenances attached only to
+        // systems the caller cannot reach), so nothing extra is filtered here.
+        filterReadableIds: async ({ ids }) =>
+          readable ? readable.filterReadableIds({ ids }) : ids,
         // The ids were already narrowed by the list filters (status, completed,
         // system, query). The by-ids read must NOT re-apply the service default
         // that hides completed windows, or a page of completed rows loads empty.
@@ -305,15 +282,13 @@ export function createRouter({
     }),
 
     resolveMaintenanceRefs: os.resolveMaintenanceRefs.handler(
-      async ({ input, context }) => {
+      async ({ input }) => {
         // Existence here; READ permission via the contract's
         // `listKey: "maintenances"` post-filter on the way out. An id failing
         // either test is simply absent, so deleted and unreadable are
         // indistinguishable to the caller.
         const existing = await service.findExistingMaintenanceIds(input.ids);
-        const visible = await visibleBySystem({ context, ids: existing });
-        const ids = existing.filter((id) => visible.has(id));
-        return { maintenances: ids.map((id) => ({ id })) };
+        return { maintenances: existing.map((id) => ({ id })) };
       },
     ),
 
@@ -322,11 +297,6 @@ export function createRouter({
         service.getMaintenance(input.id),
       );
       if (!result) {
-        return null;
-      }
-      // Private systems propagate (same answer as an unknown id: no oracle).
-      const visibleIds = await visibleBySystem({ context, ids: [input.id] });
-      if (!visibleIds.has(input.id)) {
         return null;
       }
       // Item 3/5: filter updates + hotlinks by the caller's audience
@@ -379,12 +349,10 @@ export function createRouter({
 
     getBulkMaintenanceUpdates: os.getBulkMaintenanceUpdates.handler(
       async ({ input, context }) => {
-        const visible = await visibleBySystem({
-          context,
-          ids: input.maintenanceIds,
-        });
+        // The contract's `recordKey` post-filter drops maintenances the caller
+        // may not read (private systems propagate in the platform decision).
         const raw = await service.getBulkMaintenanceUpdates(
-          input.maintenanceIds.filter((id) => visible.has(id)),
+          input.maintenanceIds,
         );
         // Mirror getMaintenance's per-maintenance audience filter (Item 3/5) so
         // this bulk endpoint can never leak logged-in/internal updates - or

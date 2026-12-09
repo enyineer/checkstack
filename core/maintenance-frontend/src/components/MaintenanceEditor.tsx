@@ -469,13 +469,16 @@ export const MaintenanceEditor: React.FC<Props> = ({
               {/* Owning-team picker - only shown when creating a new maintenance */}
               {!maintenance?.id && (
                 <div className="border-t pt-4">
+                  {/* A maintenance follows its systems: the teams that manage
+                      them manage it, so an owning team is optional. */}
                   <TeamOwnershipPicker
                     value={ownerTeamId}
                     onChange={(teamId) => {
                       setOwnerTeamId(teamId);
                       setOwnerTeamError(null);
                     }}
-                    allowGlobal={allowGlobal}
+                    allowGlobal
+                    label="Owning team (optional)"
                     error={ownerTeamError}
                     parentResourceType="catalog.system"
                     parentResourceIds={[...selectedSystemIds]}

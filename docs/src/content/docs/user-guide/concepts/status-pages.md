@@ -32,6 +32,10 @@ Saving keeps a draft; **Publish** makes the current draft live. You can limit a 
 /statuspage/view/acme/incident/<id>    one published incident
 ```
 
+## Who can see and change a page
+
+A page has no link to a system of its own: it follows the systems its widgets show. A team with any role on a shown system sees the page in the list. Editing the page needs the Editor role on **every** system its widgets show (or the global status page manage permission), so a page that shows two systems needs the role on both. When you add a widget for a new system, you need to be able to change that system, otherwise the save is refused. A page whose widgets show only **Private** systems is hidden from everyone without a team role on one of them, and a page that shows no system uses only the grants given on it directly. The links are derived from the saved layout (the published layout once published) and refresh within about a minute when a group gains or loses a member. Publishing, custom domains and subscribers stay on the global publish permission.
+
 ## Where to go next
 
 - [Serve a status page on a custom domain](/checkstack/user-guide/guides/serve-a-status-page-on-a-custom-domain/)

@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@checkstack/auth-common": "workspace:*",
+    "@checkstack/automation-backend": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/cache-api": "workspace:*",

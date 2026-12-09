@@ -88,6 +88,10 @@ The **Monitors** landing page shows how many SLOs are breaching. The old managem
 
 SLOs can also be declared in Git as a `SLO` entity kind, so you can manage them alongside the rest of your platform configuration. See the [GitOps entity kinds reference](/checkstack/user-guide/reference/gitops-kinds/).
 
+## Who can see and change an SLO
+
+An SLO follows the system it measures, so you do not grant access per objective. A team with any role on the system sees the system's SLOs. Creating, editing or deleting one needs the Editor role on the system (or the global SLO manage permission). Choosing an owning team when you create an SLO is optional. If the system is **Private**, its SLOs are hidden from everyone without a team role on it, whatever their global permissions. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
+
 ## Where to go next
 
 - **Availability source.** Read [Health checks](/checkstack/user-guide/concepts/health-checks/) to understand what feeds an objective.

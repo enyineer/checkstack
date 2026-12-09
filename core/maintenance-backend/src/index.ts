@@ -263,7 +263,30 @@ export default createBackendPlugin({
             return rows.map((r) => ({ id: r.id, name: r.title }));
           },
         });
-        const cache = createMaintenanceCache({ cacheManager, logger });
+        // Team access inheritance: a maintenance follows the system(s) it is
+        // attached to. Operational: a Responder (or higher) on ANY attached
+        // system may read, post updates to, close and link it; scheduling,
+        // editing and deleting need the Editor role on any attached system; a
+        // maintenance attached only to private systems is hidden from a global
+        // reader without a team role.
+        resourceResolverRegistry.inheritance.register({
+          childType: maintenanceResourceTypes.maintenance,
+          parentType: "catalog.system",
+          kind: "operational",
+          parentsOf: ({ childIds }) =>
+            maintenanceService.listSystemIdsByMaintenance(childIds),
+          childrenOf: ({ parentIds }) =>
+            maintenanceService.listMaintenanceIdsBySystems(parentIds),
+        });
+
+        const cache = createMaintenanceCache({
+          cacheManager,
+          logger,
+          onLinksChanged: () =>
+            resourceResolverRegistry.inheritance.linksChanged({
+              childType: maintenanceResourceTypes.maintenance,
+            }),
+        });
         const router = createRouter({
           service: maintenanceService,
           // Every maintenance.updated broadcast also re-announces the system

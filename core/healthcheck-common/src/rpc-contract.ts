@@ -293,7 +293,7 @@ export const healthCheckContract = {
   /**
    * Single-configuration read (the editor's loader). AUTHORIZED IN THE
    * HANDLER, not declaratively: global `configuration.read`/`.manage` (or
-   * wildcard/service), a team READ grant on the configuration, OR read access
+   * wildcard/service), a team role on the configuration (direct or inherited from an assigned system), OR read access
    * to a system the configuration is ASSIGNED to - a system's team may
    * inspect the checks that run on their system, the same exposure
    * {@link getSystemConfigurations} already allows. That OR over a parent
@@ -589,9 +589,11 @@ export const healthCheckContract = {
     // `.claude/rules/rlac.md`.
     accessNote: {
       summary:
-        "authorized by global health-check configuration read (or manage), OR a " +
-        "team grant on the configuration (sees all rows); otherwise rows are " +
-        "scoped to the assigned systems the caller's teams may read.",
+        "authorized by global health-check configuration read (or manage) on a " +
+        "configuration that is not private to other teams, OR a team role that " +
+        "manages the configuration (sees all rows); otherwise rows are scoped to " +
+        "the assigned systems the caller may read. A team role on the " +
+        "configuration is direct, or inherited from its assigned systems.",
     },
   })
     .input(
@@ -683,8 +685,9 @@ export const healthCheckContract = {
     accessNote: {
       summary:
         "attaching a configuration not yet assigned to the system additionally " +
-        "requires global health-check configuration read (or manage) OR a team " +
-        "grant on that configuration; updating an existing assignment does not.",
+        "requires read access to that configuration (global health-check read on " +
+        "a configuration that is not private to other teams, or a team role on it " +
+        "or on a system it is assigned to); updating an existing assignment does not.",
     },
   })
     .input(

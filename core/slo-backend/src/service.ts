@@ -1,7 +1,8 @@
-import { eq, and, isNull, desc, gte, lte, or } from "drizzle-orm";
+import { eq, and, inArray, isNull, desc, gte, lte, or } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import * as schema from "./schema";
+import { notifyLinksChanged } from "./links-changed";
 import {
   aggregateWindowedDowntime,
   type MaintenanceWindowInput,
@@ -107,6 +108,7 @@ export class SloService {
       });
     });
 
+    await notifyLinksChanged();
     return (await this.getObjective({ id }))!;
   }
 
@@ -168,6 +170,7 @@ export class SloService {
 
     // Cascade delete handles downtime events, snapshots, streaks
     await this.db.delete(sloObjectives).where(eq(sloObjectives.id, id));
+    await notifyLinksChanged();
     return true;
   }
 
@@ -179,6 +182,47 @@ export class SloService {
     await this.db
       .delete(sloObjectives)
       .where(eq(sloObjectives.systemId, systemId));
+    await notifyLinksChanged();
+  }
+
+  /**
+   * The system of each of these objectives (ONE set-based query): the
+   * `parentsOf` half of the team-access inheritance edge. An objective has
+   * exactly one system, so "any" and "every" linked system coincide.
+   */
+  async listSystemIdsByObjective(
+    objectiveIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const byObjective = new Map<string, string[]>();
+    if (objectiveIds.length === 0) return byObjective;
+    const rows = await this.db
+      .select({ id: sloObjectives.id, systemId: sloObjectives.systemId })
+      .from(sloObjectives)
+      .where(inArray(sloObjectives.id, [...new Set(objectiveIds)]));
+    for (const r of rows) byObjective.set(r.id, [r.systemId]);
+    return byObjective;
+  }
+
+  /**
+   * The objectives of each of these systems (ONE set-based query): the
+   * `childrenOf` half of the team-access inheritance edge. Systems with no
+   * objective are absent from the map.
+   */
+  async listObjectiveIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await this.db
+      .select({ id: sloObjectives.id, systemId: sloObjectives.systemId })
+      .from(sloObjectives)
+      .where(inArray(sloObjectives.systemId, [...new Set(systemIds)]));
+    for (const r of rows) {
+      const list = bySystem.get(r.systemId);
+      if (list) list.push(r.id);
+      else bySystem.set(r.systemId, [r.id]);
+    }
+    return bySystem;
   }
 
   // ===========================================================================

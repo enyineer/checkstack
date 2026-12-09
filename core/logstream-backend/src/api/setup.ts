@@ -19,6 +19,8 @@ import type { Storage } from "../storage";
 import { createLogstreamService, type IngestCountersReader } from "./service";
 import { createLogstreamRouter } from "./router";
 import { createSystemLinkAuthorizer } from "./system-links-auth";
+import { createSystemLinkOperations } from "./system-links";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { createCatalogEnvironmentValidator } from "./environment-check";
 import { createPatternReferenceChecker } from "../health/pattern-references";
 import { createCallerPatternAlertFinder } from "../health/pattern-alerts";
@@ -77,7 +79,14 @@ export function registerApi({
    * Passed from `index.ts` like the other stream plugins.
    */
   internalUrl: string;
-}): void {
+}): {
+  /** Drop every link to a deleted catalog system (and announce it). */
+  removeSystemLinks(args: { systemId: string }): Promise<number>;
+} {
+  const onLinksChanged = () =>
+    resourceResolverRegistry.inheritance.linksChanged({
+      childType: logstreamResourceTypes.stream,
+    });
   const service = createLogstreamService({
     db,
     storage,
@@ -90,6 +99,22 @@ export function registerApi({
     // enumerates health-check configs via the sanctioned cross-plugin RPC.
     findReferencingChecks: createPatternReferenceChecker({ rpcClient }),
     validateEnvironment: createCatalogEnvironmentValidator({ rpcClient }),
+    onLinksChanged,
+  });
+
+  // Team access inheritance: a stream follows the system(s) it is linked to.
+  // Configuration kind: a role on ANY linked system reads it; changing it (and
+  // its links) needs the Editor role on EVERY linked system; a stream linked
+  // only to private systems is hidden from global readers without a team role.
+  const links = createSystemLinkOperations({ db, onLinksChanged });
+  resourceResolverRegistry.inheritance.register({
+    childType: logstreamResourceTypes.stream,
+    parentType: catalogResourceTypes.system,
+    kind: "configuration",
+    parentsOf: ({ childIds }) =>
+      links.listSystemIdsByStreams({ streamIds: childIds }),
+    childrenOf: ({ parentIds }) =>
+      links.listStreamIdsBySystems({ systemIds: parentIds }),
   });
 
   // Per-request gate for `setSystemLinks`: re-enters catalog AS the caller to
@@ -129,4 +154,8 @@ export function registerApi({
       return rows;
     },
   });
+
+  return {
+    removeSystemLinks: ({ systemId }) => links.removeLinksForSystem({ systemId }),
+  };
 }

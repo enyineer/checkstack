@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ProcedureMetadata } from "@checkstack/common";
 import { dependencyContract } from "./rpc-contract";
-import { dependencyAccess } from "./access";
+import { dependencyAccess, dependencyResourceTypes } from "./access";
 
 /**
  * Reads the oRPC meta block from a contract procedure.
@@ -89,10 +89,10 @@ describe("dependencyContract instanceAccess wiring", () => {
   });
 
   // -------------------------------------------------------------------------
-  // createDependency / updateDependency / deleteDependency — writes are
-  // authorized by MANAGE on the SOURCE system (catalog.system parentScope), NOT
-  // by a `dependency` grant keyed by the system id (which never exists and
-  // denied every team-scoped user). The target system is not access-checked.
+  // createDependency parent-scopes on the SOURCE system (the edge has no id yet;
+  // the handler additionally requires MANAGE on the TARGET). update / delete
+  // authorize the edge by its OWN id: it inherits through BOTH systems, so a
+  // team needs the Editor role on the source AND the target.
   // -------------------------------------------------------------------------
   describe("createDependency parent-scopes on the source system", () => {
     test("carries parentScope catalog.system manage on 'sourceSystemId'", () => {
@@ -107,29 +107,21 @@ describe("dependencyContract instanceAccess wiring", () => {
     });
   });
 
-  describe("updateDependency parent-scopes on the source system", () => {
-    test("carries parentScope catalog.system manage on 'systemId'", () => {
-      const meta = metaFor("updateDependency");
-      expect(meta.instanceAccess).toEqual({
-        parentScope: {
-          resourceType: "catalog.system",
-          action: "manage",
-          idParam: "systemId",
-        },
+  describe("updateDependency / deleteDependency authorize the edge by its id", () => {
+    test("updateDependency uses idParam 'id'", () => {
+      expect(metaFor("updateDependency").instanceAccess).toEqual({
+        idParam: "id",
       });
     });
-  });
-
-  describe("deleteDependency parent-scopes on the source system", () => {
-    test("carries parentScope catalog.system manage on 'systemId'", () => {
-      const meta = metaFor("deleteDependency");
-      expect(meta.instanceAccess).toEqual({
-        parentScope: {
-          resourceType: "catalog.system",
-          action: "manage",
-          idParam: "systemId",
-        },
+    test("deleteDependency uses idParam 'id'", () => {
+      expect(metaFor("deleteDependency").instanceAccess).toEqual({
+        idParam: "id",
       });
+    });
+    test("the edge resource type is the access rule's keyed type", () => {
+      expect(String(dependencyResourceTypes.dependency)).toBe(
+        "dependency.dependency",
+      );
     });
   });
 });

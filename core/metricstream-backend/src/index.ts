@@ -2,7 +2,11 @@ import {
   dashboardBuildingBlocksExtensionPoint,
   dashboardSnapshotExtensionPoint,
 } from "@checkstack/dashboards-backend";
-import { catalogHooks } from "@checkstack/catalog-backend";
+import {
+  catalogHooks,
+  CATALOG_SYSTEM_ENTITY_KIND,
+} from "@checkstack/catalog-backend";
+import { entityExtensionPoint } from "@checkstack/automation-backend";
 import { clearDeletedEnvironment } from "./environment-cleanup";
 import { metricSnapshotReader } from "./dashboard-snapshot-readers";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
@@ -98,6 +102,14 @@ export default createBackendPlugin({
     // re-stores secrets through telemetry's PUBLIC update RPC, which is only
     // routable once every plugin's router is registered.
     let runScrapeBearerRekey: (() => Promise<void>) | null = null;
+
+    // Bridges init() -> afterPluginsReady(): a deleted catalog system takes its
+    // stream links with it (a stream must not keep inheriting through a system
+    // that no longer exists). Set once the API is registered.
+    let removeSystemLinks:
+      | ((args: { systemId: string }) => Promise<number>)
+      | null = null;
+    const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
     // Satellite capability contribution (dependency inversion: metricstream, a
     // DOMAIN plugin, CONTRIBUTES handlers to satellite-backend, the platform
@@ -363,7 +375,7 @@ export default createBackendPlugin({
           await maintenance?.stop();
         });
 
-        registerApi({
+        ({ removeSystemLinks } = registerApi({
           rpc,
           db,
           storage,
@@ -374,7 +386,7 @@ export default createBackendPlugin({
           // Caller-scoped system-links readability gate re-enters the router over
           // the internal URL (same convention as status-page's publish gate).
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
-        });
+        }));
 
 
 
@@ -398,6 +410,24 @@ export default createBackendPlugin({
           },
           { mode: "work-queue", workerGroup: "metricstream-environment-cleanup" },
         );
+        // A deleted system takes its stream links with it. Work-queue delivery:
+        // exactly one pod cleans per event.
+        onEntityChanged({
+          kind: CATALOG_SYSTEM_ENTITY_KIND,
+          handler: async (change) => {
+            if (change.next !== null) return; // tombstones only
+            const removed = await removeSystemLinks?.({ systemId: change.id });
+            if (removed) {
+              logger.debug(
+                `metricstream: removed ${removed} stream link(s) of deleted system ${change.id}`,
+              );
+            }
+          },
+          delivery: {
+            mode: "work-queue",
+            workerGroup: "metricstream-system-cleanup",
+          },
+        });
         // Phase 3: cross-plugin RPC is now routable; start the recurring
         // rollup/retention/silence jobs, then re-key any migrated scrape bearers
         // (both need the router up).

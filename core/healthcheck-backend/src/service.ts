@@ -21,6 +21,7 @@ import {
   type RunSliceKey,
 } from "@checkstack/healthcheck-common";
 import { evaluateCollectorAssertionOutcomes } from "./collector-assertions";
+import { notifyLinksChanged } from "./links-changed";
 import { summarizeRuns, type StatRun } from "./run-stats.logic";
 import type { ConfigService } from "@checkstack/backend-api";
 import type { InferClient } from "@checkstack/common";
@@ -610,13 +611,14 @@ export class HealthCheckService {
     // update writes a fresh internal secret, orphaning it. Delete and update of
     // one id must be mutually exclusive.
     const lock = this.secrets?.advisoryLock;
-    if (lock) {
-      return lock.withXactLock({
-        key: healthcheckConfigLockKey(id),
-        fn: applyDelete,
-      });
-    }
-    return applyDelete();
+    await (lock
+      ? lock.withXactLock({
+          key: healthcheckConfigLockKey(id),
+          fn: applyDelete,
+        })
+      : applyDelete());
+    // The delete cascades the configuration's assignment rows.
+    await notifyLinksChanged();
   }
 
   /**
@@ -751,6 +753,7 @@ export class HealthCheckService {
           updatedAt: new Date(),
         },
       });
+    await notifyLinksChanged();
   }
 
   /**
@@ -865,6 +868,7 @@ export class HealthCheckService {
       throw error;
     }
 
+    await notifyLinksChanged();
     return this.mapConfig(created);
   }
 
@@ -906,6 +910,7 @@ export class HealthCheckService {
           eq(systemHealthChecks.configurationId, configurationId),
         ),
       );
+    await notifyLinksChanged();
   }
 
   /**
@@ -976,6 +981,7 @@ export class HealthCheckService {
     await this.db
       .delete(systemHealthChecks)
       .where(eq(systemHealthChecks.systemId, systemId));
+    await notifyLinksChanged();
   }
 
   async getSystemConfigurations(
@@ -1103,6 +1109,60 @@ export class HealthCheckService {
    * a bare id select so the auth path never pays for the full assignment
    * rows.
    */
+  /**
+   * The systems each of these configurations is assigned to (ONE set-based
+   * query): the `parentsOf` half of the team-access inheritance edge.
+   * Unassigned configurations are absent from the map.
+   */
+  async listSystemIdsByConfiguration(
+    configurationIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const byConfiguration = new Map<string, string[]>();
+    if (configurationIds.length === 0) return byConfiguration;
+    const rows = await this.db
+      .select({
+        configurationId: systemHealthChecks.configurationId,
+        systemId: systemHealthChecks.systemId,
+      })
+      .from(systemHealthChecks)
+      .where(
+        inArray(systemHealthChecks.configurationId, [
+          ...new Set(configurationIds),
+        ]),
+      );
+    for (const r of rows) {
+      const list = byConfiguration.get(r.configurationId);
+      if (list) list.push(r.systemId);
+      else byConfiguration.set(r.configurationId, [r.systemId]);
+    }
+    return byConfiguration;
+  }
+
+  /**
+   * The configurations assigned to each of these systems (ONE set-based
+   * query): the `childrenOf` half of the team-access inheritance edge. Systems
+   * with no assignment are absent from the map.
+   */
+  async listConfigurationIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await this.db
+      .select({
+        systemId: systemHealthChecks.systemId,
+        configurationId: systemHealthChecks.configurationId,
+      })
+      .from(systemHealthChecks)
+      .where(inArray(systemHealthChecks.systemId, [...new Set(systemIds)]));
+    for (const r of rows) {
+      const list = bySystem.get(r.systemId);
+      if (list) list.push(r.configurationId);
+      else bySystem.set(r.systemId, [r.configurationId]);
+    }
+    return bySystem;
+  }
+
   async getAssignedSystemIds(configurationId: string): Promise<string[]> {
     const rows = await this.db
       .select({ systemId: systemHealthChecks.systemId })

@@ -102,6 +102,7 @@ export function createTracestreamService({
   rpcClient,
   sourceLifecycle,
   validateEnvironment = acceptAnyEnvironment,
+  onLinksChanged,
   now = () => new Date(),
 }: {
   storage: Storage;
@@ -123,9 +124,23 @@ export function createTracestreamService({
    * is then accepted); `registerApi` wires the catalog-backed validator.
    */
   validateEnvironment?: EnvironmentValidator;
+  /**
+   * Announces a committed change to the stream -> system links (system links
+   * edited, a stream deleted) to the team-access inheritance edge.
+   */
+  onLinksChanged?: () => Promise<void>;
   /** Injectable clock for deterministic tests. */
   now?: () => Date;
 }): TracestreamService {
+  /** Never fail a committed write over a cache-invalidation hiccup. */
+  async function announceLinksChanged(): Promise<void> {
+    try {
+      await onLinksChanged?.();
+    } catch (error) {
+      logger.warn(`tracestream: link-change announcement failed: ${String(error)}`);
+    }
+  }
+
   async function getStreamOrThrow(id: string): Promise<TraceStream> {
     const stream = await storage.streams.get({ id });
     if (!stream) {
@@ -170,6 +185,8 @@ export function createTracestreamService({
       // source bound to a deleted stream is disabled/removed.
       await storage.deleteStreamData({ streamId: id });
       await storage.streams.delete({ id });
+      // The stream's links went with it: drop what the inheritance edge derived.
+      await announceLinksChanged();
       await deleteStreamGrants({ rpcClient, streamId: id, logger });
 
       // Cascade the deletion to the telemetry platform: strip this stream's
@@ -337,6 +354,7 @@ export function createTracestreamService({
       // (via getSystemLinksForWrite) and that every NEWLY ADDED system is
       // readable by the caller (the injected authorizer) BEFORE calling this.
       await storage.systemLinks.setSystemLinks({ streamId, systemIds });
+      await announceLinksChanged();
     },
 
     async listStreamsForSystem({ systemId }) {

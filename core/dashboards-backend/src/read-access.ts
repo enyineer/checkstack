@@ -1,5 +1,4 @@
 import {
-  filterCatalogIdsForCaller,
   type CatalogAccessAuth,
   type CatalogAccessCaller,
 } from "@checkstack/catalog-common";
@@ -35,8 +34,9 @@ export interface DashboardViewer {
  * - `roles`: signed-in users with the read rule and one of `visibleRoleIds`.
  * - `public`: the above plus anonymous visitors with the published rule.
  *
- * The catalog-system check (when the dashboard has a system) is applied on top
- * by {@link filterDashboardsForCaller}.
+ * Privacy through the dashboard's system (a dashboard of a team-private system
+ * is hidden from anyone without a team role) is applied on top by
+ * {@link filterDashboardsForCaller}, from the platform's inheritance decision.
  */
 export function canViewDashboard({
   viewer,
@@ -148,10 +148,57 @@ type VisibleRow = {
 };
 
 /**
+ * Ids the platform lets the caller reach at all, ignoring the dashboard's own
+ * `visibility`: the auth backend's decision for `dashboards.dashboard` read,
+ * which already folds in the privacy of the dashboard's system (a dashboard of
+ * a team-private system is closed to a global reader who holds no team role,
+ * and to anonymous visitors). Registered as an inheritance edge, so there is no
+ * per-plugin system-readability filter here. Fails CLOSED.
+ */
+async function platformReachableIds({
+  user,
+  auth,
+  viewer,
+  ids,
+}: {
+  user: CatalogAccessCaller;
+  auth: CatalogAccessAuth;
+  viewer: DashboardViewer;
+  ids: string[];
+}): Promise<Set<string>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0 || viewer.kind === "service") return new Set(unique);
+  try {
+    if (!user) {
+      return new Set(
+        await auth.filterPublicObjectIds({
+          objectType: dashboardsResourceTypes.dashboard,
+          objectIds: unique,
+        }),
+      );
+    }
+    if (user.type === "service") return new Set(unique);
+    return new Set(
+      await auth.listAccessibleObjectIds({
+        userId: user.id,
+        userType: user.type,
+        objectType: dashboardsResourceTypes.dashboard,
+        objectIds: unique,
+        action: "read",
+        hasGlobalAccess: viewer.hasReadRule || viewer.hasManageRule,
+      }),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+/**
  * Narrow dashboards (or summaries) to those the caller may view: allowed by
- * {@link canViewDashboard} AND, for a system dashboard, on a catalog system the
- * caller can read (so dashboards of team-private systems never leak). Global
- * dashboards need no system check. Fails closed.
+ * {@link canViewDashboard} AND reachable in the platform's decision, which
+ * hides dashboards of team-private systems (the dashboard inherits its system's
+ * privacy). Global dashboards have no system and are only subject to their own
+ * visibility. Fails closed.
  */
 export async function filterDashboardsForCaller<T extends VisibleRow>({
   user,
@@ -163,19 +210,15 @@ export async function filterDashboardsForCaller<T extends VisibleRow>({
   rows: T[];
 }): Promise<T[]> {
   if (rows.length === 0) return rows;
-  const [viewer, granted, systems] = await Promise.all([
+  const ids = rows.map((r) => r.id);
+  const [viewer, granted] = await Promise.all([
     toDashboardViewer({ user, auth }),
-    grantedDashboardIds({ user, auth, ids: rows.map((r) => r.id) }),
-    filterCatalogIdsForCaller({
-      user,
-      auth,
-      kind: "system",
-      ids: rows.flatMap((r) => (r.systemId === null ? [] : [r.systemId])),
-    }),
+    grantedDashboardIds({ user, auth, ids }),
   ]);
+  const reachable = await platformReachableIds({ user, auth, viewer, ids });
   return rows.filter(
     (r) =>
-      (r.systemId === null || systems.has(r.systemId)) &&
+      reachable.has(r.id) &&
       canViewDashboard({ viewer, dashboard: r, hasTeamGrant: granted.has(r.id) }),
   );
 }

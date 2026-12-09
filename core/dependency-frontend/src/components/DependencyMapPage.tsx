@@ -150,9 +150,9 @@ function DependencyMapContent() {
       { enabled: systemIds.length > 0 },
     );
 
-  // A dependency edge can only ORIGINATE from a system the user may MANAGE:
-  // `createDependency` requires MANAGE on the SOURCE (the target is not
-  // access-checked). Gate the drag-to-connect source handle and the create
+  // A dependency edge can only ORIGINATE from a system the user may MANAGE and
+  // can only point at another system they MANAGE (the edge inherits access
+  // through both). Gate the drag-to-connect source handle and the create
   // mutation on this, so users don't attempt a guaranteed-to-fail request.
   const { canAccess: canManageSystem } = accessApi.useResourceAccess({
     accessRule: catalogAccess.system.manage,
@@ -243,11 +243,18 @@ function DependencyMapContent() {
       if (!connection.source || !connection.target) return;
       if (connection.source === connection.target) return;
 
-      // Creating a dependency requires MANAGE on the SOURCE system. Bail out
-      // before firing a request the backend is guaranteed to reject.
+      // A dependency inherits access through BOTH systems, so creating one
+      // needs the Editor role on the source AND the target. Bail out before
+      // firing a request the backend is guaranteed to reject.
       if (!canManageSystem(connection.source)) {
         toast.error(
           "You can only add dependencies from systems you manage.",
+        );
+        return;
+      }
+      if (!canManageSystem(connection.target)) {
+        toast.error(
+          "You can only connect two systems you both manage: you need the Editor role on the target too.",
         );
         return;
       }

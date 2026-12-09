@@ -1,5 +1,18 @@
-import { accessPair } from "@checkstack/common";
+import { accessPair, resourceType } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
+
+/**
+ * Plugin-qualified resource type of a dependency edge. MUST equal the noun the
+ * access pair below uses ("dependency"), because team grants and the team
+ * inheritance edge are keyed on `qualifyResourceType(pluginId, rule.resource)`.
+ *
+ * An edge has no owning team of its own: it inherits through BOTH of its
+ * systems (`catalog.system`), so changing it needs a role on the source AND the
+ * target (see `docs/.../backend/teams.md`).
+ */
+export const dependencyResourceTypes = {
+  dependency: resourceType(pluginMetadata, "dependency"),
+};
 
 /**
  * Access rules for the Dependency plugin.

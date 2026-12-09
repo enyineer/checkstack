@@ -195,6 +195,10 @@ A shipper authenticates to a stream with a **source token**, minted when you add
 
 A source token authorizes ingest to exactly the streams the source is bound to and nothing else. It is not an application API key and carries no read access. Rotating the token or disabling/deleting the source stops it authenticating within about a minute. Anyone who can manage a stream can add a push source and rotate its token, so treat source-token management as sensitive.
 
+## Who can see and change a stream
+
+A stream you link to systems follows them. A team with any role on a linked system sees the stream. Changing the stream or its links needs the Editor role on **every** linked system (or the global log stream manage permission). When you link a system, the picker only offers systems you can change, because the stream would otherwise become read-only for you. A stream linked only to **Private** systems is hidden from everyone without a team role on one of them. A stream with no linked system uses only the grants given on it directly. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
+
 ## Log health checks
 
 A log stream becomes monitored when you attach a **Log stream** health check to a system and assert on its metrics. This check probes nothing. On each interval it reads the stream's pre-aggregated buckets over a window and emits one normal health-check run, so the full pipeline (assertions, state thresholds, anomaly detection, incidents, status pages) works exactly as it does for any other check.

@@ -4,7 +4,17 @@ import {
   correlationMiddleware,
   type RpcContext,
 } from "@checkstack/backend-api";
-import { metricstreamContract } from "@checkstack/metricstream-common";
+import {
+  metricstreamAccess,
+  metricstreamContract,
+  pluginMetadata,
+} from "@checkstack/metricstream-common";
+import { ORPCError } from "@orpc/server";
+import {
+  callerHasGlobalRule,
+  findUnattachableSystems,
+} from "@checkstack/catalog-common";
+import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   authorizeStreamScope,
   MAX_COUNTED_STREAMS,
@@ -155,11 +165,34 @@ export function createMetricstreamRouter({
       await service.setSystemLinks({
         streamId: input.streamId,
         systemIds: input.systemIds,
-        assertAddedReadable: (addedSystemIds) =>
-          assertLinkedSystemsReadable({
+        assertAddedReadable: async (addedSystemIds) => {
+          await assertLinkedSystemsReadable({
             addedSystemIds,
             requestHeaders: context.requestHeaders,
-          }),
+          });
+          // A stream inherits access through EVERY system it links (changing it
+          // needs the Editor role on all of them), so a caller without the
+          // global stream manage rule may only ADD systems they can manage -
+          // otherwise they would lock themselves out of the stream they edit.
+          const unmanageable = await findUnattachableSystems({
+            user: context.user,
+            auth: context.auth,
+            previousSystemIds: [],
+            nextSystemIds: addedSystemIds,
+            hasGlobalOverride: callerHasGlobalRule({
+              user: context.user,
+              qualifiedRuleId: qualifyAccessRuleId(
+                pluginMetadata,
+                metricstreamAccess.manage,
+              ),
+            }),
+          });
+          if (unmanageable.length > 0) {
+            throw new ORPCError("FORBIDDEN", {
+              message: `You need the Editor role on every system you link. Not manageable: ${unmanageable.join(", ")}.`,
+            });
+          }
+        },
       });
     }),
 

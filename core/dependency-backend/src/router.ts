@@ -29,7 +29,7 @@ import {
   type DependencyEdgeState,
 } from "./dependency-entity";
 import {
-  canReadTargetSystem,
+  authorizeTargetSystem,
   edgeBelongsToSystem,
   filterEdgesToReadable,
   readableEndpointIds,
@@ -161,17 +161,23 @@ export function createRouter({
 
     createDependency: os.createDependency.handler(
       async ({ input, context }) => {
-        // The source is authorized by the contract (parentScope manage); the
-        // target must at least be readable by the caller.
-        if (
-          !(await canReadTargetSystem({
-            user: context.user,
-            auth: context.auth,
-            targetSystemId: input.targetSystemId,
-          }))
-        ) {
+        // The source is authorized by the contract (parentScope manage). The
+        // edge inherits access through BOTH systems, so the target must be
+        // manageable too, or the creator could not edit the edge afterwards.
+        const targetVerdict = await authorizeTargetSystem({
+          user: context.user,
+          auth: context.auth,
+          targetSystemId: input.targetSystemId,
+        });
+        if (targetVerdict === "not-found") {
           throw new ORPCError("NOT_FOUND", {
             message: "Target system not found",
+          });
+        }
+        if (targetVerdict === "forbidden") {
+          throw new ORPCError("FORBIDDEN", {
+            message:
+              "You need the Editor role on the target system too: a dependency is changed with a role on both systems it connects.",
           });
         }
         try {
@@ -227,8 +233,9 @@ export function createRouter({
         // Probe existence first so a missing dependency still surfaces as
         // NOT_FOUND without driving an entity write.
         const exists = await service.getDependencyById(input.id);
-        // The contract authorized MANAGE on `input.systemId`; the edge must
-        // belong to that system (as its source) or it is not this caller's.
+        // The contract authorized the edge by its id (a role on BOTH systems).
+        // `systemId` must still name the edge's source, so a stale or forged
+        // pairing is rejected as not found.
         if (!exists || !edgeBelongsToSystem({ edge: exists, systemId: input.systemId })) {
           throw new ORPCError("NOT_FOUND", {
             message: "Dependency not found",
@@ -275,8 +282,8 @@ export function createRouter({
     deleteDependency: os.deleteDependency.handler(
       async ({ input }) => {
         const existing = await service.getDependencyById(input.id);
-        // The contract authorized MANAGE on `input.systemId`; refuse to touch
-        // an edge owned by another source system (IDOR guard).
+        // The contract authorized the edge by its id; `systemId` must still
+        // name its source system (integrity check on the pairing).
         if (
           existing &&
           !edgeBelongsToSystem({ edge: existing, systemId: input.systemId })

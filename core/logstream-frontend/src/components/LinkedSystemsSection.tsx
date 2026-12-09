@@ -1,7 +1,7 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { useToast, toastError } from "@checkstack/ui";
 import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
-import { LogstreamApi, type LogStream } from "@checkstack/logstream-common";
+import { logstreamAccess, LogstreamApi, type LogStream } from "@checkstack/logstream-common";
 
 export interface LinkedSystemsSectionProps {
   stream: LogStream;
@@ -17,6 +17,10 @@ export interface LinkedSystemsSectionProps {
  */
 export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
   const client = usePluginClient(LogstreamApi);
+  const accessApi = useApi(accessApiRef);
+  // The global stream manage rule may link any readable system; a team editor
+  // may only add systems they can manage (the stream inherits through each).
+  const { allowed: allowAnyReadable } = accessApi.useAccess(logstreamAccess.manage);
   const toast = useToast();
 
   // `gcTime: 0` so a stale-while-revalidate entry cannot race the card's
@@ -47,6 +51,7 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
       onSave={(systemIds) => saveMutation.mutate({ streamId: stream.id, systemIds })}
       saving={saveMutation.isPending}
       canManage={saveMutation.allowed}
+      allowAnyReadable={allowAnyReadable}
       suggestions={{
         serviceNames: serviceNames?.serviceNames ?? [],
         loading: serviceNamesLoading,

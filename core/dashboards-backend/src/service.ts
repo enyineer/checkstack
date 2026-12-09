@@ -66,7 +66,66 @@ export function toSummary(dashboard: Dashboard): DashboardSummary {
 }
 
 export class DashboardService {
-  constructor(private readonly db: Db) {}
+  /**
+   * @param onLinksChanged called after every COMMITTED change to a dashboard's
+   *   system link (create, delete, a deleted system's dashboards removed) so the
+   *   team-access inheritance edge drops what it derived from the links. A
+   *   failure is swallowed (the derivative still expires on its TTL).
+   */
+  constructor(
+    private readonly db: Db,
+    private readonly options: { onLinksChanged?: () => Promise<void> } = {},
+  ) {}
+
+  private async announceLinksChanged(): Promise<void> {
+    try {
+      await this.options.onLinksChanged?.();
+    } catch {
+      // Never fail a committed write over a cache-invalidation hiccup.
+    }
+  }
+
+  /**
+   * The system each dashboard belongs to (one set-based query): the `parentsOf`
+   * half of the team-access inheritance edge. A global dashboard (no system) is
+   * absent from the map and gets direct grants only.
+   */
+  async listSystemIdsByDashboard(
+    dashboardIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const byDashboard = new Map<string, string[]>();
+    if (dashboardIds.length === 0) return byDashboard;
+    const rows = await this.db
+      .select({ id: dashboards.id, systemId: dashboards.systemId })
+      .from(dashboards)
+      .where(inArray(dashboards.id, [...new Set(dashboardIds)]));
+    for (const row of rows) {
+      if (row.systemId !== null) byDashboard.set(row.id, [row.systemId]);
+    }
+    return byDashboard;
+  }
+
+  /**
+   * The dashboards of each system (one set-based query): the `childrenOf` half
+   * of the inheritance edge. Systems without a dashboard are absent.
+   */
+  async listDashboardIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await this.db
+      .select({ id: dashboards.id, systemId: dashboards.systemId })
+      .from(dashboards)
+      .where(inArray(dashboards.systemId, [...new Set(systemIds)]));
+    for (const row of rows) {
+      if (row.systemId === null) continue;
+      const list = bySystem.get(row.systemId);
+      if (list) list.push(row.id);
+      else bySystem.set(row.systemId, [row.id]);
+    }
+    return bySystem;
+  }
 
   async list(): Promise<Dashboard[]> {
     const rows = await this.db
@@ -115,6 +174,7 @@ export class DashboardService {
         createdBy,
       })
       .returning();
+    await this.announceLinksChanged();
     return mapDashboardRow(row);
   }
 
@@ -150,6 +210,7 @@ export class DashboardService {
       .delete(dashboards)
       .where(eq(dashboards.id, id))
       .returning({ id: dashboards.id });
+    if (rows.length > 0) await this.announceLinksChanged();
     return rows.length > 0;
   }
 
@@ -191,6 +252,7 @@ export class DashboardService {
       .delete(dashboards)
       .where(eq(dashboards.systemId, systemId))
       .returning({ id: dashboards.id });
+    if (rows.length > 0) await this.announceLinksChanged();
     return rows.length;
   }
 

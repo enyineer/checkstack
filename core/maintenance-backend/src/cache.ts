@@ -75,9 +75,16 @@ export interface MaintenanceCache {
 export function createMaintenanceCache({
   cacheManager,
   logger,
+  onLinksChanged,
 }: {
   cacheManager: CacheManager;
   logger: Logger;
+  /**
+   * Called after every maintenance mutation (which may add, change or remove a
+   * maintenance -> system link), so the team-access inheritance edge can drop
+   * what it derived from the links. Failures are logged, never thrown.
+   */
+  onLinksChanged?: () => Promise<void>;
 }): MaintenanceCache {
   const scope = createCachedScope({
     cacheManager,
@@ -101,6 +108,9 @@ export function createMaintenanceCache({
           scope.invalidate(systemKey(systemId)),
         ),
         scope.invalidatePrefix(LIST_PREFIX),
+        onLinksChanged?.().catch((error: unknown) => {
+          logger.warn(`maintenance link-change hook failed: ${String(error)}`);
+        }),
       ]);
     },
 

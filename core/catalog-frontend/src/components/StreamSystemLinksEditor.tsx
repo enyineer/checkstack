@@ -2,7 +2,12 @@ import { useMemo } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { SystemMultiSelect, Label, Button } from "@checkstack/ui";
 import { Plus } from "lucide-react";
-import { CatalogApi } from "@checkstack/catalog-common";
+import {
+  CatalogApi,
+  catalogAccess,
+  catalogResourceTypes,
+} from "@checkstack/catalog-common";
+import { useManageableResources } from "@checkstack/auth-frontend";
 import {
   matchSuggestions,
   DEFAULT_SUGGESTION_CAP,
@@ -40,6 +45,12 @@ export interface StreamSystemLinksEditorProps {
   suggestions?: StreamSystemSuggestions;
   /** Max suggestion chips to display. Defaults to {@link DEFAULT_SUGGESTION_CAP}. */
   suggestionCap?: number;
+  /**
+   * The caller holds the stream plugin's GLOBAL manage rule, which authorizes
+   * linking ANY readable system. Without it the picker offers only the systems
+   * the caller can manage (see the access note below).
+   */
+  allowAnyReadable?: boolean;
 }
 
 /**
@@ -49,15 +60,12 @@ export interface StreamSystemLinksEditorProps {
  * link the matching system. Controlled: the caller holds `value` and owns the
  * save mutation.
  *
- * Access nuance: the backend link-write gate is "the caller can READ every
- * linked system" (`assertCatalogResourcesReadable`), NOT manage. `listSystems`
- * is RLAC'd with `instanceAccess: { listKey: "systems" }` on the `system.read`
- * rule, so it already returns EXACTLY the systems the caller may read - the
- * correct offer set, correct-by-construction. We therefore do NOT run an extra
- * `useManageableResources` (manage) filter, which would wrongly hide readable
- * systems a team member could legitimately link. We only mirror the `keepIds`
- * idea: any already-linked id that is no longer in the readable set is kept
- * visible (labelled by id) so editing does not silently drop it.
+ * Access nuance: a stream inherits team access through EVERY system it links,
+ * so the backend lets a caller ADD only systems they can read AND manage
+ * (unless they hold the stream plugin's global manage rule, `allowAnyReadable`).
+ * `listSystems` already returns exactly the readable systems; the picker then
+ * narrows them to the manageable ones. Any already-linked id that is no longer
+ * offered is kept visible (labelled by id) so editing does not silently drop it.
  */
 export function StreamSystemLinksEditor({
   value,
@@ -65,13 +73,23 @@ export function StreamSystemLinksEditor({
   disabled = false,
   suggestions,
   suggestionCap = DEFAULT_SUGGESTION_CAP,
+  allowAnyReadable = false,
 }: StreamSystemLinksEditorProps) {
   const catalogClient = usePluginClient(CatalogApi);
   const { data } = catalogClient.listSystems.useQuery({});
-  const readableSystems: SuggestibleSystem[] = useMemo(
+  const listedSystems: SuggestibleSystem[] = useMemo(
     () => data?.systems.map((s) => ({ id: s.id, name: s.name })) ?? [],
     [data],
   );
+  // Offer only what the backend will accept: systems the caller can manage.
+  const { manageable: readableSystems } = useManageableResources({
+    items: listedSystems,
+    getId: (system) => system.id,
+    accessRule: catalogAccess.system.manage,
+    objectType: catalogResourceTypes.system,
+    keepIds: value,
+    allowAllOverride: allowAnyReadable,
+  });
 
   // Keep-selected: an already-linked system the caller can no longer read is
   // still shown (labelled by its id) so an edit does not silently drop it.

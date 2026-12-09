@@ -161,7 +161,22 @@ Checklist when making a type inherit:
 4. For a create, the owning team is optional: the creator's team role on the
    system already applies. Keep the optional `TeamOwnershipPicker`.
 5. Test it end to end: a fake auth built on `evaluateAccess` driven through the
-   real router (see `core/incident-backend/src/team-inheritance.test.ts`).
+   real router (see `core/incident-backend/src/team-inheritance.test.ts`, or
+   build the world with `createInheritanceWorld` from
+   `@checkstack/test-utils-backend`).
+6. Make `parentsOf` / `childrenOf` ONE set-based query each, and clean links to a
+   deleted system (an orphan link would make the child need a role on a system
+   that no longer exists).
+7. When an edit can ADD a system to a configuration child, require manage on the
+   added systems (the caller would otherwise lock themselves out). Use
+   `findUnattachableSystems` from `catalog-common`; a platform package that
+   cannot import it (status pages) checks `catalog.system` manage directly.
+
+Two shapes worth knowing: a dependency edge has TWO parents (`[source, target]`),
+so changing it needs the Editor role on both systems; and a status page has no
+link table, its parents are the systems its widgets show, derived from the saved
+layout through the shared-cache reference index (`linksChanged` runs after every
+page write). Automations are not attached to a system and register no edge.
 
 ### Explaining a decision
 

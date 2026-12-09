@@ -9,6 +9,7 @@ import {
   dependencyAccessRules,
   dependencyCapabilities,
   dependencyAccess,
+  dependencyResourceTypes,
   dependencyRoutes,
   pluginMetadata,
   dependencyContract,
@@ -38,7 +39,7 @@ import {
   dependencyTriggers,
 } from "./automations";
 import { dependencyHooks } from "./hooks";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import { HealthCheckApi, healthStatusToKind } from "@checkstack/healthcheck-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
@@ -167,6 +168,7 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
+        resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
       init: async ({
         logger,
@@ -174,8 +176,18 @@ export default createBackendPlugin({
         rpc,
         rpcClient,
         signalService: rawSignalService,
+        resourceResolverRegistry,
       }) => {
         logger.debug("🔧 Initializing Dependency Backend...");
+        // Team access inheritance: an edge follows BOTH systems it connects.
+        // Configuration kind: anyone with a role on either system may read it,
+        // but changing it needs the Editor role on the source AND the target.
+        // A private system hides its edges from global readers; an edge between
+        // two private systems is private.
+        const announceLinksChanged = () =>
+          resourceResolverRegistry.inheritance.linksChanged({
+            childType: dependencyResourceTypes.dependency,
+          });
         const signalService = notifyingSignals(rawSignalService);
 
         const catalogClient = rpcClient.forPlugin(CatalogApi);
@@ -183,8 +195,17 @@ export default createBackendPlugin({
 
         const service = new DependencyService(
           database as SafeDatabase<typeof schema>,
+          { onLinksChanged: announceLinksChanged },
         );
         gitopsService = service;
+        resourceResolverRegistry.inheritance.register({
+          childType: dependencyResourceTypes.dependency,
+          parentType: catalogResourceTypes.system,
+          kind: "configuration",
+          parentsOf: ({ childIds }) => service.listSystemIdsByDependency(childIds),
+          childrenOf: ({ parentIds }) =>
+            service.listDependencyIdsBySystems(parentIds),
+        });
         // Publish the service for the PLUGIN-BACKED entity `read` accessor
         // (defined in register()). Mutations only run from here onward.
         dependencyServiceRef = service;
@@ -273,6 +294,7 @@ export default createBackendPlugin({
         logger,
         emitHook,
         signalService: rawSignalService,
+        resourceResolverRegistry,
       }) => {
         const signalService = notifyingSignals(rawSignalService);
         // Bound callback that fires `dependency.impact_propagated`
@@ -290,7 +312,12 @@ export default createBackendPlugin({
           timestamp: string;
         }) => emitHook(dependencyHooks.impactPropagated, event);
         const typedDb = database as SafeDatabase<typeof schema>;
-        const service = new DependencyService(typedDb);
+        const service = new DependencyService(typedDb, {
+          onLinksChanged: () =>
+            resourceResolverRegistry.inheritance.linksChanged({
+              childType: dependencyResourceTypes.dependency,
+            }),
+        });
         const warningService = new WarningEvaluationService();
 
         // Register automation actions now that `emitHook` is available.

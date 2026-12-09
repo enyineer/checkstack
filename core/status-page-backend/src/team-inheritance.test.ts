@@ -1,0 +1,201 @@
+import { describe, expect, it, mock } from "bun:test";
+import { call } from "@orpc/server";
+import {
+  createInheritanceWorld,
+  PRIVATE_MARKER,
+  teamRole,
+} from "@checkstack/test-utils-backend";
+import { statusPageResourceTypes } from "@checkstack/status-page-common";
+import { createStatusPageRouter } from "./router";
+import type { StatusPageService } from "./service";
+
+/**
+ * Team access inheritance for status pages, end to end through the REAL router
+ * and the platform `autoAuthMiddleware`, over the shared decision engine.
+ *
+ * Edge under test: statuspage.page -> catalog.system, `configuration`. The links
+ * are derived from the widget configs (the systems a page shows). Reading needs
+ * a role on ANY shown system; editing needs the Editor role on EVERY shown
+ * system; a page that shows only private systems is hidden from global readers.
+ */
+
+const PLUGIN = "statuspage";
+const READ = "statuspage.page.read";
+const MANAGE = "statuspage.page.manage";
+
+function page(id: string) {
+  return {
+    id,
+    title: `Page ${id}`,
+    slug: id,
+    visibility: "authenticated" as const,
+    theme: {} as never,
+    draftLayout: [],
+    publishedLayout: null,
+    published: false,
+    publishedAt: null,
+    customDomain: null,
+    emailSubscriptionsEnabled: false,
+    emailSubscribersHourlyQuota: null,
+    emailVerificationRequired: true,
+    publishedEnvironmentIds: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  };
+}
+
+function summary(id: string) {
+  const { id: pageId, slug, title, visibility, published, publishedAt, updatedAt } =
+    page(id);
+  return {
+    id: pageId,
+    slug,
+    title,
+    visibility,
+    published,
+    publishedAt,
+    customDomain: null,
+    updatedAt,
+  };
+}
+
+function scenario() {
+  const world = createInheritanceWorld({
+    childType: statusPageResourceTypes.page,
+    kind: "configuration",
+  });
+  world.setTeams({ userId: "ed1", teamIds: ["team-1"] }); // Editor on S1 only
+  world.setTeams({ userId: "both", teamIds: ["team-1", "team-2"] }); // Editor on S1 + S2
+  world.setTeams({ userId: "view", teamIds: ["team-v"] }); // Viewer on S1
+  world.setTeams({ userId: "gina", teamIds: [] }); // global reader
+  world.setSystemTuples({
+    systemId: "S1",
+    tuples: [
+      teamRole({ teamId: "team-1", role: "editor" }),
+      teamRole({ teamId: "team-v", role: "viewer" }),
+    ],
+  });
+  world.setSystemTuples({
+    systemId: "S2",
+    tuples: [teamRole({ teamId: "team-2", role: "editor" })],
+  });
+  world.setSystemTuples({ systemId: "S3", tuples: [PRIVATE_MARKER] });
+  world.setLinks({ childId: "p12", systemIds: ["S1", "S2"] });
+  world.setLinks({ childId: "p3", systemIds: ["S3"] });
+
+  const update = mock(async (input: { id: string }) => page(input.id));
+  const service = {
+    get: async (id: string) => page(id),
+    list: async () => [summary("p12"), summary("p3")],
+    update,
+    collectBoundResources: () => [],
+  } as unknown as StatusPageService;
+  const router = createStatusPageRouter({
+    service,
+    subscriberService: {} as never,
+    internalUrl: "http://localhost",
+  });
+  return { world, router, update };
+}
+
+describe("status page inherits team access from the systems it shows", () => {
+  it("a Viewer on a shown system reads the page but cannot edit it", async () => {
+    const { world, router, update } = scenario();
+    const context = world.caller({ userId: "view", pluginId: PLUGIN });
+    await expect(
+      call(router.getStatusPage, { id: "p12" }, { context }),
+    ).resolves.toMatchObject({ id: "p12" });
+    await expect(
+      call(router.updateStatusPage, { id: "p12", title: "x" } as never, {
+        context,
+      }),
+    ).rejects.toThrow();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("an Editor on S1 only cannot edit a page showing S1 and S2", async () => {
+    const { world, router, update } = scenario();
+    const context = world.caller({ userId: "ed1", pluginId: PLUGIN });
+    await expect(
+      call(router.updateStatusPage, { id: "p12", title: "x" } as never, {
+        context,
+      }),
+    ).rejects.toThrow();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("Editors on both systems can edit it", async () => {
+    const { world, router, update } = scenario();
+    const context = world.caller({ userId: "both", pluginId: PLUGIN });
+    await call(router.updateStatusPage, { id: "p12", title: "x" } as never, {
+      context,
+    });
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it("a global reader without a team role cannot see a page of a private system", async () => {
+    const { world, router } = scenario();
+    const context = world.caller({
+      userId: "gina",
+      rules: [READ],
+      pluginId: PLUGIN,
+    });
+    await expect(
+      call(router.getStatusPage, { id: "p3" }, { context }),
+    ).rejects.toThrow();
+    await expect(
+      call(router.getStatusPage, { id: "p12" }, { context }),
+    ).resolves.toMatchObject({ id: "p12" });
+  });
+
+  it("the page list is filtered to what the caller may read", async () => {
+    const { world, router } = scenario();
+    const reader = world.caller({
+      userId: "gina",
+      rules: [READ],
+      pluginId: PLUGIN,
+    });
+    const global = await call(router.listStatusPages, {} as never, {
+      context: reader,
+    });
+    expect(global.pages.map((p) => p.id)).toEqual(["p12"]);
+  });
+
+  it("a page editor may not ADD a system they cannot manage to the layout", async () => {
+    const { world, router } = scenario();
+    const service = {
+      get: async (id: string) => page(id),
+      update: mock(async (input: { id: string }) => page(input.id)),
+      collectBoundResources: (layout: Array<{ config: { system?: string } }>) =>
+        layout.map((b) => ({
+          resourceType: "catalog.system",
+          resourceId: b.config.system ?? "",
+        })),
+    } as unknown as StatusPageService;
+    const gated = createStatusPageRouter({
+      service,
+      subscriberService: {} as never,
+      internalUrl: "http://localhost",
+    });
+    // "both" edits p12 (Editor on S1 and S2) but holds no role on S4.
+    const context = world.caller({ userId: "both", pluginId: PLUGIN });
+    await expect(
+      call(
+        gated.updateStatusPage,
+        { id: "p12", draftLayout: [{ id: "b1", type: "x", config: { system: "S4" } }] } as never,
+        { context },
+      ),
+    ).rejects.toThrow(/Editor role on every system/);
+    // A global page manager is not restricted.
+    const admin = world.caller({
+      userId: "adm",
+      rules: [MANAGE, READ],
+      pluginId: PLUGIN,
+    });
+    await call(
+      gated.updateStatusPage,
+      { id: "p12", draftLayout: [{ id: "b1", type: "x", config: { system: "S4" } }] } as never,
+      { context: admin },
+    );
+  });
+});

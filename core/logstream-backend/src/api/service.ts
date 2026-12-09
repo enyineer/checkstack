@@ -177,6 +177,7 @@ export function createLogstreamService({
   ingestCounters,
   findReferencingChecks,
   validateEnvironment = acceptAnyEnvironment,
+  onLinksChanged,
   now = () => new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
@@ -214,6 +215,11 @@ export function createLogstreamService({
    */
   validateEnvironment?: EnvironmentValidator;
   /**
+   * Announces a committed change to the stream -> system links (system links
+   * edited, a stream deleted) to the team-access inheritance edge.
+   */
+  onLinksChanged?: () => Promise<void>;
+  /**
    * Resolve the health-check names that reference a pattern, so `deletePattern`
    * can refuse (409) and name them. Defaults to "no references" (safe when the
    * platform has no health-check RPC wired - no checks can exist then).
@@ -233,6 +239,7 @@ export function createLogstreamService({
   const systemLinkOps: SystemLinkOperations = createSystemLinkOperations({
     db,
     now,
+    onLinksChanged,
   });
 
   async function getStreamRowOrThrow(id: string) {
@@ -399,6 +406,14 @@ export function createLogstreamService({
           .where(eq(logStreamSystemLinks.streamId, id));
         await tx.delete(logStreams).where(eq(logStreams.id, id));
       });
+
+      // The stream's links went with it: announce so the inheritance edge drops
+      // what it derived from them (best-effort, never fails the delete).
+      try {
+        await onLinksChanged?.();
+      } catch (error) {
+        logger.warn(`logstream: link-change announcement failed: ${String(error)}`);
+      }
 
       // Also clear the stream's ReBAC team grants so they don't orphan (the
       // stream row is gone; a grant to `logstream.stream:<id>` would dangle in

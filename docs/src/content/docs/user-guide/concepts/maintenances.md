@@ -87,6 +87,10 @@ Attach the catalog systems the maintenance affects. This drives:
 - Discoverability from the system page: the system's **Incidents** tab lists its maintenance windows, and an active window shows in the status banner (**Open maintenance**).
 - The scope of notification suppression while the maintenance is `in_progress`.
 
+### Who can work on a maintenance
+
+A maintenance follows the systems it affects. A team with a role on **any** affected system can see it. A Responder (or higher) on any affected system can close it and post updates, and an Editor on any affected system can edit or delete it. You do not need an owning team on the maintenance. If every affected system is **Private**, the maintenance is hidden from callers with no team role on any of them. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
+
 ## Where maintenances surface
 
 A maintenance is visible from several places depending on its status:

@@ -1,7 +1,7 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { useToast, toastError } from "@checkstack/ui";
 import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
-import { MetricstreamApi, type MetricStream } from "@checkstack/metricstream-common";
+import { metricstreamAccess, MetricstreamApi, type MetricStream } from "@checkstack/metricstream-common";
 import { useServiceNameSuggestions } from "../hooks/useServiceNameSuggestions";
 
 export interface LinkedSystemsSectionProps {
@@ -18,6 +18,10 @@ export interface LinkedSystemsSectionProps {
  */
 export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
   const client = usePluginClient(MetricstreamApi);
+  const accessApi = useApi(accessApiRef);
+  // The global stream manage rule may link any readable system; a team editor
+  // may only add systems they can manage (the stream inherits through each).
+  const { allowed: allowAnyReadable } = accessApi.useAccess(metricstreamAccess.manage);
   const toast = useToast();
 
   // `gcTime: 0` so a stale-while-revalidate entry cannot race the card's
@@ -43,6 +47,7 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
       onSave={(systemIds) => saveMutation.mutate({ streamId: stream.id, systemIds })}
       saving={saveMutation.isPending}
       canManage={saveMutation.allowed}
+      allowAnyReadable={allowAnyReadable}
       suggestions={{ serviceNames, loading: serviceNamesLoading }}
       description="Link this stream to the catalog systems it reports metrics for. Linked systems surface this stream on their detail page and turn its scrape failures and cardinality overflows into dashboard signals. Suggestions from observed service names are never applied automatically - click a chip to link that system."
     />

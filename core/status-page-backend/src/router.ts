@@ -1,10 +1,16 @@
-import { implement } from "@orpc/server";
+import { implement, ORPCError } from "@orpc/server";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
   type RpcContext,
 } from "@checkstack/backend-api";
-import { statusPageContract } from "@checkstack/status-page-common";
+import {
+  statusPageAccess,
+  statusPageContract,
+  pluginMetadata,
+} from "@checkstack/status-page-common";
+import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
+import { CATALOG_SYSTEM_TYPE, findUnmanageableAddedSystems } from "./system-gate";
 import { statusPageHooks } from "./hooks";
 import {
   createUserScopedRpcClient,
@@ -49,8 +55,43 @@ export function createStatusPageRouter({
     return service.create(rest);
   });
 
-  const updateStatusPage = os.updateStatusPage.handler(async ({ input }) =>
-    service.update(input),
+  const updateStatusPage = os.updateStatusPage.handler(
+    async ({ input, context }) => {
+      if (input.draftLayout !== undefined) {
+        // A page inherits access through EVERY system its widgets show, so a
+        // caller without the global manage rule may only ADD systems they can
+        // manage (otherwise they lock themselves out of the page they edit).
+        const existing = await service.get(input.id);
+        const systemIdsOf = (layout: Parameters<typeof service.collectBoundResources>[0]) =>
+          service
+            .collectBoundResources(layout)
+            .filter((b) => b.resourceType === CATALOG_SYSTEM_TYPE)
+            .map((b) => b.resourceId);
+        const user = context.user;
+        const unmanageable = await findUnmanageableAddedSystems({
+          user,
+          auth: context.auth,
+          previousSystemIds: existing ? systemIdsOf(existing.draftLayout) : [],
+          nextSystemIds: systemIdsOf(input.draftLayout),
+          hasGlobalOverride:
+            user?.type === "service" ||
+            (!!user &&
+              isRuleGranted({
+                granted: user.accessRules ?? [],
+                rule: qualifyAccessRuleId(
+                  pluginMetadata,
+                  statusPageAccess.page.manage,
+                ),
+              })),
+        });
+        if (unmanageable.length > 0) {
+          throw new ORPCError("FORBIDDEN", {
+            message: `You need the Editor role on every system a page shows. Not manageable: ${unmanageable.join(", ")}.`,
+          });
+        }
+      }
+      return service.update(input);
+    },
   );
 
   const publishStatusPage = os.publishStatusPage.handler(

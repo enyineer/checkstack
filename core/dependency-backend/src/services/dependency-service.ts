@@ -29,7 +29,88 @@ function generateId(): string {
 }
 
 export class DependencyService {
-  constructor(private db: Db) {}
+  /**
+   * @param onLinksChanged called after every COMMITTED change to an edge's
+   *   systems (create, delete, a system's edges removed) so the team-access
+   *   inheritance edge drops what it derived from them. A failure is swallowed:
+   *   the cached derivative still expires on its TTL.
+   */
+  constructor(
+    private db: Db,
+    private readonly options: { onLinksChanged?: () => Promise<void> } = {},
+  ) {}
+
+  private async announceLinksChanged(): Promise<void> {
+    try {
+      await this.options.onLinksChanged?.();
+    } catch {
+      // Never fail a committed write over a cache-invalidation hiccup.
+    }
+  }
+
+  /**
+   * The two systems each edge connects (`[source, target]`), in ONE set-based
+   * query: the `parentsOf` half of the team-access inheritance edge. An edge
+   * inherits through BOTH, so changing it needs a role on both.
+   */
+  async listSystemIdsByDependency(
+    dependencyIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const byDependency = new Map<string, string[]>();
+    if (dependencyIds.length === 0) return byDependency;
+    const rows = await this.db
+      .select({
+        id: dependencies.id,
+        sourceSystemId: dependencies.sourceSystemId,
+        targetSystemId: dependencies.targetSystemId,
+      })
+      .from(dependencies)
+      .where(inArray(dependencies.id, [...new Set(dependencyIds)]));
+    for (const row of rows) {
+      byDependency.set(row.id, [row.sourceSystemId, row.targetSystemId]);
+    }
+    return byDependency;
+  }
+
+  /**
+   * The edges touching each system, as source OR target (one set-based query):
+   * the `childrenOf` half of the inheritance edge. Systems with no edge are
+   * absent from the map.
+   */
+  async listDependencyIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const wanted = [...new Set(systemIds)];
+    const rows = await this.db
+      .select({
+        id: dependencies.id,
+        sourceSystemId: dependencies.sourceSystemId,
+        targetSystemId: dependencies.targetSystemId,
+      })
+      .from(dependencies)
+      .where(
+        or(
+          inArray(dependencies.sourceSystemId, wanted),
+          inArray(dependencies.targetSystemId, wanted),
+        ),
+      );
+    const wantedSet = new Set(wanted);
+    const push = (systemId: string, id: string) => {
+      if (!wantedSet.has(systemId)) return;
+      const list = bySystem.get(systemId);
+      if (list) list.push(id);
+      else bySystem.set(systemId, [id]);
+    };
+    for (const row of rows) {
+      push(row.sourceSystemId, row.id);
+      if (row.targetSystemId !== row.sourceSystemId) {
+        push(row.targetSystemId, row.id);
+      }
+    }
+    return bySystem;
+  }
 
   /**
    * Get all dependencies for a system in the specified direction.
@@ -82,7 +163,7 @@ export class DependencyService {
     // Batched: the duplicate check, cycle-detection traversal, edge insert,
     // rule inserts, and the reload all run under one SET LOCAL search_path.
     // The per-rule insert loop collapses into a single multi-row insert.
-    return withScopedTransaction(this.db, async (tx) => {
+    const created = await withScopedTransaction(this.db, async (tx) => {
       // Check for duplicate edge
       const [existing] = await tx
         .select()
@@ -144,6 +225,8 @@ export class DependencyService {
       }
       return result;
     });
+    await this.announceLinksChanged();
+    return created;
   }
 
   /**
@@ -206,7 +289,7 @@ export class DependencyService {
   async deleteDependency(id: string): Promise<boolean> {
     // Batched: the existence check and the delete run under one SET LOCAL
     // search_path (a single transaction) instead of two standalone queries.
-    return withScopedTransaction(this.db, async (tx) => {
+    const deleted = await withScopedTransaction(this.db, async (tx) => {
       const [existing] = await tx
         .select()
         .from(dependencies)
@@ -218,6 +301,8 @@ export class DependencyService {
       await tx.delete(dependencies).where(eq(dependencies.id, id));
       return true;
     });
+    if (deleted) await this.announceLinksChanged();
+    return deleted;
   }
 
   /**
@@ -225,14 +310,16 @@ export class DependencyService {
    * Called when a system is deleted from the catalog.
    */
   async removeSystemDependencies(systemId: string): Promise<void> {
-    await this.db
+    const removed = await this.db
       .delete(dependencies)
       .where(
         or(
           eq(dependencies.sourceSystemId, systemId),
           eq(dependencies.targetSystemId, systemId),
         ),
-      );
+      )
+      .returning({ id: dependencies.id });
+    if (removed.length > 0) await this.announceLinksChanged();
   }
 
   /**

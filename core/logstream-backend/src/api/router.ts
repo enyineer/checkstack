@@ -1,11 +1,20 @@
-import { implement } from "@orpc/server";
+import { implement, ORPCError } from "@orpc/server";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
   resolveActor,
   type RpcContext,
 } from "@checkstack/backend-api";
-import { logstreamContract } from "@checkstack/logstream-common";
+import {
+  logstreamAccess,
+  logstreamContract,
+  pluginMetadata,
+} from "@checkstack/logstream-common";
+import {
+  callerHasGlobalRule,
+  findUnattachableSystems,
+} from "@checkstack/catalog-common";
+import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   authorizeStreamScope,
   MAX_COUNTED_STREAMS,
@@ -234,6 +243,28 @@ export function createLogstreamRouter({
         await authorizeSystemLinks({
           systemIds: added,
           requestHeaders: context.requestHeaders,
+        });
+      }
+      // A stream inherits access through EVERY system it links (changing it
+      // needs the Editor role on all of them), so a caller without the global
+      // stream manage rule may only ADD systems they can manage - otherwise
+      // they would lock themselves out of the stream they are editing.
+      const unmanageable = await findUnattachableSystems({
+        user: context.user,
+        auth: context.auth,
+        previousSystemIds: persisted,
+        nextSystemIds: requested,
+        hasGlobalOverride: callerHasGlobalRule({
+          user: context.user,
+          qualifiedRuleId: qualifyAccessRuleId(
+            pluginMetadata,
+            logstreamAccess.manage,
+          ),
+        }),
+      });
+      if (unmanageable.length > 0) {
+        throw new ORPCError("FORBIDDEN", {
+          message: `You need the Editor role on every system you link. Not manageable: ${unmanageable.join(", ")}.`,
         });
       }
       await service.setSystemLinks({

@@ -365,13 +365,16 @@ export const SloEditor: React.FC<Props> = ({
                       {visibleError("systemId")}
                     </FormError>
                   </div>
+                  {/* An SLO follows its system: the teams that manage the
+                      system manage the SLO, so an owning team is optional. */}
                   <TeamOwnershipPicker
                     value={ownerTeamId}
                     onChange={(id) => {
                       setOwnerTeamId(id);
                       setOwnerTeamError(null);
                     }}
-                    allowGlobal={allowGlobal}
+                    allowGlobal
+                    label="Owning team (optional)"
                     error={ownerTeamError}
                   />
                 </>

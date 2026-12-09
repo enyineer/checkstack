@@ -2,7 +2,11 @@ import {
   dashboardBuildingBlocksExtensionPoint,
   dashboardSnapshotExtensionPoint,
 } from "@checkstack/dashboards-backend";
-import { catalogHooks } from "@checkstack/catalog-backend";
+import {
+  catalogHooks,
+  CATALOG_SYSTEM_ENTITY_KIND,
+} from "@checkstack/catalog-backend";
+import { entityExtensionPoint } from "@checkstack/automation-backend";
 import { clearDeletedEnvironment } from "./environment-cleanup";
 import {
   createBackendPlugin,
@@ -117,6 +121,14 @@ export default createBackendPlugin({
     // overdue job firing mid-boot would 404 and skip its sweep). Repo
     // precedent: notification-backend's module-scoped holder.
     let startMaintenance: (() => Promise<void>) | null = null;
+
+    // Bridges init() -> afterPluginsReady(): a deleted catalog system takes its
+    // stream links with it (a stream must not keep inheriting through a system
+    // that no longer exists). Set once the API is registered.
+    let removeSystemLinks:
+      | ((args: { systemId: string }) => Promise<number>)
+      | null = null;
+    const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
     env.registerInit({
       schema,
@@ -302,7 +314,7 @@ export default createBackendPlugin({
           pluginMetadata,
         );
 
-        registerApi({
+        ({ removeSystemLinks } = registerApi({
           rpc,
           db,
           storage,
@@ -314,7 +326,7 @@ export default createBackendPlugin({
           sourceLifecycle,
           eventBus,
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
-        });
+        }));
 
         // Mute / unmute a pattern for alerting (propose/apply, `mutate`).
         // Hand-authored (not a projection) so the model passes a relative
@@ -330,6 +342,24 @@ export default createBackendPlugin({
 
       afterPluginsReady: async ({ database, logger, onHook }) => {
         const db = database as SafeDatabase<typeof schema>;
+        // A deleted system takes its stream links with it. Work-queue delivery:
+        // exactly one pod cleans per event.
+        onEntityChanged({
+          kind: CATALOG_SYSTEM_ENTITY_KIND,
+          handler: async (change) => {
+            if (change.next !== null) return; // tombstones only
+            const removed = await removeSystemLinks?.({ systemId: change.id });
+            if (removed) {
+              logger.debug(
+                `logstream: removed ${removed} stream link(s) of deleted system ${change.id}`,
+              );
+            }
+          },
+          delivery: {
+            mode: "work-queue",
+            workerGroup: "logstream-system-cleanup",
+          },
+        });
         // A deleted catalog environment must not linger on streams as a
         // dangling id. Work-queue mode: exactly one pod clears per event.
         onHook(

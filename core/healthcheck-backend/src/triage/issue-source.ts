@@ -1,4 +1,5 @@
 import { qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   healthCheckAccess,
   healthcheckRoutes,
@@ -168,6 +169,10 @@ export function createHealthcheckTriageSource({
     title: "Health checks",
     kind: "check",
     accessRule: healthCheckAccess.status,
+    // Status is system-attached data with no grants of its own: a caller
+    // without the global status rule is gated on READ access to the system
+    // (a team role on it, or a role inherited by its checks).
+    resourceType: catalogResourceTypes.system,
     readAll: async () => {
       const systemIds = await candidateSource.getUnhealthyCandidateSystemIds();
       if (systemIds.length === 0) return [];

@@ -41,6 +41,7 @@ import {
   buildSystemReferenceIndex,
   changedSystemIds,
   selectSystemReferences,
+  systemIdsOfPage,
   type SystemReferenceCache,
   type SystemReferencePage,
 } from "./system-references";
@@ -145,6 +146,12 @@ export interface StatusPageServiceDeps {
     pageId: string;
     systemIds: string[];
   }) => Promise<void>;
+  /**
+   * Announces that the page -> systems links (derived from widget configs)
+   * may have changed, so the team-access inheritance edge drops what it cached.
+   * Called after every page write. A failure is logged, never fails the write.
+   */
+  onLinksChanged?: () => Promise<void>;
 }
 
 export class StatusPageService {
@@ -500,6 +507,24 @@ export class StatusPageService {
 
   /** Drop the cached system-references index after any page write. */
   private async invalidateSystemReferences(pageId: string): Promise<void> {
+    try {
+      await this.invalidateSystemReferenceIndex(pageId);
+    } finally {
+      await this.announceLinksChanged();
+    }
+  }
+
+  private async announceLinksChanged(): Promise<void> {
+    try {
+      await this.deps.onLinksChanged?.();
+    } catch (error) {
+      this.deps.logger.warn(
+        `status-page: could not announce link change: ${extractErrorMessage(error)}`,
+      );
+    }
+  }
+
+  private async invalidateSystemReferenceIndex(pageId: string): Promise<void> {
     const { systemRefsCache, onSystemReferencesChanged } = this.deps;
     if (!systemRefsCache) return;
     if (!onSystemReferencesChanged) {
@@ -542,6 +567,48 @@ export class StatusPageService {
         )
       : await this.loadSystemReferenceIndex();
     return selectSystemReferences({ index, systemId });
+  }
+
+  private async loadIndex(): Promise<SystemReferencePage[]> {
+    return this.deps.systemRefsCache
+      ? this.deps.systemRefsCache.wrapIndex(() =>
+          this.loadSystemReferenceIndex(),
+        )
+      : this.loadSystemReferenceIndex();
+  }
+
+  /**
+   * The systems each page shows (ONE read of the shared-cache index): the
+   * `parentsOf` half of the team-access inheritance edge. A page that shows no
+   * system is absent, so it keeps direct grants only.
+   */
+  async listSystemIdsByPages(input: {
+    pageIds: string[];
+  }): Promise<Map<string, string[]>> {
+    const wanted = new Set(input.pageIds);
+    const result = new Map<string, string[]>();
+    for (const page of await this.loadIndex()) {
+      if (!wanted.has(page.id)) continue;
+      result.set(page.id, systemIdsOfPage({ index: [page], pageId: page.id }));
+    }
+    return result;
+  }
+
+  /** The pages that show each system: the `childrenOf` half of the edge. */
+  async listPageIdsBySystems(input: {
+    systemIds: string[];
+  }): Promise<Map<string, string[]>> {
+    const wanted = new Set(input.systemIds);
+    const result = new Map<string, string[]>();
+    for (const page of await this.loadIndex()) {
+      for (const systemId of systemIdsOfPage({ index: [page], pageId: page.id })) {
+        if (!wanted.has(systemId)) continue;
+        const list = result.get(systemId);
+        if (list) list.push(page.id);
+        else result.set(systemId, [page.id]);
+      }
+    }
+    return result;
   }
 
   listWidgetTypes(): WidgetTypeDescriptor[] {

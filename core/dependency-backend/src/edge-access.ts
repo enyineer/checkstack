@@ -87,3 +87,38 @@ export async function canReadTargetSystem({
   });
   return readable.has(targetSystemId);
 }
+
+/** Outcome of the target-system gate of a new edge. */
+export type TargetSystemVerdict = "ok" | "not-found" | "forbidden";
+
+/**
+ * The target-system gate of `createDependency`. An edge inherits team access
+ * through BOTH of its systems (configuration kind: changing it needs the Editor
+ * role on every one), so the creator must be able to MANAGE the target, not
+ * just see it, or they would create an edge they cannot edit afterwards. The
+ * source is already gated by the contract's `parentScope` (manage).
+ *
+ * - target not readable by the caller: `not-found` (no oracle for hidden ids)
+ * - readable but not manageable: `forbidden`
+ */
+export async function authorizeTargetSystem({
+  user,
+  auth,
+  targetSystemId,
+}: {
+  user: CatalogAccessCaller;
+  auth: CatalogAccessAuth;
+  targetSystemId: string;
+}): Promise<TargetSystemVerdict> {
+  if (!(await canReadTargetSystem({ user, auth, targetSystemId }))) {
+    return "not-found";
+  }
+  const manageable = await filterCatalogIdsForCaller({
+    user,
+    auth,
+    kind: "system",
+    action: "manage",
+    ids: [targetSystemId],
+  });
+  return manageable.has(targetSystemId) ? "ok" : "forbidden";
+}

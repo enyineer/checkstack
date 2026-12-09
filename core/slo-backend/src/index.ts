@@ -15,6 +15,7 @@ import {
   sloAccessRules,
   sloCapabilities,
   sloAccess,
+  sloResourceTypes,
   pluginMetadata,
   sloContract,
   SloApi,
@@ -38,6 +39,7 @@ import { SloService } from "./service";
 import { SloEngine } from "./slo-engine";
 import { createRouter } from "./router";
 import { createSloCache } from "./cache";
+import { setLinksChangedHook } from "./links-changed";
 import { DependencyApi } from "@checkstack/dependency-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
@@ -313,6 +315,26 @@ export default createBackendPlugin({
 
         // Store for afterPluginsReady
         sharedEngine = engine;
+
+        // Team access inheritance: an SLO follows its system. Configuration
+        // kind (an objective has exactly one system, so any/every coincide): a
+        // Viewer on the system reads it, an Editor changes it, and an objective
+        // of a private system is hidden from global readers without a team
+        // role. Every service instance (router, GitOps, system deletion)
+        // announces committed link changes through the hook.
+        resourceResolverRegistry.inheritance.register({
+          childType: sloResourceTypes.slo,
+          parentType: "catalog.system",
+          kind: "configuration",
+          parentsOf: ({ childIds }) => service.listSystemIdsByObjective(childIds),
+          childrenOf: ({ parentIds }) =>
+            service.listObjectiveIdsBySystems(parentIds),
+        });
+        setLinksChangedHook(() =>
+          resourceResolverRegistry.inheritance.linksChanged({
+            childType: sloResourceTypes.slo,
+          }),
+        );
 
         const cache = createSloCache({ cacheManager, logger });
         const router = createRouter({

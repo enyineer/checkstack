@@ -52,16 +52,94 @@ export interface SystemLinkOperations {
   listLinkedStreamStatuses(input: {
     systemIds: string[];
   }): Promise<ListLinkedStreamStatusesResult>;
+  /**
+   * The systems each stream is linked to (ONE set-based query): the `parentsOf`
+   * half of the team-access inheritance edge. Unlinked streams are absent.
+   */
+  listSystemIdsByStreams(input: {
+    streamIds: string[];
+  }): Promise<Map<string, string[]>>;
+  /**
+   * The streams linked to each system (ONE set-based query): the `childrenOf`
+   * half of the inheritance edge. Systems without a stream are absent.
+   */
+  listStreamIdsBySystems(input: {
+    systemIds: string[];
+  }): Promise<Map<string, string[]>>;
+  /**
+   * Drop every link to a deleted catalog system, so a stream is not left
+   * inheriting through a system that no longer exists. Returns the rows removed.
+   */
+  removeLinksForSystem(input: { systemId: string }): Promise<number>;
 }
 
 export function createSystemLinkOperations({
   db,
   now = () => new Date(),
+  onLinksChanged,
 }: {
   db: SafeDatabase<typeof schema>;
   now?: () => Date;
+  /**
+   * Called after every COMMITTED change to the stream -> system links (so the
+   * team-access inheritance edge drops what it derived from them). A failure is
+   * swallowed: the cached derivative still expires on its TTL.
+   */
+  onLinksChanged?: () => Promise<void>;
 }): SystemLinkOperations {
+  const announce = async (): Promise<void> => {
+    try {
+      await onLinksChanged?.();
+    } catch {
+      // Never fail a committed write over a cache-invalidation hiccup.
+    }
+  };
   return {
+    async listSystemIdsByStreams({ streamIds }) {
+      const byStream = new Map<string, string[]>();
+      if (streamIds.length === 0) return byStream;
+      const rows = await db
+        .select({
+          streamId: metricStreamSystemLinks.streamId,
+          systemId: metricStreamSystemLinks.systemId,
+        })
+        .from(metricStreamSystemLinks)
+        .where(inArray(metricStreamSystemLinks.streamId, [...new Set(streamIds)]));
+      for (const row of rows) {
+        const list = byStream.get(row.streamId);
+        if (list) list.push(row.systemId);
+        else byStream.set(row.streamId, [row.systemId]);
+      }
+      return byStream;
+    },
+
+    async listStreamIdsBySystems({ systemIds }) {
+      const bySystem = new Map<string, string[]>();
+      if (systemIds.length === 0) return bySystem;
+      const rows = await db
+        .select({
+          streamId: metricStreamSystemLinks.streamId,
+          systemId: metricStreamSystemLinks.systemId,
+        })
+        .from(metricStreamSystemLinks)
+        .where(inArray(metricStreamSystemLinks.systemId, [...new Set(systemIds)]));
+      for (const row of rows) {
+        const list = bySystem.get(row.systemId);
+        if (list) list.push(row.streamId);
+        else bySystem.set(row.systemId, [row.streamId]);
+      }
+      return bySystem;
+    },
+
+    async removeLinksForSystem({ systemId }) {
+      const removed = await db
+        .delete(metricStreamSystemLinks)
+        .where(eq(metricStreamSystemLinks.systemId, systemId))
+        .returning({ streamId: metricStreamSystemLinks.streamId });
+      if (removed.length > 0) await announce();
+      return removed.length;
+    },
+
     async listSystemLinks({ streamId }) {
       const rows = await db
         .select({ systemId: metricStreamSystemLinks.systemId })
@@ -113,6 +191,7 @@ export function createSystemLinkOperations({
             .values(requested.map((systemId) => ({ streamId, systemId })));
         }
       });
+      await announce();
     },
 
     async listStreamsForSystem({ systemId }) {

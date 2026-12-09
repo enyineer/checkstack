@@ -1,8 +1,14 @@
 import React, { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   DependencyApi,
+  dependencyAccess,
+  dependencyResourceTypes,
   dependencyRoutes,
   type Dependency,
   type ImpactType,
@@ -10,7 +16,11 @@ import {
 import { wantsAddForm } from "../system-hub.logic";
 import { DependencyEdgeForm } from "./DependencyEdgeForm";
 import type { ScopeCell } from "./HealthCheckRulesEditor";
-import { CatalogApi } from "@checkstack/catalog-common";
+import {
+  CatalogApi,
+  catalogAccess,
+  catalogResourceTypes,
+} from "@checkstack/catalog-common";
 import { resolveRoute } from "@checkstack/common";
 import {
   cn,
@@ -109,6 +119,29 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
     return map;
   }, [systemsData]);
 
+  // An edge connects TWO systems and inherits access through both: it is
+  // created and changed with the Editor role on the source AND the target. Gate
+  // the target picker and each row on exactly what the backend will accept.
+  const accessApi = useApi(accessApiRef);
+  const allSystemIds = useMemo(
+    () => systemsData?.systems.map((s) => s.id) ?? [],
+    [systemsData],
+  );
+  const { canAccess: canManageSystem } = accessApi.useResourceAccess({
+    accessRule: catalogAccess.system.manage,
+    objectType: catalogResourceTypes.system,
+    resourceIds: allSystemIds,
+  });
+  const edgeIds = useMemo(
+    () => (depsData?.dependencies ?? []).map((d) => d.id),
+    [depsData],
+  );
+  const { canAccess: canChangeEdge } = accessApi.useResourceAccess({
+    accessRule: dependencyAccess.dependency.manage,
+    objectType: dependencyResourceTypes.dependency,
+    resourceIds: edgeIds,
+  });
+
   const createMutation = depClient.createDependency.useMutation({
     onSuccess: () => {
       setIsAdding(false);
@@ -184,6 +217,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
     systemsData?.systems.filter(
       (s) =>
         s.id !== systemId &&
+        canManageSystem(s.id) &&
         !upstreamDeps.some((d) => d.targetSystemId === s.id),
     ) ?? [];
 
@@ -302,6 +336,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
                 onUpdate={handleUpdate}
                 isUpdating={updateMutation.isPending}
                 isLocked={sourceLocked}
+                isReadOnly={!canChangeEdge(dep.id)}
               />
             ))}
           </div>
@@ -334,6 +369,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
                   onUpdate={handleUpdate}
                   isUpdating={updateMutation.isPending}
                   isLocked={otherSourceLocked}
+                  isReadOnly={!canChangeEdge(dep.id)}
                 />
               );
             })}
@@ -378,6 +414,7 @@ function DependencyRow({
   onUpdate,
   isUpdating,
   isLocked = false,
+  isReadOnly = false,
 }: {
   dependency: Dependency;
   systemName: string;
@@ -392,6 +429,11 @@ function DependencyRow({
   isUpdating: boolean;
   /** When true, the source system of this edge is GitOps-managed. */
   isLocked?: boolean;
+  /**
+   * The caller lacks the Editor role on one of the edge's two systems (or the
+   * global dependency rule): the row is shown but cannot be changed.
+   */
+  isReadOnly?: boolean;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editImpact, setEditImpact] = useState<ImpactType>(
@@ -425,7 +467,7 @@ function DependencyRow({
     setIsEditing(false);
   };
 
-  if (isEditing && !isLocked) {
+  if (isEditing && !isLocked && !isReadOnly) {
     return (
       <div className="p-3 rounded-lg border border-primary/30 bg-surface-inset space-y-3">
         <div className="flex items-center gap-2">
@@ -474,7 +516,9 @@ function DependencyRow({
     );
   }
 
-  const interactive = !isLocked;
+  const interactive = !isLocked && !isReadOnly;
+  const readOnlyTitle =
+    "You need the Editor role on both systems of this dependency to change it";
   return (
     <div
       className={cn(
@@ -494,7 +538,9 @@ function DependencyRow({
             }
           : undefined
       }
-      title={isLocked ? "Managed by GitOps" : undefined}
+      title={
+        isLocked ? "Managed by GitOps" : isReadOnly ? readOnlyTitle : undefined
+      }
     >
       <div className="flex items-center gap-2 min-w-0">
         {direction === "upstream" ? (
@@ -532,8 +578,14 @@ function DependencyRow({
           variant="ghost"
           size="icon"
           className="h-7 w-7"
-          disabled={isLocked}
-          title={isLocked ? "Managed by GitOps" : undefined}
+          disabled={isLocked || isReadOnly}
+          title={
+            isLocked
+              ? "Managed by GitOps"
+              : isReadOnly
+                ? readOnlyTitle
+                : undefined
+          }
           onClick={(e) => {
             e.stopPropagation();
             onDelete();

@@ -29,6 +29,7 @@ import type { Storage } from "../storage";
 import { createTracestreamService } from "./service";
 import { createTracestreamRouter } from "./router";
 import { createSystemLinkAuthorizer } from "./system-links-auth";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { createCatalogEnvironmentValidator } from "./environment-check";
 
 export interface RegisterApiDeps {
@@ -69,13 +70,35 @@ export function registerApi({
   logger,
   resourceResolverRegistry,
   internalUrl,
-}: RegisterApiDeps): void {
+}: RegisterApiDeps): {
+  /** Drop every link to a deleted catalog system (and announce it). */
+  removeSystemLinks(args: { systemId: string }): Promise<number>;
+} {
+  const onLinksChanged = () =>
+    resourceResolverRegistry.inheritance.linksChanged({
+      childType: tracestreamResourceTypes.stream,
+    });
   const service = createTracestreamService({
     storage,
     logger,
     rpcClient,
     sourceLifecycle,
     validateEnvironment: createCatalogEnvironmentValidator({ rpcClient }),
+    onLinksChanged,
+  });
+
+  // Team access inheritance: a stream follows the system(s) it is linked to.
+  // Configuration kind: a role on ANY linked system reads it; changing it (and
+  // its links) needs the Editor role on EVERY linked system; a stream linked
+  // only to private systems is hidden from global readers without a team role.
+  resourceResolverRegistry.inheritance.register({
+    childType: tracestreamResourceTypes.stream,
+    parentType: catalogResourceTypes.system,
+    kind: "configuration",
+    parentsOf: ({ childIds }) =>
+      storage.systemLinks.listSystemIdsByStreams({ streamIds: childIds }),
+    childrenOf: ({ parentIds }) =>
+      storage.systemLinks.listStreamIdsBySystems({ systemIds: parentIds }),
   });
 
   // Per-request gate for `setSystemLinks`: re-enters catalog AS the caller to
@@ -108,4 +131,14 @@ export function registerApi({
       return rows;
     },
   });
+
+  return {
+    removeSystemLinks: async ({ systemId }) => {
+      const removed = await storage.systemLinks.removeLinksForSystem({
+        systemId,
+      });
+      if (removed > 0) await onLinksChanged();
+      return removed;
+    },
+  };
 }

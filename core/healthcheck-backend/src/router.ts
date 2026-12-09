@@ -40,8 +40,8 @@ import {
 } from "./history-access";
 import {
   canReadConfigurationScope,
-  hasConfigurationReadGrant,
-  hasGlobalConfigurationRead,
+  canManageConfigurationByTeam,
+  canReadConfiguration,
   listReadableSystemIds,
   resolveAssignmentRowScope,
   resolveAssociateConfigurationAccess,
@@ -753,42 +753,52 @@ export const createHealthCheckRouter = (opts: {
     getConfigurationAssignments: os.getConfigurationAssignments.handler(
       async ({ input, context }) => {
         // Handler-side authorization (the contract's `access` is deliberately
-        // empty - see the contract doc): global configuration read or a team
-        // grant on the CONFIGURATION sees every row; otherwise rows are
-        // filtered to the systems the caller may read; neither is forbidden.
-        // Fail-closed via assignment-access.ts.
+        // empty - see the contract doc): global configuration read, or a team
+        // role that manages the configuration, sees every row; otherwise rows
+        // are filtered to the systems the caller may read; neither is
+        // forbidden. Fail-closed via assignment-access.ts.
         const user = context.user;
         const rows = await service.getConfigurationAssignments(input.configurationId);
 
         let visibleRows = rows;
-        if (!hasGlobalConfigurationRead(user)) {
+        const isService = user?.type === "service";
+        if (!isService) {
           if (!user || (user.type !== "user" && user.type !== "application")) {
             throw new ORPCError("FORBIDDEN", {
               message:
-                "Assignment details require health check read access (globally, or via a team grant on the configuration or an assigned system)",
+                "Assignment details require health check read access (globally, or via a team role on the configuration or an assigned system)",
             });
           }
-          const hasConfigGrant = await hasConfigurationReadGrant({
+          // The platform verdicts include team inheritance and private-system
+          // propagation, so a Viewer on ONE assigned system reads the
+          // configuration but is scoped to the rows they may read.
+          const canRead = await canReadConfiguration({
             auth: context.auth,
             user,
             configurationId: input.configurationId,
           });
-          const readableSystemIds = hasConfigGrant
-            ? []
-            : await listReadableSystemIds({
+          const canManage = canRead
+            ? await canManageConfigurationByTeam({
                 auth: context.auth,
                 user,
-                allSystemIds: rows.map((row) => row.systemId),
-              });
+                configurationId: input.configurationId,
+              })
+            : false;
+          const readableSystemIds = await listReadableSystemIds({
+            auth: context.auth,
+            user,
+            allSystemIds: rows.map((row) => row.systemId),
+          });
           const scope = resolveAssignmentRowScope({
             user,
-            hasConfigurationGrant: hasConfigGrant,
+            canRead,
+            canManage,
             readableSystemIds,
           });
           if (scope.kind === "forbidden") {
             throw new ORPCError("FORBIDDEN", {
               message:
-                "Assignment details require health check read access (globally, or via a team grant on the configuration or an assigned system)",
+                "Assignment details require health check read access (globally, or via a team role on the configuration or an assigned system)",
             });
           }
           if (scope.kind === "scoped") {
@@ -846,9 +856,13 @@ export const createHealthCheckRouter = (opts: {
       const assignedSystemIds =
         await service.getAssignedSystemIds(configurationId);
       const alreadyAssociated = assignedSystemIds.includes(input.systemId);
-      let hasConfigurationGrant = false;
-      if (!alreadyAssociated && user && !hasGlobalConfigurationRead(user)) {
-        hasConfigurationGrant = await hasConfigurationReadGrant({
+      let canRead = false;
+      if (
+        !alreadyAssociated &&
+        user &&
+        (user.type === "user" || user.type === "application")
+      ) {
+        canRead = await canReadConfiguration({
           auth: context.auth,
           user,
           configurationId,
@@ -858,12 +872,12 @@ export const createHealthCheckRouter = (opts: {
         !resolveAssociateConfigurationAccess({
           user,
           alreadyAssociated,
-          hasConfigurationGrant,
+          canRead,
         })
       ) {
         throw new ORPCError("FORBIDDEN", {
           message:
-            "Assigning this health check requires read access to the configuration (globally, or via a team grant on it)",
+            "Assigning this health check requires read access to the configuration (globally, or via a team role on it or on a system it is assigned to)",
         });
       }
       await service.associateSystem({

@@ -617,7 +617,7 @@ describe("system links: read/write gating + listKey post-filter", () => {
     const authorize = mock<SystemLinkAuthorizer>(async () => {});
     const context = createMockRpcContext({
       user: teamUser,
-      ...grantAuth(["stream-1"]),
+      ...grantAuth(["stream-1", "system-2"]),
     });
     // Persisted = ["system-1"] (stub). Requested adds system-2 and keeps
     // system-1, so only system-2 is authorized (added-only).
