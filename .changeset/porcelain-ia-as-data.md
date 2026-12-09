@@ -27,8 +27,6 @@
 "@checkstack/healthcheck-frontend": minor
 "@checkstack/incident-common": minor
 "@checkstack/incident-frontend": minor
-"@checkstack/infrastructure-common": minor
-"@checkstack/infrastructure-frontend": minor
 "@checkstack/integration-common": minor
 "@checkstack/integration-frontend": minor
 "@checkstack/logstream-common": minor
