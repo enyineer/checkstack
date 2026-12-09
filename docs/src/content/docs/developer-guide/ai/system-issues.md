@@ -56,6 +56,6 @@ env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
 
 `readAll` returns drafts for ALL systems from shared, durable storage; triage caches the result on the shared cache and applies the gate. Keep the pure mapping from domain rows to drafts next to the source and unit-test it. Reuse the dashboard signal deriver from your `*-common` package where one exists, so the dashboard and the tool name a problem the same way.
 
-## Deprecated: systemSignalsExtensionPoint
+## Removed: systemSignalsExtensionPoint
 
-ai-backend's `systemSignalsExtensionPoint`, `SystemSignalsContributor` and `createGatedSystemSignalsContributor` are deprecated. The triage plugin still registers the extension point and adapts each legacy contributor (one issue per signal), so third-party contributors keep working, but every built-in plugin now contributes a `TriageIssueSource`. Migrate by returning global drafts from `readAll` instead of per-principal signal maps: the gate is no longer your job.
+BREAKING: ai-backend's `systemSignalsExtensionPoint`, `SystemSignalsContributor` and `createGatedSystemSignalsContributor` were removed. The `system_issues` tool is the projection of `triage.getIssues`, so it reads from triage and shows every contributed `TriageIssueSource`. Migrate a third-party contributor by returning global drafts from `readAll` instead of per-principal signal maps: the gate is no longer your job.

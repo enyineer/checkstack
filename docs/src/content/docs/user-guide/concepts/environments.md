@@ -75,7 +75,11 @@ See the [GitOps kinds reference](/checkstack/user-guide/reference/gitops-kinds/)
 
 The **Environment** picker in the top bar limits pages that understand environments to one environment, for example Home and a system's page and tabs. **All environments** removes the filter. The choice is part of the URL (`?env=<id>`, or `?env=all`), so a shared link opens with the same environment, and it follows you to the next page that uses the picker.
 
-Without a choice in the URL, the picker starts on your own default environment, else on the organization's default. Pick an environment and click **Make this my default** to save your own. The organization default is set through the `catalog.setDefaultEnvironment` tool (from the assistant, an MCP client or the API); there is no settings page for it.
+Without a choice in the URL, the picker starts on your own default environment, else on the organization's default. Pick an environment and click **Make this my default** to save your own. The default applies everywhere the app opens without `?env=`, including wall and kiosk views (`?kiosk`), which have no top bar.
+
+### Set the organization default
+
+An administrator sets the organization default on **Systems > Environments** (`/systems/environments`): the **Default environment** card at the top has an **Organization default environment** picker. Choose an environment, or **All environments** to clear it. The card is shown only to people who hold the global environment-manage permission. A team grant on one environment is not enough, because the default changes the starting view for everyone. The assistant and MCP clients can do the same with the `catalog.setDefaultEnvironment` tool.
 
 ```text
 /systems?env=all

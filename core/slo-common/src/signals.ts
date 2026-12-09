@@ -8,9 +8,8 @@ import { sloRoutes } from "./routes";
 import type { SloObjective, SloStatus } from "./schemas";
 
 /**
- * Stable source id for SLO-derived dashboard signals. Shared by the frontend
- * {@link SystemSignalsSlot} filler and the backend `system.issues` contributor
- * so both attribute SLO problems to the same source.
+ * Stable source id for SLO-derived signals, used by the backend triage source
+ * to attribute SLO problems.
  */
 export const SLO_SIGNAL_SOURCE_ID = "slo";
 
@@ -22,8 +21,7 @@ export const SLO_AT_RISK_BUDGET_PERCENT = 20;
 
 /**
  * One already-fetched SLO objective plus its computed status - the unit the
- * bulk RPC returns and the contributor's global query produces. This is exactly
- * the `{ objective, status }` row the dashboard filler iterates over.
+ * triage source's global query produces.
  */
 export interface SloSignalRow {
   objective: SloObjective;
@@ -32,8 +30,8 @@ export interface SloSignalRow {
 
 /**
  * Pure deriver: maps a single objective row to a problem {@link SystemSignal},
- * or `null` when the objective is healthy (no signal). Shared by the frontend
- * filler and the backend contributor so both emit byte-identical signals.
+ * or `null` when the objective is healthy (no signal). Used by the backend
+ * triage source.
  */
 export function deriveSloSignal({
   objective,

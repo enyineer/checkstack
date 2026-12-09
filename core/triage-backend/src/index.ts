@@ -5,10 +5,7 @@ import {
 } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { createCachedScope } from "@checkstack/cache-utils";
-import {
-  aiGuidanceExtensionPoint,
-  systemSignalsExtensionPoint,
-} from "@checkstack/ai-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { authHooks } from "@checkstack/auth-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import {
@@ -116,11 +113,6 @@ export default createBackendPlugin({
     });
     env.registerExtensionPoint(triageWallViewExtensionPoint, {
       registerWallView: (provider, meta) => registry.addWallView(provider, meta),
-    });
-    // Deprecated (one release): third-party contributors of ai-backend's old
-    // `systemSignalsExtensionPoint` keep working, read per principal (no cache).
-    env.registerExtensionPoint(systemSignalsExtensionPoint, {
-      contribute: (contributor) => registry.addLegacy(contributor),
     });
 
     env.registerInit({
@@ -321,11 +313,8 @@ export {
   type SystemAccessResolver,
 } from "./gate";
 export {
-  draftsFromLegacyMap,
   signalToDraft,
   type LegacySystemSignal,
-  type LegacySystemSignalsContributor,
-  type LegacySystemSignalsMap,
 } from "./legacy";
 export {
   createLinkedStreamTriageSource,

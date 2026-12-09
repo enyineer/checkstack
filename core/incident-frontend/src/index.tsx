@@ -16,7 +16,6 @@ import {
 } from "@checkstack/incident-common";
 import {
   SystemStateBadgesSlot,
-  SystemSignalsSlot,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
 import { AlertTriangle } from "lucide-react";
@@ -106,12 +105,5 @@ export default createFrontendPlugin({
     // System hub: Incidents tab, open-incidents Overview card and the
     // "Open INC-n" / "Declare incident" actions.
     ...incidentSystemHubExtensions,
-    createSlotExtension(SystemSignalsSlot, {
-      id: "incident.dashboard.signals",
-      load: () =>
-        import("./components/IncidentSignalsFiller").then((m) => ({
-          default: m.IncidentSignalsFiller,
-        })),
-    }),
   ],
 });

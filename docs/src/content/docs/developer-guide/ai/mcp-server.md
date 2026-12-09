@@ -16,7 +16,7 @@ The endpoint is a stateless JSON-RPC 2.0 handler over HTTP POST. It implements:
 
 ### Instructions
 
-`initialize.instructions` is built per principal from the sections shared with chat and the headless agent (`core/ai-backend/src/prompt-sections.ts`: access scope, untrusted data, finding tools, investigating issues, ids), the RFC 3339 date rule, a note on how changes behave under the current write policy, how to call tools in the compact toolset (compact only), and an index of the domain guides (`aiGuidanceExtensionPoint`) whose tools the principal can call.
+`initialize.instructions` is built per principal from the sections shared with chat and the headless agent (`core/ai-backend/src/prompt-sections.ts`: access scope, untrusted data, finding tools, investigating issues, ids), in their short `compactBody` form, a one-line RFC 3339 date rule, a note on how changes behave under the current write policy, how to call tools in the compact toolset (compact only), and an index of the domain guides (`aiGuidanceExtensionPoint`) whose tools the principal can call.
 
 The guide bodies are not inlined. Clients truncate long instructions (Claude Code cut them off in the middle of the first guide), and every conversation would pay for every guide. The index lists each guide's id and title, and the model reads a guide on demand with `ai_getGuidance`:
 
@@ -26,6 +26,8 @@ Before you start one of these tasks, read its guide with ai_getGuidance (pass th
 - `automation.building`: Building automations
 - `dashboards.building-dashboards`: Building dashboards
 ```
+
+The instructions stay a short index on purpose: some clients cut them off at 4096 characters, so `MCP_INSTRUCTIONS_BUDGET` (3000) keeps headroom, and `instructions.test.ts` asserts it for ten guides on the compact toolset. When you add wording to a generic section, give it a short `compactBody` and keep the full text in `body`. The full text of the shortened sections (finding tools, investigating, ids, plus the date rule) is served as the `platform.working-rules` guide, which the server adds for principals who hold `ai_findTools` or `system_issues`.
 
 `ai_getGuidance` is an MCP-only tool answered by the server itself (`core/ai-backend/src/mcp/meta-tools.ts`). It is listed only when the principal has at least one guide, returns the guide as markdown, and answers an unknown topic with the list of available ids.
 

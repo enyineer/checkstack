@@ -261,6 +261,6 @@ A wall link has a `view` (`home` or `dashboard`). Triage owns the token, expiry,
 - Heartbeat strips are cached on the shared platform cache by healthcheck-backend (30 s, evicted with the system's status cache).
 - The source registry and the 1 s signal debounce are pod-local, but they are derived at boot or pure timing, never a source of truth.
 
-## Legacy contributors
+## Removed: legacy signal contributors
 
-ai-backend's `systemSignalsExtensionPoint` is deprecated. Triage still registers it and adapts any remaining `SystemSignalsContributor` with `draftsFromLegacyMap` (one issue per signal, keyed by label and detail). New code contributes a `TriageIssueSource`.
+BREAKING: ai-backend's `systemSignalsExtensionPoint`, `SystemSignalsContributor` and `createGatedSystemSignalsContributor` were removed, and triage no longer registers an adapter for them (`draftsFromLegacyMap` and the per-principal read path are gone). Contribute a `TriageIssueSource` instead. `signalToDraft` stays for plugins that map a shared signal deriver to drafts.

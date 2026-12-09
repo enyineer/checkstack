@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { access } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
-import { draftsFromLegacyMap, signalToDraft } from "./legacy";
+import { signalToDraft } from "./legacy";
 import { withTriageNotify } from "./notify";
 import { createTriageChangeNotifier } from "./extension-points";
 
@@ -50,18 +50,6 @@ describe("signalToDraft", () => {
         signal: { source: "x", tone: "warn", label: "l" },
       }).severity,
     ).toBe("warn");
-  });
-
-  it("converts a whole legacy map with label+detail keys", () => {
-    const drafts = draftsFromLegacyMap({
-      signals: {
-        a: [
-          { source: "x", tone: "error", label: "Down", detail: "one" },
-          { source: "x", tone: "info", label: "Note" },
-        ],
-      },
-    });
-    expect(drafts.map((d) => d.dedupeKey)).toEqual(["Down:one", "Note:"]);
   });
 });
 

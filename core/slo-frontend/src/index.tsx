@@ -16,7 +16,6 @@ import { SloLandingStat } from "./components/SloLandingStat";
 import { sloObjectivesDataSource } from "./dashboards/extensions";
 import {
   SystemStateBadgesSlot,
-  SystemSignalsSlot,
   CatalogBrowseDataBoundarySlot,
 } from "@checkstack/catalog-common";
 
@@ -71,12 +70,5 @@ export default createFrontendPlugin({
     }),
     // System hub: SLOs tab, Overview card and "Add SLO".
     ...sloSystemHubExtensions,
-    createSlotExtension(SystemSignalsSlot, {
-      id: "slo.dashboard.signals",
-      load: () =>
-        import("./components/SloSignalsFiller").then((m) => ({
-          default: m.SloSignalsFiller,
-        })),
-    }),
   ],
 });

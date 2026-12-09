@@ -3,6 +3,7 @@ import { buildCatalogAutomationResolvers } from "./automation-options-resolvers"
 import {
   createFrontendPlugin,
   createSlotExtension,
+  ShellHeadlessSlot,
   TopBarScopeSlot,
 } from "@checkstack/frontend-api";
 import {
@@ -22,6 +23,7 @@ import { WallLinkEnvironmentPickerSlot } from "@checkstack/triage-common";
 import { WallLinkEnvironmentPicker } from "./components/WallLinkEnvironmentPicker";
 import { loadSystemMemoryButton } from "@checkstack/ai-frontend";
 import { loadCatalogStatusPageScope } from "./status-page-scope-source";
+import { OrganizationDefaultEnvironmentReporter } from "./components/OrganizationDefaultEnvironmentReporter";
 import { BulkScopeToTeamSystems } from "./components/BulkScopeToTeamSystems";
 import { ScopeSystemToTeamAction } from "./components/ScopeSystemToTeamAction";
 
@@ -108,6 +110,12 @@ export const catalogPlugin = createFrontendPlugin({
         import("./components/EnvironmentScopePicker").then((m) => ({
           default: m.EnvironmentScopePicker,
         })),
+    }),
+    // Reports the organization's default environment. A headless shell filler
+    // (not the picker) so kiosk and wall views, which have no top bar, apply it.
+    createSlotExtension(ShellHeadlessSlot, {
+      id: "catalog.shell.default-environment",
+      component: OrganizationDefaultEnvironmentReporter,
     }),
     createSlotExtension(AutomationOptionsResolverSlot, {
       id: "catalog.automation-options-resolvers",

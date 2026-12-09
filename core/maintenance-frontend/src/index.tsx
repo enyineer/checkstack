@@ -16,7 +16,6 @@ import {
 } from "@checkstack/maintenance-common";
 import {
   SystemStateBadgesSlot,
-  SystemSignalsSlot,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
 import { maintenanceSystemHubExtensions } from "./system-hub";
@@ -96,13 +95,6 @@ export default createFrontendPlugin({
     // System hub: Maintenance section of the Incidents tab and the
     // "Open maintenance" / "Schedule maintenance" actions.
     ...maintenanceSystemHubExtensions,
-    createSlotExtension(SystemSignalsSlot, {
-      id: "maintenance.dashboard.signals",
-      load: () =>
-        import("./components/MaintenanceSignalsFiller").then((m) => ({
-          default: m.MaintenanceSignalsFiller,
-        })),
-    }),
     {
       // Forward-looking companion to the in-progress signals: surfaces upcoming
       // (scheduled) maintenance windows on the dashboard so operators can see

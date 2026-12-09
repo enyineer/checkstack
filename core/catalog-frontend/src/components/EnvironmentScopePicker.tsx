@@ -5,7 +5,6 @@ import {
   useGlobalScope,
   usePluginClient,
   useQueryClient,
-  useReportDefaultEnvironment,
 } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
@@ -26,8 +25,9 @@ import { environmentPickerLabel } from "./environment-scope.logic";
 
 /**
  * The top bar's environment picker (TopBarScopeSlot). Writes the global
- * scope's `env` URL param; reports the organization's default environment so
- * the shell can apply it when the URL has none. Signed-in users can make the
+ * scope's `env` URL param. (The organization's default environment is reported
+ * by `OrganizationDefaultEnvironmentReporter`, which also runs in kiosk mode.)
+ * Signed-in users can make the
  * current environment their own default (navigation preferences).
  * Renders nothing while the instance has no environments.
  */
@@ -46,11 +46,6 @@ export function EnvironmentScopePicker() {
     () => (data ?? []).toSorted((a, b) => a.name.localeCompare(b.name)),
     [data],
   );
-  const organizationDefault = environments.find((env) => env.isDefault)?.id;
-  useReportDefaultEnvironment({
-    source: "organization",
-    environmentId: organizationDefault,
-  });
 
   const setPreferences = navigationClient.setPreferences.useMutation({
     onSuccess: () => {

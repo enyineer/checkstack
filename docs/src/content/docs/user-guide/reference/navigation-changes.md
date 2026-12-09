@@ -25,19 +25,29 @@ The assistant is not a sidebar entry: open it from the top bar (`Ctrl+J` / `Cmd+
 
 ## Old sidebar groups
 
-| Old group or entry | Where it is now |
+The old sidebar had the groups **Workspace**, **Reliability**, **Automation**, **Settings**, **Platform**, **Developer** and **Documentation**, plus the Dashboard at the top.
+
+| Old group: entry | Where it is now |
 | --- | --- |
 | Dashboard (home page) | **Home**. The old overview is Home's **Dashboard** view (`/?view=dashboard`) |
-| Catalog | **Systems** |
-| Catalog management, "Manage systems" | **Systems**, **Configure** mode (`/systems?configure=1`) |
-| Monitoring: Health checks, SLOs | **Monitors** |
-| Monitoring: Dependency map | **Systems > Dependency map** |
-| Response: Incidents, Maintenances, Status pages | **Incidents** |
-| Telemetry: Log streams, Metric streams, Trace streams, Sources | Searching: **Explore > Signals**. Stream setup: **Settings > Organization > Telemetry** |
-| Automation and AI: Automations, AI chat, Memories, Skills | **Automations**; the chat is the Assistant panel |
-| Configuration, Auth settings, Teams | **Settings > Organization > Teams and access** and **Sign-in** |
-| Platform and Developer pages (Plugins, Satellites, Script packages, Infrastructure, API docs) | **Settings > Platform** |
-| User menu: Profile, Notification settings, Theme | **Settings > Personal** (the account menu links to them) |
+| Workspace: Catalog | **Systems** |
+| Workspace: Catalog management, "Manage systems" | **Systems**, **Configure** mode (`/systems?configure=1`) |
+| Workspace: Dependency map | **Systems > Dependency map** |
+| Workspace: Status pages | **Incidents > Status pages** |
+| Workspace: AI assistant, Assistant memory, AI skills | The chat is the Assistant panel; memory and skills are in **Automations** |
+| Workspace: Announcements | **Settings > Organization > Announcements** |
+| Reliability: Health checks, SLOs | **Monitors** |
+| Reliability: Incidents, Maintenances | **Incidents** |
+| Reliability: Satellites | **Settings > Platform > Satellites** |
+| Reliability: Log streams, Metric streams, Trace streams, Sources | Searching: **Explore > Signals**. Stream setup: **Settings > Organization > Telemetry** |
+| Automation: Automations | **Automations** |
+| Settings: Auth settings, Teams | **Settings > Organization > Teams and access** and **Sign-in** |
+| Settings: Notification settings, Subscriptions | **Settings > Personal > Notifications** |
+| Settings: Secrets | **Settings > Organization > Secrets** |
+| Platform: GitOps, Integrations | **Settings > Organization > GitOps** and **Integrations** |
+| Platform: Plugin Manager, Infrastructure | **Settings > Platform > Plugins** and **Queue and cache** |
+| Developer: Script packages, Script sandbox, API docs | **Settings > Platform > Script packages** and **Developer tools** |
+| User menu: Profile, Theme | **Settings > Personal** (the account menu links to them) |
 
 ## Systems
 

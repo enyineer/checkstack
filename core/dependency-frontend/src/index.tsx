@@ -13,7 +13,6 @@ import {
 import { SYSTEM_STATUS_CHANGED } from "@checkstack/healthcheck-common";
 import {
   SystemStateBadgesSlot,
-  SystemSignalsSlot,
   CatalogBrowseDataBoundarySlot,
 } from "@checkstack/catalog-common";
 import { DependencyBadge } from "./components/DependencyBadge";
@@ -61,12 +60,5 @@ export default createFrontendPlugin({
     // System hub: Dependencies tab (inline editor for managers) and the
     // right-rail "Depends on" list.
     ...dependencySystemHubExtensions,
-    createSlotExtension(SystemSignalsSlot, {
-      id: "dependency.dashboard.signals",
-      load: () =>
-        import("./components/DependencySignalsFiller").then((m) => ({
-          default: m.DependencySignalsFiller,
-        })),
-    }),
   ],
 });

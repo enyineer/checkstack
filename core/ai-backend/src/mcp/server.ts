@@ -29,7 +29,7 @@ import {
   findDocsEntry,
   renderDocsMarkdown,
 } from "./docs-resources";
-import { buildMcpInstructions } from "./instructions";
+import { buildMcpInstructions, withWorkingRulesGuide } from "./instructions";
 import type { McpToolMutator } from "./mutator";
 import { InvalidCursorError, MCP_PAGE_SIZE, paginate } from "./pagination";
 import {
@@ -375,7 +375,11 @@ export function createMcpRequestHandler({
   }: {
     principalTools: readonly RegisteredAiTool[];
   }): ResolvedGuidanceSection[] =>
-    getGuidanceSections?.({ principalTools }) ?? [];
+    withWorkingRulesGuide({
+      sections: getGuidanceSections?.({ principalTools }) ?? [],
+      availableNames: new Set(principalTools.map((tool) => tool.name)),
+      resolveName: (name) => registry.resolveName(name),
+    });
 
   /**
    * The `tools/list` entries for a toolset. `full`: every listable tool.

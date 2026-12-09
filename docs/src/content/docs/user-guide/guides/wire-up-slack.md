@@ -1,6 +1,6 @@
 ---
 title: "Wire up Slack notifications"
-description: "Install the Slack notification plugin, create a Slack incoming webhook, subscribe a system to it, and confirm delivery."
+description: "Install the Slack notification plugin, create a Slack incoming webhook, subscribe to a system, and confirm delivery."
 ---
 
 This walkthrough connects Checkstack to a Slack workspace so users receive notifications when system health changes or an incident is updated. Slack delivery uses incoming webhooks, so every user provides their own webhook URL; there is no admin-level Slack credential to manage.
@@ -35,28 +35,27 @@ Each user configures their own webhook from their notification settings:
 
 Checkstack validates that the URL is well-formed and stores it encrypted at rest.
 
-## 4. Subscribe to a system or check
+## 4. Subscribe to a system
 
-A configured channel is dormant until you subscribe it to something:
+Slack is a delivery channel, not a subscription: once your webhook is saved, every notification you are subscribed to can reach it. A channel stays quiet until you subscribe to something:
 
 1. Open the system you want notifications for from **Systems**.
-2. Switch to its **Settings** tab (`/systems/<id>/settings`) and click **Subscribe** in the **Notifications** section.
-3. Pick **Slack** as the channel.
-4. Choose what to receive:
-   - **Status changes** - notify when the system flips between healthy, degraded, or unhealthy.
-   - **Incident updates** - notify when an incident attached to this system is opened, updated, or resolved.
-   - **Maintenance updates** - notify when scheduled maintenance starts or ends.
-5. Click **Save subscription**.
+2. Switch to its **Settings** tab (`/systems/<id>/settings`). In the **Notifications** section, click the bell button (**Manage notifications for <system>**). A dialog titled **Notifications for <system>** opens.
+3. Click **Subscribe to all** to opt in to every notification type, or use the **Subscribe** button on a single row to pick only some. The rows are the types that apply to a system: **Health Status**, **Incidents**, **Maintenance**, **Anomaly Detection** and **Dependency Impact**, plus any a plugin adds.
+4. Click **Done**.
+
+Subscriptions save as you toggle them; there is no separate save step. There is no channel choice in the dialog: Slack and your other configured channels receive every notification you subscribe to.
 
 > [!TIP]
-> You can also subscribe to a single health check instead of a whole system. Useful when one check on a noisy system needs its own alert routing.
+> Subscribe to a group instead of a system to hear about every system in it, including ones added later. For a single noisy health check, tune the check's own notification settings rather than the whole system.
 
 ## 5. Test delivery
 
-Trigger a low-stakes notification to verify the wiring before you rely on it:
+Send a test message to verify the wiring before you rely on it:
 
-1. From the same system page, click **Send test notification** in the subscription detail.
-2. Within a second or two, the configured Slack channel receives a styled message: an importance emoji, the system name, and a link back to the Checkstack page.
+1. Open **Settings > Personal > Notifications** (`/settings/notifications`) and go to **Your channels**.
+2. On the **Slack** card, click the **Send test notification** button (the paper-plane icon). It is only shown once the webhook is configured.
+3. Within a second or two, the Slack channel receives the test message. If delivery fails, the card shows the full error so you can copy it.
 
 If nothing arrives:
 
@@ -69,7 +68,7 @@ If nothing arrives:
 Once delivery works, prune false-positive noise:
 
 - Adjust the system's state thresholds so it does not flip on a single failed run.
-- Subscribe only to the importance levels you want. The Slack message colour and emoji are driven by importance (`info`, `warning`, `critical`).
+- Subscribe only to the notification types you need (for example Incidents but not Health Status). The Slack message colour and emoji are driven by importance (`info`, `warning`, `critical`).
 - During known disruptions, set a suppress-notifications flag. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
 ## See also

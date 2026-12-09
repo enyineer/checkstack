@@ -6,7 +6,6 @@ import {
 import { LogEventDetailSlot } from "@checkstack/logstream-common";
 import { RunDetailExtrasSlot } from "@checkstack/healthcheck-common";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
-import { SystemSignalsSlot } from "@checkstack/catalog-common";
 import { tracestreamSystemHubExtensions } from "./system-hub";
 import {
   tracestreamRoutes,
@@ -101,16 +100,6 @@ export default createFrontendPlugin({
     // bundle and loads when a system-detail page renders.
     // System hub: traces section of the Signals tab.
     ...tracestreamSystemHubExtensions,
-    // Dashboard "needs attention" overview: report linked streams' recent
-    // error-spike / silence events as per-system signals. Lazy: only loads when
-    // the dashboard overview mounts the slot.
-    createSlotExtension(SystemSignalsSlot, {
-      id: "tracestream.dashboard.signals",
-      load: () =>
-        import("./components/TraceSignalsFiller").then((m) => ({
-          default: m.TraceSignalsFiller,
-        })),
-    }),
     // System dashboards data source (`tracestream.traces`): throughput, errors,
     // error rate, latency and trace lists. The query editor is lazy.
     tracesDashboardDataSource,

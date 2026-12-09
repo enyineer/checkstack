@@ -307,31 +307,6 @@ describe("acknowledge and snooze", () => {
   });
 });
 
-describe("legacy contributors", () => {
-  it("are read per principal and merged", async () => {
-    const { service, registry } = setup();
-    registry.addLegacy({
-      sourceId: "thirdparty",
-      read: async () => ({
-        accessible: true,
-        signals: { s3: [{ source: "thirdparty", tone: "warn", label: "Odd" }] },
-      }),
-    });
-    const out = await service.getIssues({ principal: admin, input: {} });
-    expect(out.groups.map((g) => g.systemId)).toContain("s3");
-    expect(out.checkedSources).toContain("thirdparty");
-  });
-
-  it("a native source wins over a legacy one with the same id", () => {
-    const { registry } = setup();
-    registry.addLegacy({
-      sourceId: "healthcheck",
-      read: async () => ({ accessible: true, signals: {} }),
-    });
-    expect(registry.legacy).toHaveLength(0);
-  });
-});
-
 describe("getMyTasks", () => {
   it("collects tasks per source, soonest first, with per-source coverage", async () => {
     const { service, registry } = setup();

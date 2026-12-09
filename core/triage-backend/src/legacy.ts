@@ -1,4 +1,3 @@
-import type { AuthUser } from "@checkstack/backend-api";
 import {
   qualifyAccessRuleId,
   type AccessRule,
@@ -25,21 +24,6 @@ export interface LegacySystemSignal {
   href?: string;
   accessRule?: AccessRule;
   since?: string;
-}
-
-/** The legacy per-system signal map. */
-export type LegacySystemSignalsMap = Record<string, LegacySystemSignal[]>;
-
-/**
- * The legacy, per-principal contributor shape of ai-backend's deprecated
- * `systemSignalsExtensionPoint`. Structurally identical to
- * `SystemSignalsContributor`, so existing third-party contributors keep working.
- */
-export interface LegacySystemSignalsContributor {
-  sourceId: string;
-  read(context: {
-    principal: AuthUser;
-  }): Promise<{ accessible: boolean; signals: LegacySystemSignalsMap }>;
 }
 
 /**
@@ -81,25 +65,4 @@ export function signalToDraft({
     );
   }
   return { ...draft, ...extra };
-}
-
-/** Convert a whole legacy map; the dedupe key is the label plus detail. */
-export function draftsFromLegacyMap({
-  signals,
-}: {
-  signals: LegacySystemSignalsMap;
-}): TriageIssueDraft[] {
-  const drafts: TriageIssueDraft[] = [];
-  for (const [systemId, list] of Object.entries(signals)) {
-    for (const signal of list) {
-      drafts.push(
-        signalToDraft({
-          systemId,
-          signal,
-          dedupeKey: `${signal.label}:${signal.detail ?? ""}`,
-        }),
-      );
-    }
-  }
-  return drafts;
 }

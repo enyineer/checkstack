@@ -193,8 +193,9 @@ function PublicRoot() {
     <QueryClientProvider client={queryClient}>
       <ApiProvider registry={registry}>
         <OrpcQueryProvider>
-          {/* PerformanceProvider depends on useToast, so ToastProvider must
-              wrap it (mirrors the admin app's provider order). */}
+          {/* ToastProvider is outermost so any public view that calls
+              useToast has it; PerformanceProvider does not itself depend on
+              it. Mirrors the admin app's provider order. */}
           <ToastProvider>
             <PerformanceProvider>
               {/* Lets the page load third-party widget renderer remotes on

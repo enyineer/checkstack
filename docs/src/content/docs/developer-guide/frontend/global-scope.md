@@ -123,6 +123,8 @@ useReportDefaultEnvironment({ source: "user", environmentId: preference?.environ
 useReportDefaultEnvironment({ source: "organization", environmentId: organizationDefault });
 ```
 
+Mount a reporter through `ShellHeadlessSlot`, not inside a top-bar control. The slot also renders in kiosk and wall mode, where the top bar (and so the environment picker) does not, and a default reported only from a control would be ignored there. catalog-frontend reports the organization default from `OrganizationDefaultEnvironmentReporter` and navigation-frontend reports the user's own from `UserDefaultEnvironmentReporter`.
+
 ## Rules
 
 - Read the environment and time range from `useGlobalScope()`; do not add page-local `?env=` or `?from=` parameters or a second picker.

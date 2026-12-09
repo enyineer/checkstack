@@ -985,6 +985,28 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       );
     });
 
+    test("serves the full working rules the instructions only summarise", async () => {
+      const { handler } = buildHarness({
+        principal: limitedPrincipal,
+        extraTools: [readTool("ai_findTools", "incident.incident.read")],
+      });
+      const init = await rpc({ handler, method: "initialize" });
+      expect(init.json.result.instructions).toContain("`platform.working-rules`");
+      const { json } = await rpc({
+        handler,
+        method: "tools/call",
+        params: {
+          name: "ai_getGuidance",
+          arguments: { topic: "platform.working-rules" },
+        },
+      });
+      expect(json.result.isError).toBe(false);
+      expect(json.result.content[0].text).toContain(
+        "Search before you tell the operator",
+      );
+      expect(json.result.content[0].text).toContain("RFC 3339");
+    });
+
     test("an unknown topic is a tool error naming the available guides", async () => {
       const { handler } = buildHarness({
         principal: limitedPrincipal,
@@ -1054,6 +1076,8 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         "ai_callTool",
         "ai_callWriteTool",
         "ai_findTools",
+        // The working-rules guide is served for principals with ai_findTools.
+        "ai_getGuidance",
         "system_issues",
       ]);
       // The full toolset is unchanged.
@@ -1066,7 +1090,11 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         policy: "none",
         extraTools: [findTools],
       });
-      expect(await compactNames(handler)).toEqual(["ai_callTool", "ai_findTools"]);
+      expect(await compactNames(handler)).toEqual([
+        "ai_callTool",
+        "ai_findTools",
+        "ai_getGuidance",
+      ]);
     });
 
     test("ai_findTools results carry each tool's inputSchema", async () => {
