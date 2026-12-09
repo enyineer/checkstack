@@ -336,7 +336,7 @@ export const MaintenanceEditor: React.FC<Props> = ({
           <form onSubmit={handleSubmit}>
             <DialogHeader>
               <DialogTitle>
-                {maintenance ? "Edit Maintenance" : "Create Maintenance"}
+                {maintenance ? "Edit maintenance" : "Create maintenance"}
               </DialogTitle>
               <DialogDescription className="sr-only">
                 {maintenance

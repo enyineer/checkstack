@@ -57,7 +57,7 @@ export const DependencyExclusionConfig: React.FC<
     <div className="space-y-4">
       {/* Mode selector */}
       <div className="grid gap-2">
-        <Label>Dependency Exclusion Mode</Label>
+        <Label>Dependency exclusion mode</Label>
         <Select
           value={mode}
           onValueChange={(v) => onModeChange(v as DependencyExclusionMode)}

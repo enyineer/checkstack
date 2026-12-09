@@ -58,7 +58,7 @@ export const AuthErrorPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="flex flex-col space-y-1 items-center">
-          <CardTitle>Authentication Error</CardTitle>
+          <CardTitle>Authentication error</CardTitle>
           <CardDescription>
             We encountered a problem during sign-in
           </CardDescription>
@@ -69,7 +69,7 @@ export const AuthErrorPage = () => {
               <AlertCircle className="h-4 w-4" />
             </AlertIcon>
             <AlertContent>
-              <AlertTitle>Sign-in Failed</AlertTitle>
+              <AlertTitle>Sign-in failed</AlertTitle>
               <AlertDescription>{errorMessage}</AlertDescription>
             </AlertContent>
           </Alert>

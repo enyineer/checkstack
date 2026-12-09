@@ -193,7 +193,7 @@ A source token authorizes ingest to exactly the streams the source is bound to a
 
 ## Log health checks
 
-A log stream becomes monitored when you attach a **Log Stream** health check to a system and assert on its metrics. This check probes nothing. On each interval it reads the stream's pre-aggregated buckets over a window and emits one normal health-check run, so the full pipeline (assertions, state thresholds, anomaly detection, incidents, status pages) works exactly as it does for any other check.
+A log stream becomes monitored when you attach a **Log stream** health check to a system and assert on its metrics. This check probes nothing. On each interval it reads the stream's pre-aggregated buckets over a window and emits one normal health-check run, so the full pipeline (assertions, state thresholds, anomaly detection, incidents, status pages) works exactly as it does for any other check.
 
 The **Window metrics** collector exposes, over a window of complete minutes, numeric assertable fields including `totalCount`, `fatalCount`, `errorCount`, `warnCount`, `infoCount`, `debugCount`, `errorRatePerMinute`, `secondsSinceLastLog`, `newPatternCount`, and `distinctPatternCount`. The severity counts and the error rate leave out lines of [muted patterns](#muting-patterns). You build assertions on these the same way you would on any collector, for example:
 
@@ -207,7 +207,7 @@ The **Pattern occurrence** collector counts a single chosen pattern over the win
 The message you most want to alert on is often one you have never seen: a circuit breaker opening, an out-of-memory error, a failover. Mined patterns only exist after a matching line arrives, but a [pattern you define yourself](#defining-your-own-patterns) exists from the moment you save it, so you can build the check today:
 
 1. On the stream's **Patterns** tab, choose **New pattern** and paste a sample line, real or hypothetical. Turn the variable parts into wildcards and keep the words that identify the message. The preview should show 0 matches for a message that has not happened yet.
-2. Create a **Log Stream** health check, pick the stream under General, and add the **Pattern occurrence** collector. Your pattern is listed first, marked **(custom, not seen yet)**.
+2. Create a **Log stream** health check, pick the stream under General, and add the **Pattern occurrence** collector. Your pattern is listed first, marked **(custom, not seen yet)**.
 3. Add the assertion `occurrenceCount` equals `0`. Assertions describe the healthy state, so the check stays healthy while the message is absent and turns unhealthy in the window where it first appears.
 
 A custom pattern matches a line only when the line has the same number of tokens and every fixed token is equal, after the same masking ingestion applies. Build it from a realistic full line (the first line of the body, unless the stream mines the full body), not from a fragment. Until the pattern first matches, `minutesSinceLastSeen` counts from when you created it.

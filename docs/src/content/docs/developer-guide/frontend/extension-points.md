@@ -774,7 +774,7 @@ Contract rules:
 - Set `accessRule` whenever `href` points at a permission-gated page. The
   dashboard renders the signal as a LINK only if the current user satisfies that
   rule, and as plain TEXT otherwise - so a user is never offered a deep link that
-  would immediately hit "Access Denied". Omit `accessRule` only when the target
+  would immediately hit "Access denied". Omit `accessRule` only when the target
   needs no specific permission (the link is then always rendered).
 
 Each core reliability plugin (healthcheck, incident, SLO, maintenance, anomaly,

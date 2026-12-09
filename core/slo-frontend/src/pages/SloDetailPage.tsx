@@ -198,7 +198,7 @@ const SloDetailPageContent: React.FC = () => {
               ) : status.hasOpenDowntime ? (
                 <Badge variant="warning">Degraded</Badge>
               ) : (
-                <Badge variant="success">Within Budget</Badge>
+                <Badge variant="success">Within budget</Badge>
               )}
             </div>
           </CardContent>

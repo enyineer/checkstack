@@ -23,7 +23,7 @@ const values = sparkValues({ points: 40, base: 130, jitter: 18 });
 export const HeroValue: Story = {
   render: () => (
     <div className="max-w-xl">
-      <ChartCard title="Average Execution Duration" heroValue="142ms">
+      <ChartCard title="Average execution duration" heroValue="142ms">
         <Sparkline values={values} ariaLabel="Latency over the last 40 buckets" />
       </ChartCard>
     </div>
@@ -33,7 +33,7 @@ export const HeroValue: Story = {
 export const TitleOnly: Story = {
   render: () => (
     <div className="max-w-xl">
-      <ChartCard title="Status Timeline">
+      <ChartCard title="Status timeline">
         <Sparkline values={values} ariaLabel="Latency over the last 40 buckets" />
       </ChartCard>
     </div>
@@ -44,7 +44,7 @@ export const WithActions: Story = {
   render: () => (
     <div className="max-w-xl">
       <ChartCard
-        title="Average Execution Duration"
+        title="Average execution duration"
         heroValue="142ms"
         actions={<Badge variant="secondary">Expected: 120–160ms</Badge>}
       >
@@ -110,7 +110,7 @@ export const LightAndDark: Story = {
           <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
             {theme}
           </p>
-          <ChartCard title="Average Execution Duration" heroValue="142ms">
+          <ChartCard title="Average execution duration" heroValue="142ms">
             <Sparkline
               values={values}
               ariaLabel="Latency over the last 40 buckets"

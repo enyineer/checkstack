@@ -450,7 +450,7 @@ export default createBackendPlugin({
           SDK_TYPES_PATH_PREFIX,
         );
 
-        // Register the "Script Packages" and "Script Sandbox" navigation
+        // Register the "Script packages" and "Script sandbox" navigation
         // commands in the command palette so both sidebar destinations are
         // reachable from Cmd+K.
         registerSearchProvider({
@@ -459,7 +459,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "settings",
-              title: "Script Packages",
+              title: "Script packages",
               subtitle: "Manage the package allowlist, registry, and storage",
               iconName: "Package",
               route: resolveRoute(scriptPackagesRoutes.routes.settings),
@@ -467,7 +467,7 @@ export default createBackendPlugin({
             },
             {
               id: "sandbox",
-              title: "Script Sandbox",
+              title: "Script sandbox",
               subtitle: "Edit the global script-sandbox policy",
               iconName: "ShieldCheck",
               route: resolveRoute(scriptPackagesRoutes.routes.sandbox),

@@ -241,7 +241,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
             <CardHeaderRow>
               <div className="flex items-center gap-2">
                 <Wrench className="h-5 w-5 text-muted-foreground" />
-                <CardTitle>Maintenance Details</CardTitle>
+                <CardTitle>Maintenance details</CardTitle>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {getMaintenanceStatusBadge(maintenance.status)}
@@ -325,7 +325,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                   <Clock className="h-4 w-4 text-muted-foreground" />
                   <span>{format(new Date(maintenance.endAt), "PPpp")}</span>
                 </div>
-                <h4 className="mt-1 text-xs text-muted-foreground">End Time</h4>
+                <h4 className="mt-1 text-xs text-muted-foreground">End time</h4>
               </div>
             </div>
 

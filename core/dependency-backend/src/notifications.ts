@@ -506,7 +506,7 @@ async function sendBatchedNotifications({
         title,
         body,
         importance,
-        action: { label: "View Root Cause", url: upstreamSystemDetailPath },
+        action: { label: "View root cause", url: upstreamSystemDetailPath },
         collapseKey: dependencyUpstreamCollapseKey(changedSystemId),
         subjects: [
           createSystemSubject({

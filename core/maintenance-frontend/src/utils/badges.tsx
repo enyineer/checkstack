@@ -28,7 +28,7 @@ export function presentMaintenanceStatus(status: MaintenanceStatus): {
 } {
   switch (status) {
     case "in_progress": {
-      return { tone: "warn", label: "In Progress" };
+      return { tone: "warn", label: "In progress" };
     }
     case "scheduled": {
       // Blue "info" tone: an upcoming planned window is informational, not an
@@ -62,7 +62,7 @@ export function getMaintenanceStatusBadge(
 
 /**
  * Maps a maintenance status to its colorblind-safe triad tone. Surfaced so
- * premium list rows / cards can paint a left accent stripe in the same hue the
+ * list rows and cards can tint their status dot in the same hue the
  * pill already uses - status presentation logic stays in one place.
  */
 export function getMaintenanceStatusTone(status: MaintenanceStatus): StatusTone {

@@ -55,7 +55,7 @@ test.describe("infrastructure settings", () => {
 
     // Not the catch-all 404 and not the per-page access-denied state.
     await expect(page.locator("body")).not.toContainText("Route not found");
-    await expect(page.locator("body")).not.toContainText("Access Denied");
+    await expect(page.locator("body")).not.toContainText("Access denied");
 
     // Admin has all access, so every registered tab is present.
     await expect(

@@ -114,7 +114,7 @@ const HealthChecksPageContent = ({
   );
   // Surface gate: matches the route guard's `manageCapability`. A team-scoped
   // user (a create-capability grant, or a per-config team grant) has no GLOBAL
-  // read rule, so gating the page on `canRead` alone showed them "Access Denied"
+  // read rule, so gating the page on `canRead` alone showed them "Access denied"
   // even though the route let them in. `useCanAccessType` resolves the same
   // capability the route uses, so the page and the route agree. `parentType`
   // additionally admits SYSTEM managers (the catalog's "Manage health checks"

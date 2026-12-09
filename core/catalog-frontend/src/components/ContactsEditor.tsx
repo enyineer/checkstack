@@ -146,9 +146,9 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
   // Build tab items
   const tabItems = [];
   if (canSearchUsers) {
-    tabItems.push({ id: "user", label: "Add User" });
+    tabItems.push({ id: "user", label: "Add user" });
   }
-  tabItems.push({ id: "mailbox", label: "Add Mailbox" });
+  tabItems.push({ id: "mailbox", label: "Add mailbox" });
 
   if (contactsLoading || accessLoading) {
     return (
@@ -220,7 +220,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
         {canSearchUsers && (
           <TabPanel id="user" activeTab={activeTab} className="space-y-3 pt-3">
             <div className="space-y-2">
-              <Label htmlFor="user-select">Platform User</Label>
+              <Label htmlFor="user-select">Platform user</Label>
               <Select value={selectedUserId} onValueChange={setSelectedUserId}>
                 <SelectTrigger id="user-select">
                   <SelectValue placeholder="Select a user" />
@@ -262,7 +262,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
 
         <TabPanel id="mailbox" activeTab={activeTab} className="space-y-3 pt-3">
           <div className="space-y-2">
-            <Label htmlFor="mailbox-email">Email Address</Label>
+            <Label htmlFor="mailbox-email">Email address</Label>
             <Input
               id="mailbox-email"
               type="email"

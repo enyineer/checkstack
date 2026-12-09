@@ -99,7 +99,7 @@ const SignalRow: React.FC<{
     return <SignalTextRow signal={signal} isLowPower={isLowPower} />;
   }
   // Gated destination -> link only if the user can actually open it, so the
-  // user is never sent to an "Access Denied" page.
+  // user is never sent to an "Access denied" page.
   if (
     signal.accessRule &&
     !isQualifiedRuleGranted({ granted: grantedRules, ruleId: signal.accessRule })

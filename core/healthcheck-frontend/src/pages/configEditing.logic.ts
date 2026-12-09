@@ -2,7 +2,7 @@
  * The health-check editor route param (`configId`) is either a persisted
  * configuration id or the literal `"new"` sentinel for an unsaved check.
  *
- * Several IDE plugin slots (e.g. the Anomaly "Template Anomaly Defaults" panel)
+ * Several IDE plugin slots (e.g. the Anomaly "Template anomaly defaults" panel)
  * mount on this id and immediately fire parent-scoped queries
  * (`getAnomalyConfig` / `getConfiguration`) whose `enabled: !!configurationId`
  * guard is DEFEATED by the truthy `"new"` sentinel. The backend then rejects the

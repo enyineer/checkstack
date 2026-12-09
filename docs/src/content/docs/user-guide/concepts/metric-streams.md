@@ -33,7 +33,7 @@ Metric label combinations can explode (a `user_id` label mints one series per us
 
 ## Metric health checks
 
-Attach a **Metric Stream** health check to a system and add a **Metric window** check item. The editor guides every choice:
+Attach a **Metric stream** health check to a system and add a **Metric window** check item. The editor guides every choice:
 
 - The **metric** field is a searchable dropdown of the names the stream has actually seen.
 - **Label filters** narrow to specific series - keys and values are autocompleted from real data, and each filter row's values follow its own key.

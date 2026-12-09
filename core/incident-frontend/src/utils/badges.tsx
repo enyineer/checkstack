@@ -25,7 +25,7 @@ export {
  *
  * An incident carries TWO dimensions, and only one may own hue: severity
  * answers "how bad is this" and is what a reader scans for, so it keeps the
- * colour (the pill, the row's leading dot, the card's accent stripe). Colouring
+ * colour (the pill and the row's leading dot). Colouring
  * the lifecycle too put two competing scales on one line - a red
  * "Investigating" beside an amber "Major" reads as a contradiction rather than
  * as two facts.

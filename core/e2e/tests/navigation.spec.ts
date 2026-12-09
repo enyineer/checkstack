@@ -207,7 +207,7 @@ test.describe("navigation, sidebar & access", () => {
 
     // The former separate view / manage entries are merged.
     await expect(
-      sidebar.getByRole("link", { name: "Manage Incidents" }),
+      sidebar.getByRole("link", { name: "Manage incidents" }),
     ).toHaveCount(0);
     await expect(
       sidebar.getByRole("link", { name: "Manage Maintenances" }),

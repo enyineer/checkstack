@@ -37,7 +37,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
   if (loading) {
     return (
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold">Add Check Item</h2>
+        <h2 className="text-lg font-semibold">Add check item</h2>
         <p className="text-sm text-muted-foreground">Loading collectors...</p>
       </div>
     );
@@ -86,7 +86,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold">Add Check Item</h2>
+        <h2 className="text-lg font-semibold">Add check item</h2>
         <p className="text-sm text-muted-foreground">
           Select a collector to add to this health check.
         </p>

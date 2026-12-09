@@ -54,12 +54,12 @@ test.describe("Systems & Catalog", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create System" }),
+      dialog.getByRole("heading", { name: "Create system" }),
     ).toBeVisible();
 
     // With an empty name the submit button is disabled — the form can't be
     // submitted until a name is provided.
-    const submit = dialog.getByRole("button", { name: "Create System" });
+    const submit = dialog.getByRole("button", { name: "Create system" });
     await expect(submit).toBeDisabled();
 
     // Filling only the description keeps the submit disabled (name required).
@@ -89,7 +89,7 @@ test.describe("Systems & Catalog", () => {
     await dialog
       .getByPlaceholder("Describe what this system does...")
       .fill(SYSTEM_DESCRIPTION);
-    await dialog.getByRole("button", { name: "Create System" }).click();
+    await dialog.getByRole("button", { name: "Create system" }).click();
 
     // The dialog closes on success.
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -132,7 +132,7 @@ test.describe("Systems & Catalog", () => {
     await dialog
       .getByPlaceholder("Describe what this system does...")
       .fill(`Second system, same name -${NS}`);
-    await dialog.getByRole("button", { name: "Create System" }).click();
+    await dialog.getByRole("button", { name: "Create system" }).click();
 
     // The backend rejects the duplicate (CONFLICT) and the reason is surfaced to
     // the user as an error toast.
@@ -197,13 +197,13 @@ test.describe("Systems & Catalog", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Edit System" }),
+      dialog.getByRole("heading", { name: "Edit system" }),
     ).toBeVisible();
 
     const nameField = dialog.getByLabel("Name");
     await expect(nameField).toHaveValue(SYSTEM_NAME);
     await nameField.fill(SYSTEM_NAME_UPDATED);
-    await dialog.getByRole("button", { name: "Save Changes" }).click();
+    await dialog.getByRole("button", { name: "Save changes" }).click();
 
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // Scope to the desktop table: the ResponsiveTable's display:none
@@ -223,11 +223,11 @@ test.describe("Systems & Catalog", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Group" }),
+      dialog.getByRole("heading", { name: "Create group" }),
     ).toBeVisible();
 
     // The group name is required: submit is disabled until it's filled.
-    const submit = dialog.getByRole("button", { name: "Create Group" });
+    const submit = dialog.getByRole("button", { name: "Create group" });
     await expect(submit).toBeDisabled();
     await dialog.getByLabel("Name").fill(GROUP_NAME);
     await expect(submit).toBeEnabled();
@@ -271,13 +271,13 @@ test.describe("Systems & Catalog", () => {
 
     // Create an environment on the Environments tab.
     await page.goto("/systems/environments");
-    await page.getByRole("button", { name: "Add Environment" }).click();
+    await page.getByRole("button", { name: "Add environment" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Environment" }),
+      dialog.getByRole("heading", { name: "Create environment" }),
     ).toBeVisible();
     await dialog.getByLabel("Name").fill(ENV_NAME);
-    await dialog.getByRole("button", { name: "Create Environment" }).click();
+    await dialog.getByRole("button", { name: "Create environment" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // Scope to the desktop table (the MobileCardList duplicates the name).
     await expect(page.getByRole("table").getByText(ENV_NAME)).toBeVisible();
@@ -371,7 +371,7 @@ test.describe("Systems & Catalog", () => {
 
     // The confirmation modal names the system being deleted.
     const confirm = page.getByRole("dialog");
-    await expect(confirm.getByText("Delete System")).toBeVisible();
+    await expect(confirm.getByText("Delete system")).toBeVisible();
     await expect(
       confirm.getByText(new RegExp(`delete .*${NS}`, "i")),
     ).toBeVisible();

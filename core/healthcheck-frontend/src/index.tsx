@@ -100,7 +100,7 @@ export default createFrontendPlugin({
         import("./pages/HealthCheckCreatePage").then((m) => ({
           default: m.HealthCheckCreatePage,
         })),
-      title: "Create Health Check",
+      title: "Create health check",
       accessRule: healthCheckAccess.configuration.manage,
       // Team-scoped: a health-check creator, or anyone who manages the target
       // system (the backend authorizes create/assign via a `catalog.system`
@@ -116,7 +116,7 @@ export default createFrontendPlugin({
         import("./pages/HealthCheckIDEPage").then((m) => ({
           default: m.HealthCheckIDEPage,
         })),
-      title: "Edit Health Check",
+      title: "Edit health check",
       accessRule: healthCheckAccess.configuration.manage,
       // Team-scoped: managing an existing health check via a team grant unlocks
       // its edit route without the global manage rule. `parentType`
@@ -152,7 +152,7 @@ export default createFrontendPlugin({
         import("./pages/HealthCheckHistoryDetailPage").then((m) => ({
           default: m.HealthCheckHistoryDetailPage,
         })),
-      title: "Health Check Detail",
+      title: "Health check detail",
       // Same manager gate as the history list; the per-configuration data
       // procs authorize the (configuration, system) pair server-side.
       accessRule: healthCheckAccess.configuration.manage,
@@ -167,7 +167,7 @@ export default createFrontendPlugin({
         import("./pages/HealthCheckHistoryDetailPage").then((m) => ({
           default: m.HealthCheckHistoryDetailPage,
         })),
-      title: "Health Check Run",
+      title: "Health check run",
       // Same manager gate as the detail route - a team manager can open a run.
       accessRule: healthCheckAccess.configuration.manage,
       manageCapability: {

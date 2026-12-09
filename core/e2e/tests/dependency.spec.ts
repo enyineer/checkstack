@@ -19,8 +19,8 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *                                 dependency editor slot)
  *
  * Source of selectors:
- *   - DependencyMapPage.tsx  → heading "Dependency Map", graph toolbar buttons
- *   - CatalogConfigPage.tsx / SystemEditor.tsx → "Add System", "Create System",
+ *   - DependencyMapPage.tsx  → heading "Dependency map", graph toolbar buttons
+ *   - CatalogConfigPage.tsx / SystemEditor.tsx → "Add System", "Create system",
  *     the editor's "system page" wayfinding link
  *   - SystemDetailPage.tsx   → the "Manage dependencies" pencil + dialog
  *   - DependencyEditor.tsx   → "Add", "Create", "Depends On (1)" inside it
@@ -66,11 +66,11 @@ async function createSystem({
 
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Create System" }),
+    dialog.getByRole("heading", { name: "Create system" }),
   ).toBeVisible();
 
   await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Create System" }).click();
+  await dialog.getByRole("button", { name: "Create system" }).click();
 
   // Dialog closes on success; the new system row appears in the management
   // table. Scope to the desktop table: the ResponsiveTable's display:none
@@ -89,7 +89,7 @@ test.describe("dependency map", () => {
 
     // Page chrome always renders regardless of how many systems exist.
     await expect(
-      page.getByRole("heading", { name: "Dependency Map" }),
+      page.getByRole("heading", { name: "Dependency map" }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
       page.getByText(/Interactive topology view of system dependencies/),
@@ -105,7 +105,7 @@ test.describe("dependency map", () => {
       page.getByRole("button", { name: "Fit", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Save Layout" }),
+      page.getByRole("button", { name: "Save layout" }),
     ).toBeVisible();
 
     // The legend (impact / direction key) is part of the toolbar surface.
@@ -131,7 +131,7 @@ test.describe("dependency map", () => {
 
     const editDialog = page.getByRole("dialog");
     await expect(
-      editDialog.getByRole("heading", { name: "Edit System" }),
+      editDialog.getByRole("heading", { name: "Edit system" }),
     ).toBeVisible();
 
     // The slimmed editor links to the detail page for the living data
@@ -160,9 +160,9 @@ test.describe("dependency map", () => {
 
     await dialog.getByRole("button", { name: "Create" }).click();
 
-    // The new upstream row renders under "Depends On", with a count of 1.
+    // The new upstream row renders under "Depends on", with a count of 1.
     await expect(
-      dialog.locator("h4").filter({ hasText: "Depends On" }).filter({ hasText: "1" }),
+      dialog.locator("h4").filter({ hasText: "Depends on" }).filter({ hasText: "1" }),
     ).toBeVisible();
 
 
@@ -171,7 +171,7 @@ test.describe("dependency map", () => {
     // we only assert that OUR systems are present (never a global count).
     await page.goto("/systems/map");
     await expect(
-      page.getByRole("heading", { name: "Dependency Map" }),
+      page.getByRole("heading", { name: "Dependency map" }),
     ).toBeVisible({ timeout: 30_000 });
 
     await expect(page.getByRole("main").getByText(SOURCE_SYSTEM)).toBeVisible();
@@ -223,7 +223,7 @@ test.describe("dependency map", () => {
       await memberPage.locator("#name").fill(READONLY_MEMBER.name);
       await memberPage.locator("#email").fill(READONLY_MEMBER.email);
       await memberPage.locator("#password").fill(READONLY_MEMBER.password);
-      await memberPage.getByRole("button", { name: "Create Account" }).click();
+      await memberPage.getByRole("button", { name: "Create account" }).click();
       await memberPage.waitForURL((url) => url.pathname === "/", {
         timeout: 30_000,
       });
@@ -235,7 +235,7 @@ test.describe("dependency map", () => {
       // system nodes created by the previous test.
       await memberPage.goto("/systems/map");
       await expect(
-        memberPage.getByRole("heading", { name: "Dependency Map" }),
+        memberPage.getByRole("heading", { name: "Dependency map" }),
       ).toBeVisible({ timeout: 30_000 });
       await expect(memberPage.getByRole("main").getByText(SOURCE_SYSTEM)).toBeVisible({
         timeout: 30_000,

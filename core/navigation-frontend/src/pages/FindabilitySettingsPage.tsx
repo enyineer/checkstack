@@ -276,7 +276,7 @@ function ReportBody({
       />
       <ReportTable
         title="Slowest to reach"
-        headers={["Page", "From Home", "Samples", "From app start", "Samples"]}
+        headers={["Page", "From home", "Samples", "From app start", "Samples"]}
         rows={report.slowestToReach.map((row) => [
           label(row.routeId),
           formatReachTime(row.avgMsFromHome),

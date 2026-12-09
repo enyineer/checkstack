@@ -132,7 +132,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
 
   const handleDelete = (dep: Dependency) => {
     // Edges are authorized (and owned) by their SOURCE system, so the
-    // downstream rows ("Depended By") must name the other system.
+    // downstream rows ("Depended by") must name the other system.
     deleteMutation.mutate({ id: dep.id, systemId: dep.sourceSystemId });
   };
 
@@ -275,7 +275,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
         <div>
           <h4 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
             <ArrowUpRight className="h-4 w-4" />
-            <span>Depends On</span>
+            <span>Depends on</span>
             <CountPill total={upstreamDeps.length} />
           </h4>
           <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
@@ -300,7 +300,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
         <div>
           <h4 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
             <ArrowDownRight className="h-4 w-4" />
-            <span>Depended By</span>
+            <span>Depended by</span>
             <CountPill total={downstreamDeps.length} />
           </h4>
           <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
@@ -344,7 +344,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
             to={resolveRoute(dependencyRoutes.routes.map)}
             className="text-primary underline underline-offset-2 hover:text-primary/80"
           >
-            Dependency Map
+            Dependency map
           </Link>
           .
         </p>

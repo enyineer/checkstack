@@ -396,7 +396,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                   type="text"
                   value={newAppName}
                   onChange={(e) => setNewAppName(e.target.value)}
-                  placeholder="My Application"
+                  placeholder="My application"
                   required
                   autoFocus
                 />

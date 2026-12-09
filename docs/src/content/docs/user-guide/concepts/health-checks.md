@@ -242,7 +242,7 @@ See [Script health checks](/checkstack/user-guide/reference/script-health-checks
 
 ## Log stream checks
 
-Some checks do not probe a target at all. The **Log Stream** strategy monitors logs you push to Checkstack: instead of connecting to a service each interval, it reads a [log stream's](/checkstack/user-guide/concepts/log-streams/) pre-aggregated per-minute metrics and emits one run per tick. You assert on windowed log-derived metrics such as `errorCount` over the window, the occurrence count of a specific message pattern, or `secondsSinceLastLog` to alert when a stream goes silent. Everything else on this page (states, thresholds, anomaly detection, assertion analytics, incidents, status pages) applies unchanged.
+Some checks do not probe a target at all. The **Log stream** strategy monitors logs you push to Checkstack: instead of connecting to a service each interval, it reads a [log stream's](/checkstack/user-guide/concepts/log-streams/) pre-aggregated per-minute metrics and emits one run per tick. You assert on windowed log-derived metrics such as `errorCount` over the window, the occurrence count of a specific message pattern, or `secondsSinceLastLog` to alert when a stream goes silent. Everything else on this page (states, thresholds, anomaly detection, assertion analytics, incidents, status pages) applies unchanged.
 
 See [Log streams](/checkstack/user-guide/concepts/log-streams/) for how streams are ingested and [Ship logs to a stream](/checkstack/user-guide/guides/ship-logs/) to send your first logs.
 
@@ -320,13 +320,13 @@ as JSON, extracts the value at that path, and grades it.
 Useful patterns:
 
 - **A key equals a value**: `$.status` with **Equals** `ok`.
-- **No errors reported**: `$.errors` with **Is Empty** - passes for `[]`, `{}`,
+- **No errors reported**: `$.errors` with **Is empty** - passes for `[]`, `{}`,
   `""`, or a missing key.
 - **A key exists but is empty**: two assertions on the same path - `$.error`
-  **Exists** plus `$.error` **Is Empty**. `Is Empty` alone also passes when the
+  **Exists** plus `$.error` **Is empty**. `Is empty` alone also passes when the
   key is missing entirely; the `Exists` pair pins the shape down.
-- **A list has entries**: `$.items` with **Is Not Empty**, or assert on the
-  count with `$.items.length` and **Greater Than** `0`.
+- **A list has entries**: `$.items` with **Is not empty**, or assert on the
+  count with `$.items.length` and **Greater than** `0`.
 
 > [!NOTE]
 > A body that is not valid JSON fails the assertion (the run detail shows a

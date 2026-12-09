@@ -180,7 +180,7 @@ function SortableStarredList({
   const reorder = client.reorderStarred.useMutation({
     onError: (error: unknown) => {
       setLocalOrder(undefined);
-      toast.error(extractErrorMessage(error, "Could not reorder Starred"));
+      toast.error(extractErrorMessage(error, "Could not reorder starred"));
     },
   });
   const serverOrder = entries.map((entry) => entry.item.key).join("\n");

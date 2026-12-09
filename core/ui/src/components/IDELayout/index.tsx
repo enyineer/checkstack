@@ -105,7 +105,7 @@ export const IDETreeNode: React.FC<IDETreeNodeProps> = ({
 // =============================================================================
 
 /**
- * Section header for grouping tree nodes (e.g., "Check Items", "Permissions").
+ * Section header for grouping tree nodes (e.g., "Check items", "Permissions").
  */
 export const IDETreeSection: React.FC<{ label: string }> = ({ label }) => (
   <div className="px-3 pt-4 pb-1">

@@ -91,7 +91,7 @@ export const DashboardUpcomingMaintenances: React.FC = () => {
 };
 
 /**
- * One compact, expandable-free row: a left accent stripe in the status tone, a
+ * One compact, expandable-free row: a
  * leading schedule hero (duration + start), the title, the status pill, a
  * relative-time hint ("in 3 days"), and the affected systems. The whole row
  * links to the maintenance detail page.

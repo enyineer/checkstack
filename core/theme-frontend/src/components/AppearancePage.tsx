@@ -72,7 +72,7 @@ function ThemeSection() {
     <SettingsSection
       id="theme"
       title="Theme"
-      description="Light, dark, or Auto to follow your system."
+      description="Light, dark, or auto to follow your system."
     >
       <div id="field-theme">
         <ThemeModeSelector

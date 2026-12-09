@@ -82,7 +82,7 @@ export async function notifyAffectedSystems(props: {
       title: `Incident ${actionText}: ${incidentTitle}`,
       body: `Incident **"${incidentTitle}"** has been ${actionText}.${messageSuffix}`,
       importance,
-      action: { label: "View Incident", url: incidentDetailPath },
+      action: { label: "View incident", url: incidentDetailPath },
       collapseKey: incidentCollapseKey(incidentId),
       subjects,
     });

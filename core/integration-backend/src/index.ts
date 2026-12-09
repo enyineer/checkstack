@@ -147,7 +147,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "connections",
-              title: "Manage Integration Connections",
+              title: "Manage integration connections",
               subtitle: "Configure credentials for Jira, Teams, Webex, etc.",
               iconName: "Webhook",
               shortcuts: ["meta+shift+g", "ctrl+shift+g"],

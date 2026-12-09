@@ -12,8 +12,8 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * tests use Control+K.
  *
  * Typing debounces (300ms) and queries the backend `command.search` provider
- * aggregation. The always-present "Manage Incidents" command is contributed by
- * core incident-backend (`registerSearchProvider`, title "Manage Incidents",
+ * aggregation. The always-present "Manage incidents" command is contributed by
+ * core incident-backend (`registerSearchProvider`, title "Manage incidents",
  * route `/incidents`) and is visible to the admin (it requires
  * `incident.manage`, which the wildcard admin holds). Selecting it navigates to
  * the Incidents page; Escape closes the overlay.
@@ -28,7 +28,7 @@ test.describe.configure({ mode: "serial" });
 const NAV_TIMEOUT = 30_000;
 
 // A command always registered by core incident-backend, visible to the admin.
-const KNOWN_COMMAND = "Manage Incidents";
+const KNOWN_COMMAND = "Manage incidents";
 
 test.describe("command palette", () => {
   test("the navbar exposes the search trigger", async ({ page }) => {
@@ -97,7 +97,7 @@ test.describe("command palette", () => {
     // a distinctive term surfaces the incident command without ambiguity.
     await dialog
       .getByPlaceholder("Search commands and systems...")
-      .fill("Manage Incidents");
+      .fill("Manage incidents");
 
     // The result renders as a button with the exact command title. Scope to the
     // dialog and use an exact match so the substring/case-insensitive default
@@ -121,7 +121,7 @@ test.describe("command palette", () => {
 
     await dialog
       .getByPlaceholder("Search commands and systems...")
-      .fill("Manage Incidents");
+      .fill("Manage incidents");
 
     const result = dialog.getByText(KNOWN_COMMAND, { exact: true });
     await expect(result).toBeVisible({ timeout: NAV_TIMEOUT });

@@ -23,7 +23,7 @@ import type { Page } from "@playwright/test";
  *    team grant, not just the global rule);
  *  - can view the check's Collector details (the editor's `getCollectors` read
  *    succeeds under the team grant - the exact endpoint that used to 403);
- *  - and can open the "Anomaly Defaults" panel and SAVE it (the anomaly
+ *  - and can open the "Anomaly defaults" panel and SAVE it (the anomaly
  *    read+write succeed under the team grant, via the new parentScope).
  *
  * Runs in the `chromium` (admin) project: the test seeds as the admin, then
@@ -31,7 +31,7 @@ import type { Page } from "@playwright/test";
  * (or perturbs) the shared MEMBER session. Team grants resolve live per request,
  * so the member only needs to reload to pick up the new access.
  *
- * NOTE: the sibling anomaly surface "Anomaly Exceptions" (in the per-system
+ * NOTE: the sibling anomaly surface "Anomaly exceptions" (in the per-system
  * ASSIGNMENT editor) is gated by MANAGE on the parent `catalog.system` - the
  * exact system-grant path already exercised end to end by
  * `rlac-team-scoped.spec.ts` (grant "System", then act on only that system). Its
@@ -61,7 +61,7 @@ async function createHealthCheck(page: Page, name: string): Promise<void> {
     .getByRole("heading", { name: "HTTP/HTTPS Health Check" })
     .click();
   await expect(
-    page.getByRole("heading", { name: "New Health Check", level: 2 }),
+    page.getByRole("heading", { name: "New health check", level: 2 }),
   ).toBeVisible({ timeout: NAV });
   await page.getByLabel("Name").fill(name);
   const save = page.getByRole("button", { name: "Save" });
@@ -82,7 +82,7 @@ async function registerMember(page: Page): Promise<void> {
   await page.locator("#name").fill(MEMBER.name);
   await page.locator("#email").fill(MEMBER.email);
   await page.locator("#password").fill(MEMBER.password);
-  await page.getByRole("button", { name: "Create Account" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL((url) => url.pathname === "/", { timeout: NAV });
   await expect(
     page.getByRole("button", { name: MEMBER.name }),
@@ -109,7 +109,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
     // Baseline NEGATIVE: with no grant and no global health-check rule, the
     // member cannot reach the health-check config surface at all.
     await memberPage.goto("/health-checks", { timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toBeVisible({
+    await expect(memberPage.getByText("Access denied")).toBeVisible({
       timeout: NAV,
     });
 
@@ -199,17 +199,17 @@ test("a team member managing a check can open its editor and manage its anomaly 
     // fail - so this asserts the member can view the collector details.
     await memberPage.getByRole("button", { name: /Add check item/ }).click();
     await expect(
-      memberPage.getByRole("heading", { name: "Add Check Item" }),
+      memberPage.getByRole("heading", { name: "Add check item" }),
     ).toBeVisible({ timeout: NAV });
     await expect(
       memberPage.getByRole("button", { name: /HTTP Request/ }),
     ).toBeVisible({ timeout: NAV });
 
-    // POSITIVE "reach and manage these settings": open the "Anomaly Defaults"
+    // POSITIVE "reach and manage these settings": open the "Anomaly defaults"
     // panel (its `getAnomalyConfig` read now parentScopes on the check) and
     // save it (its `updateAnomalyConfig` write parentScopes on the check).
     await memberPage
-      .getByRole("button", { name: "Anomaly Defaults" })
+      .getByRole("button", { name: "Anomaly defaults" })
       .click();
     const saveDefaults = memberPage.getByRole("button", {
       name: "Save Defaults",

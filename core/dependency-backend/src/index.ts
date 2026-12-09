@@ -244,14 +244,14 @@ export default createBackendPlugin({
           pluginMetadata,
         );
 
-        // Register the "Dependency Map" navigation command in the command
+        // Register the "Dependency map" navigation command in the command
         // palette so the sidebar destination is reachable from Cmd+K.
         registerSearchProvider({
           pluginMetadata,
           commands: [
             {
               id: "map",
-              title: "Dependency Map",
+              title: "Dependency map",
               subtitle: "View the full system-topology graph",
               iconName: "GitBranch",
               route: resolveRoute(dependencyRoutes.routes.map),

@@ -292,7 +292,7 @@ const HealthCheckHistoryDetailPageContent = () => {
 
   return (
     <PageLayout
-      title="Health Check Run History"
+      title="Health check run history"
       subtitle={`System: ${systemId} • Configuration: ${configurationId?.slice(
         0,
         8,

@@ -56,7 +56,7 @@ function StrategyCard({
 
 /**
  * Strategy Picker Page — full-page card grid grouped by category.
- * Acts as the first step of the "Create Health Check" wizard flow.
+ * Acts as the first step of the "Create health check" wizard flow.
  */
 const StrategyPickerPageContent = () => {
   const healthCheckClient = usePluginClient(HealthCheckApi);
@@ -112,7 +112,7 @@ const StrategyPickerPageContent = () => {
 
   return (
     <PageLayout
-      title="Create Health Check"
+      title="Create health check"
       subtitle="Choose a strategy to get started"
       icon={Zap}
       actions={

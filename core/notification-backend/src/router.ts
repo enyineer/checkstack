@@ -2160,7 +2160,7 @@ export const createNotificationRouter = ({
           body: `This is a **test notification** from Checkstack!\n\nIf you're seeing this, your *${strategy.displayName}* channel is working correctly.\n\n✅ Markdown formatting\n✅ Emoji support\n✅ Action buttons (below)`,
           importance: "info",
           action: {
-            label: "Open Notification Settings",
+            label: "Open notification settings",
             url: "/notification/settings",
           },
           type: "notification",

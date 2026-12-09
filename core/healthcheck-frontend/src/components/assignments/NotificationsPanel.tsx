@@ -147,7 +147,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
       {(!inheritanceMode || isOverridden) && (
         <div className="flex justify-end pt-2 border-t">
           <Button size="sm" onClick={onSave} disabled={disabled}>
-            {saving ? "Saving..." : "Save Notifications"}
+            {saving ? "Saving..." : "Save notifications"}
           </Button>
         </div>
       )}

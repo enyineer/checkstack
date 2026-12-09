@@ -46,7 +46,7 @@ export interface RunAsServiceAccountPickerProps {
 }
 
 /**
- * "Run as (Service Account)" picker for the automation editor.
+ * "Run as (service account)" picker for the automation editor.
  *
  * Populated from the auth plugin's `getBindableApplications` query, which
  * server-side filters to exactly the applications THIS user is allowed to
@@ -72,7 +72,7 @@ export const RunAsServiceAccountPicker: React.FC<
   return (
     <div className="space-y-2">
       <div className="space-y-1">
-        <Label htmlFor="runAs">Run as (Service Account)</Label>
+        <Label htmlFor="runAs">Run as (service account)</Label>
         <Select
           value={value || undefined}
           onValueChange={onValueChange}

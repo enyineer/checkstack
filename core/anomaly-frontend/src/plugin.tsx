@@ -96,7 +96,7 @@ export const plugin: FrontendPlugin = {
       component: (context: HealthCheckConfigIDEContext) => (
         <IDETreeNode
           nodeId={`anomaly-template:${context.configurationId}`}
-          label="Anomaly Defaults"
+          label="Anomaly defaults"
           icon={Activity}
           selected={context.selectedNode === `anomaly-template:${context.configurationId}`}
           onClick={() => context.onSelectNode(`anomaly-template:${context.configurationId}`)}
@@ -121,7 +121,7 @@ export const plugin: FrontendPlugin = {
       component: (context: AssignmentIDEContext) => (
         <IDETreeNode
           nodeId={`anomaly:${context.configurationId}`}
-          label="Anomaly Exceptions"
+          label="Anomaly exceptions"
           icon={Activity}
           selected={context.selectedNode === `anomaly:${context.configurationId}`}
           onClick={() => context.onSelectNode(`anomaly:${context.configurationId}`)}

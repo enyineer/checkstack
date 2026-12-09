@@ -781,10 +781,10 @@ export default createBackendPlugin({
                 void notificationClient.sendTransactional({
                   userId: user.id,
                   notification: {
-                    title: "Password Reset Request",
+                    title: "Password reset request",
                     body: `You requested to reset your password. Click the button below to set a new password. This link will expire in 1 hour.\n\nIf you didn't request this, please ignore this message or contact support if you're concerned.`,
                     action: {
-                      label: "Reset Password",
+                      label: "Reset password",
                       url: resetUrl,
                     },
                   },
@@ -1045,7 +1045,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "users",
-              title: "Manage Users",
+              title: "Manage users",
               subtitle: "View and manage platform users",
               iconName: "Users",
               shortcuts: ["meta+shift+u", "ctrl+shift+u"],
@@ -1054,7 +1054,7 @@ export default createBackendPlugin({
             },
             {
               id: "createUser",
-              title: "Create User",
+              title: "Create user",
               subtitle: "Create a new user account",
               iconName: "UserPlus",
               route:
@@ -1064,7 +1064,7 @@ export default createBackendPlugin({
             },
             {
               id: "roles",
-              title: "Manage Roles",
+              title: "Manage roles",
               subtitle: "Manage roles and access rules",
               iconName: "Shield",
               route: resolveRoute(authRoutes.routes.accessSection, { section: "roles" }),
@@ -1080,7 +1080,7 @@ export default createBackendPlugin({
             },
             {
               id: "applications",
-              title: "Manage Applications",
+              title: "Manage applications",
               subtitle: "Manage external API applications",
               iconName: "Key",
               route:

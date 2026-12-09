@@ -11,7 +11,7 @@ import { test, expect, type Page } from "@checkstack/test-utils-frontend/playwri
  *     including the prerequisite catalog system, so parallel specs never collide.
  *   - Asserts ONLY on its own namespaced rows; no global empty-state or global
  *     listing-count assertions (those would race other specs).
- *   - Opens the editor via the always-present toolbar "Create Maintenance"
+ *   - Opens the editor via the always-present toolbar "Create maintenance"
  *     button, never an empty-state-only CTA.
  *
  * Tests within this file still run SERIALLY on one worker (system -> create ->
@@ -84,11 +84,11 @@ test.describe("maintenance windows", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create System" }),
+      dialog.getByRole("heading", { name: "Create system" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Create System" }).click();
+    await dialog.getByRole("button", { name: "Create system" }).click();
 
     // Scope to the desktop table: the ResponsiveTable's display:none
     // MobileCardList duplicates the name, which would trip strict mode.
@@ -140,11 +140,11 @@ test.describe("maintenance windows", () => {
 
     // Open the editor from the always-present toolbar action (the shared DB may
     // be non-empty, so the empty-state CTA may not be present).
-    await page.getByRole("button", { name: "Create Maintenance" }).click();
+    await page.getByRole("button", { name: "Create maintenance" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
+      dialog.getByRole("heading", { name: "Create maintenance" }),
     ).toBeVisible();
 
     // 1. Title required: submit with everything blank.
@@ -176,7 +176,7 @@ test.describe("maintenance windows", () => {
 
     // Editor stays open after a validation failure.
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
+      dialog.getByRole("heading", { name: "Create maintenance" }),
     ).toBeVisible();
 
     // The form is dirty (title, system and dates set), so Cancel opens the
@@ -188,7 +188,7 @@ test.describe("maintenance windows", () => {
     await expect(discard).toBeVisible();
     await discard.getByRole("button", { name: "Discard" }).click();
     await expect(
-      page.getByRole("dialog", { name: "Create Maintenance" }),
+      page.getByRole("dialog", { name: "Create maintenance" }),
     ).toBeHidden();
   });
 
@@ -199,11 +199,11 @@ test.describe("maintenance windows", () => {
       page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole("button", { name: "Create Maintenance" }).click();
+    await page.getByRole("button", { name: "Create maintenance" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
+      dialog.getByRole("heading", { name: "Create maintenance" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Title").fill(WINDOW_TITLE);
@@ -219,7 +219,7 @@ test.describe("maintenance windows", () => {
     await dialog.getByRole("button", { name: "Create" }).click();
 
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
+      dialog.getByRole("heading", { name: "Create maintenance" }),
     ).toBeHidden({ timeout: 30_000 });
 
     // The new window shows in the list with its title and system.
@@ -252,7 +252,7 @@ test.describe("maintenance windows", () => {
       page.getByRole("heading", { name: WINDOW_TITLE }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Maintenance Details" }),
+      page.getByRole("heading", { name: "Maintenance details" }),
     ).toBeVisible();
     await expect(page.getByText(WINDOW_DESCRIPTION)).toBeVisible();
     // The affected system is rendered as a clickable badge.
@@ -273,7 +273,7 @@ test.describe("maintenance windows", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Edit Maintenance" }),
+      dialog.getByRole("heading", { name: "Edit maintenance" }),
     ).toBeVisible();
 
     const titleInput = dialog.getByLabel("Title");

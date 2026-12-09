@@ -188,7 +188,7 @@ export function useGlobalShortcuts(
         // `manageCapability` type. Re-checking the GLOBAL rules only (as this
         // did) contradicted that and silently dropped the shortcuts of
         // team-scoped users - who hold no global `*.manage` rule but are
-        // authorized via their team - so "Create Incident" had a visible palette
+        // authorized via their team - so "Create incident" had a visible palette
         // entry whose keyboard shortcut did nothing. The destination route
         // carries its own guard regardless.
 

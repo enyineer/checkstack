@@ -297,7 +297,7 @@ export const ProviderList = () => {
       <Card>
         <CardHeader>
           <CardHeaderRow>
-            <CardTitle>Git Providers</CardTitle>
+            <CardTitle>Git providers</CardTitle>
             {canManage && (
               <Tip
                 plugin={gitopsPluginMetadata}
@@ -309,7 +309,7 @@ export const ProviderList = () => {
               >
                 <Button size="sm" onClick={() => setIsEditorOpen(true)}>
                   <Plus className="w-4 h-4 mr-2" />
-                  Add Provider
+                  Add provider
                 </Button>
               </Tip>
             )}
@@ -418,7 +418,7 @@ export const ProviderList = () => {
           setConfirmModal({ isOpen: false, providerId: "", providerTarget: "" })
         }
         onConfirm={() => deleteMutation.mutate({ id: confirmModal.providerId })}
-        title="Delete Provider"
+        title="Delete provider"
         message={`Are you sure you want to delete the provider for "${confirmModal.providerTarget}"? All provenance tracking will be removed.`}
         confirmText="Delete"
         variant="danger"

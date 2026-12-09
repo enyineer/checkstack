@@ -29,7 +29,7 @@ test.describe("GitOps & kind registry", () => {
 
     // The Providers tab is active by default and shows the Git Providers card.
     await expect(
-      page.getByRole("heading", { name: "Git Providers" }),
+      page.getByRole("heading", { name: "Git providers" }),
     ).toBeVisible();
 
     // Fresh DB => no providers => the onboarding empty state.

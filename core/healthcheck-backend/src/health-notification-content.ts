@@ -97,7 +97,7 @@ export function buildHealthTransitionNotification(
       ? systemDetailPath
       : `${systemDetailPath}?filter=failing`;
   const actionLabel =
-    transition === "recovery" ? "View System" : "View failing checks";
+    transition === "recovery" ? "View system" : "View failing checks";
 
   return {
     specId: healthcheckSystemSubscription.specId,

@@ -91,7 +91,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             <Alert variant="warning">
               <AlertTriangle className="h-5 w-5" />
               <div>
-                <AlertTitle>In-Memory Queue Warning</AlertTitle>
+                <AlertTitle>In-memory queue warning</AlertTitle>
                 <AlertDescription>
                   The in-memory queue is suitable for development and
                   single-instance deployments only. It will not scale across

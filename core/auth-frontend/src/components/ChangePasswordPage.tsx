@@ -124,7 +124,7 @@ export const ChangePasswordPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Change Password</CardTitle>
+          <CardTitle className="text-2xl font-bold">Change password</CardTitle>
           <CardDescription>
             Enter your current password and choose a new password.
           </CardDescription>
@@ -144,7 +144,7 @@ export const ChangePasswordPage = () => {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="currentPassword">Current Password</Label>
+              <Label htmlFor="currentPassword">Current password</Label>
               <div className="relative">
                 <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -161,7 +161,7 @@ export const ChangePasswordPage = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="newPassword">New Password</Label>
+              <Label htmlFor="newPassword">New password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -186,7 +186,7 @@ export const ChangePasswordPage = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm New Password</Label>
+              <Label htmlFor="confirmPassword">Confirm new password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -242,7 +242,7 @@ export const ChangePasswordPage = () => {
                 !currentPassword
               }
             >
-              {loading ? "Changing..." : "Change Password"}
+              {loading ? "Changing..." : "Change password"}
             </Button>
             <button
               type="button"

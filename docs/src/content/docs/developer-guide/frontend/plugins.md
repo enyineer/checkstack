@@ -429,7 +429,7 @@ routes: [
 ]
 ```
 
-Users without access will see an "Access Denied" page.
+Users without access will see an "Access denied" page.
 
 ### Component-Level Access
 

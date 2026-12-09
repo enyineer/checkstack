@@ -70,7 +70,7 @@ test.describe("integrations & connections", () => {
       waitUntil: "domcontentloaded",
     });
     await expect(
-      page.getByRole("heading", { name: "Webex Connections" }),
+      page.getByRole("heading", { name: "Webex connections" }),
     ).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole("button", { name: /^(New connection|Create connection)$/ }).click();
@@ -103,7 +103,7 @@ test.describe("integrations & connections", () => {
       waitUntil: "domcontentloaded",
     });
     await expect(
-      page.getByRole("heading", { name: "Webex Connections" }),
+      page.getByRole("heading", { name: "Webex connections" }),
     ).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole("button", { name: /^(New connection|Create connection)$/ }).click();

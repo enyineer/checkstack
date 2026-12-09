@@ -71,7 +71,7 @@ import {
 } from "../editor/blocking-issues";
 
 const STARTER_DEFINITION: AutomationDefinition = {
-  name: "New Automation",
+  name: "New automation",
   // Start empty: the operator picks a trigger and adds actions via the Add
   // dialogs (the empty-state hints guide them), rather than starting from a
   // pre-filled trigger + action they then have to replace.

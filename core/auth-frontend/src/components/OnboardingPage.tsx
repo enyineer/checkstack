@@ -279,7 +279,7 @@ export const OnboardingPage = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <Label htmlFor="confirmPassword">Confirm password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -312,7 +312,7 @@ export const OnboardingPage = () => {
                 !email
               }
             >
-              {loading ? "Creating Account..." : "Complete Setup"}
+              {loading ? "Creating Account..." : "Complete setup"}
             </Button>
           </CardFooter>
         </form>

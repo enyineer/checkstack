@@ -43,7 +43,7 @@ export const RetentionPanel: React.FC<RetentionPanelProps> = ({
   return (
     <div className="p-6 space-y-3">
       <div>
-        <h3 className="text-sm font-semibold">Data Retention</h3>
+        <h3 className="text-sm font-semibold">Data retention</h3>
         <p className="text-xs text-muted-foreground mt-1">
           Configure how long health check run data is retained at each
           aggregation tier.
@@ -64,7 +64,7 @@ export const RetentionPanel: React.FC<RetentionPanelProps> = ({
 
       {/* Raw Data */}
       <RetentionTier
-        label="Raw Data Retention"
+        label="Raw data retention"
         description="Individual run data before hourly aggregation"
         value={data.rawRetentionDays}
         min={1}
@@ -75,7 +75,7 @@ export const RetentionPanel: React.FC<RetentionPanelProps> = ({
 
       {/* Hourly Aggregates */}
       <RetentionTier
-        label="Hourly Aggregates"
+        label="Hourly aggregates"
         description="Hourly stats before daily rollup"
         value={data.hourlyRetentionDays}
         min={7}
@@ -86,7 +86,7 @@ export const RetentionPanel: React.FC<RetentionPanelProps> = ({
 
       {/* Daily Aggregates */}
       <RetentionTier
-        label="Daily Aggregates"
+        label="Daily aggregates"
         description="Long-term storage before deletion"
         value={data.dailyRetentionDays}
         min={30}
@@ -110,7 +110,7 @@ export const RetentionPanel: React.FC<RetentionPanelProps> = ({
           onClick={onSave}
           disabled={saving || isLocked || !isValidHierarchy}
         >
-          {saving ? "Saving..." : "Save Retention"}
+          {saving ? "Saving..." : "Save retention"}
         </Button>
       </div>
     </div>

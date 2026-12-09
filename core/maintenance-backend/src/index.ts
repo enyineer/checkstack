@@ -322,13 +322,13 @@ export default createBackendPlugin({
           pluginMetadata,
         );
 
-        // Register "Create Maintenance" command in the command palette
+        // Register "Create maintenance" command in the command palette
         registerSearchProvider({
           pluginMetadata,
           commands: [
             {
               id: "create",
-              title: "Create Maintenance",
+              title: "Create maintenance",
               subtitle: "Schedule a maintenance window",
               iconName: "Wrench",
               route:
@@ -341,7 +341,7 @@ export default createBackendPlugin({
             },
             {
               id: "manage",
-              title: "Manage Maintenance",
+              title: "Manage maintenance",
               subtitle: "Manage maintenance windows",
               iconName: "Wrench",
               shortcuts: ["meta+shift+m", "ctrl+shift+m"],

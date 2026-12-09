@@ -19,7 +19,7 @@ export default createFrontendPlugin({
       title: "Satellites",
       // The page is entirely manage-gated (no read-only view), so gate the route
       // AND its sidebar entry on manage - otherwise read-only users see the nav
-      // item, click it, and immediately hit "Access Denied".
+      // item, click it, and immediately hit "Access denied".
       accessRule: satelliteAccess.satellite.manage,
       nav: { icon: Satellite },
     },

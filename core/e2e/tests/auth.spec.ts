@@ -118,7 +118,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     // associated (no htmlFor/id), so getByLabel can't reach them; target them
     // by their (exact) placeholders instead.
     await createDialog
-      .getByPlaceholder("My Application", { exact: true })
+      .getByPlaceholder("My application", { exact: true })
       .fill(APP_NAME);
     await createDialog
       .getByPlaceholder("What does this application do?", { exact: true })

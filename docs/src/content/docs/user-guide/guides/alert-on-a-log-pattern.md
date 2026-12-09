@@ -18,7 +18,7 @@ The bell icons only appear when you may create health checks. The panel also lis
 
 ## What gets created
 
-The alert is a **Log Stream** health check with a **Pattern occurrence** collector, assigned to the system and started immediately. The check runs once per window and asserts that the pattern did not reach your threshold, because an assertion describes the healthy state:
+The alert is a **Log stream** health check with a **Pattern occurrence** collector, assigned to the system and started immediately. The check runs once per window and asserts that the pattern did not reach your threshold, because an assertion describes the healthy state:
 
 ```json
 {

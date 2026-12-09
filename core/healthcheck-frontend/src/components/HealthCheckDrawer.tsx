@@ -365,7 +365,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                 })}
                 className="text-sm text-primary hover:underline flex items-center gap-1 shrink-0"
               >
-                <span className="hidden sm:inline">Open Full Detail</span>
+                <span className="hidden sm:inline">Open full detail</span>
                 <span className="sm:hidden">Details</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </Link>
@@ -510,7 +510,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   />
                 )}
                 <ChartCard
-                  title="Status Timeline"
+                  title="Status timeline"
                   heroValue={
                     healthyPercent === null ? "—" : `${healthyPercent}%`
                   }
@@ -524,7 +524,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   />
                 </ChartCard>
                 <ChartCard
-                  title="Average Execution Duration"
+                  title="Average execution duration"
                   heroValue={avgLatency === null ? "—" : `${avgLatency}ms`}
                   actions={<BaselineChipStack chips={latencyChips} />}
                 >

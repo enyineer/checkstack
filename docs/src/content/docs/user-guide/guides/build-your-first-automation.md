@@ -15,7 +15,7 @@ In this walkthrough you build a complete automation in the visual editor: when a
 1. Open **Automations** and click **New automation**.
 2. Click **Start blank**.
 3. Under **Metadata**, set **Name** to `Incident for sustained degradation`.
-4. Under **Run as (Service Account)**, pick your service account.
+4. Under **Run as (service account)**, pick your service account.
 5. Set **Concurrency mode** to `queued`, so a recovery is never dropped while another run for the automation is still going.
 
 ## 2. Add the "degraded" trigger

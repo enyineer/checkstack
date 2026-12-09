@@ -56,16 +56,16 @@ function getResolutionBadge(
 ) {
   switch (type) {
     case "auth-email": {
-      return { label: "User Email", variant: "secondary" as const };
+      return { label: "User email", variant: "secondary" as const };
     }
     case "auth-provider": {
-      return { label: "Auth Provider", variant: "secondary" as const };
+      return { label: "Auth provider", variant: "secondary" as const };
     }
     case "user-config": {
-      return { label: "User Config Required", variant: "outline" as const };
+      return { label: "User config required", variant: "outline" as const };
     }
     case "oauth-link": {
-      return { label: "OAuth Link", variant: "default" as const };
+      return { label: "OAuth link", variant: "default" as const };
     }
     default: {
       return { label: "Custom", variant: "outline" as const };
@@ -127,7 +127,7 @@ export function StrategyCard({
   if (strategy.layoutConfigSchema) {
     configSections.push({
       id: "layout",
-      title: "Email Layout",
+      title: "Email layout",
       schema: strategy.layoutConfigSchema,
       value: strategy.layoutConfig,
       onSave: async (layoutConfig) => {

@@ -36,7 +36,7 @@ test.describe("UI permissions (non-admin member)", () => {
     // Auth Settings requires the admin-only `auth.strategies` (manage) rule,
     // which a plain member does not have.
     await page.goto("/settings/access", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Access Denied")).toBeVisible({
+    await expect(page.getByText("Access denied")).toBeVisible({
       timeout: 30_000,
     });
     // The gate must NOT be the catch-all 404 — it's a deliberate authz block.

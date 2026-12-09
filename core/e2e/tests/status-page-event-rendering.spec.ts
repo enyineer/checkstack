@@ -84,7 +84,7 @@ async function postUpdate({
   statusChange?: string;
 }): Promise<void> {
   await page.getByRole("button", { name: "Add Update" }).click();
-  await page.getByLabel("Update Message").fill(message);
+  await page.getByLabel("Update message").fill(message);
   if (statusChange) {
     // The status-change Select defaults its VALUE to "__keep_current__", so its
     // trigger shows the selected item text "Keep Current (<status>)" - NOT the
@@ -97,17 +97,17 @@ async function postUpdate({
     await page.getByRole("option", { name: statusChange, exact: true }).click();
   }
   // Visibility already defaults to "Public" - the only kind the public page shows.
-  await page.getByRole("button", { name: "Post Update" }).click();
+  await page.getByRole("button", { name: "Post update" }).click();
   // Durable outcome, not the auto-dismissing toast: both sections close the
   // update form only in the mutation's onSuccess, so the form disappearing IS
   // the success signal - and it stays gone, unlike a toast.
   //
   // Assert on the MESSAGE FIELD, never on the submit button: while the
   // mutation is in flight that button relabels to "Posting...", so
-  // `getByRole("button", { name: "Post Update" })` stops matching the instant
+  // `getByRole("button", { name: "Post update" })` stops matching the instant
   // submit starts. Waiting for THAT to be hidden returns before the post has
   // landed and asserts nothing about success.
-  await expect(page.getByLabel("Update Message")).toBeHidden({
+  await expect(page.getByLabel("Update message")).toBeHidden({
     timeout: NAV_TIMEOUT,
   });
 }
@@ -121,10 +121,10 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await page.getByRole("button", { name: "Add System" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create System" }),
+      dialog.getByRole("heading", { name: "Create system" }),
     ).toBeVisible();
     await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Create System" }).click();
+    await dialog.getByRole("button", { name: "Create system" }).click();
     // Covers the create round-trip; the 15s global is not enough under
     // parallel workers against the one shared backend.
     await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
@@ -154,7 +154,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
       .click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
+      dialog.getByRole("heading", { name: "Create incident" }),
     ).toBeVisible();
     await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
     await dialog.getByLabel("Description").fill(INCIDENT_DESCRIPTION);
@@ -182,10 +182,10 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     page,
   }) => {
     await page.goto("/maintenance", { waitUntil: "commit" });
-    await page.getByRole("button", { name: "Create Maintenance" }).click();
+    await page.getByRole("button", { name: "Create maintenance" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
+      dialog.getByRole("heading", { name: "Create maintenance" }),
     ).toBeVisible();
     await dialog.getByLabel("Title").fill(WINDOW_TITLE);
     await dialog.getByLabel("Description").fill(WINDOW_DESCRIPTION);
@@ -346,15 +346,15 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     const systemDialog = page.getByRole("dialog");
     await systemDialog.getByLabel("Name").fill(OFFPAGE_SYSTEM);
     await systemDialog
-      .getByRole("button", { name: "Create System" })
+      .getByRole("button", { name: "Create system" })
       .click();
     await expect(systemDialog).toBeHidden({ timeout: NAV_TIMEOUT });
 
     await page.goto("/maintenance", { waitUntil: "commit" });
-    await page.getByRole("button", { name: "Create Maintenance" }).click();
+    await page.getByRole("button", { name: "Create maintenance" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
+      dialog.getByRole("heading", { name: "Create maintenance" }),
     ).toBeVisible();
     await dialog.getByLabel("Title").fill(OFFPAGE_WINDOW);
     await dialog.getByText(OFFPAGE_SYSTEM, { exact: true }).click();
@@ -481,7 +481,7 @@ async function postUpdateMentioning({
   target: string;
 }): Promise<void> {
   await page.getByRole("button", { name: "Add Update" }).click();
-  const message = page.getByLabel("Update Message");
+  const message = page.getByLabel("Update message");
   await message.fill(`${prefix}: `);
 
   // Query on the run's namespace: a mention query cannot span whitespace
@@ -501,9 +501,9 @@ async function postUpdateMentioning({
   // the message) rather than discovering it later as a missing public link.
   await expect(message).toHaveValue(/\(checkstack:maintenance\/[\w-]+\)/);
 
-  await page.getByRole("button", { name: "Post Update" }).click();
+  await page.getByRole("button", { name: "Post update" }).click();
   // See postUpdate: the message field, not the relabelling submit button.
-  await expect(page.getByLabel("Update Message")).toBeHidden({
+  await expect(page.getByLabel("Update message")).toBeHidden({
     timeout: NAV_TIMEOUT,
   });
 }
