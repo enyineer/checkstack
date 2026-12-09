@@ -1,3 +1,5 @@
+import { isAccessRuleSatisfied, type AccessRule } from "@checkstack/common";
+
 /**
  * Pure view selection for Home (`/`). Views come from `HomeViewSlot`; the
  * shell renders one at a time. No React, so it is unit-tested directly.
@@ -13,6 +15,8 @@ export interface HomeViewEntry {
   order: number;
   /** The slot extension id that renders it. */
   extensionId: string;
+  /** The rule needed to see the view; none means everyone may. */
+  accessRule?: AccessRule;
 }
 
 const compareIds = (a: string, b: string): number =>
@@ -30,6 +34,7 @@ export function orderHomeViews({
     id: string;
     title: string;
     order?: number;
+    accessRule?: AccessRule;
   }>;
 }): HomeViewEntry[] {
   const seen = new Set<string>();
@@ -42,10 +47,30 @@ export function orderHomeViews({
       title: view.title,
       order: view.order ?? 0,
       extensionId: view.extensionId,
+      accessRule: view.accessRule,
     });
   }
   return entries.toSorted((a, b) =>
     a.order === b.order ? compareIds(a.id, b.id) : a.order - b.order,
+  );
+}
+
+/**
+ * The views the visitor may see: those without an `accessRule`, and those
+ * whose rule one of `grantedRules` (the caller's effective rules, the
+ * anonymous role's for a guest) satisfies.
+ */
+export function allowedHomeViews({
+  views,
+  grantedRules,
+}: {
+  views: readonly HomeViewEntry[];
+  grantedRules: readonly string[];
+}): HomeViewEntry[] {
+  return views.filter(
+    (view) =>
+      view.accessRule === undefined ||
+      isAccessRuleSatisfied([...grantedRules], view.accessRule),
   );
 }
 

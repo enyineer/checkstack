@@ -516,7 +516,8 @@ import { createSlotExtension, HomeViewSlot } from "@checkstack/frontend-api";
 createSlotExtension(HomeViewSlot, {
   id: "myplugin.home-view",
   // `id` goes into the URL (`/?view=board`); lower `order` comes first.
-  metadata: { id: "board", title: "Board", order: 20 },
+  // `accessRule` (optional) hides the view from visitors who lack it.
+  metadata: { id: "board", title: "Board", order: 20, accessRule: myAccess.board.read },
   load: () => import("./BoardHome").then((m) => ({ default: m.BoardHome })),
 });
 
@@ -527,7 +528,7 @@ export const BoardHome: React.FC<SlotContext<typeof HomeViewSlot>> = ({ viewSwit
 );
 ```
 
-The shell picks the view from `?view=<id>`, else the view the user saved on the server (`triage.getHomePreferences`, per user), else the lowest `order`. Choosing a view in the switch calls `triage.setHomePreferences`; a `?view=` link never overwrites the saved choice. With no view installed, `/` renders the `DashboardSlot` sections stacked by priority.
+The shell only offers the views the visitor may see: a view with an `accessRule` is left out for anyone who lacks it (an anonymous visitor is checked against the anonymous role's rules). Among those, it picks the view from `?view=<id>`, else the view the user saved on the server (`triage.getHomePreferences`, per user), else the lowest `order`. The triage view declares `triage.issues.read`, so a guest without it gets the Dashboard view. Choosing a view in the switch calls `triage.setHomePreferences`; a `?view=` link never overwrites the saved choice. With no view installed, `/` renders the `DashboardSlot` sections stacked by priority.
 
 > [!WARNING]
 > `HomePageSlot` was removed. A plugin that still fills it no longer compiles; contribute a `HomeViewSlot` view instead.

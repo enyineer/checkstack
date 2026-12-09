@@ -87,6 +87,12 @@ export interface HomeViewMetadata {
   title: string;
   /** Position in the view switch (lower first). The lowest is the default view. */
   order?: number;
+  /**
+   * The rule a visitor needs to see this view. Views the visitor lacks it for
+   * are left out of the switch and never chosen, so anonymous visitors fall
+   * through to a view they can see. Omit it for a view everyone may open.
+   */
+  accessRule?: AccessRule;
 }
 
 /** Context of a {@link HomeViewSlot} extension. */
@@ -102,7 +108,8 @@ export interface HomeViewContext {
 /**
  * A view of the home page (`/`). The shell renders ONE view at a time: the
  * one named by `?view=<id>`, else the user's saved choice (stored on the server, per user),
- * else the view with the lowest `order`. The triage plugin contributes the
+ * else the view with the lowest `order`, among the views whose `accessRule`
+ * the visitor holds. The triage plugin contributes the
  * triage queue (`triage`, order 0); the dashboards plugin contributes the
  * configurable home dashboard (`dashboard`, order 10). With no view at all,
  * `/` renders the {@link DashboardSlot} sections stacked.

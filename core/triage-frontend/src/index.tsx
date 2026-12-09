@@ -54,7 +54,12 @@ export const triagePlugin = createFrontendPlugin({
   extensions: [
     createSlotExtension(HomeViewSlot, {
       id: "triage.home-view",
-      metadata: { id: "triage", title: "Triage", order: 0 },
+      metadata: {
+        id: "triage",
+        title: "Triage",
+        order: 0,
+        accessRule: triageAccess.issues,
+      },
       load: () =>
         import("./pages/HomeTriagePage").then((m) => ({
           default: m.HomeTriagePage,

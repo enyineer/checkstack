@@ -10,12 +10,13 @@ import {
   useSlotExtensions,
   type Extension,
 } from "@checkstack/frontend-api";
-import { authApiRef } from "@checkstack/auth-frontend";
+import { authApiRef, useAccessRules } from "@checkstack/auth-frontend";
 import { TriageApi } from "@checkstack/triage-common";
 import { SegmentedControl } from "@checkstack/ui";
 import { PageSkeleton } from "../components/AppSkeletons";
 import {
   HOME_VIEW_PARAM,
+  allowedHomeViews,
   orderHomeViews,
   selectHomeView,
 } from "./home-view.logic";
@@ -54,17 +55,24 @@ export function HomeRoute({
     triageClient.setHomePreferences.useMutation();
   const savedView = preferencesQuery.data?.view ?? null;
 
+  // Only the views this visitor may see: a guest without the triage rule
+  // gets the dashboard instead of an "Access denied" Home.
+  const { accessRules, loading: accessLoading } = useAccessRules();
   const views = useMemo(
     () =>
-      orderHomeViews({
-        views: viewExtensions.map((extension) => ({
-          extensionId: extension.id,
-          id: extension.metadata.id,
-          title: extension.metadata.title,
-          order: extension.metadata.order,
-        })),
+      allowedHomeViews({
+        views: orderHomeViews({
+          views: viewExtensions.map((extension) => ({
+            extensionId: extension.id,
+            id: extension.metadata.id,
+            title: extension.metadata.title,
+            order: extension.metadata.order,
+            accessRule: extension.metadata.accessRule,
+          })),
+        }),
+        grantedRules: accessRules,
       }),
-    [viewExtensions],
+    [viewExtensions, accessRules],
   );
 
   const urlView = searchParams.get(HOME_VIEW_PARAM);
@@ -108,6 +116,8 @@ export function HomeRoute({
   // While the saved view is on its way (and the URL names none), render a
   // neutral skeleton rather than flash the default view first.
   if (urlView === null && preferencesQuery.isLoading) return <PageSkeleton />;
+  // Which views are allowed is unknown until the rules arrive.
+  if (accessLoading) return <PageSkeleton />;
 
   // While plugins still register, the wanted view may simply not be loaded
   // yet: wait rather than flash another view first.

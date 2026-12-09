@@ -40,9 +40,14 @@ const SourceBadge: React.FC<{ source: HomeDashboardSource }> = ({ source }) => (
 const DefaultHome: React.FC<{
   dashboard: Dashboard;
   canManageHome: boolean;
+  /**
+   * Whether the visitor can pick a home dashboard: it needs the dashboard read
+   * rule (and an account), so anonymous visitors get no home menu.
+   */
+  canChooseHome: boolean;
   viewSwitch: React.ReactNode;
   kiosk: boolean;
-}> = ({ dashboard, canManageHome, viewSwitch, kiosk }) => {
+}> = ({ dashboard, canManageHome, canChooseHome, viewSwitch, kiosk }) => {
   const client = usePluginClient(DashboardsApi);
   const toast = useToast();
   const createMutation = client.createDashboard.useMutation({
@@ -75,7 +80,7 @@ const DefaultHome: React.FC<{
       extraActions={
         <>
           {viewSwitch}
-          <HomeMenu dashboardId={null} />
+          {canChooseHome && <HomeMenu dashboardId={null} />}
         </>
       }
     />
@@ -132,6 +137,7 @@ export const HomePage: React.FC<SlotContext<typeof HomeViewSlot>> = ({
       key={widgetKey}
       dashboard={defaultHome}
       canManageHome={canManageHome && canRead}
+      canChooseHome={canRead}
       viewSwitch={viewSwitch}
       kiosk={kiosk.active}
     />

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { access } from "@checkstack/common";
 import {
+  allowedHomeViews,
   orderHomeViews,
   selectHomeView,
 } from "./home-view.logic";
@@ -62,5 +64,46 @@ describe("selectHomeView", () => {
 
   it("returns undefined without views", () => {
     expect(selectHomeView({ views: [] })).toBeUndefined();
+  });
+});
+
+describe("allowedHomeViews", () => {
+  const issuesRule = access("issues", "read", "View triage issues", {
+    pluginId: "triage",
+  });
+  const views = orderHomeViews({
+    views: [{ ...triage, accessRule: issuesRule }, dashboard],
+  });
+
+  it("leaves out a view an anonymous visitor lacks the rule for, so Home falls back to the next one", () => {
+    const allowed = allowedHomeViews({ views, grantedRules: [] });
+    expect(allowed.map((v) => v.id)).toEqual(["dashboard"]);
+    expect(selectHomeView({ views: allowed })?.id).toBe("dashboard");
+  });
+
+  it("ignores a saved or requested view the visitor may not see", () => {
+    const allowed = allowedHomeViews({ views, grantedRules: [] });
+    expect(
+      selectHomeView({ views: allowed, requested: "triage", saved: "triage" })?.id,
+    ).toBe("dashboard");
+  });
+
+  it("keeps the view for a visitor holding its rule (or its manage rule, or *)", () => {
+    for (const grantedRules of [
+      ["triage.issues.read"],
+      ["triage.issues.manage"],
+      ["*"],
+    ]) {
+      const allowed = allowedHomeViews({ views, grantedRules });
+      expect(allowed.map((v) => v.id)).toEqual(["triage", "dashboard"]);
+    }
+  });
+
+  it("does not accept another plugin's identically named rule", () => {
+    const allowed = allowedHomeViews({
+      views,
+      grantedRules: ["other.issues.read"],
+    });
+    expect(allowed.map((v) => v.id)).toEqual(["dashboard"]);
   });
 });
