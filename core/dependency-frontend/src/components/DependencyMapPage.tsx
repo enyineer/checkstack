@@ -112,14 +112,14 @@ function DependencyMapContent() {
 
   // Fetch systems
   const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.getSystems.useQuery({});
+    catalogClient.listSystems.useQuery({});
 
   // Fetch all dependencies
   const {
     data: depsData,
     isLoading: depsLoading,
     refetch: refetchDeps,
-  } = depClient.getAllDependencies.useQuery();
+  } = depClient.listDependencies.useQuery();
 
   // Fetch saved positions
   const {
@@ -135,7 +135,7 @@ function DependencyMapContent() {
   );
 
   const { data: warningsData, refetch: refetchWarnings } =
-    depClient.getWarnings.useQuery(
+    depClient.getBulkWarnings.useQuery(
       { systemIds },
       { enabled: systemIds.length > 0 },
     );

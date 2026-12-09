@@ -1,10 +1,12 @@
 import React from "react";
-import type { PluginMetadata } from "@checkstack/common";
+import type {
+  PluginMetadata,
+  ResolvedTimeRange,
+  TimeRange,
+} from "@checkstack/common";
 import { createSlot, createSlotExtension } from "@checkstack/frontend-api";
 import type { DataFrame, DataFrameKind } from "./data-frames";
 import type { DashboardDataSourceSpec } from "./building-blocks";
-import type { TimeRange } from "./schemas";
-import type { ResolvedTimeRange } from "./time-range";
 
 /** A query document as stored in a panel (opaque to the platform). */
 export type QueryDocument = Record<string, unknown>;

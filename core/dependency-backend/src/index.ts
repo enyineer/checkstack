@@ -223,7 +223,7 @@ export default createBackendPlugin({
             db: database as SafeDatabase<typeof schema>,
             resolveNames: async (systemIds) => {
               const wanted = new Set(systemIds);
-              const { systems } = await catalogClient.getSystems();
+              const { systems } = await catalogClient.listSystems();
               return new Map(
                 systems
                   .filter((system) => wanted.has(system.id))

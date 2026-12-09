@@ -15,20 +15,6 @@ export const DASHBOARD_MAX_QUERIES_PER_PANEL = 10;
 export const DASHBOARD_MAX_PANEL_HEIGHT = 60;
 
 // =============================================================================
-// TIME RANGE
-// =============================================================================
-
-// Moved to @checkstack/common (re-exported here for one minor release).
-export {
-  TimeExpressionSchema,
-  TimeRangeSchema,
-  RefreshIntervalSchema,
-  type TimeRange,
-} from "@checkstack/common";
-
-/** Auto-refresh interval in seconds; 0 disables auto-refresh. */
-
-// =============================================================================
 // PANELS
 // =============================================================================
 
@@ -152,14 +138,17 @@ export const CreateDashboardInputSchema = z.object({
   systemId: z
     .string()
     .min(1)
+    .max(200)
     .optional()
     .describe(
       "The catalog system the dashboard belongs to. Omit for a global dashboard (for example a home dashboard) whose panels each pick their own system.",
     ),
   title: TitleSchema.describe("Dashboard title"),
-  description: DescriptionSchema.optional(),
-  tags: TagsSchema.default([]),
-  panels: PanelListSchema.default([]),
+  description: DescriptionSchema.optional().describe("What the dashboard shows"),
+  tags: TagsSchema.default([]).describe("Short labels for filtering"),
+  panels: PanelListSchema.default([]).describe(
+    "The panels of the dashboard, placed on the 24-column grid",
+  ),
   visibility: DashboardVisibilitySchema.default("authenticated").describe(
     "Who can view it besides its teams: team, authenticated, roles or public",
   ),
@@ -174,19 +163,36 @@ export const CreateDashboardInputSchema = z.object({
    * Optional owning team for the create-mode team-ownership middleware
    * (`instanceAccess.create.teamIdParam`). Not persisted by the handler.
    */
-  teamId: z.string().optional(),
+  teamId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      "Id of the team that owns the new dashboard. Required for callers who hold a team grant instead of the global rule.",
+    ),
 });
 export type CreateDashboardInput = z.infer<typeof CreateDashboardInputSchema>;
 
 export const UpdateDashboardInputSchema = z.object({
-  id: z.string().min(1),
-  title: TitleSchema.optional(),
-  description: DescriptionSchema.nullable().optional(),
-  tags: TagsSchema.optional(),
-  panels: PanelListSchema.optional(),
-  settings: DashboardSettingsSchema.optional(),
-  visibility: DashboardVisibilitySchema.optional(),
-  visibleRoleIds: VisibleRoleIdsSchema.optional(),
+  id: z.string().min(1).max(200).describe("Id of the dashboard to change."),
+  title: TitleSchema.optional().describe("New dashboard title"),
+  description: DescriptionSchema.nullable()
+    .optional()
+    .describe("New description, or null to clear it"),
+  tags: TagsSchema.optional().describe("New tags (replace the old ones)"),
+  panels: PanelListSchema.optional().describe(
+    "New panels (replace the whole layout)",
+  ),
+  settings: DashboardSettingsSchema.optional().describe(
+    "New default time range and refresh interval",
+  ),
+  visibility: DashboardVisibilitySchema.optional().describe(
+    "Who can view it besides its teams: team, authenticated, roles or public",
+  ),
+  visibleRoleIds: VisibleRoleIdsSchema.optional().describe(
+    "Role ids that may view it when visibility is roles",
+  ),
 });
 export type UpdateDashboardInput = z.infer<typeof UpdateDashboardInputSchema>;
 

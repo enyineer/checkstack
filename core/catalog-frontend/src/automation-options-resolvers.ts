@@ -16,13 +16,13 @@ export function buildCatalogAutomationResolvers({
 }: AutomationOptionsResolverContext): Record<string, AutomationOptionsResolver> {
   return {
     [CATALOG_SYSTEM_OPTIONS_RESOLVER]: async () => {
-      const { systems } = await rpcApi.forPlugin(CatalogApi).getSystems({});
+      const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});
       return systems
         .map((system) => ({ value: system.id, label: system.name }))
         .toSorted((a, b) => a.label.localeCompare(b.label));
     },
     [AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER]: async () => {
-      const { systems } = await rpcApi.forPlugin(CatalogApi).getSystems({});
+      const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});
       return systems.map((system) => ({
         value: system.id,
         label: system.name,

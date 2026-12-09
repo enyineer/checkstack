@@ -34,49 +34,86 @@ const NameSchema = z
   .min(1, "Name is required")
   .max(200, "Name must be at most 200 characters");
 
+/** A catalog resource id: non-empty and bounded, so no input is unbounded. */
+const IdSchema = z.string().min(1).max(200);
+
+const EnvironmentIdInputSchema = z.object({
+  environmentId: IdSchema.describe("Id of the environment."),
+});
+
+const SystemIdInputSchema = z.object({
+  systemId: IdSchema.describe(
+    "Id of the system (a UUID from the system list, not its name).",
+  ),
+});
+
+const DescriptionSchema = z.string().max(10_000);
+
+const MetadataSchema = z.record(z.string(), z.unknown());
+
 // Input schemas that match the service layer expectations
 const CreateSystemInputSchema = z.object({
-  name: NameSchema,
-  description: z.string().optional(),
-  metadata: z.record(z.string(), z.unknown()).optional(),
+  name: NameSchema.describe("Display name of the system. Must be unique."),
+  description: DescriptionSchema.optional().describe(
+    "What the system is and does.",
+  ),
+  metadata: MetadataSchema.optional().describe(
+    "Free-form key/value metadata attached to the system.",
+  ),
   // Optional requested owning-team id consumed by autoAuthMiddleware's
   // create-mode (instanceAccess.create.teamIdParam). Existing callers that
   // omit it are unaffected; the middleware — not the handler — reads this
   // field. The handler MUST destructure it out before passing data to the
   // service layer (the `systems` table has no `teamId` column).
-  teamId: z.string().optional(),
+  teamId: IdSchema.optional().describe(
+    "Id of the team that owns the new system. Required for callers who hold a team grant instead of the global rule.",
+  ),
 });
 
 const UpdateSystemInputSchema = z.object({
-  id: z.string(),
+  id: IdSchema.describe("Id of the system to change."),
   data: z.object({
-    name: NameSchema.optional(),
-    description: z.string().nullable().optional(),
-    metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+    name: NameSchema.optional().describe("New display name."),
+    description: DescriptionSchema.nullable()
+      .optional()
+      .describe("New description, or null to clear it."),
+    metadata: MetadataSchema.nullable()
+      .optional()
+      .describe("New metadata (replaces the old one), or null to clear it."),
   }),
 });
 
 const CreateGroupInputSchema = z.object({
-  name: NameSchema,
-  metadata: z.record(z.string(), z.unknown()).optional(),
+  name: NameSchema.describe("Display name of the group. Must be unique."),
+  metadata: MetadataSchema.optional().describe(
+    "Free-form key/value metadata attached to the group.",
+  ),
   // Optional requested owning-team id, consumed by the create-mode middleware
   // (instanceAccess.create.teamIdParam) - NOT by the handler, which destructures
   // it out before the service call (the `groups` table has no `teamId` column).
-  teamId: z.string().optional(),
+  teamId: IdSchema.optional().describe(
+    "Id of the team that owns the new group. Required for callers who hold a team grant instead of the global rule.",
+  ),
 });
 
 const UpdateGroupInputSchema = z.object({
-  id: z.string(),
+  id: IdSchema.describe("Id of the group to change."),
   data: z.object({
-    name: NameSchema.optional(),
-    metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+    name: NameSchema.optional().describe("New display name."),
+    metadata: MetadataSchema.nullable()
+      .optional()
+      .describe("New metadata (replaces the old one), or null to clear it."),
   }),
 });
 
 const CreateViewInputSchema = z.object({
-  name: z.string(),
-  description: z.string().optional(),
-  configuration: z.unknown(),
+  name: NameSchema.describe("Name of the saved view."),
+  description: DescriptionSchema.optional().describe(
+    "What the view shows.",
+  ),
+  configuration: z
+    .unknown()
+    .describe("The view's filter configuration, stored as given."),
 });
 
 /**
@@ -131,7 +168,7 @@ export const catalogContract = {
     }),
   ),
 
-  getSystems: proc({
+  listSystems: proc({
     ai: {
       effect: "read",
       name: "catalog.listSystems",
@@ -152,17 +189,17 @@ export const catalogContract = {
     ai: {
       effect: "read",
       description:
-        "Get one system by id with its name, description and metadata. Find the id with {{tool:catalog.listSystems}}. Its environments, links, contacts and groups are separate reads: {{tool:catalog.getSystemEnvironments}}, {{tool:catalog.getSystemLinks}}, {{tool:catalog.getSystemContacts}} and {{tool:catalog.getSystemGroups}}.",
+        "Get one system by id with its name, description and metadata. Find the id with {{tool:catalog.listSystems}}. Its environments, links, contacts and groups are separate reads: {{tool:catalog.listSystemEnvironments}}, {{tool:catalog.listSystemLinks}}, {{tool:catalog.listSystemContacts}} and {{tool:catalog.listSystemGroups}}.",
     },
     operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
     instanceAccess: { idParam: "systemId" },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(SystemIdInputSchema)
     .output(SystemSchema.nullable()),
 
-  getGroups: proc({
+  listGroups: proc({
     ai: {
       effect: "read",
       name: "catalog.listGroups",
@@ -190,9 +227,9 @@ export const catalogContract = {
    * Returns the catalog groups a system belongs to. Used by host plugins
    * (catalog) and emitting plugins (e.g. anomaly) to walk parent
    * subscriptions and surface inheritance hints. Server-side join — no
-   * client-side filtering of `getGroups()` needed.
+   * client-side filtering of `listGroups()` needed.
    */
-  getSystemGroups: proc({
+  listSystemGroups: proc({
     ai: {
       effect: "read",
       description:
@@ -207,7 +244,7 @@ export const catalogContract = {
         "group `systemIds` omit member systems the caller cannot read (counted in `hiddenSystemCount`).",
     },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(SystemIdInputSchema)
     .output(z.array(GroupSchema)),
 
   // ==========================================================================
@@ -298,7 +335,7 @@ export const catalogContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: IdSchema.describe("Id of the system to delete.") }))
     .output(z.object({ success: z.boolean() })),
 
   // ==========================================================================
@@ -309,7 +346,7 @@ export const catalogContract = {
   // userEmail). A "public" read leaked those to anonymous status-page visitors.
   // The detail-page UI renders "No contacts assigned" when this returns empty,
   // so anonymous viewers degrade gracefully rather than erroring.
-  getSystemContacts: proc({
+  listSystemContacts: proc({
     ai: {
       effect: "read",
       description:
@@ -320,7 +357,7 @@ export const catalogContract = {
     access: [catalogAccess.system.read],
     instanceAccess: { idParam: "systemId" },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(SystemIdInputSchema)
     .output(z.array(SystemContactSchema)),
 
   addSystemContact: proc({
@@ -336,11 +373,24 @@ export const catalogContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
-        type: ContactTypeSchema,
-        userId: z.string().optional(),
-        email: z.string().email().optional(),
-        label: z.string().optional(),
+        systemId: IdSchema.describe("Id of the system."),
+        type: ContactTypeSchema.describe(
+          "user for a platform user (pass userId), mailbox for a plain email address (pass email).",
+        ),
+        userId: IdSchema.optional().describe(
+          "Platform user id. Required when type is user.",
+        ),
+        email: z
+          .string()
+          .email()
+          .max(320)
+          .optional()
+          .describe("Email address. Required when type is mailbox."),
+        label: z
+          .string()
+          .max(120)
+          .optional()
+          .describe("Role of the contact, for example On-call."),
       }),
     )
     .output(SystemContactSchema),
@@ -354,7 +404,7 @@ export const catalogContract = {
     ai: {
       effect: "destructive",
       description:
-        "Remove a contact from a system. Get the contact id and the system id from {{tool:catalog.getSystemContacts}}.",
+        "Remove a contact from a system. Get the contact id and the system id from {{tool:catalog.listSystemContacts}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -362,7 +412,12 @@ export const catalogContract = {
     instanceAccess: { idParam: "systemId" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string(), systemId: z.string() }))
+    .input(
+      z.object({
+        id: IdSchema.describe("Id of the item to remove."),
+        systemId: IdSchema.describe("Id of the system it belongs to."),
+      }),
+    )
     .output(z.object({ success: z.boolean() })),
 
   // ==========================================================================
@@ -370,7 +425,7 @@ export const catalogContract = {
   // Free-form URLs (Jira boards, dashboards, runbooks) attached to a system.
   // ==========================================================================
 
-  getSystemLinks: proc({
+  listSystemLinks: proc({
     ai: {
       effect: "read",
       description:
@@ -381,7 +436,7 @@ export const catalogContract = {
     access: [catalogAccess.system.read],
     instanceAccess: { idParam: "systemId" },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(SystemIdInputSchema)
     .output(z.array(SystemLinkSchema)),
 
   addSystemLink: proc({
@@ -397,9 +452,13 @@ export const catalogContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
-        label: z.string().max(120).optional(),
-        url: linkUrlSchema,
+        systemId: IdSchema.describe("Id of the system."),
+        label: z
+          .string()
+          .max(120)
+          .optional()
+          .describe("Text shown for the link."),
+        url: linkUrlSchema.describe("The link target (http or https)."),
       }),
     )
     .output(SystemLinkSchema),
@@ -413,7 +472,7 @@ export const catalogContract = {
     ai: {
       effect: "mutate",
       description:
-        "Change the label or URL of a link on a system. Get the link id from {{tool:catalog.getSystemLinks}}.",
+        "Change the label or URL of a link on a system. Get the link id from {{tool:catalog.listSystemLinks}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -423,10 +482,10 @@ export const catalogContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
-        systemId: z.string(),
-        label: z.string().max(120).optional(),
-        url: linkUrlSchema.optional(),
+        id: IdSchema.describe("Id of the link to change."),
+        systemId: IdSchema.describe("Id of the system the link belongs to."),
+        label: z.string().max(120).optional().describe("New link text."),
+        url: linkUrlSchema.optional().describe("New link target."),
       }),
     )
     .output(SystemLinkSchema),
@@ -440,7 +499,7 @@ export const catalogContract = {
     ai: {
       effect: "destructive",
       description:
-        "Remove a link from a system. Get the link id from {{tool:catalog.getSystemLinks}}.",
+        "Remove a link from a system. Get the link id from {{tool:catalog.listSystemLinks}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -448,7 +507,12 @@ export const catalogContract = {
     instanceAccess: { idParam: "systemId" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string(), systemId: z.string() }))
+    .input(
+      z.object({
+        id: IdSchema.describe("Id of the item to remove."),
+        systemId: IdSchema.describe("Id of the system it belongs to."),
+      }),
+    )
     .output(z.object({ success: z.boolean() })),
 
   // ==========================================================================
@@ -500,7 +564,7 @@ export const catalogContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: IdSchema.describe("Id of the group to delete.") }))
     .output(z.object({ success: z.boolean() })),
 
   /**
@@ -523,7 +587,14 @@ export const catalogContract = {
     instanceAccess: { global: true },
   })
     .route({ method: "PATCH" })
-    .input(z.object({ orderedIds: z.array(z.string()) }))
+    .input(
+      z.object({
+        orderedIds: z
+          .array(IdSchema)
+          .max(1000)
+          .describe("Every group id, in the desired order."),
+      }),
+    )
     .output(z.object({ success: z.boolean() })),
 
   // ==========================================================================
@@ -547,8 +618,8 @@ export const catalogContract = {
   })
     .input(
       z.object({
-        groupId: z.string(),
-        systemId: z.string(),
+        groupId: IdSchema.describe("Id of the group."),
+        systemId: IdSchema.describe("Id of the system."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -563,8 +634,8 @@ export const catalogContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        groupId: z.string(),
-        systemId: z.string(),
+        groupId: IdSchema.describe("Id of the group."),
+        systemId: IdSchema.describe("Id of the system."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -612,7 +683,7 @@ export const catalogContract = {
         "environment key/value fields (`metadata`) are returned only to callers who manage any system (and so may attach systems to every environment), hold the global environment-manage rule, or may edit that environment; others get `metadata: null` with `fieldsHidden: true`.",
     },
   })
-    .input(z.object({ environmentId: z.string() }))
+    .input(EnvironmentIdInputSchema)
     .output(EnvironmentSchema.nullable()),
 
   createEnvironment: proc({
@@ -633,7 +704,11 @@ export const catalogContract = {
       },
     },
   })
-    .input(CreateEnvironmentSchema.extend({ teamId: z.string().optional() }))
+    .input(CreateEnvironmentSchema.extend({
+        teamId: IdSchema.optional().describe(
+          "Id of the team that owns the new environment. Required for callers who hold a team grant instead of the global rule.",
+        ),
+      }))
     .output(EnvironmentSchema),
 
   // Per-instance manage: scoped to the target environment's own grant.
@@ -651,7 +726,7 @@ export const catalogContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        environmentId: z.string(),
+        environmentId: IdSchema.describe("Id of the environment to change."),
         data: UpdateEnvironmentSchema,
       }),
     )
@@ -669,7 +744,7 @@ export const catalogContract = {
     instanceAccess: { idParam: "environmentId" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ environmentId: z.string() }))
+    .input(EnvironmentIdInputSchema)
     .output(z.object({ success: z.boolean() })),
 
   /**
@@ -719,8 +794,13 @@ export const catalogContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
-        environmentIds: z.array(z.string()),
+        systemId: IdSchema.describe("Id of the system."),
+        environmentIds: z
+          .array(IdSchema)
+          .max(500)
+          .describe(
+            "The complete set of environments the system belongs to; any not listed are detached.",
+          ),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -730,7 +810,7 @@ export const catalogContract = {
    * fields). Used by host plugins to render the per-system environment
    * picker. Server-side join — no client-side filtering needed.
    */
-  getSystemEnvironments: proc({
+  listSystemEnvironments: proc({
     ai: {
       effect: "read",
       description:
@@ -754,14 +834,14 @@ export const catalogContract = {
         "environment key/value fields (`metadata`) are returned only to callers who manage any system (and so may attach systems to every environment), hold the global environment-manage rule, or may edit that environment; others get `metadata: null` with `fieldsHidden: true`.",
     },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(SystemIdInputSchema)
     .output(z.array(EnvironmentSchema)),
 
   // ==========================================================================
   // VIEW MANAGEMENT (userType: "user")
   // ==========================================================================
 
-  getViews: proc({
+  listViews: proc({
     ai: {
       effect: "read",
       description:
@@ -799,7 +879,7 @@ export const catalogContract = {
     userType: "service",
     access: [],
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(SystemIdInputSchema)
     .output(z.object({ groupIds: z.array(z.string()) })),
 
   /**
@@ -812,7 +892,7 @@ export const catalogContract = {
     userType: "service",
     access: [],
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(SystemIdInputSchema)
     .output(z.array(EnvironmentSchema)),
 
   /**
@@ -825,7 +905,7 @@ export const catalogContract = {
     userType: "service",
     access: [],
   })
-    .input(z.object({ environmentIds: z.array(z.string()) }))
+    .input(z.object({ environmentIds: z.array(IdSchema).max(500) }))
     .output(z.array(EnvironmentSchema)),
 };
 

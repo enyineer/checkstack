@@ -88,7 +88,7 @@ export function buildDownstream({
 /**
  * The dependency plugin's system hub contributor: who depends on this system
  * (transitively, up to {@link MAX_DOWNSTREAM_DEPTH} hops) and how they are
- * doing. Gated like `dependency.getDependencies` (`dependency.read` for this
+ * doing. Gated like `dependency.listSystemDependencies` (`dependency.read` for this
  * system, idParam semantics); each downstream system is shown only when the
  * caller may read it, the rest are counted in `hiddenCount`.
  */

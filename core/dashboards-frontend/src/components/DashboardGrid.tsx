@@ -1,3 +1,4 @@
+import { type ResolvedTimeRange, type TimeRange } from "@checkstack/common";
 import React, { useCallback, useMemo, useState } from "react";
 import ReactGridLayout, {
   noCompactor,
@@ -8,14 +9,7 @@ import ReactGridLayout, {
 import "react-grid-layout/css/styles.css";
 import "./dashboard-grid.css";
 import { cn, usePerformance } from "@checkstack/ui";
-import {
-  DASHBOARD_WIDGET_PANEL_TYPE,
-  DASHBOARD_GRID_COLUMNS,
-  DASHBOARD_MAX_PANEL_HEIGHT,
-  type Panel,
-  type ResolvedTimeRange,
-  type TimeRange,
-} from "@checkstack/dashboards-common";
+import { DASHBOARD_WIDGET_PANEL_TYPE, DASHBOARD_GRID_COLUMNS, DASHBOARD_MAX_PANEL_HEIGHT, type Panel } from "@checkstack/dashboards-common";
 import type {
   RegisteredDataSource,
   RegisteredVisualization,

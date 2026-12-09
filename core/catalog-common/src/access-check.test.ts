@@ -8,7 +8,7 @@ function fakeClient(
 ): InferClient<typeof CatalogApi> {
   const now = new Date();
   return {
-    getGroups: async () =>
+    listGroups: async () =>
       groups.map((g) => ({
         ...g,
         name: g.id,

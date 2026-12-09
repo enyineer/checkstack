@@ -12,8 +12,8 @@ export function buildDependencyAutomationResolvers({
   return {
     [DEPENDENCY_OPTIONS_RESOLVER]: async () => {
       const [{ dependencies }, { systems }] = await Promise.all([
-        rpcApi.forPlugin(DependencyApi).getAllDependencies(),
-        rpcApi.forPlugin(CatalogApi).getSystems({}),
+        rpcApi.forPlugin(DependencyApi).listDependencies(),
+        rpcApi.forPlugin(CatalogApi).listSystems({}),
       ]);
       const nameOf = new Map(systems.map((s) => [s.id, s.name]));
       return dependencies.map((dependency) => {

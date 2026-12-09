@@ -19,14 +19,14 @@ const group = {
 };
 
 function fakeRpcClient({
-  getGroups,
+  listGroups,
   updateGroup,
 }: {
-  getGroups: ReturnType<typeof mock>;
+  listGroups: ReturnType<typeof mock>;
   updateGroup: ReturnType<typeof mock>;
 }): RpcClient {
   return {
-    forPlugin: () => ({ getGroups, updateGroup }),
+    forPlugin: () => ({ listGroups, updateGroup }),
   } as unknown as RpcClient;
 }
 
@@ -39,10 +39,10 @@ describe("catalog.updateGroup tool", () => {
     expect(typeof tool.dryRun).toBe("function");
   });
 
-  test("dryRun resolves the target via getGroups + returns a diff", async () => {
-    const getGroups = mock(() => Promise.resolve([group]));
+  test("dryRun resolves the target via listGroups + returns a diff", async () => {
+    const listGroups = mock(() => Promise.resolve([group]));
     const updateGroup = mock(() => Promise.resolve(group));
-    const rpcClient = fakeRpcClient({ getGroups, updateGroup });
+    const rpcClient = fakeRpcClient({ listGroups, updateGroup });
     const tool = createCatalogUpdateGroupTool();
     const preview = await tool.dryRun!({
       input: { id: "grp1", data: { name: "Billing" } },
@@ -58,7 +58,7 @@ describe("catalog.updateGroup tool", () => {
 
   test("dryRun throws a clear error when the id is unknown", async () => {
     const rpcClient = fakeRpcClient({
-      getGroups: mock(() => Promise.resolve([group])),
+      listGroups: mock(() => Promise.resolve([group])),
       updateGroup: mock(),
     });
     const tool = createCatalogUpdateGroupTool();
@@ -74,7 +74,7 @@ describe("catalog.updateGroup tool", () => {
   test("execute (apply) updates via updateGroup", async () => {
     const updateGroup = mock(() => Promise.resolve(group));
     const rpcClient = fakeRpcClient({
-      getGroups: mock(() => Promise.resolve([group])),
+      listGroups: mock(() => Promise.resolve([group])),
       updateGroup,
     });
     const tool = createCatalogUpdateGroupTool();

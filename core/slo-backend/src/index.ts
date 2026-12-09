@@ -609,7 +609,7 @@ export default createBackendPlugin({
           systemId: string,
         ): Promise<string[]> => {
           try {
-            const result = await dependencyClient.getDependencies({
+            const result = await dependencyClient.listSystemDependencies({
               systemId,
               direction: "downstream",
             });

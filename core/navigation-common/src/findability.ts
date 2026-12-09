@@ -128,7 +128,13 @@ export type FindabilityStatus = z.infer<typeof FindabilityStatusSchema>;
 
 export const FindabilityReportInputSchema = z.object({
   /** Look-back window in days (capped by the retention window). */
-  days: z.number().int().min(1).max(FINDABILITY_RETENTION_MAX_DAYS).default(30),
+  days: z
+    .number()
+    .int()
+    .min(1)
+    .max(FINDABILITY_RETENTION_MAX_DAYS)
+    .default(30)
+    .describe("How many days back the report covers."),
 });
 
 const RouteCountSchema = z.object({ routeId: z.string(), count: z.number() });

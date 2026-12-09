@@ -83,7 +83,7 @@ createSlotExtension(AutomationOptionsResolverSlot, {
   metadata: {
     buildResolvers: ({ rpcApi }) => ({
       [CATALOG_SYSTEM_OPTIONS_RESOLVER]: async () => {
-        const { systems } = await rpcApi.forPlugin(CatalogApi).getSystems({});
+        const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});
         return systems.map((s) => ({ value: s.id, label: s.name }));
       },
     }),
@@ -98,7 +98,7 @@ The editor's own `state` condition picks its entity through the same slot, under
 ```ts
 buildResolvers: ({ rpcApi }) => ({
   [AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER]: async () => {
-    const { systems } = await rpcApi.forPlugin(CatalogApi).getSystems({});
+    const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});
     return systems.map((s) => ({ value: s.id, label: s.name, description: s.id }));
   },
 }),

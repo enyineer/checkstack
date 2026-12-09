@@ -75,7 +75,7 @@ export function createRouter({
     .use(autoAuthMiddleware);
 
   return os.router({
-    getDependencies: os.getDependencies.handler(async ({ input, context }) => {
+    listSystemDependencies: os.listSystemDependencies.handler(async ({ input, context }) => {
       const deps = await service.getDependencies({
         systemId: input.systemId,
         direction: input.direction,
@@ -96,7 +96,7 @@ export function createRouter({
       };
     }),
 
-    getAllDependencies: os.getAllDependencies.handler(async ({ context }) => {
+    listDependencies: os.listDependencies.handler(async ({ context }) => {
       const deps = await service.getAllDependencies();
       // The map rule grants the topology view, not every system: only edges
       // whose BOTH endpoints the caller can read are returned.
@@ -108,7 +108,7 @@ export function createRouter({
       return { dependencies: filterEdgesToReadable({ edges: deps, readable }) };
     }),
 
-    getWarnings: os.getWarnings.handler(async ({ input }) => {
+    getBulkWarnings: os.getBulkWarnings.handler(async ({ input }) => {
       const allDeps = await service.getAllDependencies();
 
       // Collect all system IDs that need status evaluation

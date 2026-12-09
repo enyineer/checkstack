@@ -62,7 +62,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
     data: contacts = [],
     isLoading: contactsLoading,
     refetch: refetchContacts,
-  } = catalogClient.getSystemContacts.useQuery({ systemId });
+  } = catalogClient.listSystemContacts.useQuery({ systemId });
 
   // Fetch users for selection (only if user has permission)
   const { data: users = [] } = authClient.getUsers.useQuery(

@@ -11,11 +11,11 @@ import {
 } from "@checkstack/triage-common";
 
 /**
- * The legacy dashboard signal shape (`SystemSignal` from `catalog-common`),
+ * The dashboard signal shape (`SystemSignal` from `catalog-common`),
  * spelled structurally so triage, a platform plugin, does not import the
  * catalog. Any `SystemSignal` is assignable to it.
  */
-export interface LegacySystemSignal {
+export interface SystemSignalInput {
   source: string;
   tone: "error" | "warn" | "info";
   status?: StatusKind;
@@ -41,7 +41,7 @@ export function signalToDraft({
   extra,
 }: {
   systemId: string;
-  signal: LegacySystemSignal;
+  signal: SystemSignalInput;
   dedupeKey: string;
   kind?: TriageIssueKind;
   severity?: TriageSeverity;

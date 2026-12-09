@@ -13,8 +13,8 @@
  * must still be able to save unrelated changes (or unlink it) without being
  * dead-locked by that link (see telemetry-common's system-links.ts contract).
  *
- * The check runs as a USER-scoped caller with ONE `getSystems` membership pass
- * (not per-id probes): `getSystems` is `listKey`-filtered to exactly the systems
+ * The check runs as a USER-scoped caller with ONE `listSystems` membership pass
+ * (not per-id probes): `listSystems` is `listKey`-filtered to exactly the systems
  * the caller may read, so an added id absent from it is one the caller cannot
  * see. The caller-scoped client re-enters the router forwarding the caller's own
  * auth (canonical `createUserScopedRpcClient` from backend-api), injected into
@@ -61,7 +61,7 @@ export function assertAddedSystemsReadable({
 
 /**
  * Production {@link SystemLinkAuthorizer}: skips the catalog entirely when
- * nothing was added; otherwise runs ONE caller-scoped `getSystems` membership
+ * nothing was added; otherwise runs ONE caller-scoped `listSystems` membership
  * pass and rejects if any added system is not in the caller's readable set.
  */
 export function createSystemLinkAuthorizer({
@@ -75,7 +75,7 @@ export function createSystemLinkAuthorizer({
       internalUrl,
       forwardHeaders: forwardableAuthHeadersFrom(requestHeaders),
     });
-    const { systems } = await client.forPlugin(CatalogApi).getSystems();
+    const { systems } = await client.forPlugin(CatalogApi).listSystems();
     assertAddedSystemsReadable({
       addedSystemIds,
       readableSystemIds: systems.map((s) => s.id),

@@ -119,7 +119,7 @@ function uptimeToStatus(pct: number): PublicStatus {
 /** All systems' id -> name, fetched once per page resolve. */
 function systemNames(ctx: WidgetResolveContext): Promise<Map<string, string>> {
   return ctx.cache("catalog.systemNames", async () => {
-    const { systems } = await ctx.rpcClient.forPlugin(CatalogApi).getSystems();
+    const { systems } = await ctx.rpcClient.forPlugin(CatalogApi).listSystems();
     return new Map(systems.map((s) => [s.id, s.name]));
   });
 }
@@ -129,7 +129,7 @@ function allGroups(
   ctx: WidgetResolveContext,
 ): Promise<Array<{ id: string; name: string; systemIds: string[] }>> {
   return ctx.cache("catalog.groups", async () => {
-    const groups = await ctx.rpcClient.forPlugin(CatalogApi).getGroups();
+    const groups = await ctx.rpcClient.forPlugin(CatalogApi).listGroups();
     return groups.map((g) => ({ id: g.id, name: g.name, systemIds: g.systemIds }));
   });
 }

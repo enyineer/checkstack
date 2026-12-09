@@ -94,7 +94,7 @@ export function useAssignmentEditor({
     data: systemEnvironments = [],
     isSuccess: systemEnvironmentsSettled,
     isLoading: systemEnvironmentsLoading,
-  } = catalogClient.getSystemEnvironments.useQuery(
+  } = catalogClient.listSystemEnvironments.useQuery(
     { systemId: activeSystemId ?? "" },
     { enabled: !!activeSystemId },
   );

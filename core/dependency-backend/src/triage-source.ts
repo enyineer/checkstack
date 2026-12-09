@@ -102,7 +102,7 @@ export function createDependencyTriageSource({
     systemIds: string[],
   ): Promise<Map<string, SystemStatus>> {
     const statuses = new Map<string, SystemStatus>();
-    const { systems } = await catalogClient.getSystems();
+    const { systems } = await catalogClient.listSystems();
     const systemMap = new Map(systems.map((s) => [s.id, s]));
 
     try {

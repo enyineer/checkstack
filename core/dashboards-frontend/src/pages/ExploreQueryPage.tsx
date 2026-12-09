@@ -57,7 +57,7 @@ export function ExploreQueryPage(): React.ReactElement {
     DashboardsApi.contract.createDashboard,
   );
   const catalogClient = usePluginClient(CatalogApi);
-  const { data: systemsData } = catalogClient.getSystems.useQuery({});
+  const { data: systemsData } = catalogClient.listSystems.useQuery({});
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
 
   // Seed the panel ONCE per seed, as soon as the data source has registered

@@ -68,13 +68,13 @@ function makeCtx(args: {
         createdAt: new Date(),
         updatedAt: new Date(),
       })),
-    getSystems: async () => ({
+    listSystems: async () => ({
       systems: Object.entries(data.systemNames).map(([id, name]) => ({
         id,
         name,
       })),
     }),
-    getGroups: async () =>
+    listGroups: async () =>
       Object.entries(data.groups ?? {}).map(([id, systemIds]) => ({
         id,
         name: id,

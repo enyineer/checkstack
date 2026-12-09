@@ -1,9 +1,9 @@
-import { z } from "zod";
 import {
   TIME_RANGE_PRESETS,
   TimeRangeSchema,
   type TimeRange,
-} from "@checkstack/dashboards-common";
+} from "@checkstack/common";
+import { z } from "zod";
 
 /** The range a malformed select value falls back to (the dashboard default). */
 const FALLBACK_RANGE: TimeRange = { from: "now-6h", to: "now" };
@@ -50,7 +50,10 @@ export function timeRangeOptions({
   }));
   const currentKey = timeRangeKey({ range: current });
   if (!options.some((option) => option.id === currentKey)) {
-    options.unshift({ id: currentKey, label: `${current.from} → ${current.to}` });
+    options.unshift({
+      id: currentKey,
+      label: `${current.from} → ${current.to}`,
+    });
   }
   return options;
 }

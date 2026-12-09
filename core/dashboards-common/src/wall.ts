@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { PanelSchema, TimeRangeSchema } from "./schemas";
+import { TimeRangeSchema } from "@checkstack/common";
+import { PanelSchema } from "./schemas";
 
 /**
  * Dashboard wall links: the public-safe document a wall link to a dashboard

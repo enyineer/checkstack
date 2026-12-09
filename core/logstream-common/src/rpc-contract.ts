@@ -222,7 +222,7 @@ export const logstreamContract = {
    * Replace the stream's linked-system set. The handler MUST verify the
    * caller can READ every NEWLY ADDED system (the diff against the persisted
    * set; retained/removed ids need no readability) via a USER-scoped catalog
-   * `getSystems` membership pass BEFORE persisting - a stream manager cannot
+   * `listSystems` membership pass BEFORE persisting - a stream manager cannot
    * expose a system they cannot see, but is never dead-locked by a link
    * someone else authorized.
    */

@@ -314,7 +314,7 @@ export {
 } from "./gate";
 export {
   signalToDraft,
-  type LegacySystemSignal,
+  type SystemSignalInput,
 } from "./legacy";
 export {
   createLinkedStreamTriageSource,

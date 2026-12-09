@@ -93,7 +93,7 @@ export function LinkedToPatternPanel({
     streamId: pattern.streamId,
   });
   const linkedIds = links.data?.systemIds ?? [];
-  const systems = catalogClient.getSystems.useQuery(
+  const systems = catalogClient.listSystems.useQuery(
     {},
     { enabled: linkedIds.length > 0 },
   );

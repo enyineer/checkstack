@@ -183,12 +183,12 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
   });
   const allowed = Boolean(systemId) && (hasMapAccess || canManageSystem(systemId));
 
-  const { data: depsData, isLoading } = depClient.getDependencies.useQuery(
+  const { data: depsData, isLoading } = depClient.listSystemDependencies.useQuery(
     { systemId, direction: "both" },
     { enabled: allowed && Boolean(systemId) },
   );
 
-  const { data: systemsData } = catalogClient.getSystems.useQuery(
+  const { data: systemsData } = catalogClient.listSystems.useQuery(
     {},
     { enabled: allowed },
   );

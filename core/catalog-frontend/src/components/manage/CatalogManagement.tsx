@@ -127,14 +127,14 @@ export const CatalogManagement = ({
     data: systemsData,
     isLoading: systemsLoading,
     refetch: refetchSystems,
-  } = catalogClient.getSystems.useQuery({});
+  } = catalogClient.listSystems.useQuery({});
 
   // Fetch groups with useQuery
   const {
     data: groupsData,
     isLoading: groupsLoading,
     refetch: refetchGroups,
-  } = catalogClient.getGroups.useQuery({});
+  } = catalogClient.listGroups.useQuery({});
 
   // Fetch environments with useQuery
   const {

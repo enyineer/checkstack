@@ -15,7 +15,7 @@
  *   removed ids need NO readability: a manager who cannot read a system
  *   another user linked must still be able to save unrelated changes (or
  *   unlink it) without being dead-locked by that link. The check runs as a
- *   USER-scoped caller (one `getSystems` membership pass, not per-id
+ *   USER-scoped caller (one `listSystems` membership pass, not per-id
  *   probes) BEFORE anything persists.
  * - `listStreamsForSystem` / `listLinkedStreamStatuses`: the system page /
  *   dashboard direction; post-filtered to the caller's readable streams

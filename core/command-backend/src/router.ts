@@ -210,7 +210,11 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
       items: allResults,
       logger,
     });
-    return filterByAccessRules(allResults, userAccessRules, manageableTypes);
+    return filterByAccessRules({
+      items: allResults,
+      userAccessRules,
+      manageableTypes,
+    });
   });
 
   /**
@@ -253,7 +257,11 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
       items: allCommands,
       logger,
     });
-    return filterByAccessRules(allCommands, userAccessRules, manageableTypes);
+    return filterByAccessRules({
+      items: allCommands,
+      userAccessRules,
+      manageableTypes,
+    });
   });
 
   /**

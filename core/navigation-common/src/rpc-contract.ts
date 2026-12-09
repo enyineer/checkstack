@@ -55,7 +55,14 @@ export const navigationContract = {
     userType: "user",
     access: [],
   })
-    .input(z.object({ target: NavTargetSchema, label: NavLabelSchema }))
+    .input(
+      z.object({
+        target: NavTargetSchema.describe(
+          "The page (routeId and params) or resource (resourceType and resourceId) to star.",
+        ),
+        label: NavLabelSchema.describe("Name shown in the sidebar."),
+      }),
+    )
     .output(NavItemSchema),
 
   unstar: proc({
@@ -68,7 +75,11 @@ export const navigationContract = {
     userType: "user",
     access: [],
   })
-    .input(z.object({ key: NavKeySchema }))
+    .input(
+      z.object({
+        key: NavKeySchema.describe("Key of the item to unstar."),
+      }),
+    )
     .output(z.void()),
 
   reorderStarred: proc({
@@ -81,7 +92,14 @@ export const navigationContract = {
     userType: "user",
     access: [],
   })
-    .input(z.object({ keys: z.array(NavKeySchema).max(STARRED_LIMIT) }))
+    .input(
+      z.object({
+        keys: z
+          .array(NavKeySchema)
+          .max(STARRED_LIMIT)
+          .describe("Item keys in the new order."),
+      }),
+    )
     .output(z.void()),
 
   listRecent: proc({
@@ -202,7 +220,7 @@ export const navigationContract = {
     userType: "user",
     access: [navigationAccess.findability],
     instanceAccess: { global: true },
-  }).output(z.object({ deletedRows: z.number() })),
+  }).output(z.object({ deletedRows: z.number().int().min(0) })),
 };
 
 export type NavigationContract = typeof navigationContract;

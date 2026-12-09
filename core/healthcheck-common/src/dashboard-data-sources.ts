@@ -47,7 +47,7 @@ export const healthMetricsDataSourceSpec =
       howToFill:
         `metric: one of ${HEALTH_METRICS.join(", ")} (latency* in ms, successRate in %, runCount and failures are counts). ` +
         "configurationId: \"\" charts every check of the system (one series each); to chart one check, find its id with {{tool:healthcheck.listSystemChecks}}. " +
-        "environmentId: omit for all environments; ids come from {{tool:catalog.getSystemEnvironments}}.",
+        "environmentId: omit for all environments; ids come from {{tool:catalog.listSystemEnvironments}}.",
       exampleQuery: { configurationId: "", metric: "latencyAvg" },
       visualizations: ["dashboards.timeseries", "dashboards.stat", "dashboards.gauge", "dashboards.bargauge"],
     },

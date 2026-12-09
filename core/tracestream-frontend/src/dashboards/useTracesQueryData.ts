@@ -1,9 +1,9 @@
+import { pickGrain } from "@checkstack/common";
 import { useMemo } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { TracestreamApi } from "@checkstack/tracestream-common";
 import {
-  pickGrain,
   type DataFrame,
   type DataSourceQueryResult,
   type DataSourceUseQueryDataArgs,

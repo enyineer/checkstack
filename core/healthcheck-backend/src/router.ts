@@ -801,7 +801,7 @@ export const createHealthCheckRouter = (opts: {
 
         // Resolve system display names in ONE trusted S2S call (names live in
         // the catalog plugin); fall back to the id if a system vanished.
-        const { systems } = await catalogClient.getSystems();
+        const { systems } = await catalogClient.listSystems();
         const nameById = new Map(systems.map((s) => [s.id, s.name]));
         return visibleRows.map((row) => ({
           ...row,

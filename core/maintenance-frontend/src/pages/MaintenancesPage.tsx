@@ -139,7 +139,7 @@ const MaintenancesPageContent: React.FC = () => {
     maintenancesQuery;
 
   const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.getSystems.useQuery({});
+    catalogClient.listSystems.useQuery({});
 
   const maintenances = useMemo(
     () =>

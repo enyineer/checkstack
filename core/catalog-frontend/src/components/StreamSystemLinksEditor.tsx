@@ -50,7 +50,7 @@ export interface StreamSystemLinksEditorProps {
  * save mutation.
  *
  * Access nuance: the backend link-write gate is "the caller can READ every
- * linked system" (`assertCatalogResourcesReadable`), NOT manage. `getSystems`
+ * linked system" (`assertCatalogResourcesReadable`), NOT manage. `listSystems`
  * is RLAC'd with `instanceAccess: { listKey: "systems" }` on the `system.read`
  * rule, so it already returns EXACTLY the systems the caller may read - the
  * correct offer set, correct-by-construction. We therefore do NOT run an extra
@@ -67,7 +67,7 @@ export function StreamSystemLinksEditor({
   suggestionCap = DEFAULT_SUGGESTION_CAP,
 }: StreamSystemLinksEditorProps) {
   const catalogClient = usePluginClient(CatalogApi);
-  const { data } = catalogClient.getSystems.useQuery({});
+  const { data } = catalogClient.listSystems.useQuery({});
   const readableSystems: SuggestibleSystem[] = useMemo(
     () => data?.systems.map((s) => ({ id: s.id, name: s.name })) ?? [],
     [data],

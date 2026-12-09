@@ -71,7 +71,7 @@ export type WallSnapshot = z.infer<typeof WallSnapshotSchema>;
 
 export const GetWallInputSchema = z.object({
   scope: TriageScopeSchema.optional(),
-  environmentId: z.string().nullish(),
+  environmentId: z.string().max(200).nullish(),
 });
 export type GetWallInput = z.infer<typeof GetWallInputSchema>;
 
@@ -121,11 +121,17 @@ export const WallLinkScopeSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal("systems"),
-    systemIds: z.array(z.string().min(1)).min(1).max(MAX_WALL_LINK_SCOPE_IDS),
+    systemIds: z
+      .array(z.string().min(1).max(200))
+      .min(1)
+      .max(MAX_WALL_LINK_SCOPE_IDS),
   }),
   z.object({
     kind: z.literal("teams"),
-    teamIds: z.array(z.string().min(1)).min(1).max(MAX_WALL_LINK_SCOPE_IDS),
+    teamIds: z
+      .array(z.string().min(1).max(200))
+      .min(1)
+      .max(MAX_WALL_LINK_SCOPE_IDS),
   }),
 ]);
 export type WallLinkScope = z.infer<typeof WallLinkScopeSchema>;
@@ -188,10 +194,15 @@ export function wallLinkViewProblems({
 
 export const CreateWallLinkInputSchema = z
   .object({
-    name: z.string().trim().min(1).max(100),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .describe("Name of the wall link, shown in the manager list."),
     view: WallLinkViewSchema.default("home"),
     scope: WallLinkScopeSchema,
-    environmentId: z.string().nullish(),
+    environmentId: z.string().max(200).nullish(),
     /** Omit for a link that lasts until it is revoked. */
     expiresInDays: z.number().int().min(1).max(MAX_WALL_LINK_DAYS).optional(),
   })
@@ -208,7 +219,9 @@ export const CreateWallLinkOutputSchema = z.object({
   wallLink: WallLinkSchema,
 });
 
-export const RevokeWallLinkInputSchema = z.object({ id: z.string().min(1) });
+export const RevokeWallLinkInputSchema = z.object({
+  id: z.string().min(1).max(200),
+});
 export const RevokeWallLinkOutputSchema = z.object({ revoked: z.boolean() });
 
 export const GetWallLinkSnapshotInputSchema = z.object({
@@ -254,9 +267,26 @@ export type WallLinkSystemOption = z.infer<typeof WallLinkSystemOptionSchema>;
 /** Search and page through the systems the caller may put on a wall link. */
 export const SearchWallLinkSystemsInputSchema = z.object({
   /** Case-insensitive part of the system name. */
-  query: z.string().trim().max(100).optional(),
-  limit: z.number().int().min(1).max(100).optional(),
-  offset: z.number().int().min(0).optional(),
+  query: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .describe("Case-insensitive part of the system name."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(WALL_LINK_SYSTEM_PAGE_SIZE)
+    .describe("Systems per page."),
+  offset: z
+    .number()
+    .int()
+    .min(0)
+    .max(100_000)
+    .default(0)
+    .describe("How many matching systems to skip."),
 });
 export type SearchWallLinkSystemsInput = z.infer<
   typeof SearchWallLinkSystemsInputSchema

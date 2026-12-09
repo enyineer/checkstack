@@ -89,7 +89,7 @@ function buildRouter() {
       set: mock(async () => {}),
     } as never,
     catalogClient: {
-      getSystems: mock(async () => ({
+      listSystems: mock(async () => ({
         systems: [
           { id: "sys-1", name: "Payments" },
           { id: "sys-2", name: "Checkout" },

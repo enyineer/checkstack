@@ -92,13 +92,13 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
     data: depsData,
     isLoading: depsLoading,
     refetch: refetchDeps,
-  } = depClient.getDependencies.useQuery(
+  } = depClient.listSystemDependencies.useQuery(
     { systemId, direction: "both" },
     { enabled: !!systemId },
   );
 
   // Fetch all systems — needed for name resolution in rows and the dropdown
-  const { data: systemsData } = catalogClient.getSystems.useQuery({});
+  const { data: systemsData } = catalogClient.listSystems.useQuery({});
 
   // Build name lookup map
   const systemNameMap = useMemo(() => {

@@ -4,7 +4,7 @@ import { incidentCollapseKey } from "@checkstack/incident-common";
 
 function createMockCatalogClient() {
   return {
-    getSystemGroups: mock(() => Promise.resolve([])),
+    listSystemGroups: mock(() => Promise.resolve([])),
   };
 }
 

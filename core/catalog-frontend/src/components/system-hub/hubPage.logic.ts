@@ -1,7 +1,7 @@
 import type { StatusKind } from "@checkstack/common";
 import type { SystemSituation } from "@checkstack/catalog-common";
 
-/** A group a system belongs to, as `catalog.getSystemGroups` returns it. */
+/** A group a system belongs to, as `catalog.listSystemGroups` returns it. */
 export interface HubGroupRef {
   id: string;
   name: string;

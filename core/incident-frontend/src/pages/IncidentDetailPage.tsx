@@ -94,7 +94,7 @@ const IncidentDetailPageContent: React.FC = () => {
 
   // Fetch systems with useQuery
   const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.getSystems.useQuery({});
+    catalogClient.listSystems.useQuery({});
 
   const systems = systemsData?.systems ?? [];
   const loading = incidentLoading || systemsLoading;

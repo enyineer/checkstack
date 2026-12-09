@@ -1,3 +1,4 @@
+import { type ResolvedTimeRange } from "@checkstack/common";
 import React, { Suspense, useMemo, useState } from "react";
 import {
   ChevronDown,
@@ -24,12 +25,7 @@ import {
   Tooltip,
   cn,
 } from "@checkstack/ui";
-import {
-  DASHBOARD_MAX_QUERIES_PER_PANEL,
-  type Panel,
-  type PanelQuery,
-  type ResolvedTimeRange,
-} from "@checkstack/dashboards-common";
+import { DASHBOARD_MAX_QUERIES_PER_PANEL, type Panel, type PanelQuery } from "@checkstack/dashboards-common";
 import type {
   RegisteredDataSource,
   RegisteredVisualization,

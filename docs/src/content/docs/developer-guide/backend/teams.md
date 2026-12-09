@@ -501,7 +501,7 @@ export const catalogContract = {
     .output(SystemSchema.optional()),
 
   // List with automatic filtering
-  getSystems: _base
+  listSystems: _base
     .meta({
       userType: "user",
       access: [access.read.id],
@@ -781,9 +781,9 @@ team-private objects always hidden, services trusted, fails closed):
 |----------|-----------------------|
 | `dependency.updateDependency` / `deleteDependency` | The edge's `sourceSystemId` must equal the authorized `systemId` (`NOT_FOUND` otherwise). |
 | `dependency.createDependency` | The caller must be able to read the target system. |
-| `dependency.getDependencies` / `getAllDependencies` | Edges to systems the caller cannot read are omitted. |
+| `dependency.listSystemDependencies` / `listDependencies` | Edges to systems the caller cannot read are omitted. |
 | `slo.listObjectives` / `getStreaks` / `getRecentMilestones` | Rows are narrowed to readable SLOs on readable systems. |
-| `catalog.getGroups` / `getEntities` / `getSystemGroups` | Group `systemIds` omit unreadable systems (counted in `hiddenSystemCount`). |
+| `catalog.listGroups` / `getEntities` / `listSystemGroups` | Group `systemIds` omit unreadable systems (counted in `hiddenSystemCount`). |
 | `catalog.addSystemToGroup` | The caller must also be able to read the target group. |
 | `command.search` | Search providers filter entity results through `filterAccessibleIds`. |
 

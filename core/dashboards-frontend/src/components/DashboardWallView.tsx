@@ -1,13 +1,9 @@
+import { type ResolvedTimeRange } from "@checkstack/common";
 import React, { useMemo } from "react";
 import { AlertTriangle, MonitorOff } from "lucide-react";
 import type { WallLinkViewProps } from "@checkstack/triage-common";
 import { WallClock, WallFreshness } from "@checkstack/triage-frontend";
-import {
-  DASHBOARD_GRID_COLUMNS,
-  type GridPos,
-  type Panel,
-  type ResolvedTimeRange,
-} from "@checkstack/dashboards-common";
+import { DASHBOARD_GRID_COLUMNS, type GridPos, type Panel } from "@checkstack/dashboards-common";
 import { Tooltip, cn } from "@checkstack/ui";
 import { useVisualizations, type RegisteredVisualization } from "../hooks/registries";
 import { useElementSize } from "../hooks/useElementSize";

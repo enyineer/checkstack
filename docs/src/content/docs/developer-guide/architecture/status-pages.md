@@ -206,7 +206,7 @@ createSlotExtension(StatusPageScopeSourceSlot, {
   metadata: {
     loadScopeOptions: async ({ rpcApi }) => {
       const catalog = rpcApi.forPlugin(CatalogApi);
-      const { systems } = await catalog.getSystems({});
+      const { systems } = await catalog.listSystems({});
       return { systems: systems.map((s) => ({ id: s.id, name: s.name })) };
     },
   },

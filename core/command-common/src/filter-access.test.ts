@@ -31,38 +31,56 @@ const globalOnly: Item = {
 describe("filterByAccessRules", () => {
   it("shows items that require no access rules", () => {
     const open: Item = { id: "open" };
-    expect(filterByAccessRules([open], [])).toEqual([open]);
+    expect(filterByAccessRules({ items: [open], userAccessRules: [] })).toEqual(
+      [open],
+    );
   });
 
   it("shows everything to a wildcard holder", () => {
     expect(
-      filterByAccessRules([incidentCreate, globalOnly], ["*"]),
+      filterByAccessRules({
+        items: [incidentCreate, globalOnly],
+        userAccessRules: ["*"],
+      }),
     ).toHaveLength(2);
   });
 
   it("shows an item to a caller holding every required global rule", () => {
     expect(
-      filterByAccessRules([incidentCreate], ["incident.incident.manage"]),
+      filterByAccessRules({
+        items: [incidentCreate],
+        userAccessRules: ["incident.incident.manage"],
+      }),
     ).toEqual([incidentCreate]);
   });
 
   it("REGRESSION: shows a create command to a team-scoped user via manageCapability", () => {
     // No global rule at all - only a team grant on the declared type.
-    const result = filterByAccessRules(
-      [incidentCreate],
-      [],
-      new Set(["incident.incident"]),
-    );
+    const result = filterByAccessRules({
+      items: [incidentCreate],
+      userAccessRules: [],
+      manageableTypes: new Set(["incident.incident"]),
+    });
     expect(result).toEqual([incidentCreate]);
   });
 
   it("hides the item from a caller with neither the global rule nor a team grant", () => {
-    expect(filterByAccessRules([incidentCreate], [], new Set())).toEqual([]);
+    expect(
+      filterByAccessRules({
+        items: [incidentCreate],
+        userAccessRules: [],
+        manageableTypes: new Set(),
+      }),
+    ).toEqual([]);
   });
 
   it("hides the item when the team grant is for an unrelated type", () => {
     expect(
-      filterByAccessRules([incidentCreate], [], new Set(["catalog.system"])),
+      filterByAccessRules({
+        items: [incidentCreate],
+        userAccessRules: [],
+        manageableTypes: new Set(["catalog.system"]),
+      }),
     ).toEqual([]);
   });
 
@@ -76,7 +94,11 @@ describe("filterByAccessRules", () => {
       },
     };
     expect(
-      filterByAccessRules([item], [], new Set(["catalog.system"])),
+      filterByAccessRules({
+        items: [item],
+        userAccessRules: [],
+        manageableTypes: new Set(["catalog.system"]),
+      }),
     ).toEqual([item]);
   });
 
@@ -84,17 +106,30 @@ describe("filterByAccessRules", () => {
     // Without an explicit manageCapability the item stays global-only, so a
     // stray team grant must not widen it.
     expect(
-      filterByAccessRules([globalOnly], [], new Set(["auth.users"])),
+      filterByAccessRules({
+        items: [globalOnly],
+        userAccessRules: [],
+        manageableTypes: new Set(["auth.users"]),
+      }),
     ).toEqual([]);
   });
 
   it("defaults to pure global-rule gating when no team set is passed", () => {
-    expect(filterByAccessRules([incidentCreate], [])).toEqual([]);
+    expect(
+      filterByAccessRules({ items: [incidentCreate], userAccessRules: [] }),
+    ).toEqual([]);
   });
 
   it("requires ALL global rules when several are declared", () => {
     const item: Item = { id: "x", requiredAccessRules: ["a.read", "b.manage"] };
-    expect(filterByAccessRules([item], ["a.read"])).toEqual([]);
-    expect(filterByAccessRules([item], ["a.read", "b.manage"])).toEqual([item]);
+    expect(
+      filterByAccessRules({ items: [item], userAccessRules: ["a.read"] }),
+    ).toEqual([]);
+    expect(
+      filterByAccessRules({
+        items: [item],
+        userAccessRules: ["a.read", "b.manage"],
+      }),
+    ).toEqual([item]);
   });
 });

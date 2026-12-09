@@ -4,7 +4,7 @@ import { maintenanceCollapseKey } from "@checkstack/maintenance-common";
 
 function createMockCatalogClient() {
   return {
-    getSystemGroups: mock(() => Promise.resolve([])),
+    listSystemGroups: mock(() => Promise.resolve([])),
   };
 }
 

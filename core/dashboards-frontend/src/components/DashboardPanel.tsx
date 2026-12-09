@@ -1,3 +1,4 @@
+import { type ResolvedTimeRange, type TimeRange } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -22,12 +23,7 @@ import {
   cn,
   usePerformance,
 } from "@checkstack/ui";
-import type {
-  DataSourceQueryContext,
-  Panel,
-  ResolvedTimeRange,
-  TimeRange,
-} from "@checkstack/dashboards-common";
+import type { DataSourceQueryContext, Panel } from "@checkstack/dashboards-common";
 import type {
   RegisteredDataSource,
   RegisteredVisualization,

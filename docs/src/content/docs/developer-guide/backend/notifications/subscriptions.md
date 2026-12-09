@@ -326,7 +326,7 @@ React most plugins write - and only when sub-granularity is needed.
   `subscription-engine.ts`.
 - **Inheritance walks once, server-side.** The dispatch path used to
   contain a `for (const sid of systemIds) { await
-  catalogClient.getSystemGroups(...) }` loop in incident, maintenance,
+  catalogClient.listSystemGroups(...) }` loop in incident, maintenance,
   and healthcheck. notification-backend now reads from
   `notification_resource_parents` directly and resolves all
   inheritance in one query.

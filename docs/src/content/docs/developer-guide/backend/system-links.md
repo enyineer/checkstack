@@ -27,7 +27,7 @@ listLinkedStreamStatuses({ systemIds })  // -> { matches: [...] } (bulk)
   (`instanceAccess: { idParam: "streamId" }`, read/manage).
 - The write additionally verifies the caller can READ every NEWLY ADDED
   system (the diff against the persisted set), using a USER-scoped catalog
-  client (the handler re-enters the router as the caller, one `getSystems`
+  client (the handler re-enters the router as the caller, one `listSystems`
   membership pass) BEFORE anything persists - a stream manager cannot
   expose a system they cannot see. Retained and removed links need no
   readability, so a manager is never dead-locked by a link a

@@ -225,7 +225,7 @@ const HealthChecksPageContent = ({
   // rollup. Lazily loaded: only once there are configurations (so a fresh
   // install with no checks doesn't ping the catalog backend), or immediately
   // when a system filter is already in the URL (to resolve its display name).
-  const systemsQuery = catalogClient.getSystems.useQuery(
+  const systemsQuery = catalogClient.listSystems.useQuery(
     {},
     {
       enabled:

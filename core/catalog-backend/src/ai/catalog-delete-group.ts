@@ -28,7 +28,7 @@ export interface CatalogDeleteGroupApplyResult {
  *
  * `effect: "destructive"` - deletion is irreversible, so it ALWAYS routes through
  * the propose/apply confirm card in BOTH permission modes. `dryRun` resolves the
- * target group (via `getGroups()`, since there is no single-group fetch) so the
+ * target group (via `listGroups()`, since there is no single-group fetch) so the
  * confirm card names exactly what will be removed; `execute` (reached only via
  * `apply`) performs the delete via the contract's POSITIONAL string id.
  */
@@ -45,7 +45,7 @@ export function createCatalogDeleteGroupTool(): RegisteredAiTool<
     rpcClient: RpcClient;
   }): Promise<AiProposalPreview<CatalogDeleteGroupInput>> => {
     const catalogClient = rpcClient.forPlugin(CatalogApi);
-    const groups = await catalogClient.getGroups();
+    const groups = await catalogClient.listGroups();
     const group = groups.find((g) => g.id === input.id);
     if (!group) {
       throw new Error(

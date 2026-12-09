@@ -46,14 +46,14 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
   const allowed = hasMapAccess || canAccess(system.id);
   const depClient = usePluginClient(DependencyApi);
   const catalogClient = usePluginClient(CatalogApi);
-  const { data } = depClient.getDependencies.useQuery(
+  const { data } = depClient.listSystemDependencies.useQuery(
     { systemId: system.id, direction: "both" },
     { enabled: allowed },
   );
   const upstream = (data?.dependencies ?? []).filter(
     (dep) => dep.sourceSystemId === system.id,
   );
-  const { data: systemsData } = catalogClient.getSystems.useQuery(
+  const { data: systemsData } = catalogClient.listSystems.useQuery(
     {},
     { enabled: allowed && upstream.length > 0 },
   );

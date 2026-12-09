@@ -26,7 +26,7 @@ export function useManageableSystems(): {
   loading: boolean;
 } {
   const catalogClient = usePluginClient(CatalogApi);
-  const systemsQuery = catalogClient.getSystems.useQuery({});
+  const systemsQuery = catalogClient.listSystems.useQuery({});
   const items = useMemo(
     () => systemsQuery.data?.systems ?? [],
     [systemsQuery.data],

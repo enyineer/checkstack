@@ -18,14 +18,14 @@ const group = {
 };
 
 function fakeRpcClient({
-  getGroups,
+  listGroups,
   deleteGroup,
 }: {
-  getGroups: ReturnType<typeof mock>;
+  listGroups: ReturnType<typeof mock>;
   deleteGroup: ReturnType<typeof mock>;
 }): RpcClient {
   return {
-    forPlugin: () => ({ getGroups, deleteGroup }),
+    forPlugin: () => ({ listGroups, deleteGroup }),
   } as unknown as RpcClient;
 }
 
@@ -39,9 +39,9 @@ describe("catalog.deleteGroup tool", () => {
   });
 
   test("dryRun resolves the target and NEVER deletes", async () => {
-    const getGroups = mock(() => Promise.resolve([group]));
+    const listGroups = mock(() => Promise.resolve([group]));
     const deleteGroup = mock(() => Promise.resolve({ success: true }));
-    const rpcClient = fakeRpcClient({ getGroups, deleteGroup });
+    const rpcClient = fakeRpcClient({ listGroups, deleteGroup });
     const tool = createCatalogDeleteGroupTool();
     const preview = await tool.dryRun!({
       input: { id: "grp1" },
@@ -56,7 +56,7 @@ describe("catalog.deleteGroup tool", () => {
 
   test("dryRun throws a clear error when the id is unknown", async () => {
     const rpcClient = fakeRpcClient({
-      getGroups: mock(() => Promise.resolve([group])),
+      listGroups: mock(() => Promise.resolve([group])),
       deleteGroup: mock(),
     });
     const tool = createCatalogDeleteGroupTool();
@@ -68,7 +68,7 @@ describe("catalog.deleteGroup tool", () => {
   test("execute (apply) deletes via deleteGroup with the { id } input", async () => {
     const deleteGroup = mock(() => Promise.resolve({ success: true }));
     const rpcClient = fakeRpcClient({
-      getGroups: mock(() => Promise.resolve([group])),
+      listGroups: mock(() => Promise.resolve([group])),
       deleteGroup,
     });
     const tool = createCatalogDeleteGroupTool();

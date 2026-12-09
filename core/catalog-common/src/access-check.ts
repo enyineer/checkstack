@@ -18,7 +18,7 @@ export async function assertCatalogResourcesReadable(args: {
 }): Promise<void> {
   const systemIds = new Set(args.systemIds);
   if (args.groupIds && args.groupIds.length > 0) {
-    const groups = await args.client.getGroups();
+    const groups = await args.client.listGroups();
     const byId = new Map(groups.map((g) => [g.id, g]));
     for (const groupId of args.groupIds) {
       const group = byId.get(groupId);

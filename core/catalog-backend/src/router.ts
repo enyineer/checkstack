@@ -254,7 +254,7 @@ export const createCatalogRouter = ({
     };
   });
 
-  const getSystems = os.getSystems.handler(async ({ input, context }) => {
+  const listSystems = os.listSystems.handler(async ({ input, context }) => {
     const { query, limit } = input ?? {};
     // Unfiltered fast path: the caller-independent cached list (the dashboard
     // hot path). Existing callers send no input and land here unchanged.
@@ -334,7 +334,7 @@ export const createCatalogRouter = ({
     },
   );
 
-  const getGroups = os.getGroups.handler(async ({ input, context }) => {
+  const listGroups = os.listGroups.handler(async ({ input, context }) => {
     const { query, limit } = input ?? {};
     const groups =
       query?.trim() || limit !== undefined
@@ -351,7 +351,7 @@ export const createCatalogRouter = ({
     });
   });
 
-  const getSystemGroups = os.getSystemGroups.handler(
+  const listSystemGroups = os.listSystemGroups.handler(
     async ({ input, context }) => {
       // Fetch all groups (cache-warm), then filter to those that contain
       // the system. This is cheaper than a per-system join because
@@ -738,7 +738,7 @@ export const createCatalogRouter = ({
     },
   );
 
-  const getViews = os.getViews.handler(async () =>
+  const listViews = os.listViews.handler(async () =>
     cache.wrapViews(() => entityService.getViews()),
   );
 
@@ -753,7 +753,7 @@ export const createCatalogRouter = ({
   });
 
   // System Contacts handlers
-  const getSystemContacts = os.getSystemContacts.handler(async ({ input }) =>
+  const listSystemContacts = os.listSystemContacts.handler(async ({ input }) =>
     cache.wrapContacts(input.systemId, async () => {
       const rawContacts = await entityService.getContactsForSystem(
         input.systemId,
@@ -859,7 +859,7 @@ export const createCatalogRouter = ({
   );
 
   // System Links handlers (free-form URL hotlinks attached to a system)
-  const getSystemLinks = os.getSystemLinks.handler(async ({ input }) =>
+  const listSystemLinks = os.listSystemLinks.handler(async ({ input }) =>
     cache.wrapLinks(input.systemId, async () =>
       entityService.getLinksForSystem(input.systemId),
     ),
@@ -1067,7 +1067,7 @@ export const createCatalogRouter = ({
     },
   );
 
-  const getSystemEnvironments = os.getSystemEnvironments.handler(
+  const listSystemEnvironments = os.listSystemEnvironments.handler(
     async ({ input, context }) => {
       // Memberships + environment records under ONE scoped transaction.
       const environments =
@@ -1100,19 +1100,19 @@ export const createCatalogRouter = ({
   // Build and return the router
   return os.router({
     getEntities,
-    getSystems,
+    listSystems,
     getSystem,
     getSystemSituation,
     getSystemActivity,
-    getGroups,
-    getSystemGroups,
+    listGroups,
+    listSystemGroups,
     createSystem,
     updateSystem,
     deleteSystem,
-    getSystemContacts,
+    listSystemContacts,
     addSystemContact,
     removeSystemContact,
-    getSystemLinks,
+    listSystemLinks,
     addSystemLink,
     updateSystemLink,
     removeSystemLink,
@@ -1122,7 +1122,7 @@ export const createCatalogRouter = ({
     reorderGroups,
     addSystemToGroup,
     removeSystemFromGroup,
-    getViews,
+    listViews,
     createView,
     getSystemGroupIds,
     listEnvironments,
@@ -1132,7 +1132,7 @@ export const createCatalogRouter = ({
     deleteEnvironment,
     setDefaultEnvironment,
     setSystemEnvironments,
-    getSystemEnvironments,
+    listSystemEnvironments,
     resolveSystemEnvironments,
     resolveEnvironments,
   });

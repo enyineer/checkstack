@@ -32,13 +32,13 @@ export const DependencyExclusionConfig: React.FC<
   const catalogClient = usePluginClient(CatalogApi);
 
   // Fetch upstream dependencies for this system
-  const { data: depData } = depClient.getDependencies.useQuery(
+  const { data: depData } = depClient.listSystemDependencies.useQuery(
     { systemId, direction: "upstream" },
     { enabled: !!systemId },
   );
 
   // Fetch system names for display
-  const { data: systemsData } = catalogClient.getSystems.useQuery({});
+  const { data: systemsData } = catalogClient.listSystems.useQuery({});
 
   const upstreamDeps = depData?.dependencies ?? [];
   const systemNameMap = new Map(
