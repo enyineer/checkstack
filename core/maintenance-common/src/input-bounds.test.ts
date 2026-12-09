@@ -14,10 +14,19 @@ function inputSchemaFor(procName: keyof typeof maintenanceContract): ZodType {
 }
 
 describe("maintenance inputs are bounded", () => {
-  test("listMaintenances defaults limit to 500 and caps it", () => {
+  test("listMaintenances uses the platform pagination window", () => {
     const schema = inputSchemaFor("listMaintenances");
-    expect((schema.parse({}) as { limit: number }).limit).toBe(500);
-    expect(schema.safeParse({ limit: 501 }).success).toBe(false);
+    expect(schema.parse({})).toMatchObject({ limit: 20, offset: 0 });
+    expect(schema.safeParse({ limit: 100, offset: 40 }).success).toBe(true);
+    expect(schema.safeParse({ limit: 101 }).success).toBe(false);
+    expect(schema.safeParse({ limit: 0 }).success).toBe(false);
+    expect(schema.safeParse({ offset: -1 }).success).toBe(false);
+  });
+
+  test("listMaintenances bounds its filters", () => {
+    const schema = inputSchemaFor("listMaintenances");
+    expect(schema.safeParse({ query: "x".repeat(201) }).success).toBe(false);
+    expect(schema.safeParse({ systemId: "x".repeat(256) }).success).toBe(false);
   });
 
   test("create bounds title, description and system list", () => {

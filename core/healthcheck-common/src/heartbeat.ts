@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /**
  * Bulk heartbeat (PLAN.md D11, 04 K1): a compact per-system status strip over a
@@ -38,8 +39,7 @@ export const GetBulkSystemHeartbeatInputSchema = z
   .object({
     systemIds: z
       .array(
-        z
-          .string()
+        ResourceIdSchema
           .describe(
             "A system UUID exactly as returned by the catalog system list, never a name.",
           ),
@@ -56,7 +56,7 @@ export const GetBulkSystemHeartbeatInputSchema = z
      * Only runs of this environment (plus environment-less runs). Omit or
      * `null` for every environment.
      */
-    environmentId: z.string().nullish(),
+    environmentId: ResourceIdSchema.nullish(),
   })
   .refine((input) => input.startDate.getTime() < input.endDate.getTime(), {
     message: "`startDate` must be before `endDate`.",

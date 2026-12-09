@@ -20,6 +20,8 @@ import {
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_HOSTNAME_CHARS,
+  MAX_CREDENTIAL_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -41,16 +43,20 @@ export const rconConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection field: supports `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable).
-  host: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "RCON server hostname. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "RCON server hostname. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
     .default(25_575)
     .describe("RCON port (25575 for Minecraft, 27015 for Source)"),
-  password: configSecret({ id: "password" }).describe("RCON password"),
+  password: configSecret({ id: "password" })
+    .max(MAX_CREDENTIAL_CHARS)
+    .describe("RCON password"),
 });
 
 export type RconConfig = z.infer<typeof rconConfigSchema>;

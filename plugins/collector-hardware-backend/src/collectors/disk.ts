@@ -10,6 +10,7 @@ import {
   aggregatedAverage,
   aggregatedMinMax,
   type InferAggregatedResult,
+  MAX_PATH_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -27,6 +28,8 @@ import {
 const diskConfigSchema = z.object({
   mountPoint: z
     .string()
+    .min(1)
+    .max(MAX_PATH_CHARS)
     .regex(/^[\w/.:-]+$/, "Mount point contains invalid characters")
     .default("/")
     .describe("Mount point to monitor (e.g., /, /home, /var)"),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 import { linkUrlSchema } from "@checkstack/catalog-common";
 
 /**
@@ -121,8 +122,8 @@ export type IncidentUpdateEditSnapshot = z.infer<
  * Incident update schema - status updates posted to an incident
  */
 export const IncidentUpdateSchema = z.object({
-  id: z.string(),
-  incidentId: z.string(),
+  id: ResourceIdSchema,
+  incidentId: ResourceIdSchema,
   message: z.string(),
   statusChange: IncidentStatusEnum.optional(),
   /** Audience for this update; see {@link IncidentVisibilityEnum}. */
@@ -156,7 +157,7 @@ export const IncidentLinkSchema = z.object({
 export type IncidentLink = z.infer<typeof IncidentLinkSchema>;
 
 export const AddIncidentLinkInputSchema = z.object({
-  incidentId: z.string(),
+  incidentId: ResourceIdSchema,
   label: z.string().max(120).optional(),
   url: linkUrlSchema,
   // Optional at the boundary; the service defaults an omitted value to "public".
@@ -170,8 +171,8 @@ export type AddIncidentLinkInput = z.infer<typeof AddIncidentLinkInputSchema>;
  * field leaves it unchanged.
  */
 export const UpdateIncidentLinkInputSchema = z.object({
-  id: z.string(),
-  incidentId: z.string(),
+  id: ResourceIdSchema,
+  incidentId: ResourceIdSchema,
   label: z.string().max(120).optional(),
   url: linkUrlSchema.optional(),
   visibility: IncidentVisibilityEnum.optional(),
@@ -201,7 +202,7 @@ export const CreateIncidentInputSchema = z.object({
    */
   healthOverride: IncidentHealthOverrideEnum.nullable().optional(),
   systemIds: z
-      .array(z.string())
+      .array(ResourceIdSchema)
       .min(1, "At least one system is required")
       .max(200),
   initialMessage: z
@@ -217,12 +218,12 @@ export const CreateIncidentInputSchema = z.object({
    * incident row — the router handler ignores this field before delegating to
    * the service.
    */
-  teamId: z.string().optional(),
+  teamId: ResourceIdSchema.optional(),
 });
 export type CreateIncidentInput = z.infer<typeof CreateIncidentInputSchema>;
 
 export const UpdateIncidentInputSchema = z.object({
-  id: z.string(),
+  id: ResourceIdSchema,
   title: z.string().min(1).max(200).optional(),
   description: z.string().max(10_000).nullable().optional(),
   severity: IncidentSeverityEnum.optional(),
@@ -233,12 +234,12 @@ export const UpdateIncidentInputSchema = z.object({
    * clearing semantics as `description`).
    */
   healthOverride: IncidentHealthOverrideEnum.nullable().optional(),
-  systemIds: z.array(z.string()).min(1).max(200).optional(),
+  systemIds: z.array(ResourceIdSchema).min(1).max(200).optional(),
 });
 export type UpdateIncidentInput = z.infer<typeof UpdateIncidentInputSchema>;
 
 export const AddIncidentUpdateInputSchema = z.object({
-  incidentId: z.string(),
+  incidentId: ResourceIdSchema,
   message: z.string().min(1, "Message is required").max(10_000),
   statusChange: IncidentStatusEnum.optional(),
   // Optional at the boundary; the service defaults an omitted value to "public".
@@ -257,8 +258,8 @@ export type AddIncidentUpdateInput = z.infer<
  * "edited" and offer a history disclosure.
  */
 export const EditIncidentUpdateInputSchema = z.object({
-  id: z.string(),
-  incidentId: z.string(),
+  id: ResourceIdSchema,
+  incidentId: ResourceIdSchema,
   message: z.string().min(1, "Message is required").max(10_000).optional(),
   statusChange: IncidentStatusEnum.optional(),
   visibility: IncidentVisibilityEnum.optional(),
@@ -275,8 +276,8 @@ export type EditIncidentUpdateInput = z.infer<
 
 /** Delete a published update. Scoped by `incidentId` in the handler. */
 export const DeleteIncidentUpdateInputSchema = z.object({
-  id: z.string(),
-  incidentId: z.string(),
+  id: ResourceIdSchema,
+  incidentId: ResourceIdSchema,
 });
 export type DeleteIncidentUpdateInput = z.infer<
   typeof DeleteIncidentUpdateInputSchema
@@ -312,13 +313,13 @@ export type BulkIncidentActionResult = z.infer<
 
 /** Input for a bulk incident action: a non-empty set of incident ids. */
 export const BulkIncidentIdsInputSchema = z.object({
-  ids: z.array(z.string()).min(1, "At least one incident is required").max(200),
+  ids: z.array(ResourceIdSchema).min(1, "At least one incident is required").max(200),
 });
 export type BulkIncidentIdsInput = z.infer<typeof BulkIncidentIdsInputSchema>;
 
 /** Input for bulk resolve: incident ids plus an optional shared message. */
 export const BulkResolveIncidentsInputSchema = z.object({
-  ids: z.array(z.string()).min(1, "At least one incident is required").max(200),
+  ids: z.array(ResourceIdSchema).min(1, "At least one incident is required").max(200),
   message: z.string().max(10_000).optional(),
 });
 export type BulkResolveIncidentsInput = z.infer<

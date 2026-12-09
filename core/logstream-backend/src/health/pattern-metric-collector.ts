@@ -1,3 +1,4 @@
+import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
 /**
  * `pattern-metric` collector: assert on the numeric `<*>` wildcard values of a
  * single Drain pattern - e.g. a template `response time <*>ms` whose variable at
@@ -42,6 +43,9 @@ import {
 import type { LogStreamHealthClient } from "./strategy";
 import { buildPatternMetric, type PatternMetricResult } from "./window";
 
+/** Longest evaluation window a health collector accepts (one day). */
+const MAX_WINDOW_SECONDS = 86_400;
+
 export const PATTERN_METRIC_COLLECTOR_ID = "pattern-metric";
 
 // ============================================================================
@@ -53,6 +57,7 @@ const patternMetricConfigSchema = z.object({
     "x-options-resolver": LOGSTREAM_PATTERN_OPTIONS_RESOLVER,
   })
     .min(1)
+    .max(MAX_RESOURCE_ID_CHARS)
     .describe(
       "The log pattern (Drain template) whose numeric variable to evaluate. " +
         "Select the log stream under General first - this list offers the " +
@@ -67,6 +72,7 @@ const patternMetricConfigSchema = z.object({
   })
     .int()
     .min(0)
+    .max(1000)
     .describe(
       "Which standalone `<*>` wildcard of the pattern to aggregate (0-based, " +
         "left to right, counting only whole-word `<*>` tokens). A wildcard " +
@@ -79,6 +85,7 @@ const patternMetricConfigSchema = z.object({
   windowSeconds: configNumber({})
     .int()
     .min(MIN_WINDOW_SECONDS)
+    .max(MAX_WINDOW_SECONDS)
     .optional()
     .describe(
       "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",

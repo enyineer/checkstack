@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 import { linkUrlSchema } from "@checkstack/catalog-common";
 
 /**
@@ -85,8 +86,8 @@ export type MaintenanceUpdateEditSnapshot = z.infer<
  * Maintenance update schema - status updates posted to a maintenance
  */
 export const MaintenanceUpdateSchema = z.object({
-  id: z.string(),
-  maintenanceId: z.string(),
+  id: ResourceIdSchema,
+  maintenanceId: ResourceIdSchema,
   message: z.string(),
   statusChange: MaintenanceStatusEnum.optional(),
   /** Audience for this update; see {@link MaintenanceVisibilityEnum}. */
@@ -120,7 +121,7 @@ export const MaintenanceLinkSchema = z.object({
 export type MaintenanceLink = z.infer<typeof MaintenanceLinkSchema>;
 
 export const AddMaintenanceLinkInputSchema = z.object({
-  maintenanceId: z.string(),
+  maintenanceId: ResourceIdSchema,
   label: z.string().max(120).optional(),
   url: linkUrlSchema,
   // Optional at the boundary; the service defaults an omitted value to "public".
@@ -136,8 +137,8 @@ export type AddMaintenanceLinkInput = z.infer<
  * field leaves it unchanged.
  */
 export const UpdateMaintenanceLinkInputSchema = z.object({
-  id: z.string(),
-  maintenanceId: z.string(),
+  id: ResourceIdSchema,
+  maintenanceId: ResourceIdSchema,
   label: z.string().max(120).optional(),
   url: linkUrlSchema.optional(),
   visibility: MaintenanceVisibilityEnum.optional(),
@@ -164,12 +165,12 @@ export const CreateMaintenanceInputSchema = z
     startAt: z.date(),
     endAt: z.date(),
     systemIds: z
-      .array(z.string())
+      .array(ResourceIdSchema)
       .min(1, "At least one system is required")
       .max(200),
     /** Optional owning-team id. Consumed by autoAuthMiddleware (create-mode team
      * ownership); ignored by the backend handler and never written to the DB row. */
-    teamId: z.string().optional(),
+    teamId: ResourceIdSchema.optional(),
   })
   .refine((data) => data.endAt > data.startAt, {
     message: "End date must be after start date",
@@ -180,20 +181,20 @@ export type CreateMaintenanceInput = z.infer<
 >;
 
 export const UpdateMaintenanceInputSchema = z.object({
-  id: z.string(),
+  id: ResourceIdSchema,
   title: z.string().min(1).max(200).optional(),
   description: z.string().max(10_000).nullable().optional(),
   suppressNotifications: z.boolean().optional(),
   startAt: z.date().optional(),
   endAt: z.date().optional(),
-  systemIds: z.array(z.string()).min(1).max(200).optional(),
+  systemIds: z.array(ResourceIdSchema).min(1).max(200).optional(),
 });
 export type UpdateMaintenanceInput = z.infer<
   typeof UpdateMaintenanceInputSchema
 >;
 
 export const AddMaintenanceUpdateInputSchema = z.object({
-  maintenanceId: z.string(),
+  maintenanceId: ResourceIdSchema,
   message: z.string().min(1, "Message is required").max(10_000),
   statusChange: MaintenanceStatusEnum.optional(),
   // Optional at the boundary; the service defaults an omitted value to "public".
@@ -212,8 +213,8 @@ export type AddMaintenanceUpdateInput = z.infer<
  * "edited" and offer a history disclosure.
  */
 export const EditMaintenanceUpdateInputSchema = z.object({
-  id: z.string(),
-  maintenanceId: z.string(),
+  id: ResourceIdSchema,
+  maintenanceId: ResourceIdSchema,
   message: z.string().min(1, "Message is required").max(10_000).optional(),
   statusChange: MaintenanceStatusEnum.optional(),
   visibility: MaintenanceVisibilityEnum.optional(),
@@ -230,8 +231,8 @@ export type EditMaintenanceUpdateInput = z.infer<
 
 /** Delete a published update. Scoped by `maintenanceId` in the handler. */
 export const DeleteMaintenanceUpdateInputSchema = z.object({
-  id: z.string(),
-  maintenanceId: z.string(),
+  id: ResourceIdSchema,
+  maintenanceId: ResourceIdSchema,
 });
 export type DeleteMaintenanceUpdateInput = z.infer<
   typeof DeleteMaintenanceUpdateInputSchema
@@ -270,7 +271,7 @@ export type BulkMaintenanceActionResult = z.infer<
 
 /** Input for a bulk maintenance action: a non-empty set of maintenance ids. */
 export const BulkMaintenanceIdsInputSchema = z.object({
-  ids: z.array(z.string()).min(1, "At least one maintenance is required").max(200),
+  ids: z.array(ResourceIdSchema).min(1, "At least one maintenance is required").max(200),
 });
 export type BulkMaintenanceIdsInput = z.infer<
   typeof BulkMaintenanceIdsInputSchema
@@ -278,7 +279,7 @@ export type BulkMaintenanceIdsInput = z.infer<
 
 /** Input for bulk close: maintenance ids plus an optional shared message. */
 export const BulkCloseMaintenancesInputSchema = z.object({
-  ids: z.array(z.string()).min(1, "At least one maintenance is required").max(200),
+  ids: z.array(ResourceIdSchema).min(1, "At least one maintenance is required").max(200),
   message: z.string().max(10_000).optional(),
 });
 export type BulkCloseMaintenancesInput = z.infer<

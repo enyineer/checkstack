@@ -1,3 +1,4 @@
+import { collectAllPages } from "@checkstack/common";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import {
   IncidentApi,
@@ -183,8 +184,9 @@ const incidents: WidgetTypeDefinition = {
     const bound = await effectiveScope(c, ctx);
     if (bound.size === 0) return IncidentsDtoSchema.parse({ incidents: [] });
     const inc = ctx.rpcClient.forPlugin(IncidentApi);
-    const { incidents: all } = await inc.listIncidents({
-      includeResolved: c.includePast,
+    const { items: all } = await collectAllPages({
+      fetchPage: ({ limit, offset }) =>
+        inc.listIncidents({ includeResolved: c.includePast, limit, offset }),
     });
     const inScope = all.filter((i) => i.systemIds.some((s) => bound.has(s)));
     // Active first, then recently-resolved within the configured max age.
@@ -247,7 +249,10 @@ const incidents: WidgetTypeDefinition = {
     const inc = ctx.rpcClient.forPlugin(IncidentApi);
     // includeResolved so a resolved incident's page still loads; the status-page
     // gate has already confirmed this id is surfaced by the page.
-    const { incidents: all } = await inc.listIncidents({ includeResolved: true });
+    const { items: all } = await collectAllPages({
+      fetchPage: ({ limit, offset }) =>
+        inc.listIncidents({ includeResolved: true, limit, offset }),
+    });
     const found = all.find(
       (i) => i.id === id && i.systemIds.some((s) => bound.has(s)),
     );

@@ -75,3 +75,49 @@ describe("MaintenanceService.listMaintenances query and limit", () => {
     expect(capture.limit).toBeUndefined();
   });
 });
+
+describe("MaintenanceService.listMaintenanceIds (id-only list for pagination)", () => {
+  it("selects ids ordered newest first with the same filters as the list", async () => {
+    const { db, capture } = createCapturingDb();
+    await new MaintenanceService(db as never).listMaintenanceIds({
+      includeCompleted: true,
+      query: "db",
+    });
+    expect(capture.orderBy).toBe(true);
+    // The whole match set is wanted: no SQL limit or offset.
+    expect(capture.limit).toBeUndefined();
+    expect(capture.offset).toBeUndefined();
+    expect(render(capture.where)?.params).toContain("%db%");
+  });
+
+  it("hides finished rows by default and narrows by system with a subquery", async () => {
+    const { db, capture } = createCapturingDb();
+    await new MaintenanceService(db as never).listMaintenanceIds({ systemId: "sys-1" });
+    const rendered = render(capture.where);
+    // The system narrowing is an `id in (subquery)` predicate (the mock db
+    // stands in for the subquery), and finished rows are hidden by default.
+    expect(rendered?.sql).toContain(" in ");
+    expect(rendered?.sql).toContain("<>");
+    expect(rendered?.params).toContain("completed");
+  });
+});
+
+describe("MaintenanceService.listMaintenances with an ids filter", () => {
+  it("loads only the given ids", async () => {
+    const { db, capture } = createCapturingDb();
+    await new MaintenanceService(db as never).listMaintenances({
+      includeCompleted: true,
+      ids: ["a", "b"],
+    });
+    const rendered = render(capture.where);
+    expect(rendered?.sql).toContain("in ($1, $2)");
+    expect(rendered?.params).toEqual(["a", "b"]);
+  });
+
+  it("returns nothing for an empty id list without querying", async () => {
+    const { db, capture } = createCapturingDb();
+    const out = await new MaintenanceService(db as never).listMaintenances({ ids: [] });
+    expect(out).toEqual([]);
+    expect(capture.where).toBeUndefined();
+  });
+});

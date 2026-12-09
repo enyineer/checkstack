@@ -74,6 +74,42 @@ function escapeLikePattern({ value }: { value: string }): string {
   return value.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
 }
 
+/** Filters shared by the incident list and its id-only twin. */
+export interface IncidentListFilters {
+  status?: IncidentStatus;
+  systemId?: string;
+  includeResolved?: boolean;
+  /** Case-insensitive substring match on the title (SQL ILIKE). */
+  query?: string;
+}
+
+/** Status and title predicates for the incident list filters. */
+function buildIncidentListFilter({
+  filters,
+}: {
+  filters?: IncidentListFilters;
+}) {
+  const statusFilter = filters?.status
+    ? eq(incidents.status, filters.status)
+    : filters?.includeResolved
+      ? undefined
+      : ne(incidents.status, "resolved");
+  const queryTerm = filters?.query?.trim();
+  // A reference ("INC-208") or bare number ("208") also matches the
+  // incident number, so people can find an incident by what they say.
+  const searchNumber = queryTerm
+    ? incidentNumberFromSearch(queryTerm)
+    : undefined;
+  const titleMatch = queryTerm
+    ? ilike(incidents.title, `%${escapeLikePattern({ value: queryTerm })}%`)
+    : undefined;
+  const titleFilter =
+    searchNumber === undefined
+      ? titleMatch
+      : or(titleMatch, eq(incidents.number, searchNumber));
+  return { statusFilter, titleFilter };
+}
+
 export class IncidentService {
   constructor(
     private db: Db,
@@ -83,35 +119,17 @@ export class IncidentService {
   /**
    * List incidents with optional filters
    */
-  async listIncidents(filters?: {
-    status?: IncidentStatus;
-    systemId?: string;
-    includeResolved?: boolean;
-    /** Case-insensitive substring match on the title (SQL ILIKE). */
-    query?: string;
-    /** Max rows, newest first. Unset is unbounded (internal callers only; the RPC always sets it). */
+  async listIncidents(filters?: IncidentListFilters & {
+    /** Only these incident ids (used to load the rows of one page). */
+    ids?: string[];
+    /** Max rows, newest first. Unset is unbounded (internal callers only; the RPC always pages). */
     limit?: number;
     /** Rows to skip (only with `limit`; ordering is `createdAt desc, id desc`). */
     offset?: number;
   }): Promise<IncidentWithSystems[]> {
-    const statusFilter = filters?.status
-      ? eq(incidents.status, filters.status)
-      : filters?.includeResolved
-        ? undefined
-        : ne(incidents.status, "resolved");
-    const queryTerm = filters?.query?.trim();
-    // A reference ("INC-208") or bare number ("208") also matches the
-    // incident number, so people can find an incident by what they say.
-    const searchNumber = queryTerm
-      ? incidentNumberFromSearch(queryTerm)
-      : undefined;
-    const titleMatch = queryTerm
-      ? ilike(incidents.title, `%${escapeLikePattern({ value: queryTerm })}%`)
-      : undefined;
-    const titleFilter =
-      searchNumber === undefined
-        ? titleMatch
-        : or(titleMatch, eq(incidents.number, searchNumber));
+    const { statusFilter, titleFilter } = buildIncidentListFilter({ filters });
+    const idsFilter = filters?.ids ? inArray(incidents.id, filters.ids) : undefined;
+    if (filters?.ids && filters.ids.length === 0) return [];
     const limit = filters?.limit;
     const offset = filters?.offset;
 
@@ -131,7 +149,12 @@ export class IncidentService {
         const ids = systemIncidentIds.map((r) => r.incidentId);
         if (ids.length === 0) return [];
 
-        const where = and(inArray(incidents.id, ids), statusFilter, titleFilter);
+        const where = and(
+          inArray(incidents.id, ids),
+          idsFilter,
+          statusFilter,
+          titleFilter,
+        );
         incidentRows =
           limit === undefined
             ? await tx.select().from(incidents).where(where)
@@ -143,7 +166,7 @@ export class IncidentService {
                 .limit(limit)
                 .offset(offset ?? 0);
       } else {
-        const where = and(statusFilter, titleFilter);
+        const where = and(idsFilter, statusFilter, titleFilter);
         incidentRows =
           limit === undefined
             ? await tx.select().from(incidents).where(where)
@@ -170,6 +193,37 @@ export class IncidentService {
         systemIds: systemsByIncident.get(i.id) ?? [],
       }));
     });
+  }
+
+  /**
+   * Ids of EVERY incident matching the filters, newest first. An id-only query
+   * (no joins, no row bodies) so the paginated list can resolve the readable
+   * set and an exact `total` cheaply, then load just one page of rows.
+   */
+  async listIncidentIds(filters?: IncidentListFilters): Promise<string[]> {
+    const { statusFilter, titleFilter } = buildIncidentListFilter({ filters });
+    const rows = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .select({ id: incidents.id })
+        .from(incidents)
+        .where(
+          and(
+            filters?.systemId
+              ? inArray(
+                  incidents.id,
+                  tx
+                    .select({ id: incidentSystems.incidentId })
+                    .from(incidentSystems)
+                    .where(eq(incidentSystems.systemId, filters.systemId)),
+                )
+              : undefined,
+            statusFilter,
+            titleFilter,
+          ),
+        )
+        .orderBy(desc(incidents.createdAt), desc(incidents.id)),
+    );
+    return rows.map((r) => r.id);
   }
 
   /**

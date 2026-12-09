@@ -21,6 +21,8 @@ import {
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_HOSTNAME_CHARS,
+  MAX_CREDENTIAL_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -47,9 +49,11 @@ export const redisConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection field: supports `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable).
-  host: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "Redis server hostname. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "Redis server hostname. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
@@ -57,13 +61,15 @@ export const redisConfigSchema = baseStrategyConfigSchema.extend({
     .default(6379)
     .describe("Redis port"),
   password: configSecret({ id: "password" })
+    .max(MAX_CREDENTIAL_CHARS)
     .optional()
     .describe("Redis password"),
   database: configNumber({})
     .int()
     .min(0)
+    .max(255)
     .default(0)
-    .describe("Redis database number"),
+    .describe("Redis database number (0 to 255)"),
   tls: configBoolean({}).default(false).describe("Use TLS connection"),
 });
 

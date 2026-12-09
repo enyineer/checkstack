@@ -1,3 +1,4 @@
+import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
 /**
  * The `tracestream` health-check strategy. Unlike a network strategy it probes
  * NOTHING: a trace stream's health is derived by the collectors from
@@ -59,6 +60,7 @@ export const traceStreamStrategyConfigSchema = baseStrategyConfigSchema.extend({
     "x-options-resolver": STREAM_OPTIONS_RESOLVER,
   })
     .min(1)
+    .max(MAX_RESOURCE_ID_CHARS)
     .describe("The trace stream to evaluate"),
 });
 

@@ -34,6 +34,9 @@ import { pluginMetadata } from "@checkstack/logstream-common";
 import type { LogStreamHealthClient } from "./strategy";
 import { buildWindowMetrics, type WindowMetricsResult } from "./window";
 
+/** Longest evaluation window a health collector accepts (one day). */
+const MAX_WINDOW_SECONDS = 86_400;
+
 export const WINDOW_METRICS_COLLECTOR_ID = "window-metrics";
 
 // ============================================================================
@@ -44,6 +47,7 @@ const windowMetricsConfigSchema = z.object({
   windowSeconds: configNumber({})
     .int()
     .min(MIN_WINDOW_SECONDS)
+    .max(MAX_WINDOW_SECONDS)
     .optional()
     .describe(
       "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",

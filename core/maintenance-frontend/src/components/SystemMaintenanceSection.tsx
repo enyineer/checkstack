@@ -1,9 +1,9 @@
+import { useAllMaintenances } from "../use-all-maintenances";
 import React from "react";
 import { Link, useNavigate } from "react-router";
 import {
   accessApiRef,
   useApi,
-  usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
@@ -45,7 +45,6 @@ type Props = SlotContext<typeof SystemTabSectionsSlot>;
 export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
   const systemId = system.id;
   const navigate = useNavigate();
-  const maintenanceClient = usePluginClient(MaintenanceApi);
   const accessApi = useApi(accessApiRef);
   // Contract-derived: global maintenance managers AND team managers of this
   // system (the create procedure's `create.parent` gate).
@@ -54,15 +53,14 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
   );
 
   // Same key as the section's state probe.
-  const { data: maintenancesData, isLoading: loading } =
-    maintenanceClient.listMaintenances.useQuery(
-      systemMaintenancesQueryInput({ systemId }),
-    );
+  const { data: maintenancesData, isLoading: loading } = useAllMaintenances({
+    filters: systemMaintenancesQueryInput({ systemId }),
+  });
 
   // Sort: active maintenances (scheduled / in_progress) first, then by
   // creation date desc. Feeds the DataTable in this order; leaving
   // `defaultSort` unset preserves it until the user clicks a sortable header.
-  const maintenances = (maintenancesData?.maintenances ?? []).toSorted(
+  const maintenances = (maintenancesData?.items ?? []).toSorted(
     (a, b) => {
       const aActive =
         a.status === "scheduled" || a.status === "in_progress" ? 0 : 1;

@@ -1,3 +1,4 @@
+import { useAllMaintenances } from "../use-all-maintenances";
 import { useEffect } from "react";
 import {
   filterMentionCandidates,
@@ -25,12 +26,10 @@ export const MaintenanceMentionRegistrar = () => {
   // incidents are (see `IncidentMentionRegistrar`): a finished window is a
   // perfectly normal thing to reference afterwards.
   // `filterMentionCandidates` sorts them behind everything still live.
-  const { data } = maintenanceClient.listMaintenances.useQuery({
-    includeCompleted: true,
-  });
+  const { data } = useAllMaintenances({ filters: { includeCompleted: true } });
 
   useEffect(() => {
-    const candidates = (data?.maintenances ?? []).map((maintenance) => ({
+    const candidates = (data?.items ?? []).map((maintenance) => ({
       id: maintenance.id,
       label: maintenance.title,
       description: `Maintenance - ${maintenance.status}`,

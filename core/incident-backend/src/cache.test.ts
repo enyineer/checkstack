@@ -49,7 +49,7 @@ const sampleWithSystems: IncidentWithSystems = {
 // Loaders return non-undefined values so the read-through cache actually
 // stores them (the scope treats `undefined` as a miss).
 const incidentLoaderReturning: IncidentLoader = async () => sampleIncident;
-const listLoaderReturning: ListLoader = async () => [sampleWithSystems];
+const listLoaderReturning: ListLoader = async () => [sampleWithSystems.id];
 const systemLoaderReturning: SystemLoader = async () => [sampleWithSystems];
 
 function createMemoryProvider(): {
@@ -128,8 +128,8 @@ describe("incident cache — read-through wrapping", () => {
     const resA = await cache.wrapList({ status: "open" }, loaderA);
     const resB = await cache.wrapList({ status: "resolved" }, loaderB);
 
-    expect(resA).toEqual([sampleWithSystems]);
-    expect(resB).toEqual([sampleWithSystems]);
+    expect(resA).toEqual([sampleWithSystems.id]);
+    expect(resB).toEqual([sampleWithSystems.id]);
     expect(loaderA).toHaveBeenCalledTimes(1);
     expect(loaderB).toHaveBeenCalledTimes(1);
   });
@@ -142,7 +142,7 @@ describe("incident cache — read-through wrapping", () => {
     // Same logical filter, keys in a different order -> same cache key.
     const second = await cache.wrapList({ b: 2, a: 1 }, loader);
 
-    expect(second).toEqual([sampleWithSystems]);
+    expect(second).toEqual([sampleWithSystems.id]);
     expect(loader).toHaveBeenCalledTimes(1);
   });
 

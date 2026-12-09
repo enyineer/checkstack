@@ -11,6 +11,7 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
+  MAX_HOSTNAME_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -30,6 +31,7 @@ const lookupConfigSchema = z.object({
   // render must not silently resolve nothing and look healthy).
   hostname: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_HOSTNAME_CHARS)
     .describe(
       "Hostname to resolve. Supports templating, e.g. {{ environment.hostname }}",
     ),
@@ -39,6 +41,7 @@ const lookupConfigSchema = z.object({
     .describe("DNS record type"),
   // Templatable: an empty render falls back to the system default resolver.
   nameserver: configString({ "x-templatable": true })
+    .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
       "Custom nameserver (optional). Supports templating, e.g. {{ environment.nameserver }}",

@@ -1,3 +1,4 @@
+import { collectAllPages } from "@checkstack/common";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import {
   MaintenanceApi,
@@ -178,8 +179,13 @@ const maintenance: WidgetTypeDefinition = {
     const bound = await effectiveScope(c, ctx);
     if (bound.size === 0) return MaintenanceDtoSchema.parse({ maintenances: [] });
     const mc = ctx.rpcClient.forPlugin(MaintenanceApi);
-    const { maintenances: all } = await mc.listMaintenances({
-      includeCompleted: c.includePast,
+    const { items: all } = await collectAllPages({
+      fetchPage: ({ limit, offset }) =>
+        mc.listMaintenances({
+          includeCompleted: c.includePast,
+          limit,
+          offset,
+        }),
     });
     const inScope = all.filter((m) => m.systemIds.some((s) => bound.has(s)));
     // Active (scheduled/in-progress) shown SOONEST-first (by start); recently
@@ -239,8 +245,9 @@ const maintenance: WidgetTypeDefinition = {
     const mc = ctx.rpcClient.forPlugin(MaintenanceApi);
     // includeCompleted so a completed maintenance's page still loads; the
     // status-page gate has already confirmed the id is surfaced by the page.
-    const { maintenances: all } = await mc.listMaintenances({
-      includeCompleted: true,
+    const { items: all } = await collectAllPages({
+      fetchPage: ({ limit, offset }) =>
+        mc.listMaintenances({ includeCompleted: true, limit, offset }),
     });
     const found = all.find(
       (m) => m.id === id && m.systemIds.some((s) => bound.has(s)),

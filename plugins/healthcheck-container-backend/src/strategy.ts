@@ -16,6 +16,8 @@ import {
   type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_URL_CHARS,
+  MAX_IDENTIFIER_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -47,6 +49,7 @@ export const containerConfigSchema = baseStrategyConfigSchema.extend({
   // render must not silently probe an empty endpoint).
   endpoint: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_URL_CHARS)
     .default("http://socket-proxy:2375")
     .describe(
       "URL of your read-only socket-proxy (e.g. http://socket-proxy:2375) or a runtime socket path (e.g. unix:///run/user/1000/podman/podman.sock). Never point this at the raw Docker socket - see the setup guide. Supports templating, e.g. {{ environment.endpoint }}",
@@ -55,6 +58,7 @@ export const containerConfigSchema = baseStrategyConfigSchema.extend({
   // environments. Presence is enforced POST-RENDER in `createClient`.
   container: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_IDENTIFIER_CHARS)
     .describe(
       "Container name or ID to monitor. Supports templating, e.g. {{ environment.container }}",
     ),

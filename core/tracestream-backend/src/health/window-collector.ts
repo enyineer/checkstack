@@ -35,6 +35,9 @@ import { pluginMetadata } from "@checkstack/tracestream-common";
 import type { TraceStreamHealthClient } from "./strategy";
 import { buildTraceWindowMetrics, type TraceWindowResult } from "./window";
 
+/** Longest evaluation window a health collector accepts (one day). */
+const MAX_WINDOW_SECONDS = 86_400;
+
 export const TRACE_WINDOW_COLLECTOR_ID = "trace-window";
 
 // ============================================================================
@@ -45,6 +48,7 @@ const traceWindowConfigSchema = z.object({
   windowSeconds: configNumber({})
     .int()
     .min(MIN_WINDOW_SECONDS)
+    .max(MAX_WINDOW_SECONDS)
     .optional()
     .describe(
       "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",

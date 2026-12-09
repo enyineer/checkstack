@@ -9,6 +9,7 @@ import {
   VersionedAggregated,
   aggregatedAverage,
   type InferAggregatedResult,
+  MAX_PATH_CHARS,
 } from "@checkstack/backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import { pluginMetadata } from "../plugin-metadata";
@@ -24,6 +25,7 @@ const buildHistoryConfigSchema = z.object({
   // render must not silently probe an empty job path and look healthy).
   jobName: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_PATH_CHARS)
     .describe(
       "Full job path (e.g., 'folder/job-name' or 'my-job'). Supports templating, e.g. {{ environment.jobName }}",
     ),

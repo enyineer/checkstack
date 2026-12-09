@@ -96,7 +96,12 @@ function makeCtx(args: {
       })),
     listGroups: async () => [],
     listSystems: async () => ({ systems }),
-    listMaintenances: async () => ({ maintenances }),
+    listMaintenances: async ({ limit = 20, offset = 0 }: { limit?: number; offset?: number } = {}) => ({
+      items: maintenances.slice(offset, offset + limit),
+      total: maintenances.length,
+      limit,
+      offset,
+    }),
     getBulkMaintenanceUpdates: async ({
       maintenanceIds,
     }: {

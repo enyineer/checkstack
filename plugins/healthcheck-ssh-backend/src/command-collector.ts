@@ -11,6 +11,7 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
+  MAX_COMMAND_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -31,6 +32,7 @@ const commandConfigSchema = z.object({
   // `execute` because an empty render must not run as a successful command.
   command: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_COMMAND_CHARS)
     .describe(
       "Shell command to execute. Supports templating, e.g. {{ environment.command }}",
     ),

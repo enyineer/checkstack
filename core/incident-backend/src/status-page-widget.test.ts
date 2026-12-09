@@ -110,7 +110,12 @@ function makeCtx(args: {
       })),
     listGroups: async () => [],
     listSystems: async () => ({ systems }),
-    listIncidents: async () => ({ incidents }),
+    listIncidents: async ({ limit = 20, offset = 0 }: { limit?: number; offset?: number } = {}) => ({
+      items: incidents.slice(offset, offset + limit),
+      total: incidents.length,
+      limit,
+      offset,
+    }),
     getBulkIncidentUpdates: async ({
       incidentIds,
     }: {
@@ -280,6 +285,25 @@ describe("incidents widget — resolveDetail (full detail page)", () => {
       { message: "u6 public", statusChange: "monitoring", createdAt: "2026-07-01T05:00:00Z", visibility: "public" },
     ],
   };
+
+  test("finds an incident that sits beyond the first list page (no silent truncation)", async () => {
+    const filler: IncidentFixture[] = Array.from({ length: 130 }, (_, i) => ({
+      ...incident,
+      id: `filler-${i}`,
+      title: `Filler ${i}`,
+    }));
+    const widget = capture();
+    const detail = (await widget.resolveDetail!({
+      id: "inc-1",
+      config: { systemIds: ["s1"], maxUpdates: 1 },
+      ctx: makeCtx({
+        incidents: [...filler, incident],
+        updatesById,
+        systems,
+      }),
+    })) as { description?: string } | null;
+    expect(detail).not.toBeNull();
+  });
 
   test("returns ALL public updates (ignoring the block's maxUpdates cap) + description", async () => {
     const widget = capture();

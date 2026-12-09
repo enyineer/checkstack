@@ -1,3 +1,4 @@
+import { useAllMaintenances } from "../use-all-maintenances";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
@@ -130,11 +131,14 @@ const MaintenancesPageContent: React.FC = () => {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkCompleteOpen, setBulkCompleteOpen] = useState(false);
 
-  const maintenancesQuery = maintenanceClient.listMaintenances.useQuery(
-    statusFilter === undefined
-      ? { includeCompleted: showCompleted }
-      : { status: statusFilter, includeCompleted: showCompleted },
-  );
+  // The list is paginated server-side; the index searches, sorts and selects
+  // over the whole set, so it reads every page (no rows are left out).
+  const maintenancesQuery = useAllMaintenances({
+    filters:
+      statusFilter === undefined
+        ? { includeCompleted: showCompleted }
+        : { status: statusFilter, includeCompleted: showCompleted },
+  });
   const { data: maintenancesData, isLoading: maintenancesLoading } =
     maintenancesQuery;
 
@@ -144,7 +148,7 @@ const MaintenancesPageContent: React.FC = () => {
   const maintenances = useMemo(
     () =>
       filterBySystem({
-        items: maintenancesData?.maintenances ?? [],
+        items: maintenancesData?.items ?? [],
         systemId: systemFilter,
       }),
     [maintenancesData, systemFilter],

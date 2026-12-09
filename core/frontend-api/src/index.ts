@@ -17,6 +17,7 @@ export * from "./mentions";
 export * from "./mention-resolution.logic";
 export * from "./mention-search.logic";
 export * from "./use-mentions";
+export * from "./use-all-pages-query";
 export * from "./route-match";
 export * from "./ia-tree";
 export * from "./legacy-redirects";

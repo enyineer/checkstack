@@ -13,6 +13,9 @@ export {
   incidentContract,
   IncidentApi,
   SystemHealthOverrideSchema,
+  ListIncidentsInputSchema,
+  type ListIncidentsInput,
+  type ListIncidentsFilters,
   type SystemHealthOverride,
   type IncidentContract,
 } from "./rpc-contract";

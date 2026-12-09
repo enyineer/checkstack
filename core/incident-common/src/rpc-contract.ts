@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { createClientDefinition, proc } from "@checkstack/common";
+import {
+  createClientDefinition,
+  PaginatedResult,
+  PaginationInput,
+  proc,
+  ResourceIdSchema,
+} from "@checkstack/common";
 import { incidentAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -33,6 +39,38 @@ export const SystemHealthOverrideSchema = z.object({
 });
 export type SystemHealthOverride = z.infer<typeof SystemHealthOverrideSchema>;
 
+/**
+ * Input of `listIncidents`: the platform `{ limit, offset }` pagination
+ * (limit 1-100, default 20) plus the incident filters. Results are newest
+ * first; `total` in the output counts every incident the caller may read that
+ * matches the filters.
+ */
+export const ListIncidentsInputSchema = PaginationInput.extend({
+  status: IncidentStatusEnum.optional().describe("Only incidents in this status."),
+  systemId: ResourceIdSchema.optional().describe(
+    "Only incidents affecting this system.",
+  ),
+  includeResolved: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("Include resolved incidents (hidden by default)."),
+  /** Case-insensitive substring match on the incident title. */
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Case-insensitive title search; also matches an INC-<n> reference."),
+});
+export type ListIncidentsInput = z.infer<typeof ListIncidentsInputSchema>;
+/** The filters of the list (everything except the page window). */
+export type ListIncidentsFilters = Omit<
+  z.input<typeof ListIncidentsInputSchema>,
+  "limit" | "offset"
+>;
+
 export const incidentContract = {
   /** List all incidents with optional filters */
   listIncidents: proc({
@@ -40,7 +78,7 @@ export const incidentContract = {
       effect: "read",
       name: "incident.list",
       description:
-        "List incidents, optionally filtered by status, system or a title search (query), newest first (at most 500 unless limit is set). Use this to see what is currently open or to find an incident id.",
+        "List incidents, optionally filtered by status, system or a title search (query), newest first, one page at a time (limit up to 100, default 20; offset to page on; total is the full match count). Use this to see what is currently open or to find an incident id.",
       core: true,
     },
     operationType: "query",
@@ -50,29 +88,10 @@ export const incidentContract = {
     // `resourceType="incident.incident"`, `resourceId={incident.id}`). Each
     // returned item is an `IncidentWithSystems` whose `.id` is the incident id,
     // so the list post-filter matches grants correctly.
-    instanceAccess: { listKey: "incidents" },
+    instanceAccess: { listKey: "items" },
   })
-    .input(
-      z
-        .object({
-          status: IncidentStatusEnum.optional(),
-          systemId: z.string().optional().describe("Only incidents affecting this system."),
-          includeResolved: z.boolean().optional().default(false),
-          /** Case-insensitive substring match on the incident title. */
-          query: z.string().trim().min(1).max(200).optional(),
-          limit: z
-            .number()
-            .int()
-            .min(1)
-            .max(500)
-            .default(500)
-            .describe(
-              "Return at most this many incidents, newest first (1-500, default 500).",
-            ),
-        })
-        .optional(),
-    )
-    .output(z.object({ incidents: z.array(IncidentWithSystemsSchema) })),
+    .input(ListIncidentsInputSchema.optional())
+    .output(PaginatedResult(IncidentWithSystemsSchema)),
 
   /**
    * Of the given incident ids, which may the caller READ?
@@ -107,7 +126,7 @@ export const incidentContract = {
     access: [incidentAccess.incident.read],
     instanceAccess: { listKey: "incidents" },
   })
-    .input(z.object({ ids: z.array(z.string()).max(200) }))
+    .input(z.object({ ids: z.array(ResourceIdSchema).max(200) }))
     .output(z.object({ incidents: z.array(z.object({ id: z.string() })) })),
 
   /** Get a single incident with all details */
@@ -140,8 +159,7 @@ export const incidentContract = {
   })
     .input(
       z.object({
-        id: z
-          .string()
+        id: ResourceIdSchema
           .describe("The incident id, or its reference such as INC-208."),
       }),
     )
@@ -164,7 +182,7 @@ export const incidentContract = {
       parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" },
     },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.array(IncidentWithSystemsSchema)),
 
   /** Get active incidents for multiple systems in a single request.
@@ -188,7 +206,7 @@ export const incidentContract = {
     },
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()).max(1000) }))
+    .input(z.object({ systemIds: z.array(ResourceIdSchema).max(1000) }))
     .output(
       z.object({
         incidents: z.record(z.string(), z.array(IncidentWithSystemsSchema)),
@@ -228,7 +246,7 @@ export const incidentContract = {
     },
   })
     .route({ method: "POST" })
-    .input(z.object({ incidentIds: z.array(z.string()).max(200) }))
+    .input(z.object({ incidentIds: z.array(ResourceIdSchema).max(200) }))
     .output(
       z.object({
         updates: z.record(z.string(), z.array(IncidentUpdateSchema)),
@@ -341,7 +359,7 @@ export const incidentContract = {
     // Overrides the rule's `idParam: "systemId"` (G9 bug — no `systemId` here).
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string(), message: z.string().max(10_000).optional() }))
+    .input(z.object({ id: ResourceIdSchema, message: z.string().max(10_000).optional() }))
     .output(IncidentWithSystemsSchema),
 
   /** Add a hotlink (e.g. Jira ticket, runbook) to an incident */
@@ -393,7 +411,7 @@ export const incidentContract = {
     instanceAccess: { idParam: "incidentId" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string(), incidentId: z.string() }))
+    .input(z.object({ id: ResourceIdSchema, incidentId: ResourceIdSchema }))
     .output(z.object({ success: z.boolean() })),
 
   /** Delete an incident */
@@ -407,7 +425,7 @@ export const incidentContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ success: z.boolean() })),
 
   /**
@@ -464,7 +482,7 @@ export const incidentContract = {
     userType: "service",
     access: [incidentAccess.incident.read],
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.object({ suppressed: z.boolean() })),
 
   /**
@@ -481,7 +499,7 @@ export const incidentContract = {
     access: [incidentAccess.incident.read],
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()).max(1000) }))
+    .input(z.object({ systemIds: z.array(ResourceIdSchema).max(1000) }))
     .output(
       z.object({
         overrides: z.record(z.string(), z.array(SystemHealthOverrideSchema)),

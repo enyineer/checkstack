@@ -1,8 +1,8 @@
+import { useAllIncidents } from "./use-all-incidents";
 import {
   accessApiRef,
   createSlotExtension,
   useApi,
-  usePluginClient,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -31,11 +31,10 @@ import {
 function useIncidentsTabState({
   systemId,
 }: SystemTabStateInput): SystemTabState {
-  const client = usePluginClient(IncidentApi);
-  const { data, isLoading } = client.listIncidents.useQuery(
-    systemIncidentsQueryInput({ systemId }),
-  );
-  return incidentsTabState({ incidents: data?.incidents, loading: isLoading });
+  const { data, isLoading } = useAllIncidents({
+    filters: systemIncidentsQueryInput({ systemId }),
+  });
+  return incidentsTabState({ incidents: data?.items, loading: isLoading });
 }
 
 /** Banner primary: "Open INC-208" while an incident is open for the system. */

@@ -47,7 +47,7 @@ export function toSecretTemplate(secretName: string): string {
  * placeholder builder), not on parse.
  */
 export const secretEnvValueSchema = z.union([
-  secretTemplateSchema,
+  secretTemplateSchema.max(256),
   secretNameSchema,
 ]);
 

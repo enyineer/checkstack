@@ -1,8 +1,8 @@
+import { useAllMaintenances } from "./use-all-maintenances";
 import {
   accessApiRef,
   createSlotExtension,
   useApi,
-  usePluginClient,
 } from "@checkstack/frontend-api";
 import {
   SystemActionsSlot,
@@ -27,12 +27,11 @@ import {
 function useMaintenanceSectionState({
   systemId,
 }: SystemTabStateInput): SystemTabState {
-  const client = usePluginClient(MaintenanceApi);
-  const { data, isLoading } = client.listMaintenances.useQuery(
-    systemMaintenancesQueryInput({ systemId }),
-  );
+  const { data, isLoading } = useAllMaintenances({
+    filters: systemMaintenancesQueryInput({ systemId }),
+  });
   return maintenanceSectionState({
-    maintenances: data?.maintenances,
+    maintenances: data?.items,
     loading: isLoading,
   });
 }

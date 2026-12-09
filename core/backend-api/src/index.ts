@@ -9,6 +9,8 @@ export * from "./scoped-transaction";
 export * from "./instrumentation";
 export * from "./health-check";
 export * from "./base-strategy-config";
+export * from "./config-limits";
+export * from "./config-audit";
 export * from "./auth-strategy";
 export * from "./zod-config";
 export * from "./encryption";

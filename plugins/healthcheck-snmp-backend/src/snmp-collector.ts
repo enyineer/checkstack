@@ -5,6 +5,7 @@ import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
+  MAX_PATH_CHARS,
 } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -31,6 +32,7 @@ const snmpCollectorConfigSchema = z.object({
   // in `execute` because an empty render must not run as a successful GET.
   oid: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_PATH_CHARS)
     .describe(
       "Object identifier (OID) to query, e.g. 1.3.6.1.2.1.1.3.0. Supports templating, e.g. {{ environment.oid }}",
     ),

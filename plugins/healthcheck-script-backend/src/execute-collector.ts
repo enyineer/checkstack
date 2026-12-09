@@ -13,6 +13,11 @@ import {
   aggregatedRate,
   type InferAggregatedResult,
   type CollectorRunContext,
+  MAX_SCRIPT_CHARS,
+  MAX_PATH_CHARS,
+  MAX_KEY_CHARS,
+  MAX_VALUE_CHARS,
+  maxEntries,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -147,7 +152,9 @@ const executeConfigSchemaV2 = z.object({
   script: configString({
     "x-editor-types": ["shell"],
     "x-script-testable": true,
-  }).describe(
+  })
+    .max(MAX_SCRIPT_CHARS)
+    .describe(
     "Shell script source. Executed via `sh -c`, so pipes, redirects, `if`/`for`/`while`, variable expansion, command substitution etc. all work. Exit non-zero to fail the check.",
   ),
   // Templatable: a per-environment working directory (e.g.
@@ -155,17 +162,24 @@ const executeConfigSchemaV2 = z.object({
   // environments. This is a plain path VALUE substitution - unlike the `script`
   // body (see below), rendering it cannot inject executable shell code.
   cwd: configString({ "x-templatable": true })
+    .max(MAX_PATH_CHARS)
     .optional()
     .describe(
       "Working directory for the script (defaults to the satellite's CWD). Supports templating, e.g. {{ environment.workdir }}",
     ),
-  env: z
-    .record(z.string(), z.string())
+  env: maxEntries({
+    schema: z.record(
+      z.string().min(1).max(MAX_KEY_CHARS).describe("Environment variable name"),
+      z.string().max(MAX_VALUE_CHARS).describe("Environment variable value"),
+    ),
+  })
     .optional()
     .describe(
       "Extra environment variables to expose to the script. Merged on top of the safe-vars whitelist (PATH, HOME, ...).",
     ),
-  secretEnv: withConfigMeta(secretEnvMappingSchema, { "x-secret-env": true })
+  secretEnv: withConfigMeta(maxEntries({ schema: secretEnvMappingSchema }), {
+    "x-secret-env": true,
+  })
     .optional()
     .describe(
       'Secret → env mapping, e.g. { "API_TOKEN": "${{ secrets.token }}" }. Only the named secrets are resolved and injected for this run (read via process.env.API_TOKEN / $API_TOKEN); on a satellite they are delivered just-in-time over the encrypted channel, never persisted. Values are masked out of the collector output.',

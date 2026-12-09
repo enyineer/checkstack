@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 import {
   SatelliteRunResultSchema,
   SatelliteRunStatusSchema,
@@ -142,8 +143,7 @@ export type HealthCheckConfiguration = z.infer<
 
 export const CreateHealthCheckConfigurationSchema = z.object({
   name: z.string().min(1).max(200).describe("Display name of the check."),
-  strategyId: z
-    .string()
+  strategyId: ResourceIdSchema
     .min(1)
     .max(200)
     .describe("Strategy id, e.g. healthcheck-http."),
@@ -401,7 +401,7 @@ export const AssociateHealthCheckSchema = z.object({
   enabled: z.boolean().default(true),
   stateThresholds: StateThresholdsSchema.optional(),
   /** IDs of satellites assigned to execute this health check */
-  satelliteIds: z.array(z.string()).max(100).optional(),
+  satelliteIds: z.array(ResourceIdSchema).max(100).optional(),
   /**
    * Per-SATELLITE environment scoping, keyed by satellite id, so a prod
    * satellite can run only the prod environment instead of probing every
@@ -414,7 +414,7 @@ export const AssociateHealthCheckSchema = z.object({
    * scope, never widen it.
    */
   satelliteEnvironmentIds: z
-    .record(z.string(), z.array(z.string()).nullable())
+    .record(ResourceIdSchema, z.array(ResourceIdSchema).max(200).nullable())
     .optional(),
   /**
    * Per-assignment environment selector for per-environment fan-out.
@@ -423,7 +423,7 @@ export const AssociateHealthCheckSchema = z.object({
    * empty array `[]` = opt out (run once with no environment). `null` and
    * `[]` are semantically distinct.
    */
-  environmentIds: z.array(z.string()).max(200).nullable().optional(),
+  environmentIds: z.array(ResourceIdSchema).max(200).nullable().optional(),
   /** Whether to also run this check locally on the core instance (default: true) */
   includeLocal: z.boolean().default(true),
   /** Per-association notification policy. Defaults applied when omitted. */
@@ -446,12 +446,12 @@ export const CreateAndAssignHealthCheckSchema = z.object({
   /** The health-check configuration to create. */
   configuration: CreateHealthCheckConfigurationSchema,
   /** The system the new check is assigned to. */
-  systemId: z.string(),
+  systemId: ResourceIdSchema,
   /** Whether the assignment is enabled (and scheduled) immediately. */
   enabled: z.boolean().default(true),
   stateThresholds: StateThresholdsSchema.optional(),
   /** IDs of satellites assigned to execute this health check. */
-  satelliteIds: z.array(z.string()).max(100).optional(),
+  satelliteIds: z.array(ResourceIdSchema).max(100).optional(),
   /**
    * Per-SATELLITE environment scoping, keyed by satellite id. Absent key = that
    * satellite runs every environment the assignment resolves to; `[]` = one
@@ -459,7 +459,7 @@ export const CreateAndAssignHealthCheckSchema = z.object({
    * assignment's own set. See {@link AssociateHealthCheckSchema}.
    */
   satelliteEnvironmentIds: z
-    .record(z.string(), z.array(z.string()).nullable())
+    .record(ResourceIdSchema, z.array(ResourceIdSchema).max(200).nullable())
     .optional(),
   /**
    * Per-assignment environment selector for per-environment fan-out.
@@ -468,7 +468,7 @@ export const CreateAndAssignHealthCheckSchema = z.object({
    * out (run once with no environment). `null` and `[]` are semantically
    * distinct.
    */
-  environmentIds: z.array(z.string()).max(200).nullable().optional(),
+  environmentIds: z.array(ResourceIdSchema).max(200).nullable().optional(),
   /** Whether to also run this check locally on the core instance (default: true). */
   includeLocal: z.boolean().default(true),
   /** Per-association notification policy. Defaults applied when omitted. */

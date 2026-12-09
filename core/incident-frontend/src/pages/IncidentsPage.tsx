@@ -1,3 +1,4 @@
+import { useAllIncidents } from "../use-all-incidents";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
@@ -185,12 +186,14 @@ const IncidentsPageContent: React.FC = () => {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkResolveOpen, setBulkResolveOpen] = useState(false);
 
-  // The default input matches the sidebar badge's, so both share one query.
-  const incidentsQuery = incidentClient.listIncidents.useQuery(
-    statusFilter === undefined
-      ? { includeResolved: showResolved }
-      : { status: statusFilter, includeResolved: showResolved },
-  );
+  // The list is paginated server-side; the index searches, sorts and selects
+  // over the whole set, so it reads every page (no rows are left out).
+  const incidentsQuery = useAllIncidents({
+    filters:
+      statusFilter === undefined
+        ? { includeResolved: showResolved }
+        : { status: statusFilter, includeResolved: showResolved },
+  });
   const { data: incidentsData, isLoading: incidentsLoading } = incidentsQuery;
 
   const { data: systemsData, isLoading: systemsLoading } =
@@ -199,7 +202,7 @@ const IncidentsPageContent: React.FC = () => {
   const incidents = useMemo(
     () =>
       filterBySystem({
-        items: incidentsData?.incidents ?? [],
+        items: incidentsData?.items ?? [],
         systemId: systemFilter,
       }),
     [incidentsData, systemFilter],

@@ -11,6 +11,7 @@ import {
   aggregatedRate,
   configString,
   type InferAggregatedResult,
+  MAX_IDENTIFIER_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -29,6 +30,7 @@ const healthConfigSchema = z.object({
   // Templatable and optional: an empty render legitimately means "check the
   // overall server health", so no post-render presence guard is applied.
   service: configString({ "x-templatable": true })
+    .max(MAX_IDENTIFIER_CHARS)
     .default("")
     .describe(
       "Service name to check (empty for overall). Supports templating, e.g. {{ environment.service }}",

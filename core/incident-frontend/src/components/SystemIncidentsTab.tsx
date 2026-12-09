@@ -1,9 +1,9 @@
+import { useAllIncidents } from "../use-all-incidents";
 import React from "react";
 import { Link, useNavigate } from "react-router";
 import {
   accessApiRef,
   useApi,
-  usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
@@ -49,7 +49,6 @@ type Props = SlotContext<typeof SystemTabsSlot>;
  */
 export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
   const navigate = useNavigate();
-  const incidentClient = usePluginClient(IncidentApi);
   const accessApi = useApi(accessApiRef);
   // Contract-derived: a global incident manager AND a team manager of this
   // system (the create procedure's `create.parent` gate) may report.
@@ -58,10 +57,10 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
   );
 
   // Same key as the tab's state probe, so the badge and the body share it.
-  const { data, isLoading } = incidentClient.listIncidents.useQuery(
-    systemIncidentsQueryInput({ systemId: system.id }),
-  );
-  const incidents = sortIncidentHistory(data?.incidents ?? []);
+  const { data, isLoading } = useAllIncidents({
+    filters: systemIncidentsQueryInput({ systemId: system.id }),
+  });
+  const incidents = sortIncidentHistory(data?.items ?? []);
 
   const openIncident = (incident: IncidentWithSystems): void => {
     navigate(

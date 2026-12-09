@@ -20,6 +20,10 @@ import {
   type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_HOSTNAME_CHARS,
+  MAX_IDENTIFIER_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  MAX_PEM_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -43,23 +47,31 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection fields: support `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. The auth secrets stay `configSecret` (never templatable).
-  host: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "SSH server hostname. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "SSH server hostname. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: configNumber({ "x-destination": true }).int().min(1).max(65_535).default(22).describe("SSH port"),
-  username: configString({ "x-templatable": true }).describe(
-    "SSH username. Supports templating, e.g. {{ environment.user }}",
-  ),
+  username: configString({ "x-templatable": true })
+    .max(MAX_IDENTIFIER_CHARS)
+    .describe(
+      "SSH username. Supports templating, e.g. {{ environment.user }}",
+    ),
   password: configSecret({ id: "password" })
+    .max(MAX_CREDENTIAL_CHARS)
     .describe("Password for authentication")
     .optional(),
   privateKey: configSecret({ id: "privateKey" })
+    .max(MAX_PEM_CHARS)
     .describe("Private key for authentication")
     .optional(),
   passphrase: configSecret({ id: "passphrase" })
+    .max(MAX_CREDENTIAL_CHARS)
     .describe("Passphrase for private key")
     .optional(),
   hostKeyFingerprint: configString({})
+    .max(MAX_IDENTIFIER_CHARS)
     .optional()
     .describe(
       "Optional pinned server host key fingerprint, e.g. SHA256:... as printed by `ssh-keygen -lf` (MD5 hex is also accepted). When set, the connection fails if the server presents a different host key. Leave empty to accept any host key.",

@@ -153,7 +153,7 @@ procedure returns an unbounded result:
 |---|---|
 | `healthcheck.getHistory`, `getDetailedHistory` | `limit` 1-100 (default 10), `offset` >= 0 |
 | `healthcheck.getRunsForAnalysis` | `limitPerAssignment` 1-1000 (default 200) |
-| `incident.listIncidents`, `maintenance.listMaintenances` | `limit` 1-500 (default 500), newest first |
+| `incident.listIncidents`, `maintenance.listMaintenances` | canonical `{ limit, offset }` (limit 1-100, default 20), newest first, `{ items, total, limit, offset }` with `total` counting the rows the caller may read |
 | `anomaly.getAnomalies` | `limit` 1-500 (default 50) |
 | `slo.getDowntimeEvents` | `limit` 1-500 (default 50) |
 | `slo.getRecentMilestones` | `limit` 1-100 (default 20) |

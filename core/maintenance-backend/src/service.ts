@@ -78,6 +78,41 @@ function escapeLikePattern({ value }: { value: string }): string {
   return value.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
 }
 
+/** Filters shared by the maintenance list and its id-only twin. */
+export interface MaintenanceListFilters {
+  status?: MaintenanceStatus;
+  systemId?: string;
+  includeCompleted?: boolean;
+  /** Case-insensitive substring match on the title (SQL ILIKE). */
+  query?: string;
+}
+
+/**
+ * Status and title predicates. Mirrors the incident plugin's `includeResolved`:
+ * an explicit `status` wins; otherwise completed maintenances are hidden unless
+ * `includeCompleted` is set, so the default list shows only active / upcoming
+ * windows.
+ */
+function buildMaintenanceListFilter({
+  filters,
+}: {
+  filters?: MaintenanceListFilters;
+}) {
+  const statusFilter = filters?.status
+    ? eq(maintenances.status, filters.status)
+    : filters?.includeCompleted
+      ? undefined
+      : ne(maintenances.status, "completed");
+  const queryTerm = filters?.query?.trim();
+  const titleFilter = queryTerm
+    ? ilike(
+        maintenances.title,
+        `%${escapeLikePattern({ value: queryTerm })}%`,
+      )
+    : undefined;
+  return { statusFilter, titleFilter };
+}
+
 export class MaintenanceService {
   constructor(private db: Db) {}
 
@@ -114,32 +149,20 @@ export class MaintenanceService {
   /**
    * List maintenances with optional filters
    */
-  async listMaintenances(filters?: {
-    status?: MaintenanceStatus;
-    systemId?: string;
-    includeCompleted?: boolean;
-    /** Case-insensitive substring match on the title (SQL ILIKE). */
-    query?: string;
-    /** Max rows, latest start first. Unset is unbounded (internal callers only; the RPC always sets it). */
+  async listMaintenances(filters?: MaintenanceListFilters & {
+    /** Only these maintenance ids (used to load the rows of one page). */
+    ids?: string[];
+    /** Max rows, latest start first. Unset is unbounded (internal callers only; the RPC always pages). */
     limit?: number;
     /** Rows to skip (only with `limit`; ordering is `startAt desc, id desc`). */
     offset?: number;
   }): Promise<MaintenanceWithSystems[]> {
-    // Mirrors the incident plugin's `includeResolved`: an explicit `status`
-    // filter wins; otherwise completed maintenances are hidden unless
-    // `includeCompleted` is set, so the default list shows only active /
-    // upcoming windows.
-    const statusFilter = filters?.status
-      ? eq(maintenances.status, filters.status)
-      : filters?.includeCompleted
-        ? undefined
-        : ne(maintenances.status, "completed");
-    const queryTerm = filters?.query?.trim();
-    const titleFilter = queryTerm
-      ? ilike(
-          maintenances.title,
-          `%${escapeLikePattern({ value: queryTerm })}%`,
-        )
+    const { statusFilter, titleFilter } = buildMaintenanceListFilter({
+      filters,
+    });
+    if (filters?.ids && filters.ids.length === 0) return [];
+    const idsFilter = filters?.ids
+      ? inArray(maintenances.id, filters.ids)
       : undefined;
     const limit = filters?.limit;
     const offset = filters?.offset;
@@ -162,6 +185,7 @@ export class MaintenanceService {
 
         const where = and(
           inArray(maintenances.id, ids),
+          idsFilter,
           statusFilter,
           titleFilter,
         );
@@ -176,7 +200,7 @@ export class MaintenanceService {
                 .limit(limit)
                 .offset(offset ?? 0);
       } else {
-        const where = and(statusFilter, titleFilter);
+        const where = and(idsFilter, statusFilter, titleFilter);
         maintenanceRows =
           limit === undefined
             ? await tx.select().from(maintenances).where(where)
@@ -202,6 +226,41 @@ export class MaintenanceService {
         systemIds: systemsByMaintenance.get(m.id) ?? [],
       }));
     });
+  }
+
+  /**
+   * Ids of EVERY maintenance matching the filters, latest start first. An
+   * id-only query (no joins, no row bodies) so the paginated list can resolve
+   * the readable set and an exact `total` cheaply, then load one page of rows.
+   */
+  async listMaintenanceIds(
+    filters?: MaintenanceListFilters,
+  ): Promise<string[]> {
+    const { statusFilter, titleFilter } = buildMaintenanceListFilter({
+      filters,
+    });
+    const rows = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .select({ id: maintenances.id })
+        .from(maintenances)
+        .where(
+          and(
+            filters?.systemId
+              ? inArray(
+                  maintenances.id,
+                  tx
+                    .select({ id: maintenanceSystems.maintenanceId })
+                    .from(maintenanceSystems)
+                    .where(eq(maintenanceSystems.systemId, filters.systemId)),
+                )
+              : undefined,
+            statusFilter,
+            titleFilter,
+          ),
+        )
+        .orderBy(desc(maintenances.startAt), desc(maintenances.id)),
+    );
+    return rows.map((r) => r.id);
   }
 
   /**

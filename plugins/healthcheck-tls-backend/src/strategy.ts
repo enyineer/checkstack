@@ -16,6 +16,7 @@ import {
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_HOSTNAME_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -41,13 +42,16 @@ export const tlsConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable: supports `{{ environment.host }}` etc. so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient` (an empty
   // render must not silently connect to an empty host).
-  host: configString({ "x-templatable": true }).describe(
-    "Hostname to connect to. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "Hostname to connect to. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: z.number().int().min(1).max(65_535).default(443).describe("TLS port"),
   // Templatable and optional: an empty render legitimately means "unset" (SNI
   // falls back to host), so no post-render presence guard is applied.
   servername: configString({ "x-templatable": true })
+    .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
       "Server name for SNI (defaults to host). Supports templating, e.g. {{ environment.host }}",
@@ -56,8 +60,11 @@ export const tlsConfigSchema = baseStrategyConfigSchema.extend({
     .number()
     .int()
     .min(0)
+    .max(3650)
     .default(30)
-    .describe("Minimum days before certificate expiry to consider healthy"),
+    .describe(
+      "Minimum days before certificate expiry to consider healthy (0 to 3650)",
+    ),
   rejectUnauthorized: z
     .boolean()
     .default(true)
