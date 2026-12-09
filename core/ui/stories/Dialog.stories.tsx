@@ -42,6 +42,38 @@ export const Default: Story = {
   ),
 };
 
+/**
+ * `anchor="top"` pins the dialog near the top edge so content that grows after
+ * it opens only extends downwards. A centred dialog re-centres on every height
+ * change and can swallow a click on a control that moved between mouse-down
+ * and mouse-up.
+ */
+export const TopAnchored: Story = {
+  render: () => (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline">Open top-anchored dialog</Button>
+      </DialogTrigger>
+      <DialogContent anchor="top">
+        <DialogHeader>
+          <DialogTitle>Create wall link</DialogTitle>
+          <DialogDescription>
+            Use <code>anchor=&quot;top&quot;</code> when the content changes
+            height while the dialog is open.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="py-4 text-sm text-muted-foreground">
+          Sections that appear or load later grow downwards from here.
+        </div>
+        <DialogFooter>
+          <Button variant="ghost">Cancel</Button>
+          <Button>Create</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+};
+
 export const LargeSize: Story = {
   render: () => (
     <Dialog>

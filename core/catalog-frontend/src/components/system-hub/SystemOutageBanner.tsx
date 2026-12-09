@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import type { StatusKind } from "@checkstack/common";
 import type { TriageAcknowledgement } from "@checkstack/triage-common";
 import { AcknowledgeButton, acknowledgementText } from "@checkstack/triage-frontend";
-import { Button, cn } from "@checkstack/ui";
+import { Button, cn, tightenSpaces } from "@checkstack/ui";
 import type { BannerFact, OutageBannerModel } from "./outageBanner.logic";
 import type { ReportedAction } from "./systemActions.logic";
 
@@ -19,7 +19,9 @@ const Fact: React.FC<{ fact: BannerFact }> = ({ fact }) => (
     <dt className="text-xs text-muted-foreground">{fact.label}</dt>
     <dd className="text-sm text-foreground">
       {fact.lead && (
-        <span className="numeric font-mono font-bold">{fact.lead}</span>
+        <span className="numeric font-mono font-bold">
+          {tightenSpaces(fact.lead)}
+        </span>
       )}
       {fact.lead && fact.text ? " · " : null}
       {fact.link && (

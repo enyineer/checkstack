@@ -226,7 +226,7 @@ function CreateWallLinkDialog({
               });
             }}
           >
-            <div className="space-y-2" id="field-name">
+            <div className="relative space-y-2" id="field-name">
               <Label htmlFor="wall-link-name">Name</Label>
               <Input
                 id="wall-link-name"
@@ -235,11 +235,22 @@ function CreateWallLinkDialog({
                 onChange={(event) => setName(event.target.value)}
                 onBlur={() => setNameTouched(true)}
                 aria-invalid={errors.name !== undefined}
+                aria-describedby={errors.name ? "wall-link-name-error" : undefined}
               />
-              {/* Always occupies its line: the error appears on blur, and a
-                  late-growing layout moves the control under the pointer
-                  between mouse-down and mouse-up (the click is swallowed). */}
-              <p className="min-h-5 text-sm text-destructive">{errors.name}</p>
+              {/* Out of flow, inside the form's own gap to the next field: it
+                  adds no empty line while valid, and showing it on blur moves
+                  nothing (a layout that grows between mouse-down and
+                  mouse-up swallows the click on the control under the
+                  pointer). */}
+              {errors.name && (
+                <p
+                  id="wall-link-name-error"
+                  role="alert"
+                  className="absolute left-0 top-full text-xs leading-4 text-destructive"
+                >
+                  {errors.name}
+                </p>
+              )}
             </div>
             {viewChoices.length > 0 && (
               <div className="space-y-2" id="field-view">
