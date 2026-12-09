@@ -5,6 +5,8 @@
  * count only.
  */
 
+import { SHELL_ROUTE_IDS } from "@checkstack/usage-reporting-common";
+
 const SCOPE = "@checkstack/";
 const HALF_SUFFIX = /-(?:backend|frontend|common)$/;
 
@@ -62,3 +64,21 @@ export function createFirstPartyMatcher({
 export const NO_FIRST_PARTY: FirstPartyMatcher = createFirstPartyMatcher({
   pluginIds: [],
 });
+
+/**
+ * Whether a route id may be counted or reported: one of the closed shell page
+ * ids (Home), or an id whose plugin segment is first-party. A third-party
+ * plugin's pages are never counted by name.
+ */
+export function isCountableRouteId({
+  routeId,
+  firstParty,
+}: {
+  routeId: string;
+  firstParty: FirstPartyMatcher;
+}): boolean {
+  return (
+    (SHELL_ROUTE_IDS as readonly string[]).includes(routeId) ||
+    firstParty.isFirstPartyPluginId(leadingSegment({ value: routeId }))
+  );
+}

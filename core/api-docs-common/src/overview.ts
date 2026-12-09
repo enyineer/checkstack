@@ -1,3 +1,5 @@
+import { trimTrailingSlashes } from "@checkstack/common";
+
 /**
  * Platform-wide facts about the REST API that are not per-endpoint:
  * authentication, versioning, input encoding, errors, pagination, limits. One
@@ -98,6 +100,6 @@ export function renderOverviewText({
   keyPageUrl: string;
 }): string {
   return text
-    .replaceAll("{base}", baseUrl.replace(/\/+$/, ""))
+    .replaceAll("{base}", trimTrailingSlashes(baseUrl))
     .replaceAll("{keyPage}", keyPageUrl);
 }

@@ -196,4 +196,73 @@ describe("usage recorder", () => {
     }
     expect(store.errors.size).toBe(500);
   });
+
+  it("counts Home views (a shell page with no plugin id) but not other bare words", async () => {
+    const { store, recorder } = setup({ level: "usage" });
+    await recorder.flush();
+    recorder.recordUiEvents({
+      events: {
+        routeViews: [
+          { routeId: "home", count: 3 },
+          { routeId: "thirdparty.page", count: 9 },
+        ],
+        navSources: [],
+        legacyRedirects: 0,
+        notFound: 0,
+      },
+    });
+    await recorder.flush();
+    expect(Object.fromEntries(store.counters)).toEqual({ "2026-03-05|r:home": 3 });
+  });
+
+  describe("dropped counter", () => {
+    it("counts new keys refused by the per-day cap and reports them as x:dropped", async () => {
+      const { store, recorder } = setup({ level: "usage" });
+      await recorder.flush();
+      // 2000 distinct keys fill the day; the next flush's new keys are dropped.
+      for (let index = 0; index < 2000; index++) {
+        recorder.recordFeature({ key: `catalog.counter_${index}`, by: 1 });
+      }
+      await recorder.flush();
+      expect(store.counters.has("2026-03-05|x:dropped")).toBe(false);
+      for (let index = 0; index < 5; index++) {
+        recorder.recordFeature({ key: `incident.extra_${index}`, by: 1 });
+      }
+      recorder.recordFeature({ key: "catalog.counter_1", by: 4 });
+      await recorder.flush();
+      expect(store.counters.get("2026-03-05|x:dropped")).toBe(5);
+      expect(store.counters.get("2026-03-05|f:catalog.counter_1")).toBe(5);
+    });
+
+    it("counts keys dropped because the in-memory buffer was full", async () => {
+      const { store, recorder } = setup({ level: "usage" });
+      await recorder.flush();
+      // The buffer holds 2000 distinct keys; 10 more cannot be buffered.
+      for (let index = 0; index < 2010; index++) {
+        recorder.recordFeature({ key: `catalog.counter_${index}`, by: 1 });
+      }
+      await recorder.flush();
+      expect(store.counters.get("2026-03-05|x:dropped")).toBe(10);
+    });
+
+    it("counts dropped error fingerprints too, and writes nothing when none dropped", async () => {
+      const { store, recorder } = setup({ level: "errors" });
+      await recorder.flush();
+      recorder.recordFeature({ key: "catalog.one", by: 1 });
+      await recorder.flush();
+      expect(store.counters.has("2026-03-05|x:dropped")).toBe(false);
+      for (let index = 0; index < 600; index++) {
+        recorder.recordBackendError({
+          fingerprint: {
+            errorClass: "Error",
+            locationHash: index.toString(16).padStart(16, "0"),
+            pluginId: "catalog",
+          },
+        });
+      }
+      await recorder.flush();
+      expect(store.errors.size).toBe(500);
+      expect(store.counters.get("2026-03-05|x:dropped")).toBe(100);
+    });
+  });
 });

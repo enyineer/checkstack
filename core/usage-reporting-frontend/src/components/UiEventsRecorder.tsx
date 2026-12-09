@@ -14,8 +14,13 @@ import {
   UsageReportingApi,
 } from "@checkstack/usage-reporting-common";
 import { useSyncExternalStore } from "react";
-import { useUsageReportingStatus } from "../hooks";
-import { UI_FLUSH_INTERVAL_MS, UiEventBatcher } from "../logic/ui-events";
+import { useKeepaliveSender, useUsageReportingStatus } from "../hooks";
+import { flushPending } from "../logic/keepalive";
+import {
+  resolveCountedRouteId,
+  UI_FLUSH_INTERVAL_MS,
+  UiEventBatcher,
+} from "../logic/ui-events";
 
 const subscribeRoutes = (onChange: () => void) =>
   pluginRegistry.subscribe(onChange);
@@ -49,7 +54,11 @@ function ActiveUiEventsRecorder() {
   const batcher = batcherRef.current;
 
   const routeId = useMemo(
-    () => matchRouteId({ pathname, routes })?.routeId,
+    () =>
+      resolveCountedRouteId({
+        matchedRouteId: matchRouteId({ pathname, routes })?.routeId,
+        pathname,
+      }),
     [pathname, routes],
   );
   // Read at the arrival only; a change of it alone is not a navigation.
@@ -91,25 +100,38 @@ function ActiveUiEventsRecorder() {
     batcher.recordNavigation({ routeId, pathname, source });
   }, [batcher, pathname, routeId]);
 
-  // Batched sends: one call per minute at most, plus when the tab is hidden
-  // and on unmount. Best effort: a failed batch is dropped, never retried.
+  // Batched sends: one call per minute at most. The last batch goes out as a
+  // keepalive request when the page is hidden, hides for good (`pagehide`) or
+  // the recorder unmounts, because a normal request is cancelled as the page
+  // closes. Draining is destructive, so the events that fire together for one
+  // closing page send the batch once. Best effort: a failed batch is dropped.
   const mutateRef = useRef(record.mutate);
   mutateRef.current = record.mutate;
+  const sendKeepalive = useKeepaliveSender({ procedure: "recordUiEvents" });
+  const sendKeepaliveRef = useRef(sendKeepalive);
+  sendKeepaliveRef.current = sendKeepalive;
   useEffect(() => {
     const flush = () => {
       const batch = batcher.drain();
       if (batch === undefined) return;
       mutateRef.current(batch);
     };
+    const flushOnExit = () =>
+      flushPending({
+        drain: () => batcher.drain(),
+        send: (batch) => sendKeepaliveRef.current(batch),
+      });
     const interval = setInterval(flush, UI_FLUSH_INTERVAL_MS);
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") flush();
+      if (document.visibilityState === "hidden") flushOnExit();
     };
     document.addEventListener("visibilitychange", onVisibility);
+    globalThis.addEventListener("pagehide", flushOnExit);
     return () => {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
-      flush();
+      globalThis.removeEventListener("pagehide", flushOnExit);
+      flushOnExit();
     };
   }, [batcher]);
 

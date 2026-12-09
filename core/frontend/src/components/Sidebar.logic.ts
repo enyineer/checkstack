@@ -10,6 +10,7 @@ import {
   type IaNodeId,
   type SettingsPageDescriptor,
   type SettingsPrincipal,
+  trimTrailingSlashes,
 } from "@checkstack/common";
 import {
   iaRootOf,
@@ -241,7 +242,7 @@ export interface SidebarRoot<R> {
 }
 
 function trimTrailingSlash(path: string): string {
-  return path.length > 1 ? path.replace(/\/+$/, "") : path;
+  return path.length > 1 ? trimTrailingSlashes(path) : path;
 }
 
 function samePath(a: string, b: string): boolean {

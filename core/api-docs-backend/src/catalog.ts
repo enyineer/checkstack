@@ -18,6 +18,7 @@ import {
   parseJsonSchema,
   schemaToExample,
   type JsonSchema,
+  trimTrailingSlashes,
 } from "@checkstack/common";
 import {
   API_OVERVIEW_SECTIONS,
@@ -291,7 +292,7 @@ export function buildOverview({
   baseUrl: string;
   keyPageUrl: string;
 }): ApiOverview {
-  const origin = baseUrl.replace(/\/+$/, "");
+  const origin = trimTrailingSlashes(baseUrl);
   const keyPage = keyPageUrl.startsWith("/") ? `${origin}${keyPageUrl}` : keyPageUrl;
   const byPlugin = new Map<string, CatalogEntry[]>();
   for (const entry of entries) {

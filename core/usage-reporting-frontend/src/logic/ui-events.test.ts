@@ -1,17 +1,40 @@
 import { describe, expect, it } from "bun:test";
 import {
+  isReportableRouteId,
   MAX_UI_COUNT,
   MAX_UI_ROUTE_ENTRIES,
   RecordUiEventsInputSchema,
 } from "@checkstack/usage-reporting-common";
-import { isReportableRouteId, UiEventBatcher } from "./ui-events";
+import {
+  resolveCountedRouteId,
+  UiEventBatcher,
+} from "./ui-events";
 
 describe("isReportableRouteId", () => {
   it("accepts <plugin>.<route> ids only", () => {
     expect(isReportableRouteId({ routeId: "catalog.systems" })).toBe(true);
-    expect(isReportableRouteId({ routeId: "home" })).toBe(false);
+    expect(isReportableRouteId({ routeId: "home" })).toBe(true);
+    expect(isReportableRouteId({ routeId: "homepage" })).toBe(false);
     expect(isReportableRouteId({ routeId: "/systems/42?x=1" })).toBe(false);
     expect(isReportableRouteId({ routeId: "" })).toBe(false);
+  });
+});
+
+describe("resolveCountedRouteId", () => {
+  it("counts the Home page as `home`", () => {
+    expect(resolveCountedRouteId({ matchedRouteId: undefined, pathname: "/" })).toBe("home");
+    expect(resolveCountedRouteId({ matchedRouteId: undefined, pathname: "//" })).toBe("home");
+  });
+
+  it("prefers a registered route's id", () => {
+    expect(
+      resolveCountedRouteId({ matchedRouteId: "catalog.systems", pathname: "/systems" }),
+    ).toBe("catalog.systems");
+  });
+
+  it("leaves other unmatched paths uncounted, and never leaks the path", () => {
+    expect(resolveCountedRouteId({ matchedRouteId: undefined, pathname: "/old/url" })).toBeUndefined();
+    expect(resolveCountedRouteId({ matchedRouteId: undefined, pathname: "/homepage" })).toBeUndefined();
   });
 });
 
@@ -45,6 +68,12 @@ describe("UiEventBatcher", () => {
     ]);
   });
 
+  it("counts a Home view", () => {
+    const batcher = new UiEventBatcher();
+    expect(batcher.recordNavigation({ routeId: "home", pathname: "/", source: "sidebar" })).toBe(true);
+    expect(batcher.drain()?.routeViews).toEqual([{ routeId: "home", count: 1 }]);
+  });
+
   it("ignores a repeat of the same pathname and unreportable routes", () => {
     const batcher = new UiEventBatcher();
     expect(
@@ -70,8 +99,8 @@ describe("UiEventBatcher", () => {
     ).toBe(false);
     expect(
       batcher.recordNavigation({
-        routeId: "home",
-        pathname: "/",
+        routeId: "/systems/42?x=1",
+        pathname: "/systems/42",
         source: "link",
       }),
     ).toBe(false);

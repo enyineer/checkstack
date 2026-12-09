@@ -29,4 +29,27 @@ describe("selectWithinCap", () => {
     });
     expect(accepted.map(keyOf)).toEqual(["stored"]);
   });
+
+  it("always admits an exempt bookkeeping key, even on a full day", () => {
+    const exemptKeys = new Set(["x:dropped"]);
+    const accepted = selectWithinCap({
+      rows: [{ key: "x:dropped" }, { key: "new" }],
+      keyOf,
+      existingKeys: new Set(["stored"]),
+      cap: 1,
+      exemptKeys,
+    });
+    expect(accepted.map(keyOf)).toEqual(["x:dropped"]);
+  });
+
+  it("does not count a stored exempt key against the room", () => {
+    const accepted = selectWithinCap({
+      rows: [{ key: "new" }],
+      keyOf,
+      existingKeys: new Set(["stored", "x:dropped"]),
+      cap: 2,
+      exemptKeys: new Set(["x:dropped"]),
+    });
+    expect(accepted.map(keyOf)).toEqual(["new"]);
+  });
 });

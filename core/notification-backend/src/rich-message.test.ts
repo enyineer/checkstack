@@ -156,4 +156,37 @@ describe("stripUnsafeMarkdownLinks", () => {
     });
     expect(out).toBe("[ok](https://a.test/x) bad int rel");
   });
+
+  it("matches the former regex on generated link-like input", () => {
+    // The regex this scanner replaced; kept here as the reference behaviour.
+    const reference = (markdown: string): string =>
+      markdown.replaceAll(
+        /\[([^\]]*)\]\(\s*((?:[^()\s]|\([^()\s]*\))*)[^)]*\)/g,
+        (whole, label: string, url: string) =>
+          safeHttpUrl({ url }) ? whole : label,
+      );
+    const pieces = ["[", "]", "(", ")", " ", "a", "\\", "https://x.test", "javascript:x", "\"t\""];
+    let seed = 7;
+    const next = (): number => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return seed;
+    };
+    for (let run = 0; run < 3000; run++) {
+      let markdown = "";
+      const length = next() % 14;
+      for (let part = 0; part < length; part++) {
+        markdown += pieces[next() % pieces.length];
+      }
+      expect(stripUnsafeMarkdownLinks({ markdown })).toBe(reference(markdown));
+    }
+  });
+
+  it("stays linear on input that made the regex backtrack", () => {
+    const markdown = `[](${"[\\".repeat(50_000)}`;
+    const start = performance.now();
+    stripUnsafeMarkdownLinks({ markdown });
+    stripUnsafeMarkdownLinks({ markdown: `${"[".repeat(50_000)}]` });
+    stripUnsafeMarkdownLinks({ markdown: `[a](${"(b)".repeat(50_000)}` });
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });

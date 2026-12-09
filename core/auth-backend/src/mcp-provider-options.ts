@@ -1,5 +1,6 @@
 import type { McpOptions } from "@better-auth/mcp";
 import { OAUTH_TOKEN_TTL_BOUNDS } from "@checkstack/auth-common";
+import { trimTrailingSlashes } from "@checkstack/common";
 
 /**
  * Options for Better Auth's `mcp()` OAuth provider plugin, the Authorization
@@ -26,7 +27,7 @@ export function buildMcpProviderOptions({
   return {
     loginPage: "/auth/login",
     consentPage: "/auth/oauth-consent",
-    resource: `${baseUrl.replace(/\/+$/, "")}/api/ai/mcp`,
+    resource: `${trimTrailingSlashes(baseUrl)}/api/ai/mcp`,
     disableJwtPlugin: true,
     allowDynamicClientRegistration,
     allowUnauthenticatedClientRegistration: allowDynamicClientRegistration,

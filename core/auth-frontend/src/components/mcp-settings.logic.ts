@@ -5,6 +5,7 @@ import {
   type McpOAuthSettings,
   type McpToolset,
 } from "@checkstack/auth-common";
+import { trimTrailingSlashes } from "@checkstack/common";
 
 /**
  * Path the AI backend mounts its Streamable-HTTP MCP endpoint at
@@ -15,7 +16,7 @@ export const MCP_ENDPOINT_PATH = "/api/ai/mcp";
 
 /** Absolute MCP endpoint URL for this instance (the full toolset). */
 export function buildMcpEndpointUrl({ baseUrl }: { baseUrl: string }): string {
-  return `${baseUrl.replace(/\/+$/, "")}${MCP_ENDPOINT_PATH}`;
+  return `${trimTrailingSlashes(baseUrl)}${MCP_ENDPOINT_PATH}`;
 }
 
 /**

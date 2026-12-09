@@ -3,7 +3,7 @@ import {
   UsageReportSchema,
   type ReportLevel,
 } from "@checkstack/usage-reporting-common";
-import { encodeFeatureKey, encodeNavKey, encodeRouteKey, LEGACY_REDIRECT_KEY, NOT_FOUND_KEY } from "./counter-keys";
+import { DROPPED_KEY, encodeFeatureKey, encodeNavKey, encodeRouteKey, LEGACY_REDIRECT_KEY, NOT_FOUND_KEY } from "./counter-keys";
 import type { BasicFacts } from "./facts";
 import { buildUsageReport, type BuildReportInput } from "./report-builder";
 
@@ -206,5 +206,31 @@ describe("buildUsageReport", () => {
         expect(serialized).not.toContain(forbidden);
       }
     });
+  });
+
+  it("reports Home views and omits dropped when nothing was dropped", () => {
+    const report = buildUsageReport({
+      ...base("usage"),
+      counters: [{ key: encodeRouteKey({ routeId: "home" }) ?? "", count: 12 }],
+    });
+    expect(report.usage?.ia.routeViews).toEqual({ home: 12 });
+    expect(report.usage).not.toHaveProperty("dropped");
+  });
+
+  it("reports how many keys were dropped", () => {
+    const report = buildUsageReport({
+      ...base("usage"),
+      counters: [{ key: DROPPED_KEY, count: 42 }],
+    });
+    expect(report.usage?.dropped).toBe(42);
+    expect(UsageReportSchema.safeParse(report).success).toBe(true);
+  });
+
+  it("never reports dropped below the usage level", () => {
+    const report = buildUsageReport({
+      ...base("basic"),
+      counters: [{ key: DROPPED_KEY, count: 42 }],
+    });
+    expect(report.usage).toBeUndefined();
   });
 });

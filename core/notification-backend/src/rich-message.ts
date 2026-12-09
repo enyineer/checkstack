@@ -150,11 +150,86 @@ export function stripUnsafeMarkdownLinks({
 }: {
   markdown: string;
 }): string {
-  return markdown.replaceAll(
-    /\[([^\]]*)\]\(\s*((?:[^()\s]|\([^()\s]*\))*)[^)]*\)/g,
-    (whole, label: string, url: string) =>
-      safeHttpUrl({ url }) ? whole : label,
-  );
+  let out = "";
+  let copied = 0;
+  let index = markdown.indexOf("[");
+  while (index !== -1) {
+    const link = matchMarkdownLink({ text: markdown, start: index });
+    if (link) {
+      if (!safeHttpUrl({ url: link.url })) {
+        out += markdown.slice(copied, index) + link.label;
+        copied = link.end;
+      }
+      index = markdown.indexOf("[", link.end);
+    } else {
+      index = markdown.indexOf("[", index + 1);
+    }
+  }
+  return copied === 0 ? markdown : out + markdown.slice(copied);
+}
+
+/** The characters `\s` matches (`String#trim` strips the same set). */
+const isWhitespace = (char: string): boolean =>
+  char !== "" && char.trim() === "";
+
+/**
+ * Match one markdown link `[label](url "title")` starting at `start`, the same
+ * text the regex `\[([^\]]*)\]\(\s*((?:[^()\s]|\([^()\s]*\))*)[^)]*\)`
+ * matches there, in linear time. (That regex backtracks polynomially on input
+ * like "[](" followed by many "\\" or nested brackets: CodeQL
+ * js/polynomial-redos.) The url is a run of characters that are not
+ * parentheses or whitespace, with one level of balanced `(...)` groups; anything
+ * after it up to the next `)` (a title) is ignored.
+ */
+function matchMarkdownLink({
+  text,
+  start,
+}: {
+  text: string;
+  start: number;
+}): { label: string; url: string; end: number } | undefined {
+  const labelEnd = text.indexOf("]", start + 1);
+  if (labelEnd === -1 || text[labelEnd + 1] !== "(") return undefined;
+  const label = text.slice(start + 1, labelEnd);
+  let pos = labelEnd + 2;
+  while (pos < text.length && isWhitespace(text[pos] ?? "")) pos++;
+  const urlStart = pos;
+  // The start and closing ")" of the last `(...)` group the url consumed: if no
+  // ")" follows the url, the regex backtracks to just before that group.
+  let lastGroupStart = -1;
+  let lastGroupClose = -1;
+  while (pos < text.length) {
+    const char = text[pos] ?? "";
+    if (char === "(") {
+      let close = pos + 1;
+      while (
+        close < text.length &&
+        text[close] !== "(" &&
+        text[close] !== ")" &&
+        !isWhitespace(text[close] ?? "")
+      ) {
+        close++;
+      }
+      if (text[close] !== ")") break;
+      lastGroupStart = pos;
+      lastGroupClose = close;
+      pos = close + 1;
+    } else if (char === ")" || isWhitespace(char)) {
+      break;
+    } else {
+      pos++;
+    }
+  }
+  const close = text.indexOf(")", pos);
+  if (close !== -1) {
+    return { label, url: text.slice(urlStart, pos), end: close + 1 };
+  }
+  if (lastGroupStart === -1) return undefined;
+  return {
+    label,
+    url: text.slice(urlStart, lastGroupStart),
+    end: lastGroupClose + 1,
+  };
 }
 
 /**

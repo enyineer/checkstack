@@ -240,6 +240,11 @@
                       "usage": {
                         "additionalProperties": false,
                         "properties": {
+                          "dropped": {
+                            "maximum": 1000000000,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
                           "features": {
                             "additionalProperties": {
                               "maximum": 1000000000,
@@ -311,9 +316,19 @@
                                   "type": "integer"
                                 },
                                 "propertyNames": {
-                                  "maxLength": 100,
-                                  "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9-]+$",
-                                  "type": "string"
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 100,
+                                      "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9-]+$",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "enum": [
+                                        "home"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  ]
                                 },
                                 "type": "object"
                               }
@@ -735,6 +750,11 @@
                   "usage": {
                     "additionalProperties": false,
                     "properties": {
+                      "dropped": {
+                        "maximum": 1000000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
                       "features": {
                         "additionalProperties": {
                           "maximum": 1000000000,
@@ -806,9 +826,19 @@
                               "type": "integer"
                             },
                             "propertyNames": {
-                              "maxLength": 100,
-                              "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9-]+$",
-                              "type": "string"
+                              "anyOf": [
+                                {
+                                  "maxLength": 100,
+                                  "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9-]+$",
+                                  "type": "string"
+                                },
+                                {
+                                  "enum": [
+                                    "home"
+                                  ],
+                                  "type": "string"
+                                }
+                              ]
                             },
                             "type": "object"
                           }
@@ -960,9 +990,19 @@
                   "type": "integer"
                 },
                 "routeId": {
-                  "maxLength": 100,
-                  "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9-]+$",
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "maxLength": 100,
+                      "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9-]+$",
+                      "type": "string"
+                    },
+                    {
+                      "enum": [
+                        "home"
+                      ],
+                      "type": "string"
+                    }
+                  ]
                 }
               },
               "required": [

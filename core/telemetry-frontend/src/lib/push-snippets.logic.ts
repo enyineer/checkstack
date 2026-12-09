@@ -2,6 +2,7 @@ import type {
   PushEndpointDescriptor,
   TelemetrySignal,
 } from "@checkstack/telemetry-common";
+import { trimTrailingSlashes } from "@checkstack/common";
 
 /**
  * Setup-snippet builders for PUSH source instances. Pure string builders so the
@@ -59,7 +60,7 @@ const NATIVE_EXAMPLE_BODY: Record<TelemetrySignal, string> = {
 
 /** Strip trailing slashes so `${origin}${path}` never doubles a separator. */
 function trimOrigin(origin: string): string {
-  return origin.replace(/\/+$/, "");
+  return trimTrailingSlashes(origin);
 }
 
 /**

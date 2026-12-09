@@ -47,10 +47,11 @@ A report is one JSON document. The shape is defined by `UsageReportSchema` in `@
 | `basic.plugins.thirdPartyCount` | basic | number | `2` |
 | `basic.sizes` | basic | map of `<pluginId>.<noun>` to size range | `{ "catalog.systems": "11-50" }` |
 | `usage.features` | usage | map of counter key to count | `{ "incident.incidents_opened": 3 }` |
-| `usage.ia.routeViews` | usage | map of page id to view count | `{ "catalog.systems": 41 }` |
+| `usage.ia.routeViews` | usage | map of page id to view count (the Home page is `home`) | `{ "catalog.systems": 41, "home": 12 }` |
 | `usage.ia.navSource` | usage | counts for `sidebar`, `commandPalette`, `breadcrumb`, `link`, `other` | `{ "sidebar": 30, "link": 12, ... }` |
 | `usage.ia.legacyRedirects` | usage | number of old URLs that were redirected | `4` |
 | `usage.ia.notFound` | usage | number of "not found" pages shown | `1` |
+| `usage.dropped` | usage | optional: how many counter or error keys were dropped because of the per-day key limit or a full buffer (omitted when none) | `5` |
 | `errors.fingerprints[].kind` | errors | `backend` or `frontend` | `frontend` |
 | `errors.fingerprints[].errorClass` | errors | a built-in error class name, otherwise `Error` | `TypeError` |
 | `errors.fingerprints[].locationHash` | errors | 16 hex characters | `9f86d081884c7d65` |
@@ -113,7 +114,7 @@ One report is sent per cluster per day, however many pods run. A scheduled job r
 - While the level is `off`, nothing is collected and counter writes are no-ops. A change of level reaches every pod within about 10 seconds.
 - A secondary instance, such as a PR preview, never collects or sends.
 
-Browsers contribute page views and client errors. They batch counts in memory and send them about once a minute, and when the tab is hidden. Only signed-in users contribute, and the server drops anything the current level does not collect.
+Browsers contribute page views and client errors. They batch counts in memory and send them about once a minute. When the tab is hidden or closed, the last batch is sent with a request that outlives the page, so it is not lost. Only signed-in users contribute, and the server drops anything the current level does not collect.
 
 ## The first-login consent step
 

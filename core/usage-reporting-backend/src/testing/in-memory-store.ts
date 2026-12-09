@@ -3,6 +3,7 @@ import {
   MAX_ERROR_FINGERPRINTS_PER_DAY,
   selectWithinCap,
 } from "../caps";
+import { DROPPED_KEY } from "../counter-keys";
 import { errorRowKey, type UsageState, type UsageStore } from "../store";
 
 const keysOfDay = ({ map, day }: { map: Map<string, number>; day: string }) =>
@@ -58,11 +59,13 @@ export function createInMemoryUsageStore(): UsageStore & {
         keyOf: (row) => row.key,
         existingKeys: keysOfDay({ map: counters, day }),
         cap: MAX_COUNTER_KEYS_PER_DAY,
+        exemptKeys: new Set([DROPPED_KEY]),
       });
       for (const row of rows) {
         const key = `${day}|${row.key}`;
         counters.set(key, (counters.get(key) ?? 0) + row.count);
       }
+      return { dropped: requested.length - rows.length };
     },
     async incrementErrors({ day, rows: requested }) {
       const rows = selectWithinCap({
@@ -75,6 +78,7 @@ export function createInMemoryUsageStore(): UsageStore & {
         const key = [day, row.kind, row.errorClass, row.locationHash, row.pluginId].join("|");
         errors.set(key, (errors.get(key) ?? 0) + row.count);
       }
+      return { dropped: requested.length - rows.length };
     },
     async readCounters({ day }) {
       return [...counters.entries()].flatMap(([key, count]) =>

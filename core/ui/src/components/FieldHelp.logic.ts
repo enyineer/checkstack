@@ -1,3 +1,5 @@
+import { trimTrailingSlashes } from "@checkstack/common";
+
 /**
  * Content of one field-help popover. Structurally identical to
  * `FieldHelp` in `@checkstack/automation-common` (and to the `x-help` JSON
@@ -27,7 +29,7 @@ export function resolveDocsUrl({
   root?: string;
 }): string | undefined {
   if (!docsPath || !docsPath.startsWith("/")) return undefined;
-  return `${root.replace(/\/+$/, "")}${docsPath}`;
+  return `${trimTrailingSlashes(root)}${docsPath}`;
 }
 
 /**

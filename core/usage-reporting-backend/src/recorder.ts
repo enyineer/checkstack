@@ -5,6 +5,7 @@ import {
   type UsageReportingLevel,
 } from "@checkstack/usage-reporting-common";
 import {
+  DROPPED_KEY,
   encodeFeatureKey,
   encodeNavKey,
   encodeRouteKey,
@@ -14,7 +15,7 @@ import {
 import { sanitizeFingerprint, type ErrorFingerprintInput } from "./fingerprint";
 import {
   createFirstPartyMatcher,
-  leadingSegment,
+  isCountableRouteId,
   NO_FIRST_PARTY,
   type FirstPartyMatcher,
 } from "./first-party";
@@ -84,13 +85,18 @@ export function createUsageRecorder({
   let level: UsageReportingLevel = "off";
   let counters = new Map<string, number>();
   let errors = new Map<string, StoredError>();
+  /** Keys refused because the buffer was full, until the next flush counts them. */
+  let bufferDropped = 0;
   let flushing: Promise<void> | undefined;
   let firstParty: FirstPartyMatcher = NO_FIRST_PARTY;
   let firstPartyReadAt = Number.NEGATIVE_INFINITY;
 
   const bufferCounter = ({ stored, by }: { stored: string | undefined; by: number }) => {
     if (stored === undefined || !Number.isFinite(by) || by <= 0) return;
-    if (!counters.has(stored) && counters.size >= MAX_BUFFERED_KEYS) return;
+    if (!counters.has(stored) && counters.size >= MAX_BUFFERED_KEYS) {
+      bufferDropped += 1;
+      return;
+    }
     counters.set(stored, (counters.get(stored) ?? 0) + Math.trunc(by));
   };
 
@@ -111,7 +117,10 @@ export function createUsageRecorder({
       existing.count += count;
       return;
     }
-    if (errors.size >= MAX_BUFFERED_KEYS) return;
+    if (errors.size >= MAX_BUFFERED_KEYS) {
+      bufferDropped += 1;
+      return;
+    }
     errors.set(key, { kind, ...fingerprint, count });
   };
 
@@ -142,22 +151,41 @@ export function createUsageRecorder({
     const takenErrors = errors;
     counters = new Map();
     errors = new Map();
+    let dropped = bufferDropped;
+    bufferDropped = 0;
 
     const day = utcDay({ date: now() });
     const keepCounters = levelIncludes({ level, atLeast: "usage" });
     const keepErrors = levelIncludes({ level, atLeast: "errors" });
     try {
       if (keepCounters && takenCounters.size > 0) {
-        await store.incrementCounters({
+        const result = await store.incrementCounters({
           day,
           rows: [...takenCounters.entries()].map(([key, count]) => ({ key, count })),
         });
+        dropped += result.dropped;
       }
       if (keepErrors && takenErrors.size > 0) {
-        await store.incrementErrors({ day, rows: [...takenErrors.values()] });
+        const result = await store.incrementErrors({
+          day,
+          rows: [...takenErrors.values()],
+        });
+        dropped += result.dropped;
       }
     } catch (error) {
       onError?.(error);
+    }
+    // Overflow is counted, never silent: it goes out in the report as
+    // `usage.dropped`. Written last, and exempt from the per-day cap.
+    if (keepCounters && dropped > 0) {
+      try {
+        await store.incrementCounters({
+          day,
+          rows: [{ key: DROPPED_KEY, count: dropped }],
+        });
+      } catch (error) {
+        onError?.(error);
+      }
     }
   };
 
@@ -176,9 +204,7 @@ export function createUsageRecorder({
       for (const view of events.routeViews ?? []) {
         // A route id starts with its plugin id; a third-party plugin's pages
         // are never counted by name.
-        if (!firstParty.isFirstPartyPluginId(leadingSegment({ value: view.routeId }))) {
-          continue;
-        }
+        if (!isCountableRouteId({ routeId: view.routeId, firstParty })) continue;
         bufferCounter({ stored: encodeRouteKey({ routeId: view.routeId }), by: view.count });
       }
       for (const nav of events.navSources ?? []) {

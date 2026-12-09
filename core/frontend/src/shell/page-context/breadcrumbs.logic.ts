@@ -3,6 +3,7 @@ import {
   IA_SETTINGS,
   fillRoutePath,
   isExemptPlacement,
+  trimTrailingSlashes,
 } from "@checkstack/common";
 import { iaTrail, type IaTree } from "@checkstack/frontend-api";
 
@@ -27,7 +28,7 @@ export interface ShellCrumb {
 }
 
 function trimSlash(path: string): string {
-  return path.length > 1 ? path.replace(/\/+$/, "") : path;
+  return path.length > 1 ? trimTrailingSlashes(path) : path;
 }
 
 /**

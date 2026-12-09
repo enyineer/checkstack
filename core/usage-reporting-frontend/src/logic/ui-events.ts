@@ -1,8 +1,9 @@
 import {
+  HOME_ROUTE_ID,
+  isReportableRouteId,
   MAX_UI_COUNT,
   MAX_UI_ROUTE_ENTRIES,
   NAV_SOURCES,
-  ROUTE_ID_PATTERN,
   type NavSource,
   type RecordUiEventsInput,
 } from "@checkstack/usage-reporting-common";
@@ -10,9 +11,21 @@ import {
 /** How often buffered counters are flushed (also on tab hide and unmount). */
 export const UI_FLUSH_INTERVAL_MS = 60_000;
 
-/** A route id is `<pluginId>.<routeName>`; anything else is never counted. */
-export function isReportableRouteId({ routeId }: { routeId: string }): boolean {
-  return routeId.length <= 100 && ROUTE_ID_PATTERN.test(routeId);
+/**
+ * The id a pathname is counted under: the registered route's id, or `home` for
+ * the Home page. Home is rendered by the app shell itself (no plugin route is
+ * registered for `/`), so it has no `<pluginId>.<routeName>` id and is named
+ * explicitly; every other unmatched path stays uncounted.
+ */
+export function resolveCountedRouteId({
+  matchedRouteId,
+  pathname,
+}: {
+  matchedRouteId: string | undefined;
+  pathname: string;
+}): string | undefined {
+  if (matchedRouteId !== undefined) return matchedRouteId;
+  return pathname.replaceAll(/\/+$/g, "") === "" ? HOME_ROUTE_ID : undefined;
 }
 
 /**
@@ -44,8 +57,8 @@ export class UiEventBatcher {
   }): boolean {
     if (pathname === this.lastPathname) return false;
     if (routeId === undefined || !isReportableRouteId({ routeId })) {
-      // Not a counted page (Home, an unmatched URL, a legacy URL that is about
-      // to redirect). The path is not remembered, so the page it resolves to
+      // Not a counted page (an unmatched URL, a legacy URL that is about to
+      // redirect). The path is not remembered, so the page it resolves to
       // is still counted once.
       return false;
     }

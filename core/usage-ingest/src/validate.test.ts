@@ -22,6 +22,26 @@ describe("parseReportBody", () => {
     if (result.ok) expect(result.periodStart).toBe("2026-12-08T00:00:00.000Z");
   });
 
+  it("accepts the Home route id and the optional dropped counter", () => {
+    const report = makeReport({ routeViews: { home: 4, "catalog.systems": 1 } });
+    const withDropped = {
+      ...report,
+      usage: report.usage && { ...report.usage, dropped: 12 },
+    };
+    for (const body of [report, withDropped]) {
+      const result = parseReportBody({ text: JSON.stringify(body), now: NOW });
+      expect(result.ok).toBe(true);
+    }
+  });
+
+  it("still rejects route ids that are not <plugin>.<route> or a shell id", () => {
+    const result = parseReportBody({
+      text: JSON.stringify(makeReport({ routeViews: { "home page": 1 } })),
+      now: NOW,
+    });
+    expect(result.ok).toBe(false);
+  });
+
   it("rejects malformed JSON and non-objects", () => {
     expect(parseReportBody({ text: "{", now: NOW }).ok).toBe(false);
     expect(parseReportBody({ text: "[]", now: NOW }).ok).toBe(false);

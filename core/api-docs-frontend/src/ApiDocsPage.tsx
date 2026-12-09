@@ -44,6 +44,7 @@ import {
 } from "./filter.logic";
 import { useCallerAccess } from "./use-caller-access";
 import { accessKindForUserType } from "./apiDocsStatus.logic";
+import { trimTrailingSlashes } from "@checkstack/common";
 
 type View = "overview" | "endpoints";
 
@@ -178,7 +179,7 @@ function OverviewView({
           <CardTitle>Base URL</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <CopyableValue value={`${baseUrl.replace(/\/+$/, "")}/rest`} label="REST base URL" />
+          <CopyableValue value={`${trimTrailingSlashes(baseUrl)}/rest`} label="REST base URL" />
           <p className="text-sm text-muted-foreground">
             {overview.totals.endpoints} endpoints in {overview.plugins.length} plugins;{" "}
             {overview.totals.external} accept an application key

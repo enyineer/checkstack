@@ -4,6 +4,7 @@
  * so what a person copies and what an agent reads never differ.
  */
 import type { JsonValue } from "@checkstack/common";
+import { trimTrailingSlashes } from "@checkstack/common";
 
 /** Placeholder every snippet reads the application key from. Never a real secret. */
 export const API_KEY_ENV_VAR = "CHECKSTACK_API_KEY";
@@ -101,7 +102,7 @@ export function buildRequestExamples({
   plugin: string;
   procedure: string;
 }): RequestExamples {
-  const origin = baseUrl.replace(/\/+$/, "");
+  const origin = trimTrailingSlashes(baseUrl);
   const method = encoding === "query" ? "GET" : "POST";
   const query = encoding === "query" ? encodeQueryString({ input }) : "";
   const url = `${origin}${path}${query ? `?${query}` : ""}`;

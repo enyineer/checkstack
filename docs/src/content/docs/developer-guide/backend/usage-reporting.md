@@ -184,6 +184,10 @@ One-time setup (creating the D1 database, putting its id in `wrangler.toml`, the
 
 - Test a new metric's `collect` and that the key passes `FeatureKeySchema`.
 - `buildUsageReport` is pure and always parses its result with `UsageReportSchema`, so a test on the builder proves nothing outside the schema can leave the instance.
-- The browser-callable procedures `recordUiEvents` and `recordClientErrors` are capped per day in the store (2000 distinct counter keys, 500 distinct error fingerprints; new keys beyond that are dropped, existing keys keep counting).
+- The browser-callable procedures `recordUiEvents` and `recordClientErrors` are capped per day in the store (2000 distinct counter keys, 500 distinct error fingerprints; new keys beyond that are dropped, existing keys keep counting). The Postgres store checks and inserts inside one transaction that holds a per-table, per-day advisory lock (`pg_advisory_xact_lock`), so any number of pods cannot push a day past its cap. `store.it.test.ts` proves it against a real database (`CHECKSTACK_IT=1`).
+- Dropped keys are never silent. The store returns how many it refused, the recorder adds its own buffer overflow, and the total is written to the `x:dropped` counter (exempt from the cap) and reported as the optional `usage.dropped` field. The ingest Worker validates with the same schema and older Workers ignore the field.
+- The Home page has no plugin route (the app shell renders it), so its page id is the fixed word `home` (`SHELL_ROUTE_IDS` in `report.ts`); every other page id is `<pluginId>.<routeName>` with a first-party plugin id.
+- The recorder flushes on shutdown through `env.registerShutdownHook` with a 5 second budget, so a SIGTERM writes the buffered counters without ever blocking the shutdown. See the plugin lifecycle section of the plugins page.
+- The browser sends its last batch on `pagehide` and when the tab becomes hidden as a `keepalive` fetch built by oRPC's own `RPCLink` (`logic/keepalive.ts`). A `sendBeacon` cannot be used here because the endpoint needs the JSON content type and the session cookie.
 - `setLevel` is excluded from AI tools: consent is a human decision. Agents can read the status and preview the report.
 - Run the suites with `bun run test core/usage-reporting-backend`, `bun run test core/usage-reporting-frontend` and `bun run test core/usage-ingest`.

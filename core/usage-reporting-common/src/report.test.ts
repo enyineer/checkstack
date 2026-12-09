@@ -1,9 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import {
   bucketize,
+  HOME_ROUTE_ID,
+  isReportableRouteId,
   levelIncludes,
   MAX_ERROR_FINGERPRINTS,
   ROUTE_ID_PATTERN,
+  RouteIdSchema,
   SCHEMA_VERSION,
   UsageReportSchema,
   UsageReportSchemaV1,
@@ -211,6 +214,53 @@ describe("route id vocabulary", () => {
     expect(ROUTE_ID_PATTERN.test("/systems/123")).toBe(false);
     expect(ROUTE_ID_PATTERN.test("a user typed this")).toBe(false);
     expect(ROUTE_ID_PATTERN.test("catalog")).toBe(false);
+  });
+
+  it("accepts the closed shell ids (Home) and nothing like them", () => {
+    expect(isReportableRouteId({ routeId: HOME_ROUTE_ID })).toBe(true);
+    expect(isReportableRouteId({ routeId: "catalog.systems" })).toBe(true);
+    expect(isReportableRouteId({ routeId: "homepage" })).toBe(false);
+    expect(isReportableRouteId({ routeId: "Home" })).toBe(false);
+    expect(isReportableRouteId({ routeId: "/" })).toBe(false);
+    expect(RouteIdSchema.safeParse("home").success).toBe(true);
+    expect(RouteIdSchema.safeParse("home page").success).toBe(false);
+    expect(
+      RecordUiEventsInputSchema.safeParse({
+        routeViews: [{ routeId: "home", count: 2 }],
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe("dropped counter", () => {
+  it("is optional in the usage section, so older reports still parse", () => {
+    const report = basicReport();
+    const usage = {
+      features: {},
+      ia: {
+        routeViews: { home: 1 },
+        navSource: { sidebar: 0, commandPalette: 0, breadcrumb: 0, link: 0, other: 0 },
+        legacyRedirects: 0,
+        notFound: 0,
+      },
+    };
+    expect(
+      UsageReportSchema.safeParse({ ...report, level: "usage", usage }).success,
+    ).toBe(true);
+    expect(
+      UsageReportSchema.safeParse({
+        ...report,
+        level: "usage",
+        usage: { ...usage, dropped: 7 },
+      }).success,
+    ).toBe(true);
+    expect(
+      UsageReportSchema.safeParse({
+        ...report,
+        level: "usage",
+        usage: { ...usage, dropped: -1 },
+      }).success,
+    ).toBe(false);
   });
 });
 

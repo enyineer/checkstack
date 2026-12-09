@@ -1,4 +1,4 @@
-import { extractErrorMessage, qualifyAccessRuleId } from "@checkstack/common";
+import { extractErrorMessage, qualifyAccessRuleId, trimTrailingSlashes } from "@checkstack/common";
 import {
   opaqueBearerToken,
   toInputJsonSchema,
@@ -192,7 +192,7 @@ export function buildMcpResourceMetadataUrl({
 }: {
   baseUrl: string;
 }): string {
-  return `${baseUrl.replace(/\/+$/, "")}/.well-known/oauth-protected-resource${MCP_ENDPOINT_PATH}`;
+  return `${trimTrailingSlashes(baseUrl)}/.well-known/oauth-protected-resource${MCP_ENDPOINT_PATH}`;
 }
 
 function formatIssues({

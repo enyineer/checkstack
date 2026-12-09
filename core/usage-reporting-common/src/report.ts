@@ -132,7 +132,30 @@ export type NavSource = z.infer<typeof NavSourceSchema>;
 
 /** An IA route id: `<pluginId>.<routeName>`, e.g. `catalog.systems`. */
 export const ROUTE_ID_PATTERN = /^[a-z0-9-]+\.[a-zA-Z0-9-]+$/;
-export const RouteIdSchema = z.string().max(100).regex(ROUTE_ID_PATTERN);
+
+/** The id the app shell reports for the Home page (`/`). */
+export const HOME_ROUTE_ID = "home" as const;
+
+/**
+ * Pages the app shell renders itself, with no plugin route behind them, so
+ * they have no `<pluginId>.<routeName>` id. A closed list of fixed words:
+ * nothing in it can carry user text.
+ */
+export const SHELL_ROUTE_IDS = [HOME_ROUTE_ID] as const;
+
+/** True for a `<pluginId>.<routeName>` id or one of the closed shell ids. */
+export function isReportableRouteId({ routeId }: { routeId: string }): boolean {
+  return (
+    routeId.length <= 100 &&
+    (ROUTE_ID_PATTERN.test(routeId) ||
+      (SHELL_ROUTE_IDS as readonly string[]).includes(routeId))
+  );
+}
+
+export const RouteIdSchema = z.union([
+  z.string().max(100).regex(ROUTE_ID_PATTERN),
+  z.enum(SHELL_ROUTE_IDS),
+]);
 
 /**
  * A feature counter key: `<pluginId>.<counter>` with an optional id-like
@@ -304,6 +327,12 @@ export const UsageSectionSchema = z.object({
     legacyRedirects: CountSchema,
     notFound: CountSchema,
   }),
+  /**
+   * How many counter or error keys this instance had to drop (a per-day key
+   * cap or a full buffer) while the period was collected. Optional: older
+   * instances do not send it, older ingest Workers ignore it. Omitted when 0.
+   */
+  dropped: CountSchema.optional(),
 });
 export type UsageSection = z.infer<typeof UsageSectionSchema>;
 

@@ -16,19 +16,22 @@ export function selectWithinCap<T>({
   keyOf,
   existingKeys,
   cap,
+  exemptKeys,
 }: {
   rows: readonly T[];
   keyOf: (row: T) => string;
   /** Distinct keys already stored for the day. */
   existingKeys: ReadonlySet<string>;
   cap: number;
+  /** Bookkeeping keys that are always admitted and never use up room. */
+  exemptKeys?: ReadonlySet<string>;
 }): T[] {
-  let room = cap - existingKeys.size;
+  let room = cap - [...existingKeys].filter((key) => !exemptKeys?.has(key)).length;
   const accepted: T[] = [];
   const admitted = new Set<string>();
   for (const row of rows) {
     const key = keyOf(row);
-    if (existingKeys.has(key) || admitted.has(key)) {
+    if (exemptKeys?.has(key) || existingKeys.has(key) || admitted.has(key)) {
       accepted.push(row);
     } else if (room > 0) {
       room -= 1;

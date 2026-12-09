@@ -7,7 +7,8 @@ import {
   levelIncludes,
   UsageReportingApi,
 } from "@checkstack/usage-reporting-common";
-import { useUsageReportingStatus } from "../hooks";
+import { useKeepaliveSender, useUsageReportingStatus } from "../hooks";
+import { flushPending } from "../logic/keepalive";
 import {
   ClientErrorBatcher,
   errorOfErrorEvent,
@@ -46,6 +47,11 @@ function ActiveClientErrorRecorder() {
     batcherRef.current = new ClientErrorBatcher();
   }
   const batcher = batcherRef.current;
+  // The last batch is sent as a keepalive request so it survives the page
+  // closing (a normal request is cancelled).
+  const sendKeepalive = useKeepaliveSender({ procedure: "recordClientErrors" });
+  const sendKeepaliveRef = useRef(sendKeepalive);
+  sendKeepaliveRef.current = sendKeepalive;
 
   useEffect(() => {
     const ownOrigin = globalThis.location.origin;
@@ -72,18 +78,25 @@ function ActiveClientErrorRecorder() {
       if (batch === undefined) return;
       mutateRef.current(batch);
     };
+    const flushOnExit = () =>
+      flushPending({
+        drain: () => batcher.drain(),
+        send: (batch) => sendKeepaliveRef.current(batch),
+      });
     const interval = setInterval(flush, UI_FLUSH_INTERVAL_MS);
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") flush();
+      if (document.visibilityState === "hidden") flushOnExit();
     };
     document.addEventListener("visibilitychange", onVisibility);
+    globalThis.addEventListener("pagehide", flushOnExit);
     return () => {
       unsubscribeCaught();
       globalThis.removeEventListener("error", onError);
       globalThis.removeEventListener("unhandledrejection", onRejection);
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
-      flush();
+      globalThis.removeEventListener("pagehide", flushOnExit);
+      flushOnExit();
     };
   }, [batcher]);
 

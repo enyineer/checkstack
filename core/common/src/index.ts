@@ -35,3 +35,4 @@ export * from "./settings";
 export * from "./settings-gate-text";
 export * from "./time-range";
 export * from "./usable-gate";
+export * from "./trim-slashes";

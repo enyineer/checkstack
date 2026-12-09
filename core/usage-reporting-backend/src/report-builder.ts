@@ -16,6 +16,7 @@ import { decodeCounterKey } from "./counter-keys";
 import type { BasicFacts } from "./facts";
 import {
   createFirstPartyMatcher,
+  isCountableRouteId,
   leadingSegment,
   type FirstPartyMatcher,
 } from "./first-party";
@@ -156,6 +157,7 @@ export function buildUsageReport(input: BuildReportInput): UsageReport {
     const navSource = { sidebar: 0, commandPalette: 0, breadcrumb: 0, link: 0, other: 0 };
     let legacyRedirects = 0;
     let notFound = 0;
+    let dropped = 0;
 
     for (const counter of input.counters) {
       const decoded = decodeCounterKey({ stored: counter.key });
@@ -168,11 +170,7 @@ export function buildUsageReport(input: BuildReportInput): UsageReport {
           break;
         }
         case "route": {
-          if (
-            firstParty.isFirstPartyPluginId(
-              leadingSegment({ value: decoded.routeId }),
-            )
-          ) {
+          if (isCountableRouteId({ routeId: decoded.routeId, firstParty })) {
             add({ into: routeViews, key: decoded.routeId, count });
           }
           break;
@@ -187,6 +185,10 @@ export function buildUsageReport(input: BuildReportInput): UsageReport {
         }
         case "notFound": {
           notFound += count;
+          break;
+        }
+        case "dropped": {
+          dropped += count;
           break;
         }
       }
@@ -212,6 +214,8 @@ export function buildUsageReport(input: BuildReportInput): UsageReport {
         legacyRedirects: clampCount(legacyRedirects),
         notFound: clampCount(notFound),
       },
+      // Omitted at 0 so a report without drops is identical to before.
+      ...(dropped > 0 ? { dropped: clampCount(dropped) } : {}),
     };
   }
 

@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, trimTrailingSlashes } from "@checkstack/common";
 import { signInPathReturningTo } from "@checkstack/auth-common";
 import { dashboardsRoutes, type Dashboard } from "@checkstack/dashboards-common";
 
@@ -20,7 +20,7 @@ export interface DashboardViewLinks {
  * trailing slash.
  */
 export function appBaseUrl({ env = process.env }: { env?: Record<string, string | undefined> } = {}): string {
-  return (env.BASE_URL || "http://localhost:3000").replace(/\/+$/, "");
+  return trimTrailingSlashes((env.BASE_URL || "http://localhost:3000"));
 }
 
 export function dashboardViewLinks({

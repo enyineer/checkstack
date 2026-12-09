@@ -1,7 +1,7 @@
 import {
   FeatureKeySchema,
+  isReportableRouteId,
   NAV_SOURCES,
-  ROUTE_ID_PATTERN,
   type NavSource,
 } from "@checkstack/usage-reporting-common";
 
@@ -17,13 +17,19 @@ const NAV_PREFIX = "n:";
 
 export const LEGACY_REDIRECT_KEY = "x:legacy";
 export const NOT_FOUND_KEY = "x:notfound";
+/**
+ * Keys or events this instance had to drop (a per-day key cap or a full
+ * buffer). Always admitted by the stores, whatever the cap says.
+ */
+export const DROPPED_KEY = "x:dropped";
 
 export type DecodedCounter =
   | { kind: "feature"; key: string }
   | { kind: "route"; routeId: string }
   | { kind: "nav"; source: NavSource }
   | { kind: "legacyRedirect" }
-  | { kind: "notFound" };
+  | { kind: "notFound" }
+  | { kind: "dropped" };
 
 /** The stored key for a feature counter, or undefined if it is not a valid key. */
 export function encodeFeatureKey({ key }: { key: string }): string | undefined {
@@ -37,7 +43,7 @@ export function encodeRouteKey({
 }: {
   routeId: string;
 }): string | undefined {
-  return routeId.length <= 100 && ROUTE_ID_PATTERN.test(routeId)
+  return isReportableRouteId({ routeId })
     ? `${ROUTE_PREFIX}${routeId}`
     : undefined;
 }
@@ -55,6 +61,7 @@ export function decodeCounterKey({
 }): DecodedCounter | undefined {
   if (stored === LEGACY_REDIRECT_KEY) return { kind: "legacyRedirect" };
   if (stored === NOT_FOUND_KEY) return { kind: "notFound" };
+  if (stored === DROPPED_KEY) return { kind: "dropped" };
   if (stored.startsWith(FEATURE_PREFIX)) {
     const key = stored.slice(FEATURE_PREFIX.length);
     return encodeFeatureKey({ key }) ? { kind: "feature", key } : undefined;
