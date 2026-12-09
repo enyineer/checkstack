@@ -20,7 +20,7 @@ import {
   UserChannelCard,
   type UserDeliveryChannel,
 } from "../components/UserChannelCard";
-import { NotificationSubscriptionsSection } from "./NotificationSubscriptionsPage";
+import { NotificationSubscriptionsSection } from "../components/NotificationSubscriptionsSection";
 
 /**
  * Settings > Personal > Notifications: how you are reached (your channels)
