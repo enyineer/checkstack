@@ -1,9 +1,9 @@
+import { useAllMaintenances } from "../use-all-maintenances";
 import React, { useMemo } from "react";
 import { Link } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
-  MaintenanceApi,
   maintenanceRoutes,
   type MaintenanceWithSystems,
 } from "@checkstack/maintenance-common";
@@ -35,16 +35,13 @@ import { selectUpcomingMaintenances } from "./dashboardUpcoming.logic";
  */
 export const DashboardUpcomingMaintenances: React.FC = () => {
   const { isLowPower } = usePerformance();
-  const maintenanceClient = usePluginClient(MaintenanceApi);
   const catalogClient = usePluginClient(CatalogApi);
 
   // Default list excludes completed; we further filter to `scheduled` only.
   // Kept fresh via SignalAutoInvalidator on `[["maintenance"]]`.
-  const { data: maintenancesData, isLoading } =
-    maintenanceClient.listMaintenances.useQuery(
-      { includeCompleted: false },
-      { refetchOnMount: "always", staleTime: 30_000 },
-    );
+  const { data: maintenancesData, isLoading } = useAllMaintenances({
+    filters: { includeCompleted: false },
+  });
   const { data: entitiesData } = catalogClient.getEntities.useQuery(
     {},
     { staleTime: 30_000 },
@@ -56,7 +53,7 @@ export const DashboardUpcomingMaintenances: React.FC = () => {
   );
 
   const upcoming = useMemo(() => {
-    const all = maintenancesData?.maintenances ?? [];
+    const all = maintenancesData?.items ?? [];
     return selectUpcomingMaintenances({
       maintenances: all,
       now: new Date(),

@@ -1,3 +1,4 @@
+import { collectAllPages } from "@checkstack/common";
 import type { DashboardWidgetSnapshotReader } from "@checkstack/dashboards-backend";
 import type { TableFrame } from "@checkstack/dashboards-common";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -70,9 +71,15 @@ export function buildUpcomingMaintenanceFrame({
 export const upcomingMaintenanceWidgetReader: DashboardWidgetSnapshotReader = {
   widgetId: UPCOMING_MAINTENANCE_WIDGET_ID,
   async read({ gate, readableSystemIds, rpcClient }) {
-    const { maintenances } = await rpcClient
-      .forPlugin(MaintenanceApi)
-      .listMaintenances({ includeCompleted: false });
+    const maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
+    const { items: maintenances } = await collectAllPages({
+      fetchPage: ({ limit, offset }) =>
+        maintenanceClient.listMaintenances({
+          includeCompleted: false,
+          limit,
+          offset,
+        }),
+    });
     const allowed = new Set(
       await gate({
         accessRule: maintenanceAccess.maintenance.read,

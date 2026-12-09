@@ -129,11 +129,18 @@ headless component mounted on an **app-level** slot:
 ```tsx
 export const IncidentMentionRegistrar = () => {
   const client = usePluginClient(IncidentApi);
-  // Closed records are INCLUDED - see "Ranking" below.
-  const { data } = client.listIncidents.useQuery({ includeResolved: true });
+  // Closed records are INCLUDED - see "Ranking" below. The list is paginated,
+  // so read every page (`useAllPagesQuery` never drops rows silently).
+  const { data } = useAllPagesQuery({
+    pluginId: IncidentApi.pluginId,
+    procedure: "listIncidents",
+    filters: { includeResolved: true },
+    fetchPage: ({ limit, offset }) =>
+      client.listIncidents.call({ includeResolved: true, limit, offset }),
+  });
 
   useEffect(() => {
-    const candidates = (data?.incidents ?? []).map((incident) => ({
+    const candidates = (data?.items ?? []).map((incident) => ({
       id: incident.id,
       label: incident.title,
       description: `Incident - ${incident.status}`,

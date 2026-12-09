@@ -22,6 +22,10 @@ import {
   type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_HOSTNAME_CHARS,
+  MAX_IDENTIFIER_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  MAX_PEM_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -48,22 +52,30 @@ export const postgresConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection fields: support `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable).
-  host: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "PostgreSQL server hostname. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "PostgreSQL server hostname. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
     .default(5432)
     .describe("PostgreSQL port"),
-  database: configString({ "x-templatable": true }).describe(
-    "Database name. Supports templating, e.g. {{ environment.database }}",
-  ),
-  user: configString({ "x-templatable": true }).describe(
-    "Database user. Supports templating, e.g. {{ environment.user }}",
-  ),
-  password: configSecret({ id: "password" }).describe("Database password"),
+  database: configString({ "x-templatable": true })
+    .max(MAX_IDENTIFIER_CHARS)
+    .describe(
+      "Database name. Supports templating, e.g. {{ environment.database }}",
+    ),
+  user: configString({ "x-templatable": true })
+    .max(MAX_IDENTIFIER_CHARS)
+    .describe(
+      "Database user. Supports templating, e.g. {{ environment.user }}",
+    ),
+  password: configSecret({ id: "password" })
+    .max(MAX_CREDENTIAL_CHARS)
+    .describe("Database password"),
   ssl: configBoolean({}).default(false).describe("Use SSL connection"),
   sslRejectUnauthorized: configBoolean({})
     .default(false)
@@ -71,6 +83,7 @@ export const postgresConfigSchema = baseStrategyConfigSchema.extend({
       "Verify the server's TLS certificate (only applies when SSL is enabled). Off by default for backwards compatibility; turn it on to reject self-signed / untrusted certificates.",
     ),
   sslCa: configString({ "x-editor-types": ["raw"] })
+    .max(MAX_PEM_CHARS)
     .optional()
     .describe(
       "Optional PEM-encoded CA certificate(s) used to verify the server certificate when SSL verification is enabled (e.g. a private CA).",

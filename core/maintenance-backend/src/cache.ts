@@ -33,7 +33,8 @@ function stableStringify(value: unknown): string {
 const listKey = (filters: unknown): string =>
   `${LIST_PREFIX}${stableStringify(filters ?? {})}`;
 
-type ListResult = Awaited<ReturnType<MaintenanceService["listMaintenances"]>>;
+/** The cached list is the ORDERED ids of every match; rows load per page. */
+type ListResult = string[];
 type MaintenanceResult = Awaited<
   ReturnType<MaintenanceService["getMaintenance"]>
 >;

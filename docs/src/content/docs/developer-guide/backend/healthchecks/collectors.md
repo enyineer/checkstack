@@ -397,6 +397,22 @@ export class CpuCollector implements CollectorStrategy<SshTransportClient, ...> 
 }
 ```
 
+## Config bounds and descriptions
+
+Strategy and collector configs are the AI-facing and GitOps-facing surface, so every field is described and every string, number, array and record is bounded. Take the limits from `@checkstack/backend-api` (`MAX_HOSTNAME_CHARS`, `MAX_URL_CHARS`, `MAX_IDENTIFIER_CHARS`, `MAX_CREDENTIAL_CHARS`, `MAX_PEM_CHARS`, `MAX_PATH_CHARS`, `MAX_COMMAND_CHARS`, `MAX_SCRIPT_CHARS`, `MAX_TIMEOUT_MS`, ...) and cap a `z.record` with `maxEntries`. Templated fields only need `.max()`: the stored template is not a valid URL until it is rendered.
+
+```ts
+const configSchema = z.object({
+  host: configString({ "x-templatable": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe("Hostname. Supports templating."),
+  timeout: z.number().int().min(100).max(MAX_TIMEOUT_MS).default(5000)
+    .describe("Timeout in milliseconds (100 to 600000)"),
+});
+```
+
+Add a test that runs `auditConfigBounds({ schema })` for each config schema; it returns one issue per missing description or bound and must return an empty list.
+
 ## Schema Definitions
 
 ### Configuration Schema

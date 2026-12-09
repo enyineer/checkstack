@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { sloAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -70,7 +70,7 @@ export const sloContract = {
     access: [sloAccess.slo.read],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(
       z
         .object({
@@ -95,7 +95,7 @@ export const sloContract = {
     access: [sloAccess.slo.read],
     instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } }, // scoped to a single system
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(
       z.array(
         z.object({
@@ -122,7 +122,7 @@ export const sloContract = {
     instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", recordKey: "systems" } }, // record keyed by systemId
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()).max(1000) }))
+    .input(z.object({ systemIds: z.array(ResourceIdSchema).max(1000) }))
     .output(
       z.object({
         systems: z.record(
@@ -208,7 +208,7 @@ export const sloContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ success: z.boolean() })),
 
   // ==========================================================================
@@ -233,7 +233,7 @@ export const sloContract = {
   })
     .input(
       z.object({
-        objectiveId: z.string(),
+        objectiveId: ResourceIdSchema,
         limit: z
           .number()
           .int()
@@ -263,7 +263,7 @@ export const sloContract = {
   })
     .input(
       z.object({
-        objectiveId: z.string(),
+        objectiveId: ResourceIdSchema,
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
       })
@@ -316,7 +316,7 @@ export const sloContract = {
     access: [sloAccess.slo.read],
     instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } }, // scoped to a single system
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.object({ achievements: z.array(SloAchievementSchema) })),
 
   /**

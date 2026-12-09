@@ -10,6 +10,7 @@ import {
   aggregatedAverage,
   aggregatedMinMax,
   type InferAggregatedResult,
+  MAX_IDENTIFIER_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -26,6 +27,7 @@ import type { JenkinsTransportClient } from "../transport-client";
 const nodeHealthConfigSchema = z.object({
   nodeName: z
     .string()
+    .max(MAX_IDENTIFIER_CHARS)
     .optional()
     .describe("Specific node name to check (leave empty for all nodes)"),
 });

@@ -6,11 +6,12 @@ import {
   INCIDENT_UPDATED,
   pluginMetadata as incidentPluginMetadata,
   parseIncidentReference,
+  ListIncidentsInputSchema,
 } from "@checkstack/incident-common";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
-  fillReadablePage,
+  readableIdPage,
   Logger,
   type EventBus,
   type RpcContext,
@@ -252,37 +253,33 @@ export function createRouter({
 
   return os.router({
     listIncidents: os.listIncidents.handler(async ({ input: rawInput, context }) => {
-      // The contract default (500) only applies when an input object is sent.
-      const input = { ...rawInput, limit: rawInput?.limit ?? 500 };
-      // A SQL LIMIT runs BEFORE the `listKey` read post-filter, so a team-scoped
-      // caller could get fewer than `limit` rows. When the platform exposes the
-      // `listAccess` pre-filter hook, page until `limit` READABLE rows are
-      // collected. The post-filter still enforces on the final output.
-      const readable = context.listAccess?.incidents;
-      if (readable) {
-        const incidents = await fillReadablePage({
-          limit: input.limit,
-          filterReadableIds: readable.filterReadableIds,
-          fetchBatch: ({ offset, size }) => {
-            const batch = { ...input, limit: size, offset };
-            // Same cache-vs-no-cache decision as the unlimited path.
-            return input.query
-              ? service.listIncidents(batch)
-              : cache.wrapList(batch, () => service.listIncidents(batch));
-          },
-        });
-        return { incidents };
-      }
+      // The contract defaults only apply when an input object is sent.
+      const { limit, offset, ...filters } = ListIncidentsInputSchema.parse(
+        rawInput ?? {},
+      );
       // Free-text searches are unbounded in shape, so they bypass the shared
-      // list cache instead of fragmenting it into one entry per search term.
-      if (input.query) {
-        return { incidents: await service.listIncidents(input) };
-      }
-      return {
-        incidents: await cache.wrapList(input, () =>
-          service.listIncidents(input),
-        ),
-      };
+      // id-list cache instead of fragmenting it into one entry per term.
+      const listOrderedIds = () =>
+        filters.query
+          ? service.listIncidentIds(filters)
+          : cache.wrapList(filters, () => service.listIncidentIds(filters));
+      // The platform exposes `listAccess` for the `listKey` rule on every call:
+      // resolve the READABLE ordered ids first so `total` and the page are
+      // exact for team-scoped callers too (a SQL LIMIT before the read
+      // post-filter would return short pages and a wrong total). The
+      // post-filter still enforces on the final output.
+      const readable = context.listAccess?.items;
+      const { items, total } = await readableIdPage({
+        limit,
+        offset,
+        listOrderedIds,
+        // Absent only if the contract drops `listKey`; then every row is
+        // readable and the platform post-filter is the sole gate.
+        filterReadableIds:
+          readable?.filterReadableIds ?? (({ ids }) => Promise.resolve(ids)),
+        loadRows: ({ ids }) => service.listIncidents({ ids }),
+      });
+      return { items, total, limit, offset };
     }),
 
     resolveIncidentRefs: os.resolveIncidentRefs.handler(async ({ input }) => {

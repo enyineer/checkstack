@@ -1,3 +1,4 @@
+import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
 /**
  * `pattern-occurrence` collector: assert on a single Drain pattern's activity
  * within a window - e.g. `occurrenceCount >= 3` for a known error template, or
@@ -44,6 +45,9 @@ import type { LogStreamHealthClient } from "./strategy";
 import type { PatternAlertCounter } from "./pattern-alerts";
 import { buildPatternOccurrence } from "./window";
 
+/** Longest evaluation window a health collector accepts (one day). */
+const MAX_WINDOW_SECONDS = 86_400;
+
 export { PATTERN_OCCURRENCE_COLLECTOR_ID } from "@checkstack/logstream-common";
 
 /**
@@ -66,6 +70,7 @@ const patternOccurrenceConfigSchema = z.object({
     "x-options-resolver": PATTERN_OPTIONS_RESOLVER,
   })
     .min(1)
+    .max(MAX_RESOURCE_ID_CHARS)
     .describe(
       "The log pattern (Drain template) to count. Select the log stream " +
         "under General first - this list offers that stream's patterns, " +
@@ -79,6 +84,7 @@ const patternOccurrenceConfigSchema = z.object({
   windowSeconds: configNumber({})
     .int()
     .min(MIN_WINDOW_SECONDS)
+    .max(MAX_WINDOW_SECONDS)
     .optional()
     .describe(
       "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",

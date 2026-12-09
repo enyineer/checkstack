@@ -40,6 +40,9 @@ import {
 import type { TraceStreamHealthClient } from "./strategy";
 import { buildOperationLatency } from "./window";
 
+/** Longest evaluation window a health collector accepts (one day). */
+const MAX_WINDOW_SECONDS = 86_400;
+
 export const OPERATION_LATENCY_COLLECTOR_ID = "operation-latency";
 
 // ============================================================================
@@ -51,6 +54,7 @@ const operationLatencyConfigSchema = z.object({
     "x-options-resolver": TRACESTREAM_SERVICE_OPTIONS_RESOLVER,
   })
     .min(1)
+    .max(256)
     .describe(
       "The service to evaluate. Select the trace stream under General first - " +
         "this list offers that stream's discovered services (empty until the " +
@@ -64,6 +68,7 @@ const operationLatencyConfigSchema = z.object({
     // picker stays permanently at "No options available".
     "x-depends-on": ["serviceName"],
   })
+    .max(1024)
     .optional()
     .describe(
       "Optional operation (span name) to narrow to. Leave empty to aggregate " +
@@ -72,6 +77,7 @@ const operationLatencyConfigSchema = z.object({
   windowSeconds: configNumber({})
     .int()
     .min(MIN_WINDOW_SECONDS)
+    .max(MAX_WINDOW_SECONDS)
     .optional()
     .describe(
       "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",

@@ -11,6 +11,9 @@ import {
   VersionedAggregated,
   type HealthCheckRunForAggregation,
   type InferAggregatedResult,
+  MAX_HOSTNAME_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  MAX_IDENTIFIER_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -67,9 +70,11 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
   // env-less run legitimately renders the template to "" - so emptiness is
   // enforced POST-RENDER in `createClient` (see {@link renderedHostSchema}),
   // matching the other strategy connection fields (TCP/MySQL host).
-  host: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "Hostname or IP address of the SNMP agent. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "Hostname or IP address of the SNMP agent. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
@@ -78,9 +83,11 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
     .describe("SNMP UDP port"),
   version: snmpVersionSchema.default("2c").describe("SNMP protocol version"),
   community: configSecret({ id: "community" })
+    .max(MAX_CREDENTIAL_CHARS)
     .default("public")
     .describe("SNMP community string (v1 / v2c)"),
   v3Username: configString({})
+    .max(MAX_IDENTIFIER_CHARS)
     .optional()
     .describe("SNMPv3 security user name"),
   v3SecurityLevel: snmpSecurityLevelSchema
@@ -90,12 +97,14 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
     .optional()
     .describe("SNMPv3 authentication protocol"),
   v3AuthKey: configSecret({ id: "v3AuthKey" })
+    .max(MAX_CREDENTIAL_CHARS)
     .optional()
     .describe("SNMPv3 authentication key / password"),
   v3PrivProtocol: snmpPrivProtocolSchema
     .optional()
     .describe("SNMPv3 privacy protocol"),
   v3PrivKey: configSecret({ id: "v3PrivKey" })
+    .max(MAX_CREDENTIAL_CHARS)
     .optional()
     .describe("SNMPv3 privacy key / password"),
 });

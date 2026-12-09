@@ -17,6 +17,10 @@ import {
   resolveAndValidateHost,
   type GuardedLookupFn,
   type Logger,
+  MAX_LIST_ENTRIES,
+  MAX_IDENTIFIER_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  MAX_URL_CHARS,
 } from "@checkstack/backend-api";
 import { lookup as dnsLookup } from "node:dns/promises";
 import {
@@ -107,7 +111,14 @@ export const HTTP_AUTH_TYPES = ["none", "basic", "token"] as const;
 export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
   .extend({
     egressDenyCidrs: z
-      .array(z.string())
+      .array(
+        z
+          .string()
+          .min(1)
+          .max(64)
+          .describe("CIDR range, e.g. 10.0.0.0/8 or fd00::/8"),
+      )
+      .max(MAX_LIST_ENTRIES)
       .optional()
       .describe(
         "Extra CIDR ranges to deny for outbound requests (added on top of the always-on cloud-metadata/link-local block).",
@@ -119,23 +130,27 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
     authUsername: configString({
       "x-hidden-when": { authType: ["none", "token", ""] },
     })
+      .max(MAX_IDENTIFIER_CHARS)
       .optional()
       .describe("Username for Basic authentication"),
     authPassword: configSecret({
       id: "authPassword",
       "x-hidden-when": { authType: ["none", "token", ""] },
     })
+      .max(MAX_CREDENTIAL_CHARS)
       .optional()
       .describe("Password for Basic authentication"),
     authToken: configSecret({
       id: "authToken",
       "x-hidden-when": { authType: ["none", "basic", ""] },
     })
+      .max(MAX_CREDENTIAL_CHARS)
       .optional()
       .describe("Bearer token for Token authentication"),
     // Templatable so a proxy can vary per environment (a staging proxy vs a
     // production one) from a single check configuration.
     proxyUrl: configString({ "x-templatable": true, "x-destination": true })
+      .max(MAX_URL_CHARS)
       .optional()
       .describe(
         "Route requests through an HTTP proxy, e.g. http://proxy.internal:3128. " +
@@ -146,12 +161,14 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
     proxyUsername: configString({
       "x-hidden-when": { proxyUrl: [""] },
     })
+      .max(MAX_IDENTIFIER_CHARS)
       .optional()
       .describe("Username for proxy authentication (optional)"),
     proxyPassword: configSecret({
       id: "proxyPassword",
       "x-hidden-when": { proxyUrl: [""] },
     })
+      .max(MAX_CREDENTIAL_CHARS)
       .optional()
       .describe("Password for proxy authentication (optional)"),
   })

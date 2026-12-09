@@ -1,3 +1,4 @@
+import { collectAllPages } from "@checkstack/common";
 import type {
   AutomationOptionsResolver,
   AutomationOptionsResolverContext,
@@ -13,9 +14,11 @@ export function buildMaintenanceAutomationResolvers({
 }: AutomationOptionsResolverContext): Record<string, AutomationOptionsResolver> {
   return {
     [MAINTENANCE_OPTIONS_RESOLVER]: async () => {
-      const { maintenances } = await rpcApi
-        .forPlugin(MaintenanceApi)
-        .listMaintenances({});
+      const maintenanceClient = rpcApi.forPlugin(MaintenanceApi);
+      const { items: maintenances } = await collectAllPages({
+        fetchPage: ({ limit, offset }) =>
+          maintenanceClient.listMaintenances({ limit, offset }),
+      });
       return maintenances.map((maintenance) => ({
         value: maintenance.id,
         label: maintenance.title,

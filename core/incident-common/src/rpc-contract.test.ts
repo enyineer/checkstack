@@ -79,10 +79,10 @@ describe("incident contract object-scoped procs gate on the incident's own id", 
 });
 
 describe("incident contract listIncidents post-filters by incident id", () => {
-  test("listIncidents carries instanceAccess listKey=incidents", () => {
+  test("listIncidents carries instanceAccess listKey=items (the paginated page)", () => {
     const access = instanceAccessFor("listIncidents");
     expect(access).toBeDefined();
-    expect(access?.listKey).toBe("incidents");
+    expect(access?.listKey).toBe("items");
     expect(access?.idParam).toBeUndefined();
     expect(access?.recordKey).toBeUndefined();
   });

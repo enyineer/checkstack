@@ -1,3 +1,4 @@
+import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
 /**
  * The `metricstream` health-check strategy. Like the log-stream strategy it
  * probes NOTHING: a metric stream's health is derived by the `metric-window`
@@ -49,6 +50,7 @@ export const metricStreamStrategyConfigSchema = baseStrategyConfigSchema.extend(
     "x-options-resolver": METRICSTREAM_STREAM_OPTIONS_RESOLVER,
   })
     .min(1)
+    .max(MAX_RESOURCE_ID_CHARS)
     .describe("The metric stream to evaluate"),
 });
 

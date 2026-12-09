@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 import { HttpUrlSchema } from "./widget-types";
 import { OverallStatusSummarySchema } from "./overall-status";
 import { SubscriptionCategorySchema } from "./subscription-categories";
@@ -35,8 +36,8 @@ export type StatusPageTheme = z.infer<typeof StatusPageThemeSchema>;
  * contract change). `label` is an optional public heading for the block.
  */
 export const StatusPageBlockSchema = z.object({
-  id: z.string().min(1),
-  type: z.string().min(1),
+  id: ResourceIdSchema,
+  type: z.string().min(1).max(100),
   label: z.string().trim().max(160).optional(),
   config: z.unknown(),
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 // =============================================================================
 // ENUMS
@@ -234,12 +235,10 @@ export const SloWindowDaysSchema = z
  * and writes the owning-team grant after the handler returns.
  */
 export const CreateSloObjectiveInputSchema = z.object({
-  systemId: z
-    .string()
+  systemId: ResourceIdSchema
     .min(1, "System is required")
     .describe("Id of the system the objective applies to."),
-  healthCheckConfigurationId: z
-    .string()
+  healthCheckConfigurationId: ResourceIdSchema
     .optional()
     .describe(
       "Limit the objective to one health check on the system. Omit to cover the system's aggregate availability.",
@@ -256,7 +255,7 @@ export const CreateSloObjectiveInputSchema = z.object({
       "strict counts all downtime; self-only ignores downtime attributed to upstream dependencies.",
     ),
   excludedDependencyIds: z
-    .array(z.string())
+    .array(ResourceIdSchema)
     .max(200)
     .optional()
     .default([])
@@ -272,7 +271,7 @@ export const CreateSloObjectiveInputSchema = z.object({
     fastBurnMultiplier: 5,
   }),
   /** Optional owning-team id; consumed by autoAuthMiddleware, ignored by the handler. */
-  teamId: z.string().optional(),
+  teamId: ResourceIdSchema.optional(),
 });
 export type CreateSloObjectiveInput = z.infer<
   typeof CreateSloObjectiveInputSchema
@@ -282,11 +281,11 @@ export type CreateSloObjectiveInput = z.infer<
  * Input for updating an existing SLO objective.
  */
 export const UpdateSloObjectiveInputSchema = z.object({
-  id: z.string().describe("Id of the objective to change."),
+  id: ResourceIdSchema.describe("Id of the objective to change."),
   target: z.number().min(0).max(100).optional(),
   windowDays: SloWindowDaysSchema.optional(),
   dependencyExclusion: DependencyExclusionModeSchema.optional(),
-  excludedDependencyIds: z.array(z.string()).max(200).optional(),
+  excludedDependencyIds: z.array(ResourceIdSchema).max(200).optional(),
   excludeMaintenanceWindows: z.boolean().optional(),
   burnRateThresholds: BurnRateThresholdsSchema.optional(),
 });

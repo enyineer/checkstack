@@ -16,6 +16,8 @@ import {
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_HOSTNAME_CHARS,
+  MAX_IDENTIFIER_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -54,12 +56,15 @@ export const grpcConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable: supports `{{ environment.host }}` etc. so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient` (an empty
   // render must not silently dial an empty host).
-  host: configString({ "x-templatable": true }).describe(
-    "gRPC server hostname. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "gRPC server hostname. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: z.number().int().min(1).max(65_535).describe("gRPC port"),
   service: z
     .string()
+    .max(MAX_IDENTIFIER_CHARS)
     .default("")
     .describe("Service name to check (empty for server health)"),
   useTls: z.boolean().default(false).describe("Use TLS connection"),

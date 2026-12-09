@@ -11,6 +11,12 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
+  MAX_URL_CHARS,
+  MAX_KEY_CHARS,
+  MAX_VALUE_CHARS,
+  MAX_LIST_ENTRIES,
+  MAX_REQUEST_BODY_CHARS,
+  MAX_TIMEOUT_MS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -53,9 +59,11 @@ const requestConfigSchema = z.object({
   // covers N environments. The `.url()` validation moves to POST-RENDER (see
   // `execute`) because the stored value `{{ environment.baseUrl }}/healthz` is
   // not itself a valid URL.
-  url: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "Full URL to request. Supports templating, e.g. {{ environment.baseUrl }}/healthz",
-  ),
+  url: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_URL_CHARS)
+    .describe(
+      "Full URL to request. Supports templating, e.g. {{ environment.baseUrl }}/healthz",
+    ),
   method: z
     .enum(["GET", "POST", "PUT", "DELETE", "HEAD"])
     .default("GET")
@@ -63,25 +71,35 @@ const requestConfigSchema = z.object({
   headers: z
     .array(
       z.object({
-        name: z.string(),
+        name: z
+          .string()
+          .min(1)
+          .max(MAX_KEY_CHARS)
+          .describe("Header name, e.g. Authorization"),
         // Templatable: header values are a natural per-env case (auth hosts,
         // tenant ids). `name` stays literal.
-        value: configString({ "x-templatable": true }),
+        value: configString({ "x-templatable": true })
+          .max(MAX_VALUE_CHARS)
+          .describe("Header value. Supports templating."),
       }),
     )
+    .max(MAX_LIST_ENTRIES)
     .optional()
-    .describe("Request headers"),
+    .describe("Request headers (at most 100)"),
   body: configString({
     "x-editor-types": ["none", "raw", "json", "yaml", "xml", "formdata"],
     "x-templatable": true,
   })
+    .max(MAX_REQUEST_BODY_CHARS)
     .optional()
     .describe("Request body. Supports templating, e.g. {{ environment.* }}"),
   timeout: z
     .number()
+    .int()
     .min(100)
+    .max(MAX_TIMEOUT_MS)
     .default(30_000)
-    .describe("Timeout in milliseconds"),
+    .describe("Timeout in milliseconds (100 to 600000)"),
   // Default-ON with opt-out: emit a fresh W3C `traceparent` header on every
   // request so a traced backend can correlate the probe with its server-side
   // spans. Unchecking it stops emission. Additive + defaulted: stored configs

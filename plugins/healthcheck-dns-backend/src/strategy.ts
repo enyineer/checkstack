@@ -14,6 +14,7 @@ import {
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_HOSTNAME_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -43,6 +44,7 @@ export const dnsConfigSchema = baseStrategyConfigSchema.extend({
   // environment) falls back to the system default resolver, so no post-render
   // presence guard is needed.
   nameserver: configString({ "x-templatable": true })
+    .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
       "Custom nameserver (optional). Supports templating, e.g. {{ environment.nameserver }}",

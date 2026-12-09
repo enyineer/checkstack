@@ -15,6 +15,7 @@ import {
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_HOSTNAME_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -41,9 +42,11 @@ export const tcpConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable: supports `{{ environment.host }}` etc. so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient` (an empty
   // render must not silently connect to an empty host).
-  host: configString({ "x-templatable": true }).describe(
-    "Hostname or IP address. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "Hostname or IP address. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: z.number().int().min(1).max(65_535).describe("TCP port number"),
 });
 

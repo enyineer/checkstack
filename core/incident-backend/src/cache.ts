@@ -42,12 +42,13 @@ function stableStringify(value: unknown): string {
 const listKey = (filters: unknown): string =>
   `${LIST_PREFIX}${stableStringify(filters ?? {})}`;
 
-type ListResult = Awaited<ReturnType<IncidentService["listIncidents"]>>;
+/** The cached list is the ORDERED ids of every match; rows load per page. */
+type ListResult = string[];
 type IncidentResult = Awaited<ReturnType<IncidentService["getIncident"]>>;
 type SystemResult = Awaited<ReturnType<IncidentService["getIncidentsForSystem"]>>;
 
 export interface IncidentCache {
-  /** Read-through cache for {@link IncidentService.listIncidents}. */
+  /** Read-through cache for {@link IncidentService.listIncidentIds}. */
   wrapList: (
     filters: unknown,
     loader: () => Promise<ListResult>,

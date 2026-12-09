@@ -34,7 +34,12 @@ function args({
   readableSystems: string[];
 }): DashboardWidgetSnapshotReadArgs {
   const clients = {
-    listMaintenances: async () => ({ maintenances }),
+    listMaintenances: async ({ limit = 20, offset = 0 }: { limit?: number; offset?: number } = {}) => ({
+      items: maintenances.slice(offset, offset + limit),
+      total: maintenances.length,
+      limit,
+      offset,
+    }),
     getEntities: async () => ({
       systems: [
         { id: "sys-ok", name: "Checkout" },

@@ -58,3 +58,53 @@ export async function fillReadablePage<TRow extends { id: string }>({
 
   return readable;
 }
+
+/** Ids sent to `filterReadableIds` per call, so one request stays bounded. */
+const READABLE_FILTER_CHUNK = 1000;
+
+/**
+ * One exact page of READABLE rows plus the exact readable `total`, for a
+ * paginated list guarded by `listKey`.
+ *
+ * Offset pagination over a post-filtered list needs the readable set, not the
+ * raw one: a SQL `LIMIT/OFFSET` before the filter returns short pages and a
+ * wrong `total`. This helper takes the ORDERED ids of every row matching the
+ * list filters (an id-only query, cheap even for large tables), keeps the
+ * readable ones (chunked through `filterReadableIds`, order preserved), reports
+ * their count as `total`, and loads only the requested slice of rows.
+ *
+ * Like {@link fillReadablePage} it is an optimization over the platform
+ * post-filter, never a replacement: it only ever narrows.
+ */
+export async function readableIdPage<TRow extends { id: string }>({
+  limit,
+  offset,
+  listOrderedIds,
+  filterReadableIds,
+  loadRows,
+}: {
+  limit: number;
+  offset: number;
+  /** Ids of every row matching the list filters, in the list's sort order. */
+  listOrderedIds: () => Promise<string[]>;
+  filterReadableIds: (params: { ids: string[] }) => Promise<string[]>;
+  /** Rows for the page's ids. Order does not matter; missing ids are skipped. */
+  loadRows: (params: { ids: string[] }) => Promise<TRow[]>;
+}): Promise<{ items: TRow[]; total: number }> {
+  const ordered = await listOrderedIds();
+  const readable = new Set<string>();
+  for (let start = 0; start < ordered.length; start += READABLE_FILTER_CHUNK) {
+    const chunk = ordered.slice(start, start + READABLE_FILTER_CHUNK);
+    for (const id of await filterReadableIds({ ids: chunk })) readable.add(id);
+  }
+  const readableOrdered = ordered.filter((id) => readable.has(id));
+  const pageIds = readableOrdered.slice(offset, offset + limit);
+  if (pageIds.length === 0) return { items: [], total: readableOrdered.length };
+  const rows = await loadRows({ ids: pageIds });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const items = pageIds.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [row] : [];
+  });
+  return { items, total: readableOrdered.length };
+}

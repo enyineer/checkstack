@@ -1,4 +1,4 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 import { statusPageAccess } from "./access";
@@ -54,7 +54,7 @@ export const statusPageContract = {
     // Post-filter to the pages the caller can read.
     instanceAccess: { listKey: "pages" },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(StatusPageSystemReferencesSchema),
 
   getStatusPage: proc({
@@ -68,7 +68,7 @@ export const statusPageContract = {
     access: [statusPageAccess.page.read],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema.nullable()),
 
   createStatusPage: proc({
@@ -89,9 +89,9 @@ export const statusPageContract = {
       z.object({
         title: TitleSchema,
         slug: StatusPageSlugSchema,
-        teamId: z.string().optional(),
+        teamId: ResourceIdSchema.optional(),
         // Catalog environment ids to publish; omit/empty = all environments.
-        publishedEnvironmentIds: z.array(z.string()).max(200).optional(),
+        publishedEnvironmentIds: z.array(ResourceIdSchema).max(200).optional(),
       }),
     )
     .output(StatusPageSchema),
@@ -109,7 +109,7 @@ export const statusPageContract = {
   })
     .input(
       z.object({
-        id: z.string(),
+        id: ResourceIdSchema,
         title: TitleSchema.optional(),
         slug: StatusPageSlugSchema.optional(),
         visibility: StatusPageVisibilitySchema.optional(),
@@ -127,7 +127,7 @@ export const statusPageContract = {
         // Catalog environment ids to publish. Pass an array to set the set (empty
         // array or null both mean "all environments"); omit to leave unchanged.
         // Same page-manage gate as every other field on this proc.
-        publishedEnvironmentIds: z.array(z.string()).max(200).nullable().optional(),
+        publishedEnvironmentIds: z.array(ResourceIdSchema).max(200).nullable().optional(),
       }),
     )
     .output(StatusPageSchema),
@@ -156,7 +156,7 @@ export const statusPageContract = {
         "tests: status-page-backend service/widget-registry/content-widgets tests.",
     },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema),
 
   unpublishStatusPage: proc({
@@ -170,7 +170,7 @@ export const statusPageContract = {
     access: [statusPageAccess.page.manage],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema),
 
   deleteStatusPage: proc({
@@ -184,7 +184,7 @@ export const statusPageContract = {
     access: [statusPageAccess.page.manage],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),
 
   // ----- Custom domain (authenticated, team-scoped via the page) -----
@@ -206,7 +206,7 @@ export const statusPageContract = {
     access: [statusPageAccess.page.manage],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string(), domain: CustomDomainSchema }))
+    .input(z.object({ id: ResourceIdSchema, domain: CustomDomainSchema }))
     .output(StatusPageSchema),
 
   /**
@@ -225,7 +225,7 @@ export const statusPageContract = {
     access: [statusPageAccess.page.manage],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema),
 
   /** Remove the page's custom domain (it stops routing immediately). */
@@ -240,7 +240,7 @@ export const statusPageContract = {
     access: [statusPageAccess.page.manage],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema),
 
   /** Widget catalogue for the builder (built-ins + plugin-contributed types). */
@@ -300,7 +300,7 @@ export const statusPageContract = {
     access: [statusPageAccess.published],
     instanceAccess: { global: true },
   })
-    .input(z.object({ slug: z.string().max(200), id: z.string() }))
+    .input(z.object({ slug: z.string().max(200), id: ResourceIdSchema }))
     .output(IncidentDtoItemSchema.nullable()),
 
   /** Public-safe detail for a single maintenance item. See getPublishedIncident. */
@@ -315,7 +315,7 @@ export const statusPageContract = {
     access: [statusPageAccess.published],
     instanceAccess: { global: true },
   })
-    .input(z.object({ slug: z.string().max(200), id: z.string() }))
+    .input(z.object({ slug: z.string().max(200), id: ResourceIdSchema }))
     .output(MaintenanceDtoItemSchema.nullable()),
 
   /**
@@ -346,7 +346,7 @@ export const statusPageContract = {
       z.object({
         slug: z.string().max(200),
         refs: z
-          .array(z.object({ type: z.string(), id: z.string() }))
+          .array(z.object({ type: z.string(), id: ResourceIdSchema }))
           .max(200),
       }),
     )
@@ -389,7 +389,7 @@ export const statusPageContract = {
         slug: z.string().max(200),
         email: SubscriberEmailSchema,
         categories: z.array(SubscriptionCategorySchema).max(20).optional(),
-        systemIds: z.array(z.string()).max(500).optional(),
+        systemIds: z.array(ResourceIdSchema).max(500).optional(),
       }),
     )
     .output(z.object({ ok: z.boolean() })),
@@ -436,7 +436,7 @@ export const statusPageContract = {
     access: [statusPageAccess.page.manage],
     instanceAccess: { idParam: "statusPageId" },
   })
-    .input(z.object({ statusPageId: z.string() }))
+    .input(z.object({ statusPageId: ResourceIdSchema }))
     .output(z.object({ subscribers: z.array(StatusPageSubscriberSchema) })),
 
   /** Remove a subscriber (admin). Team-scoped by MANAGE on the owning page. */
@@ -452,7 +452,7 @@ export const statusPageContract = {
     instanceAccess: { idParam: "statusPageId" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ statusPageId: z.string(), id: z.string() }))
+    .input(z.object({ statusPageId: ResourceIdSchema, id: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),
 } as const;
 

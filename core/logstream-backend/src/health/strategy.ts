@@ -1,3 +1,4 @@
+import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
 /**
  * The `logstream` health-check strategy. Unlike a network strategy it probes
  * NOTHING: a log stream's health is derived by the collectors from
@@ -61,6 +62,7 @@ export const logStreamStrategyConfigSchema = baseStrategyConfigSchema.extend({
     "x-options-resolver": STREAM_OPTIONS_RESOLVER,
   })
     .min(1)
+    .max(MAX_RESOURCE_ID_CHARS)
     .describe("The log stream to evaluate"),
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { fillReadablePage } from "./fill-readable-page";
+import { fillReadablePage, readableIdPage } from "./fill-readable-page";
 
 const rows = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ id: `r${i}` }));
@@ -87,5 +87,66 @@ describe("fillReadablePage", () => {
     });
     expect(out).toEqual([]);
     expect(src.calls).toEqual([]);
+  });
+});
+
+describe("readableIdPage", () => {
+  const all = rows(25);
+  const run = ({
+    limit,
+    offset,
+    readable,
+  }: {
+    limit: number;
+    offset: number;
+    readable: (id: string) => boolean;
+  }) => {
+    const loaded: string[][] = [];
+    return {
+      loaded,
+      promise: readableIdPage({
+        limit,
+        offset,
+        listOrderedIds: () => Promise.resolve(all.map((r) => r.id)),
+        filterReadableIds: ({ ids }) => Promise.resolve(ids.filter(readable)),
+        loadRows: ({ ids }) => {
+          loaded.push(ids);
+          // Out of order on purpose: the helper must restore the list order.
+          return Promise.resolve(
+            all.filter((r) => ids.includes(r.id)).toReversed(),
+          );
+        },
+      }),
+    };
+  };
+
+  it("pages the readable set and reports the readable total", async () => {
+    const even = (id: string) => Number(id.slice(1)) % 2 === 0;
+    const { promise, loaded } = run({ limit: 5, offset: 5, readable: even });
+    const out = await promise;
+    expect(out.total).toBe(13);
+    expect(out.items.map((r) => r.id)).toEqual([
+      "r10",
+      "r12",
+      "r14",
+      "r16",
+      "r18",
+    ]);
+    expect(loaded).toEqual([["r10", "r12", "r14", "r16", "r18"]]);
+  });
+
+  it("returns an empty page past the end but keeps the total", async () => {
+    const { promise, loaded } = run({
+      limit: 5,
+      offset: 100,
+      readable: () => true,
+    });
+    expect(await promise).toEqual({ items: [], total: 25 });
+    expect(loaded).toEqual([]);
+  });
+
+  it("returns total 0 when nothing is readable", async () => {
+    const { promise } = run({ limit: 5, offset: 0, readable: () => false });
+    expect(await promise).toEqual({ items: [], total: 0 });
   });
 });

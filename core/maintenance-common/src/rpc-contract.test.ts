@@ -88,15 +88,15 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
   });
 
   describe("listMaintenances uses a listKey post-filter", () => {
-    test('instanceAccess.listKey = "maintenances"', () => {
+    test('instanceAccess.listKey = "items" (the paginated page)', () => {
       const ia = instanceAccessFor("listMaintenances");
       expect(ia).toBeDefined();
-      expect(ia?.listKey).toBe("maintenances");
+      expect(ia?.listKey).toBe("items");
       expect(ia?.idParam).toBeUndefined();
       expect(ia?.recordKey).toBeUndefined();
     });
 
-    test("listMaintenances output wraps items under the `maintenances` key with string ids", () => {
+    test("listMaintenances output is the paginated envelope with string ids", () => {
       const procDef = maintenanceContract.listMaintenances as unknown as Record<
         string,
         unknown
@@ -105,13 +105,16 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
         outputSchema?: {
           safeParse: (v: unknown) => {
             success: boolean;
-            data?: { maintenances: Array<{ id: string }> };
+            data?: { items: Array<{ id: string }> };
           };
         };
       };
       const now = new Date();
       const parsed = orpc.outputSchema?.safeParse({
-        maintenances: [
+        total: 1,
+        limit: 20,
+        offset: 0,
+        items: [
           {
             id: "m1",
             title: "DB upgrade",
@@ -127,7 +130,7 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
       });
       expect(parsed?.success).toBe(true);
       // Each item carries a string `.id` equal to the grant resourceId.
-      expect(typeof parsed?.data?.maintenances[0]?.id).toBe("string");
+      expect(typeof parsed?.data?.items[0]?.id).toBe("string");
     });
   });
 

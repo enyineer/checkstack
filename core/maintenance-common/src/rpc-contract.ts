@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { createClientDefinition, proc } from "@checkstack/common";
+import {
+  createClientDefinition,
+  PaginatedResult,
+  PaginationInput,
+  proc,
+  ResourceIdSchema,
+} from "@checkstack/common";
 import { maintenanceAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -20,6 +26,40 @@ import {
   BulkCloseMaintenancesInputSchema,
 } from "./schemas";
 
+/**
+ * Input of `listMaintenances`: the platform `{ limit, offset }` pagination
+ * (limit 1-100, default 20) plus the maintenance filters. Results are latest
+ * start first; `total` in the output counts every maintenance the caller may
+ * read that matches the filters.
+ */
+export const ListMaintenancesInputSchema = PaginationInput.extend({
+  status: MaintenanceStatusEnum.optional().describe(
+    "Only maintenances in this status.",
+  ),
+  systemId: ResourceIdSchema.optional().describe(
+    "Only maintenances affecting this system.",
+  ),
+  includeCompleted: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("Include completed maintenances (hidden by default)."),
+  /** Case-insensitive substring match on the maintenance title. */
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Case-insensitive title search."),
+});
+export type ListMaintenancesInput = z.infer<typeof ListMaintenancesInputSchema>;
+/** The filters of the list (everything except the page window). */
+export type ListMaintenancesFilters = Omit<
+  z.input<typeof ListMaintenancesInputSchema>,
+  "limit" | "offset"
+>;
+
 export const maintenanceContract = {
   /** List all maintenances with optional status filter */
   listMaintenances: proc({
@@ -27,7 +67,7 @@ export const maintenanceContract = {
       effect: "read",
       name: "maintenance.list",
       description:
-        "List planned maintenance windows, optionally filtered by status, system or a title search (query), latest start first (at most 500 unless limit is set). Use this to see what is scheduled or in progress or to find a maintenance id.",
+        "List planned maintenance windows, optionally filtered by status, system or a title search (query), latest start first, one page at a time (limit up to 100, default 20; offset to page on; total is the full match count). Use this to see what is scheduled or in progress or to find a maintenance id.",
       core: true,
     },
     operationType: "query",
@@ -36,31 +76,12 @@ export const maintenanceContract = {
     // The shared `maintenance` rule declares `idParam: "systemId"`, but grants
     // are keyed per-MAINTENANCE id (see frontend TeamAccessEditor
     // resourceType="maintenance.maintenance" resourceId={maintenance.id}). This
-    // list returns `{ maintenances: [...] }`; each item has a string `.id` that
-    // equals the grant resourceId, so post-filter by `maintenances`.
-    instanceAccess: { listKey: "maintenances" },
+    // list returns the paginated `{ items: [...] }`; each item has a string `.id` that
+    // equals the grant resourceId, so post-filter by `items`.
+    instanceAccess: { listKey: "items" },
   })
-    .input(
-      z
-        .object({
-          status: MaintenanceStatusEnum.optional(),
-          systemId: z.string().optional(),
-          includeCompleted: z.boolean().optional().default(false),
-          /** Case-insensitive substring match on the maintenance title. */
-          query: z.string().trim().min(1).max(200).optional(),
-          limit: z
-            .number()
-            .int()
-            .min(1)
-            .max(500)
-            .default(500)
-            .describe(
-              "Return at most this many maintenances, latest start first (1-500, default 500).",
-            ),
-        })
-        .optional(),
-    )
-    .output(z.object({ maintenances: z.array(MaintenanceWithSystemsSchema) })),
+    .input(ListMaintenancesInputSchema.optional())
+    .output(PaginatedResult(MaintenanceWithSystemsSchema)),
 
   /** Get a single maintenance with all details */
   /**
@@ -86,7 +107,7 @@ export const maintenanceContract = {
     // more permissive than the list.
     instanceAccess: { listKey: "maintenances" },
   })
-    .input(z.object({ ids: z.array(z.string()).max(200) }))
+    .input(z.object({ ids: z.array(ResourceIdSchema).max(200) }))
     .output(z.object({ maintenances: z.array(z.object({ id: z.string() })) })),
 
   getMaintenance: proc({
@@ -111,7 +132,7 @@ export const maintenanceContract = {
         "the public-audience subset.",
     },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(MaintenanceDetailSchema.nullable()),
 
   /** Get active or upcoming maintenances for a specific system */
@@ -135,7 +156,7 @@ export const maintenanceContract = {
       },
     },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.array(MaintenanceWithSystemsSchema)),
 
   /** Get active maintenances for multiple systems in a single request.
@@ -161,7 +182,7 @@ export const maintenanceContract = {
     },
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()).max(1000) }))
+    .input(z.object({ systemIds: z.array(ResourceIdSchema).max(1000) }))
     .output(
       z.object({
         maintenances: z.record(
@@ -204,7 +225,7 @@ export const maintenanceContract = {
     },
   })
     .route({ method: "POST" })
-    .input(z.object({ maintenanceIds: z.array(z.string()).max(200) }))
+    .input(z.object({ maintenanceIds: z.array(ResourceIdSchema).max(200) }))
     .output(
       z.object({
         updates: z.record(z.string(), z.array(MaintenanceUpdateSchema)),
@@ -243,7 +264,7 @@ export const maintenanceContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        systemIds: z.array(z.string()),
+        systemIds: z.array(ResourceIdSchema),
         from: z.date(),
         to: z.date(),
       }),
@@ -357,7 +378,7 @@ export const maintenanceContract = {
     // OBJECT-scoped: pre-check the maintenance's own grant (G9 fix).
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string(), message: z.string().max(10_000).optional() }))
+    .input(z.object({ id: ResourceIdSchema, message: z.string().max(10_000).optional() }))
     .output(MaintenanceWithSystemsSchema),
 
   /** Add a hotlink (e.g. change ticket, runbook) to a maintenance */
@@ -408,7 +429,7 @@ export const maintenanceContract = {
     instanceAccess: { idParam: "maintenanceId" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string(), maintenanceId: z.string() }))
+    .input(z.object({ id: ResourceIdSchema, maintenanceId: ResourceIdSchema }))
     .output(z.object({ success: z.boolean() })),
 
   /** Delete a maintenance */
@@ -421,7 +442,7 @@ export const maintenanceContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ success: z.boolean() })),
 
   /**
@@ -477,7 +498,7 @@ export const maintenanceContract = {
     userType: "service",
     access: [],
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.object({ suppressed: z.boolean() })),
 
   /** Check if a system currently has an active maintenance window,
@@ -490,7 +511,7 @@ export const maintenanceContract = {
     userType: "service",
     access: [],
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.object({ active: z.boolean() })),
 };
 

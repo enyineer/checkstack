@@ -1,4 +1,4 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { projectRunHistoryForModel } from "./ai-projections";
@@ -159,12 +159,14 @@ export type HealthStateResponse = z.infer<typeof HealthStateSchema>;
 const CollectorTestRunContextSchema = z.object({
   check: z
     .object({
-      id: z.string(),
-      name: z.string(),
-      intervalSeconds: z.number().int(),
+      id: ResourceIdSchema,
+      name: z.string().max(255),
+      intervalSeconds: z.number().int().min(1).max(31_536_000),
     })
     .optional(),
-  system: z.object({ id: z.string(), name: z.string() }).optional(),
+  system: z
+    .object({ id: ResourceIdSchema, name: z.string().max(255) })
+    .optional(),
 });
 
 export const CollectorScriptTestInputSchema = z.object({
@@ -232,7 +234,7 @@ export const healthCheckContract = {
     // getStrategies - reachable by any team-scoped healthcheck manager.
     instanceAccess: { typeScoped: {} },
   })
-    .input(z.object({ strategyId: z.string() }))
+    .input(z.object({ strategyId: ResourceIdSchema }))
     .output(z.array(CollectorDtoSchema)),
 
   /**
@@ -312,7 +314,7 @@ export const healthCheckContract = {
     userType: "authenticated",
     access: [],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(HealthCheckConfigurationSchema.optional()),
 
   createConfiguration: proc({
@@ -336,7 +338,7 @@ export const healthCheckContract = {
     // Update/Validate inputs, which derive from CreateHealthCheckConfigurationSchema.
     .input(
       CreateHealthCheckConfigurationSchema.extend({
-        teamId: z.string().optional(),
+        teamId: ResourceIdSchema.optional(),
       }),
     )
     .output(HealthCheckConfigurationSchema),
@@ -372,7 +374,7 @@ export const healthCheckContract = {
     // validate a brand-new (create) draft, where blank secrets stay required.
     .input(
       ValidateConfigurationInputSchema.extend({
-        existingConfigurationId: z.string().optional(),
+        existingConfigurationId: ResourceIdSchema.optional(),
       }),
     )
     .output(ValidateConfigurationResultSchema),
@@ -401,7 +403,7 @@ export const healthCheckContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
+        id: ResourceIdSchema,
         body: UpdateHealthCheckConfigurationSchema,
       }),
     )
@@ -417,7 +419,7 @@ export const healthCheckContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.void()),
 
   pauseConfiguration: proc({
@@ -431,7 +433,7 @@ export const healthCheckContract = {
     access: [healthCheckAccess.configuration.manage],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.void()),
 
   resumeConfiguration: proc({
@@ -445,7 +447,7 @@ export const healthCheckContract = {
     access: [healthCheckAccess.configuration.manage],
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.void()),
 
   // ==========================================================================
@@ -465,7 +467,7 @@ export const healthCheckContract = {
     // Reads all health-check configs associated with a specific system.
     instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.array(HealthCheckConfigurationSchema)),
 
   getSystemAssociations: proc({
@@ -480,7 +482,7 @@ export const healthCheckContract = {
     // Reads association details (per-assignment config) for a specific system.
     instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(
       z.array(
         z.object({
@@ -543,7 +545,7 @@ export const healthCheckContract = {
   })
     // POST avoids URL-length limits when many systemIds are batched.
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()).max(MAX_BULK_SYSTEM_IDS) }))
+    .input(z.object({ systemIds: z.array(ResourceIdSchema).max(MAX_BULK_SYSTEM_IDS) }))
     .output(z.object({ counts: z.record(z.string(), z.number()) })),
 
   /**
@@ -586,7 +588,7 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        configurationId: z.string().describe("Id of the health check configuration."),
+        configurationId: ResourceIdSchema.describe("Id of the health check configuration."),
       }),
     )
     .output(
@@ -651,8 +653,8 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        configurationId: z.string().describe("Id of the health check configuration."),
-        systemId: z.string().describe("Id of the system."),
+        configurationId: ResourceIdSchema.describe("Id of the health check configuration."),
+        systemId: ResourceIdSchema.describe("Id of the system."),
       }),
     )
     .output(z.object({ environmentIds: z.array(z.string().nullable()) })),
@@ -679,7 +681,7 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
+        systemId: ResourceIdSchema,
         body: AssociateHealthCheckSchema,
       }),
     )
@@ -781,9 +783,8 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        systemId: z.string().describe("Id of the system."),
-        configurationId: z
-          .string()
+        systemId: ResourceIdSchema.describe("Id of the system."),
+        configurationId: ResourceIdSchema
           .describe("Id of the health check configuration to remove."),
       }),
     )
@@ -807,8 +808,8 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
-        configurationId: z.string(),
+        systemId: ResourceIdSchema,
+        configurationId: ResourceIdSchema,
       }),
     )
     .output(
@@ -832,8 +833,8 @@ export const healthCheckContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        systemId: z.string(),
-        configurationId: z.string(),
+        systemId: ResourceIdSchema,
+        configurationId: ResourceIdSchema,
         retentionConfig: RetentionConfigSchema.nullable(),
       }),
     )
@@ -867,8 +868,8 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        systemId: z.string().optional(),
-        configurationId: z.string().optional(),
+        systemId: ResourceIdSchema.optional(),
+        configurationId: ResourceIdSchema.optional(),
         startDate: z.coerce.date().optional(),
         endDate: z.coerce.date().optional(),
         /** Filter by source: "local" = core only, satellite UUID = specific satellite, undefined = all */
@@ -883,7 +884,7 @@ export const healthCheckContract = {
          * clean, paginated data — not a client-side filter on top of a
          * mixed-env pool.
          */
-        environmentId: z.string().nullish(),
+        environmentId: ResourceIdSchema.nullish(),
         limit: z
           .number()
           .int()
@@ -930,8 +931,8 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        systemId: z.string().optional(),
-        configurationId: z.string().optional(),
+        systemId: ResourceIdSchema.optional(),
+        configurationId: ResourceIdSchema.optional(),
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /** Filter by source: "local" = core only, satellite UUID = specific satellite, undefined = all */
@@ -943,7 +944,7 @@ export const healthCheckContract = {
          * `null` → env-less slice; omitted → no env filter (all runs of
          * the (system, configuration)). Same semantics as `getHistory`.
          */
-        environmentId: z.string().nullish(),
+        environmentId: ResourceIdSchema.nullish(),
         /**
          * Restrict to runs of ANY of these environments (server-side DB
          * filter). Omitted/empty = no environment filter. Distinct from the
@@ -951,7 +952,7 @@ export const healthCheckContract = {
          * scope uptime to a page's published environments (union of the
          * selected envs). When both are given they AND together.
          */
-        environmentIds: z.array(z.string()).max(200).optional(),
+        environmentIds: z.array(ResourceIdSchema).max(200).optional(),
         /** Max time-series buckets to return (default 24, max 100). */
         maxBuckets: z.number().int().min(1).max(100).default(24),
       }),
@@ -988,7 +989,7 @@ export const healthCheckContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        systemIds: z.array(z.string()).max(MAX_BULK_SYSTEM_IDS),
+        systemIds: z.array(ResourceIdSchema).max(MAX_BULK_SYSTEM_IDS),
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /**
@@ -997,7 +998,7 @@ export const healthCheckContract = {
          * by the status page's `systemHealth` uptime column to scope uptime to a
          * page's published environments (union of the selected envs).
          */
-        environmentIds: z.array(z.string()).max(200).optional(),
+        environmentIds: z.array(ResourceIdSchema).max(200).optional(),
         /** Max time-series buckets per system (default 24, max 100). */
         maxBuckets: z.number().int().min(1).max(100).default(24),
       }),
@@ -1024,13 +1025,13 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
+        systemId: ResourceIdSchema,
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /** Time buckets per check (default 96, max 200). */
         buckets: z.number().int().min(1).max(200).optional().default(96),
         /** Restrict to one environment's runs; omitted = all environments. */
-        environmentId: z.string().nullish(),
+        environmentId: ResourceIdSchema.nullish(),
       }),
     )
     .output(z.object({ checks: z.record(z.string(), RunStatsSchema) })),
@@ -1068,8 +1069,8 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        systemId: z.string().optional(),
-        configurationId: z.string().optional(),
+        systemId: ResourceIdSchema.optional(),
+        configurationId: ResourceIdSchema.optional(),
         startDate: z.coerce.date().optional(),
         endDate: z.coerce.date().optional(),
         /** Filter by source: "local" = core only, satellite UUID = specific satellite, undefined = all */
@@ -1081,7 +1082,7 @@ export const healthCheckContract = {
          * `null` → env-less slice; omitted → no env filter (all runs of
          * the (system, configuration)). Same semantics as `getHistory`.
          */
-        environmentId: z.string().nullish(),
+        environmentId: ResourceIdSchema.nullish(),
         limit: z
           .number()
           .int()
@@ -1125,7 +1126,7 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        runId: z.string(),
+        runId: ResourceIdSchema,
       }),
     )
     .output(HealthCheckRunSchema.optional()),
@@ -1144,8 +1145,8 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
-        configurationId: z.string(),
+        systemId: ResourceIdSchema,
+        configurationId: ResourceIdSchema,
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /** Target number of data points (default: 500). Bucket interval is calculated as (endDate - startDate) / targetPoints */
@@ -1157,7 +1158,7 @@ export const healthCheckContract = {
          * slice; omitted → no env filter (all envs of the (system,
          * configuration)).
          */
-        environmentId: z.string().nullish(),
+        environmentId: ResourceIdSchema.nullish(),
       }),
     )
     .output(
@@ -1190,8 +1191,8 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
-        configurationId: z.string(),
+        systemId: ResourceIdSchema,
+        configurationId: ResourceIdSchema,
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /** Filter by source: "local" = core only, satellite UUID = specific satellite, undefined = all */
@@ -1203,7 +1204,7 @@ export const healthCheckContract = {
          * (server-side DB filter; same semantics as
          * `getAggregatedHistory`).
          */
-        environmentId: z.string().nullish(),
+        environmentId: ResourceIdSchema.nullish(),
       }),
     )
     .output(
@@ -1226,7 +1227,7 @@ export const healthCheckContract = {
     // Per-system status read scoped to the catalog system.
     instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(SystemHealthStatusResponseSchema),
 
   getBulkSystemHealthStatus: proc({
@@ -1243,7 +1244,7 @@ export const healthCheckContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        systemIds: z.array(z.string()).max(MAX_BULK_SYSTEM_IDS),
+        systemIds: z.array(ResourceIdSchema).max(MAX_BULK_SYSTEM_IDS),
         /**
          * Read each system's health for this ONE environment (its own checks
          * in that environment) instead of the cross-environment rollup.
@@ -1251,7 +1252,7 @@ export const healthCheckContract = {
          * environment (the Systems list) show health for the same slice as
          * its other inputs.
          */
-        environmentId: z.string().optional(),
+        environmentId: ResourceIdSchema.optional(),
       }),
     )
     .output(
@@ -1288,7 +1289,7 @@ export const healthCheckContract = {
     instanceAccess: { recordKey: "statuses" },
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()).max(MAX_BULK_SYSTEM_IDS) }))
+    .input(z.object({ systemIds: z.array(ResourceIdSchema).max(MAX_BULK_SYSTEM_IDS) }))
     .output(
       z.object({
         /**
@@ -1333,7 +1334,7 @@ export const healthCheckContract = {
     // Per-system overview scoped to the catalog system.
     instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(
       z.object({
         systemId: z.string(),
@@ -1470,8 +1471,8 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
-        configurationId: z.string().optional(),
+        systemId: ResourceIdSchema,
+        configurationId: ResourceIdSchema.optional(),
         /** Trailing window (minutes) for `transitionsInWindow`. Default 60. */
         transitionWindowMinutes: z.number().int().min(1).max(10_080).optional(),
       }),
@@ -1491,7 +1492,7 @@ export const healthCheckContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        systemIds: z.array(z.string()).max(MAX_BULK_SYSTEM_IDS),
+        systemIds: z.array(ResourceIdSchema).max(MAX_BULK_SYSTEM_IDS),
         /** Trailing window (minutes) for `transitionsInWindow`. Default 60. */
         transitionWindowMinutes: z.number().int().min(1).max(10_080).optional(),
       }),

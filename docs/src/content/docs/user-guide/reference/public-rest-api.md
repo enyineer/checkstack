@@ -68,10 +68,12 @@ Query-string values are always strings on the wire, but the REST surface coerces
 curl "https://your-checkstack-instance.com/rest/incident/listIncidents?includeResolved=true" \
   -H "Authorization: Bearer ck_YOUR_APP_ID_YOUR_SECRET"
 
-# query matches the title (case-insensitive substring) and limit caps the
-# result, newest first (default and maximum 500). `maintenance/listMaintenances`
-# accepts the same two.
-curl "https://your-checkstack-instance.com/rest/incident/listIncidents?query=database&limit=10" \
+# query matches the title (case-insensitive substring). The list is paginated
+# newest first: limit is 1-100 (default 20), offset skips rows, and the
+# response is { items, total, limit, offset } where total counts every
+# incident you may read that matches. `maintenance/listMaintenances` takes the
+# same limit / offset / query and returns the same envelope.
+curl "https://your-checkstack-instance.com/rest/incident/listIncidents?query=database&limit=10&offset=10" \
   -H "Authorization: Bearer ck_YOUR_APP_ID_YOUR_SECRET"
 ```
 

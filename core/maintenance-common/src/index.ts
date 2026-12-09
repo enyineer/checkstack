@@ -6,6 +6,9 @@ export {
 export {
   maintenanceContract,
   MaintenanceApi,
+  ListMaintenancesInputSchema,
+  type ListMaintenancesInput,
+  type ListMaintenancesFilters,
   type MaintenanceContract,
 } from "./rpc-contract";
 export {

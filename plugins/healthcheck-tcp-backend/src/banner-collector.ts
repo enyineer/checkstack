@@ -10,6 +10,7 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
+  MAX_TIMEOUT_MS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -27,9 +28,11 @@ import type { TcpTransportClient } from "./transport-client";
 const bannerConfigSchema = z.object({
   timeout: z
     .number()
+    .int()
     .min(100)
+    .max(MAX_TIMEOUT_MS)
     .default(5000)
-    .describe("Timeout for banner read in milliseconds"),
+    .describe("Timeout for banner read in milliseconds (100 to 600000)"),
 });
 
 export type BannerConfig = z.infer<typeof bannerConfigSchema>;

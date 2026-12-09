@@ -1,4 +1,4 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { z } from "zod";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
@@ -107,10 +107,10 @@ export type AnomalyPage = z.infer<typeof AnomalyPageSchema>;
 /** Input of {@link anomalyContract.listAnomaliesPage}. */
 export const ListAnomaliesPageInputSchema = z.object({
   /** Only anomalies of these systems (catalog system ids). Omit for all. */
-  systemIds: z.array(z.string()).max(200).optional(),
-  configurationId: z.string().optional(),
+  systemIds: z.array(ResourceIdSchema).max(200).optional(),
+  configurationId: ResourceIdSchema.optional(),
   /** Same tristate as `getAnomalies`: omit = all, null = env-less slice only. */
-  environmentId: z.string().nullish(),
+  environmentId: ResourceIdSchema.nullish(),
   /** Only these states. Omit for every state. */
   states: z.array(AnomalyStateSchema).max(10).optional(),
   kind: AnomalyKindSchema.optional(),
@@ -173,8 +173,8 @@ export const anomalyContract = {
     instanceAccess: { idParam: "systemId" },
   })
     .input(z.object({
-      systemId: z.string().optional(),
-      configurationId: z.string().optional(),
+      systemId: ResourceIdSchema.optional(),
+      configurationId: ResourceIdSchema.optional(),
       /**
        * Optional environment filter, mirroring `getAnomalyBaselines`:
        * - `undefined` (omitted) -> anomalies for ALL environments (the widget's
@@ -182,7 +182,7 @@ export const anomalyContract = {
        * - `null` -> only the env-less slice (environment_id IS NULL).
        * - a string -> only that environment's anomalies.
        */
-      environmentId: z.string().nullish(),
+      environmentId: ResourceIdSchema.nullish(),
       state: AnomalyStateSchema.optional(),
       kind: AnomalyKindSchema.optional(),
       /**
@@ -225,7 +225,7 @@ export const anomalyContract = {
   })
     .input(
       z
-        .object({ systemIds: z.array(z.string()).max(200).optional() })
+        .object({ systemIds: z.array(ResourceIdSchema).max(200).optional() })
         .optional(),
     )
     .output(AnomalyCountsSchema),
@@ -265,8 +265,8 @@ export const anomalyContract = {
     instanceAccess: { idParam: "systemId" },
   })
     .input(z.object({
-      systemId: z.string(),
-      configurationId: z.string(),
+      systemId: ResourceIdSchema,
+      configurationId: ResourceIdSchema,
       /**
        * Optional environment filter, mirroring the HealthCheckDrawer's
        * `item.environmentId` semantics:
@@ -275,7 +275,7 @@ export const anomalyContract = {
        * - `null` → only the env-less slice (environment_id IS NULL).
        * - a string → only that environment's baselines.
        */
-      environmentId: z.string().nullish(),
+      environmentId: ResourceIdSchema.nullish(),
     }))
     .output(z.array(AnomalyBaselineDtoSchema)),
 
@@ -301,7 +301,7 @@ export const anomalyContract = {
     },
   })
     .input(z.object({
-      configurationId: z.string(),
+      configurationId: ResourceIdSchema,
     }))
     .output(VersionedAnomalySettingsSchema),
 
@@ -327,7 +327,7 @@ export const anomalyContract = {
   })
     .route({ method: "PATCH" })
     .input(z.object({
-      configurationId: z.string(),
+      configurationId: ResourceIdSchema,
       config: AnomalySettingsSchema,
     }))
     .output(VersionedAnomalySettingsSchema),
@@ -354,8 +354,8 @@ export const anomalyContract = {
     },
   })
     .input(z.object({
-      systemId: z.string(),
-      configurationId: z.string(),
+      systemId: ResourceIdSchema,
+      configurationId: ResourceIdSchema,
     }))
     .output(VersionedPartialAnomalySettingsSchema.nullable()),
 
@@ -381,8 +381,8 @@ export const anomalyContract = {
   })
     .route({ method: "PATCH" })
     .input(z.object({
-      systemId: z.string(),
-      configurationId: z.string(),
+      systemId: ResourceIdSchema,
+      configurationId: ResourceIdSchema,
       config: PartialAnomalySettingsSchema,
     }))
     .output(VersionedPartialAnomalySettingsSchema),
@@ -404,7 +404,7 @@ export const anomalyContract = {
   })
     .input(
       z.object({
-        systemId: z.string().optional(),
+        systemId: ResourceIdSchema.optional(),
       }),
     )
     .output(z.array(AnomalyNotificationMuteDtoSchema)),
@@ -427,7 +427,7 @@ export const anomalyContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
+        systemId: ResourceIdSchema,
         fieldPath: z.string().max(500).default(""),
       }),
     )
@@ -453,8 +453,8 @@ export const anomalyContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        systemId: z.string(),
-        anomalyId: z.string(),
+        systemId: ResourceIdSchema,
+        anomalyId: ResourceIdSchema,
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -477,8 +477,8 @@ export const anomalyContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        systemId: z.string(),
-        anomalyId: z.string(),
+        systemId: ResourceIdSchema,
+        anomalyId: ResourceIdSchema,
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -500,7 +500,7 @@ export const anomalyContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
+        systemId: ResourceIdSchema,
         fieldPath: z.string().max(500).default(""),
       }),
     )

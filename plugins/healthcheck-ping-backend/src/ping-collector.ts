@@ -9,6 +9,8 @@ import {
   aggregatedAverage,
   configString,
   type InferAggregatedResult,
+  MAX_HOSTNAME_CHARS,
+  MAX_TIMEOUT_MS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -28,6 +30,7 @@ const pingConfigSchema = z.object({
   // `execute` because an empty render must not run as a successful probe.
   host: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_HOSTNAME_CHARS)
     .describe(
       "Hostname or IP address to ping. Supports templating, e.g. {{ environment.host }}",
     ),
@@ -40,9 +43,11 @@ const pingConfigSchema = z.object({
     .describe("Number of ping packets"),
   timeout: z
     .number()
+    .int()
     .min(100)
+    .max(MAX_TIMEOUT_MS)
     .default(5000)
-    .describe("Timeout in milliseconds"),
+    .describe("Timeout in milliseconds (100 to 600000)"),
 });
 
 export type PingConfig = z.infer<typeof pingConfigSchema>;

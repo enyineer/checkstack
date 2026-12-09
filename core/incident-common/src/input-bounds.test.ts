@@ -11,11 +11,19 @@ function inputSchemaFor(procName: keyof typeof incidentContract): ZodType {
 }
 
 describe("incident inputs are bounded", () => {
-  test("listIncidents defaults limit to 500 and caps it", () => {
+  test("listIncidents uses the platform pagination window", () => {
     const schema = inputSchemaFor("listIncidents");
-    expect((schema.parse({}) as { limit: number }).limit).toBe(500);
-    expect(schema.safeParse({ limit: 500 }).success).toBe(true);
-    expect(schema.safeParse({ limit: 501 }).success).toBe(false);
+    expect(schema.parse({})).toMatchObject({ limit: 20, offset: 0 });
+    expect(schema.safeParse({ limit: 100, offset: 40 }).success).toBe(true);
+    expect(schema.safeParse({ limit: 101 }).success).toBe(false);
+    expect(schema.safeParse({ limit: 0 }).success).toBe(false);
+    expect(schema.safeParse({ offset: -1 }).success).toBe(false);
+  });
+
+  test("listIncidents bounds its filters", () => {
+    const schema = inputSchemaFor("listIncidents");
+    expect(schema.safeParse({ query: "x".repeat(201) }).success).toBe(false);
+    expect(schema.safeParse({ systemId: "x".repeat(256) }).success).toBe(false);
   });
 
   test("the removed service-only auto-incident procedures are gone", () => {

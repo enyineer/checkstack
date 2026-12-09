@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { satelliteAccess } from "./access";
 import { projectCreatedSatelliteForModel } from "./ai-projections";
 import { pluginMetadata } from "./plugin-metadata";
@@ -42,7 +42,7 @@ export const satelliteContract = {
     userType: "authenticated",
     access: [satelliteAccess.satellite.read],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(SatelliteWithStatusSchema.nullable()),
 
   /**
@@ -82,7 +82,7 @@ export const satelliteContract = {
     access: [satelliteAccess.satellite.manage],
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.void()),
 
   /**
@@ -102,7 +102,7 @@ export const satelliteContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
+        id: ResourceIdSchema,
         name: SatelliteNameSchema.optional(),
         region: SatelliteRegionSchema.optional(),
         tags: SatelliteTagsSchema.optional(),
@@ -129,7 +129,7 @@ export const satelliteContract = {
     userType: "authenticated",
     access: [satelliteAccess.satellite.manage],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(
       z.object({
         satellite: SatelliteWithStatusSchema,

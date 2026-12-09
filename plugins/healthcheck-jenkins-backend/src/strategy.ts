@@ -16,6 +16,9 @@ import {
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_URL_CHARS,
+  MAX_IDENTIFIER_CHARS,
+  MAX_CREDENTIAL_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -44,15 +47,19 @@ export const jenkinsConfigSchema = baseStrategyConfigSchema.extend({
   // environments. The `.url()` validation moves to POST-RENDER (see
   // `createClient`) because the stored value `{{ environment.baseUrl }}` is not
   // itself a valid URL.
-  baseUrl: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "Jenkins server URL (e.g., https://jenkins.example.com). Supports templating, e.g. {{ environment.baseUrl }}",
-  ),
-  username: configString({}).describe(
-    "Jenkins username for API authentication",
-  ),
-  apiToken: configSecret({ id: "apiToken" }).describe(
-    "Jenkins API token (generate from User > Configure > API Token)",
-  ),
+  baseUrl: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_URL_CHARS)
+    .describe(
+      "Jenkins server URL (e.g., https://jenkins.example.com). Supports templating, e.g. {{ environment.baseUrl }}",
+    ),
+  username: configString({})
+    .max(MAX_IDENTIFIER_CHARS)
+    .describe("Jenkins username for API authentication"),
+  apiToken: configSecret({ id: "apiToken" })
+    .max(MAX_CREDENTIAL_CHARS)
+    .describe(
+      "Jenkins API token (generate from User > Configure > API Token)",
+    ),
 });
 
 /**

@@ -1,3 +1,4 @@
+import { useAllIncidents } from "../use-all-incidents";
 import { useEffect } from "react";
 import {
   filterMentionCandidates,
@@ -39,12 +40,10 @@ export const IncidentMentionRegistrar = () => {
   // and excluding them made those references impossible to author even though
   // they render perfectly well. `filterMentionCandidates` sorts them behind
   // everything still open so they cannot crowd out live incidents.
-  const { data } = incidentClient.listIncidents.useQuery({
-    includeResolved: true,
-  });
+  const { data } = useAllIncidents({ filters: { includeResolved: true } });
 
   useEffect(() => {
-    const candidates = (data?.incidents ?? []).map((incident) => ({
+    const candidates = (data?.items ?? []).map((incident) => ({
       id: incident.id,
       label: incident.title,
       description: `Incident - ${incident.status}`,

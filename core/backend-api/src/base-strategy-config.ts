@@ -1,5 +1,6 @@
 import z from "zod";
 import { configNumber } from "./zod-config";
+import { MAX_TIMEOUT_MS } from "./config-limits";
 
 /**
  * Base configuration schema that all strategy configs should extend.
@@ -15,9 +16,13 @@ import { configNumber } from "./zod-config";
  */
 export const baseStrategyConfigSchema = z.object({
   timeout: configNumber({})
+    .int()
     .min(100)
+    .max(MAX_TIMEOUT_MS)
     .default(30_000)
-    .describe("Execution timeout in milliseconds"),
+    .describe(
+      "Execution timeout in milliseconds (100 to 600000, default 30000)",
+    ),
 });
 
 /**

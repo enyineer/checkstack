@@ -567,36 +567,48 @@ the parent (e.g. associating a health check to a system). Set EXACTLY ONE of
 `idParam` (pre-check) or `recordKey` (post-filter). This is a single-hop, fixed
 delegation - there is no recursive resource hierarchy (yet).
 
-#### Limited lists and the `listAccess` pre-handler hook
+#### Paginated lists and the `listAccess` pre-handler hook
 
-`listKey` filters AFTER the handler, so a handler that applies a SQL `LIMIT`
-can return fewer than `limit` rows to a team-scoped caller even though more
-readable rows exist further down. For each `listKey` rule the middleware
-therefore also exposes `context.listAccess[listKey].filterReadableIds({ ids })`,
-which runs the exact same per-id read decision as the post-filter (global rule,
-team grant, private objects, anonymous visibility, fail-closed on auth errors).
-A limited list handler pages through its source with `fillReadablePage` from
-`@checkstack/backend-api` until it has `limit` readable rows (batches of
-`max(limit, 50)`, at most 2000 rows scanned). The hook is an optimization only:
-it narrows, and the post-filter still runs on the final output, so a handler
-that ignores the hook can never return an unreadable item.
+`listKey` filters AFTER the handler, so a handler that applies a SQL
+`LIMIT` / `OFFSET` returns short pages and a wrong `total` to a team-scoped
+caller even though more readable rows exist further down. For each `listKey`
+rule the middleware therefore also exposes
+`context.listAccess[listKey].filterReadableIds({ ids })`, which runs the exact
+same per-id read decision as the post-filter (global rule, team grant, private
+objects, anonymous visibility, fail-closed on auth errors).
+
+A paginated list (`PaginationInput` in, `PaginatedResult` out) uses
+`readableIdPage` from `@checkstack/backend-api`: the service lists the ORDERED
+ids of every match (an id-only query), the helper keeps the readable ones
+(chunked through the hook), reports their count as `total`, and loads only the
+rows of the requested page. The ordered id list is what the plugin's shared
+cache stores, so paging does not re-run the query. The hook is an optimization
+only: it narrows, and the post-filter still runs on the final output, so a
+handler that ignores the hook can never return an unreadable item.
 
 ```ts
-const readable = context.listAccess?.incidents;
-if (input.limit !== undefined && readable) {
-  return {
-    incidents: await fillReadablePage({
-      limit: input.limit,
-      filterReadableIds: readable.filterReadableIds,
-      fetchBatch: ({ offset, size }) =>
-        service.listIncidents({ ...input, limit: size, offset }),
-    }),
-  };
-}
+// contract: instanceAccess: { listKey: "items" }, output PaginatedResult(Item)
+const readable = context.listAccess?.items;
+const { items, total } = await readableIdPage({
+  limit,
+  offset,
+  listOrderedIds: () => cache.wrapList(filters, () => service.listIncidentIds(filters)),
+  filterReadableIds: readable?.filterReadableIds ?? (({ ids }) => Promise.resolve(ids)),
+  loadRows: ({ ids }) => service.listIncidents({ ids }),
+});
+return { items, total, limit, offset };
 ```
 
-Page on a deterministic order (for example `createdAt desc, id desc`) so
-`offset` batches never overlap or skip rows.
+Order on a deterministic key (for example `createdAt desc, id desc`) so pages
+never overlap or skip rows. A list that is NOT paginated and only wants "the
+first N readable rows" can still use `fillReadablePage` (batches of
+`max(limit, 50)`, at most 2000 rows scanned).
+
+A server-side consumer that needs the whole set (a status-page widget, a
+dashboard snapshot) reads every page with `collectAllPages` from
+`@checkstack/common`; a frontend uses `useAllPagesQuery` from
+`@checkstack/frontend-api`. Both report `truncated` instead of dropping rows
+silently.
 
 #### Bulk WRITE authorization (`bulkManage`) - mass delete / mass resolve
 

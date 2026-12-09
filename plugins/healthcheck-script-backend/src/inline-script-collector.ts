@@ -16,6 +16,8 @@ import {
   aggregatedRate,
   type InferAggregatedResult,
   type CollectorRunContext,
+  MAX_SCRIPT_CHARS,
+  maxEntries,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -125,10 +127,14 @@ const inlineScriptConfigSchema = z.object({
   script: configString({
     "x-editor-types": ["typescript"],
     "x-script-testable": true,
-  }).describe(
+  })
+    .max(MAX_SCRIPT_CHARS)
+    .describe(
     "TypeScript/JavaScript module. Use `import { ... } from \"node:os\"` to pull in Node built-ins. The recommended pattern is `export default defineHealthCheck({ success, message?, value? })` — `defineHealthCheck` is provided by `@checkstack/sdk/healthcheck` and asserts the return shape at the type level. Throwing also signals failure.",
   ),
-  secretEnv: withConfigMeta(secretEnvMappingSchema, { "x-secret-env": true })
+  secretEnv: withConfigMeta(maxEntries({ schema: secretEnvMappingSchema }), {
+    "x-secret-env": true,
+  })
     .optional()
     .describe(
       'Secret → env mapping, e.g. { "API_TOKEN": "${{ secrets.token }}" }. Only the named secrets are resolved and injected for this run (read via process.env.API_TOKEN / $API_TOKEN); on a satellite they are delivered just-in-time over the encrypted channel, never persisted. Values are masked out of the collector output.',

@@ -11,6 +11,7 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
+  MAX_VALUE_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -34,6 +35,7 @@ const commandConfigSchema = z.object({
   // environments. Optional and legitimately variable, so there is no non-empty
   // post-render guard - an absent/empty arg is a valid Redis command shape.
   args: configString({ "x-templatable": true })
+    .max(MAX_VALUE_CHARS)
     .optional()
     .describe(
       "Command argument (section for INFO, key for GET). Supports templating, e.g. {{ environment.key }}",
