@@ -169,4 +169,27 @@ describe("automation-store list query filter", () => {
     expect(whereArgs).toHaveLength(2);
     expect(whereArgs.every((c) => c !== undefined)).toBe(true);
   });
+
+  it("restricts to the given ids, and an empty list matches nothing", async () => {
+    const whereArgs: unknown[] = [];
+    const rows = [row({ id: "a1", name: "Ran" })];
+    const limit = mock(() => ({ offset: mock(() => Promise.resolve(rows)) }));
+    const db = {
+      select: mock((fields?: unknown) => ({
+        from: mock(() => ({
+          where: mock((cond: unknown) => {
+            whereArgs.push(cond);
+            return fields ? Promise.resolve([{ c: 1 }]) : { limit };
+          }),
+        })),
+      })),
+    };
+    const store = createAutomationStore(db as never);
+    const result = await store.list({ ids: ["a1"] });
+    expect(result.items.map((i) => i.id)).toEqual(["a1"]);
+    expect(whereArgs).toHaveLength(2);
+    expect(whereArgs.every((c) => c !== undefined)).toBe(true);
+    await store.list({ ids: [] });
+    expect(whereArgs).toHaveLength(4);
+  });
 });

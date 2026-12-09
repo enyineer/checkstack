@@ -165,6 +165,20 @@ export function shouldShowTabEmptyState({
 }
 
 /**
+ * The intent a tab deep link carries (`?action=add`), or `undefined`. A tab
+ * opened with an intent shows its body (which acts on it) even while it has no
+ * content, so an empty-state call to action can land on the form it opens.
+ */
+export function tabIntentFromSearch({
+  searchParams,
+}: {
+  searchParams: URLSearchParams;
+}): string | undefined {
+  const value = searchParams.get("action");
+  return value && value.length > 0 ? value : undefined;
+}
+
+/**
  * The tab bar: Overview first, contributed tabs in `order`, Settings pinned
  * to the right. Hidden tabs are dropped; a pending tab stays out until it
  * reports (the page shows skeleton chips until every tab has settled).

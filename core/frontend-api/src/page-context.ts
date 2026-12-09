@@ -33,11 +33,16 @@ export interface PageContextValue {
   subjects: PageSubject[];
 }
 
-/** A breadcrumb a page inserts between the IA trail and the current page. */
+/** A breadcrumb a page inserts right after the IA root crumb ("Systems"). */
 export interface PageCrumb {
   label: string;
   /** Link target; omit for plain text. */
   to?: string;
+  /**
+   * Further targets the crumb stands for (a system in several groups): the
+   * shell shows a "+N" menu after the crumb listing them.
+   */
+  more?: Array<{ label: string; to: string }>;
 }
 
 /** The writer side the shell provides next to the value. */
@@ -97,8 +102,9 @@ export function useBreadcrumbLabel({
 let crumbOwnerSeq = 0;
 
 /**
- * Insert crumbs between the IA trail and the current page, e.g. the group a
- * system belongs to: Systems > Payments > checkout-api. Pass an empty array
+ * Insert crumbs right after the IA root crumb, e.g. the group a system
+ * belongs to: Systems > Payments > checkout-api (also on deeper routes:
+ * Systems > Payments > checkout-api > Health check). Pass an empty array
  * for no extra crumb.
  */
 export function useBreadcrumbInsert({ crumbs }: { crumbs: PageCrumb[] }): void {

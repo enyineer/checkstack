@@ -2,9 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { matchRoutes } from "react-router";
 import { automationRoutes } from "@checkstack/automation-common";
 import {
+  automationsForSystemHref,
   isAutomationTab,
   resolveAutomationTab,
+  systemFilterFromSearch,
   visibleAutomationTabs,
+  withoutSystemFilter,
 } from "./automations-index.logic";
 
 describe("visibleAutomationTabs", () => {
@@ -35,6 +38,41 @@ describe("resolveAutomationTab", () => {
 test("isAutomationTab narrows tab ids", () => {
   expect(isAutomationTab("runs")).toBe(true);
   expect(isAutomationTab("nope")).toBe(false);
+});
+
+describe("system filter", () => {
+  test("reads ?system= and the ?systemId= alias, preferring the canonical one", () => {
+    expect(
+      systemFilterFromSearch({ searchParams: new URLSearchParams("system=s1") }),
+    ).toBe("s1");
+    expect(
+      systemFilterFromSearch({ searchParams: new URLSearchParams("systemId=s2") }),
+    ).toBe("s2");
+    expect(
+      systemFilterFromSearch({
+        searchParams: new URLSearchParams("systemId=s2&system=s1"),
+      }),
+    ).toBe("s1");
+    expect(
+      systemFilterFromSearch({ searchParams: new URLSearchParams("system=") }),
+    ).toBeUndefined();
+    expect(
+      systemFilterFromSearch({ searchParams: new URLSearchParams("status=enabled") }),
+    ).toBeUndefined();
+  });
+
+  test("clearing drops both spellings and keeps the rest", () => {
+    const next = withoutSystemFilter({
+      searchParams: new URLSearchParams("system=s1&systemId=s1&status=enabled"),
+    });
+    expect(next.toString()).toBe("status=enabled");
+  });
+
+  test("builds the narrowed list link", () => {
+    expect(
+      automationsForSystemHref({ listPath: "/automations", systemId: "a b" }),
+    ).toBe("/automations?system=a%20b");
+  });
 });
 
 describe("route order", () => {

@@ -3,6 +3,8 @@ import { describe, it, expect, mock } from "bun:test";
 import { createHealthCheckRouter } from "./router";
 import { createMockRpcContext } from "@checkstack/backend-api";
 import { call } from "@orpc/server";
+import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 
 /**
@@ -74,6 +76,7 @@ interface SignalBroadcast {
 function buildRouter(
   captured: CapturedInsert[],
   broadcasts?: SignalBroadcast[],
+  collectorRegistry: unknown = { getCollector: mock(() => undefined) },
 ) {
   const signalService = broadcasts
     ? ({
@@ -89,7 +92,7 @@ function buildRouter(
   return createHealthCheckRouter({
     database: createCapturingDb(captured) as never,
     registry: { getStrategy: mock(() => undefined) } as never,
-    collectorRegistry: { getCollector: mock(() => undefined) } as never,
+    collectorRegistry: collectorRegistry as never,
     gitOpsClient: {
       getProvenance: mock(() => Promise.resolve(null)),
     } as never,
@@ -218,5 +221,67 @@ describe("createAndAssign router handler", () => {
     expect(change).toBeDefined();
     expect(change?.payload.entity).toBe("assignment");
     expect(change?.payload.systemId).toBe("sys-1");
+  });
+});
+
+describe("duplicate guard on create", () => {
+  const duplicateRegistry = {
+    getCollector: mock(() => ({
+      collector: {
+        config: new Versioned({
+          version: 1,
+          schema: z.object({ patternId: z.string() }),
+        }),
+        checkDuplicate: async () => ({
+          path: ["patternId"],
+          message: "An alert for this pattern already exists.",
+        }),
+      },
+    })),
+  };
+  const configuration = {
+    name: "Log alert",
+    strategyId: "logstream.logstream",
+    config: { streamId: "s1" },
+    intervalSeconds: 60,
+    collectors: [
+      {
+        id: "c1",
+        collectorId: "logstream.pattern-occurrence",
+        config: { patternId: "p1" },
+      },
+    ],
+  };
+
+  it("createAndAssign rejects with CONFLICT and writes nothing", async () => {
+    const captured: CapturedInsert[] = [];
+    const router = buildRouter(captured, undefined, duplicateRegistry);
+    const context = createMockRpcContext({ user: mockUser });
+
+    await expect(
+      call(
+        router.createAndAssign,
+        {
+          systemId: "sys-1",
+          configuration,
+          enabled: false,
+          includeLocal: true,
+          environmentIds: null,
+        },
+        { context },
+      ),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(captured).toHaveLength(0);
+  });
+
+  it("createConfiguration rejects with CONFLICT and writes nothing", async () => {
+    const captured: CapturedInsert[] = [];
+    const router = buildRouter(captured, undefined, duplicateRegistry);
+    const context = createMockRpcContext({ user: mockUser });
+
+    await expect(
+      call(router.createConfiguration, configuration, { context }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(captured).toHaveLength(0);
   });
 });

@@ -148,6 +148,24 @@ export interface CollectorStrategy<
   }): Promise<CollectorConfigIssue[]>;
 
   /**
+   * Optional DUPLICATE guard for collectors whose configuration identifies one
+   * watched thing (e.g. "alert on this log pattern"). Returns an issue when an
+   * equivalent health check already exists, `undefined` when it does not.
+   *
+   * Unlike `validateConfig`, a duplicate is enforced on the server: it is
+   * reported by `validateConfiguration` (so the editor and the AI propose dry
+   * run show it) AND rejects `createConfiguration` / `createAndAssign` with a
+   * CONFLICT. `existingConfigurationId` is set when validating an edit, so a
+   * check never collides with itself. A THROW is not a verdict (the lookup
+   * failed): the caller treats it as "no duplicate".
+   */
+  checkDuplicate?(params: {
+    config: TConfig;
+    strategyConfig: Record<string, unknown>;
+    existingConfigurationId?: string;
+  }): Promise<CollectorConfigIssue | undefined>;
+
+  /**
    * Incrementally merge new run data into an existing aggregate.
    * Called after each health check run for real-time aggregation.
    *

@@ -5,7 +5,7 @@
  * Returns are typed against the public `Automation` shape from
  * `@checkstack/automation-common`, with parsed `definition`.
  */
-import { and, eq, ilike, isNotNull, or, sql } from "drizzle-orm";
+import { and, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   AutomationDefinitionSchema,
@@ -32,6 +32,8 @@ export interface AutomationStore {
     group?: string;
     /** Case-insensitive substring match on name or description. */
     query?: string;
+    /** Restrict to these automation ids (an empty array matches nothing). */
+    ids?: readonly string[];
     limit?: number;
     offset?: number;
   }): Promise<{ items: Automation[]; total: number }>;
@@ -167,6 +169,13 @@ export function createAutomationStore(
       const conditions = [];
       if (filter.status) conditions.push(eq(automations.status, filter.status));
       if (filter.group) conditions.push(eq(automations.group, filter.group));
+      if (filter.ids) {
+        conditions.push(
+          filter.ids.length > 0
+            ? inArray(automations.id, [...filter.ids])
+            : sql`false`,
+        );
+      }
       if (filter.query) {
         // Escape LIKE wildcards so the user's text matches literally.
         const pattern = `%${filter.query.replaceAll(/[\\%_]/g, String.raw`\$&`)}%`;

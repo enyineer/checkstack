@@ -20,6 +20,7 @@ import { createLogstreamService, type IngestCountersReader } from "./service";
 import { createLogstreamRouter } from "./router";
 import { createSystemLinkAuthorizer } from "./system-links-auth";
 import { createPatternReferenceChecker } from "../health/pattern-references";
+import { createCallerPatternAlertFinder } from "../health/pattern-alerts";
 
 /**
  * Register the logstream oRPC router (stream CRUD, tokens, viewer reads) and the
@@ -95,7 +96,13 @@ export function registerApi({
   const authorizeSystemLinks = createSystemLinkAuthorizer({ internalUrl });
 
   rpc.registerRouter(
-    createLogstreamRouter({ service, authorizeSystemLinks }),
+    createLogstreamRouter({
+      service,
+      authorizeSystemLinks,
+      // Reads a pattern's existing alerts AS the caller (their own
+      // health-check read access decides what they see).
+      findPatternAlerts: createCallerPatternAlertFinder({ internalUrl }),
+    }),
     logstreamContract,
   );
 

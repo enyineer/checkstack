@@ -29,6 +29,7 @@ import {
   createReferencedPatternResolver,
   type ResolveReferencedPatternIds,
 } from "./pattern-references";
+import { createPatternAlertCounter } from "./pattern-alerts";
 import { registerMaintenanceJobs } from "./maintenance";
 import {
   HEALTH_CHECK_QUEUE,
@@ -116,7 +117,14 @@ export function registerHealthIntegration({
   // 1. Strategy + collectors (immediate).
   healthCheckRegistry.register(new LogStreamHealthStrategy({ db, storage }));
   collectorRegistry.register(new WindowMetricsCollector());
-  collectorRegistry.register(new PatternOccurrenceCollector());
+  // The duplicate guard reads existing alerts over the cross-plugin RPC client;
+  // without one the guard is off (see PatternOccurrenceCollector).
+  collectorRegistry.register(
+    new PatternOccurrenceCollector(
+      undefined,
+      rpcClient ? createPatternAlertCounter({ rpcClient }) : undefined,
+    ),
+  );
   collectorRegistry.register(new PatternMetricCollector());
 
   // The referenced-pattern resolver requires the cross-plugin RPC client (it

@@ -167,4 +167,6 @@ The contributors report a downstream system's measured check health (the `depend
 
 ## Automation runs for one system
 
+`automation.listAutomations` takes an optional `systemId`: it returns the automations that have a run whose context is that system (a `selectDistinct` over `context_key`, then an `id IN (...)` filter in the store). The Automations list reads it from `?system=<id>` (alias `?systemId=`) and shows a removable "Automations that ran for <system>" chip; the system page's **View in Automations** link points there.
+
 `automation.listRunsForSystem` returns the runs whose context is the system (`context_key`, served by the `automation_runs_context_started_idx` index), newest first and grouped by automation. It is `instanceAccess: { listKey: "automations" }`: a team-scoped reader sees only the automations they can read, and the handler scans in batches so the post-filter never leaves them with a short page while readable runs exist further down. The hub's activity feed and the **Automations** tab of the system page both read it.

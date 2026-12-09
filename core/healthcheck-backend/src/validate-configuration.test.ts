@@ -7,7 +7,10 @@ import type {
   RegisteredStrategy,
   RegisteredCollector,
 } from "@checkstack/backend-api";
-import { collectConfigurationIssues } from "./validate-configuration";
+import {
+  collectConfigurationIssues,
+  findCollectorDuplicate,
+} from "./validate-configuration";
 
 /**
  * Build a minimal `Versioned` config wrapper from a single zod schema. The
@@ -32,9 +35,17 @@ const collectorConfigSchema = z.object({
   path: z.string().min(1),
 });
 
+type CheckDuplicate = (params: {
+  config: unknown;
+  strategyConfig: Record<string, unknown>;
+  existingConfigurationId?: string;
+}) => Promise<{ path: Array<string | number>; message: string } | undefined>;
+
 function makeRegistries({
   validateConfig,
+  checkDuplicate,
 }: {
+  checkDuplicate?: CheckDuplicate;
   validateConfig?: (params: {
     config: unknown;
     strategyConfig: Record<string, unknown>;
@@ -67,6 +78,7 @@ function makeRegistries({
     result: { schema: z.object({}) },
     supportedPlugins: [{ pluginId: "healthcheck-http" }],
     validateConfig,
+    checkDuplicate,
   } as unknown as RegisteredCollector["collector"];
 
   const registeredCollector: RegisteredCollector = {
@@ -286,5 +298,105 @@ describe("collectConfigurationIssues - collector semantic validation", () => {
       collectorRegistry,
     });
     expect(issues).toEqual([]);
+  });
+});
+
+describe("duplicate guard", () => {
+  const duplicateIssue = {
+    path: ["path"],
+    message: "A check for this file already exists.",
+  };
+  const input = {
+    name: "dup",
+    strategyId: "healthcheck-http.http",
+    config: { url: "https://example.test" },
+    intervalSeconds: 60,
+    collectors: [
+      { id: "c1", collectorId: "collector-file.file", config: { path: "/tmp/x" } },
+    ],
+  };
+
+  it("reports a duplicate from validateConfiguration with the collector path", async () => {
+    const seen: Array<string | undefined> = [];
+    const { registry, collectorRegistry } = makeRegistries({
+      checkDuplicate: async ({ existingConfigurationId }) => {
+        seen.push(existingConfigurationId);
+        return duplicateIssue;
+      },
+    });
+    const issues = await collectConfigurationIssues({
+      input: { ...input, existingConfigurationId: "self" },
+      registry,
+      collectorRegistry,
+    });
+    expect(issues).toEqual([
+      {
+        path: ["collectors", 0, "config", "path"],
+        message: "A check for this file already exists.",
+      },
+    ]);
+    // An edit tells the guard which check it is, so it never collides with itself.
+    expect(seen).toEqual(["self"]);
+  });
+
+  it("finds the duplicate a create would make", async () => {
+    const { collectorRegistry } = makeRegistries({
+      checkDuplicate: async () => duplicateIssue,
+    });
+    expect(
+      await findCollectorDuplicate({
+        strategyConfig: input.config,
+        collectors: input.collectors,
+        collectorRegistry,
+      }),
+    ).toEqual({
+      path: ["collectors", 0, "config", "path"],
+      message: "A check for this file already exists.",
+    });
+  });
+
+  it("finds nothing without a duplicate, without a guard or for an invalid collector config", async () => {
+    const none = makeRegistries({ checkDuplicate: async () => undefined });
+    expect(
+      await findCollectorDuplicate({
+        strategyConfig: input.config,
+        collectors: input.collectors,
+        collectorRegistry: none.collectorRegistry,
+      }),
+    ).toBeUndefined();
+    const unguarded = makeRegistries();
+    expect(
+      await findCollectorDuplicate({
+        strategyConfig: input.config,
+        collectors: input.collectors,
+        collectorRegistry: unguarded.collectorRegistry,
+      }),
+    ).toBeUndefined();
+    const guarded = makeRegistries({ checkDuplicate: async () => duplicateIssue });
+    expect(
+      await findCollectorDuplicate({
+        strategyConfig: input.config,
+        collectors: [{ id: "c1", collectorId: "collector-file.file", config: {} }],
+        collectorRegistry: guarded.collectorRegistry,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("treats a throwing guard as no duplicate", async () => {
+    const { registry, collectorRegistry } = makeRegistries({
+      checkDuplicate: async () => {
+        throw new Error("lookup failed");
+      },
+    });
+    expect(
+      await collectConfigurationIssues({ input, registry, collectorRegistry }),
+    ).toEqual([]);
+    expect(
+      await findCollectorDuplicate({
+        strategyConfig: input.config,
+        collectors: input.collectors,
+        collectorRegistry,
+      }),
+    ).toBeUndefined();
   });
 });

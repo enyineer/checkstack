@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { SystemSituation } from "@checkstack/catalog-common";
 import {
   buildSituationSummary,
-  pickBreadcrumbGroup,
+  groupCrumb,
   pickFocusedSection,
 } from "./hubPage.logic";
 
@@ -41,22 +41,39 @@ const slo = (name: string, status: "down" | "degraded") => ({
   href: null,
 });
 
-describe("pickBreadcrumbGroup", () => {
-  it("returns undefined without groups", () => {
-    expect(pickBreadcrumbGroup({ groups: undefined })).toBeUndefined();
-    expect(pickBreadcrumbGroup({ groups: [] })).toBeUndefined();
+describe("groupCrumb", () => {
+  it("is undefined without groups", () => {
+    expect(groupCrumb({ groups: [], systemsPath: "/systems" })).toBeUndefined();
+    expect(groupCrumb({ groups: undefined, systemsPath: "/systems" })).toBeUndefined();
   });
 
-  it("picks the first group by browse order, ties by name", () => {
+  it("links one group to the Systems list filtered to it", () => {
     expect(
-      pickBreadcrumbGroup({
+      groupCrumb({
+        groups: [{ id: "g 1", name: "Payments", sortOrder: 1 }],
+        systemsPath: "/systems",
+      }),
+    ).toEqual({ label: "Payments", to: "/systems?group=g%201" });
+  });
+
+  it("shows the first group and lists the others in browse order", () => {
+    expect(
+      groupCrumb({
         groups: [
           { id: "b", name: "Beta", sortOrder: 2 },
           { id: "z", name: "Zeta", sortOrder: 1 },
           { id: "a", name: "Alpha", sortOrder: 1 },
         ],
-      })?.id,
-    ).toBe("a");
+        systemsPath: "/systems",
+      }),
+    ).toEqual({
+      label: "Alpha",
+      to: "/systems?group=a",
+      more: [
+        { label: "Zeta", to: "/systems?group=z" },
+        { label: "Beta", to: "/systems?group=b" },
+      ],
+    });
   });
 });
 

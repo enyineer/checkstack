@@ -117,6 +117,19 @@ interface CollectorStrategy<
 }
 ```
 
+A collector can also guard against creating a second check for the same target with the optional `checkDuplicate`:
+
+```ts
+checkDuplicate?(params: {
+  config: TConfig;
+  strategyConfig: Record<string, unknown>;
+  /** Set when validating an edit, so a check never collides with itself. */
+  existingConfigurationId?: string;
+}): Promise<{ path: Array<string | number>; message: string } | undefined>;
+```
+
+`validateConfiguration` (and so `healthcheck.propose` and the UI preview) reports the issue at `collectors.<n>.config.<path>`, and `createConfiguration` and `createAndAssign` reject the same draft with `CONFLICT` before writing anything. A throw is ignored (no verdict). `updateConfiguration` is not guarded, so an edit is only covered by `validateConfiguration`. The log-stream `pattern-occurrence` collector uses it to allow one alert per pattern.
+
 Use `validateConfig` only for rules a zod schema cannot express because they need data the schema cannot see. Keep structural rules (required-together fields, enums, ranges) in the config schema, where the editor and GitOps also enforce them. The metric-window collector's "`increase` on a gauge" rule is the reference example.
 
 ### Generic Parameters

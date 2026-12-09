@@ -5,8 +5,23 @@ import {
   resolveActiveTab,
   sanitizeHubTabs,
   shouldShowTabEmptyState,
+  tabIntentFromSearch,
   type HubTabDescriptor,
 } from "./systemHubTabs.logic";
+
+describe("tabIntentFromSearch", () => {
+  it("reads ?action= and ignores an empty or missing value", () => {
+    expect(
+      tabIntentFromSearch({ searchParams: new URLSearchParams("action=add") }),
+    ).toBe("add");
+    expect(
+      tabIntentFromSearch({ searchParams: new URLSearchParams("action=") }),
+    ).toBeUndefined();
+    expect(
+      tabIntentFromSearch({ searchParams: new URLSearchParams("kind=x") }),
+    ).toBeUndefined();
+  });
+});
 
 const checks: HubTabDescriptor = {
   id: "checks",

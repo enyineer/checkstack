@@ -45,7 +45,10 @@ import {
   resolveAssignmentRowScope,
   resolveAssociateConfigurationAccess,
 } from "./assignment-access";
-import { collectConfigurationIssues } from "./validate-configuration";
+import {
+  collectConfigurationIssues,
+  findCollectorDuplicate,
+} from "./validate-configuration";
 import { assertConfigSecretReferencesAllowed } from "./secret-reference-access";
 import { assertDestinationSecretsAllowed } from "./destination-secret-access";
 import {
@@ -244,6 +247,35 @@ export const createHealthCheckRouter = (opts: {
     .$context<RpcContext>()
     .use(correlationMiddleware)
     .use(autoAuthMiddleware);
+
+  /**
+   * Server-side duplicate guard of the create paths: a collector that
+   * identifies one watched thing (a log-pattern alert) may refuse a second
+   * check for the same thing. CONFLICT, so a client can tell it from a bad
+   * request. The same check feeds `validateConfiguration`.
+   */
+  const assertNoCollectorDuplicate = async ({
+    strategyConfig,
+    collectors,
+  }: {
+    strategyConfig: Record<string, unknown>;
+    collectors:
+      | ReadonlyArray<{
+          id?: string;
+          collectorId: string;
+          config: Record<string, unknown>;
+        }>
+      | undefined;
+  }) => {
+    const duplicate = await findCollectorDuplicate({
+      strategyConfig,
+      collectors: collectors ?? [],
+      collectorRegistry,
+    });
+    if (duplicate) {
+      throw new ORPCError("CONFLICT", { message: duplicate.message });
+    }
+  };
 
   const enforceNotGitOpsLocked = async (kind: string, entityId: string) => {
     const provenance = await opts.gitOpsClient.getProvenance({
@@ -476,6 +508,10 @@ export const createHealthCheckRouter = (opts: {
           user: context.user,
           previous: undefined,
           next: input,
+        });
+        await assertNoCollectorDuplicate({
+          strategyConfig: input.config,
+          collectors: input.collectors,
         });
         const created = await service.createConfiguration(input);
         await logConfigChange({
@@ -861,6 +897,10 @@ export const createHealthCheckRouter = (opts: {
         user: context.user,
         previous: undefined,
         next: input.configuration,
+      });
+      await assertNoCollectorDuplicate({
+        strategyConfig: input.configuration.config,
+        collectors: input.configuration.collectors,
       });
       // Atomic create + assign in one transaction so the common 1-1 case can
       // never leave a dormant, unassigned check.

@@ -172,6 +172,7 @@ function createInMemoryAutomationStore(): {
         (a) =>
           (!filter?.status || a.status === filter.status) &&
           (!filter?.group || a.group === filter.group) &&
+          (!filter?.ids || filter.ids.includes(a.id)) &&
           (!filter?.query ||
             a.name.toLowerCase().includes(filter.query.toLowerCase()) ||
             (a.description ?? "")
@@ -268,6 +269,9 @@ function createMockDbForRouter() {
     select: mock(() => fluentSelect([])),
     // `listAutomations` loads each listed automation's latest run.
     selectDistinctOn: mock(() => fluentSelect([])),
+    // `listAutomations` with a `systemId` reads the distinct automation ids
+    // of the system's runs.
+    selectDistinct: mock(() => fluentSelect([])),
     insert: mock(() => fluentInsertReturning(undefined)),
     update: mock(() => fluentUpdate()),
     delete: mock(() => fluentDelete()),
@@ -404,6 +408,45 @@ describe("Automation Router", () => {
       );
       expect(res.total).toBe(1);
       expect(res.items[0]?.name).toBe("Page on-call");
+    });
+
+    it("narrows to the automations that ran for the system", async () => {
+      const ran = await h.automationStore.create({
+        name: "Ran for the system",
+        status: "enabled",
+        definition: sampleDefinition,
+        runAs: "app-test",
+      });
+      await h.automationStore.create({
+        name: "Never ran for it",
+        status: "enabled",
+        definition: sampleDefinition,
+        runAs: "app-test",
+      });
+      h.db.selectDistinct.mockReturnValueOnce(fluentSelect([{ id: ran.id }]));
+      const res = await call(
+        h.router.listAutomations,
+        { limit: 50, offset: 0, systemId: "system-1" },
+        { context: h.context },
+      );
+      expect(res.total).toBe(1);
+      expect(res.items[0]?.name).toBe("Ran for the system");
+    });
+
+    it("returns nothing for a system no automation ran for", async () => {
+      await h.automationStore.create({
+        name: "A",
+        status: "enabled",
+        definition: sampleDefinition,
+        runAs: "app-test",
+      });
+      const res = await call(
+        h.router.listAutomations,
+        { limit: 50, offset: 0, systemId: "system-1" },
+        { context: h.context },
+      );
+      expect(res.total).toBe(0);
+      expect(res.items).toHaveLength(0);
     });
 
     it("attaches each automation's most recent run (one batched query)", async () => {

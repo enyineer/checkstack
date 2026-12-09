@@ -829,6 +829,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         const router = createLogstreamRouter({
           service,
           authorizeSystemLinks: authorize,
+          findPatternAlerts: async () => [],
         });
         // Keep the unreadable retained link, keep sys-1, ADD sys-2.
         await call(
@@ -859,6 +860,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         const router = createLogstreamRouter({
           service,
           authorizeSystemLinks: authorize,
+          findPatternAlerts: async () => [],
         });
         await call(
           router.setSystemLinks,
@@ -876,6 +878,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         const router = createLogstreamRouter({
           service,
           authorizeSystemLinks: authorize,
+          findPatternAlerts: async () => [],
         });
         await expect(
           call(

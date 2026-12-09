@@ -52,6 +52,23 @@ describe("buildBreadcrumbs", () => {
     ]);
   });
 
+  it("keeps inserted crumbs right after the root on a deeper route", () => {
+    const crumbs = buildBreadcrumbs({
+      tree,
+      routeId: "hc.check",
+      pathname: "/systems/s1/health-checks/c1",
+      params: { systemId: "s1", configurationId: "c1" },
+      labels: { "catalog.systemDetail": "checkout-api" },
+      inserted: [{ label: "Payments", to: "/systems?group=g1" }],
+    });
+    expect(crumbs.map((crumb) => crumb.label)).toEqual([
+      "Systems",
+      "Payments",
+      "checkout-api",
+      "Health check",
+    ]);
+  });
+
   it("collapses the duplicate level-1 crumb of a landing list", () => {
     expect(
       buildBreadcrumbs({

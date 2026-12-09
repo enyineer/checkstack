@@ -8,10 +8,7 @@ import {
   logstreamRoutes,
   type LogPattern,
 } from "@checkstack/logstream-common";
-import {
-  HealthCheckApi,
-  healthcheckRoutes,
-} from "@checkstack/healthcheck-common";
+import { healthcheckRoutes } from "@checkstack/healthcheck-common";
 import { TracestreamApi } from "@checkstack/tracestream-common";
 import type { SignalsFiltersPatch } from "@checkstack/telemetry-common";
 import {
@@ -25,7 +22,6 @@ import {
   linkedSystemRows,
   linkedTraceWindow,
 } from "../../lib/signals-tab.logic";
-import { findPatternAlerts } from "../../lib/pattern-alert.logic";
 import { severityBandLabel } from "../../lib/severity-tone";
 import { PatternTemplate } from "../PatternTemplate";
 
@@ -74,7 +70,6 @@ export function LinkedToPatternPanel({
   const logClient = usePluginClient(LogstreamApi);
   const traceClient = usePluginClient(TracestreamApi);
   const catalogClient = usePluginClient(CatalogApi);
-  const healthClient = usePluginClient(HealthCheckApi);
 
   const traceId = sampleLine?.traceId;
   const window = sampleLine
@@ -108,14 +103,13 @@ export function LinkedToPatternPanel({
     limit: MAX_SYSTEMS,
   });
 
-  // One list read for the ONE selected pattern; the caller only gets the
-  // checks it may read (server post-filter), so an empty list is not proof.
-  const checks = healthClient.getConfigurations.useQuery({});
-  const alerts = findPatternAlerts({
-    configurations: checks.data?.configurations ?? [],
+  // Looked up on the server for the ONE selected pattern, as the caller: only
+  // the checks they may open come back, so an empty list is not proof.
+  const alertsQuery = logClient.listPatternAlerts.useQuery({
     streamId: pattern.streamId,
     patternId: pattern.id,
   });
+  const alerts = alertsQuery.data?.alerts ?? [];
 
   const traceMatch = trace.data?.matches[0];
   const otherLines = (traceLines.data?.matches ?? []).reduce(

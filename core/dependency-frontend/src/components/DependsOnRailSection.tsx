@@ -20,6 +20,7 @@ import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
   TriageApi,
   triageAccess,
+  sinceFromGroups,
   verdictsFromGroups,
 } from "@checkstack/triage-common";
 import { StatusRow, statusMetaText } from "@checkstack/ui";
@@ -80,6 +81,11 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
   const verdicts = issuesData
     ? verdictsFromGroups({ groups: issuesData.groups })
     : undefined;
+  // How long each upstream has been in its status: triage's oldest issue start.
+  const sinceBySystem = issuesData
+    ? sinceFromGroups({ groups: issuesData.groups })
+    : undefined;
+  const now = new Date();
 
   if (!allowed || upstream.length === 0) return null;
   const names = new Map(
@@ -110,7 +116,15 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
                 {name}
               </Link>
             }
-            meta={status ? statusMetaText({ status, now: new Date() }) : undefined}
+            meta={
+              status
+                ? statusMetaText({
+                    status,
+                    since: sinceBySystem?.get(dep.targetSystemId),
+                    now,
+                  })
+                : undefined
+            }
           />
         );
       })}

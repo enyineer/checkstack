@@ -25,6 +25,9 @@ export * from "./token";
 export * from "./schemas";
 export * from "./multi-stream-schemas";
 
+// Log-pattern alerts (a health check on one pattern): schemas + lookup helpers
+export * from "./pattern-alerts";
+
 // Pattern muting (alerting exclusion) schemas + pure helpers
 export * from "./pattern-mute";
 

@@ -4,9 +4,26 @@ import {
   overlayStatusVerdicts,
   resolveEnvironmentStatus,
   resolveSystemStatus,
+  sinceFromGroups,
   verdictReason,
   verdictsFromGroups,
 } from "./system-status";
+
+describe("sinceFromGroups", () => {
+  it("maps each group to when its problem began", () => {
+    const since = sinceFromGroups({
+      groups: [
+        { systemId: "a", since: "2026-12-07T10:00:00.000Z" },
+        { systemId: "b", since: null },
+        { systemId: "c", since: "not a date" },
+      ],
+    });
+    expect(since.get("a")?.toISOString()).toBe("2026-12-07T10:00:00.000Z");
+    expect(since.get("b")).toBeNull();
+    expect(since.get("c")).toBeNull();
+    expect(since.has("d")).toBe(false);
+  });
+});
 
 describe("verdictsFromGroups / overlayStatusVerdicts", () => {
   const verdicts = verdictsFromGroups({

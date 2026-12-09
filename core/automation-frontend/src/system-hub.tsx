@@ -11,6 +11,7 @@ import {
   automationAccess,
   automationRoutes,
 } from "@checkstack/automation-common";
+import { automationsForSystemHref } from "./pages/automations-index.logic";
 import { automationsTabState, systemRunsQueryInput } from "./system-hub.logic";
 
 /** Automations tab badge: the same query (and key) the tab body issues. */
@@ -46,9 +47,12 @@ export const automationSystemHubExtensions = [
       order: 90,
       readAccess: automationAccess.read,
       useTabState: useAutomationsTabState,
-      globalLink: () => ({
-        href: resolveRoute(automationRoutes.routes.list),
-        label: "All automations",
+      globalLink: ({ systemId }) => ({
+        href: automationsForSystemHref({
+          listPath: resolveRoute(automationRoutes.routes.list),
+          systemId,
+        }),
+        label: "View in Automations",
         accessRule: automationAccess.read,
       }),
     },

@@ -9,20 +9,31 @@ export interface HubGroupRef {
 }
 
 /**
- * The group shown in the breadcrumb (Systems > group > system). A system may
- * belong to several groups; the crumb shows the FIRST by the persisted browse
- * order (`sortOrder`, the order Groups are listed in), ties by name, so the
- * crumb is stable and matches where the group sits in the Groups page. Pure.
+ * The breadcrumb for a system's group(s): the first group by browse order
+ * links to the Systems list filtered to it (`?group=<id>`, the list's own
+ * group facet), and any further groups ride along as `more` so the shell can
+ * show a "+N" menu. `undefined` when the system is in no group. Pure.
  */
-export function pickBreadcrumbGroup({
+export function groupCrumb({
   groups,
+  systemsPath,
 }: {
   groups: readonly HubGroupRef[] | undefined;
-}): HubGroupRef | undefined {
+  /** Resolved path of the Systems list. */
+  systemsPath: string;
+}): { label: string; to: string; more?: Array<{ label: string; to: string }> } | undefined {
   if (!groups || groups.length === 0) return undefined;
-  return groups.toSorted(
+  const ordered = groups.toSorted(
     (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
-  )[0];
+  );
+  const toGroup = (group: HubGroupRef) => ({
+    label: group.name,
+    to: `${systemsPath}?group=${encodeURIComponent(group.id)}`,
+  });
+  const [first, ...rest] = ordered;
+  return rest.length > 0
+    ? { ...toGroup(first), more: rest.map((group) => toGroup(group)) }
+    : toGroup(first);
 }
 
 /**

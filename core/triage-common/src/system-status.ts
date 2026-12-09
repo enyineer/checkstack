@@ -159,6 +159,27 @@ export function verdictReason({
 }
 
 /**
+ * Per system, when its current problem began: the group's oldest known issue
+ * `since`. `null` when the system has no dated issue; rows then show only the
+ * status word. Same batched read as {@link verdictsFromGroups}.
+ */
+export function sinceFromGroups({
+  groups,
+}: {
+  groups: ReadonlyArray<Pick<TriageGroup, "systemId" | "since">>;
+}): Map<string, Date | null> {
+  return new Map(
+    groups.map((group) => {
+      const parsed = group.since ? new Date(group.since) : null;
+      return [
+        group.systemId,
+        parsed && !Number.isNaN(parsed.getTime()) ? parsed : null,
+      ];
+    }),
+  );
+}
+
+/**
  * Overlay the issue verdicts on rows that carry a measured health status: each
  * row's `status` becomes the resolved system status. Rows keep their order and
  * every other field.

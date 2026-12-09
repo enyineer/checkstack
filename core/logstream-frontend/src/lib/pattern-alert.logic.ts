@@ -1,8 +1,7 @@
 import type { CreateHealthCheckConfiguration } from "@checkstack/healthcheck-common";
 import {
-  LOGSTREAM_STRATEGY_ID,
-  PATTERN_OCCURRENCE_COLLECTOR_ID,
-  pluginMetadata,
+  LOGSTREAM_QUALIFIED_STRATEGY_ID,
+  PATTERN_OCCURRENCE_QUALIFIED_COLLECTOR_ID,
   type LogPattern,
   type SeverityBand,
 } from "@checkstack/logstream-common";
@@ -15,10 +14,6 @@ import {
  * condition: the check turns unhealthy when it fails, so "alert when the
  * pattern appears" asserts `occurrenceCount equals 0` (or `lessThan N`).
  */
-
-/** Fully-qualified ids, as the health-check registry knows them. */
-export const LOGSTREAM_QUALIFIED_STRATEGY_ID = `${pluginMetadata.pluginId}.${LOGSTREAM_STRATEGY_ID}`;
-export const PATTERN_OCCURRENCE_QUALIFIED_COLLECTOR_ID = `${pluginMetadata.pluginId}.${PATTERN_OCCURRENCE_COLLECTOR_ID}`;
 
 /** Longest window offered: one day (the check runs once per window). */
 export const MAX_WINDOW_MINUTES = 1440;
@@ -146,38 +141,4 @@ export function describePatternAlert({
   const every =
     windowMinutes === 1 ? "every minute" : `every ${windowMinutes} minutes`;
   return `Unhealthy when this pattern appears ${count} in ${minutesPhrase({ minutes: windowMinutes })}. Checked ${every}.`;
-}
-
-/** The slice of a health-check configuration the lookup reads. */
-export interface PatternAlertCandidate {
-  id: string;
-  name: string;
-  strategyId: string;
-  config: Record<string, unknown>;
-  collectors?: Array<{
-    collectorId: string;
-    config: Record<string, unknown>;
-  }>;
-}
-
-/** Existing checks that already watch this pattern in this stream. */
-export function findPatternAlerts<T extends PatternAlertCandidate>({
-  configurations,
-  streamId,
-  patternId,
-}: {
-  configurations: readonly T[];
-  streamId: string;
-  patternId: string;
-}): T[] {
-  return configurations.filter(
-    (check) =>
-      check.strategyId === LOGSTREAM_QUALIFIED_STRATEGY_ID &&
-      check.config.streamId === streamId &&
-      (check.collectors ?? []).some(
-        (collector) =>
-          collector.collectorId === PATTERN_OCCURRENCE_QUALIFIED_COLLECTOR_ID &&
-          collector.config.patternId === patternId,
-      ),
-  );
 }

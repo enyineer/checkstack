@@ -232,13 +232,24 @@ export function createAutomationRouter(deps: RouterDeps) {
     // ─── Automations CRUD ────────────────────────────────────────────────
 
     listAutomations: os.listAutomations.handler(async ({ input }) => {
-      const { limit, offset, status, group, query } = input;
+      const { limit, offset, status, group, query, systemId } = input;
+      // "Automations that ran for this system": the distinct automation ids of
+      // its runs (served by the context-key index), narrowed in SQL so paging
+      // and `total` stay correct. The `listKey` post-filter still applies.
+      const ranForSystem = systemId
+        ? await db
+            .selectDistinct({ id: schema.automationRuns.automationId })
+            .from(schema.automationRuns)
+            .where(eq(schema.automationRuns.contextKey, systemId))
+        : undefined;
+      const ids = ranForSystem?.map((row) => row.id);
       const result = await automationStore.list({
         limit,
         offset,
         status,
         group,
         query,
+        ids,
       });
       const lastRuns = await loadLastRuns({
         db,

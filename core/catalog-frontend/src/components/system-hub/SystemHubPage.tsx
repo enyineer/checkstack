@@ -36,7 +36,7 @@ import {
   Tabs,
   useNow,
 } from "@checkstack/ui";
-import { resolveActiveTab } from "./systemHubTabs.logic";
+import { resolveActiveTab, tabIntentFromSearch } from "./systemHubTabs.logic";
 import {
   buildOutageBanner,
   resolveBannerStatus,
@@ -44,7 +44,7 @@ import {
 import { pickPrimaryAction, type ReportedAction } from "./systemActions.logic";
 import {
   buildSituationSummary,
-  pickBreadcrumbGroup,
+  groupCrumb,
   pickFocusedSection,
 } from "./hubPage.logic";
 import { SystemTabEmptyState } from "./SystemTabEmptyState";
@@ -144,20 +144,13 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
   const { data: groups } = catalogClient.getSystemGroups.useQuery({
     systemId: system.id,
   });
-  const crumbGroup = pickBreadcrumbGroup({ groups });
-  const insertedCrumbs = useMemo(
-    () =>
-      crumbGroup
-        ? [
-            {
-              label: crumbGroup.name,
-              to: resolveRoute(catalogRoutes.routes.groups),
-            },
-          ]
-        : [],
-    [crumbGroup],
-  );
-  useBreadcrumbInsert({ crumbs: insertedCrumbs });
+  // The crumb links to the Systems list filtered to the group; further groups
+  // show as a "+N" menu.
+  const crumb = groupCrumb({
+    groups,
+    systemsPath: resolveRoute(catalogRoutes.routes.home),
+  });
+  useBreadcrumbInsert({ crumbs: crumb ? [crumb] : [] });
 
   // Banner state comes from triage (PLAN D10), when the caller may read it.
   const triageRead = accessApi.useAccess(triageAccess.issues);
@@ -381,7 +374,8 @@ const ContributedTab: React.FC<{
   // A manager opening an empty configurable tab gets the shared
   // "add the first X" state instead of a blank body.
   const emptyState = owner?.metadata?.emptyState;
-  if (emptyState && hubTabs.isTabEmpty(tabId)) {
+  const tabIntent = tabIntentFromSearch({ searchParams });
+  if (emptyState && !tabIntent && hubTabs.isTabEmpty(tabId)) {
     return (
       <SystemTabEmptyState
         emptyState={emptyState}

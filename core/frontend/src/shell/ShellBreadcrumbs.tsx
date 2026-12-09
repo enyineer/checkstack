@@ -6,7 +6,13 @@ import {
   ExtensionSlot,
   readNavigationOrigin,
 } from "@checkstack/frontend-api";
-import { cn, focusRing } from "@checkstack/ui";
+import {
+  cn,
+  focusRing,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@checkstack/ui";
 import { BreadcrumbsContext } from "./page-context/PageContextProvider";
 
 /**
@@ -60,6 +66,38 @@ export function ShellBreadcrumbs(): React.ReactElement | null {
                   >
                     {crumb.label}
                   </span>
+                )}
+                {crumb.more && crumb.more.length > 0 && (
+                  <Popover>
+                    <PopoverTrigger
+                      className={cn(
+                        "rounded border border-border bg-card px-1 text-xs hover:text-link",
+                        focusRing,
+                      )}
+                      aria-label={`${crumb.more.length} more: ${crumb.more
+                        .map((item) => item.label)
+                        .join(", ")}`}
+                    >
+                      +{crumb.more.length}
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-48 p-1">
+                      <ul>
+                        {crumb.more.map((item) => (
+                          <li key={item.to}>
+                            <Link
+                              to={item.to}
+                              className={cn(
+                                "block truncate rounded px-2 py-1 text-sm text-foreground hover:bg-surface-inset hover:text-link",
+                                focusRing,
+                              )}
+                            >
+                              {item.label}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </PopoverContent>
+                  </Popover>
                 )}
               </li>
             );
