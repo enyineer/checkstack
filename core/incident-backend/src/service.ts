@@ -89,7 +89,7 @@ export class IncidentService {
     includeResolved?: boolean;
     /** Case-insensitive substring match on the title (SQL ILIKE). */
     query?: string;
-    /** Max rows, newest first. Unset keeps the unbounded legacy behavior. */
+    /** Max rows, newest first. Unset is unbounded (internal callers only; the RPC always sets it). */
     limit?: number;
     /** Rows to skip (only with `limit`; ordering is `createdAt desc, id desc`). */
     offset?: number;

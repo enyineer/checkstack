@@ -126,10 +126,6 @@ describe("incident contract createIncident carries create-mode team ownership", 
    * matches the `TeamAccessEditor` usage in `IncidentEditor` (resourceType =
    * "incident.incident", resourceId = incident.id). Hence `idField: "id"` and
    * `teamIdParam: "teamId"` are the correct values.
-   *
-   * `createAutoIncident` is intentionally excluded: it is `userType: "service"`
-   * (system-generated incidents have no interactive team owner) and must NOT
-   * carry create-mode.
    */
   test("createIncident carries instanceAccess.create with teamIdParam=teamId and idField=id", () => {
     const access = instanceAccessFor("createIncident");
@@ -141,11 +137,6 @@ describe("incident contract createIncident carries create-mode team ownership", 
     expect(access?.idParam).toBeUndefined();
     expect(access?.listKey).toBeUndefined();
     expect(access?.recordKey).toBeUndefined();
-  });
-
-  test("createAutoIncident does NOT carry instanceAccess.create (service userType)", () => {
-    const access = instanceAccessFor("createAutoIncident");
-    expect(access?.create).toBeUndefined();
   });
 });
 

@@ -635,6 +635,119 @@ describe("Healthcheck GitOps Kind: Healthcheck", () => {
   });
 });
 
+// ─── Tests: collector duplicate guard on the GitOps path ───────────────────
+
+describe("Healthcheck GitOps Kind: collector duplicate guard", () => {
+  const guardedSchema = z.object({ target: z.string() });
+
+  function buildGuardedKind({ duplicate }: { duplicate: boolean }) {
+    const service = createMockService();
+    const locks: string[] = [];
+    const checkDuplicate = mock(async () =>
+      duplicate
+        ? { path: ["target"], message: "Already alerting on this target" }
+        : undefined,
+    );
+    const base = createMockCollectorRegistry();
+    const guarded = {
+      qualifiedId: "guarded.collector",
+      collector: {
+        config: new Versioned({ version: 1, schema: guardedSchema }),
+        duplicateKey: ({ config }: { config: { target: string } }) =>
+          config.target,
+        checkDuplicate,
+      },
+    };
+    const registry = {
+      ...base,
+      getCollector: (id: string) =>
+        id === "guarded.collector"
+          ? (guarded as never)
+          : base.getCollector(id),
+      getCollectors: () => [...base.getCollectors(), guarded as never],
+    };
+    const db = {
+      ...(emptyReconcileDbStub() as object),
+      transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          execute: async () => {
+            locks.push("lock");
+          },
+        }),
+    };
+    const kind = buildHealthcheckKind({
+      createService: () => service as never,
+      getHealthCheckRegistry: () => createMockHealthCheckRegistry() as never,
+      getCollectorRegistry: () => registry as never,
+      getQueueManager: () => emptyReconcileQueueManager(),
+      getDb: () => db as never,
+      getCatalogClient: () => emptyCatalogClient(),
+      getCache: () => createStubHealthCheckCache(),
+    });
+    return { kind, service, checkDuplicate, locks };
+  }
+
+  const entity = (name: string) => ({
+    apiVersion: CHECKSTACK_API_VERSION,
+    kind: "Healthcheck",
+    metadata: { name },
+    spec: {
+      strategy: "postgres",
+      intervalSeconds: 30,
+      config: {
+        host: "db.local",
+        database: "test",
+        user: "root",
+        password: "pass",
+      },
+      collectors: [{ collectorId: "guarded.collector", config: { target: "a" } }],
+    },
+  });
+
+  it("takes the advisory lock and writes when the collector reports no duplicate", async () => {
+    const { kind, service, checkDuplicate, locks } = buildGuardedKind({
+      duplicate: false,
+    });
+    const result = await kind.reconcile({
+      entity: entity("alert-a") as never,
+      context: mockContext,
+    });
+    expect(result.entityId).toBe("hc-1");
+    expect(checkDuplicate).toHaveBeenCalledTimes(1);
+    expect(locks).toHaveLength(1);
+    expect(service.createConfiguration).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a GitOps create that duplicates an existing guarded check, writing nothing", async () => {
+    const { kind, service } = buildGuardedKind({ duplicate: true });
+    await expect(
+      kind.reconcile({
+        entity: entity("alert-b") as never,
+        context: mockContext,
+      }),
+    ).rejects.toThrow(/Already alerting on this target/);
+    expect(service.createConfiguration).not.toHaveBeenCalled();
+  });
+
+  it("guards the update path too and excludes the check itself", async () => {
+    const { kind, service, checkDuplicate } = buildGuardedKind({
+      duplicate: true,
+    });
+    await expect(
+      kind.reconcile({
+        entity: entity("alert-c") as never,
+        existingEntityId: "hc-existing",
+        context: mockContext,
+      } as never),
+    ).rejects.toThrow(/Already alerting on this target/);
+    expect(service.updateConfiguration).not.toHaveBeenCalled();
+    const call = checkDuplicate.mock.calls[0] as unknown as [
+      { existingConfigurationId?: string },
+    ];
+    expect(call[0].existingConfigurationId).toBe("hc-existing");
+  });
+});
+
 // ─── Tests: System → healthchecks extension ────────────────────────────────
 
 describe("Healthcheck GitOps Kind: System Extension", () => {

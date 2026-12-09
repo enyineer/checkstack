@@ -91,7 +91,7 @@ export const statusPageContract = {
         slug: StatusPageSlugSchema,
         teamId: z.string().optional(),
         // Catalog environment ids to publish; omit/empty = all environments.
-        publishedEnvironmentIds: z.array(z.string()).optional(),
+        publishedEnvironmentIds: z.array(z.string()).max(200).optional(),
       }),
     )
     .output(StatusPageSchema),
@@ -127,7 +127,7 @@ export const statusPageContract = {
         // Catalog environment ids to publish. Pass an array to set the set (empty
         // array or null both mean "all environments"); omit to leave unchanged.
         // Same page-manage gate as every other field on this proc.
-        publishedEnvironmentIds: z.array(z.string()).nullable().optional(),
+        publishedEnvironmentIds: z.array(z.string()).max(200).nullable().optional(),
       }),
     )
     .output(StatusPageSchema),
@@ -278,7 +278,7 @@ export const statusPageContract = {
     access: [statusPageAccess.published],
     instanceAccess: { global: true },
   })
-    .input(z.object({ slug: z.string() }))
+    .input(z.object({ slug: z.string().max(200) }))
     .output(PublishedStatusPageSchema.nullable()),
 
   /**
@@ -300,7 +300,7 @@ export const statusPageContract = {
     access: [statusPageAccess.published],
     instanceAccess: { global: true },
   })
-    .input(z.object({ slug: z.string(), id: z.string() }))
+    .input(z.object({ slug: z.string().max(200), id: z.string() }))
     .output(IncidentDtoItemSchema.nullable()),
 
   /** Public-safe detail for a single maintenance item. See getPublishedIncident. */
@@ -315,7 +315,7 @@ export const statusPageContract = {
     access: [statusPageAccess.published],
     instanceAccess: { global: true },
   })
-    .input(z.object({ slug: z.string(), id: z.string() }))
+    .input(z.object({ slug: z.string().max(200), id: z.string() }))
     .output(MaintenanceDtoItemSchema.nullable()),
 
   /**
@@ -344,7 +344,7 @@ export const statusPageContract = {
   })
     .input(
       z.object({
-        slug: z.string(),
+        slug: z.string().max(200),
         refs: z
           .array(z.object({ type: z.string(), id: z.string() }))
           .max(200),
@@ -386,10 +386,10 @@ export const statusPageContract = {
   })
     .input(
       z.object({
-        slug: z.string(),
+        slug: z.string().max(200),
         email: SubscriberEmailSchema,
-        categories: z.array(SubscriptionCategorySchema).optional(),
-        systemIds: z.array(z.string()).optional(),
+        categories: z.array(SubscriptionCategorySchema).max(20).optional(),
+        systemIds: z.array(z.string()).max(500).optional(),
       }),
     )
     .output(z.object({ ok: z.boolean() })),
@@ -405,7 +405,7 @@ export const statusPageContract = {
     access: [statusPageAccess.published],
     instanceAccess: { global: true },
   })
-    .input(z.object({ token: z.string().min(1) }))
+    .input(z.object({ token: z.string().min(1).max(500) }))
     .output(z.object({ ok: z.boolean() })),
 
   /** Unsubscribe via the token embedded in every email. Constant-time response. */
@@ -419,7 +419,7 @@ export const statusPageContract = {
     access: [statusPageAccess.published],
     instanceAccess: { global: true },
   })
-    .input(z.object({ token: z.string().min(1) }))
+    .input(z.object({ token: z.string().min(1).max(500) }))
     .output(z.object({ ok: z.boolean() })),
 
   // ----- Subscriber admin (authenticated, team-scoped via the page) -----

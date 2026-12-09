@@ -40,7 +40,7 @@ export const incidentContract = {
       effect: "read",
       name: "incident.list",
       description:
-        "List incidents, optionally filtered by status, system or a title search (query), newest first when limit is set. Use this to see what is currently open or to find an incident id.",
+        "List incidents, optionally filtered by status, system or a title search (query), newest first (at most 500 unless limit is set). Use this to see what is currently open or to find an incident id.",
       core: true,
     },
     operationType: "query",
@@ -56,12 +56,19 @@ export const incidentContract = {
       z
         .object({
           status: IncidentStatusEnum.optional(),
-          systemId: z.string().optional(),
+          systemId: z.string().optional().describe("Only incidents affecting this system."),
           includeResolved: z.boolean().optional().default(false),
           /** Case-insensitive substring match on the incident title. */
           query: z.string().trim().min(1).max(200).optional(),
-          /** Return at most this many incidents, newest first. */
-          limit: z.number().int().min(1).max(500).optional(),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(500)
+            .default(500)
+            .describe(
+              "Return at most this many incidents, newest first (1-500, default 500).",
+            ),
         })
         .optional(),
     )
@@ -181,7 +188,7 @@ export const incidentContract = {
     },
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()) }))
+    .input(z.object({ systemIds: z.array(z.string()).max(1000) }))
     .output(
       z.object({
         incidents: z.record(z.string(), z.array(IncidentWithSystemsSchema)),
@@ -221,7 +228,7 @@ export const incidentContract = {
     },
   })
     .route({ method: "POST" })
-    .input(z.object({ incidentIds: z.array(z.string()) }))
+    .input(z.object({ incidentIds: z.array(z.string()).max(200) }))
     .output(
       z.object({
         updates: z.record(z.string(), z.array(IncidentUpdateSchema)),
@@ -334,7 +341,7 @@ export const incidentContract = {
     // Overrides the rule's `idParam: "systemId"` (G9 bug — no `systemId` here).
     instanceAccess: { idParam: "id" },
   })
-    .input(z.object({ id: z.string(), message: z.string().optional() }))
+    .input(z.object({ id: z.string(), message: z.string().max(10_000).optional() }))
     .output(IncidentWithSystemsSchema),
 
   /** Add a hotlink (e.g. Jira ticket, runbook) to an incident */
@@ -474,40 +481,12 @@ export const incidentContract = {
     access: [incidentAccess.incident.read],
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()) }))
+    .input(z.object({ systemIds: z.array(z.string()).max(1000) }))
     .output(
       z.object({
         overrides: z.record(z.string(), z.array(SystemHealthOverrideSchema)),
       }),
     ),
-
-  /**
-   * Open an incident on behalf of another plugin (no user context).
-   * Used by automated systems like the health-check auto-incident flow.
-   * Always single-system. Returns the created incident's id so the
-   * caller can store it for later resolution.
-   */
-  createAutoIncident: proc({
-    operationType: "mutation",
-    userType: "service",
-    access: [],
-  })
-    .input(CreateIncidentInputSchema)
-    .output(z.object({ id: z.string() })),
-
-  /**
-   * Resolve an incident on behalf of another plugin. Used by automated
-   * systems (e.g. the health-check auto-close worker) to close
-   * incidents they previously opened. Idempotent: resolving an already-
-   * resolved incident returns success without error.
-   */
-  resolveAutoIncident: proc({
-    operationType: "mutation",
-    userType: "service",
-    access: [],
-  })
-    .input(z.object({ id: z.string(), message: z.string().optional() }))
-    .output(z.object({ success: z.boolean() })),
 };
 
 // Export contract type

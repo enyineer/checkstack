@@ -191,8 +191,8 @@ export type IncidentDetail = z.infer<typeof IncidentDetailSchema>;
 
 // Input schemas for mutations
 export const CreateIncidentInputSchema = z.object({
-  title: z.string().min(1, "Title is required"),
-  description: z.string().optional(),
+  title: z.string().min(1, "Title is required").max(200),
+  description: z.string().max(10_000).optional(),
   severity: IncidentSeverityEnum,
   suppressNotifications: z.boolean().optional().default(false),
   /**
@@ -200,9 +200,13 @@ export const CreateIncidentInputSchema = z.object({
    * is active. Omit or pass `null` to leave derived system health untouched.
    */
   healthOverride: IncidentHealthOverrideEnum.nullable().optional(),
-  systemIds: z.array(z.string()).min(1, "At least one system is required"),
+  systemIds: z
+      .array(z.string())
+      .min(1, "At least one system is required")
+      .max(200),
   initialMessage: z
     .string()
+    .max(10_000)
     .optional()
     .describe("Optional initial status update message"),
   /**
@@ -219,8 +223,8 @@ export type CreateIncidentInput = z.infer<typeof CreateIncidentInputSchema>;
 
 export const UpdateIncidentInputSchema = z.object({
   id: z.string(),
-  title: z.string().min(1).optional(),
-  description: z.string().nullable().optional(),
+  title: z.string().min(1).max(200).optional(),
+  description: z.string().max(10_000).nullable().optional(),
   severity: IncidentSeverityEnum.optional(),
   suppressNotifications: z.boolean().optional(),
   /**
@@ -229,13 +233,13 @@ export const UpdateIncidentInputSchema = z.object({
    * clearing semantics as `description`).
    */
   healthOverride: IncidentHealthOverrideEnum.nullable().optional(),
-  systemIds: z.array(z.string()).min(1).optional(),
+  systemIds: z.array(z.string()).min(1).max(200).optional(),
 });
 export type UpdateIncidentInput = z.infer<typeof UpdateIncidentInputSchema>;
 
 export const AddIncidentUpdateInputSchema = z.object({
   incidentId: z.string(),
-  message: z.string().min(1, "Message is required"),
+  message: z.string().min(1, "Message is required").max(10_000),
   statusChange: IncidentStatusEnum.optional(),
   // Optional at the boundary; the service defaults an omitted value to "public".
   visibility: IncidentVisibilityEnum.optional(),
@@ -255,7 +259,7 @@ export type AddIncidentUpdateInput = z.infer<
 export const EditIncidentUpdateInputSchema = z.object({
   id: z.string(),
   incidentId: z.string(),
-  message: z.string().min(1, "Message is required").optional(),
+  message: z.string().min(1, "Message is required").max(10_000).optional(),
   statusChange: IncidentStatusEnum.optional(),
   visibility: IncidentVisibilityEnum.optional(),
   /**
@@ -308,14 +312,14 @@ export type BulkIncidentActionResult = z.infer<
 
 /** Input for a bulk incident action: a non-empty set of incident ids. */
 export const BulkIncidentIdsInputSchema = z.object({
-  ids: z.array(z.string()).min(1, "At least one incident is required"),
+  ids: z.array(z.string()).min(1, "At least one incident is required").max(200),
 });
 export type BulkIncidentIdsInput = z.infer<typeof BulkIncidentIdsInputSchema>;
 
 /** Input for bulk resolve: incident ids plus an optional shared message. */
 export const BulkResolveIncidentsInputSchema = z.object({
-  ids: z.array(z.string()).min(1, "At least one incident is required"),
-  message: z.string().optional(),
+  ids: z.array(z.string()).min(1, "At least one incident is required").max(200),
+  message: z.string().max(10_000).optional(),
 });
 export type BulkResolveIncidentsInput = z.infer<
   typeof BulkResolveIncidentsInputSchema

@@ -7,6 +7,9 @@ import {
   SatelliteWithStatusSchema,
   CreateSatelliteSchema,
   OfflineThresholdMsSchema,
+  SatelliteNameSchema,
+  SatelliteRegionSchema,
+  SatelliteTagsSchema,
 } from "./schemas";
 
 /**
@@ -100,9 +103,9 @@ export const satelliteContract = {
     .input(
       z.object({
         id: z.string(),
-        name: z.string().min(1).optional(),
-        region: z.string().min(1).optional(),
-        tags: z.record(z.string(), z.string()).optional(),
+        name: SatelliteNameSchema.optional(),
+        region: SatelliteRegionSchema.optional(),
+        tags: SatelliteTagsSchema.optional(),
         /**
          * Offline tolerance override. `null` clears it, returning this
          * satellite to the platform default - distinct from omitting the field,

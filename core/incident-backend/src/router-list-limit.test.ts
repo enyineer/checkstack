@@ -133,20 +133,20 @@ describe("incident router listIncidents limit fill", () => {
     expect(incidents.map((i) => i.id)).toEqual(["inc-150", "inc-199"]);
   });
 
-  it("leaves the unlimited path unchanged (single unbounded read, no offset)", async () => {
-    const { router, listIncidents, wrapList } = buildRouter();
-    const granted = new Set(["inc-3", "inc-9"]);
+  it("applies the default limit when the caller sends none (never an unbounded read)", async () => {
+    const { router, listIncidents } = buildRouter();
     const { incidents } = await call(
       router.listIncidents,
       { includeResolved: true },
-      { context: teamScopedContext(granted) },
+      { context: teamScopedContext(new Set(["inc-3", "inc-9"])) },
     );
-    expect(listIncidents).toHaveBeenCalledTimes(1);
-    expect(wrapList).toHaveBeenCalledTimes(1);
-    const arg = listIncidents.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect("offset" in arg).toBe(false);
-    expect("limit" in arg).toBe(false);
-    // Post-filter still applies on the unlimited path.
+    // Every service read carries a bounded page size, so a no-limit request
+    // cannot scan the whole table in one query.
+    expect(listIncidents.mock.calls.length).toBeGreaterThan(0);
+    for (const [arg] of listIncidents.mock.calls) {
+      expect(typeof (arg as { limit?: number }).limit).toBe("number");
+    }
+    // Post-filter still applies.
     expect(incidents.map((i) => i.id)).toEqual(["inc-3", "inc-9"]);
   });
 });

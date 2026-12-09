@@ -65,33 +65,6 @@ export const SLO_STATUS_CHANGED = createSignal({
   }),
 });
 
-/**
- * Broadcast when a streak is updated (incremented or broken).
- * Used to update streak counter UI in real-time.
- */
-export const SLO_STREAK_UPDATED = createSignal({
-  pluginMetadata,
-  event: "streak.updated",
-  payloadSchema: z.object({
-    systemId: z.string(),
-    objectiveId: z.string(),
-    currentStreak: z.number(),
-    broken: z.boolean(),
-  }),
-});
-
-/**
- * Broadcast when a system unlocks a new achievement.
- * Used to trigger celebration UI and milestone feed updates.
- */
-export const SLO_ACHIEVEMENT_UNLOCKED = createSignal({
-  pluginMetadata,
-  event: "achievement.unlocked",
-  payloadSchema: z.object({
-    systemId: z.string(),
-    achievement: z.string(),
-  }),
-});
 export * from "./dashboard-data-source";
 export * from "./slo-objectives-frame";
 export * from "./status-kind";

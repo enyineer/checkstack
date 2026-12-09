@@ -202,6 +202,9 @@ export type CollectorScriptTestResultDto = z.infer<
   typeof CollectorScriptTestResultSchema
 >;
 
+/** Max systems one bulk read accepts. */
+export const MAX_BULK_SYSTEM_IDS = 1000;
+
 // Health Check RPC Contract using oRPC's contract-first pattern
 export const healthCheckContract = {
   // ==========================================================================
@@ -540,7 +543,7 @@ export const healthCheckContract = {
   })
     // POST avoids URL-length limits when many systemIds are batched.
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()) }))
+    .input(z.object({ systemIds: z.array(z.string()).max(MAX_BULK_SYSTEM_IDS) }))
     .output(z.object({ counts: z.record(z.string(), z.number()) })),
 
   /**
@@ -581,7 +584,11 @@ export const healthCheckContract = {
         "scoped to the assigned systems the caller's teams may read.",
     },
   })
-    .input(z.object({ configId: z.string() }))
+    .input(
+      z.object({
+        configurationId: z.string().describe("Id of the health check configuration."),
+      }),
+    )
     .output(
       z.array(
         z.object({
@@ -642,7 +649,12 @@ export const healthCheckContract = {
     access: [healthCheckAccess.configuration.read],
     instanceAccess: { typeScoped: {} },
   })
-    .input(z.object({ configId: z.string(), systemId: z.string() }))
+    .input(
+      z.object({
+        configurationId: z.string().describe("Id of the health check configuration."),
+        systemId: z.string().describe("Id of the system."),
+      }),
+    )
     .output(z.object({ environmentIds: z.array(z.string().nullable()) })),
 
   associateSystem: proc({
@@ -769,8 +781,10 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
-        configId: z.string(),
+        systemId: z.string().describe("Id of the system."),
+        configurationId: z
+          .string()
+          .describe("Id of the health check configuration to remove."),
       }),
     )
     .output(z.void()),
@@ -858,9 +872,9 @@ export const healthCheckContract = {
         startDate: z.coerce.date().optional(),
         endDate: z.coerce.date().optional(),
         /** Filter by source: "local" = core only, satellite UUID = specific satellite, undefined = all */
-        sourceFilter: z.string().optional(),
+        sourceFilter: z.string().max(200).optional(),
         /** Restrict runs to the listed statuses. Omitted/empty = no filter. */
-        statusFilter: z.array(HealthCheckStatusSchema).optional(),
+        statusFilter: z.array(HealthCheckStatusSchema).max(10).optional(),
         /**
          * Restrict to runs of a single environment. `null` filters to the
          * env-less slice (the opt-out / no-membership case); omitted means
@@ -870,8 +884,19 @@ export const healthCheckContract = {
          * mixed-env pool.
          */
         environmentId: z.string().nullish(),
-        limit: z.number().optional().default(10),
-        offset: z.number().optional().default(0),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .default(10)
+          .describe("Page size (1-100, default 10)."),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .default(0)
+          .describe("Number of runs to skip (default 0)."),
         sortOrder: z.enum(["asc", "desc"]),
       }),
     )
@@ -910,9 +935,9 @@ export const healthCheckContract = {
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /** Filter by source: "local" = core only, satellite UUID = specific satellite, undefined = all */
-        sourceFilter: z.string().optional(),
+        sourceFilter: z.string().max(200).optional(),
         /** Restrict the runs counted to the listed statuses. Omitted/empty = all. */
-        statusFilter: z.array(HealthCheckStatusSchema).optional(),
+        statusFilter: z.array(HealthCheckStatusSchema).max(10).optional(),
         /**
          * Restrict to runs of a single environment (server-side DB filter).
          * `null` → env-less slice; omitted → no env filter (all runs of
@@ -926,9 +951,9 @@ export const healthCheckContract = {
          * scope uptime to a page's published environments (union of the
          * selected envs). When both are given they AND together.
          */
-        environmentIds: z.array(z.string()).optional(),
+        environmentIds: z.array(z.string()).max(200).optional(),
         /** Max time-series buckets to return (default 24, max 100). */
-        maxBuckets: z.number().min(1).max(100).optional().default(24),
+        maxBuckets: z.number().int().min(1).max(100).default(24),
       }),
     )
     .output(RunStatsSchema),
@@ -963,7 +988,7 @@ export const healthCheckContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        systemIds: z.array(z.string()),
+        systemIds: z.array(z.string()).max(MAX_BULK_SYSTEM_IDS),
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /**
@@ -972,9 +997,9 @@ export const healthCheckContract = {
          * by the status page's `systemHealth` uptime column to scope uptime to a
          * page's published environments (union of the selected envs).
          */
-        environmentIds: z.array(z.string()).optional(),
+        environmentIds: z.array(z.string()).max(200).optional(),
         /** Max time-series buckets per system (default 24, max 100). */
-        maxBuckets: z.number().min(1).max(100).optional().default(24),
+        maxBuckets: z.number().int().min(1).max(100).default(24),
       }),
     )
     .output(z.object({ stats: z.record(z.string(), RunStatsSchema) })),
@@ -1048,17 +1073,28 @@ export const healthCheckContract = {
         startDate: z.coerce.date().optional(),
         endDate: z.coerce.date().optional(),
         /** Filter by source: "local" = core only, satellite UUID = specific satellite, undefined = all */
-        sourceFilter: z.string().optional(),
+        sourceFilter: z.string().max(200).optional(),
         /** Restrict runs to the listed statuses. Omitted/empty = no filter. */
-        statusFilter: z.array(HealthCheckStatusSchema).optional(),
+        statusFilter: z.array(HealthCheckStatusSchema).max(10).optional(),
         /**
          * Restrict to runs of a single environment (server-side DB filter).
          * `null` → env-less slice; omitted → no env filter (all runs of
          * the (system, configuration)). Same semantics as `getHistory`.
          */
         environmentId: z.string().nullish(),
-        limit: z.number().optional().default(10),
-        offset: z.number().optional().default(0),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .default(10)
+          .describe("Page size (1-100, default 10)."),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .default(0)
+          .describe("Number of runs to skip (default 0)."),
         sortOrder: z.enum(["asc", "desc"]),
       }),
     )
@@ -1113,7 +1149,7 @@ export const healthCheckContract = {
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /** Target number of data points (default: 500). Bucket interval is calculated as (endDate - startDate) / targetPoints */
-        targetPoints: z.number().min(10).max(2000).default(500),
+        targetPoints: z.number().int().min(10).max(2000).default(500),
         /**
          * Restrict to runs / aggregate buckets of a single environment
          * (server-side DB filter across the raw, hourly, and daily tiers
@@ -1159,9 +1195,9 @@ export const healthCheckContract = {
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /** Filter by source: "local" = core only, satellite UUID = specific satellite, undefined = all */
-        sourceFilter: z.string().optional(),
+        sourceFilter: z.string().max(200).optional(),
         /** Target number of data points (default: 500). Bucket interval is calculated as (endDate - startDate) / targetPoints */
-        targetPoints: z.number().min(10).max(2000).default(500),
+        targetPoints: z.number().int().min(10).max(2000).default(500),
         /**
          * Restrict to runs / aggregate buckets of a single environment
          * (server-side DB filter; same semantics as
@@ -1207,7 +1243,7 @@ export const healthCheckContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        systemIds: z.array(z.string()),
+        systemIds: z.array(z.string()).max(MAX_BULK_SYSTEM_IDS),
         /**
          * Read each system's health for this ONE environment (its own checks
          * in that environment) instead of the cross-environment rollup.
@@ -1252,7 +1288,7 @@ export const healthCheckContract = {
     instanceAccess: { recordKey: "statuses" },
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()) }))
+    .input(z.object({ systemIds: z.array(z.string()).max(MAX_BULK_SYSTEM_IDS) }))
     .output(
       z.object({
         /**
@@ -1437,7 +1473,7 @@ export const healthCheckContract = {
         systemId: z.string(),
         configurationId: z.string().optional(),
         /** Trailing window (minutes) for `transitionsInWindow`. Default 60. */
-        transitionWindowMinutes: z.number().int().min(1).optional(),
+        transitionWindowMinutes: z.number().int().min(1).max(10_080).optional(),
       }),
     )
     .output(HealthStateSchema),
@@ -1455,9 +1491,9 @@ export const healthCheckContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        systemIds: z.array(z.string()),
+        systemIds: z.array(z.string()).max(MAX_BULK_SYSTEM_IDS),
         /** Trailing window (minutes) for `transitionsInWindow`. Default 60. */
-        transitionWindowMinutes: z.number().int().min(1).optional(),
+        transitionWindowMinutes: z.number().int().min(1).max(10_080).optional(),
       }),
     )
     .output(z.object({ states: z.record(z.string(), HealthStateSchema) })),
@@ -1470,7 +1506,7 @@ export const healthCheckContract = {
     .input(
       z.object({
         startDate: z.coerce.date(),
-        limitPerAssignment: z.number().optional().default(200),
+        limitPerAssignment: z.number().int().min(1).max(1000).default(200),
       }),
     )
     .output(

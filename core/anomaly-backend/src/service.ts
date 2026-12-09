@@ -178,8 +178,8 @@ export class AnomalyService {
     } else if (suppression === "suppressed") {
       conditions.push(isNotNull(schema.anomalies.suppressedAt));
     }
-    if (params.from) conditions.push(gte(schema.anomalies.startedAt, params.from));
-    if (params.to) conditions.push(lte(schema.anomalies.startedAt, params.to));
+    if (params.startDate) conditions.push(gte(schema.anomalies.startedAt, params.startDate));
+    if (params.endDate) conditions.push(lte(schema.anomalies.startedAt, params.endDate));
     const cursor = params.cursor ? decodeAnomalyCursor(params.cursor) : undefined;
     if (cursor) {
       conditions.push(

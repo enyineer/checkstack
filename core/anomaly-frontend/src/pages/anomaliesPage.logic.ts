@@ -81,7 +81,7 @@ export function anomalyPageInput({
       return { ...base, suppression: "suppressed" };
     }
     case "history": {
-      return { ...base, suppression: "all", from: range.start, to: range.end };
+      return { ...base, suppression: "all", startDate: range.start, endDate: range.end };
     }
   }
 }

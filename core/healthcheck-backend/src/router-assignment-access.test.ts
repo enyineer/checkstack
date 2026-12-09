@@ -148,7 +148,7 @@ describe("getConfigurationAssignments authorization", () => {
 
     const rows = await call(
       router.getConfigurationAssignments,
-      { configId: CONFIG_ID },
+      { configurationId: CONFIG_ID },
       { context },
     );
 
@@ -172,7 +172,7 @@ describe("getConfigurationAssignments authorization", () => {
 
     const rows = await call(
       router.getConfigurationAssignments,
-      { configId: CONFIG_ID },
+      { configurationId: CONFIG_ID },
       { context },
     );
     expect(rows).toHaveLength(2);
@@ -187,7 +187,7 @@ describe("getConfigurationAssignments authorization", () => {
 
     const rows = await call(
       router.getConfigurationAssignments,
-      { configId: CONFIG_ID },
+      { configurationId: CONFIG_ID },
       { context },
     );
     expect(rows).toHaveLength(1);
@@ -205,7 +205,7 @@ describe("getConfigurationAssignments authorization", () => {
     await expect(
       call(
         router.getConfigurationAssignments,
-        { configId: CONFIG_ID },
+        { configurationId: CONFIG_ID },
         { context },
       ),
     ).rejects.toThrow(/FORBIDDEN|read access/i);

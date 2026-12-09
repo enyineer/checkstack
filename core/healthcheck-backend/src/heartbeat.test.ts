@@ -103,20 +103,20 @@ describe("heartbeat cache keys", () => {
 });
 
 describe("GetBulkSystemHeartbeatInputSchema", () => {
-  const base = { systemIds: ["a"], from, to: sixHours, buckets: 36 };
+  const base = { systemIds: ["a"], startDate: from, endDate: sixHours, buckets: 36 };
 
   it("accepts a valid request and coerces ISO strings", () => {
     const parsed = GetBulkSystemHeartbeatInputSchema.parse({
       ...base,
-      from: from.toISOString(),
-      to: sixHours.toISOString(),
+      startDate: from.toISOString(),
+      endDate: sixHours.toISOString(),
     });
-    expect(parsed.from).toBeInstanceOf(Date);
+    expect(parsed.startDate).toBeInstanceOf(Date);
   });
 
   it("rejects a reversed window, too many buckets, too many systems and windows over 31 days", () => {
     expect(
-      GetBulkSystemHeartbeatInputSchema.safeParse({ ...base, from: sixHours, to: from }).success,
+      GetBulkSystemHeartbeatInputSchema.safeParse({ ...base, startDate: sixHours, endDate: from }).success,
     ).toBe(false);
     expect(GetBulkSystemHeartbeatInputSchema.safeParse({ ...base, buckets: 97 }).success).toBe(false);
     expect(GetBulkSystemHeartbeatInputSchema.safeParse({ ...base, buckets: 11 }).success).toBe(false);
@@ -129,7 +129,7 @@ describe("GetBulkSystemHeartbeatInputSchema", () => {
     expect(
       GetBulkSystemHeartbeatInputSchema.safeParse({
         ...base,
-        to: new Date(from.getTime() + 32 * 24 * 3_600_000),
+        endDate: new Date(from.getTime() + 32 * 24 * 3_600_000),
       }).success,
     ).toBe(false);
   });

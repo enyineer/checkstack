@@ -67,15 +67,33 @@ export const OfflineThresholdMsSchema = z
 /**
  * Input schema for creating a new satellite.
  */
+/** Free-form satellite labels: at most 50 entries, keys and values up to 200 chars. */
+export const SatelliteTagsSchema = z
+  .record(z.string().max(200), z.string().max(200))
+  .refine((tags) => Object.keys(tags).length <= 50, {
+    message: "A satellite can carry at most 50 tags",
+  })
+  .describe("Free-form labels (key to value), e.g. { zone: 'a' }.");
+
+export const SatelliteNameSchema = z
+  .string()
+  .min(1, "Name is required")
+  .max(200)
+  .describe("Display name of the satellite.");
+
+export const SatelliteRegionSchema = z
+  .string()
+  .min(1, "Region is required")
+  .max(200)
+  .describe("Region or location the satellite probes from, e.g. eu-west-1.");
+
 export const CreateSatelliteSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  region: z.string().min(1, "Region is required"),
-  tags: z.record(z.string(), z.string()).default({}),
-  /**
-   * Optional offline tolerance override. Omit to follow the platform default,
-   * which is what a satellite on a reliable link should do.
-   */
-  offlineThresholdMs: OfflineThresholdMsSchema.optional(),
+  name: SatelliteNameSchema,
+  region: SatelliteRegionSchema,
+  tags: SatelliteTagsSchema.default({}),
+  offlineThresholdMs: OfflineThresholdMsSchema.optional().describe(
+    "How long without a heartbeat before the satellite counts as offline (milliseconds).",
+  ),
 });
 
 export type CreateSatellite = z.infer<typeof CreateSatelliteSchema>;

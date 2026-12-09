@@ -28,7 +28,7 @@ export type AttributionType = z.infer<typeof AttributionTypeSchema>;
 /**
  * Cause of a downtime event (orthogonal to {@link AttributionTypeSchema}, which
  * is the dependency dimension). This records WHY the system was down:
- * - healthcheck: a failed health-check probe (the default/legacy cause).
+ * - healthcheck: a failed health-check probe (the default cause).
  * - incident: an active incident forced the system unhealthy/degraded via its
  *   `healthOverride`.
  *
@@ -114,11 +114,10 @@ export const SloDowntimeEventSchema = z.object({
   upstreamSystemId: z.string().nullable(),
   upstreamSystemName: z.string().nullable(),
   /**
-   * What caused this downtime (see {@link DowntimeSourceSchema}). Optional for
-   * backward compatibility with events persisted before the column existed; the
-   * service maps a NULL row to `"healthcheck"`.
+   * What caused this downtime (see {@link DowntimeSourceSchema}). Always set;
+   * the service reads a NULL row as `"healthcheck"`.
    */
-  source: DowntimeSourceSchema.optional(),
+  source: DowntimeSourceSchema,
 });
 export type SloDowntimeEvent = z.infer<typeof SloDowntimeEventSchema>;
 
@@ -235,17 +234,33 @@ export const SloWindowDaysSchema = z
  * and writes the owning-team grant after the handler returns.
  */
 export const CreateSloObjectiveInputSchema = z.object({
-  systemId: z.string().min(1, "System is required"),
-  healthCheckConfigurationId: z.string().optional(),
+  systemId: z
+    .string()
+    .min(1, "System is required")
+    .describe("Id of the system the objective applies to."),
+  healthCheckConfigurationId: z
+    .string()
+    .optional()
+    .describe(
+      "Limit the objective to one health check on the system. Omit to cover the system's aggregate availability.",
+    ),
   target: z
     .number()
     .min(0, "Target must be >= 0")
-    .max(100, "Target must be <= 100"),
-  windowDays: SloWindowDaysSchema,
-  dependencyExclusion: DependencyExclusionModeSchema.optional().default(
-    "strict",
-  ),
-  excludedDependencyIds: z.array(z.string()).optional().default([]),
+    .max(100, "Target must be <= 100")
+    .describe("Availability target in percent, e.g. 99.9."),
+  windowDays: SloWindowDaysSchema.describe("Rolling window length in days."),
+  dependencyExclusion: DependencyExclusionModeSchema.optional()
+    .default("strict")
+    .describe(
+      "strict counts all downtime; self-only ignores downtime attributed to upstream dependencies.",
+    ),
+  excludedDependencyIds: z
+    .array(z.string())
+    .max(200)
+    .optional()
+    .default([])
+    .describe("Upstream system ids whose downtime is not counted."),
   /**
    * Exclude planned maintenance windows from the error budget. Defaults to
    * false to preserve existing SLO numbers for callers that omit it.
@@ -267,11 +282,11 @@ export type CreateSloObjectiveInput = z.infer<
  * Input for updating an existing SLO objective.
  */
 export const UpdateSloObjectiveInputSchema = z.object({
-  id: z.string(),
+  id: z.string().describe("Id of the objective to change."),
   target: z.number().min(0).max(100).optional(),
   windowDays: SloWindowDaysSchema.optional(),
   dependencyExclusion: DependencyExclusionModeSchema.optional(),
-  excludedDependencyIds: z.array(z.string()).optional(),
+  excludedDependencyIds: z.array(z.string()).max(200).optional(),
   excludeMaintenanceWindows: z.boolean().optional(),
   burnRateThresholds: BurnRateThresholdsSchema.optional(),
 });

@@ -245,8 +245,8 @@ async getAggregatedHistory(
 // POST /rest/healthcheck/getBulkSystemHeartbeat
 type Input = {
   systemIds: string[];           // at most 200 (MAX_HEARTBEAT_SYSTEMS)
-  from: Date;                    // window start; window at most 31 days
-  to: Date;
+  startDate: Date;               // window start; window at most 31 days
+  endDate: Date;
   buckets: number;               // 12..96
   environmentId?: string | null; // only runs in this environment
 };

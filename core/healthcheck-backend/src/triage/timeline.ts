@@ -40,8 +40,8 @@ export function createHeartbeatTimelineProvider({
     readTimelines: async ({ systemIds, window, environmentId }) => {
       const strips = await reader.read({
         systemIds,
-        from: window.from,
-        to: window.to,
+        startDate: window.from,
+        endDate: window.to,
         buckets: window.buckets,
         environmentId,
       });
