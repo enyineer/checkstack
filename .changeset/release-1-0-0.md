@@ -174,6 +174,9 @@
 "@checkstack/triage-frontend": major
 "@checkstack/tsconfig": major
 "@checkstack/ui": major
+"@checkstack/usage-reporting-backend": major
+"@checkstack/usage-reporting-common": major
+"@checkstack/usage-reporting-frontend": major
 "create-checkstack-plugin": major
 ---
 

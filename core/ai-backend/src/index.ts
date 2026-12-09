@@ -66,6 +66,8 @@ import type { ChatConnectionResolver } from "./chat/chat-service";
 import { createChatRequestHandler } from "./chat/chat-handler";
 import { enforceToolBudget } from "./rate-limit/tool-budget";
 import { OpenAiCompatibleConnectionSchema } from "./openai-provider";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { aiToolCallsCounter } from "./usage-counter";
 import * as schema from "./schema";
 
 /** How often the background sweep flips expired `proposed` rows to `expired`. */
@@ -91,6 +93,19 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Opt-in anonymous usage reporting (see usage-reporting-backend).
+    aiToolCallsCounter.current = env
+      .getExtensionPoint(usageMetricsExtensionPoint)
+      .registerFeatureCounter(
+        {
+          name: "tool_calls",
+          // Labels are tool names that start with the owning plugin id; a
+          // third-party plugin's tool is reported as `third_party`.
+          pluginScopedLabels: { foldInto: "third_party" },
+        },
+        pluginMetadata,
+      );
+
     const registry = createAiToolRegistry();
     const resolver = createAiToolResolver({ registry });
 

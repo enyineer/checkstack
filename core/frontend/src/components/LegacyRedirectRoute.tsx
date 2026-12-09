@@ -1,6 +1,9 @@
 import React from "react";
 import { Navigate, useLocation, useParams } from "react-router";
-import type { RedirectRule } from "@checkstack/frontend-api";
+import {
+  useFindabilityPageEvent,
+  type RedirectRule,
+} from "@checkstack/frontend-api";
 import { redirectLocation } from "./legacy-redirect.logic";
 
 /**
@@ -15,6 +18,8 @@ export function LegacyRedirectRoute({
 }): React.ReactElement {
   const params = useParams();
   const location = useLocation();
+  // Counted by usage reporting (opt-in); a no-op without a subscriber.
+  useFindabilityPageEvent("page.legacyRedirect");
   const to = redirectLocation({
     rule,
     params,

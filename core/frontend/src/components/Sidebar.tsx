@@ -4,6 +4,7 @@ import {
   ExtensionComponent,
   ExtensionSlot,
   IaBadgeSlot,
+  markNavigationSourceFromClick,
   SidebarTopBandSlot,
   pluginRegistry,
   useRegisteredSettings,
@@ -40,6 +41,10 @@ import {
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { IaNodeIcon } from "../shell/IaNodeIcon";
 import { useAppRoutes } from "../shell/current-route";
+
+/** Tag a click on a sidebar link, for opt-in usage reporting. */
+const markSidebarClick = (event: React.MouseEvent): void =>
+  markNavigationSourceFromClick({ source: "sidebar", target: event.target });
 
 /**
  * Roots the user expanded by hand (`{ [nodeId]: collapsed }`). The active
@@ -211,7 +216,11 @@ function DockedNavList({ onNavigate, mobile = false }: NavListProps): React.Reac
   };
 
   return (
-    <nav className="flex flex-col gap-0.5" aria-label="Main">
+    <nav
+      className="flex flex-col gap-0.5"
+      aria-label="Main"
+      onClickCapture={markSidebarClick}
+    >
       {mobile && (
         <button
           type="button"
@@ -362,7 +371,11 @@ const railItemClass = (active: boolean): string =>
 function RailNavList(): React.ReactElement {
   const { roots, activeRoot, activeChildId } = useSidebarModel();
   return (
-    <nav className="flex flex-col items-center gap-1" aria-label="Main, collapsed">
+    <nav
+      className="flex flex-col items-center gap-1"
+      aria-label="Main, collapsed"
+      onClickCapture={markSidebarClick}
+    >
       <ExtensionSlot slot={SidebarTopBandSlot} context={{ mode: "rail" }} />
       {roots.map((root) => {
         const active = root.id === activeRoot;

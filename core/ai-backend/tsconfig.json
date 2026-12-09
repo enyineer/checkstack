@@ -24,6 +24,9 @@
     },
     {
       "path": "../sdk"
+    },
+    {
+      "path": "../usage-reporting-backend"
     }
   ]
 }

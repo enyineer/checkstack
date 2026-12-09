@@ -1,3 +1,5 @@
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import {
   coreServices,
@@ -56,6 +58,10 @@ import { createDashboardWallView } from "./wall-view";
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+    // usage-reporting-backend). Inert unless an admin opted in.
+    const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+
     env.registerAccessRules(dashboardsAccessRules);
     const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
@@ -151,6 +157,18 @@ export default createBackendPlugin({
         rpcClient,
         cacheManager,
       }) => {
+        usageMetrics.registerSizeMetric(
+          {
+            key: "dashboards",
+            collect: async () => {
+              const [row] = await database
+                .select({ n: usageCount() })
+                .from(schema.dashboards);
+              return Number(row?.n ?? 0);
+            },
+          },
+          pluginMetadata,
+        );
         const service = new DashboardService(
           database as SafeDatabase<typeof schema>,
         );

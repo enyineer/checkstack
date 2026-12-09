@@ -20,6 +20,7 @@ import type { AdvisoryLockService } from "./advisory-lock";
 import type { ResourceResolverRegistry } from "./resource-resolver";
 import type { InstanceRuntime } from "./instance-runtime";
 import type { ContractRegistry } from "./contract-registry";
+import type { PlatformInfo } from "./platform-info";
 
 export * from "./types";
 export * from "./resource-resolver";
@@ -112,4 +113,9 @@ export const coreServices = {
    * carries a non-empty slug. See {@link InstanceRuntime}.
    */
   instanceRuntime: createServiceRef<InstanceRuntime>("core.instanceRuntime"),
+  /**
+   * Read-only platform facts (release version, loaded plugins) for platform
+   * plugins that cannot import `@checkstack/backend`. See {@link PlatformInfo}.
+   */
+  platformInfo: createServiceRef<PlatformInfo>("core.platformInfo"),
 };

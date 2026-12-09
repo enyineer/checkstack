@@ -16,6 +16,8 @@ import { healthCheckHooks } from "./hooks";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import { setupRetentionJob } from "./retention-job";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import {
   healthCheckAccessRules,
@@ -145,6 +147,10 @@ let healthEntityService: HealthCheckService | undefined;
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+    // usage-reporting-backend). Inert unless an admin opted in.
+    const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+
     // Describe this plugin's dashboard building blocks to AI agents.
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerDataSource(healthMetricsDataSourceSpec, pluginMetadata);
@@ -370,6 +376,39 @@ export default createBackendPlugin({
         advisoryLock,
         resourceResolverRegistry,
       }) => {
+        usageMetrics.registerSizeMetric(
+          {
+            key: "health_checks",
+            collect: async () => {
+              const [row] = await database
+                .select({ n: usageCount() })
+                .from(schema.healthCheckConfigurations);
+              return Number(row?.n ?? 0);
+            },
+          },
+          pluginMetadata,
+        );
+        usageMetrics.registerFeatureGauge(
+          {
+            name: "configurations_by_strategy",
+            // Strategy ids are `<pluginId>.<strategyId>`; a third-party
+            // strategy is reported under `other`.
+            pluginScopedLabels: { foldInto: "other" },
+            collect: async () => {
+              const rows = await database
+                .select({
+                  label: schema.healthCheckConfigurations.strategyId,
+                  n: usageCount(),
+                })
+                .from(schema.healthCheckConfigurations)
+                .groupBy(schema.healthCheckConfigurations.strategyId);
+              return Object.fromEntries(
+                rows.map((row) => [row.label, Number(row.n)]),
+              );
+            },
+          },
+          pluginMetadata,
+        );
         logger.debug("🏥 Initializing Health Check Backend...");
 
         const typedDb = database as SafeDatabase<typeof schema>;

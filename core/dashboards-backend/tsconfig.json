@@ -48,6 +48,9 @@
     },
     {
       "path": "../triage-common"
+    },
+    {
+      "path": "../usage-reporting-backend"
     }
   ]
 }

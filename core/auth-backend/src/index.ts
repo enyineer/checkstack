@@ -29,6 +29,8 @@ import {
   signInSettingsPage,
 } from "@checkstack/auth-common";
 import { NotificationApi } from "@checkstack/notification-common";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import { eq } from "drizzle-orm";
 import { SafeDatabase, withScopedTransaction } from "@checkstack/backend-api";
@@ -153,6 +155,10 @@ export const betterAuthExtensionPoint =
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+    // usage-reporting-backend). Inert unless an admin opted in.
+    const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+
     let auth: ReturnType<typeof betterAuth> | undefined;
     // Whether the MCP / OAuth AS is enabled in the auth instance currently
     // built on this pod. Set by every (re)build from the shared `ai.mcp-oauth`
@@ -443,6 +449,30 @@ export default createBackendPlugin({
         queueManager,
         cacheManager,
       }) => {
+        usageMetrics.registerSizeMetric(
+          {
+            key: "users",
+            collect: async () => {
+              const [row] = await database
+                .select({ n: usageCount() })
+                .from(schema.user);
+              return Number(row?.n ?? 0);
+            },
+          },
+          pluginMetadata,
+        );
+        usageMetrics.registerSizeMetric(
+          {
+            key: "teams",
+            collect: async () => {
+              const [row] = await database
+                .select({ n: usageCount() })
+                .from(schema.team);
+              return Number(row?.n ?? 0);
+            },
+          },
+          pluginMetadata,
+        );
         logger.debug("[auth-backend] Initializing Auth Backend...");
 
         db = database;

@@ -28,3 +28,5 @@ export * from "./page-context";
 export * from "./kiosk";
 export * from "./settings";
 export * from "./findability";
+export * from "./navigation-source";
+export * from "./caught-errors";

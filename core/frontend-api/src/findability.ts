@@ -18,7 +18,9 @@ export type FindabilityEvent =
   /** A "Route not found" (or a page's own not-found state) was shown. */
   | { type: "page.notFound" }
   /** A page showed an empty state. */
-  | { type: "page.emptyState" };
+  | { type: "page.emptyState" }
+  /** An old URL was redirected to its canonical one. */
+  | { type: "page.legacyRedirect" };
 
 export type FindabilityListener = (event: FindabilityEvent) => void;
 
@@ -50,7 +52,7 @@ export function subscribeFindabilityEvents(
  * mounts (e.g. a not-found view or an empty state).
  */
 export function useFindabilityPageEvent(
-  type: "page.notFound" | "page.emptyState",
+  type: "page.notFound" | "page.emptyState" | "page.legacyRedirect",
 ): void {
   useEffect(() => {
     emitFindabilityEvent({ type });

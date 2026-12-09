@@ -13,6 +13,7 @@ import {
   HealthCheckRegistry,
   CollectorRegistry,
   resolveActor,
+  notifyUnhandledError,
   type EmitHookFn,
   type Hook,
 } from "@checkstack/backend-api";
@@ -250,11 +251,13 @@ function rethrowAsHttpError({
   pathname,
   logger,
   protocolLabel,
+  pluginId,
 }: {
   error: unknown;
   pathname: string;
   logger: Logger | undefined;
   protocolLabel: string;
+  pluginId?: string;
 }): never {
   const mapped = mapPgErrorToHttp(error);
   if (mapped) {
@@ -270,6 +273,8 @@ function rethrowAsHttpError({
     throw error;
   }
   logHandlerError({ error, pathname, logger, protocolLabel });
+  // Opt-in usage reporting observes genuine 500s only (never client errors).
+  notifyUnhandledError({ error, pluginId });
   throw error;
 }
 
@@ -354,6 +359,7 @@ export function createApiRouteHandler({
                 pathname,
                 logger,
                 protocolLabel: "RPC",
+                pluginId,
               });
             }
           },
@@ -463,6 +469,7 @@ export function createRestRouteHandler({
                 pathname,
                 logger,
                 protocolLabel: "REST",
+                pluginId,
               });
             }
           },

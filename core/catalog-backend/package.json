@@ -41,7 +41,8 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/automation-common": "workspace:*",
     "@checkstack/status-page-backend": "workspace:*",
-    "@checkstack/status-page-common": "workspace:*"
+    "@checkstack/status-page-common": "workspace:*",
+    "@checkstack/usage-reporting-backend": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/drizzle-helper": "workspace:*",

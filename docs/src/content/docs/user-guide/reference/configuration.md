@@ -72,6 +72,16 @@ These variables tune how health-check strategies run. They apply to the core bac
 |----------|----------|---------|--------------|
 | `CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST` | no | unset | Comma-separated absolute unix-socket paths the Container strategy may connect to (a `unix://` prefix is accepted). When set, a check whose endpoint is any other unix socket fails before connecting; `http(s)://` endpoints are unaffected. Unset keeps the previous behavior (any socket path). See [Monitor containers](/checkstack/user-guide/guides/monitor-containers/#restricting-which-unix-sockets-checks-may-use). |
 
+## Usage reporting
+
+These variables control the opt-in, anonymous [usage reporting](/checkstack/user-guide/reference/usage-reporting/). When one fixes the level, administrators are not asked and the settings page shows it as set by the environment.
+
+| Variable | Required | Default | What it does |
+|----------|----------|---------|--------------|
+| `CHECKSTACK_USAGE_REPORTING` | no | unset | Fixes the level: `off`, `basic`, `usage` or `errors`. Unset leaves the choice to an administrator (Settings > Platform > Usage reporting). An unrecognized value is ignored with a warning. |
+| `DO_NOT_TRACK` | no | unset | `1`, `true`, `yes` or `on` forces usage reporting `off` and wins over `CHECKSTACK_USAGE_REPORTING`. |
+| `CHECKSTACK_USAGE_REPORTING_ENDPOINT` | no | `https://usage.checkstack.dev/v1/report` | URL reports are POSTed to (`http` or `https`). For tests and staging. |
+
 ## Satellite agent
 
 The satellite is a separate process. These variables apply to the satellite container only, not to the core backend.

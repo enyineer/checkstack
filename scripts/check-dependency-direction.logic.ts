@@ -29,6 +29,7 @@ export const PLATFORM_PLUGINS: readonly string[] = [
   "secrets",
   "script-packages",
   "telemetry",
+  "usage-reporting",
 ];
 
 /** Plugin names that form the domain layer (concrete capabilities). */

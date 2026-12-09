@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronRight } from "lucide-react";
 import {
   BreadcrumbActionsSlot,
   ExtensionSlot,
+  markNavigationSourceFromClick,
   readNavigationOrigin,
 } from "@checkstack/frontend-api";
 import {
@@ -40,7 +41,16 @@ export function ShellBreadcrumbs(): React.ReactElement | null {
           Back to {origin.label}
         </Link>
       )}
-      <nav aria-label="Breadcrumb" className="min-w-0">
+      <nav
+        aria-label="Breadcrumb"
+        className="min-w-0"
+        onClickCapture={(event) =>
+          markNavigationSourceFromClick({
+            source: "breadcrumb",
+            target: event.target,
+          })
+        }
+      >
         <ol className="flex flex-wrap items-center gap-1 text-muted-foreground">
           {crumbs.map((crumb, index) => {
             const last = index === crumbs.length - 1;

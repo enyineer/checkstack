@@ -1,3 +1,5 @@
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { incidentsOpenedCounter } from "./usage-counter";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { inArray, ilike } from "drizzle-orm";
@@ -83,6 +85,11 @@ let incidentServiceRef: IncidentService | undefined;
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Opt-in anonymous usage reporting (see usage-reporting-backend).
+    incidentsOpenedCounter.current = env
+      .getExtensionPoint(usageMetricsExtensionPoint)
+      .registerFeatureCounter({ name: "incidents_opened" }, pluginMetadata);
+
     env.registerAccessRules(incidentAccessRules);
     env.registerSubscriptionSpecs([
       incidentSystemSubscription,

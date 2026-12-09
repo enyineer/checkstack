@@ -142,6 +142,10 @@ export class FindabilityTracker {
         }
         return;
       }
+      case "page.legacyRedirect": {
+        // Counted by usage reporting; not a findability signal.
+        return;
+      }
     }
   }
 

@@ -1,0 +1,84 @@
+# @checkstack/usage-ingest
+
+The Cloudflare Worker + D1 database behind `https://usage.checkstack.dev`. It
+receives the opt-in, anonymous usage reports that Checkstack instances send once
+a day and publishes aggregate statistics. Private package: it is deployed, never
+published to npm.
+
+| Route | Behavior |
+|-------|----------|
+| `POST /v1/report` | JSON only, at most 256 KB, validated with the shared schema of the report's declared `schemaVersion` (every released version stays accepted, see "Schema versions"). An unknown or future `schemaVersion` gives 400, more than 2 reports per installation per UTC day gives 429, success is `202 {"ok":true}`. Upserts by `(installation_id, period_start)`. |
+| `GET /v1/stats` | Public aggregates only (active installations in the last 30 days; breakdowns by version, deployment, level, plugin, size bucket; top features and pages). Every bucket with fewer than 5 installations is folded into `"other"`. `Cache-Control: public, max-age=3600`, CORS `*`. The computed response is also stored in the Workers Cache API (`caches.default`, one hour, keyed by URL), so repeated requests never rescan D1. |
+| `GET /` | The same aggregates as a script-free HTML page. |
+
+Everything else is a 404. The Worker reads the `Content-Type` header and nothing
+else: no IP address, user agent or other header is read or stored, and there is no
+column for one. A daily cron (06:00 UTC, after instances send their report at 03:07 UTC) snapshots yesterday into `daily_stats`
+and deletes raw reports older than 90 days. A test pins the cron to run after the send time. Cloudflare itself still sees
+requests at its edge; enable no request logging on this Worker.
+
+## Schema versions
+
+The report schema is versioned (`SCHEMA_VERSION` in
+`core/usage-reporting-common/src/report.ts`). A release that adds a category adds a
+new `UsageReportSchemaV<N>` and registers it in `usageReportSchemas`; the Worker
+validates each report with the schema of the version it declares and keeps accepting
+every older version, because instances that have not upgraded keep sending them.
+Aggregation reads stored reports of any accepted version. Deploy the Worker with
+the new schema BEFORE releasing the Checkstack version that sends it.
+
+## Abuse and rate limiting
+
+The per-installation limit (2 reports per UTC day) is keyed by the installation id
+the report itself carries, so it stops accidental loops but NOT a client that sends
+random ids. The aggregates tolerate that (the active-installation count can be
+inflated by a determined sender, nothing more), but you should add a Cloudflare WAF
+rate-limiting rule on `POST /v1/report` per IP (for example 30 requests per minute),
+and one on `GET /` and `GET /v1/stats` if you see scraping. The Worker itself never
+reads or stores the client IP.
+
+## One-time setup
+
+1. Create the database and note the `database_id` it prints:
+   ```bash
+   cd core/usage-ingest
+   bunx wrangler login
+   bunx wrangler d1 create checkstack-usage
+   ```
+2. Paste the id into `wrangler.toml` (`database_id`, currently a placeholder) and commit it.
+3. Apply the migrations once by hand to check the setup:
+   ```bash
+   bunx wrangler d1 migrations apply checkstack-usage --remote
+   ```
+4. The `routes` entry makes `usage.checkstack.dev` a Workers custom domain. The
+   `checkstack.dev` zone must be on the same Cloudflare account; the first
+   `wrangler deploy` creates the DNS record and certificate.
+5. Create an API token (Cloudflare dashboard, My Profile, API Tokens) scoped to
+   exactly: Account / Workers Scripts / Edit, Account / D1 / Edit, Zone /
+   Workers Routes / Edit on the `checkstack.dev` zone. Add DNS edit on that zone
+   only if the first custom-domain deploy reports a missing DNS permission.
+6. In GitHub, add the repository secrets `CLOUDFLARE_API_TOKEN` (the token) and
+   `CLOUDFLARE_ACCOUNT_ID` (the account id). Create the environment
+   `usage-ingest` (Settings, Environments) and add protection rules if wanted;
+   the deploy workflow runs in it.
+
+## Local development
+
+```bash
+bunx wrangler d1 migrations apply checkstack-usage --local
+bunx wrangler dev
+curl -X POST localhost:8787/v1/report -H 'content-type: application/json' -d @report.json
+curl localhost:8787/v1/stats
+```
+
+Run the tests with `bun test core/usage-ingest/` from the repository root. They
+run the real migrations against an in-memory SQLite that stands in for D1.
+
+## Deploy
+
+`.github/workflows/deploy-usage-ingest.yml` runs on every push to `main` that
+touches this package or `core/usage-reporting-common/src/report.ts`, and on
+manual dispatch. It tests, applies migrations with
+`wrangler d1 migrations apply checkstack-usage --remote`, then runs
+`wrangler deploy`. Migrations are append-only, as for every database in this
+repository: add a new numbered file, never edit an applied one.

@@ -394,6 +394,18 @@
       "path": "./core/ui"
     },
     {
+      "path": "./core/usage-ingest"
+    },
+    {
+      "path": "./core/usage-reporting-backend"
+    },
+    {
+      "path": "./core/usage-reporting-common"
+    },
+    {
+      "path": "./core/usage-reporting-frontend"
+    },
+    {
       "path": "./plugins/auth-credential-backend"
     },
     {

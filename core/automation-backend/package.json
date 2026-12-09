@@ -38,7 +38,8 @@
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",
     "yaml": "^2.6.1",
-    "zod": "^4.2.1"
+    "zod": "^4.2.1",
+    "@checkstack/usage-reporting-backend": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/backend": "workspace:*",

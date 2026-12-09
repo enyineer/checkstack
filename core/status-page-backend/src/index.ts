@@ -17,6 +17,8 @@ import {
 import { resolveRoute } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { notificationAudienceExtensionPoint } from "@checkstack/notification-backend";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import { statusPages } from "./schema";
 import { createStatusPageRouter } from "./router";
@@ -38,6 +40,10 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+    // usage-reporting-backend). Inert unless an admin opted in.
+    const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+
     env.registerAccessRules(statusPageAccessRules);
 
     // The widget-type registry is created here (register phase) and seeded with
@@ -70,6 +76,18 @@ export default createBackendPlugin({
         resourceResolverRegistry,
         cacheManager,
       }) => {
+        usageMetrics.registerSizeMetric(
+          {
+            key: "status_pages",
+            collect: async () => {
+              const [row] = await database
+                .select({ n: usageCount() })
+                .from(schema.statusPages);
+              return Number(row?.n ?? 0);
+            },
+          },
+          pluginMetadata,
+        );
         const db = database as SafeDatabase<typeof schema>;
 
         const primaryHost = process.env.BASE_URL

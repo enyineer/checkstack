@@ -10,6 +10,7 @@ import {
   ExtensionSlot,
   PaletteResultsSlot,
   emitFindabilityEvent,
+  markNavigationSource,
   type PaletteSlotResult,
 } from "@checkstack/frontend-api";
 import {
@@ -162,6 +163,8 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
       });
       onOpenChange(false);
       if (result.route) {
+        // Tagged for opt-in usage reporting (nav source).
+        markNavigationSource({ source: "commandPalette" });
         navigate(result.route);
       }
     },

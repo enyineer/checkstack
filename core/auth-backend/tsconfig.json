@@ -27,6 +27,9 @@
     },
     {
       "path": "../notification-common"
+    },
+    {
+      "path": "../usage-reporting-backend"
     }
   ]
 }

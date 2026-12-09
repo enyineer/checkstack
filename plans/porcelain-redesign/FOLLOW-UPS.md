@@ -649,3 +649,17 @@ Run on the merged branch after waves 5 and 6. Everything below is fixed and comm
 - **Mobile (375 px)**: top bar overflowed by the environment picker label; system Overview, automation editor and status-page builder grids could exceed the screen. All fixed; every main list, system tab and detail page measured with no page-level overflow.
 - **Results**: unit 14,969 + 721 pass, e2e 216 pass, screenshots 56/56, Storybook 596/596, typecheck, lint, `check:ia`, `check:api-stability`, `generate:sdk:check`, `generate:docs-index:check` all green.
 - Consolidation part 2 (single id schema) is done.
+
+## Usage reporting and guest access (December 2026)
+
+Opt-in usage reporting (levels off/basic/usage/errors, consent on first admin login, ingest Worker at usage.checkstack.dev) and opt-in guest access through the Anonymous role.
+
+Open items reported by the subagents:
+- **Ingest Worker not deployed.** Needs the manual Cloudflare setup in `core/usage-ingest/README.md` (D1 database id in `wrangler.toml`, API token, `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` secrets, `usage-ingest` environment). `compatibility_date`, the D1 rate-limit `INSERT ... ON CONFLICT ... RETURNING` and `db.batch` are only tested on `bun:sqlite`, not real D1.
+- **Ingest scale.** `/v1/stats` and `/` parse every report of the last 30 days per uncached request; move to `daily_stats` or the Cache API before volume grows. Anonymous, unauthenticated reports can fake 5 installations to surface a made-up key (bounded by top-25 and key regexes).
+- **Pinned versions.** `wrangler` 4.171.0 and `@cloudflare/workers-types` 5.20261203.1 (minimum-release-age blocked newer).
+- **Deploy workflow test step** runs `bun test --timeout 30000 core/usage-ingest/` because `bun run test <path>` ignored the path filter.
+- **Frontend not browser-tested by the agent**: consent dialog (incl. lazy Monaco preview), settings page and About line verified by typecheck/lint/unit tests only.
+- **Home page views are not counted** (route id `home` fails `ROUTE_ID_PATTERN`).
+- **Flushes** are normal requests (not `sendBeacon`), dropped on failure; each flush invalidates the plugin's queries (refetches `getStatus`). Error fingerprints are skipped where `crypto.subtle` is missing (plain HTTP, non-localhost).
+- **Guest access**: signed-in path verified by unit tests, not in the browser after the change.

@@ -1,4 +1,5 @@
 import React, { Suspense, type ComponentType } from "react";
+import { reportCaughtError } from "../caught-errors";
 
 /**
  * Framework-owned wrapper for a lazily-loaded plugin contribution (a route page
@@ -70,6 +71,8 @@ class PluginErrorBoundary extends React.Component<
       `❌ Plugin contribution "${this.props.label}" failed to load/render:`,
       error,
     );
+    // Observable by opt-in usage reporting (a no-op without a subscriber).
+    reportCaughtError({ error });
   }
 
   render() {

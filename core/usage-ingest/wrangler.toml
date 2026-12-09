@@ -1,0 +1,23 @@
+# Cloudflare Worker behind https://usage.checkstack.dev (opt-in anonymous usage
+# reporting). Setup and deploy steps: README.md.
+name = "checkstack-usage-ingest"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+
+# Served on the custom domain only. The workers.dev URL stays off so there is
+# exactly one public address.
+workers_dev = false
+routes = [{ pattern = "usage.checkstack.dev", custom_domain = true }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "checkstack-usage"
+# PLACEHOLDER: replace with the id printed by `wrangler d1 create checkstack-usage`.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Daily snapshot and retention, 06:00 UTC: after instances send the previous
+# day's report (03:07 UTC), so "yesterday" is complete. Keep in step with
+# SNAPSHOT_TIME_UTC in src/handler.ts (a test pins both).
+[triggers]
+crons = ["0 6 * * *"]

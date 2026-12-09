@@ -35,7 +35,7 @@ import { createHostRoutingMiddleware } from "./public-host/middleware";
 import { createCorsOriginResolver } from "./public-host/cors";
 import { injectBootstrap } from "./bootstrap-html";
 import { plugins } from "./schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { QueuePluginRegistryImpl } from "./services/queue-plugin-registry";
 import { QueueManagerImpl } from "./services/queue-manager";
 import { CachePluginRegistryImpl } from "./services/cache-plugin-registry";
@@ -729,6 +729,32 @@ const init = async () => {
     coreServices.instanceRuntime,
     createInstanceRuntime({ namespace: instanceNamespace }),
   );
+  // 1.66. Read-only platform facts (release version, loaded plugins) for
+  // platform plugins that cannot import this package (usage reporting).
+  pluginManager.registerService(coreServices.platformInfo, {
+    releaseVersion: RELEASE_VERSION,
+    listLoadedPlugins: async () => {
+      const rows = await db
+        .select({
+          name: plugins.name,
+          type: plugins.type,
+          source: plugins.source,
+        })
+        .from(plugins)
+        .where(
+          and(
+            eq(plugins.enabled, true),
+            inArray(plugins.type, ["backend", "frontend"]),
+          ),
+        );
+      return rows.map((row) => ({
+        name: row.name,
+        type: row.type === "frontend" ? ("frontend" as const) : ("backend" as const),
+        firstParty: row.name.startsWith("@checkstack/") && row.source === null,
+      }));
+    },
+  });
+
   if (instanceNamespace) {
     rootLogger.info(
       `🔀 Running as secondary instance "${instanceNamespace}"; shared infrastructure is namespaced.`,

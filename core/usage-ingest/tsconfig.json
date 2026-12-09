@@ -1,0 +1,17 @@
+{
+  "extends": "@checkstack/tsconfig/common.json",
+  "compilerOptions": {
+    "types": [
+      "bun",
+      "@cloudflare/workers-types"
+    ]
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../usage-reporting-common"
+    }
+  ]
+}

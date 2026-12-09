@@ -15,6 +15,7 @@ must follow.
 | `pr-checks.yml` | Pull request into `main` | Every gate a PR must pass, aggregated into one `Report` check |
 | `release.yml` | Push to `main` | Opens the Version Packages PR or publishes to npm, then builds and tags the Docker images and the GitHub release |
 | `deploy-docs.yml` | Push to `main` touching `docs/` or `core/ui/` | Builds the docs and Storybook, then deploys them to GitHub Pages |
+| `deploy-usage-ingest.yml` | Push to `main` touching `core/usage-ingest/` or the shared report schema, or manual | Tests the usage-reporting ingest Worker, applies its D1 migrations and deploys it to Cloudflare (environment `usage-ingest`, secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`) |
 | `security-maintenance.yml` | Daily, 06:00 UTC | Scans the published image and the dependency graph, prunes redundant overrides, opens remediation PRs (see [Security maintenance](/checkstack/developer-guide/tooling/security-maintenance/)) |
 | `renovate-changeset.yml` | Renovate lock-file-maintenance PR | Writes the changeset that makes a lockfile refresh release |
 | `issue-labeler.yml` | Issue opened | Adds the `criticality-*` label chosen in the bug form |

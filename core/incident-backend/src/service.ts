@@ -1,4 +1,5 @@
 import { eq, and, or, inArray, ne, isNotNull, ilike, desc } from "drizzle-orm";
+import { incidentsOpenedCounter } from "./usage-counter";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import type {
   AdvisoryLockService,
@@ -608,6 +609,7 @@ export class IncidentService {
       }
     });
 
+    incidentsOpenedCounter.current?.increment();
     return (await this.getIncident(id))!;
   }
 

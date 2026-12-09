@@ -7,6 +7,7 @@
  * and consistency concerns live in the calling code (the dispatcher and
  * trigger subscriber).
  */
+import { automationRunsCounter } from "../usage-counter";
 import { and, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 
@@ -122,6 +123,7 @@ export function createRunStore(
         })
         .returning({ id: automationRuns.id });
       if (!row) throw new Error("createRun: insert returned no rows");
+      automationRunsCounter.current?.increment();
       announce({
         runId: row.id,
         contextKey: input.contextKey ?? null,

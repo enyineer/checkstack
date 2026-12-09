@@ -141,6 +141,8 @@ import {
   notifyUserArtifactType,
 } from "./builtin-actions";
 import { aiAnalyzeAction, aiAnalysisArtifactType } from "./ai-action";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { automationRunsCounter } from "./usage-counter";
 import * as schema from "./schema";
 
 /**
@@ -152,6 +154,11 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Opt-in anonymous usage reporting (see usage-reporting-backend).
+    automationRunsCounter.current = env
+      .getExtensionPoint(usageMetricsExtensionPoint)
+      .registerFeatureCounter({ name: "runs_started" }, pluginMetadata);
+
     // Mutable DB ref — populated in init(), consumed by the GitOps
     // reconcile/delete closures (only called during sync, after init).
     let gitopsDb: SafeDatabase<typeof schema> | undefined;

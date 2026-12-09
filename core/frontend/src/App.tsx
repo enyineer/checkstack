@@ -35,6 +35,7 @@ import {
   ExtensionComponent,
   useSlotExtensions,
   ShellHeadlessSlot,
+  reportCaughtError,
   KioskContext,
   KIOSK_PARAM,
   isKioskActive,
@@ -234,6 +235,8 @@ class ShellErrorBoundary extends React.Component<
 
   componentDidCatch(error: unknown) {
     console.error("❌ Checkstack shell failed to render:", error);
+    // Observable by opt-in usage reporting (a no-op without a subscriber).
+    reportCaughtError({ error });
   }
 
   render() {

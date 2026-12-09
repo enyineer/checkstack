@@ -90,6 +90,8 @@ import {
 } from "./automations";
 
 // Database schema is still needed for types in creating the router
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 
 export let db: SafeDatabase<typeof schema> | undefined;
@@ -164,6 +166,10 @@ export {
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+    // usage-reporting-backend). Inert unless an admin opted in.
+    const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+
     env.registerAccessRules(catalogAccessRules);
 
     // Listeners (triage) told once per cluster when a system is deleted.
@@ -500,6 +506,18 @@ export default createBackendPlugin({
         resourceResolverRegistry,
         signalService,
       }) => {
+        usageMetrics.registerSizeMetric(
+          {
+            key: "systems",
+            collect: async () => {
+              const [row] = await database
+                .select({ n: usageCount() })
+                .from(schema.systems);
+              return Number(row?.n ?? 0);
+            },
+          },
+          pluginMetadata,
+        );
         logger.debug("Initializing Catalog Backend...");
 
         // Populate the mutable DB reference for GitOps reconcile closures
