@@ -22,20 +22,57 @@ function announcement(overrides: Partial<Announcement>): Announcement {
   };
 }
 
+const NOW = new Date("2026-06-01T12:00:00Z");
+
 describe("buildAnnouncementsFrame", () => {
-  it("serves dashboard announcements visible to everyone", () => {
+  it("serves what the creator sees: visible to everyone AND to signed-in users", () => {
     const frame = buildAnnouncementsFrame({
+      now: NOW,
       announcements: [
-        announcement({ id: "1", title: "Shown", displayMode: "both" }),
-        announcement({ id: "2", title: "Banner only", displayMode: "banner" }),
+        announcement({ id: "1", title: "Public", displayMode: "both" }),
         announcement({
-          id: "3",
+          id: "2",
           title: "Members only",
           visibility: "authenticated",
         }),
+        announcement({ id: "3", title: "Banner only", displayMode: "banner" }),
       ],
     });
-    expect(frame.rows.map((r) => r.title)).toEqual(["Shown"]);
+    expect(frame.rows.map((r) => r.title)).toEqual(["Public", "Members only"]);
+  });
+
+  it("applies the active flag and the schedule window", () => {
+    const frame = buildAnnouncementsFrame({
+      now: NOW,
+      announcements: [
+        announcement({ id: "1", title: "Live" }),
+        announcement({ id: "2", title: "Inactive", active: false }),
+        announcement({
+          id: "3",
+          title: "Future",
+          startsAt: new Date("2026-07-01T00:00:00Z"),
+        }),
+        announcement({
+          id: "4",
+          title: "Expired",
+          expiresAt: new Date("2026-05-01T00:00:00Z"),
+        }),
+      ],
+    });
+    expect(frame.rows.map((r) => r.title)).toEqual(["Live"]);
+  });
+
+  it("serves only title, severity and message, like the in-app card", () => {
+    const frame = buildAnnouncementsFrame({
+      now: NOW,
+      announcements: [announcement({ createdBy: "SECRET-AUTHOR-ID" })],
+    });
+    expect(Object.keys(frame.rows[0] ?? {}).toSorted()).toEqual([
+      "message",
+      "severity",
+      "title",
+    ]);
+    expect(JSON.stringify(frame)).not.toContain("SECRET-AUTHOR-ID");
   });
 });
 
@@ -46,9 +83,10 @@ describe("announcementsWidgetReader", () => {
       timeRange: { from: new Date(0), to: new Date(1) },
       readableSystemIds: async (ids) => [...ids],
       gate: async ({ ids }) => [...ids],
+      readIssues: async () => [],
       rpcClient: {
         forPlugin: () => ({
-          getActiveAnnouncements: async () => ({
+          listAllAnnouncements: async () => ({
             announcements: [announcement({})],
           }),
         }),

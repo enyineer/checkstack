@@ -111,7 +111,7 @@ import {
 
 export const myWidgetReader: DashboardWidgetSnapshotReader = {
   widgetId: "my.dashboard.widget",
-  async read({ gate, readableSystemIds, rpcClient }) {
+  async read({ gate, readableSystemIds, readIssues, rpcClient }) {
     // Narrow what the creator may read, then read with trusted access.
     const systemIds = await readableSystemIds(candidateSystemIds);
     return {
@@ -128,13 +128,13 @@ env
   .registerWidgetSnapshotReader(myWidgetReader, pluginMetadata);
 ```
 
-The widget runs under the same rules as a query: resolved as the creator, 8 second timeout, shared cache (30 s), bounded frames, and `restricted` is never cached. Narrow every system with `readableSystemIds` and every other resource with `gate` before reading with the trusted client; a trusted read can return things the creator may not see.
+The widget runs under the same rules as a query: resolved as the creator, 8 second timeout, shared cache (30 s), bounded frames, and `restricted` is never cached. Narrow every system with `readableSystemIds` and every other resource with `gate` before reading with the trusted client; a trusted read can return things the creator may not see. For issue verdicts use `readIssues` (the creator-bound triage read), never `rpcClient`.
 
 | Widget | Reader | Wall form |
 | --- | --- | --- |
-| `dashboard.system-health` | `dashboards-backend` | Status list of the readable systems that need attention (status and issue count, no issue text) with the counts in the tile title. |
+| `dashboard.system-health` | `dashboards-backend` | Status list of the readable systems that need attention (status and issue count, no issue text) with the counts in the tile title. Issues are read with `readIssues`, so a source the creator cannot read never shapes a status. |
 | `maintenance.dashboard.upcoming` | `maintenance-backend` | Table of the next scheduled windows the creator may read and the systems they may read. |
-| `announcement.dashboard.cards` | `announcement-backend` | Table of active dashboard announcements visible to everyone. |
+| `announcement.dashboard.cards` | `announcement-backend` | Table of the active dashboard announcements the creator sees (visible to everyone or to signed-in users): title, severity and message, as the in-app card. Resolved by listing all announcements and applying active, schedule and display mode, because the trusted client is anonymous. |
 | `dashboard.welcome` | none | Personal tips, queue alert and checklist of a signed-in user. |
 | `dashboard.recent-activity` | none | A live in-browser feed of check runs with no stored history. |
 

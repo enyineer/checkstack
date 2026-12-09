@@ -78,6 +78,7 @@ function args({
     timeRange: { from: t, to: new Date("2026-01-01T06:00:00Z") },
     maxDataPoints: 300,
     gate: async ({ ids }) => ids.filter((id) => allowed.includes(id)),
+    readIssues: async () => [],
     rpcClient: {
       forPlugin: () => client,
     } as unknown as DashboardSnapshotReadArgs<TracesQuery>["rpcClient"],

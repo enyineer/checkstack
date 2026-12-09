@@ -55,11 +55,17 @@ describe("buildSystemHealthFrame", () => {
 });
 
 describe("systemHealthWidgetReader", () => {
+  /**
+   * `sources` models triage's per-source gate: a creator WITHOUT access to the
+   * `incident` source gets no groups from it, exactly like `readIssues`.
+   */
   function args({
     readable,
+    creatorSources,
     calls,
   }: {
     readable: string[];
+    creatorSources: string[];
     calls: string[][];
   }): DashboardWidgetSnapshotReadArgs {
     const clients = {
@@ -67,15 +73,9 @@ describe("systemHealthWidgetReader", () => {
         systems: [{ id: "s1" }, { id: "s2" }, { id: "s-hidden" }],
         groups: [],
       }),
-      getIssues: async ({ systemIds }: { systemIds: string[] }) => {
-        calls.push(systemIds);
-        return {
-          groups: [
-            group({ systemId: "s1" }),
-            // A trusted read may answer systems the creator cannot read.
-            group({ systemId: "s-hidden", systemName: "Hidden payroll" }),
-          ],
-        };
+      // The TRUSTED read: it would see every source. The reader must not use it.
+      getIssues: async () => {
+        throw new Error("the trusted triage read must not be used");
       },
     };
     return {
@@ -83,16 +83,24 @@ describe("systemHealthWidgetReader", () => {
       timeRange: { from: new Date(0), to: new Date(1) },
       readableSystemIds: async (ids) => ids.filter((id) => readable.includes(id)),
       gate: async ({ ids }) => [...ids],
+      readIssues: async ({ systemIds }) => {
+        calls.push([...systemIds]);
+        const all = [
+          group({ systemId: "s1" }),
+          group({ systemId: "s-hidden", systemName: "Hidden payroll" }),
+        ];
+        return creatorSources.includes("incident") ? all : [];
+      },
       rpcClient: {
         forPlugin: () => clients,
       } as unknown as DashboardWidgetSnapshotReadArgs["rpcClient"],
     };
   }
 
-  it("serves only the systems the creator may read", async () => {
+  it("shows a creator who may read the source its systems with issues, readable systems only", async () => {
     const calls: string[][] = [];
     const result = await systemHealthWidgetReader.read(
-      args({ readable: ["s1", "s2"], calls }),
+      args({ readable: ["s1", "s2"], creatorSources: ["incident"], calls }),
     );
     if (result.status !== "ok") throw new Error("expected ok");
     expect(calls).toEqual([["s1", "s2"]]);
@@ -100,10 +108,22 @@ describe("systemHealthWidgetReader", () => {
     expect(JSON.stringify(result)).not.toContain("Hidden payroll");
   });
 
+  it("shows all clear for a creator who may not read the source of the issue", async () => {
+    const calls: string[][] = [];
+    const result = await systemHealthWidgetReader.read(
+      args({ readable: ["s1", "s2"], creatorSources: [], calls }),
+    );
+    if (result.status !== "ok") throw new Error("expected ok");
+    expect(result.title).toBe("System health");
+    const [frame] = result.frames;
+    if (frame?.kind !== "table") throw new Error("expected a table");
+    expect(frame.rows).toEqual([{ system: "All 2 systems", status: "up", issues: 0 }]);
+  });
+
   it("reads no issues when the creator can read no system", async () => {
     const calls: string[][] = [];
     const result = await systemHealthWidgetReader.read(
-      args({ readable: [], calls }),
+      args({ readable: [], creatorSources: ["incident"], calls }),
     );
     if (result.status !== "ok") throw new Error("expected ok");
     expect(calls).toEqual([]);
