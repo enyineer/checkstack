@@ -17,6 +17,7 @@ import type { Storage } from "../storage";
 import { createMetricstreamService } from "./service";
 import { createMetricstreamRouter } from "./router";
 import { createSystemLinksReadableAuthorizer } from "./system-links-auth";
+import { createCatalogEnvironmentValidator } from "./environment-check";
 
 /**
  * Register the metricstream oRPC router (stream CRUD, tokens, autocomplete +
@@ -56,6 +57,7 @@ export function registerApi({
     logger,
     rpcClient,
     sourceLifecycle,
+    validateEnvironment: createCatalogEnvironmentValidator({ rpcClient }),
   });
 
   rpc.registerRouter(

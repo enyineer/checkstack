@@ -25,7 +25,11 @@ import {
 } from "@checkstack/logstream-common";
 import { signalScopeMeta } from "@checkstack/signal-common";
 import { useNavigate } from "react-router";
+import { useStreamEnvironmentColumn } from "@checkstack/catalog-frontend";
 import { CreateStreamDialog } from "../components/CreateStreamDialog";
+
+/** Stable accessor for the Environment column (a fresh closure would re-memo it). */
+const getStreamEnvironmentId = (stream: LogStream) => stream.environmentId;
 
 /**
  * Streams list. A read surface: the create action is gated on the
@@ -53,6 +57,10 @@ export function LogStreamListPage() {
   );
 
   const streams = data?.streams ?? [];
+  const environmentColumn = useStreamEnvironmentColumn<LogStream>({
+    streams,
+    getEnvironmentId: getStreamEnvironmentId,
+  });
   const summaryById = new Map<string, LogStreamSummary>(
     (summaryData?.summaries ?? []).map((s) => [s.id, s]),
   );
@@ -76,7 +84,7 @@ export function LogStreamListPage() {
     </Button>
   ) : undefined;
 
-  const columns: DataTableColumn<LogStream>[] = [
+  const baseColumns: DataTableColumn<LogStream>[] = [
     {
       id: "name",
       header: "Name",
@@ -159,6 +167,10 @@ export function LogStreamListPage() {
         )),
     },
   ];
+
+  // Environment sits right after the name; its filter defaults to ALL (not the
+  // top-bar environment) because managers must see every stream here.
+  const columns = baseColumns.toSpliced(1, 0, environmentColumn);
 
   return (
     <SettingsPageLayout

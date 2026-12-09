@@ -1,6 +1,10 @@
 import { ORPCError } from "@orpc/server";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import {
+  acceptAnyEnvironment,
+  type EnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   tracestreamResourceTypes,
@@ -97,6 +101,7 @@ export function createTracestreamService({
   logger,
   rpcClient,
   sourceLifecycle,
+  validateEnvironment = acceptAnyEnvironment,
   now = () => new Date(),
 }: {
   storage: Storage;
@@ -112,6 +117,12 @@ export function createTracestreamService({
    * cascade (the stream deletion itself already succeeded).
    */
   sourceLifecycle?: TelemetrySourceLifecycle;
+  /**
+   * Gate for a stream's `environmentId` on create/update: rejects an id the
+   * catalog does not know. Optional so lightweight tests can omit it (any id
+   * is then accepted); `registerApi` wires the catalog-backed validator.
+   */
+  validateEnvironment?: EnvironmentValidator;
   /** Injectable clock for deterministic tests. */
   now?: () => Date;
 }): TracestreamService {
@@ -125,6 +136,7 @@ export function createTracestreamService({
 
   const singleStream: Omit<TracestreamService, keyof TraceMultiStreamReads> = {
     async createStream(input) {
+      await validateEnvironment({ environmentId: input.environmentId });
       return storage.streams.create({
         name: input.name,
         description: input.description ?? null,
@@ -134,6 +146,7 @@ export function createTracestreamService({
     },
 
     async updateStream({ id, body }) {
+      await validateEnvironment({ environmentId: body.environmentId });
       const updated = await storage.streams.update({
         id,
         ...(body.name === undefined ? {} : { name: body.name }),

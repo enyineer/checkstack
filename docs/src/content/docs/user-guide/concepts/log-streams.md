@@ -29,7 +29,7 @@ Severity rules apply to lines as they arrive; they do not rewrite history.
 
 ## Environment
 
-A stream can belong to one environment, chosen in the **Environment** field when you create it or later in its settings. Choose **All environments** (the default) for a stream that is not tied to one. When you select an environment in the top bar, the [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) shows the streams of that environment plus the streams with no environment, and the stream counts on the Explore landing card follow the same rule. Metric and trace streams have the same field. The stream management lists under Settings always show every stream you can manage.
+A stream can belong to one environment, chosen in the **Environment** field when you create it or later in its settings. Choose **All environments** (the default) for a stream that is not tied to one. When you select an environment in the top bar, the [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) shows the streams of that environment plus the streams with no environment, and the stream counts on the Explore landing card follow the same rule. Metric and trace streams have the same field. The stream management lists under Settings always show every stream you can manage: each has an **Environment** column and an **Environment** filter that starts on all environments (it does not follow the top bar). Pick **No environment** in the filter to find streams that apply everywhere. You can only choose an environment that exists in the catalog; if an environment is deleted, the streams that used it are switched back to **All environments** automatically.
 
 ## Tiered storage
 
