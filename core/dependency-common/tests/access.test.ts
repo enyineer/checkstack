@@ -45,8 +45,8 @@ describe("dependency-common access rules", () => {
   });
 
   describe("dependency.read", () => {
-    test("stays public so warning badges remain visible to anonymous users", () => {
-      expect(dependencyAccess.dependency.read.isPublic).toBe(true);
+    test("is not granted to anonymous visitors by default (opt-in via the Anonymous role)", () => {
+      expect(dependencyAccess.dependency.read.isPublic).toBeUndefined();
     });
 
     test("is not satisfied by the map grant (the two are independent)", () => {

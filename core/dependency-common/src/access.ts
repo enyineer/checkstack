@@ -19,7 +19,6 @@ export const dependencyAccess = {
       read: {
         description: "View dependency warnings on systems and the dashboard",
         isDefault: true,
-        isPublic: true,
       },
       manage: {
         description:

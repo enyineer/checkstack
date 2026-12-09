@@ -20,8 +20,9 @@ export const catalogResourceTypes = {
  * Systems, groups, and environments are team-manageable: their WRITES
  * (create/update/delete) are team-scoped, and a caller who may create systems
  * may also create groups/environments (see the create procs'
- * `alsoAcceptCreatorOf` sibling gate). Their READS stay public - groups and
- * environments are shared browse facets everyone can see - except an
+ * `alsoAcceptCreatorOf` sibling gate). Their READS are not team-filtered -
+ * groups and environments are shared browse facets every reader sees (signed-in
+ * users by default; guests only when the Anonymous role holds the rule) - except an
  * environment's key/value fields, which only callers who could attach a system
  * to it (or edit it) receive (see `decideEnvironmentFieldsScope`). Views remain
  * global.
@@ -38,7 +39,6 @@ export const catalogAccess = {
       read: {
         description: "View systems in catalog",
         isDefault: true,
-        isPublic: true,
       },
       manage: {
         description: "Create, update, and delete systems",
@@ -50,7 +50,7 @@ export const catalogAccess = {
   ),
 
   /**
-   * Group access. Reads are public (shared browse facet); writes are
+   * Group access. Reads are not team-filtered (shared browse facet); writes are
    * team-scoped (create-mode owner grant + per-instance manage). A system
    * creator may also create groups (create proc's `alsoAcceptCreatorOf`).
    */
@@ -60,7 +60,6 @@ export const catalogAccess = {
       read: {
         description: "View groups",
         isDefault: true,
-        isPublic: true,
       },
       manage: {
         description: "Create, update, and delete groups",
@@ -73,8 +72,8 @@ export const catalogAccess = {
 
   /**
    * Environment access. A sibling of groups: a free-form set of custom fields
-   * that any system can belong to many-to-many. Reads are public (shared browse
-   * facet); writes are team-scoped (create-mode owner grant + per-instance
+   * that any system can belong to many-to-many. Reads are not team-filtered
+   * (shared browse facet); writes are team-scoped (create-mode owner grant + per-instance
    * manage). A system creator may also create environments (create proc's
    * `alsoAcceptCreatorOf`).
    */
@@ -84,7 +83,6 @@ export const catalogAccess = {
       read: {
         description: "View environments",
         isDefault: true,
-        isPublic: true,
       },
       manage: {
         description: "Create, update, and delete environments",

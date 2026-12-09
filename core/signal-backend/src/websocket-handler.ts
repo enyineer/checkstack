@@ -2,6 +2,7 @@ import type { Server, ServerWebSocket } from "bun";
 import type { EventBus, Logger } from "@checkstack/backend-api";
 import type { ServerToClientMessage } from "@checkstack/signal-common";
 import { SIGNAL_BROADCAST_HOOK, SIGNAL_USER_HOOK } from "./hooks";
+import { shouldRelayToAnonymous } from "./anonymous-relay";
 
 // =============================================================================
 // TYPES
@@ -20,7 +21,13 @@ export interface WebSocketData {
  * Channel names for Bun's native pub/sub.
  */
 const CHANNELS = {
+  /** Every broadcast, for signed-in sockets. */
   BROADCAST: "signals:broadcast",
+  /**
+   * Broadcasts the Anonymous role may read, for anonymous sockets only (see
+   * `shouldRelayToAnonymous`). Anonymous sockets never join `BROADCAST`.
+   */
+  ANONYMOUS_BROADCAST: "signals:broadcast:anonymous",
   user: (userId: string) => `signals:user:${userId}`,
 };
 
@@ -31,6 +38,11 @@ const CHANNELS = {
 export interface WebSocketHandlerConfig {
   eventBus: EventBus;
   logger: Logger;
+  /**
+   * The Anonymous role's effective rule ids (served from the shared platform
+   * cache). Without it, anonymous sockets receive no broadcasts at all.
+   */
+  getAnonymousAccessRules?: () => Promise<string[]>;
 }
 
 export interface WebSocketHandler {
@@ -68,8 +80,11 @@ export interface WebSocketHandler {
 export function createWebSocketHandler(
   config: WebSocketHandlerConfig
 ): WebSocketHandler {
-  const { eventBus, logger } = config;
+  const { eventBus, logger, getAnonymousAccessRules } = config;
   let server: Server<WebSocketData> | undefined;
+  // Anonymous sockets open on THIS pod. The anonymous-rules lookup is skipped
+  // while there are none (the common case), so signed-in traffic costs nothing.
+  let anonymousSockets = 0;
   let eventBusInitialized = false;
 
   const setupEventBusListeners = async () => {
@@ -90,7 +105,27 @@ export function createWebSocketHandler(
           payload: message.payload,
           timestamp: message.timestamp,
         };
-        server!.publish(CHANNELS.BROADCAST, JSON.stringify(payload));
+        const serialized = JSON.stringify(payload);
+        server!.publish(CHANNELS.BROADCAST, serialized);
+        if (anonymousSockets > 0 && message.accessRule && getAnonymousAccessRules) {
+          try {
+            const anonymousRules = await getAnonymousAccessRules();
+            if (
+              shouldRelayToAnonymous({
+                accessRule: message.accessRule,
+                anonymousRules,
+              })
+            ) {
+              server!.publish(CHANNELS.ANONYMOUS_BROADCAST, serialized);
+            }
+          } catch (error) {
+            // Fail closed: an anonymous visitor misses a live nudge, never
+            // receives data the role may not read.
+            logger.warn("Could not resolve anonymous rules for a signal", {
+              error,
+            });
+          }
+        }
         logger.debug(`Relayed broadcast signal: ${message.signalId}`);
       },
       { mode: "broadcast" }
@@ -133,12 +168,14 @@ export function createWebSocketHandler(
           `WebSocket opened${userId ? ` for user ${userId}` : " (anonymous)"}`
         );
 
-        // All clients subscribe to broadcast channel
-        ws.subscribe(CHANNELS.BROADCAST);
-
-        // Only authenticated users subscribe to their private channel
         if (userId) {
+          // Signed-in: every broadcast plus their private channel.
+          ws.subscribe(CHANNELS.BROADCAST);
           ws.subscribe(CHANNELS.user(userId));
+        } else {
+          // Anonymous: only broadcasts the Anonymous role may read.
+          ws.subscribe(CHANNELS.ANONYMOUS_BROADCAST);
+          anonymousSockets += 1;
         }
 
         // Send connected confirmation
@@ -167,6 +204,7 @@ export function createWebSocketHandler(
           `WebSocket closed${userId ? ` for user ${userId}` : " (anonymous)"}`,
           { code, reason }
         );
+        if (!userId) anonymousSockets = Math.max(0, anonymousSockets - 1);
         // Bun automatically unsubscribes from all channels on close
       },
     },

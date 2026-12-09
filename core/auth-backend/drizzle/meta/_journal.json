@@ -113,6 +113,13 @@
       "when": 1796685705125,
       "tag": "0015_personal_access_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796816666308,
+      "tag": "0016_revoke_anonymous_defaults",
+      "breakpoints": true
     }
   ]
 }

@@ -654,7 +654,8 @@ export const catalogContract = {
     operationType: "query",
     userType: "public",
     access: [catalogAccess.environment.read],
-    // Reads stay public (shared browse facet, everyone sees every environment);
+    // Reads are not team-filtered (shared browse facet: every reader sees every
+    // environment; guests only when the Anonymous role holds the read rule);
     // only WRITES are team-scoped. `global: true` is the deliberate
     // "not team-filtered" marker. The FIELDS are handler-scoped (accessNote).
     instanceAccess: { global: true },

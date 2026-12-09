@@ -1,3 +1,4 @@
+import { filterGuestCommands } from "./guest-commands";
 import { implement } from "@orpc/server";
 import {
   autoAuthMiddleware,
@@ -27,6 +28,35 @@ import { createFilterAccessibleIds } from "./search-access";
  * Auth and access rules are automatically enforced via autoAuthMiddleware
  * based on the contract's meta.userType and meta.access.
  */
+/**
+ * The rules to filter a caller's results by: the signed-in principal's rules,
+ * or the Anonymous role's for a guest (fail closed to none).
+ */
+async function resolveCallerRules(context: RpcContext): Promise<string[]> {
+  if (context.user) return getUserAccessRules(context);
+  try {
+    return await context.auth.getAnonymousAccessRules();
+  } catch {
+    return [];
+  }
+}
+
+/** Guests also lose commands without rules (see `filterGuestCommands`). */
+function applyGuestCommandRule<
+  T extends { type: string; requiredAccessRules?: string[] },
+>({
+  items,
+  context,
+  callerRules,
+}: {
+  items: T[];
+  context: RpcContext;
+  callerRules: string[];
+}): T[] {
+  if (context.user) return items;
+  return filterGuestCommands({ items, anonymousRules: callerRules });
+}
+
 const os = implement(commandContract)
   .$context<RpcContext>()
   .use(correlationMiddleware)
@@ -158,8 +188,8 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
     const providers = getSearchProviders();
     const query = input.query.toLowerCase().trim();
 
-    // Get user access rules for filtering
-    const userAccessRules = getUserAccessRules(context);
+    // Get user access rules for filtering (the Anonymous role's for guests)
+    const userAccessRules = await resolveCallerRules(context);
     const filterAccessibleIds = createFilterAccessibleIds({
       user: context.user,
       auth: context.auth,
@@ -210,10 +240,14 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
       items: allResults,
       logger,
     });
-    return filterByAccessRules({
-      items: allResults,
-      userAccessRules,
-      manageableTypes,
+    return applyGuestCommandRule({
+      items: filterByAccessRules({
+        items: allResults,
+        userAccessRules,
+        manageableTypes,
+      }),
+      context,
+      callerRules: userAccessRules,
     });
   });
 
@@ -223,7 +257,7 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
    */
   const getCommands = os.getCommands.handler(async ({ context }) => {
     const providers = getSearchProviders();
-    const userAccessRules = getUserAccessRules(context);
+    const userAccessRules = await resolveCallerRules(context);
     const filterAccessibleIds = createFilterAccessibleIds({
       user: context.user,
       auth: context.auth,
@@ -257,10 +291,14 @@ export const createCommandRouter = ({ logger }: { logger: Logger }) => {
       items: allCommands,
       logger,
     });
-    return filterByAccessRules({
-      items: allCommands,
-      userAccessRules,
-      manageableTypes,
+    return applyGuestCommandRule({
+      items: filterByAccessRules({
+        items: allCommands,
+        userAccessRules,
+        manageableTypes,
+      }),
+      context,
+      callerRules: userAccessRules,
     });
   });
 

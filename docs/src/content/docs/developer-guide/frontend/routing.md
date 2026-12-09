@@ -130,7 +130,7 @@ nav: {
 },
 ```
 
-The sidebar filters entries with the same check as the page guards, hides sections whose entries are all filtered out, and renders a section with a single entry flat. The `Settings: Platform` section starts collapsed; an explicit expand or collapse is persisted per browser.
+The sidebar filters entries with the same check as the page guards, hides sections whose entries are all filtered out, and renders a section with a single entry flat. Visitors who are not signed in are default deny: an entry with neither an `accessRule` nor an `isVisible` predicate is hidden from them (it usually needs an account), and a gated entry shows only when the Anonymous role holds its rule. The same check (`isNavEntryVisible`) drives the settings nav and the command palette's page results, and the Settings entry itself is hidden when the visitor can open no settings page. The `Settings: Platform` section starts collapsed; an explicit expand or collapse is persisted per browser.
 
 Active state follows the IA: the sidebar matches the current URL to a route, then walks up `parentRoute` links to the nearest listed ancestor. A health-check edit page (`parentRoute: "healthcheck.config"`) keeps **Health checks** highlighted, whatever its URL looks like.
 

@@ -62,6 +62,7 @@ export { healthcheckRoutes } from "./routes";
 // =============================================================================
 
 import { createSignal } from "@checkstack/signal-common";
+import { healthCheckAccess } from "./access";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -71,6 +72,8 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: healthCheckAccess.status,
   event: "run.completed",
   payloadSchema: z.object({
     systemId: z.string(),
@@ -97,6 +100,8 @@ export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
  */
 export const SYSTEM_STATUS_CHANGED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: healthCheckAccess.status,
   event: "system.status_changed",
   payloadSchema: z.object({
     systemId: z.string(),

@@ -47,6 +47,25 @@ The id is always `${pluginId}.${event}`, enforced by the factory. Use lower-snak
 
 > **Don't hand-roll signal ids.** Always use `createSignal({...})`. The id and `pluginId` field are what the auto-invalidator routes on; off-convention ids would break invalidation silently.
 
+### Signals and anonymous visitors
+
+A broadcast reaches **anonymous** sockets only when the signal declares the rule a reader needs (`accessRule`) and the Anonymous role holds it (or the matching manage rule). A signal without `accessRule` never reaches anonymous visitors, whatever its payload. Signed-in sockets receive every broadcast. Declare the read rule of the data the payload describes:
+
+```typescript
+import { createSignal } from "@checkstack/signal-common";
+import { healthCheckAccess } from "./access";
+
+export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
+  pluginMetadata,
+  event: "run.completed",
+  // Guests get live runs only after an admin grants this rule to the Anonymous role.
+  accessRule: healthCheckAccess.status,
+  payloadSchema: z.object({ systemId: z.string(), status: z.string() }),
+});
+```
+
+Each pod decides for its own anonymous sockets (anonymous sockets join `signals:broadcast:anonymous`, signed-in ones `signals:broadcast`), reading the Anonymous role's rules from the shared platform cache only while an anonymous socket is open. If the rules cannot be read, the signal is not sent to anonymous sockets (fail closed).
+
 ### Framework-Level Signals
 
 `@checkstack/signal-common` itself defines `PLUGIN_INSTALLED` and `PLUGIN_DEREGISTERED` under the synthetic pluginId `"core"`. No plugin may register itself with the `core` pluginId.
@@ -284,8 +303,8 @@ ws://{backend-url}/api/signals/ws
 
 ### Authentication
 
-- **Anonymous connections allowed** - receive broadcast signals
-- **Authenticated connections** - receive broadcasts + private user channel
+- **Anonymous connections allowed** - receive only the broadcasts whose signal declares an `accessRule` the Anonymous role holds (see below). A signal without one never reaches them.
+- **Authenticated connections** - receive every broadcast + private user channel
 - Authentication uses the session cookie (same as HTTP requests)
 
 ### Message Types

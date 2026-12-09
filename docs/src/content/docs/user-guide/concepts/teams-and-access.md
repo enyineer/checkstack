@@ -28,7 +28,9 @@ Checkstack ships with these built-in roles:
 |------|----------------|
 | `admin` | Everything. Holds the wildcard `*` rule. Cannot be deleted. |
 | `users` | The default authenticated user. Holds read-level access rules. |
-| `anonymous` | Logged-out users. Used for public default access rules. |
+| `anonymous` | Logged-out users. Holds nothing by default except opening published status pages, public dashboards and wall links. |
+
+Guest access is opt-in. A visitor who is not signed in sees no systems, health, incidents, maintenances, SLOs or anomalies until an admin adds those read rules to the `anonymous` role. The sidebar hides every page the visitor's role cannot open, and live updates reach a guest only for data the `anonymous` role may read.
 
 You can create additional roles under **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`). Roles you create are deletable and assignable. The built-in `anonymous` role is filtered out of the role-assignment UI so admins do not accidentally hand it to a person.
 

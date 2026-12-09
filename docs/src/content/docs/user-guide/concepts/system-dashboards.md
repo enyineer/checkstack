@@ -111,7 +111,7 @@ Open **Settings** while editing to choose who can view it. The teams with access
 Add teams under **Team access** in the same section. Admins can switch off public dashboards for the whole platform by removing **View public dashboards without signing in** from the anonymous role.
 
 > [!IMPORTANT]
-> Panels always load with the viewer's own permissions. On a public dashboard, visitors only see the panel data the anonymous role may read, so check a public dashboard while signed out before you share it.
+> Panels always load with the viewer's own permissions. On a public dashboard, visitors only see the panel data the anonymous role may read. The anonymous role holds no data rules by default, so add the ones the panels need (for example health check status) under **Settings > Organization > Teams and access > Roles**, then check the dashboard while signed out before you share it.
 
 ## Access
 

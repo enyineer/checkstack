@@ -462,3 +462,35 @@ export function resolveSignalsTab<T extends { kind: string; order: number }>({
   }
   return sorted[0];
 }
+
+/**
+ * Access resource every stream plugin (logs, metrics, traces) names its rules
+ * after: `accessPair("stream", ...)`, so its rules are `<pluginId>.stream.read`
+ * and `<pluginId>.stream.manage`. The Signals explorer relies on it to know,
+ * without importing any stream plugin, whether a visitor may read a tab.
+ */
+export const STREAM_ACCESS_RESOURCE = "stream";
+
+const STREAM_RULE_PATTERN = new RegExp(
+  String.raw`^[a-z0-9-]+\.${STREAM_ACCESS_RESOURCE}\.(read|manage)$`,
+);
+
+/**
+ * Whether the Explore > Signals nav entry is shown. Each tab gates itself on
+ * its stream type (the global rule OR a team grant), so the entry shows when
+ * the visitor holds any stream plugin's rule, holds every rule (`*`), or is in
+ * a team (whose grants the page resolves per tab). An anonymous visitor whose
+ * role holds no stream rule never sees it.
+ */
+export function canSeeSignalsExplorer({
+  accessRules,
+  isInAnyTeam,
+}: {
+  accessRules: readonly string[];
+  isInAnyTeam: boolean;
+}): boolean {
+  if (isInAnyTeam) return true;
+  return accessRules.some(
+    (rule) => rule === "*" || STREAM_RULE_PATTERN.test(rule),
+  );
+}

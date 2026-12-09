@@ -9,7 +9,6 @@ export const anomalyAccess = {
       read: {
         description: "View anomaly feed and status badges",
         isDefault: true,
-        isPublic: true,
       },
       manage: {
         description: "Manage anomaly configuration and noise floors",

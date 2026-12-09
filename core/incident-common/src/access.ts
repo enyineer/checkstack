@@ -28,7 +28,6 @@ export const incidentAccess = {
       read: {
         description: "View incidents",
         isDefault: true,
-        isPublic: true,
       },
       manage: {
         description: "Manage incidents - create, edit, resolve, and delete",

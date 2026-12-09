@@ -30,7 +30,8 @@ export const healthCheckResourceTypes = {
 export const healthCheckAccess = {
   /**
    * Status-only access for viewing health check status.
-   * Enabled by default for anonymous and authenticated users.
+   * Enabled by default for authenticated users. Anonymous visitors get it only
+   * when an admin adds it to the Anonymous role.
    * Uses system-level instance access for team-based filtering.
    *
    * Bulk endpoints should use the same access rule with instanceAccess
@@ -38,7 +39,6 @@ export const healthCheckAccess = {
    */
   status: access("healthcheck.status", "read", "View Health Check Status", {
     isDefault: true,
-    isPublic: true,
     pluginId: pluginMetadata.pluginId,
   }),
 

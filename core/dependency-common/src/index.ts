@@ -38,6 +38,7 @@ export {
 // =============================================================================
 
 import { createSignal } from "@checkstack/signal-common";
+import { dependencyAccess as dependencySignalAccess } from "./access";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -47,6 +48,8 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const DEPENDENCY_CHANGED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: dependencySignalAccess.dependency.read,
   event: "changed",
   payloadSchema: z.object({
     dependencyId: z.string(),
@@ -62,6 +65,8 @@ export const DEPENDENCY_CHANGED = createSignal({
  */
 export const DEPENDENCY_WARNINGS_CHANGED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: dependencySignalAccess.dependency.read,
   event: "warnings.changed",
   payloadSchema: z.object({
     affectedSystemIds: z.array(z.string()),

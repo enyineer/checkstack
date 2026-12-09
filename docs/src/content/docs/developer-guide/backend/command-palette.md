@@ -48,7 +48,7 @@ registerSearchProvider({
       subtitle: "View and manage all items",
       iconName: "List",
       route: resolveRoute(myRoutes.routes.config),
-      // No requiredAccessRules = visible to all users
+      // No requiredAccessRules = visible to every signed-in user, never to guests
     },
   ],
 });
@@ -65,6 +65,8 @@ registerSearchProvider({
 | `shortcuts` | `string[]` | ❌ | Keyboard shortcuts (e.g., `["meta+shift+i", "ctrl+shift+i"]`) |
 | `route` | `string` | ✅ | Navigation route when command is executed |
 | `requiredAccessRules` | `AccessRule[]` | ❌ | AccessRule objects (auto-qualified) |
+
+Declare the read rule of the page a command opens, so the palette only offers it to people who can open that page. Visitors who are not signed in only get commands that declare `requiredAccessRules` the Anonymous role holds; a command without rules is hidden from them (default deny), and so is every command while the Anonymous role holds no rules.
 
 ### Keyboard Shortcuts
 

@@ -3,8 +3,13 @@ import {
   IA_SETTINGS,
   IA_SETTINGS_SECTIONS,
   IaNodes,
+  buildSettingsRegistry,
+  filterVisibleSettings,
   type AccessRule,
+  type ContributedSettingsSection,
   type IaNodeId,
+  type SettingsPageDescriptor,
+  type SettingsPrincipal,
 } from "@checkstack/common";
 import {
   iaRootOf,
@@ -319,4 +324,27 @@ export function defaultSidebarMode({
   viewportWidth: number | undefined;
 }): SidebarMode {
   return viewportWidth !== undefined && viewportWidth < 1280 ? "rail" : "docked";
+}
+
+/**
+ * Whether the Settings entry belongs in the sidebar: the caller can open at
+ * least one settings page (same registry and gates as the settings area).
+ * While access is still loading it stays, so signed-in users see no flicker.
+ * A guest typically has none (every personal page needs an account), so the
+ * entry would only lead to "no settings for you here". Pure.
+ */
+export function showSettingsEntry({
+  pages,
+  sections,
+  principal,
+  loading,
+}: {
+  pages: readonly SettingsPageDescriptor[];
+  sections: readonly ContributedSettingsSection[];
+  principal: SettingsPrincipal;
+  loading: boolean;
+}): boolean {
+  if (loading) return true;
+  const { pages: resolved } = buildSettingsRegistry({ pages, sections });
+  return filterVisibleSettings({ pages: resolved, principal }).length > 0;
 }

@@ -392,6 +392,7 @@ export default createBackendPlugin({
               iconName: "Target",
               shortcuts: ["meta+shift+l", "ctrl+shift+l"],
               route: resolveRoute(sloRoutes.routes.overview),
+              requiredAccessRules: [sloAccess.slo.read],
             },
           ],
         });

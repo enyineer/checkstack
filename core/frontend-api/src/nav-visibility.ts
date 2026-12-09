@@ -14,6 +14,11 @@ export interface NavGate {
  *  - its `accessRule` is satisfied (or absent), OR its `manageCapability`'s
  *    `objectType` / `parentType` is in `manageableTypes` (a team grant); AND
  *  - its `isVisible` predicate (if any) returns true.
+ *
+ * Guests (not signed in) are default deny: an entry with neither an
+ * `accessRule` nor an `isVisible` predicate needs an account (profile,
+ * appearance, personal settings) and is hidden from them. A guest sees an entry
+ * only when the Anonymous role holds its rule, or its predicate allows guests.
  */
 export function isNavEntryVisible({
   nav,
@@ -29,6 +34,13 @@ export function isNavEntryVisible({
   /** Resource types the user can create/manage via a team grant. */
   manageableTypes?: ReadonlySet<string>;
 }): boolean {
+  if (
+    !isAuthenticated &&
+    nav.accessRule === undefined &&
+    nav.isVisible === undefined
+  ) {
+    return false;
+  }
   const globalOk =
     nav.accessRule === undefined ||
     isAccessRuleSatisfied(accessRules, nav.accessRule);

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createSignal } from "@checkstack/signal-common";
+import { catalogAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -19,6 +20,8 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const CATALOG_CHANGED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: catalogAccess.system.read,
   event: "changed",
   payloadSchema: z.object({
     /** Which kind of catalog entity changed. */
@@ -42,6 +45,8 @@ export const CATALOG_CHANGED = createSignal({
  */
 export const SYSTEM_SITUATION_CHANGED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: catalogAccess.system.read,
   event: "system.situation_changed",
   payloadSchema: z.object({
     systemId: z.string(),

@@ -1,9 +1,11 @@
 import { useMemo } from "react";
 import {
+  accessApiRef,
+  useApi,
   usePluginClient,
   useReportDefaultEnvironment,
 } from "@checkstack/frontend-api";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, catalogAccess } from "@checkstack/catalog-common";
 import { organizationDefaultEnvironmentId } from "./environment-scope.logic";
 
 /**
@@ -16,7 +18,14 @@ import { organizationDefaultEnvironmentId } from "./environment-scope.logic";
  */
 export function OrganizationDefaultEnvironmentReporter() {
   const catalogClient = usePluginClient(CatalogApi);
-  const { data } = catalogClient.listEnvironments.useQuery({});
+  // Guests hold no environment read rule by default: skip the call (it would
+  // only 403) and report no default.
+  const accessApi = useApi(accessApiRef);
+  const { allowed } = accessApi.useAccess(catalogAccess.environment.read);
+  const { data } = catalogClient.listEnvironments.useQuery(
+    {},
+    { enabled: allowed },
+  );
   const environmentId = useMemo(
     () => organizationDefaultEnvironmentId({ environments: data ?? [] }),
     [data],

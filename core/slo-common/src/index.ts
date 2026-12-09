@@ -47,6 +47,7 @@ export {
 // =============================================================================
 
 import { createSignal } from "@checkstack/signal-common";
+import { sloAccess as sloSignalAccess } from "./access";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -56,6 +57,8 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const SLO_STATUS_CHANGED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: sloSignalAccess.slo.read,
   event: "status.changed",
   payloadSchema: z.object({
     systemId: z.string(),

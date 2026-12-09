@@ -11,6 +11,7 @@ export * from "./plugin-metadata";
 export * from "./notifications";
 
 import { createSignal } from "@checkstack/signal-common";
+import { anomalyAccess as anomalySignalAccess } from "./access";
 import { z } from "zod";
 import { AnomalyStateSchema } from "./schema";
 import { pluginMetadata } from "./plugin-metadata";
@@ -34,6 +35,8 @@ export type AnomalyStateChange = z.infer<typeof AnomalyStateChangeSchema>;
 
 export const ANOMALY_STATE_CHANGED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: anomalySignalAccess.feed.read,
   event: "state_changed",
   payloadSchema: z.object({
     systemId: z.string(),
@@ -44,6 +47,8 @@ export const ANOMALY_STATE_CHANGED = createSignal({
 
 export const ANOMALY_BASELINE_UPDATED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: anomalySignalAccess.feed.read,
   event: "baseline_updated",
   payloadSchema: z.object({
     systemId: z.string(),
@@ -64,6 +69,8 @@ export const ANOMALY_BASELINE_UPDATED = createSignal({
 
 export const ANOMALY_TREND_DETECTED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: anomalySignalAccess.feed.read,
   event: "trend_detected",
   payloadSchema: z.object({
     systemId: z.string(),

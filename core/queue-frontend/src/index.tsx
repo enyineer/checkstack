@@ -1,5 +1,8 @@
 import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { isAccessRuleSatisfied } from "@checkstack/common";
+import { cacheAccess } from "@checkstack/cache-common";
 import {
+  queueAccess,
   pluginMetadata,
   queueAndCacheSettingsPage,
   queueLegacyRedirects,
@@ -21,7 +24,14 @@ export const queuePlugin = createFrontendPlugin({
       // the page with just the contributed Cache section).
       route: queueRoutes.routes.settings,
       load: loadPage,
-      nav: { icon: Server },
+      // Listed only for visitors who can read one of its sections (queue or
+      // cache), never for everyone.
+      nav: {
+        icon: Server,
+        isVisible: ({ accessRules }) =>
+          isAccessRuleSatisfied(accessRules, queueAccess.settings.read) ||
+          isAccessRuleSatisfied(accessRules, cacheAccess.settings.read),
+      },
     },
     { route: queueRoutes.routes.settingsSection, load: loadPage },
   ],

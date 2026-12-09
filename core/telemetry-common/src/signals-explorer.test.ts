@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  canSeeSignalsExplorer,
   buildSignalsStreamScope,
   tabsToCount,
   toSignalsTabCount,
@@ -269,5 +270,33 @@ describe("tabsToCount", () => {
         isLowPower: true,
       }).size,
     ).toBe(0);
+  });
+});
+
+describe("canSeeSignalsExplorer", () => {
+  it("hides the entry from a visitor without any stream rule (an anonymous default)", () => {
+    expect(canSeeSignalsExplorer({ accessRules: [], isInAnyTeam: false })).toBe(false);
+    expect(
+      canSeeSignalsExplorer({
+        accessRules: ["catalog.system.read", "telemetry.source.read"],
+        isInAnyTeam: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("shows it for any stream plugin's read or manage rule, or every rule", () => {
+    for (const rule of ["logstream.stream.read", "tracestream.stream.manage", "*"]) {
+      expect(canSeeSignalsExplorer({ accessRules: [rule], isInAnyTeam: false })).toBe(true);
+    }
+  });
+
+  it("shows it to team members, whose per-tab grants the page resolves", () => {
+    expect(canSeeSignalsExplorer({ accessRules: [], isInAnyTeam: true })).toBe(true);
+  });
+
+  it("does not match a look-alike rule", () => {
+    expect(
+      canSeeSignalsExplorer({ accessRules: ["logstream.streams.read"], isInAnyTeam: false }),
+    ).toBe(false);
   });
 });

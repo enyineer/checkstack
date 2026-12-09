@@ -25,7 +25,6 @@ export const sloAccess = {
       read: {
         description: "View SLOs and error budgets",
         isDefault: true,
-        isPublic: true,
       },
       manage: {
         description: "Create, edit, and delete SLOs",

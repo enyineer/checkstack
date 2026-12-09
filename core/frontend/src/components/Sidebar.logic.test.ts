@@ -4,6 +4,7 @@ import {
   resourceType,
   type AccessRule,
   type IaPlacement,
+  type SettingsPageDescriptor,
 } from "@checkstack/common";
 import { buildIaTree } from "@checkstack/frontend-api";
 import {
@@ -16,6 +17,7 @@ import {
   selectActiveRoot,
   parseSidebarMode,
   defaultSidebarMode,
+  showSettingsEntry,
   type NavLike,
 } from "./Sidebar.logic";
 
@@ -498,5 +500,46 @@ describe("sidebar mode", () => {
     expect(defaultSidebarMode({ viewportWidth: 1024 })).toBe("rail");
     expect(defaultSidebarMode({ viewportWidth: 1440 })).toBe("docked");
     expect(defaultSidebarMode({ viewportWidth: undefined })).toBe("docked");
+  });
+});
+
+describe("showSettingsEntry", () => {
+  const appearance: SettingsPageDescriptor = {
+    pluginId: "theme",
+    id: "appearance",
+    group: "personal",
+    label: "Appearance",
+    description: "Theme and motion",
+    iconName: "Palette",
+    sections: [{ id: "theme", label: "Theme", gate: { requiresAuth: true } }],
+  };
+  const guest = {
+    accessRules: [],
+    isAuthenticated: false,
+    isInAnyTeam: false,
+    manageableTypes: new Set<string>(),
+  };
+
+  test("hides Settings for a guest who can open no settings page", () => {
+    expect(
+      showSettingsEntry({ pages: [appearance], sections: [], principal: guest, loading: false }),
+    ).toBe(false);
+  });
+
+  test("shows Settings for a signed-in user with a personal page", () => {
+    expect(
+      showSettingsEntry({
+        pages: [appearance],
+        sections: [],
+        principal: { ...guest, isAuthenticated: true },
+        loading: false,
+      }),
+    ).toBe(true);
+  });
+
+  test("keeps Settings while access is still loading", () => {
+    expect(
+      showSettingsEntry({ pages: [appearance], sections: [], principal: guest, loading: true }),
+    ).toBe(true);
   });
 });

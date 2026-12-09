@@ -6,6 +6,7 @@ import {
   IaBadgeSlot,
   SidebarTopBandSlot,
   pluginRegistry,
+  useRegisteredSettings,
   useSlotExtensions,
   type AppRoute,
 } from "@checkstack/frontend-api";
@@ -20,6 +21,7 @@ import {
   selectActiveRoot,
   selectNavGroups,
   selectSidebarRoots,
+  showSettingsEntry,
   type GroupCollapseOverrides,
   type NavLike,
   type SidebarMode,
@@ -290,17 +292,44 @@ function DockedNavList({ onNavigate, mobile = false }: NavListProps): React.Reac
   );
 }
 
+/** Whether the caller can open any settings page (see `showSettingsEntry`). */
+function useShowSettingsEntry(): boolean {
+  const settings = useRegisteredSettings();
+  const { accessRules, isAuthenticated, isInAnyTeam, loading } =
+    useAccessRules();
+  const { types, loading: typesLoading } = useManageableTypes();
+  return useMemo(
+    () =>
+      showSettingsEntry({
+        pages: settings.pages.map((registration) => registration.descriptor),
+        sections: settings.sections.map(
+          (registration) => registration.contribution,
+        ),
+        principal: {
+          accessRules,
+          isAuthenticated,
+          isInAnyTeam,
+          manageableTypes: new Set(types),
+        },
+        loading: loading || (isAuthenticated && typesLoading),
+      }),
+    [settings, accessRules, isAuthenticated, isInAnyTeam, types, loading, typesLoading],
+  );
+}
+
 function SettingsEntry({
   compact,
   onNavigate,
 }: {
   compact: boolean;
   onNavigate?: () => void;
-}): React.ReactElement {
+}): React.ReactElement | null {
+  const visible = useShowSettingsEntry();
   const { pathname } = useLocation();
   const active =
     pathname === IA_SETTINGS.landing ||
     pathname.startsWith(`${IA_SETTINGS.landing}/`);
+  if (!visible) return null;
   return (
     <NavLink
       to={IA_SETTINGS.landing}

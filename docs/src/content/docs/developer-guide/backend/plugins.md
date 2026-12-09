@@ -721,7 +721,9 @@ export const incidentAccess = {
       read: {
         description: "View incidents",
         isDefault: true,
-        isPublic: true,
+        // No `isPublic`: guests get it only when an admin adds it to the
+        // Anonymous role. `isPublic` is reserved for published or
+        // link-shared surfaces (see scripts/anonymous-defaults.test.ts).
       },
       manage: {
         description: "Manage incidents",

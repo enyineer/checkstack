@@ -1,0 +1,41 @@
+import { describe, expect, it } from "bun:test";
+import { access } from "@checkstack/common";
+import { shouldRelayToAnonymous } from "./anonymous-relay";
+
+const statusRule = access("healthcheck.status", "read", "View health check status", {
+  pluginId: "healthcheck",
+});
+
+describe("shouldRelayToAnonymous", () => {
+  it("never relays a signal that declares no rule", () => {
+    expect(shouldRelayToAnonymous({ accessRule: undefined, anonymousRules: ["*"] })).toBe(false);
+  });
+
+  it("does not relay when the Anonymous role lacks the rule (the 1.0 default)", () => {
+    expect(shouldRelayToAnonymous({ accessRule: statusRule, anonymousRules: [] })).toBe(false);
+    expect(
+      shouldRelayToAnonymous({
+        accessRule: statusRule,
+        anonymousRules: ["statuspage.published.read", "triage.wall.read"],
+      }),
+    ).toBe(false);
+  });
+
+  it("relays once an admin grants the rule to the Anonymous role", () => {
+    expect(
+      shouldRelayToAnonymous({
+        accessRule: statusRule,
+        anonymousRules: ["healthcheck.healthcheck.status.read"],
+      }),
+    ).toBe(true);
+  });
+
+  it("does not accept another plugin's identically named rule", () => {
+    expect(
+      shouldRelayToAnonymous({
+        accessRule: statusRule,
+        anonymousRules: ["other.healthcheck.status.read"],
+      }),
+    ).toBe(false);
+  });
+});

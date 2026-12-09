@@ -28,7 +28,6 @@ export const maintenanceAccess = {
       read: {
         description: "View planned maintenances",
         isDefault: true,
-        isPublic: true,
       },
       manage: {
         description:

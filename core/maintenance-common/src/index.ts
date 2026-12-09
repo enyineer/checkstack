@@ -66,6 +66,7 @@ export { MAINTENANCE_MENTION_TYPE } from "./mentions";
 // =============================================================================
 
 import { createSignal } from "@checkstack/signal-common";
+import { maintenanceAccess as maintenanceSignalAccess } from "./access";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -75,6 +76,8 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const MAINTENANCE_UPDATED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: maintenanceSignalAccess.maintenance.read,
   event: "updated",
   payloadSchema: z.object({
     maintenanceId: z.string(),

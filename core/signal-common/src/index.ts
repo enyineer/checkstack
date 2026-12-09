@@ -10,10 +10,27 @@ import type { AccessRule, PluginMetadata } from "@checkstack/common";
  * The `pluginId` field lets the realtime layer auto-invalidate
  * react-query caches keyed `[[pluginId]]` without per-consumer wiring.
  */
+/**
+ * The parts of an {@link AccessRule} a signal carries: enough to check it
+ * against a principal's granted rule ids, and serializable over the event bus.
+ */
+export type SignalAccessRule = Pick<
+  AccessRule,
+  "id" | "resource" | "level" | "pluginId"
+>;
+
 export interface Signal<T = unknown> {
   id: string;
   pluginId: string;
   payloadSchema: z.ZodType<T>;
+  /**
+   * The rule a reader needs to receive this signal on an ANONYMOUS socket.
+   * Anonymous sockets get a broadcast only when the signal declares a rule and
+   * the Anonymous role holds it; a signal without one never reaches them.
+   * Declare the read rule of the data the payload describes (e.g. health
+   * check status for a run result). Signed-in sockets are not filtered.
+   */
+  accessRule?: SignalAccessRule;
   /**
    * Optional per-resource scoping for cache invalidation. When present and it
    * yields an id from the signal's payload, the frontend auto-invalidator
@@ -82,12 +99,25 @@ export function createSignal<T>(props: {
   payloadSchema: z.ZodType<T>;
   /** See {@link Signal.resourceKey}. Omit for the default blanket invalidation. */
   resourceKey?: (payload: T) => string | undefined;
+  /** See {@link Signal.accessRule}. Omit to keep the signal off anonymous sockets. */
+  accessRule?: SignalAccessRule;
 }): Signal<T> {
-  const { pluginMetadata, event, payloadSchema, resourceKey } = props;
+  const { pluginMetadata, event, payloadSchema, resourceKey, accessRule } =
+    props;
   return {
     id: `${pluginMetadata.pluginId}.${event}`,
     pluginId: pluginMetadata.pluginId,
     payloadSchema,
+    ...(accessRule
+      ? {
+          accessRule: {
+            id: accessRule.id,
+            resource: accessRule.resource,
+            level: accessRule.level,
+            pluginId: accessRule.pluginId,
+          },
+        }
+      : {}),
     // Bridge the author's T-typed extractor to the stored `unknown`-typed one
     // by parsing the wire payload back to T through the payload schema - no
     // cast, and a malformed payload throws (the caller degrades to blanket).
@@ -115,6 +145,12 @@ export interface SignalMessage<T = unknown> {
   pluginId: string;
   payload: T;
   timestamp: string;
+  /**
+   * The signal's {@link Signal.accessRule}, carried on the internal event bus
+   * so every pod can decide whether its anonymous sockets may receive it.
+   * Never sent to clients.
+   */
+  accessRule?: SignalAccessRule;
 }
 
 // =============================================================================

@@ -45,7 +45,7 @@ Visibility is decided by one pure function, `canViewDashboard`, pinned by `read-
 | `team` | Nobody else |
 | `authenticated` | Signed-in users with `dashboards.dashboard.read` |
 | `roles` | Signed-in users with the read rule and one of `visibleRoleIds` |
-| `public` | Everyone above, plus visitors who are not signed in (needs `dashboards.published.read` on the anonymous role, granted by default) |
+| `public` | Everyone above, plus visitors who are not signed in (needs `dashboards.published.read` on the anonymous role, granted by default; panel data needs the anonymous role to hold each panel's read rule, which it does not by default) |
 
 `filterDashboardsForCaller` applies it to every read (`listDashboards`, `listDashboardsForSystem`, `getDashboard`, `getHomeDashboard`) and additionally requires read access to the dashboard's system, if it has one. Public dashboards are served to anonymous visitors by `getPublishedDashboard` at `/dashboards/public/<id>`, without the app chrome. Panels still load with the viewer's own permissions, so an anonymous visitor only sees panel data the anonymous role may read.
 

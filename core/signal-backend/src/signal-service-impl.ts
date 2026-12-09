@@ -71,6 +71,8 @@ export class SignalServiceImpl implements SignalService {
       pluginId: signal.pluginId,
       payload,
       timestamp: new Date().toISOString(),
+      // Lets each pod decide whether its anonymous sockets may receive it.
+      ...(signal.accessRule ? { accessRule: signal.accessRule } : {}),
     };
 
     this.logger.debug(`Broadcasting signal: ${signal.id}`);

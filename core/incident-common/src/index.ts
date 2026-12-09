@@ -85,6 +85,7 @@ export { INCIDENT_MENTION_TYPE } from "./mentions";
 // =============================================================================
 
 import { createSignal } from "@checkstack/signal-common";
+import { incidentAccess as incidentSignalAccess } from "./access";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -94,6 +95,8 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const INCIDENT_UPDATED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: incidentSignalAccess.incident.read,
   event: "updated",
   payloadSchema: z.object({
     incidentId: z.string(),

@@ -823,6 +823,7 @@
       "name": "@checkstack/dashboard-frontend",
       "version": "0.13.1",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/catalog-frontend": "workspace:*",
@@ -2016,6 +2017,7 @@
       "name": "@checkstack/queue-frontend",
       "version": "0.8.7",
       "dependencies": {
+        "@checkstack/cache-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/queue-common": "workspace:*",

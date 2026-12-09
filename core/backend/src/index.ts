@@ -1212,6 +1212,12 @@ const init = async () => {
   wsHandler = createWebSocketHandler({
     eventBus,
     logger: rootLogger.child({ service: "WebSocket" }),
+    // Anonymous sockets only get broadcasts whose declared rule the Anonymous
+    // role holds (served from the shared platform cache, 60s TTL).
+    getAnonymousAccessRules: async () => {
+      const authService = await pluginManager.getService(coreServices.auth);
+      return authService ? authService.getAnonymousAccessRules() : [];
+    },
   });
 
   // Register the core "init" readiness probe. Plugin-contributed probes are

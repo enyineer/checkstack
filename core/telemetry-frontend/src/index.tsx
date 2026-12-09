@@ -13,6 +13,7 @@ import {
   LOG_TO_METRIC_SOURCE_TYPE_ID,
   LOG_TO_TRACE_SOURCE_TYPE_ID,
   TELEMETRY_SOURCE_CHANGED,
+  canSeeSignalsExplorer,
 } from "@checkstack/telemetry-common";
 
 /**
@@ -65,12 +66,13 @@ export default createFrontendPlugin({
     },
     // Explore > Signals. No route-level rule: each tab gates itself on its
     // stream type (global rule OR any team grant), and the page shows an empty
-    // state when no tab is readable.
+    // state when no tab is readable. The nav entry only shows to visitors who
+    // could read at least one tab (`canSeeSignalsExplorer`).
     {
       route: telemetryRoutes.routes.signals,
       load: loadSignalsPage,
       scope: { environment: true, time: true },
-      nav: { icon: Radio },
+      nav: { icon: Radio, isVisible: canSeeSignalsExplorer },
     },
     {
       route: telemetryRoutes.routes.signalsKind,
