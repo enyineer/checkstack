@@ -42,10 +42,15 @@ Expired snoozes and acknowledgements are cleaned up in the background every 15 m
 
 Above the cards, Home shows a strip of things waiting for you, in the same scope as the list below (Starred, My teams or All):
 
-- **Your follow-up**: a system you acknowledged, or one you snoozed that has not come back yet. It links to the system. It goes away when the system recovers, you remove the acknowledgement or the snooze ends.
-- **Maintenance in 2 h**: a maintenance on your systems that starts within a day, soonest first. You see it when you can manage the maintenance.
-- **Your on-call**: a system where you are a contact labelled "On-Call" (add contacts on a system's page). Home shows one entry per system, so label a contact "On-Call" to see it here.
+- **Your follow-up**: a system you acknowledged, or one you snoozed that has not come back yet. It links to the system. It goes away as soon as the system recovers, you remove the acknowledgement or the snooze ends (a background sweep every 15 minutes is the backstop).
+- **Maintenance in 2 h**: a maintenance you can manage that starts within a day, soonest first. This is the "needs action" entry.
+- **Upcoming maintenance** ("Maintenance in 3 d"): the next windows within 7 days (at most 3) on systems you can see. Anyone who can read a system sees them, not only the people who manage the maintenance. A window already shown as "needs action" is not repeated.
+- **Your on-call**: a system where you are a contact labelled "On-Call" (add contacts on a system's page). Home shows one entry per system. Checkstack stores no on-call schedule, so the entry says you are the on-call contact, not when your shift starts.
 - Also an open incident nobody has updated for an hour, and an automation run that failed.
+
+The strip follows the Home scope and the top bar's **Environment**: with an environment selected, it only lists systems that exist in that environment (a system assigned to no environment counts everywhere). A maintenance window has no environment of its own, so it shows when one of its systems is in scope.
+
+Checkstack has no "assigned to you" concept. Triage does not assign problems to people, so the strip has no assigned items; use **Acknowledge** to say you are on something and the follow-up entry keeps it in front of you.
 
 The strip is hidden when there is nothing to do. Each system card also names its owning team in the header ("Down for 34 min · Payments"), taken from the team that owns the system.
 

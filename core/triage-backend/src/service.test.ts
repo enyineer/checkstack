@@ -632,3 +632,76 @@ describe("TriageService wall-link picker and narrowed wall", () => {
     expect(wall.tiles.map((t) => t.name)).toEqual(["name-s2"]);
   });
 });
+
+describe("getMyTasks environment and recovery", () => {
+  it("narrows the sources' systems to those in the selected environment", async () => {
+    const seen: Array<string[] | null> = [];
+    const { service, registry } = setup({
+      directoryExtras: {
+        listSystemIdsInEnvironment: async () => ["s1", "s3"],
+      },
+    });
+    registry.addScope(
+      { scope: "starred", resolveSystemIds: async () => ["s1", "s2"] },
+      meta,
+    );
+    registry.addTaskSource(
+      {
+        sourceId: "probe",
+        readForPrincipal: async ({ systemIds, environmentId }) => {
+          seen.push(systemIds);
+          expect(environmentId).toBe("prod");
+          return { accessible: true, tasks: [] };
+        },
+      },
+      meta,
+    );
+    await service.getMyTasks({ principal: admin, scope: "starred", environmentId: "prod" });
+    await service.getMyTasks({ principal: admin, scope: "all", environmentId: "prod" });
+    expect(seen[0]).toEqual(["s1"]);
+    expect(seen[1]?.toSorted()).toEqual(["s1", "s3"]);
+  });
+
+  it("clears an acknowledgement as soon as its source reports the recovery", async () => {
+    const drafts: TriageIssueDraft[] = [
+      { systemId: "s1", dedupeKey: "c1", severity: "error", title: "down" },
+    ];
+    const { service, store, emitted } = setup({ hcDrafts: drafts });
+    await service.acknowledge({
+      userId: "admin",
+      userName: "Admin",
+      systemId: "s1",
+      note: null,
+    });
+    expect(store.acks.has("s1")).toBe(true);
+    // Still failing: a change signal keeps the acknowledgement.
+    await service.notifyChanged({ sourceId: "healthcheck", systemIds: ["s1"] });
+    expect(store.acks.has("s1")).toBe(true);
+    // Recovered: the next change signal clears it without waiting for the sweep.
+    drafts.splice(0);
+    emitted.length = 0;
+    await service.notifyChanged({ sourceId: "healthcheck", systemIds: ["s1"] });
+    expect(store.acks.has("s1")).toBe(false);
+    const tasks = await service.getMyTasks({ principal: admin });
+    expect(tasks.tasks.filter((t) => t.kind === "follow_up")).toEqual([]);
+  });
+
+  it("keeps acknowledgements when a source could not be read", async () => {
+    const { service, store } = setup({
+      hcDrafts: [],
+      incidentRead: async () => {
+        throw new Error("down");
+      },
+    });
+    await store.upsertAck({
+      systemId: "s1",
+      userId: "admin",
+      userName: "Admin",
+      fingerprint: "x",
+      note: null,
+      at: NOW,
+    });
+    await service.notifyChanged({ sourceId: "healthcheck", systemIds: ["s1"] });
+    expect(store.acks.has("s1")).toBe(true);
+  });
+});

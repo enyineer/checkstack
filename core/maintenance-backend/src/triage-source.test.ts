@@ -5,6 +5,7 @@ import {
   createMaintenanceTaskSource,
   createMaintenanceTriageSource,
   deriveMaintenanceSoonTasks,
+  deriveUpcomingMaintenanceTasks,
   deriveMaintenanceTriageDrafts,
 } from "./triage-source";
 
@@ -161,5 +162,97 @@ describe("createMaintenanceTaskSource (handler-enforced authz)", () => {
       systemIds: null,
     });
     expect(result).toEqual({ accessible: false, tasks: [] });
+  });
+});
+
+describe("upcoming maintenance for readers", () => {
+  const windows = [
+    maintenance({
+      id: "w-1",
+      title: "Soon",
+      status: "scheduled",
+      startAt: new Date("2026-06-01T13:00:00.000Z"),
+      systemIds: ["sys-1"],
+    }),
+    maintenance({
+      id: "w-2",
+      title: "Next week",
+      status: "scheduled",
+      startAt: new Date("2026-06-05T00:00:00.000Z"),
+      systemIds: ["sys-1", "sys-2"],
+    }),
+    maintenance({
+      id: "w-3",
+      title: "Hidden system",
+      status: "scheduled",
+      startAt: new Date("2026-06-03T00:00:00.000Z"),
+      systemIds: ["sys-9"],
+    }),
+    maintenance({
+      id: "w-4",
+      title: "Too far",
+      status: "scheduled",
+      startAt: new Date("2026-06-20T00:00:00.000Z"),
+      systemIds: ["sys-1"],
+    }),
+  ];
+
+  test("derives readable windows within 7 days, soonest first, minus excluded", () => {
+    const tasks = deriveUpcomingMaintenanceTasks({
+      maintenances: windows,
+      systemIds: null,
+      readableSystemIds: new Set(["sys-1", "sys-2"]),
+      excludeIds: new Set(["w-1"]),
+      now: NOW,
+    });
+    expect(tasks.map((t) => [t.localId, t.kind, t.detail])).toEqual([
+      ["upcoming:w-2", "maintenance_upcoming", "Affects 2 systems"],
+    ]);
+  });
+
+  test("honours the Home scope and environment (systemIds)", () => {
+    const tasks = deriveUpcomingMaintenanceTasks({
+      maintenances: windows,
+      systemIds: ["sys-2"],
+      readableSystemIds: new Set(["sys-1", "sys-2"]),
+      excludeIds: new Set(),
+      now: NOW,
+    });
+    expect(tasks.map((t) => t.localId)).toEqual(["upcoming:w-2"]);
+    expect(tasks[0].detail).toBe("Affects 1 system");
+    expect(tasks[0].systemId).toBe("sys-2");
+  });
+
+  test("the source shows readers upcoming windows and managers the soon task once", async () => {
+    const resolver: SystemAccessResolver = {
+      accessibleSystemIds: async ({ systemIds, action }) =>
+        action === "read" ? systemIds.filter((id) => id !== "sys-9") : [],
+    };
+    const source = createMaintenanceTaskSource({
+      service: { listMaintenances: async () => windows },
+      resolver,
+      now: () => NOW,
+    });
+    const reader = await source.readForPrincipal({
+      principal: { type: "user", id: "r", accessRules: [] },
+      systemIds: null,
+    });
+    expect(reader.accessible).toBe(true);
+    expect(reader.tasks.map((t) => t.localId)).toEqual([
+      "upcoming:w-1",
+      "upcoming:w-2",
+    ]);
+    const manager = await source.readForPrincipal({
+      principal: {
+        type: "user",
+        id: "m",
+        accessRules: ["maintenance.maintenance.manage"],
+      },
+      systemIds: null,
+    });
+    expect(manager.tasks.map((t) => t.localId)).toEqual([
+      "w-1",
+      "upcoming:w-2",
+    ]);
   });
 });

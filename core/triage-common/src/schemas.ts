@@ -250,7 +250,7 @@ export const TriageTaskSchema = z.object({
   /** Stable id `${sourceId}:${localId}`. */
   id: z.string(),
   sourceId: z.string(),
-  /** "follow_up" | "maintenance_soon" | "on_call" | "incident_needs_update" | "automation_failed" | a contributor's own kind. */
+  /** "follow_up" | "maintenance_soon" | "maintenance_upcoming" | "on_call" | "incident_needs_update" | "automation_failed" | a contributor's own kind. */
   kind: z.string(),
   title: z.string(),
   detail: z.string().optional(),
@@ -264,6 +264,8 @@ export const GetMyTasksInputSchema = z
   .object({
     /** Home scope to read the tasks in; default as for `getIssues`. */
     scope: TriageScopeSchema.optional(),
+    /** Only systems that exist in this environment (plus environment-less ones). */
+    environmentId: z.string().nullish(),
   })
   .optional();
 export type GetMyTasksInput = z.infer<typeof GetMyTasksInputSchema>;

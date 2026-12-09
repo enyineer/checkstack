@@ -144,6 +144,7 @@ export function createTriageRouter({
       service.getMyTasks({
         principal: principalOf(context),
         scope: input?.scope,
+        environmentId: input?.environmentId,
       }),
     ),
 

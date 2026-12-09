@@ -105,6 +105,15 @@ export interface TriageSystemDirectory {
   listReadableSystemIds?(args: {
     principal: AuthUser;
   }): Promise<string[] | null>;
+  /**
+   * Ids of the systems that exist in `environmentId`: those assigned to it plus
+   * systems assigned to no environment (they apply everywhere, like an
+   * environment-less issue). Lets the "My tasks" strip honour the top-bar
+   * environment. Leave unset when the directory has no environments.
+   */
+  listSystemIdsInEnvironment?(args: {
+    environmentId: string;
+  }): Promise<string[]>;
   /** Systems the given teams own or edit (a wall link's frozen team scope). */
   listSystemIdsForTeams?(args: { teamIds: string[] }): Promise<string[]>;
   /**
@@ -215,8 +224,13 @@ export interface TriageTaskSource {
   sourceId: string;
   readForPrincipal(args: {
     principal: AuthUser;
-    /** The principal's default-scope systems, or `null` for "all they can see". */
+    /**
+     * The principal's systems in the Home scope AND the selected environment
+     * (systems that exist in it), or `null` for "all they can see".
+     */
     systemIds: string[] | null;
+    /** The top-bar environment the strip is read in, when one is selected. */
+    environmentId?: string | null;
   }): Promise<{ accessible: boolean; tasks: TriageTaskDraft[] }>;
 }
 

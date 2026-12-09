@@ -4,6 +4,7 @@ import { seedEntities } from "./entities.ts";
 import { seedHistory } from "./history.ts";
 import { desc, eq } from "drizzle-orm";
 import { seedAiChat, AI_CHAT_TITLE } from "./ai-chat.ts";
+import { seedHomeFollowUps } from "./home-strip.ts";
 import { seedNotificationInbox } from "./notifications-inbox.ts";
 import { createSeedDb, schema } from "./db.ts";
 import type { SeedRefs } from "./types.ts";
@@ -68,6 +69,16 @@ export async function seed({
     if (!latestRun) {
       throw new Error("Seed invariant broken: no runs for the flagship check");
     }
+    // Home's follow-ups (an acknowledged and a snoozed system), after the
+    // history so their fingerprints match the final seeded problems.
+    const paymentsId = result.notificationSystems.find(
+      (s) => s.name === "payments-service",
+    )?.id;
+    await seedHomeFollowUps({
+      cookie,
+      acknowledgedSystemId: result.refs.systemId,
+      snoozedSystemId: paymentsId ?? result.refs.systemId,
+    });
     return { ...result.refs, ...wall, historyRunId: latestRun.id };
   } finally {
     await close();

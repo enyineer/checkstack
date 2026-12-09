@@ -117,6 +117,14 @@ export function buildShots(refs: SeedRefs): Shot[] {
   return [
     // ── Overview ──────────────────────────────────────────────────────────
     { name: "dashboard", route: "/", preActions: dismissTips },
+    // Home's triage view with the task strip filled (follow-ups, maintenance,
+    // on-call). `scope=all` so every seeded system shows.
+    {
+      name: "home-triage",
+      route: "/?view=triage&scope=all",
+      preActions: dismissTips,
+      settleMs: 1500,
+    },
     { name: "catalog-overview", route: "/systems", preActions: expandCatalogGroups },
     { name: "system-detail", route: `/systems/${refs.systemId}` },
 

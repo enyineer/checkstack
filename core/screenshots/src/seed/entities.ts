@@ -198,10 +198,16 @@ export async function seedEntities({
     throw new Error("Scenario invariant broken: flagship systems missing");
   }
 
+  const profile = await client.auth.getCurrentUserProfile();
   const incidentId = await seedIncidents({ client, checkoutId, paymentsId });
   const maintenanceId = await seedMaintenance({
     client,
     systemId: systemIdByKey.get("postgres-primary") ?? checkoutId,
+  });
+  await seedHomeStripSources({
+    client,
+    checkoutId,
+    userId: profile.id,
   });
   await seedSatellites({ client });
   await seedAnnouncements({ client });
@@ -211,7 +217,6 @@ export async function seedEntities({
   await seedTeams({ client });
   await seedGitOps({ client });
   const aiIntegration = await seedAiIntegration({ client });
-  const profile = await client.auth.getCurrentUserProfile();
 
   const flagshipCheck = checks.find((c) => c.systemId === checkoutId);
   const flagshipSlo = slos.find((s) => s.systemId === checkoutId);
@@ -334,6 +339,37 @@ async function seedMaintenance({
     systemIds: [systemId],
   });
   return scheduled.id;
+}
+
+/**
+ * What fills the Home task strip besides acknowledgements and snoozes (those
+ * are written later, see `home-strip.ts`): the demo user is the on-call
+ * contact of the flagship system, and a maintenance window starts in two hours
+ * (the "needs action" task for a manager, "Maintenance in 2 h" in the strip).
+ */
+async function seedHomeStripSources({
+  client,
+  checkoutId,
+  userId,
+}: {
+  client: CheckstackClient;
+  checkoutId: string;
+  userId: string;
+}): Promise<void> {
+  const hour = 60 * 60 * 1000;
+  await client.catalog.addSystemContact({
+    systemId: checkoutId,
+    type: "user",
+    userId,
+    label: "On-Call",
+  });
+  await client.maintenance.createMaintenance({
+    title: "Checkout TLS certificate rotation",
+    description: "Rotate the edge certificate; connections reconnect once.",
+    startAt: new Date(Date.now() + 2 * hour),
+    endAt: new Date(Date.now() + 3 * hour),
+    systemIds: [checkoutId],
+  });
 }
 
 async function seedSatellites({

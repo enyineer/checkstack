@@ -88,6 +88,7 @@ export interface TriageService {
   getMyTasks(args: {
     principal: AuthUser;
     scope?: TriageScope;
+    environmentId?: string | null;
   }): Promise<GetMyTasksOutput>;
   /** A source reported a change: evict its cache entry and signal clients. */
   notifyChanged(args: { sourceId: string; systemIds?: string[] }): Promise<void>;
@@ -283,6 +284,47 @@ export function createTriageService({
     const { ok } = await readGlobal();
     const issues = computeSystemIssues({ sources: ok }).get(systemId) ?? [];
     return fingerprintOf({ issues });
+  };
+
+  /**
+   * Delete the acknowledgements that no longer apply (the system recovered or
+   * escalated). Judged only when every source answered, and never with legacy
+   * (per-principal) sources, which have no global read: a source that could not
+   * be read might hide the problem. `systemIds` narrows the pass to the systems
+   * a source just reported on. State lives in the shared DB, so it is
+   * idempotent on any pod. Returns how many were cleared.
+   */
+  const clearStaleAcks = async ({
+    systemIds,
+  }: {
+    systemIds?: readonly string[];
+  }): Promise<number> => {
+    const all = await store.listAcks();
+    const candidates = systemIds
+      ? [...all].filter(([id]) => systemIds.includes(id))
+      : [...all];
+    if (candidates.length === 0) return 0;
+    const { ok, failed } = await readGlobal();
+    if (failed.length > 0 || registry.legacy.length > 0) return 0;
+    const issues = computeSystemIssues({ sources: ok });
+    const stale: string[] = [];
+    for (const [systemId, ack] of candidates) {
+      const current = issues.get(systemId);
+      if (
+        !current ||
+        isEscalation({
+          previous: ack.fingerprint,
+          current: fingerprintOf({ issues: current }),
+        })
+      ) {
+        stale.push(systemId);
+      }
+    }
+    if (stale.length > 0) {
+      await store.deleteAcks({ systemIds: stale });
+      emitChanged({ systemIds: stale });
+    }
+    return stale.length;
   };
 
   /** Resolve the scope to apply and the systems in it (`null` = all). */
@@ -682,34 +724,8 @@ export function createTriageService({
     async sweepStaleState() {
       const at = now();
       const snoozes = await store.deleteStaleSnoozes({ now: at });
-      const acks = await store.listAcks();
-      if (acks.size === 0) return { snoozes, acks: 0 };
-      const { ok, failed } = await readGlobal();
-      // A source that could not be read might hide the problem: only judge
-      // acknowledgements when every source answered, and never with legacy
-      // (per-principal) sources, which have no global read.
-      if (failed.length > 0 || registry.legacy.length > 0) {
-        return { snoozes, acks: 0 };
-      }
-      const issues = computeSystemIssues({ sources: ok });
-      const stale: string[] = [];
-      for (const [systemId, ack] of acks) {
-        const current = issues.get(systemId);
-        if (
-          !current ||
-          isEscalation({
-            previous: ack.fingerprint,
-            current: fingerprintOf({ issues: current }),
-          })
-        ) {
-          stale.push(systemId);
-        }
-      }
-      if (stale.length > 0) {
-        await store.deleteAcks({ systemIds: stale });
-        emitChanged({ systemIds: stale });
-      }
-      return { snoozes, acks: stale.length };
+      const acks = await clearStaleAcks({});
+      return { snoozes, acks };
     },
 
     async getIssueCount({ principal, scope }) {
@@ -760,12 +776,34 @@ export function createTriageService({
       await store.deleteSnooze({ userId, systemId });
     },
 
-    async getMyTasks({ principal, scope }) {
-      const { systemIds } = await resolveScope({ principal, requested: scope });
+    async getMyTasks({ principal, scope, environmentId }) {
+      const resolved = await resolveScope({ principal, requested: scope });
+      let systemIds = resolved.systemIds;
+      // The top-bar environment: keep the systems that exist in it (systems
+      // assigned to no environment apply everywhere).
+      const directory = registry.directory;
+      if (environmentId && directory?.listSystemIdsInEnvironment) {
+        try {
+          const inEnvironment = new Set(
+            await directory.listSystemIdsInEnvironment({ environmentId }),
+          );
+          systemIds = systemIds
+            ? new Set([...systemIds].filter((id) => inEnvironment.has(id)))
+            : inEnvironment;
+        } catch (error) {
+          logger.warn(
+            `[triage] environment systems failed: ${extractErrorMessage(error)}`,
+          );
+        }
+      }
       const scopedIds = systemIds ? [...systemIds] : null;
       const settled = await Promise.allSettled(
         registry.tasks.map((source) =>
-          source.readForPrincipal({ principal, systemIds: scopedIds }),
+          source.readForPrincipal({
+            principal,
+            systemIds: scopedIds,
+            environmentId: environmentId ?? null,
+          }),
         ),
       );
       const tasks: TriageTask[] = [];
@@ -846,6 +884,16 @@ export function createTriageService({
       } catch (error) {
         logger.warn(
           `[triage] evicting ${sourceId} failed: ${extractErrorMessage(error)}`,
+        );
+      }
+      // Recovery signal: the source's data just changed, so clear the
+      // acknowledgements (and with them the follow-ups) of systems that
+      // recovered now, not at the next sweep.
+      try {
+        await clearStaleAcks({ systemIds });
+      } catch (error) {
+        logger.warn(
+          `[triage] clearing stale acknowledgements failed: ${extractErrorMessage(error)}`,
         );
       }
       emitChanged({ systemIds });

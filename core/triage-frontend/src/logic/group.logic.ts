@@ -228,6 +228,7 @@ const TASK_KIND_LABEL: Readonly<Record<string, string>> = {
   follow_up: "Your follow-up",
   on_call: "Your on-call",
   maintenance_soon: "Maintenance soon",
+  maintenance_upcoming: "Upcoming maintenance",
   incident_needs_update: "Incident needs an update",
   automation_failed: "Automation failed",
 };
@@ -236,7 +237,8 @@ const TASK_KIND_LABEL: Readonly<Record<string, string>> = {
 const TASK_KIND_ORDER: Readonly<Record<string, number>> = {
   follow_up: 0,
   maintenance_soon: 1,
-  on_call: 2,
+  maintenance_upcoming: 2,
+  on_call: 3,
 };
 
 /**
@@ -248,7 +250,7 @@ export function orderTasks<T extends Pick<TriageTask, "kind">>({
 }: {
   tasks: readonly T[];
 }): T[] {
-  const rank = (task: T) => TASK_KIND_ORDER[task.kind] ?? 3;
+  const rank = (task: T) => TASK_KIND_ORDER[task.kind] ?? 4;
   return tasks.toSorted((a, b) => rank(a) - rank(b));
 }
 
@@ -260,13 +262,17 @@ export function taskKindText({
   task: Pick<TriageTask, "kind" | "dueAt">;
   now: Date;
 }): string {
-  if (task.kind === "maintenance_soon" && task.dueAt) {
+  if (
+    (task.kind === "maintenance_soon" || task.kind === "maintenance_upcoming") &&
+    task.dueAt
+  ) {
     const due = Date.parse(task.dueAt);
     if (!Number.isNaN(due)) {
       const ms = due - now.getTime();
       if (ms <= 0) return "Maintenance starting now";
       if (ms < HOUR_MS) return `Maintenance in ${Math.max(1, Math.round(ms / MINUTE_MS))} min`;
-      return `Maintenance in ${Math.round(ms / HOUR_MS)} h`;
+      if (ms < 48 * HOUR_MS) return `Maintenance in ${Math.round(ms / HOUR_MS)} h`;
+      return `Maintenance in ${Math.round(ms / (24 * HOUR_MS))} d`;
     }
   }
   const known = TASK_KIND_LABEL[task.kind];

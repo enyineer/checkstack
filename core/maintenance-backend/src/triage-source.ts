@@ -1,4 +1,5 @@
 import { resolveRoute } from "@checkstack/common";
+import { catalogAccess } from "@checkstack/catalog-common";
 import {
   deriveMaintenanceSignals,
   maintenanceAccess,
@@ -140,10 +141,75 @@ export function deriveMaintenanceSoonTasks({
   return tasks.toSorted((a, b) => (a.dueAt ?? "").localeCompare(b.dueAt ?? ""));
 }
 
+/** The "Upcoming maintenance" horizon of the Home strip. */
+export const MAINTENANCE_UPCOMING_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** At most this many upcoming windows enter the strip. */
+export const MAX_UPCOMING_TASKS = 3;
+
 /**
- * "My tasks" source: maintenance windows starting within 24 h, for principals
- * who may MANAGE them (`maintenance.manage` globally, or a team grant on the
- * window). Enforces its own access (triage passes the principal).
+ * Pure: the next scheduled windows within {@link MAINTENANCE_UPCOMING_MS} that
+ * touch one of `readableSystemIds`, soonest first, as `maintenance_upcoming`
+ * tasks. Windows listed in `excludeIds` (already shown as "needs action") are
+ * skipped. `systemIds` is the Home scope/environment (`null` = any).
+ */
+export function deriveUpcomingMaintenanceTasks({
+  maintenances,
+  systemIds,
+  readableSystemIds,
+  excludeIds,
+  now,
+}: {
+  maintenances: MaintenanceWithSystems[];
+  systemIds: string[] | null;
+  readableSystemIds: ReadonlySet<string>;
+  excludeIds: ReadonlySet<string>;
+  now: Date;
+}): TriageTaskDraft[] {
+  const inScope = systemIds ? new Set(systemIds) : null;
+  const tasks: TriageTaskDraft[] = [];
+  const sorted = maintenances
+    .filter((m) => m.status === "scheduled" && !excludeIds.has(m.id))
+    .toSorted(
+      (a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime(),
+    );
+  for (const m of sorted) {
+    const startsIn = new Date(m.startAt).getTime() - now.getTime();
+    if (startsIn < 0 || startsIn > MAINTENANCE_UPCOMING_MS) continue;
+    const affected = m.systemIds.filter(
+      (id) => readableSystemIds.has(id) && (!inScope || inScope.has(id)),
+    );
+    if (affected.length === 0) continue;
+    tasks.push({
+      localId: `upcoming:${m.id}`,
+      kind: "maintenance_upcoming",
+      title: m.title,
+      detail:
+        affected.length === 1
+          ? "Affects 1 system"
+          : `Affects ${affected.length} systems`,
+      dueAt: new Date(m.startAt).toISOString(),
+      systemId: affected[0],
+      href: resolveRoute(maintenanceRoutes.routes.detail, {
+        maintenanceId: m.id,
+      }),
+    });
+    if (tasks.length >= MAX_UPCOMING_TASKS) break;
+  }
+  return tasks;
+}
+
+/**
+ * "My tasks" source. Two kinds:
+ * - `maintenance_soon` ("needs action"): windows starting within 24 h, for
+ *   principals who may MANAGE them (`maintenance.manage` globally, or a team
+ *   grant on the window);
+ * - `maintenance_upcoming`: the next windows within 7 days on systems the
+ *   principal can READ (global `catalog.system.read` or a team grant), so
+ *   everyone sees what is coming, not only the managers.
+ * Triage hands in the Home scope and environment as `systemIds` (maintenance
+ * windows have no environment of their own: a window applies wherever one of
+ * its systems exists). Enforces its own access (triage passes the principal).
  */
 export function createMaintenanceTaskSource({
   service,
@@ -157,10 +223,14 @@ export function createMaintenanceTaskSource({
   return {
     sourceId: MAINTENANCE_SIGNAL_SOURCE,
     readForPrincipal: async ({ principal, systemIds }) => {
+      const maintenances = await service.listMaintenances({
+        status: "scheduled",
+      });
+      const at = now();
       const candidates = deriveMaintenanceSoonTasks({
-        maintenances: await service.listMaintenances({ status: "scheduled" }),
+        maintenances,
         systemIds,
-        now: now(),
+        now: at,
       });
       const { accessible, ids } = await filterAccessibleIds({
         principal,
@@ -170,11 +240,41 @@ export function createMaintenanceTaskSource({
         resolver,
       });
       const allowed = new Set(ids);
+      const soon = candidates
+        .filter((t) => allowed.has(t.maintenanceId))
+        .map(({ maintenanceId: _maintenanceId, ...task }) => task);
+
+      // Upcoming windows for readers of the affected systems.
+      const horizonSystemIds = [
+        ...new Set(
+          maintenances
+            .filter((m) => {
+              const startsIn = new Date(m.startAt).getTime() - at.getTime();
+              return (
+                m.status === "scheduled" &&
+                startsIn >= 0 &&
+                startsIn <= MAINTENANCE_UPCOMING_MS
+              );
+            })
+            .flatMap((m) => m.systemIds),
+        ),
+      ];
+      const readable = await filterAccessibleIds({
+        principal,
+        accessRule: catalogAccess.system.read,
+        ids: horizonSystemIds,
+        resolver,
+      });
+      const upcoming = deriveUpcomingMaintenanceTasks({
+        maintenances,
+        systemIds,
+        readableSystemIds: new Set(readable.ids),
+        excludeIds: new Set(soon.map((t) => t.localId)),
+        now: at,
+      });
       return {
-        accessible,
-        tasks: candidates
-          .filter((t) => allowed.has(t.maintenanceId))
-          .map(({ maintenanceId: _maintenanceId, ...task }) => task),
+        accessible: accessible || readable.accessible,
+        tasks: [...soon, ...upcoming],
       };
     },
   };

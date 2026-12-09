@@ -297,3 +297,33 @@ describe("orderTasks and the strip labels", () => {
     expect(taskKindText({ task: { kind: "on_call" }, now })).toBe("Your on-call");
   });
 });
+
+describe("upcoming maintenance label", () => {
+  it("counts hours, then days", () => {
+    const at = (ms: number) => new Date(now.getTime() + ms).toISOString();
+    expect(
+      taskKindText({
+        task: { kind: "maintenance_upcoming", dueAt: at(5 * 3_600_000) },
+        now,
+      }),
+    ).toBe("Maintenance in 5 h");
+    expect(
+      taskKindText({
+        task: { kind: "maintenance_upcoming", dueAt: at(3 * 24 * 3_600_000) },
+        now,
+      }),
+    ).toBe("Maintenance in 3 d");
+  });
+
+  it("orders upcoming maintenance after the needs-action maintenance", () => {
+    expect(
+      orderTasks({
+        tasks: [
+          { kind: "on_call", id: "o" },
+          { kind: "maintenance_upcoming", id: "u" },
+          { kind: "maintenance_soon", id: "s" },
+        ],
+      }).map((t) => t.id),
+    ).toEqual(["s", "u", "o"]);
+  });
+});
