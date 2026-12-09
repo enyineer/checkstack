@@ -89,6 +89,14 @@ Fonts are self-hosted from `@fontsource/atkinson-hyperlegible-next` (UI) and `@f
 
 Atkinson has no 600 face, so `font-semibold` maps to 700. Headings are sentence case; avoid `uppercase` eyebrows. Numbers use `font-mono` plus the `.numeric` utility (tabular, slashed zero), and units use `.unit` (0.6em, muted).
 
+A short value with a space in it ("9 s", "04:21 PM") set in `font-mono` gets a full-cell gap, because a monospace face gives every space one cell and usually has no thin-space glyph. Render such values with `TightText` from `@checkstack/ui`: it sets each gap as a thin space in the proportional font, and the text still copies and reads as the value.
+
+```tsx
+import { TightText } from "@checkstack/ui";
+
+<TightText className="numeric font-mono font-bold" text={formatDuration(ms)} />
+```
+
 ## Radius, borders and density
 
 - Radius: controls 4px (`rounded`, `rounded-md`), cards and floating layers 6px (`rounded-lg` and up), status glyphs and count pills 0.

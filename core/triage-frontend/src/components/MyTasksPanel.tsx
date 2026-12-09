@@ -49,24 +49,29 @@ export const MyTasksPanel: React.FC<{
   const hidden = tasks.length - shown.length;
   return (
     <section aria-label="Your tasks" className="space-y-1.5">
-      <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
-        {shown.map((task) => (
-          <li key={task.id} className="flex">
-            {task.href ? (
-              <Link
-                to={task.href}
-                className={`${TASK_CELL_CLASSES} w-full hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
-              >
-                <TaskBody task={task} now={now} />
-              </Link>
-            ) : (
-              <div className={`${TASK_CELL_CLASSES} w-full`}>
-                <TaskBody task={task} now={now} />
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+      {/* Hairlines are per-cell right/bottom borders pulled 1px under the
+          clipped frame, so an unfilled slot in the last row shows the card,
+          not a grey gap background. */}
+      <div className="overflow-hidden rounded-md border border-border bg-card">
+        <ul className="-mb-px -mr-px grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((task) => (
+            <li key={task.id} className="flex border-b border-r border-border">
+              {task.href ? (
+                <Link
+                  to={task.href}
+                  className={`${TASK_CELL_CLASSES} w-full hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
+                >
+                  <TaskBody task={task} now={now} />
+                </Link>
+              ) : (
+                <div className={`${TASK_CELL_CLASSES} w-full`}>
+                  <TaskBody task={task} now={now} />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
       {hidden > 0 && (
         <p className="text-xs text-muted-foreground">
           {hidden} more {hidden === 1 ? "task" : "tasks"}

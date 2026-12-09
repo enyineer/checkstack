@@ -2,8 +2,11 @@ import React from "react";
 import { Link } from "react-router";
 import type { StatusKind } from "@checkstack/common";
 import type { TriageAcknowledgement } from "@checkstack/triage-common";
-import { AcknowledgeButton, acknowledgementText } from "@checkstack/triage-frontend";
-import { Button, cn, tightenSpaces } from "@checkstack/ui";
+import {
+  AcknowledgeButton,
+  acknowledgementText,
+} from "@checkstack/triage-frontend";
+import { Button, cn, TightText } from "@checkstack/ui";
 import type { BannerFact, OutageBannerModel } from "./outageBanner.logic";
 import type { ReportedAction } from "./systemActions.logic";
 
@@ -19,9 +22,7 @@ const Fact: React.FC<{ fact: BannerFact }> = ({ fact }) => (
     <dt className="text-xs text-muted-foreground">{fact.label}</dt>
     <dd className="text-sm text-foreground">
       {fact.lead && (
-        <span className="numeric font-mono font-bold">
-          {tightenSpaces(fact.lead)}
-        </span>
+        <TightText className="numeric font-mono font-bold" text={fact.lead} />
       )}
       {fact.lead && fact.text ? " · " : null}
       {fact.link && (
@@ -91,11 +92,14 @@ export const SystemOutageBanner: React.FC<{
         {triageAvailable && (
           <AcknowledgeButton
             systemId={systemId}
-            acknowledged={acknowledgement !== null && acknowledgement !== undefined}
+            acknowledged={
+              acknowledgement !== null && acknowledgement !== undefined
+            }
           />
         )}
-        {primary && primaryState && (
-          primaryState.href ? (
+        {primary &&
+          primaryState &&
+          (primaryState.href ? (
             <Button asChild size="sm">
               <Link to={primaryState.href}>{primaryState.label}</Link>
             </Button>
@@ -103,8 +107,7 @@ export const SystemOutageBanner: React.FC<{
             <Button size="sm" onClick={() => onSelectAction(primary.id)}>
               {primaryState.label}
             </Button>
-          )
-        )}
+          ))}
       </div>
     </section>
   );
