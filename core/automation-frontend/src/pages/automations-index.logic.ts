@@ -82,16 +82,37 @@ export function withoutSystemFilter({
   const next = new URLSearchParams(searchParams);
   next.delete("system");
   next.delete("systemId");
+  next.delete("systemName");
   return next;
+}
+
+/**
+ * The display name the linking page passed along with the system filter
+ * (`?systemName=`), so the chip can name the system without this platform
+ * plugin reading the catalog. Falls back to the id.
+ */
+export function systemFilterLabelFromSearch({
+  searchParams,
+  systemId,
+}: {
+  searchParams: URLSearchParams;
+  systemId: string;
+}): string {
+  const name = searchParams.get("systemName");
+  return name && name.length > 0 ? name : systemId;
 }
 
 /** The Automations list narrowed to the automations that ran for one system. */
 export function automationsForSystemHref({
   listPath,
   systemId,
+  systemName,
 }: {
   listPath: string;
   systemId: string;
+  systemName?: string;
 }): string {
-  return `${listPath}?system=${encodeURIComponent(systemId)}`;
+  const params = new URLSearchParams({ system: systemId });
+  if (systemName) params.set("systemName", systemName);
+  return `${listPath}?${params.toString()}`;
 }

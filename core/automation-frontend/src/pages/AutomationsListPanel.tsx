@@ -9,7 +9,6 @@ import {
   useApi,
   useQueryClient,
 } from "@checkstack/frontend-api";
-import { CatalogApi } from "@checkstack/catalog-common";
 import {
   AutomationApi,
   automationAccess,
@@ -50,6 +49,7 @@ import { resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
 import {
   systemFilterFromSearch,
+  systemFilterLabelFromSearch,
   withoutSystemFilter,
 } from "./automations-index.logic";
 import {
@@ -128,11 +128,10 @@ const AutomationListContent: React.FC = () => {
   // ran for that system; the system page's "View all" link sends it.
   const [searchParams, setSearchParams] = useSearchParams();
   const systemFilter = systemFilterFromSearch({ searchParams });
-  const catalogClient = usePluginClient(CatalogApi);
-  const { data: filteredSystem } = catalogClient.getSystem.useQuery(
-    { systemId: systemFilter ?? "" },
-    { enabled: systemFilter !== undefined },
-  );
+  const systemFilterLabel =
+    systemFilter === undefined
+      ? undefined
+      : systemFilterLabelFromSearch({ searchParams, systemId: systemFilter });
   const [deleteId, setDeleteId] = React.useState<string | undefined>();
 
   // The loader input depends on the status filter, so the cache key changes
@@ -533,7 +532,7 @@ const AutomationListContent: React.FC = () => {
               Automations that ran for
             </span>
             <span className="font-medium">
-              {filteredSystem?.name ?? systemFilter}
+              {systemFilterLabel}
             </span>
             <Button
               variant="ghost"

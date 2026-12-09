@@ -47,10 +47,11 @@ export const automationSystemHubExtensions = [
       order: 90,
       readAccess: automationAccess.read,
       useTabState: useAutomationsTabState,
-      globalLink: ({ systemId }) => ({
+      globalLink: ({ systemId, systemName }) => ({
         href: automationsForSystemHref({
           listPath: resolveRoute(automationRoutes.routes.list),
           systemId,
+          systemName,
         }),
         label: "View in Automations",
         accessRule: automationAccess.read,
