@@ -1,4 +1,5 @@
 import { worstStatus, type StatusKind } from "@checkstack/common";
+import type { TriageGroup } from "./schemas";
 
 /**
  * The ONE system status model.
@@ -86,4 +87,41 @@ export function resolveEnvironmentStatus({
     issueStatus: issueStatusForEnvironment({ environmentId, issues }),
     healthStatus,
   });
+}
+
+/**
+ * Per-system issue verdicts from a `triage.getIssues` answer: the group's worst
+ * status (`null` = only neutral issues, such as a minor incident). A system
+ * absent from the map has no issue. Feed it to {@link resolveSystemStatus} as
+ * `issueStatus`.
+ */
+export function verdictsFromGroups({
+  groups,
+}: {
+  groups: ReadonlyArray<Pick<TriageGroup, "systemId" | "status">>;
+}): Map<string, StatusKind | null> {
+  return new Map(groups.map((group) => [group.systemId, group.status]));
+}
+
+/**
+ * Overlay the issue verdicts on rows that carry a measured health status: each
+ * row's `status` becomes the resolved system status. Rows keep their order and
+ * every other field.
+ */
+export function overlayStatusVerdicts<
+  T extends { systemId: string; status: StatusKind },
+>({
+  items,
+  verdicts,
+}: {
+  items: readonly T[];
+  verdicts: ReadonlyMap<string, StatusKind | null> | undefined;
+}): Array<Omit<T, "status"> & { status: StatusKind }> {
+  return items.map((item) => ({
+    ...item,
+    status: resolveSystemStatus({
+      issueStatus: verdicts?.get(item.systemId) ?? null,
+      healthStatus: item.status,
+    }),
+  }));
 }

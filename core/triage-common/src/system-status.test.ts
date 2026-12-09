@@ -1,9 +1,50 @@
 import { describe, expect, it } from "bun:test";
 import {
   issueStatusForEnvironment,
+  overlayStatusVerdicts,
   resolveEnvironmentStatus,
   resolveSystemStatus,
+  verdictsFromGroups,
 } from "./system-status";
+
+describe("verdictsFromGroups / overlayStatusVerdicts", () => {
+  const verdicts = verdictsFromGroups({
+    groups: [
+      { systemId: "major", status: "down" },
+      { systemId: "minor", status: null },
+    ],
+  });
+
+  it("maps each group to its verdict", () => {
+    expect(verdicts.get("major")).toBe("down");
+    expect(verdicts.get("minor")).toBeNull();
+    expect(verdicts.has("clean")).toBe(false);
+  });
+
+  it("a system with healthy checks and an open major incident is down", () => {
+    const [row] = overlayStatusVerdicts({
+      items: [{ systemId: "major", status: "up" as const }],
+      verdicts,
+    });
+    expect(row?.status).toBe("down");
+  });
+
+  it("a minor-incident-only or issue-free system stays up; no answer keeps health", () => {
+    const rows = overlayStatusVerdicts({
+      items: [
+        { systemId: "minor", status: "up" as const },
+        { systemId: "clean", status: "up" as const },
+      ],
+      verdicts,
+    });
+    expect(rows.map((r) => r.status)).toEqual(["up", "up"]);
+    const [unanswered] = overlayStatusVerdicts({
+      items: [{ systemId: "major", status: "up" as const }],
+      verdicts: undefined,
+    });
+    expect(unanswered?.status).toBe("up");
+  });
+});
 
 describe("resolveSystemStatus", () => {
   it("is the worst of the issue verdict and the measured health", () => {

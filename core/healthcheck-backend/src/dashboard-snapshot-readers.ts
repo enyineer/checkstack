@@ -1,4 +1,7 @@
 import type { DashboardSnapshotReader } from "@checkstack/dashboards-backend";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { StatusKind } from "@checkstack/common";
+import { TriageApi, verdictsFromGroups } from "@checkstack/triage-common";
 import {
   HealthCheckApi,
   buildHealthStatusFrame,
@@ -25,6 +28,30 @@ import {
  * read before any history is requested.
  */
 
+/**
+ * The system's triage verdict through the trusted client: `null` = only
+ * neutral issues, `undefined` = triage did not answer (the health alone then
+ * decides, never a false "all clear" of the verdict).
+ */
+async function readSystemVerdict({
+  rpcClient,
+  systemId,
+}: {
+  rpcClient: RpcClient;
+  systemId: string;
+}): Promise<StatusKind | null | undefined> {
+  try {
+    const { groups } = await rpcClient.forPlugin(TriageApi).getIssues({
+      systemIds: [systemId],
+      includeAcknowledged: true,
+      includeSnoozed: true,
+    });
+    return verdictsFromGroups({ groups }).get(systemId) ?? null;
+  } catch {
+    return undefined;
+  }
+}
+
 /** `healthcheck.status`: the current status of the system and each check. */
 export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQuery> =
   {
@@ -37,12 +64,21 @@ export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQue
       });
       const response = statuses[systemId];
       if (!response) return { status: "ok", frames: [] };
+      // The "System" row is the ONE system status: the triage verdict (open
+      // major incident, breaching SLO, ...) combined with the checks' health,
+      // like the Systems list and the wall tiles. A service read sees every
+      // source, which is safe: the creator may already read this system, and
+      // only the resolved status (no issue detail) is shown.
+      const verdict = query.includeSystemRow
+        ? await readSystemVerdict({ rpcClient, systemId })
+        : undefined;
       return {
         status: "ok",
         frames: [
           buildHealthStatusFrame({
             response,
             includeSystemRow: query.includeSystemRow,
+            verdict,
           }),
         ],
       };

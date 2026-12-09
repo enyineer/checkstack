@@ -78,8 +78,11 @@ resolveEnvironmentStatus({
 | Environment subline | `catalog.getSystemSituation` folds the triage issues into each environment (`resolveEnvironmentStatus`), so "production down" never contradicts the header. |
 | Wall tiles | `buildWallSnapshot` (the verdict, else the strip's measured health). |
 | Home, sidebar badge, favicon | The triage group status and `worstStatus` of the visible groups. |
+| System page rail: "Depends on" | `resolveUpstreamStatus` (`dependency-frontend`): one batched `triage.getIssues` for all upstream systems plus the bulk check health. |
+| System page rail: "Affected downstream" | `downstreamWithVerdicts` (`catalog-frontend`): the hub's downstream check health with the batched triage verdict overlaid (`overlayStatusVerdicts`). |
+| Dashboards "Health status" panel, in the app and on the wall | The panel's rolled-up "System" row: `buildHealthStatusFrame({ verdict })` (`healthcheck-common`), fed by `useHealthStatusData` in the app and by `healthStatusSnapshotReader` on the wall. |
 
-Per-signal widgets stay per-signal on purpose: the Checks card on a system page counts checks ("2 of 2 checks up"), and the health badge in the Signals column reports checks. They describe one input; the status is the verdict.
+Per-signal widgets stay per-signal on purpose: the Checks card on a system page counts checks ("2 of 2 checks up"), and the health badge in the Signals column reports checks. They describe one input; the status is the verdict. The same holds for the per-check rows of the dashboards "Health status" panel: only its "System" row is the resolved status.
 
 ## Per-domain mappers
 
